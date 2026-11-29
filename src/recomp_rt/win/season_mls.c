@@ -662,28 +662,66 @@ static void put_rows(uint32_t rows, const uint32_t *clubs, uint32_t empty)
     for (int i = 0; i < 4; i++) wr32(g_mem, rows + (uint32_t)i * ROW_SIZE, clubs[i] ? clubs[i] : empty);
 }
 
+/* A season of the new form with no conference tables (stage +0x30 below 1: start_new_season 0x908e00 sets -1 at
+ * 0x908e53 and only create_season_fixtures makes them) still reaches the squad day. A save of 2026 that a player sent
+ * (Panathinaikos, changing rules on, 30 MLS clubs) had no 2026 fixtures and +0x30 -1 on day 206: the original then
+ * read stage 0 and 1 of the stage array (+0xc, 0x90a9c1..0x90a9cd) as they were, found fewer than 30 West players,
+ * stopped at usa_mls_all_stars.cpp 545 (0x90addd) and picked the squad from the short list (0x6e2000 at 0x90ae46
+ * on), which read out of bounds in the browser. So for the call the stage array holds two stand-in stages, of which
+ * the original reads only the table (+0xb1, 0x90aab5 and 0x90acef): the clubs of the main table in its order, each in
+ * the conference that the new form gives it (club_conference; an unknown club joins the one with fewer). */
+#define STUB_SIZE (COMP_TABLE + 4u)
+
 RT_WRAP(0090a980, mls_all_star_squads)
 {
     uint32_t obj = mls_object();
-    uint32_t stages = readable(obj) ? rd32(g_mem, obj + COMP_STAGES) : 0;
-    if (!new_form(obj) || !readable(stages) || (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) < 1 ||
-        !readable(rd32(g_mem, stages)) || !readable(rd32(g_mem, stages + 4))) {
+    if (!new_form(obj)) {
         o_0090a980();
         return;
     }
-    uint32_t east = rd32(g_mem, stages), west = rd32(g_mem, stages + 4);
-    uint32_t block = game_malloc(3u * 4u * ROW_SIZE + CLUB_SIZE);
+    uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
+    int tables = readable(stages) && (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) >= 1 && readable(rd32(g_mem, stages)) &&
+                 readable(rd32(g_mem, stages + 4));
+    uint32_t block = game_malloc(3u * 4u * ROW_SIZE + CLUB_SIZE + (tables ? 0 : 2u * STUB_SIZE + 8u));
     if (rt_unwinding) return;
     if (!block) {
         o_0090a980();
         return;
     }
     uint32_t empty = block + 3u * 4u * ROW_SIZE;
-    uint32_t first_east[4], first_west[4], next[4];
-    for (int i = 0; i < 4; i++) {
-        first_east[i] = row_club(east, i);
-        first_west[i] = row_club(west, i);
-        next[i] = row_club(i < 2 ? east : west, 4 + (i & 1));
+    uint32_t first_east[4] = {0}, first_west[4] = {0}, next[4] = {0};
+    uint32_t east, west, arr = 0;
+    if (tables) {
+        east = rd32(g_mem, stages);
+        west = rd32(g_mem, stages + 4);
+        for (int i = 0; i < 4; i++) {
+            first_east[i] = row_club(east, i);
+            first_west[i] = row_club(west, i);
+            next[i] = row_club(i < 2 ? east : west, 4 + (i & 1));
+        }
+    } else {
+        east = empty + CLUB_SIZE;
+        west = east + STUB_SIZE;
+        arr = west + STUB_SIZE;
+        wr32(g_mem, arr, east);
+        wr32(g_mem, arr + 4, west);
+        uint32_t best[2][6] = {{0}};
+        int got[2] = {0, 0}, season = form_season(obj), n = (int16_t)rd16(g_mem, obj + COMP_CLUBS);
+        for (int i = 0; i < n && (got[0] < 6 || got[1] < 6); i++) {
+            uint32_t club = row_club(obj, i);
+            if (!readable(club)) continue;
+            int c = club_conference(club, season);
+            if (c != MLS_EAST && c != MLS_WEST) c = got[0] <= got[1] ? MLS_EAST : MLS_WEST;
+            if (got[c] < 6) best[c][got[c]++] = club;
+        }
+        for (int i = 0; i < 4; i++) {
+            first_east[i] = best[MLS_EAST][i];
+            first_west[i] = best[MLS_WEST][i];
+            next[i] = best[i < 2 ? MLS_EAST : MLS_WEST][4 + (i & 1)];
+        }
+        wr32(g_mem, obj + COMP_STAGES, arr);
+        fprintf(stderr, "recomp: mls: %d: no conference tables on the squad day, the squads from the main table\n",
+                form_season(obj));
     }
     put_rows(block, first_east, empty);
     put_rows(block + 4u * ROW_SIZE, next, empty);
@@ -701,6 +739,7 @@ RT_WRAP(0090a980, mls_all_star_squads)
     wr32(g_mem, obj + COMP_TABLE, saved[0]);
     wr32(g_mem, east + COMP_TABLE, saved[1]);
     wr32(g_mem, west + COMP_TABLE, saved[2]);
+    if (!tables) wr32(g_mem, obj + COMP_STAGES, stages);
     if (rt_unwinding) return;
     game_free(block);
     fprintf(stderr, "recomp: mls: %d all-star squads from the best 6 clubs of each conference\n",
