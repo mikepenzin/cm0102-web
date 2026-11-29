@@ -902,6 +902,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
+  // An account's files in the cloud: its saves, data sets, tactics and unfinished uploads (the account stays). The draw
+  // calls it two weeks after a prize that brought them (draw.mjs).
+  async function dropCloudFiles(sub) {
+    for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
+    for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
+    for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
+    await s3.delete(tacticsKey(sub));
+    log(`cloud: account ${sub}: its cloud files deleted`);
+  }
+
   async function deleteAccount(req, res, user) {
     // A subscription that runs on would be paid for an account that is gone: it is canceled first.
     const record = await account(user.sub, true);
@@ -916,10 +926,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       return;
     }
     if (m) { await s3.delete(memberKey(user.email)); members.delete(normalEmail(user.email)); }
-    for (const o of await s3.list(`saves/${user.sub}/`)) await s3.delete(o.key);
-    for (const o of await s3.list(`sets/${user.sub}/`)) await s3.delete(o.key);
-    for (const o of await s3.list(`incoming/${user.sub}/`)) await s3.delete(o.key);
-    await s3.delete(tacticsKey(user.sub));
+    await dropCloudFiles(user.sub);
     await s3.delete(grantKey(user.sub));
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
@@ -1003,6 +1010,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     give,
     accounts: allAccounts,
+    dropCloudFiles,
     statsOf,
     memberships,
     async handle(req, res, url) {

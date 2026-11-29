@@ -15,7 +15,7 @@ const month = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMo
 const site = (process.env.CM_PUBLIC_URL ?? 'https://cm0102.app').replace(/\/+$/, '');
 const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (l) => console.log(l) });
 if (!mailer.on) { console.log('RESEND_API_KEY is not set on this machine: nothing sent'); process.exit(1); }
-const keepUntil = new Date(Date.now() + 395 * 86400000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const keepUntil = new Date(Date.now() + 44 * 86400000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const joinUrl = (process.env.BMC_MEMBERSHIP_URL ?? '').trim() || (process.env.CM_COFFEE_URL ? `${process.env.CM_COFFEE_URL.replace(/\/+$/, '')}/membership` : site);
 const which = process.argv[4] === 'reminder' ? reminderMail(t, { until, keepUntil, email: to, joinUrl, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
 const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html });

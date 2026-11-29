@@ -63,11 +63,13 @@ export function winnerMail(t, { name, month, from, until, site }) {
       button: { label: t('Open CM 01/02'), href: site }, note: how, sign, footer, preheader: box.text }),
   };
 }
-export function reminderMail(t, { until, keepUntil, email, joinUrl, site }) {
+// surely: the cloud saves are deleted on keepUntil (the draw's two weeks); else they may be (the terms' 12 months).
+export function reminderMail(t, { until, keepUntil, surely = true, email, joinUrl, site }) {
   const title = t('Your month of Club Legend ends on {date}', { date: until });
   const body = t('Your month of Club Legend, won in the draw, ends on {date}.', { date: until });
   const box = { title: t('After {date}', { date: until }),
-    text: t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),
+    text: surely ? t('Your cloud saves stay in the cloud until {date}; then they are deleted for good.', { date: keepUntil })
+      : t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),
     sub: t('The saves in your browsers stay, and the Scout shows the first 3 players again.') };
   const keep = t('To keep it all, become a Club Legend on Buy Me a Coffee with this account\'s email, {email}: your level turns on by itself, and your cloud saves stay.', { email });
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you joined the monthly draw on {site}.', { site });

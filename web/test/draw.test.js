@@ -6,16 +6,18 @@ import { fakeS3 } from './fakes.mjs';
 import { createS3 } from '../s3.mjs';
 import { createDraw, shownName, drawMonthOf } from '../draw.mjs';
 
-async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z' } = {}) {
+async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z', first = '2026-11' } = {}) {
   const fake = await fakeS3();
   const s3 = createS3({ endpoint: fake.endpoint, bucket: fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   let now = Date.parse(start);
   const mails = [];
   const accounts = [];
-  const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts };
+  const dropped = [];
+  const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts,
+    dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const mail = { on: true, send: async (m) => { mails.push(m); return true; } };
-  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first: '2026-11', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
-  return { fake, s3, mails, accounts, plans, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
+  return { fake, s3, mails, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 const user = (sub, name = 'Mike Penzin') => ({ sub, email: `${sub}@example.com`, name });
 const ok = { notItaly: true, adult: true, showName: true, news: false, lang: 'en' };
@@ -103,12 +105,45 @@ test('the prize ends by itself; five days before, one reminder', async () => {
     assert.match(s.mails[1].subject, /Your month of Club Legend ends on 31 December 2026/);
     assert.match(s.mails[1].html, /<a href="https:\/\/buymeacoffee\.com\/cm0102\/membership"[^>]*>Become a Club Legend<\/a>/, 'the button: Buy Me a Coffee\'s membership page');
     assert.match(s.mails[1].text, /1@example\.com/, 'join with this account\'s email, so the level turns on by itself');
-    assert.match(s.mails[1].text, /until 31 December 2027/, 'the cloud saves: kept 12 months after the prize, then they may be deleted');
-    assert.match(s.mails[1].html, /may be deleted for good/);
+    assert.match(s.mails[1].text, /until 14 January 2027/, 'the cloud saves: two weeks after the prize, then deleted');
+    assert.match(s.mails[1].html, /deleted for good/);
     await s.draw.tick();
     assert.equal(s.mails.length, 2, 'one reminder');
     s.at('2026-12-31T00:07:00Z');
     assert.equal((await s.draw.prizeOf('1')).active, false, 'ended');
+  } finally { await s.close(); }
+});
+
+test('two weeks after the prize: its cloud saves are deleted, unless the account has Cloud Saves then or had cloud saves before', async () => {
+  const s = await setUp({ plans: { 2: { level: 'free', paidLevel: null, cloud: false } }, first: '2026-01' });
+  try {
+    // 2 had cloud saves before the draw (a member once): the terms' 12 months keep them, not the draw's two weeks.
+    await s.s3.put('saves/2/b.sav.gz', Buffer.from('x'), { type: 'application/gzip' });
+    for (const sub of ['1', '2', '3']) await s.draw.join(user(sub), ok);
+    const draws = ['1', '2', '3'].map((sub, i) => ({ month: `2026-${String(9 + i).padStart(2, '0')}`, sub }));
+    s.at('2026-12-01T00:06:00Z');
+    // One prize each, as three months' draws would give them (the record says who won each month).
+    const { createHash } = await import('node:crypto');
+    for (const d of draws) {
+      const other = s.make(() => 0);
+      for (const e of ['1', '2', '3'].filter((x) => x !== d.sub)) await other.leave(user(e));
+      await other.admin('draw', d.month);
+      for (const e of ['1', '2', '3'].filter((x) => x !== d.sub)) await other.join(user(e), ok);
+    }
+    void createHash;
+    const p1 = await s.draw.prizeOf('1'), p2 = await s.draw.prizeOf('2');
+    assert.ok(p1.deleteAfter && !p2.deleteAfter, 'the two weeks only for a prize that brought the first cloud saves');
+    s.plans[3] = { level: 'legend', paidLevel: 'legend', cloud: true };   // 3 became a Club Legend in time
+    s.at('2026-12-31T00:07:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, [], 'not yet: the prize just ended');
+    s.at('2027-01-14T01:00:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, ['1'], 'two weeks on: only the winner with no Cloud Saves now and none before');
+    assert.ok((await s.draw.prizeOf('1')).deleted);
+    assert.equal((await s.draw.prizeOf('3')).kept, 'Cloud Saves');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, ['1'], 'once');
   } finally { await s.close(); }
 });
 

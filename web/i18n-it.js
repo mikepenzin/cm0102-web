@@ -1061,4 +1061,5 @@ export default {
   "Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.": "I tuoi salvataggi nel cloud restano fino al {date}; dopo potrebbero essere cancellati per sempre.",
   "The saves in your browsers stay, and the Scout shows the first 3 players again.": "I salvataggi nei tuoi browser restano, e lo Scout torna a mostrare i primi 3 giocatori.",
   "To keep it all, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself, and your cloud saves stay.": "Per tenere tutto, diventa Club Legend su Buy Me a Coffee con l'email di questo account, {email}: il tuo livello si attiva da solo e i salvataggi nel cloud restano.",
+  "Your cloud saves stay in the cloud until {date}; then they are deleted for good.": "I tuoi salvataggi nel cloud restano fino al {date}; poi vengono cancellati per sempre.",
 };

@@ -5,7 +5,10 @@
 //   draw/state.json            { paused, skip: ['YYYY-MM'] }                      the admin's switches
 //   draw/entries/<id>.json     { sub, email, name, shown, news, lang, joined }   a player in the draw (no country kept)
 //   draws/<YYYY-MM>.json       { month, at, by, entries, hash, winner: { sub, email, shown } | null, prize, skipped? }
-//   prizes/<id>.json           { sub, level: 'legend', from, until, month, reminded? }   cloud.mjs reads it (the level)
+//   prizes/<id>.json           { sub, level: 'legend', from, until, month, deleteAfter?, reminded?, deleted?, kept? }
+//                              cloud.mjs reads it (the level). deleteAfter: two weeks after the end, the cloud saves the
+//                              prize brought are deleted, unless the account has Cloud Saves then (kept). A winner who
+//                              had cloud saves before the prize has none: the terms' 12 months keep those.
 //   draw/use/<YYYY-MM>/<id>.json  { days: [...], saves, scout, library }          a winner's use in the prize month
 // On the 1st of each month, from 00:05 UTC, the month before is drawn (tick, each hour): one record a month, written
 // only if absent (the store's If-None-Match), so the two machines of Fly draw it once. Who can win: an entry (the player
@@ -15,6 +18,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { winnerMail, reminderMail } from './drawmail.js';
 
 const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
+const GRACE_DAYS = 14;                // a prize's cloud saves are deleted this long after it ends (the rules), unless kept
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 
@@ -127,7 +131,9 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     if (!await s3.put(`draws/${month}.json`, json(r), { type: 'application/json', ifAbsent: true })) return null;   // the other machine drew it
     log(`draw: ${month} drawn: ${can.length} could win; ${w ? `the winner ${w.sub} (${w.shown})` : 'no winner'}`);
     if (w) {
-      await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month }), { type: 'application/json' });
+      const had = (await s3.list(`saves/${w.sub}/`).catch(() => [])).length + (await s3.list(`sets/${w.sub}/`).catch(() => [])).length > 0;
+      const deleteAfter = had ? null : new Date(Date.parse(prize.until) + GRACE_DAYS * DAY).toISOString();
+      await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month, ...(deleteAfter ? { deleteAfter } : {}) }), { type: 'application/json' });
       await loaded;
       const tr = translator(w.lang);
       const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(month, w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
@@ -146,6 +152,20 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       else if (!st.paused) { if (await drawMonth(due)) done.push({ drawn: due }); }
     }
     for (const p of await listJson('prizes/')) {
+      // Two weeks after the end: the prize's cloud saves go, unless the account has Cloud Saves now (a member).
+      if (p.deleteAfter && !p.deleted && !p.kept && now() >= Date.parse(p.deleteAfter)) {
+        const plan = await cloud.planOfSub(p.sub).catch(() => null);
+        if (plan?.cloud) {
+          await s3.put(`prizes/${p.sub}.json`, json({ ...p, kept: 'Cloud Saves' }), { type: 'application/json' });
+          log(`draw: the prize of ${p.sub} ended; its cloud saves stay (the account has Cloud Saves)`);
+        } else {
+          await cloud.dropCloudFiles?.(p.sub);
+          await s3.put(`prizes/${p.sub}.json`, json({ ...p, deleted: new Date(now()).toISOString() }), { type: 'application/json' });
+          log(`draw: the prize of ${p.sub} ended two weeks ago: its cloud saves deleted`);
+          done.push({ deleted: p.sub });
+        }
+        continue;
+      }
       const left = Date.parse(p.until) - now();
       if (p.reminded || left <= 0 || left > REMIND_DAYS * DAY) continue;
       const e = await getJson(entryKey(p.sub)).catch(() => null);
@@ -153,9 +173,12 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
       await loaded;
       const lang = e?.lang ?? 'en';
-      // The cloud copies are kept 12 months after the prize (the terms: an account without a subscription for 12 months).
-      const keep = new Date(p.until); keep.setUTCFullYear(keep.getUTCFullYear() + 1);
-      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang), email: to, joinUrl: joinUrl || site, site }) });
+      // The cloud saves: deleted two weeks after the prize (deleteAfter), or, for a winner who had some before, kept as
+      // the terms say (12 months without a subscription), then they may go.
+      const keep = p.deleteAfter ? new Date(p.deleteAfter) : new Date(p.until);
+      if (!p.deleteAfter) keep.setUTCFullYear(keep.getUTCFullYear() + 1);
+      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
+        surely: Boolean(p.deleteAfter), email: to, joinUrl: joinUrl || site, site }) });
       done.push({ reminded: p.sub });
     }
     return done;
