@@ -189,28 +189,25 @@ try {
   const unlocked = await j.waitForSelector(`#sets-lib tr:has-text("${early.name}") button[data-lib-get]`, { timeout: 30000 }).then(() => true, () => false);
   check('joined from Become a Club Legend: the row unlocks without a reload', unlocked);
   await jctx.close();
-  // ---- An account that sends no statistics: listed in People, found by its email, given a level ----
+  // ---- An account that sends no statistics: listed in People, found with the search, given a level there ----
   {
-    check('the admin API finds no account for an unknown email', (await fetch(`${BASE}/api/admin/account?email=nobody%40example.com`, { headers: auth })).status === 404);
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });
     const a = await c.newPage();
     a.on('dialog', (d) => d.accept());
     await a.goto(`${BASE}/admin#people`);
     await a.waitForSelector('#people tr.person');
+    check('no separate find-by-email form: People lists every account', await a.locator('#find-form, #find-email').count() === 0);
+    await a.fill('#filter', 'QUIET@example');
     const quietRow = a.locator('#people tr.person', { hasText: 'quiet@example.com' });
-    check('People lists an account that sent no statistics, marked so', await quietRow.count() === 1 && /no statistics/.test(await quietRow.textContent()),
+    await quietRow.waitFor({ timeout: 10000 }).catch(() => {});
+    check('the search finds an account that sent no statistics, marked so', await quietRow.count() === 1 && /no statistics/.test(await quietRow.textContent()),
       await quietRow.count() ? await quietRow.textContent() : 'not listed');
     await quietRow.click();
     const quietDetail = await a.locator('#people tr.detail').textContent().catch(() => '');
     check('its detail: sign-up and last sign-in, no play', /Signed up/.test(quietDetail) && /Last sign-in/.test(quietDetail) && !/visits/.test(quietDetail), quietDetail.slice(0, 160));
-    await a.fill('#find-email', ' QUIET@example.com ');
-    await a.click('#find-go');
-    await a.waitForSelector('#find-result [data-give-level="legend"]', { timeout: 10000 }).catch(() => {});
-    check('Find an account by email: found, with its level and the Give buttons', /quiet@example\.com/.test(await a.textContent('#find-result'))
-      && await a.locator('#find-result [data-give-level="legend"]').count() === 1, (await a.textContent('#find-result')).slice(0, 120));
-    await a.click('#find-result [data-give-level="legend"]');
-    await a.waitForFunction(() => /Club Legend · gift/.test(document.getElementById('find-result').textContent), null, { timeout: 10000 }).catch(() => {});
-    check('Give Club Legend there: the account has the gift', /Club Legend · gift/.test(await a.textContent('#find-result')), (await a.textContent('#find-result')).slice(0, 160));
+    await quietRow.locator('[data-give-level="legend"]').click();
+    await a.waitForFunction(() => /quiet@example\.com[\s\S]*Club Legend · gift/.test(document.getElementById('people').textContent), null, { timeout: 10000 }).catch(() => {});
+    check('Give Club Legend on its row: the account has the gift', /Club Legend · gift/.test(await quietRow.textContent()), (await quietRow.textContent()).slice(0, 160));
     await c.close();
   }
 } finally {

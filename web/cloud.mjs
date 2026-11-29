@@ -561,14 +561,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return list.filter((r) => r && r.sub).map((r) => ({ sub: r.sub, email: r.email ?? '', name: r.name ?? '', created: r.created ?? null, seen: r.seen ?? null }));
   }
 
-  // The account of an email (any case), for the admin page's find form. { sub, email, name } or null.
-  async function findAccount(email) {
-    const want = String(email ?? '').trim().toLowerCase();
-    if (!want) return null;
-    const found = (await allAccounts()).find((r) => String(r.email).toLowerCase() === want);
-    return found ? { sub: found.sub, email: found.email, name: found.name } : null;
-  }
-
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
   async function memberships() {
     if (!coffee) return { on: false, levels: null, members: [], last: null };
@@ -969,7 +961,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOf,
     planOfSub,
     give,
-    findAccount,
     accounts: allAccounts,
     memberships,
     async handle(req, res, url) {
