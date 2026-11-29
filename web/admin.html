@@ -243,7 +243,7 @@
         <label class="check"><input type="checkbox" id="linked"> Browsers that signed in</label>
       </div>
       <form class="tools" id="find-form" autocomplete="off"><input id="find-email" type="search" placeholder="Find an account by email" aria-label="Find an account by email">
-        <button id="find-go" class="small">Find</button><span class="muted small">for a player People does not list (one who said No to the statistics)</span></form>
+        <button id="find-go" class="small">Find</button><span class="muted small">People lists every account; this finds one by its email</span></form>
       <div id="find-result"></div>
       <p class="status" id="people-status"></p>
       <table class="stack people-table"><thead><tr id="people-head"></tr></thead><tbody id="people"></tbody></table>
@@ -525,8 +525,8 @@ $('people').onclick = (e) => {
 
 // The account's level (the server reads each account record; cloud.mjs planOfSub): where it comes from (paid, a gift,
 // an admin, the server's list), and the buttons that give Squad Player or Club Legend, or take a gift back.
-// An account by its email (/api/admin/account): People lists only the accounts that send statistics, so a player who
-// said No to them is found here, with the same level line and Give buttons.
+// An account by its email (/api/admin/account), with the same level line and Give buttons. People lists every account
+// (server.mjs adds the ones that said No to the statistics, from their account records, marked noStats).
 let found = null;
 function drawFound(msg = '') {
   $('find-result').innerHTML = msg ? `<p class="status">${esc(msg)}</p>` : found
@@ -588,7 +588,8 @@ async function give(id, level) {
 function whoHtml(p, byId, browsersOf) {
   if (p.kind === 'account') {
     const n = browsersOf[p.id]?.length ?? 0;
-    return `<div class="main">${esc(p.email)}</div><div class="sub">${esc(p.name)}${n ? `${p.name ? ' · ' : ''}${n} ${n === 1 ? 'browser' : 'browsers'}` : ''}</div>`;
+    const extra = [n ? `${n} ${n === 1 ? 'browser' : 'browsers'}` : '', p.noStats ? '<span class="muted">no statistics</span>' : ''].filter(Boolean).join(' · ');
+    return `<div class="main">${esc(p.email)}</div><div class="sub">${esc(p.name)}${extra ? `${p.name ? ' · ' : ''}${extra}` : ''}</div>`;
   }
   return `<div class="main">Anonymous <code>${esc(p.id.slice(2, 10))}</code></div>${p.account ? `<div class="sub">signed in as ${esc(byId[p.account]?.email ?? 'an account')}</div>`
     : `<div class="sub">${esc(p.browser)}</div>`}`;
@@ -599,6 +600,10 @@ function detailHtml(p, browsersOf) {
   const sized = (x) => `${num(x?.n ?? 0)} · ${mb(x?.bytes ?? 0)}`;
   const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const reports = p.reports + mine.reduce((a, b) => a + (b.reports ?? 0), 0);
+  // An account that said No to the statistics: only what its account record holds.
+  if (p.noStats) return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
+    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'no statistics (the player said No to them)')}${fact('Id', `<code>${esc(p.id)}</code>`)}
+  </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button></div></td></tr>`;
   return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
     ${fact('First seen', esc(when(p.first)))}${fact('Last seen', esc(when(p.last)))}${fact('Played', `${hours(p.seconds)} in ${num(p.sessions)} visits, ${num(p.days)} days`)}
     ${fact('Saves', sized(p.saves))}${fact('Older copies', sized(p.older))}${fact('Data sets', sized(p.sets))}

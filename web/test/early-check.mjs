@@ -42,8 +42,8 @@ await hook(coffeeEvent('membership.started', { email: 'squad@example.com', id: 8
 await hook(coffeeEvent('membership.started', { email: 'gold@example.com', id: 802, level: 'Gold', levelId: 9, created: t }));
 const squadCookie = await account('7100001', 'squad@example.com');
 await account('7100002', 'free@example.com');
-// An account that said No to the statistics: signed in, no visit counted, so People does not list it (a player, 26
-// November 2026: the admin could not find him to give him a level).
+// An account that said No to the statistics: signed in, no visit counted. People still lists it, from its account
+// record (a player, 26 November 2026: the admin could not find him to give him a level).
 async function quietAccount(sub, email) {
   google.user = { sub, email, email_verified: true, name: email.split('@')[0] };
   const start = await fetch(`${BASE}/auth/google/start`, { redirect: 'manual' });
@@ -189,7 +189,7 @@ try {
   const unlocked = await j.waitForSelector(`#sets-lib tr:has-text("${early.name}") button[data-lib-get]`, { timeout: 30000 }).then(() => true, () => false);
   check('joined from Become a Club Legend: the row unlocks without a reload', unlocked);
   await jctx.close();
-  // ---- An account People does not list (no statistics): found by its email, given a level ----
+  // ---- An account that sends no statistics: listed in People, found by its email, given a level ----
   {
     check('the admin API finds no account for an unknown email', (await fetch(`${BASE}/api/admin/account?email=nobody%40example.com`, { headers: auth })).status === 404);
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });
@@ -197,7 +197,12 @@ try {
     a.on('dialog', (d) => d.accept());
     await a.goto(`${BASE}/admin#people`);
     await a.waitForSelector('#people tr.person');
-    check('People does not list an account that sent no statistics', !(await a.textContent('#people')).includes('quiet@example.com'));
+    const quietRow = a.locator('#people tr.person', { hasText: 'quiet@example.com' });
+    check('People lists an account that sent no statistics, marked so', await quietRow.count() === 1 && /no statistics/.test(await quietRow.textContent()),
+      await quietRow.count() ? await quietRow.textContent() : 'not listed');
+    await quietRow.click();
+    const quietDetail = await a.locator('#people tr.detail').textContent().catch(() => '');
+    check('its detail: sign-up and last sign-in, no play', /Signed up/.test(quietDetail) && /Last sign-in/.test(quietDetail) && !/visits/.test(quietDetail), quietDetail.slice(0, 160));
     await a.fill('#find-email', ' QUIET@example.com ');
     await a.click('#find-go');
     await a.waitForSelector('#find-result [data-give-level="legend"]', { timeout: 10000 }).catch(() => {});

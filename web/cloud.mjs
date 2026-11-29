@@ -548,22 +548,28 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { ok: true });
   }
 
-  // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
-  // The account of an email (any case), for the admin page: People lists only the accounts that send statistics, so an
-  // account that said No to them is found here, its record read from the store. { sub, email, name } or null.
+  // Every account record in the store, for the admin page: People lists each account, whether or not it sends
+  // statistics (an account that said No to them shows what its record holds). [{ sub, email, name, created, seen }].
+  async function allAccounts() {
+    const keys = (await s3.list('accounts/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
+    const list = [];
+    for (let i = 0; i < keys.length; i += 8) {                     // 8 records at a time
+      list.push(...await Promise.all(keys.slice(i, i + 8).map(async (k) => {
+        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
+      })));
+    }
+    return list.filter((r) => r && r.sub).map((r) => ({ sub: r.sub, email: r.email ?? '', name: r.name ?? '', created: r.created ?? null, seen: r.seen ?? null }));
+  }
+
+  // The account of an email (any case), for the admin page's find form. { sub, email, name } or null.
   async function findAccount(email) {
     const want = String(email ?? '').trim().toLowerCase();
     if (!want) return null;
-    const keys = (await s3.list('accounts/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
-    for (let i = 0; i < keys.length; i += 8) {                     // 8 records at a time
-      const found = (await Promise.all(keys.slice(i, i + 8).map(async (k) => {
-        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
-      }))).find((r) => r && String(r.email ?? '').toLowerCase() === want && r.sub);
-      if (found) return { sub: found.sub, email: found.email, name: found.name ?? '' };
-    }
-    return null;
+    const found = (await allAccounts()).find((r) => String(r.email).toLowerCase() === want);
+    return found ? { sub: found.sub, email: found.email, name: found.name } : null;
   }
 
+  // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
   async function memberships() {
     if (!coffee) return { on: false, levels: null, members: [], last: null };
     const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
@@ -964,6 +970,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     give,
     findAccount,
+    accounts: allAccounts,
     memberships,
     async handle(req, res, url) {
       try {

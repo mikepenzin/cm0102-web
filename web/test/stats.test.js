@@ -141,9 +141,12 @@ test('the routes: a beat only from the page, the admin data only for an admin', 
   writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
   const stats = createStats();
   const signedIn = (req) => (req.headers.cookie === 'admin' ? { sub: '1', email: 'boss@example.com' } : req.headers.cookie === 'user' ? { sub: '2', email: 'p@example.com' } : null);
-  const plans = { 2: { cloud: false, from: null, given: false, until: null } };
+  const plans = { 2: { cloud: false, from: null, given: false, until: null }, 3: { cloud: true, from: 'given', given: true, until: null, level: 'squad' } };
+  // The account records (cloud.mjs accounts): 2 sends statistics, 3 said No to them (a player the admin must still see).
+  const records = [{ sub: '2', email: 'p@example.com', name: 'P', created: '2026-11-01T10:00:00.000Z', seen: '2026-11-20T10:00:00.000Z' },
+    { sub: '3', email: 'quiet@example.com', name: 'Quiet One', created: '2026-11-02T10:00:00.000Z', seen: '2026-11-21T10:00:00.000Z' }];
   const cloud = { userOf: signedIn, handle: (req, res) => { res.writeHead(404); res.end(); },
-    planOfSub: async (sub) => plans[sub] ?? null,
+    planOfSub: async (sub) => plans[sub] ?? null, accounts: async () => records,
     give: async (sub, level, by) => { if (!plans[sub]) return null; plans[sub] = { cloud: Boolean(level), from: level ? 'given' : null, given: Boolean(level), until: null, by, level }; return plans[sub]; } };
   const server = createApp({ gameDir, buildDir, manifestPath, stats, cloud, admins: ['Boss@example.com'], adminToken: 'a-token-of-16-chars-or-more' });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -167,10 +170,18 @@ test('the routes: a beat only from the page, the admin data only for an admin', 
     const asAdmin = await fetch(`${base}/api/admin/stats`, { headers: { cookie: 'admin' } });
     assert.equal(asAdmin.status, 200);
     const sum = await asAdmin.json();
-    assert.equal(sum.totals.people, 1, 'the browser signed in: one person');
+    assert.equal(sum.totals.people, 2, 'the browser signed in, and the account that sends no statistics: two people');
+    assert.equal(sum.totals.accounts, 2, 'both accounts');
+    const quiet = sum.people.find((p) => p.id === 'g:3');
+    assert.deepEqual(quiet && { kind: quiet.kind, email: quiet.email, name: quiet.name, first: quiet.first, last: quiet.last, noStats: quiet.noStats, seconds: quiet.seconds },
+      { kind: 'account', email: 'quiet@example.com', name: 'Quiet One', first: Date.parse('2026-11-02T10:00:00.000Z'), last: Date.parse('2026-11-21T10:00:00.000Z'), noStats: true, seconds: 0 },
+      'an account that said No to the statistics is listed: what the account record holds, no play');
+    assert.deepEqual(quiet.plan, plans[3], 'with its plan');
+    assert.equal(sum.people.filter((p) => p.id === 'g:2').length, 1, 'an account that sends statistics is listed once');
+    assert.equal(stats.data.people['g:3'], undefined, 'nothing of it goes into the statistics');
     assert.equal(sum.totals.hours, 120 / 3600, 'its play before and after the sign-in');
     assert.deepEqual([sum.totals.allowed30, sum.totals.declined30], [1, 2], 'one yes, two no');
-    assert.equal(sum.people.length, 2, 'the answers add no person');
+    assert.equal(sum.people.length, 3, 'the answers add no person (the browser, its account, the quiet account)');
     assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { authorization: 'Bearer a-token-of-16-chars-or-more' } })).status, 200);
     assert.deepEqual(sum.people.find((p) => p.id === 'g:2').plan, plans[2], 'each account with its plan');
     assert.equal(stats.data.people['g:2'].plan, undefined, 'the plan is not kept in the statistics');

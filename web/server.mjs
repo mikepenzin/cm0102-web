@@ -237,6 +237,21 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     const sum = await stats.summary();
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
+    // Every signed-in account is listed, even one that said No to the statistics: what its account record holds
+    // (email, name, created, last sign-in), no play. Its plan comes below, with the others'.
+    if (cloud?.accounts) {
+      const listed = new Set(sum.people.filter((p) => p.kind === 'account').map((p) => p.id));
+      let records = [];
+      try { records = await cloud.accounts(); } catch (e) { console.log(`admin: accounts not read: ${e.message}`); }
+      for (const r of records) {
+        if (listed.has(`g:${r.sub}`)) continue;
+        sum.people.push({ id: `g:${r.sub}`, kind: 'account', email: r.email, name: r.name,
+          first: Date.parse(r.created) || null, last: Date.parse(r.seen) || Date.parse(r.created) || null,
+          seconds: 0, sessions: 0, days: 0, reports: 0, noStats: true });
+        sum.totals.people += 1; sum.totals.accounts += 1;
+      }
+      sum.people.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
+    }
     if (cloud?.planOfSub) {
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
       for (let i = 0; i < accounts.length; i += 8) {             // the account records, 8 at a time
@@ -269,7 +284,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     return;
   }
   if (path === '/api/admin/account' && req.method === 'GET') {
-    // An account by its email (People lists only the accounts that send statistics): { id, email, name, plan }.
+    // An account by its email, for the find form: { id, email, name, plan }.
     if (!cloud?.findAccount) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
     const a = await cloud.findAccount(url.searchParams.get('email'));
     if (!a) { json(res, 404, { error: 'no account with that email: the player signs in once first' }); return; }

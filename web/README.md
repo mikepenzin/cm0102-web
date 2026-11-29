@@ -364,7 +364,9 @@ at (reports sent by players, reports in the last 24 hours, a message that comes 
 totals (people, accounts and anonymous, active today, in 7 and 30 days, hours played, saves, older copies, data sets,
 errors) and four charts of the last 7, 30 or 90 days (people active a day, hours played, new people, error reports),
 each against the days before. People: 50 at a time, searchable, sortable, with filters (accounts, anonymous, Cloud
-Saves, with errors, seen in 7 days); a row opens its details. Error reports: the messages that come most, then each
+Saves, with errors, seen in 7 days); a row opens its details. Every signed-in account is listed: one that said No to
+the statistics comes from its account record (`cloud.accounts()`), marked "no statistics", with its email, name, sign-up
+and last sign-in, and no play. Error reports: the messages that come most, then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
 without opening). A phone gets each row as a card.
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
