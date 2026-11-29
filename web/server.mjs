@@ -27,13 +27,14 @@ import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
 import { s3FromEnv } from './s3.mjs';
+import { moveDates, movePhase } from './move.js';
 import { spool, unspool } from './spool.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
 export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'admin.html', 'package.json'];
@@ -216,6 +217,15 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     }
     return;
   }
+  if (path === '/api/stats/moved') {
+    // A browser moved its saves to the new address (move.js): counted for the day, with no id.
+    if (req.method !== 'POST') { json(res, 405, { error: 'POST only' }); return; }
+    const from = req.headers.origin;
+    if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
+    await stats.moved(await readJson(req, 1024));
+    json(res, 204, null);
+    return;
+  }
   if (path === '/api/stats/beat' || path === '/api/report') {
     if (req.method !== 'POST') { json(res, 405, { error: 'POST only' }); return; }
     const from = req.headers.origin;
@@ -323,7 +333,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
 // stats: the statistics (stats.mjs), or null for none; statsMode: 'optin' (the page asks first: nothing is sent or stored
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, releaseCacheMs = 10000, library = null, early = null }) {
+  adminToken = null, releaseCacheMs = 10000, library = null, early = null, move = null, publicUrl = null, now = () => Date.now() }) {
+  // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
+  const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
+  const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
+  const wwwHost = (() => { try { const h = new URL(canonical).host; return h && !h.startsWith('www.') ? `www.${h}` : null; } catch { return null; } })();
+  const oldHosts = new Set((moveInfo?.from ?? []).map((o) => { try { return new URL(o).host; } catch { return null; } }).filter(Boolean));
   let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });
   let released = { at: 0, release: null };              // /version.json's answer and when it was worked out
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
@@ -331,7 +346,18 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
   return http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
-      if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/report'
+      if (wwwHost && req.headers.host === wwwHost) {     // www: the one address (the sign-in knows only that one)
+        res.writeHead(301, { Location: `${canonical}${url.pathname}${url.search}`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
+      if (moveInfo && oldHosts.has(req.headers.host) && url.pathname !== '/healthz'
+        && movePhase(moveInfo, moveInfo.from.find((o) => new URL(o).host === req.headers.host), now()) === 'gone') {
+        res.writeHead(301, { Location: `${moveInfo.to}${url.pathname}${url.search}`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
+      if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
         statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, early }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
@@ -394,6 +420,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
           library: Boolean(library),                                       // Get a database (library.mjs)      // the footer's "Made with ♥ by" (CM_SELLER)
           stats: stats ? { mode: statsMode } : null,
+          move: moveInfo,                                                  // the move to a new address (move.js)
           release: releaseOf(inv),
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -511,8 +538,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // The asker's level: a database still early is for Club Legends (early.mjs, levels.mjs).
     levelOf: async (req) => { const u = cloud?.userOf(req); return u ? (await cloud.planOf(u)).level : 'free'; } }) : null;
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
+  // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
+  // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
+  const moveDate = /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_MOVE_DATE ?? '') ? process.env.CM_MOVE_DATE : null;
+  const moveTo = (process.env.CM_MOVE_TO ?? process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
+  const moveOld = (process.env.CM_MOVE_OLD ? process.env.CM_MOVE_OLD.split(',') : [process.env.FLY_APP_NAME && `https://${process.env.FLY_APP_NAME}.fly.dev`])
+    .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
+  const move = moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
+  console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   const server = createApp({ gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, early });
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); process.exit(0); });

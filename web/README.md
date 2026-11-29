@@ -570,7 +570,10 @@ deleted until the subscription is canceled. In Paddle (start in the sandbox, `sa
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the client of step 1 |
 | `CM_SESSION_SECRET` | 32 characters or more, random (`openssl rand -base64 48`): seals the cookies. A new one signs everyone out |
-| `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used) |
+| `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
+| `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
+| `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
+| `CM_MOVE_OLD` | the old addresses, comma separated (default `https://<FLY_APP_NAME>.fly.dev`) |
 | `CM_CLOUD_USERS` | emails with cloud saves, comma-separated |
 | `CM_CLOUD_FOR` | `everyone`: every signed-in account has cloud saves |
 | `CM_PRICE` | the monthly price of the Squad Player level on Buy Me a Coffee, which the page and the pricing page name (default `$5 a month`). No page names another level's price, and the terms name no amount: each level's price is its own there |
@@ -1036,6 +1039,37 @@ wait; the saves of the flight stay in the browser, and Cloud Saves send them onc
 must have room for the game files (a browser that refuses them, as one with a full disk does, has nothing to start
 from), and Safari deletes a site's files after 7 days without a visit unless the page is on the home screen.
 
+## The move to a new address
+
+The page moves from its fly.dev address to `cm0102.app` (`docs/specs/2026-11-29-move-to-cm0102-app-spec.md`,
+`move.js`). A browser keeps a site's data per address, so a player's saves, older copies, data sets, tactics and the
+page's choices stay at the old address until they are moved. One server serves both addresses; `CM_MOVE_DATE`
+(YYYY-MM-DD) starts the move, `CM_MOVE_TO` (else `CM_PUBLIC_URL`) is the new address, `CM_MOVE_OLD` (else the app's
+fly.dev address) the old ones; `files.json` gives the page the move and its dates.
+
+- From the day, for four months: both addresses run the game. The old one shows the move card above the start box:
+  Move my saves (or Go to the new address when this browser keeps nothing), and Later (back after a day). The card
+  names the last day.
+- Months four to six: the old address runs only the card (and a line in the start box); the game no longer starts there.
+- After six months the server sends every request to the old address on to the new one (301), Fly's check aside.
+  Saves still left at the old address in a browser stay in that browser, out of the page's reach.
+- `www.` of the public address goes on to the address itself (the sign-in knows only that one).
+
+Move my saves opens the new address (`/?move=1`), and the two pages talk with postMessage, each checking the other's
+address (the new page takes records only from the old addresses and only from the page that opened it). The records go
+as the browser keeps them: IDBFS's store of the user folder (`/user`, `FILE_DATA`), the vault's store and its parts.
+A Blob passes without being read, one record at a time, each answered, so a large save is never in memory twice; the
+new page checks each Blob's size. Nothing is overwritten (`planMove`): a file there already the same (size and time)
+is left, another one is written as "Name (moved).sav" ("(moved 2)" …), a data set with a file that differs moves whole
+as "Set (moved)", and the game's own files at the top of the user folder (settings.txt, game.cfg) stay as the new
+address has them. The page's choices go when the new address has none (language, the statistics answer and its id,
+the tour seen, the colours, the shortlists); its state (the tab's turn, the vault's marks, the cloud's notes) does not.
+The new page takes nothing while another tab there plays the game (its next save of the user folder would remove what
+came), and starts its own game only after the move. The old address keeps its copies and remembers the move
+(`cm0102-moved`): at its next visit it opens the new address by itself, with Stay here this time and Move again. A
+Cloud Saves member's saves come from the cloud at the sign-in on the new address anyway (one sign-in per address).
+The admin Overview counts the browsers that moved and their saves (`/api/stats/moved`, no id).
+
 ## Browser requirements
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
@@ -1194,6 +1228,11 @@ What to know about the Asyncify engine:
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
   player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
   badge, Get), and the account dialog's level.
+- `NODE_PATH=$(npm root -g) node web/test/move-check.mjs [screenshot folder]`: the move to a new address, with one
+  server at two addresses (127.0.0.1 the old, localhost the new): the card, Move my saves (saves, older copies, a save
+  in three parts, a data set and its notes, tactics, the page's choices), the old copies kept and the move remembered,
+  a second move that leaves what is the same and names a changed save "(moved)", ?move=1 with no old page, and five
+  months on the old address with the card only.
 - `NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]`: the Scout in Chromium on a saved game
   of ten players, with `/api/me` played by Playwright: a free player (3 matches, the rest held back and nowhere in the
   page, the invitation that opens the Account dialog), a filter, a match opened (and Back on a phone), a member (every

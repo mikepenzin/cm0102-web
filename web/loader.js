@@ -29,6 +29,7 @@ import { mountPlay } from './play.js';
 import { watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
+import { MOVED_KEY, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 
@@ -170,6 +171,98 @@ function mountStatsChoice(info) {
   account.onAccountChange(follow);
   account.ready.then(follow);
   follow(account.me);
+}
+
+// The move to the new address (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md). The old address shows the
+// move card (and, four months on, only the card: the game no longer starts there); the new one, opened by Move my saves
+// (?move=1), takes the saves before the game starts, so no tab of it holds the user folder meanwhile.
+const MOVE_LATER_KEY = 'cm0102-move-later';
+function movedText(s) {
+  const parts = [tn(s.saves, { one: '{n} save', other: '{n} saves' }), tn(s.older, { one: '{n} older copy', other: '{n} older copies' }),
+    tn(s.sets, { one: '{n} data set', other: '{n} data sets' }), tn(s.tactics ?? 0, { one: '{n} tactic', other: '{n} tactics' }),
+    tn(s.other, { one: '{n} other file', other: '{n} other files' })];
+  return parts.filter((p, i) => i === 0 || [s.older, s.sets, s.tactics, s.other][i - 1]).join(', ');
+}
+async function moveStep(info) {
+  const phase = movePhase(info.move, location.origin);
+  if (!phase || phase === 'gone') return;
+  const card = $('move-card'), to = info.move.to, host = new URL(to).host;
+  const stops = new Date(`${moveDates(info.move).stops}T00:00:00Z`).toLocaleDateString(language(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  let draw = () => {};
+  const show = (f) => { draw = f; card.innerHTML = f(); card.hidden = false; };
+  onLanguage(() => { if (!card.hidden) card.innerHTML = draw(); });
+  const on = (id, f) => { const b = card.querySelector(`#${id}`); if (b) b.onclick = f; };
+  if (phase === 'new') {
+    if (new URLSearchParams(location.search).get('move') !== '1') return;
+    history.replaceState(null, '', '/');
+    show(() => `<p><b>${esc(t('Moving your saves here'))}</b> <span id="move-progress">${esc(t('Waiting for the old address…'))}</span></p>`);
+    try {
+      const busy = async () => Boolean((await navigator.locks?.query?.())?.held?.some((l) => l.name === TURN));
+      const summary = await receiveMove({ from: info.move.from, busy,
+        onProgress: ({ done, total }) => { const p = $('move-progress'); if (p) p.textContent = t('{done} of {total}', { done, total }); } });
+      log(`page: the move: ${JSON.stringify(summary)}`);
+      const kept = localStorage.getItem(LANG_KEY);
+      if (kept && kept !== language()) setLanguage(kept);
+      fetch('/api/stats/moved', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+        body: JSON.stringify({ saves: summary.saves, sets: summary.sets }) }).catch(() => {});
+      show(() => `<p><b>${esc(t('Your saves are here now'))}</b> ${esc(t('Moved: {list}.', { list: movedText(summary) }))}
+        ${summary.failed.length ? esc(t('{n} files did not move: {names}. Try again from the old address.', { n: summary.failed.length, names: summary.failed.slice(0, 5).join(', ') })) : ''}</p>
+        <div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
+      on('move-ok', () => { card.hidden = true; });
+    } catch (e) {
+      log(`page: the move did not happen: ${e.message}`);
+      show(() => `<p><b>${esc(t('The move did not happen'))}</b> ${esc(e.key ? t(e.key) : e.message)}</p><div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
+      on('move-ok', () => { card.hidden = true; });
+    }
+    return;
+  }
+  // The old address.
+  const goThere = () => { leaving = true; location.href = to; };
+  const later = () => { try { localStorage.setItem(MOVE_LATER_KEY, String(Date.now())); } catch { /* storage off */ } card.hidden = true; };
+  const movedOn = localStorage.getItem(MOVED_KEY);
+  const what = await inventory().catch(() => null);
+  const has = what && (what.saves + what.older + what.sets + what.tactics + what.other) > 0;
+  const laterAt = Number(localStorage.getItem(MOVE_LATER_KEY) ?? 0);
+  const until = phase === 'notice' ? esc(t('This address works until {date}.', { date: stops })) : esc(t('The game no longer runs at this address.'));
+  const ask = () => show(() => `<p><b>${esc(t('We\'ve moved to {host}', { host }))}</b> ${has
+      ? esc(t('Your saves in this browser stay here until you move them. One click copies them to the new address, browser to browser: nothing goes through our server.'))
+      : ''} ${until}</p>
+    <div class="row">${has ? `<button class="primary" id="move-go">${esc(t('Move my saves'))}</button>` : `<button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>`}
+      ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`);
+  const wire = () => { on('move-go', start); on('move-there', goThere); on('move-later', later); };
+  async function start() {
+    if (running && !confirm(t('Save your game first: the move copies what is saved. Move now?'))) return;
+    show(() => `<p><b>${esc(t('Moving your saves to {host}', { host }))}</b> <span id="move-progress">${esc(t('Opening the new address…'))}</span></p>`);
+    try {
+      const summary = await sendMove({ to,
+        onProgress: ({ done, total }) => { const p = $('move-progress'); if (p) p.textContent = t('{done} of {total}', { done, total }); } });
+      log(`page: the move: ${JSON.stringify(summary)}`);
+      show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Moved: {list}.', { list: movedText(summary) }))}
+        ${summary.failed.length ? esc(t('{n} files did not move: {names}.', { n: summary.failed.length, names: summary.failed.slice(0, 5).join(', ') })) : esc(t('The copies here stay, until you clear this site\'s data.'))}</p>
+        <div class="row"><button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>${summary.failed.length ? `<button id="move-go">${esc(t('Try again'))}</button>` : ''}</div>
+        ${summary.failed.length ? `<p class="small">${esc(t('Or download them here (Saved games, Download all) and upload them there.'))}</p>` : ''}`);
+      wire();
+    } catch (e) {
+      log(`page: the move did not happen: ${e.message}`);
+      show(() => `<p><b>${esc(t('The move did not happen'))}</b> ${esc(e.key ? t(e.key) : e.message)}</p>
+        <div class="row"><button class="primary" id="move-go">${esc(t('Try again'))}</button></div>
+        <p class="small">${esc(t('Or download them here (Saved games, Download all) and upload them there.'))}</p>`);
+      wire();
+    }
+  }
+  if (movedOn && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
+    // Moved before: the new address opens by itself, with a way to stay this once.
+    show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Opening it…'))}</p>
+      <div class="row"><button id="move-stay">${esc(t('Stay here this time'))}</button><button id="move-again">${esc(t('Move again'))}</button></div>`);
+    const timer = setTimeout(goThere, 4000);
+    on('move-stay', () => { clearTimeout(timer); try { sessionStorage.setItem('cm0102-move-stay', '1'); } catch { /* off */ } card.hidden = true; });
+    on('move-again', () => { clearTimeout(timer); ask(); wire(); });
+  } else if (phase === 'moveOnly' || Date.now() - laterAt > 86400000) { ask(); wire(); }
+  if (phase === 'moveOnly') {
+    status(() => t('This address has moved to {host}', { host }));
+    overlay(() => `<p>${esc(t('Move your saves with the card above, then play at {host}.', { host }))}</p>`);
+    await new Promise(() => {});                      // the game does not start here any more: the card stays
+  }
 }
 
 // What the user folder keeps in memory, for the log: the page holds all of it while the game runs.
@@ -1455,6 +1548,7 @@ async function start() {
     const said = problems.map(english).join(' ');
     log(`page: blocked: ${said}`); stats.report(`blocked: ${said}`, [], 'requirements'); blocked(problems); return;
   }
+  await moveStep(info);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch((e) => log(`page: no service worker: ${e}`));
   const cache = await openCache();
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);

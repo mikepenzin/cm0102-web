@@ -40,7 +40,7 @@ const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const PERSON_COUNTS = ['seconds', 'sessions', 'days', 'reports'];
-const DAY_COUNTS = ['seconds', 'sessions', 'new', 'reports', 'allowed', 'declined'];
+const DAY_COUNTS = ['seconds', 'sessions', 'new', 'reports', 'allowed', 'declined', 'moved', 'movedSaves'];
 
 // The object as the store holds it now (theirs), with this machine's changes since it last read it (from base to
 // mine) added. A count adds this machine's part to theirs; any other field of a person comes from the record that saw
@@ -347,6 +347,18 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     dirty = true;
   }
 
+  // A browser moved its saves to the new address (move.js): counts of the day, nothing of the player.
+  async function moved({ saves = 0 } = {}) {
+    await ready;
+    const t = now();
+    rollDay(t);
+    const d = dayOf(day(t));
+    const n = Math.floor(Number(saves));
+    d.moved = (d.moved ?? 0) + 1;
+    d.movedSaves = (d.movedSaves ?? 0) + (Number.isFinite(n) && n > 0 ? Math.min(n, 10000) : 0);
+    dirty = true;
+  }
+
   // A report file for the admin page; a sent save comes with a link to get it (an hour).
   async function reportFile(key) {
     if (!/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/.test(key) || !store) return null;
@@ -447,6 +459,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
         older: sum((p) => p.older?.n ?? 0), olderBytes: sum((p) => p.older?.bytes ?? 0), sets: sum((p) => p.sets?.n ?? 0),
         setsBytes: sum((p) => p.sets?.bytes ?? 0), reports7: data.reports.filter((r) => Date.parse(r.at) >= t - 7 * 86400000).length,
         // the answers to the question about the statistics in the last 30 days (players who said no are counted only here)
+        moved: days.reduce((a, d) => a + (d.moved ?? 0), 0), movedSaves: days.reduce((a, d) => a + (d.movedSaves ?? 0), 0),
         allowed30: days.filter((d) => d.day >= day(t - 30 * 86400000)).reduce((a, d) => a + (d.allowed ?? 0), 0),
         declined30: days.filter((d) => d.day >= day(t - 30 * 86400000)).reduce((a, d) => a + (d.declined ?? 0), 0),
       },
@@ -470,7 +483,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, report, send, saveLink, saveDone, saveBody, reportFile, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

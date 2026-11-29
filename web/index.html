@@ -138,6 +138,8 @@
   @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } }
   .tour-target { outline: 2px solid var(--accent) !important; outline-offset: 2px; position: relative; z-index: 7; }
   @media (max-width: 520px) { #consent, .consent-card { right: 12px; max-width: none; } }
+  /* The move card (loader.js, moveStep): above the start box, in the middle, the first thing seen. */
+  .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
   /* The boxes over the game: start, progress, errors. */
   #overlay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px;
@@ -618,6 +620,7 @@
         <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <span class="legal-en" data-t>(English)</span></div>
       <p class="small" data-t>You can change it any time in Help, Statistics.</p>
     </div>
+    <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
       <div class="row"><button id="stats-notice-ok" data-t>OK</button>

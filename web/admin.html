@@ -420,6 +420,7 @@ function renderOverview() {
       <div class="what">${a.text}${a.sub ? `<span class="small muted">${esc(a.sub)}</span>` : ''}</div>${a.act ? `<button class="small" data-act="${i}">${a.label}</button>` : ''}</div>`).join('')}</div></div>
     <div class="cards">
       ${card('People', num(t.people), `${num(t.accounts)} with an account · ${num(t.anonymous)} anonymous`, '#people')}
+      ${t.moved ? card('Moved to the new address', num(t.moved), `browsers · ${num(t.movedSaves)} saves`) : ''}
       ${card('Active today', num(t.activeToday), `${num(t.active7)} in 7 days · ${num(t.active30)} in 30`)}
       ${card('Hours played', num(Math.round(t.hours)), t.people ? `${(t.hours / t.people).toFixed(1)} h a person` : '')}
       ${card('Members', num(data.accountsOn ? (data.people ?? []).filter((p) => rankOf(levelOf(p)) >= rankOf('squad')).length : t.cloud), (() => {

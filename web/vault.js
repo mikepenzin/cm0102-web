@@ -65,7 +65,7 @@ const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result);
 
 // onBlocked(true): another page's connection holds the opening up, which goes on once it closes; onBlocked(false): it
 // went on. Without onBlocked a blocked opening fails.
-function openDB(idb, name, version, upgrade, onBlocked = null) {
+export function openDB(idb, name, version, upgrade, onBlocked = null) {
   return new Promise((ok, bad) => {
     let r, blocked = false;
     try { r = idb.open(name, version); } catch (e) { bad(e); return; }

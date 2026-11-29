@@ -165,6 +165,11 @@ test('the routes: a beat only from the page, the admin data only for an admin', 
     assert.equal((await choice({}, { choice: 'off' })).status, 403, 'only from the page');
     assert.equal((await choice({ 'x-cm': '1' }, { choice: 'maybe' })).status, 400);
     for (const c of ['off', 'off', 'on']) assert.equal((await choice({ 'x-cm': '1' }, { choice: c })).status, 204);
+    // A browser that moved its saves to the new address (move.js): counted for the day, with no id.
+    const moved = (headers, body) => fetch(`${base}/api/stats/moved`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    assert.equal((await moved({}, { saves: 3 })).status, 403, 'only from the page');
+    assert.equal((await moved({ 'x-cm': '1' }, { saves: 3, sets: 1 })).status, 204);
+    assert.equal((await moved({ 'x-cm': '1' }, { saves: 'x' })).status, 204, 'a count that is not one counts as none');
     assert.equal((await fetch(`${base}/api/admin/stats`)).status, 401);
     assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { cookie: 'user' } })).status, 403);
     const asAdmin = await fetch(`${base}/api/admin/stats`, { headers: { cookie: 'admin' } });
@@ -181,6 +186,7 @@ test('the routes: a beat only from the page, the admin data only for an admin', 
     assert.equal(stats.data.people['g:3'], undefined, 'nothing of it goes into the statistics');
     assert.equal(sum.totals.hours, 120 / 3600, 'its play before and after the sign-in');
     assert.deepEqual([sum.totals.allowed30, sum.totals.declined30], [1, 2], 'one yes, two no');
+    assert.deepEqual([sum.totals.moved, sum.totals.movedSaves], [2, 3], 'two browsers moved, with three saves');
     assert.equal(sum.people.length, 3, 'the answers add no person (the browser, its account, the quiet account)');
     assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { authorization: 'Bearer a-token-of-16-chars-or-more' } })).status, 200);
     assert.deepEqual(sum.people.find((p) => p.id === 'g:2').plan, plans[2], 'each account with its plan');
