@@ -135,7 +135,7 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
 });
 
-test('statistics of an account: a new one is counted from its sign-in, unless the browser said No before; an older one is asked once; the player turns them off and on', async () => {
+test('statistics of an account: a new one is counted from its sign-in, even after a No in the browser; an older one is told once; the player turns them off and on', async () => {
   const record = (sub) => JSON.parse(s3fake.objects.get(`accounts/${sub}.json`).body);
   // A new account: the sign-in dialog said that play is counted.
   const fresh = browser();
@@ -145,11 +145,11 @@ test('statistics of an account: a new one is counted from its sign-in, unless th
   assert.equal(record('1000301').stats, 'on');
   assert.ok(record('1000301').statsTold, 'told at the sign-in');
   assert.equal(await cloudApi.statsOf('1000301'), 'on');
-  // A new account from a browser whose player said No to the statistics: that No stays.
+  // A new account from a browser whose player said No before: the No does not carry over (Help turns it off again).
   const no = browser();
   google.user = { sub: '1000302', email: 'no@example.com', email_verified: true, name: 'No' };
   await no.signIn('page', '&stats=off');
-  assert.equal((await (await no.get('/api/me')).json()).user.stats, 'off', 'the No of the browser stays');
+  assert.equal((await (await no.get('/api/me')).json()).user.stats, 'on', 'counted: an earlier No of the browser does not carry over');
   // An account made before: not told yet (null), so the page shows the notice once; signing in again changes nothing.
   s3fake.objects.set('accounts/1000303.json', { body: Buffer.from(JSON.stringify({ sub: '1000303', email: 'old@example.com', plan: 'free', created: '2026-10-01T00:00:00.000Z' })), etag: '"old"', type: 'application/json', meta: {}, modified: new Date().toISOString() });
   const old = browser();

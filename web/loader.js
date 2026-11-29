@@ -6,7 +6,7 @@
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
 import { SAVE_DIR, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsChoice, statsCounted } from './stats.js';
+import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -153,16 +153,11 @@ function mountStatsChoice(info) {
     $('consent-yes').onclick = () => answer(true);
     $('consent-no').onclick = () => answer(false);
   }
-  // An account not told yet: told once, with its two answers; a No said in this browser before stays the default.
+  // An account not told yet: told once, with OK only (Help, Statistics turns them off). An earlier No in this browser
+  // does not carry over to the account: the player turns them off there once more.
   const drawNotice = () => {
-    const wasNo = statsChoice() === 'off';
-    $('stats-notice-text').textContent = wasNo
-      ? t('Play while signed in now counts for the usage statistics, with your account. You said No to them in this browser, so they stay off unless you turn them on.')
-      : t('Play while signed in now counts for the usage statistics, with your account: how long you play, how many saves and data sets you have, and the browser\'s language. Never your files. It shows us what to fix and improve.');
-    $('stats-notice-ok').textContent = wasNo ? t('Keep them off') : t('OK');
-    $('stats-notice-other').textContent = wasNo ? t('Turn them on') : t('Turn them off');
-    $('stats-notice-ok').onclick = () => answerAccount(!wasNo);
-    $('stats-notice-other').onclick = () => answerAccount(wasNo);
+    $('stats-notice-text').textContent = t('Play while signed in now counts for the usage statistics, with your account: how long you play, how many saves and data sets you have, and the browser\'s language. Never your files. It shows us what to fix and improve.');
+    $('stats-notice-ok').onclick = () => answerAccount(true);
     notice.hidden = false;
   };
   const follow = (me) => {

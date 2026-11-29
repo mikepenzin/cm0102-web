@@ -817,24 +817,29 @@ try {
     await p.evaluate(() => fetch('/auth/logout', { method: 'POST', headers: { 'x-cm': '1' } }));
     // An account made before accounts were counted: its record has no answer.
     await s3.put('accounts/7300002.json', Buffer.from(JSON.stringify({ sub: '7300002', email: 'older@example.com', plan: 'free', created: '2026-09-01T00:00:00.000Z' })), { type: 'application/json' });
+    // This browser said No before: the No does not carry over to the account (the notice, then Help once more).
+    await p.evaluate(() => localStorage.setItem('cm0102-stats', 'off'));
     await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
-    check('an older account: the notice, once, with its two answers', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
-      && (await p.textContent('#stats-notice-ok')) === 'OK' && (await p.textContent('#stats-notice-other')) === 'Turn them off', noticeText.slice(0, 200));
+    check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
+      && /change it any time in Help, Statistics/.test(noticeText) && (await p.textContent('#stats-notice-ok')) === 'OK'
+      && await p.locator('#stats-notice button').count() === 1, noticeText.slice(0, 300));
     check('and not the question of the browser beside it', await p.isHidden('#consent'));
     await shot(p, 'stats-notice');
-    await p.click('#stats-notice-other');
-    await waitFor('the answer', async () => (await meStats()) === 'off');
-    check('Turn them off: the account is off, the notice gone, Help shows them off', await meStats() === 'off' && await p.isHidden('#stats-notice')
-      && !(await p.evaluate(() => document.getElementById('help-stats-on').checked)));
+    check('not counted before OK', await meStats() === null);
+    await p.click('#stats-notice-ok');
+    await waitFor('the answer', async () => (await meStats()) === 'on');
+    check('OK, after a No in this browser: the account is counted, the notice gone, Help shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
+      && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
     await p.waitForSelector('#go');
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
-    await p.check('#help-stats-on').catch(async () => { await p.click('#help-open'); await p.check('#help-stats-on'); });
-    await waitFor('on again', async () => (await meStats()) === 'on');
-    check('Help, Statistics turns the account on again', await meStats() === 'on');
+    await p.click('#help-open');
+    await p.uncheck('#help-stats-on');
+    await waitFor('off', async () => (await meStats()) === 'off');
+    check('Help, Statistics turns the account off', await meStats() === 'off');
     await sctx.close();
   }
 

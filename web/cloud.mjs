@@ -421,9 +421,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function signInStart(req, res, url) {
     const mode = url.searchParams.get('mode') === 'popup' ? 'popup' : 'page';
     const start = googleStart({ clientId, redirectUri: `${origin(req)}/auth/google/callback`, google });
-    // stats=off: this browser's player said No to the statistics before signing in; a new account keeps that No.
-    const statsNo = url.searchParams.get('stats') === 'off';
-    setCookie(res, OAUTH, seal.seal('o', { state: start.state, verifier: start.verifier, mode, ...(statsNo ? { statsNo } : {}) }, 600), { maxAge: 600, secure: secure(req) });
+    setCookie(res, OAUTH, seal.seal('o', { state: start.state, verifier: start.verifier, mode }, 600), { maxAge: 600, secure: secure(req) });
     res.writeHead(302, { Location: start.url, 'Cache-Control': 'no-store' });
     res.end();
   }
@@ -451,9 +449,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const now = new Date().toISOString();
       const record = { plan: 'free', planUntil: null, ...had, sub: user.sub, email: user.email, name: user.name,
         created: had?.created ?? now, seen: now,                 // a plan and a subscription stay as they were
-        // A new account's play is counted (the sign-in dialog says so), unless the browser said No before; an older
-        // account keeps its answer, or has none until the page's notice (statsOf).
-        ...(had ? {} : { stats: o.statsNo ? 'off' : 'on', statsTold: now }) };
+        // A new account's play is counted (the sign-in dialog says so; a No said in the browser before does not carry
+        // over); an older account keeps its answer, or has none until the page's notice (statsOf).
+        ...(had ? {} : { stats: 'on', statsTold: now }) };
       await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
       accounts.set(user.sub, { account: record, at: Date.now() });
       if (!had) log(`cloud: new account ${user.sub}`);

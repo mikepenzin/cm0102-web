@@ -352,10 +352,10 @@ The page asks first (`CM_STATS` opt-in, the default): a card with Allow and No t
 yes nothing is sent and no id is stored, and No thanks sends only the answer with no id (`/api/stats/choice`), which the
 admin page counts as the share of players who said yes. Help, Statistics changes the answer; off deletes the id.
 An account has its own answer (`stats` in its record, `on` or `off`; `/api/me` gives it, `POST /api/account/stats`
-changes it). A new account starts `on`, and the sign-in dialog says so; a browser that said No before signs in with
-`stats=off`, and the account starts `off`. An account made before has no answer: its play counts only with the
-browser's yes until the page's notice (`#stats-notice`, loader.js) asks it once, OK or Turn them off (Keep them off or
-Turn them on after a No in that browser). While signed in the account's answer wins: `on` beats need no browser id,
+changes it). A new account starts `on`, and the sign-in dialog says so. An account made before has no answer: its
+play counts only with the browser's yes until the page's notice (`#stats-notice`, loader.js) tells it once: OK only
+(`on`), and Help, Statistics to turn them off. A No said in the browser before does not carry over to the account:
+the player turns them off in Help once more (the privacy page says so). While signed in the account's answer wins: `on` beats need no browser id,
 `off` beats are dropped by the server (server.mjs, `cloud.statsOf`), and Help, Statistics changes the account's answer.
 A person is an account, or without one a browser with a random id (localStorage `cm0102-anon`); no name, email or IP
 address of an anonymous player is kept. When a browser signs in, its record points at the account and its play counts

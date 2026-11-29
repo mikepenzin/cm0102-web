@@ -15,7 +15,6 @@ import { SAVE_DIR, heldInCloud, listSaves, readBlobNow, saveName, storeSaveStrea
 import { downDirect, upDirect } from './direct.js';
 import { toDisk } from './disk.js';
 import { language, onLanguage, priceText, t } from './i18n.js';
-import { statsChoice } from './stats.js';
 
 const STATE = `${SAVE_DIR}/.cloud-sync.json`;
 const CHANGE = { 'x-cm': '1' };                   // what the server wants on a change (cloud.mjs)
@@ -426,9 +425,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       body.innerHTML = `<p>${esc(t('Play for free, or become a member: Cloud Saves keep your saved games on all your devices, and the Scout finds players for your career.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         <p class="small">${esc(t('Membership needs a Google account: signing in is how your saves know they are yours, on any device. Signing in alone changes nothing else in the game.'))}</p>
-        <p class="small">${esc(statsChoice() === 'off'
-          ? t('You said No to the usage statistics in this browser, so your account starts with them off. You can turn them on in Help, Statistics.')
-          : t('While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser\'s language) count for your account. You can turn them off any time in Help, Statistics.'))}</p>
+        <p class="small">${esc(t('While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser\'s language) count for your account. You can turn them off any time in Help, Statistics.'))}</p>
         <div class="row"><button class="primary" id="account-signin">${esc(t('Sign in with Google'))}</button></div>${legal}`;
       $('account-signin').onclick = signIn;
       return;
@@ -490,16 +487,14 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     if (u.admin) $('account-admin').onclick = () => window.open('/admin', '_blank', 'noopener');
   }
 
-  // A player who said No to the statistics in this browser: a new account keeps that No (cloud.mjs signInStart).
-  const noStats = () => (statsChoice() === 'off' ? '&stats=off' : '');
   function signIn() {
-    if (!isRunning()) { leave(); location.href = `/auth/google/start?mode=page${noStats()}`; return; }
-    const w = isStandalone() ? null : window.open(`/auth/google/start?mode=popup${noStats()}`, 'cm-sign-in', 'popup,width=500,height=680');
+    if (!isRunning()) { leave(); location.href = `/auth/google/start?mode=page`; return; }
+    const w = isStandalone() ? null : window.open(`/auth/google/start?mode=popup`, 'cm-sign-in', 'popup,width=500,height=680');
     if (w) { say(t('Finish the sign-in in the small window.')); return; }
     // An app on the home screen, or a blocked window: the sign-in leaves the page, so the game must be saved first.
     body.querySelector('.row').innerHTML = `<button class="primary" id="account-signin-leave">${esc(t('Saved: sign in now'))}</button>`;
     say(t('Signing in here leaves this page and starts it again. Save your game in the game first.'));
-    $('account-signin-leave').onclick = () => { leave(); location.href = `/auth/google/start?mode=page${noStats()}`; };
+    $('account-signin-leave').onclick = () => { leave(); location.href = `/auth/google/start?mode=page`; };
   }
 
   // After the payment: Paddle tells the server (a webhook), the page asks until Cloud Saves are on.
