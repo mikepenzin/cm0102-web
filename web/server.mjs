@@ -603,11 +603,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
   draw?.start();
-  // When Cloud Saves end (cloudend.mjs, the terms): two weeks, then the cloud saves go. CM_CLOUD_GRACE_FROM (YYYY-MM-DD,
-  // default 2026-12-29) starts it; the notice goes at the first start before it. CM_CLOUD_GRACE=off: none.
+  // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
+  // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
   const cloudEnd = store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     from: /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_CLOUD_GRACE_FROM ?? '') ? process.env.CM_CLOUD_GRACE_FROM : '2026-12-29',
-    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
+    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
+    contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,

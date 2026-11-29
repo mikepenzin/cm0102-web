@@ -1078,13 +1078,13 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
 ## When Cloud Saves end
 
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
-Cloud Saves end, then deleted (`cloudend.mjs`, each hour). Before that day, once, every account with cloud files gets the
-notice of the rule (`cloudend/notice.json`). From it: an account with cloud files and no Cloud Saves is noted
-(`cloudend/<id>.json`), told an hour later if still so (a failed read of a membership must not frighten a member) with
-the day its files go, and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
+Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
+files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
+must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
+cloud saves kept until the day, Join again; and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
-prize has its own two weeks (`prizes/<id>.json` `deleteAfter`). The emails: `drawmail.js` `cloudNoticeMail`,
-`cloudEndMail`. `CM_CLOUD_GRACE=off`: none of it.
+prize has its own two weeks (`prizes/<id>.json` `deleteAfter`). The email: `drawmail.js` `cloudEndMail`
+(`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
 
 ## The move to a new address
 

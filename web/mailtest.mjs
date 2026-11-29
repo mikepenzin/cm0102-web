@@ -1,8 +1,9 @@
 // A test of the draw's emails on the running app (web/README.md, "The monthly draw"): the winner's email and the
 // reminder, as a real draw sends them, with "[Test]" in the subject, to the address given. On Fly:
-//   fly ssh console -C "node web/mailtest.mjs you@example.com [lang]"
+//   fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder|goodbye]"
+// goodbye: the email when a membership ends (cloudend.mjs).
 import { createMailer } from './mail.mjs';
-import { winnerMail, reminderMail } from './drawmail.js';
+import { winnerMail, reminderMail, cloudEndMail } from './drawmail.js';
 
 const [to, lang = 'en'] = process.argv.slice(2);
 if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to ?? '')) { console.log('usage: node web/mailtest.mjs you@example.com [lang]'); process.exit(2); }
@@ -17,6 +18,11 @@ const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: 
 if (!mailer.on) { console.log('RESEND_API_KEY is not set on this machine: nothing sent'); process.exit(1); }
 const keepUntil = new Date(Date.now() + 44 * 86400000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const joinUrl = (process.env.BMC_MEMBERSHIP_URL ?? '').trim() || (process.env.CM_COFFEE_URL ? `${process.env.CM_COFFEE_URL.replace(/\/+$/, '')}/membership` : site);
-const which = process.argv[4] === 'reminder' ? reminderMail(t, { until, keepUntil, email: to, joinUrl, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
-const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html });
+const tn = (n, forms, vars = {}) => { const e = table[forms.one]; const cat = new Intl.PluralRules(lang).select(n);
+  const s = e && typeof e === 'object' ? (e[cat] ?? e.other) : (n === 1 ? forms.one : forms.other); return t(s, { ...vars, n }); };
+const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';
+const twoWeeks = new Date(Date.now() + 14 * 86400000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const which = process.argv[4] === 'goodbye' ? cloudEndMail(t, tn, { email: to, saves: 3, on: twoWeeks, site, contact, joinUrl })
+  : process.argv[4] === 'reminder' ? reminderMail(t, { until, keepUntil, email: to, joinUrl, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
+const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html, ...(contact ? { replyTo: contact } : {}) });
 process.exit(ok ? 0 : 1);

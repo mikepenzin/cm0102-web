@@ -1,12 +1,10 @@
 // When Cloud Saves end (the terms, from CM_CLOUD_GRACE_FROM, 29 December 2026): an account's cloud saves are kept two
 // weeks after its Cloud Saves end (a membership that ends, a gift taken back), then deleted, unless it has Cloud Saves
-// again by then. Each hour:
-// - before the day, once: the notice of the rule to every account with cloud saves (cloudend/notice.json);
-// - from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
+// again by then. Each hour, from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
 //   email with the day; one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
 //   its cloud files go (cloud.mjs dropCloudFiles). Players who stopped paying before the day get their two weeks from it.
 // A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter).
-import { cloudNoticeMail, cloudEndMail } from './drawmail.js';
+import { cloudEndMail } from './drawmail.js';
 
 const GRACE_DAYS = 14, DAY = 86400000;
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
@@ -24,8 +22,9 @@ const tnOf = (lang) => (n, forms, vars = {}) => {
 const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
 const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-// cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again.
-export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '' }) {
+// cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
+// contact: the developer's address (CM_CONTACT), where a reply to the email goes.
+export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '' }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
   const putJson = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
   const start = Date.parse(`${from}T00:00:00Z`);
@@ -40,19 +39,6 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
     await loaded;
     const done = [];
     const accounts = await cloud.accounts();
-    // Before the day, once: the notice of the rule.
-    if (!(await getJson('cloudend/notice.json'))) {
-      let sent = 0;
-      for (const a of accounts) {
-        if (!a.email || !(await filesOf(a.sub)).any) continue;
-        const lang = await langOf(a.sub);
-        await mail?.send({ to: a.email, ...cloudNoticeMail(tOf(lang), { from: dayText(start, lang), site }) });
-        sent++;
-      }
-      await putJson('cloudend/notice.json', { at: new Date(now()).toISOString(), sent });
-      log(`cloudend: the notice of the two weeks sent to ${sent} accounts with cloud saves`);
-      done.push({ notice: sent });
-    }
     if (now() < start) return done;
     for (const a of accounts) {
       const key = `cloudend/${a.sub}.json`;
@@ -79,7 +65,8 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         const deleteAfter = new Date(now() + GRACE_DAYS * DAY).toISOString();
         await putJson(key, { ...rec, told: new Date(now()).toISOString(), deleteAfter });
         const lang = await langOf(a.sub);
-        if (a.email) await mail?.send({ to: a.email, ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, on: dayText(deleteAfter, lang), site, joinUrl: joinUrl || site }) });
+        if (a.email) await mail?.send({ to: a.email, ...(contact ? { replyTo: contact } : {}),
+          ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, on: dayText(deleteAfter, lang), site, contact, joinUrl: joinUrl || site }) });
         log(`cloudend: ${a.sub} has cloud saves and no Cloud Saves: they go on ${deleteAfter}`);
         done.push({ told: a.sub });
         continue;

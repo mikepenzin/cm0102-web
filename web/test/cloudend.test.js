@@ -1,5 +1,5 @@
-// When Cloud Saves end (cloudend.mjs; the terms, from 29 December 2026): the notice of the change once, then for each
-// account with cloud saves and no Cloud Saves an email with the day they go, and two weeks later their deletion,
+// When Cloud Saves end (cloudend.mjs; the terms, from 29 December 2026): for each account with cloud saves and no Cloud
+// Saves a goodbye email (sorry to see you go, tell us why, the day the cloud saves go, join again), and two weeks later their deletion,
 // unless the account has Cloud Saves again. A draw winner's prize keeps its own rule (draw.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ async function setUp() {
   const accounts = ['1', '2', '3', '4', '5'].map((sub) => ({ sub, email: `${sub}@example.com`, name: `P ${sub}` }));
   const cloud = { planOfSub: async (sub) => plans[sub] ?? null, accounts: async () => accounts, dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const end = createCloudEnd({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } }, now: () => now,
-    from: '2026-12-29', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x/membership', log: () => {} });
+    from: '2026-12-29', contact: 'hello@cm0102.app', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x/membership', log: () => {} });
   const put = (key) => s3.put(key, Buffer.from('x'), { type: 'application/octet-stream' });
   // 1: a member with cloud saves; 2: stopped paying, cloud saves; 3: no Cloud Saves and no cloud files; 4: a draw winner
   // whose prize has its own rule; 5: a member with no cloud files.
@@ -25,33 +25,28 @@ async function setUp() {
   return { fake, s3, end, mails, dropped, plans, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 
-test('before the day: one notice of the change to every account with cloud saves, nothing deleted', async () => {
+test('before the day: nothing at all (no email to anyone, nothing deleted)', async () => {
   const s = await setUp();
   try {
     await s.end.tick();
-    assert.deepEqual(s.mails.map((m) => m.to).sort(), ['1@example.com', '2@example.com', '4@example.com'], 'the accounts with cloud saves');
-    assert.match(s.mails[0].subject, /A change to Cloud Saves/);
-    assert.match(s.mails[0].text, /From 29 December 2026/);
-    assert.match(s.mails[0].html, /two weeks/);
-    await s.end.tick();
-    assert.equal(s.mails.length, 3, 'once');
-    assert.deepEqual(s.dropped, []);
+    assert.deepEqual([s.mails.length, s.dropped.length], [0, 0]);
   } finally { await s.close(); }
 });
 
 test('from the day: an account with cloud saves and no Cloud Saves is told the day; two weeks on they go, unless it joined again', async () => {
   const s = await setUp();
   try {
-    await s.end.tick();                                // the notice
-    s.mails.length = 0;
     s.at('2026-12-29T00:00:00Z');
     await s.end.tick();
     assert.equal(s.mails.length, 0, 'seen once without Cloud Saves: not told yet (a failed read must not tell a member)');
     s.at('2026-12-29T01:00:00Z');
     await s.end.tick();
     assert.deepEqual(s.mails.map((m) => m.to), ['2@example.com'], 'only the account that stopped paying (not the member, not the winner, not one with nothing)');
-    assert.match(s.mails[0].subject, /Your cloud saves will be deleted on 12 January 2027/);
+    assert.match(s.mails[0].subject, /Sorry to see you go: your cloud saves are kept until 12 January 2027/);
     assert.match(s.mails[0].text, /2 saves/);
+    assert.match(s.mails[0].text, /hello@cm0102\.app/, 'where to write');
+    assert.equal(s.mails[0].replyTo, 'hello@cm0102.app', 'a reply reaches the developer');
+    assert.match(s.mails[0].html, /Join again/);
     assert.match(s.mails[0].html, /buymeacoffee\.com\/x\/membership/);
     await s.end.tick();
     assert.equal(s.mails.length, 1, 'told once');
@@ -85,7 +80,7 @@ test('joining again within the two weeks keeps the cloud saves; ending again lat
     s.at('2027-01-20T01:00:00Z');
     await s.end.tick();
     assert.equal(s.mails.length, before + 1, 'ended again: told again');
-    assert.match(s.mails.at(-1).subject, /3 February 2027/);
+    assert.match(s.mails.at(-1).subject, /until 3 February 2027/);
     // A member whose membership could not be read once: never told.
     s.plans[1] = { cloud: false };              // as planOf answers when the membership's read failed
     s.at('2027-01-21T00:00:00Z');

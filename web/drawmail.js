@@ -81,31 +81,23 @@ export function reminderMail(t, { until, keepUntil, surely = true, email, joinUr
   };
 }
 
-// When Cloud Saves end (cloudend.mjs; the terms): the notice of the rule before it starts, and the email to an account
-// whose Cloud Saves ended, with the day its cloud saves go. tn: the language's counts.
-export function cloudNoticeMail(t, { from, site }) {
-  const title = t('A change to Cloud Saves');
-  const rule = t('From {date}, when Cloud Saves end on an account, its cloud saves are kept for two weeks, then deleted for good.', { date: from });
-  const how = t('We email you when it happens, with the day they go. Joining again within the two weeks keeps them. The saves in your browsers are never touched.');
-  const runs = t('Nothing changes while your membership runs.');
-  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your account on {site} has cloud saves.', { site });
+// When Cloud Saves end (cloudend.mjs; the terms): the goodbye to an account whose membership ended. Sorry to see the
+// player go, an ask for a word on why (a reply reaches contact), then the cloud saves: kept until on, then deleted; join
+// again to keep them. tn: the language's counts.
+export function cloudEndMail(t, tn, { email, saves, on, site, contact, joinUrl }) {
+  const title = t('We\'re sorry to see you go');
+  const body = t('Your membership of CM 01/02 Web has ended. Thank you for supporting the site while it ran.');
+  const ask = contact
+    ? t('If something made you stop, we would really like to know: just reply to this email, or write to {contact}. We read every message.', { contact })
+    : t('If something made you stop, we would really like to know: just reply to this email. We read every message.');
+  const box = { title: t('Your cloud saves'),
+    text: tn(saves, { one: '{n} save in the cloud, kept until {date}', other: '{n} saves in the cloud, kept until {date}' }, { date: on }),
+    sub: t('After that day they are deleted for good. The saves in your browsers stay; download any cloud save you want to keep in Saved games.') };
+  const back = t('Changed your mind? Join again on Buy Me a Coffee with this account\'s email, {email}, before {date}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email, date: on });
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your membership on {site} ended.', { site });
   return {
-    subject: title,
-    text: [rule, how, runs, `${t('Read the terms')}: ${site}/terms`, sign].join('\n\n'),
-    html: card({ emblem: '☁️', title, paras: [rule, how, runs], button: { label: t('Read the terms'), href: `${site}/terms` }, sign, footer, preheader: rule }),
-  };
-}
-export function cloudEndMail(t, tn, { email, saves, on, site, joinUrl }) {
-  const title = t('Your cloud saves will be deleted on {date}', { date: on });
-  const body = t('Cloud Saves have ended on your account, {email}.', { email });
-  const box = { title: t('Deleted on {date}', { date: on }),
-    text: tn(saves, { one: '{n} save in the cloud', other: '{n} saves in the cloud' }),
-    sub: t('The saves in your browsers stay. Download any cloud save you want to keep in Saved games, or join again before then.') };
-  const keep = t('Join on Buy Me a Coffee with this account\'s email, {email}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email });
-  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your account on {site} has cloud saves.', { site });
-  return {
-    subject: title,
-    text: [body, `${box.title}: ${box.text}. ${box.sub}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
-    html: card({ emblem: '☁️', title, paras: [body], box, cta: keep, button: { label: t('Join again'), href: joinUrl }, sign, footer, preheader: box.sub }),
+    subject: t('Sorry to see you go: your cloud saves are kept until {date}', { date: on }),
+    text: [title, body, ask, `${box.title}: ${box.text}. ${box.sub}`, `${back}\n${joinUrl}`, sign].join('\n\n'),
+    html: card({ emblem: '👋', title, paras: [body, ask], box, cta: back, button: { label: t('Join again'), href: joinUrl }, sign, footer, preheader: body }),
   };
 }
