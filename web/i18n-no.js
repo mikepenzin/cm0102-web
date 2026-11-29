@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "Laster ned {name}…",
   "{name} downloaded.": "{name} lastet ned.",
   "{name} did not download: {why}. Try again.": "{name} ble ikke lastet ned: {why}. Prøv igjen.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "den ene lagringen etter den andre, hver som sin egen fil (nettleseren kan spørre én gang om å tillate flere nedlastinger)",
+  "Downloading {done} of {total}: {name}…": "Laster ned {done} av {total}: {name}…",
+  "All {n} saves downloaded.": "Alle {n} lagringer lastet ned.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} av {total} lagringer lastet ned: trykk Last ned ved de andre for å prøve igjen.",
 };

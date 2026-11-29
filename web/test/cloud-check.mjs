@@ -799,8 +799,9 @@ try {
     const p = await fctx.newPage();
     p.on('pageerror', (e) => errors.push(`former: ${e.message}`));
     google.user = { sub: '7400001', email: 'former@example.com', email_verified: true, name: 'Former' };
-    const raw = Buffer.alloc(3000, 7);
+    const raw = Buffer.alloc(3000, 7), raw2 = Buffer.alloc(2000, 9);
     await s3.put(`saves/7400001/${Buffer.from('Old Career.sav').toString('base64url')}.gz`, gzipSync(raw), { type: 'application/gzip', metadata: { 'raw-size': raw.length, saved: Date.now() } });
+    await s3.put(`saves/7400001/${Buffer.from('Second Club.sav').toString('base64url')}.gz`, gzipSync(raw2), { type: 'application/gzip', metadata: { 'raw-size': raw2.length, saved: Date.now() } });
     await p.goto(BASE);
     await p.waitForSelector('#go');
     await p.click('#account-open');
@@ -810,9 +811,19 @@ try {
     await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
     await p.click('#account-open');
     await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
-    check('a former member: Account lists the save still in the cloud, each with its own Download', /1 save is still in the cloud/.test(await p.textContent('#account-body'))
-      && /Old Career\.sav/.test(await p.textContent('#account-body')) && await p.locator('#account-body [data-kept-save]').count() === 1, (await p.textContent('#account-body')).slice(0, 400));
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#account-body [data-kept-save]')]);
+    check('a former member: Account lists the saves still in the cloud, each with its own Download, and Download all', /2 saves are still in the cloud/.test(await p.textContent('#account-body'))
+      && /Old Career\.sav/.test(await p.textContent('#account-body')) && await p.locator('#account-body [data-kept-save]').count() === 2
+      && await p.locator('#account-kept-all').count() === 1, (await p.textContent('#account-body')).slice(0, 400));
+    // Download all: every save, one after the other, each a file of its own.
+    const all = [];
+    p.on('download', (d) => all.push(d));
+    await p.click('#account-kept-all');
+    await waitFor('both downloads', async () => all.length === 2);
+    await waitFor('the note', async () => /All 2 saves downloaded/.test(await p.textContent('#account-note')));
+    check('Download all: each save on its own, one after the other', all.map((d) => d.suggestedFilename()).sort().join() === 'Old Career.sav,Second Club.sav'
+      && /All 2 saves downloaded/.test(await p.textContent('#account-note')), `${all.map((d) => d.suggestedFilename()).join()} | ${await p.textContent('#account-note')}`);
+    p.removeAllListeners('download');
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.locator('#account-body .row', { hasText: 'Old Career.sav' }).locator('[data-kept-save]').click()]);
     const bytes = readFileSync(await dl.path());
     check('the download: the save itself, as a .sav file, unpacked (no zip, no size limit)', dl.suggestedFilename() === 'Old Career.sav' && bytes.length === 3000 && bytes[0] === 7,
       `${dl.suggestedFilename()} ${bytes.length}`);

@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "{name} wird heruntergeladen…",
   "{name} downloaded.": "{name} heruntergeladen.",
   "{name} did not download: {why}. Try again.": "{name} wurde nicht heruntergeladen: {why}. Versuche es erneut.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "ein Spielstand nach dem anderen, jeder als eigene Datei (der Browser fragt vielleicht einmal, ob mehrere Downloads erlaubt sind)",
+  "Downloading {done} of {total}: {name}…": "Lade {done} von {total} herunter: {name}…",
+  "All {n} saves downloaded.": "Alle {n} Spielstände heruntergeladen.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} von {total} Spielständen heruntergeladen: Tippe neben den anderen auf Herunterladen, um es erneut zu versuchen.",
 };

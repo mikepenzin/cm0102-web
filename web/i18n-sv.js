@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "Laddar ner {name}…",
   "{name} downloaded.": "{name} nedladdad.",
   "{name} did not download: {why}. Try again.": "{name} laddades inte ner: {why}. Försök igen.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "den ena sparfilen efter den andra, var och en som egen fil (webbläsaren kan fråga en gång om flera nedladdningar får tillåtas)",
+  "Downloading {done} of {total}: {name}…": "Laddar ner {done} av {total}: {name}…",
+  "All {n} saves downloaded.": "Alla {n} sparfiler nedladdade.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} av {total} sparfiler nedladdade: tryck på Ladda ner vid de andra för att försöka igen.",
 };

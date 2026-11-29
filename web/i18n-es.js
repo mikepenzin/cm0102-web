@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "Descargando {name}…",
   "{name} downloaded.": "{name} descargada.",
   "{name} did not download: {why}. Try again.": "{name} no se descargó: {why}. Inténtalo de nuevo.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "una partida tras otra, cada una en su propio archivo (el navegador puede pedir una vez permiso para varias descargas)",
+  "Downloading {done} of {total}: {name}…": "Descargando {done} de {total}: {name}…",
+  "All {n} saves downloaded.": "Las {n} partidas descargadas.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} de {total} partidas descargadas: pulsa Descargar junto a las demás para intentarlo de nuevo.",
 };

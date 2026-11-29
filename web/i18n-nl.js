@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "{name} downloaden…",
   "{name} downloaded.": "{name} gedownload.",
   "{name} did not download: {why}. Try again.": "{name} is niet gedownload: {why}. Probeer het opnieuw.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "de ene save na de andere, elk als eigen bestand (de browser vraagt misschien één keer om meerdere downloads toe te staan)",
+  "Downloading {done} of {total}: {name}…": "{done} van {total} downloaden: {name}…",
+  "All {n} saves downloaded.": "Alle {n} saves gedownload.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} van {total} saves gedownload: druk op Downloaden naast de andere om het opnieuw te proberen.",
 };

@@ -503,13 +503,29 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     try { list = (await (await fetch('/api/saves', { cache: 'no-store', credentials: 'same-origin' })).json()).saves ?? []; }
     catch { if (box) box.textContent = t('The server did not answer.'); return; }
     if (!box?.isConnected) return;
-    box.innerHTML = list.map((s, i) => `<div class="row"><span>${esc(s.name)} · ${(Math.max(s.rawSize ?? s.size, 1) / 1048576).toFixed(1)} MB</span>
-      <button data-kept-save="${i}">${esc(t('Download'))}</button></div>`).join('');
-    for (const b of box.querySelectorAll('[data-kept-save]')) b.onclick = () => downloadKept(list[Number(b.dataset.keptSave)].name, b);
+    box.innerHTML = `${list.length > 1 ? `<div class="row"><button class="primary" id="account-kept-all">${esc(t('Download all'))}</button>
+      <span>${esc(t('one save after the other, each a file of its own (the browser may ask once to allow several downloads)'))}</span></div>` : ''}
+      ${list.map((s, i) => `<div class="row"><span>${esc(s.name)} · ${(Math.max(s.rawSize ?? s.size, 1) / 1048576).toFixed(1)} MB</span>
+      <button data-kept-save="${i}">${esc(t('Download'))}</button></div>`).join('')}`;
+    const buttons = [...box.querySelectorAll('[data-kept-save]')];
+    for (const b of buttons) b.onclick = () => downloadKept(list[Number(b.dataset.keptSave)].name, b);
+    // Download all: every save, one after the other (each finished before the next starts), each a .sav file.
+    const all = box.querySelector('#account-kept-all');
+    if (all) all.onclick = async () => {
+      all.disabled = true;
+      let got = 0;
+      for (const [i, s] of list.entries()) {
+        say(t('Downloading {done} of {total}: {name}…', { done: i + 1, total: list.length, name: s.name }));
+        if (await downloadKept(s.name, buttons[i], { quiet: true })) got++;
+      }
+      all.disabled = false;
+      say(got === list.length ? t('All {n} saves downloaded.', { n: got }) : t('{got} of {total} saves downloaded: press Download beside the others to try again.', { got, total: list.length }), got !== list.length);
+    };
   }
-  async function downloadKept(name, btn) {
+  // One save: true when it downloaded. quiet: Download all says the progress itself.
+  async function downloadKept(name, btn, { quiet = false } = {}) {
     btn.disabled = true;
-    say(t('Downloading {name}…', { name }));
+    if (!quiet) say(t('Downloading {name}…', { name }));
     try {
       const r = await fetch(`/api/saves/${encodeURIComponent(name)}`, { cache: 'no-store', credentials: 'same-origin' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -519,11 +535,14 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       a.download = name;
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-      say(t('{name} downloaded.', { name }));
+      if (!quiet) say(t('{name} downloaded.', { name }));
       log(`page: a save left in the cloud downloaded: ${name} (${blob.size} bytes)`);
+      await new Promise((r) => setTimeout(r, 400));     // the browser takes each download before the next
+      return true;
     } catch (e) {
       log(`page: a save left in the cloud not downloaded: ${name}: ${e.message}`);
-      say(t('{name} did not download: {why}. Try again.', { name, why: e.message }), true);
+      if (!quiet) say(t('{name} did not download: {why}. Try again.', { name, why: e.message }), true);
+      return false;
     } finally { btn.disabled = false; }
   }
 

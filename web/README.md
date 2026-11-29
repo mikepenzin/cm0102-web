@@ -1104,8 +1104,9 @@ tactics, unfinished uploads). Cloud Saves again before that (joining again, a gi
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
-and until when, and lists each save with its own Download (the .sav file, unpacked as it comes: no zip, so no 4 GB
-limit; Upload in Saved games takes it back). The email: `drawmail.js` `cloudEndMail`
+and until when, and lists each save with its own Download, and Download all, which downloads every save one after the other (the
+.sav file of each, unpacked as it comes: no zip, so no 4 GB limit; the browser may ask once to allow several downloads;
+Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 (`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
 
 ## The move to a new address

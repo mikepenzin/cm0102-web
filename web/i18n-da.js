@@ -1106,4 +1106,8 @@ export default {
   "Downloading {name}…": "Henter {name}…",
   "{name} downloaded.": "{name} hentet.",
   "{name} did not download: {why}. Try again.": "{name} blev ikke hentet: {why}. Prøv igen.",
+  "one save after the other, each a file of its own (the browser may ask once to allow several downloads)": "det ene gemte spil efter det andet, hvert som sin egen fil (browseren spørger måske én gang, om flere downloads må tillades)",
+  "Downloading {done} of {total}: {name}…": "Henter {done} af {total}: {name}…",
+  "All {n} saves downloaded.": "Alle {n} gemte spil hentet.",
+  "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} af {total} gemte spil hentet: tryk på Hent ud for de andre for at prøve igen.",
 };
