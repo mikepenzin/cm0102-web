@@ -27,8 +27,12 @@ the new address; `CM_MOVE_OLD`, else the fly.dev address, the old ones).
   Later hides it for a day; it comes back. It sits above the start box (and above the game, until Later).
 - A player with nothing to move (no saves, data sets or tactics in this browser) gets "We've moved to cm0102.app"
   with **Go there**.
-- After a move, the old address says "Your saves are at cm0102.app now" and opens the new address at the next visit
-  by itself (with a way back for a month: "Stay here this time").
+- After a whole move (every record came), the old address says "Your saves are at cm0102.app now" and opens the new
+  address at the next visit by itself (with a way back: "Stay here this time", and "Move again"). After a partial move
+  it does not: it keeps the card with Move my saves until a move comes through whole.
+- When the old address no longer runs the game (month 3 on), the card has **Download all** beside Move my saves: a zip
+  of every save, older copy, data set and tactic of this browser, written from the stored files (move.js exportFiles,
+  zip.js zipOfBlobs), since Saved games no longer opens there. A failed move's card has it too.
 
 ## Move my saves
 
@@ -41,15 +45,18 @@ the new address; `CM_MOVE_OLD`, else the fly.dev address, the old ones).
    shortlists), each only where the new address has none. The browser's random id for the statistics goes too, so its
    statistics stay one person.
 4. The new page writes each record under its key (or its new name, 5), checks a Blob's size, and answers per record.
-5. A file that is there already (same name) is kept, and the moved one gets " (moved)" in its name: nothing is
-   overwritten.
-6. At the end both pages say what moved ("12 saves, 2 data sets, 3 tactics"). The old page keeps its copies: the move
-   copies, it never deletes; the copies go when the player clears the site's data of the old address.
+5. Each file is checked one by one against the new address: one there already with the same size and time is left;
+   one there with another size or time is kept, and the moved one gets " (moved)" in its name: nothing is overwritten.
+6. At the end both pages say what moved ("12 saves, 2 data sets, 3 tactics", or "Everything was there already").
+   The old page keeps its copies: the move copies, it never deletes, and the page offers no deletion. (If a deletion
+   is ever offered, it is only of copies the new address answered for, same size, after a whole move.)
 7. If a piece fails, the move goes on with the next file and lists the ones that did not move, with Try again and
-   the fallback: Download all here, then Upload on the new page.
+   Download all (above); the old address then does not open the new one by itself.
 
-A player with Cloud Saves needs no move for the saves (they come from the cloud at the sign-in on the new address);
-the card still moves the settings and any data set or tactic kept only in the browser.
+A player with Cloud Saves moves like any other: a member can still have saves kept only in this browser (made while
+signed out, left in the cloud on this device, too large for the cloud), so every save is checked one by one (5), not
+skipped because the account has Cloud Saves. A save the cloud brought to the new address already is left when its
+size and time match; otherwise it comes too, as "(moved)".
 
 ## Server
 
@@ -78,7 +85,8 @@ your browser to the new address directly; they do not pass through our server." 
 - A browser check with two addresses (two ports on 127.0.0.1): saves, a large save (300 MB), data sets, tactics and
   settings move; a name that is there already gets " (moved)"; a broken piece is listed and Try again moves it; the
   new page refuses files from another address; the old page refuses to send to another address.
-- The card: shown, Later hides it for a day, the after-move state opens the new address.
+- The card: shown, Later hides it for a day, the after-move state opens the new address; a partial move does not.
+- After the old address stops running the game, a failed move: Download all on the card gives a zip of the saves.
 - The dates: before month 3 the old address runs the game; after it, only the card.
 
 ## Before the switch (Mike)
@@ -86,4 +94,4 @@ your browser to the new address directly; they do not pass through our server." 
 1. Buy `cm0102.app` (and `cm0102.com` to forward, if it is free).
 2. `fly certs add cm0102.app` and the two DNS records it prints.
 3. In Google's console: the new address's callback (`https://cm0102.app/auth/google/callback`) and origin.
-4. Then the switch: set `CM_PUBLIC_URL` and `CM_MOVE_FROM`, deploy.
+4. Then the switch: set `CM_PUBLIC_URL` and `CM_MOVE_DATE` (YYYY-MM-DD; the server reads only this name), deploy.

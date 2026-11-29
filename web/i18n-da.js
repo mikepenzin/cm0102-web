@@ -993,7 +993,6 @@ export default {
   "Your saves are at {host} now": "Dine gemte spil er på {host} nu",
   "{n} files did not move: {names}.": "{n} filer blev ikke flyttet: {names}.",
   "The copies here stay, until you clear this site's data.": "Kopierne her bliver, indtil du sletter denne sides data.",
-  "Or download them here (Saved games, Download all) and upload them there.": "Eller hent dem her (Gemte spil, Hent alle) og upload dem der.",
   "Opening it…": "Åbner den…",
   "Stay here this time": "Bliv her denne gang",
   "Move again": "Flyt igen",
@@ -1008,4 +1007,8 @@ export default {
   "The tab of the new address was closed before the move ended.": "Fanen med den nye adresse blev lukket, før flytningen var færdig.",
   "The new address did not answer. Try again.": "Den nye adresse svarede ikke. Prøv igen.",
   "Open Move my saves from the old address.": "Åbn Flyt gemte spil fra den gamle adresse.",
+  "This browser keeps no saves at this address.": "Denne browser har ingen gemte spil på denne adresse.",
+  "Everything was there already.": "Alt var der allerede.",
+  "Not downloaded: {why}": "Ikke hentet: {why}",
+  "Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).": "Eller hent dem alle her, og upload zip-filen på {host} (Gemte spil, Upload et gemt spil…).",
 };

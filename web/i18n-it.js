@@ -993,7 +993,6 @@ export default {
   "Your saves are at {host} now": "I tuoi salvataggi ora sono su {host}",
   "{n} files did not move: {names}.": "{n} file non sono stati spostati: {names}.",
   "The copies here stay, until you clear this site's data.": "Le copie qui restano, finché non cancelli i dati di questo sito.",
-  "Or download them here (Saved games, Download all) and upload them there.": "Oppure scaricali qui (Partite salvate, Scarica tutto) e caricali là.",
   "Opening it…": "Apertura in corso…",
   "Stay here this time": "Resta qui questa volta",
   "Move again": "Sposta di nuovo",
@@ -1008,4 +1007,8 @@ export default {
   "The tab of the new address was closed before the move ended.": "La scheda del nuovo indirizzo è stata chiusa prima della fine dello spostamento.",
   "The new address did not answer. Try again.": "Il nuovo indirizzo non ha risposto. Riprova.",
   "Open Move my saves from the old address.": "Apri Sposta i salvataggi dal vecchio indirizzo.",
+  "This browser keeps no saves at this address.": "Questo browser non conserva salvataggi a questo indirizzo.",
+  "Everything was there already.": "Era già tutto lì.",
+  "Not downloaded: {why}": "Non scaricato: {why}",
+  "Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).": "Oppure scaricali tutti qui e carica lo zip su {host} (Partite salvate, Carica un salvataggio…).",
 };

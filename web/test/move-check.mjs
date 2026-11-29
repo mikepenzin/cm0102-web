@@ -8,6 +8,8 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { addMonths } from '../move.js';
+import { zipEntries } from '../zip.js';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -34,6 +36,8 @@ const SEED = async () => {
   for (let i = 0; i < 3; i++) await put(vault, 'files', `~part:bigid:${String(i).padStart(6, '0')}`, { part: true, blob: new Blob([new Uint8Array(piece).fill(i + 1)]) });
   await put(vault, 'files', '/user/Big.sav', { size: 3 * piece, mtime: +T, partsId: 'bigid', parts: 3 });
   await put(vault, 'files', '/user/Databases/Mine/club.dat', { size: 5000, mtime: +T, blob: new Blob([new Uint8Array(5000).fill(5)]) });
+  // A record that does not move (its Blob is shorter than its size): a partial move.
+  await put(vault, 'files', '/user/Broken.sav', { size: 10, mtime: +T, blob: new Blob([new Uint8Array(5)]) });
   fs.close(); vault.close();
   localStorage.setItem('cm0102-tour-seen', '1');
   localStorage.setItem('cm0102-attribute-colours', 'red');
@@ -80,7 +84,8 @@ try {
     const [fresh] = await Promise.all([ctx.waitForEvent('page'), old.click('#move-go')]);
     await old.waitForFunction(() => /are at .* now/.test(document.getElementById('move-card').textContent), null, { timeout: 60000 }).catch(() => {});
     const oldDone = await old.textContent('#move-card');
-    check('the old page: done, with what moved', /Your saves are at localhost:\d+ now/.test(oldDone) && /Moved: 2 saves, 1 older copy, 1 data set, 1 tactic/.test(oldDone), oldDone.slice(0, 300));
+    check('the old page: done, with what moved and what did not', /Your saves are at localhost:\d+ now/.test(oldDone) && /Moved: 2 saves, 1 older copy, 1 data set, 1 tactic/.test(oldDone)
+      && /1 files did not move: \/user\/Broken\.sav/.test(oldDone) && await old.locator('#move-card #move-download').count() === 1, oldDone.slice(0, 400));
     await shot(old, 'done-old');
     await fresh.waitForFunction(() => /Your saves are here now/.test(document.getElementById('move-card')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
     check('the new page: says they are here', /Your saves are here now/.test(await fresh.textContent('#move-card')), await fresh.textContent('#move-card'));
@@ -95,14 +100,30 @@ try {
       && there.idbfs['/user/Databases/Mine']?.dir);
     check('the page\'s choices came; not its state', there.local['cm0102-tour-seen'] === '1' && there.local['cm0102-attribute-colours'] === 'red'
       && there.local['cm0102-shortlist-manager:Alpha.sav'] === '[1,2]' && there.local['cm0102-moved'] === undefined, JSON.stringify(there.local));
-    check('the old address keeps its copies, and remembers the move', here.idbfs['/user/Alpha.sav']?.size === 1000 && Boolean(here.local['cm0102-moved']));
+    check('the old address keeps its copies; a partial move is not remembered as a move', here.idbfs['/user/Alpha.sav']?.size === 1000 && !here.local['cm0102-moved']);
+    await old.reload();
+    await old.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    await old.waitForTimeout(1000);
+    check('after a partial move the old address asks again, and does not open the new one by itself',
+      await old.locator('#move-go').count() === 1 && await old.locator('#move-stay').count() === 0 && new URL(old.url()).origin === BASE, await old.textContent('#move-card'));
+    // The broken record gone (the player downloaded it, say): the next move completes, and is remembered.
+    await old.evaluate(async () => {
+      const db = await new Promise((ok) => { const r = indexedDB.open('cm0102-vault'); r.onsuccess = () => ok(r.result); });
+      await new Promise((ok) => { const r = db.transaction(['files'], 'readwrite').objectStore('files').delete('/user/Broken.sav'); r.onsuccess = ok; });
+      db.close();
+    });
+    await fresh.close();
+    const [fresh2] = await Promise.all([ctx.waitForEvent('page'), old.click('#move-go')]);
+    await old.waitForFunction(() => /are at .* now/.test(document.getElementById('move-card').textContent), null, { timeout: 60000 }).catch(() => {});
+    check('the whole move: nothing left behind, and remembered', !/did not move/.test(await old.textContent('#move-card')) && /Everything was there already/.test(await old.textContent('#move-card'))
+      && Boolean((await old.evaluate(READ)).local['cm0102-moved']), await old.textContent('#move-card'));
     // A second move: what is there the same is left; a save changed at the new address is not overwritten.
-    await fresh.evaluate(async () => {
+    await fresh2.evaluate(async () => {
       const db = await new Promise((ok) => { const r = indexedDB.open('/user'); r.onsuccess = () => ok(r.result); });
       await new Promise((ok) => { const r = db.transaction(['FILE_DATA'], 'readwrite').objectStore('FILE_DATA').put({ timestamp: new Date(), mode: 0o100666, contents: new Uint8Array(1234).fill(2) }, '/user/Alpha.sav'); r.onsuccess = ok; });
       db.close();
     });
-    await fresh.close();
+    await fresh2.close();
     await old.reload();
     await old.waitForSelector('#move-again', { timeout: 20000 }).catch(() => {});
     check('the old address after a move: it opens the new one by itself, with Stay here and Move again', await old.locator('#move-stay').count() === 1 && await old.locator('#move-again').count() === 1);
@@ -144,6 +165,24 @@ try {
     check('and the start box says so, with no spinner', /then play at localhost/.test(await p.textContent('#overlay')) && await p.locator('#overlay .spin').count() === 0,
       await p.textContent('#overlay'));
     await shot(p, 'move-only');
+    // A move that fails (a tab of the new address plays the game): the card offers Download all, which works here,
+    // where Saved games no longer opens.
+    const q = await ctx.newPage();
+    await q.goto(`${later.NEW}/privacy`);
+    await q.evaluate(() => { navigator.locks.request('cm0102-game', () => new Promise(() => {})); });
+    const [popup] = await Promise.all([ctx.waitForEvent('page'), p.click('#move-go')]);
+    await p.waitForFunction(() => /did not happen/.test(document.getElementById('move-card').textContent), null, { timeout: 60000 }).catch(() => {});
+    const failText = await p.textContent('#move-card');
+    check('the move fails while the new address plays: said, with Try again and Download all', /The game runs in another tab/.test(failText)
+      && await p.locator('#move-card #move-download').count() === 1, failText.slice(0, 300));
+    await popup.close();
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#move-download')]);
+    const path = await dl.path();
+    const entries = zipEntries(new Uint8Array(readFileSync(path)));
+    const byName = Object.fromEntries(entries.map((e) => [e.name, e.size]));
+    check('Download all from the card: a zip of every save, older copy, data set and tactic of this browser', /^CM 01-02 saves \d{4}-\d{2}-\d{2}\.zip$/.test(dl.suggestedFilename())
+      && byName['Alpha.sav'] === 1000 && byName['Big.sav'] === 3 * (8 << 20) && byName['backups/Alpha.sav.1'] === 900 && byName['Databases/Mine/club.dat'] === 5000
+      && byName['tactics/4-4-2X.tct'] === 1476 && byName['Broken.sav'] === 5 && !('settings.txt' in byName), `${dl.suggestedFilename()}: ${JSON.stringify(byName)}`);
     await ctx.close();
   } finally { await later.close(); }
 } finally {

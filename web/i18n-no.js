@@ -993,7 +993,6 @@ export default {
   "Your saves are at {host} now": "Lagringene dine er på {host} nå",
   "{n} files did not move: {names}.": "{n} filer ble ikke flyttet: {names}.",
   "The copies here stay, until you clear this site's data.": "Kopiene her blir liggende til du sletter dataene for dette nettstedet.",
-  "Or download them here (Saved games, Download all) and upload them there.": "Eller last dem ned her (Lagrede spill, Last ned alle) og last dem opp der.",
   "Opening it…": "Åpner den…",
   "Stay here this time": "Bli her denne gangen",
   "Move again": "Flytt igjen",
@@ -1008,4 +1007,8 @@ export default {
   "The tab of the new address was closed before the move ended.": "Fanen med den nye adressen ble lukket før flyttingen var ferdig.",
   "The new address did not answer. Try again.": "Den nye adressen svarte ikke. Prøv igjen.",
   "Open Move my saves from the old address.": "Åpne Flytt lagringene fra den gamle adressen.",
+  "This browser keeps no saves at this address.": "Denne nettleseren har ingen lagringer på denne adressen.",
+  "Everything was there already.": "Alt var der allerede.",
+  "Not downloaded: {why}": "Ikke lastet ned: {why}",
+  "Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).": "Eller last ned alle her, og last opp zip-filen på {host} (Lagrede spill, Last opp en lagring…).",
 };

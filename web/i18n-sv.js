@@ -993,7 +993,6 @@ export default {
   "Your saves are at {host} now": "Dina sparfiler finns på {host} nu",
   "{n} files did not move: {names}.": "{n} filer flyttades inte: {names}.",
   "The copies here stay, until you clear this site's data.": "Kopiorna här finns kvar tills du rensar webbplatsens data.",
-  "Or download them here (Saved games, Download all) and upload them there.": "Eller ladda ner dem här (Sparade spel, Ladda ner alla) och ladda upp dem där.",
   "Opening it…": "Öppnar den…",
   "Stay here this time": "Stanna här den här gången",
   "Move again": "Flytta igen",
@@ -1008,4 +1007,8 @@ export default {
   "The tab of the new address was closed before the move ended.": "Fliken med den nya adressen stängdes innan flytten var klar.",
   "The new address did not answer. Try again.": "Den nya adressen svarade inte. Försök igen.",
   "Open Move my saves from the old address.": "Öppna Flytta sparfiler från den gamla adressen.",
+  "This browser keeps no saves at this address.": "Den här webbläsaren har inga sparfiler på den här adressen.",
+  "Everything was there already.": "Allt fanns redan där.",
+  "Not downloaded: {why}": "Inte nedladdad: {why}",
+  "Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).": "Eller ladda ner alla här och ladda upp zip-filen på {host} (Sparade spel, Ladda upp sparfil…).",
 };

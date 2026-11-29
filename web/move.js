@@ -145,6 +145,30 @@ export async function inventory(idb = indexedDB) {
   } finally { stores.close(); }
 }
 
+// The player's files of this browser as [{ name, blob }] (name: the path in the user folder), for Download all on the move
+// card when the game no longer runs here (its Saved games are not there): saves, older copies, data sets, tactics. A
+// save kept in parts is one Blob of its parts (read from disk when the zip is written, not now).
+export async function exportFiles(idb = indexedDB) {
+  const stores = await openStores(idb);
+  try {
+    const out = [];
+    for (const f of [...await listOf(stores, 'idbfs'), ...await listOf(stores, 'vault')]) {
+      if (f.dir || f.part || (/^\/user\/[^/]+$/.test(f.key) && !/\.sav$/i.test(f.key))) continue;
+      const v = await done(stores.store(f.db, 'readonly').get(f.key));
+      let blob = null;
+      if (f.db === 'idbfs') blob = v?.contents ? new Blob([v.contents]) : null;
+      else if (v?.blob) blob = v.blob;
+      else if (v?.partsId) {
+        const parts = [];
+        for (let i = 0; i < v.parts; i++) parts.push((await done(stores.store('vault', 'readonly').get(`${PART}${v.partsId}:${String(i).padStart(6, '0')}`)))?.blob);
+        blob = parts.every(Boolean) ? new Blob(parts) : null;
+      }
+      if (blob) out.push({ name: f.key.replace(/^\/user\//, ''), blob, size: blob.size });
+    }
+    return out;
+  } finally { stores.close(); }
+}
+
 // The old page: opens the new address and sends it everything. onProgress({ done, total, bytes }); confirmTo: the new
 // address. Resolves to the new page's summary ({ saves, older, sets, other, failed: [keys] }).
 export async function sendMove({ to, idb = indexedDB, storage = localStorage, win = window, onProgress = () => {}, timeoutMs = 90000 }) {
@@ -190,7 +214,8 @@ export async function sendMove({ to, idb = indexedDB, storage = localStorage, wi
       }
       w.postMessage({ t: 'end' }, to);
       const { summary } = await next('done');
-      storage.setItem(MOVED_KEY, new Date().toISOString());
+      // Moved: only when every record came. After a partial move the old address keeps asking (no opening by itself).
+      if (!summary.failed?.length) storage.setItem(MOVED_KEY, new Date().toISOString());
       return summary;
     } finally { win.removeEventListener('message', listen); }
   } finally { stores.close(); }

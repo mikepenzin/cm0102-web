@@ -5,7 +5,8 @@
 // Around the game: layout.js sizes the canvas, touch.js turns touches into the mouse, keyboard.js routes the keys and
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
-import { SAVE_DIR, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { zipOfBlobs } from './zip.js';
+import { SAVE_DIR, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
@@ -29,7 +30,7 @@ import { mountPlay } from './play.js';
 import { watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
-import { MOVED_KEY, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
+import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 
@@ -173,10 +174,30 @@ function mountStatsChoice(info) {
   follow(account.me);
 }
 
+// Download all from the move card (move.js exportFiles): the game's Saved games are not there when the game no longer
+// runs at the old address, or a move failed. Zips of at most 3.5 GB (saves.js zipParts), each written from the stored
+// Blobs (zip.js zipOfBlobs), so no save is read into memory whole.
+async function downloadAllHere() {
+  const files = await exportFiles();
+  if (!files.length) { toast(t('This browser keeps no saves at this address.')); return; }
+  const parts = zipParts(files), day = new Date().toISOString().slice(0, 10);
+  for (let i = 0; i < parts.length; i++) {
+    const zip = await zipOfBlobs(parts[i].map((f) => ({ name: f.name, blob: f.blob })));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip);
+    a.download = `CM 01-02 saves ${day}${parts.length > 1 ? ` (${i + 1} of ${parts.length})` : ''}.zip`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+  }
+  log(`page: the move card: Download all, ${files.length} files in ${parts.length} zip${parts.length > 1 ? 's' : ''}`);
+}
+
 // The move to the new address (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md). The old address shows the
 // move card (and, four months on, only the card: the game no longer starts there); the new one, opened by Move my saves
 // (?move=1), takes the saves before the game starts, so no tab of it holds the user folder meanwhile.
 const MOVE_LATER_KEY = 'cm0102-move-later';
+// The line of a finished move: what moved, or that everything was there already.
+const movedLine = (s) => (s.saves + s.older + s.sets + (s.tactics ?? 0) + s.other ? t('Moved: {list}.', { list: movedText(s) }) : t('Everything was there already.'));
 function movedText(s) {
   const parts = [tn(s.saves, { one: '{n} save', other: '{n} saves' }), tn(s.older, { one: '{n} older copy', other: '{n} older copies' }),
     tn(s.sets, { one: '{n} data set', other: '{n} data sets' }), tn(s.tactics ?? 0, { one: '{n} tactic', other: '{n} tactics' }),
@@ -205,7 +226,7 @@ async function moveStep(info) {
       if (kept && kept !== language()) setLanguage(kept);
       fetch('/api/stats/moved', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
         body: JSON.stringify({ saves: summary.saves, sets: summary.sets }) }).catch(() => {});
-      show(() => `<p><b>${esc(t('Your saves are here now'))}</b> ${esc(t('Moved: {list}.', { list: movedText(summary) }))}
+      show(() => `<p><b>${esc(t('Your saves are here now'))}</b> ${esc(movedLine(summary))}
         ${summary.failed.length ? esc(t('{n} files did not move: {names}. Try again from the old address.', { n: summary.failed.length, names: summary.failed.slice(0, 5).join(', ') })) : ''}</p>
         <div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
       on('move-ok', () => { card.hidden = true; });
@@ -228,8 +249,12 @@ async function moveStep(info) {
       ? esc(t('Your saves in this browser stay here until you move them. One click copies them to the new address, browser to browser: nothing goes through our server.'))
       : ''} ${until}</p>
     <div class="row">${has ? `<button class="primary" id="move-go">${esc(t('Move my saves'))}</button>` : `<button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>`}
+      ${has && phase === 'moveOnly' ? `<button id="move-download">${esc(t('Download all'))}</button>` : ''}
       ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`);
-  const wire = () => { on('move-go', start); on('move-there', goThere); on('move-later', later); };
+  const wire = () => {
+    on('move-go', start); on('move-there', goThere); on('move-later', later);
+    on('move-download', () => downloadAllHere().catch((e) => { log(`page: the move card: Download all failed: ${e.message}`); toast(t('Not downloaded: {why}', { why: e.message }), { kind: 'bad' }); }));
+  };
   async function start() {
     if (running && !confirm(t('Save your game first: the move copies what is saved. Move now?'))) return;
     show(() => `<p><b>${esc(t('Moving your saves to {host}', { host }))}</b> <span id="move-progress">${esc(t('Opening the new address…'))}</span></p>`);
@@ -237,16 +262,16 @@ async function moveStep(info) {
       const summary = await sendMove({ to,
         onProgress: ({ done, total }) => { const p = $('move-progress'); if (p) p.textContent = t('{done} of {total}', { done, total }); } });
       log(`page: the move: ${JSON.stringify(summary)}`);
-      show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Moved: {list}.', { list: movedText(summary) }))}
+      show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(movedLine(summary))}
         ${summary.failed.length ? esc(t('{n} files did not move: {names}.', { n: summary.failed.length, names: summary.failed.slice(0, 5).join(', ') })) : esc(t('The copies here stay, until you clear this site\'s data.'))}</p>
         <div class="row"><button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>${summary.failed.length ? `<button id="move-go">${esc(t('Try again'))}</button>` : ''}</div>
-        ${summary.failed.length ? `<p class="small">${esc(t('Or download them here (Saved games, Download all) and upload them there.'))}</p>` : ''}`);
+        ${summary.failed.length ? `<div class="row"><button id="move-download">${esc(t('Download all'))}</button></div><p class="small">${esc(t('Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).', { host }))}</p>` : ''}`);
       wire();
     } catch (e) {
       log(`page: the move did not happen: ${e.message}`);
       show(() => `<p><b>${esc(t('The move did not happen'))}</b> ${esc(e.key ? t(e.key) : e.message)}</p>
-        <div class="row"><button class="primary" id="move-go">${esc(t('Try again'))}</button></div>
-        <p class="small">${esc(t('Or download them here (Saved games, Download all) and upload them there.'))}</p>`);
+        <div class="row"><button class="primary" id="move-go">${esc(t('Try again'))}</button><button id="move-download">${esc(t('Download all'))}</button></div>
+        <p class="small">${esc(t('Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).', { host }))}</p>`);
       wire();
     }
   }

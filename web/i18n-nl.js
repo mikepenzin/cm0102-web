@@ -993,7 +993,6 @@ export default {
   "Your saves are at {host} now": "Je saves staan nu op {host}",
   "{n} files did not move: {names}.": "{n} bestanden zijn niet verhuisd: {names}.",
   "The copies here stay, until you clear this site's data.": "De kopieën hier blijven staan, tot je de gegevens van deze site wist.",
-  "Or download them here (Saved games, Download all) and upload them there.": "Of download ze hier (Savegames, Alles downloaden) en upload ze daar.",
   "Opening it…": "Wordt geopend…",
   "Stay here this time": "Deze keer hier blijven",
   "Move again": "Opnieuw verhuizen",
@@ -1008,4 +1007,8 @@ export default {
   "The tab of the new address was closed before the move ended.": "Het tabblad van het nieuwe adres werd gesloten voordat de verhuizing klaar was.",
   "The new address did not answer. Try again.": "Het nieuwe adres gaf geen antwoord. Probeer het opnieuw.",
   "Open Move my saves from the old address.": "Kies Verhuis mijn saves op het oude adres.",
+  "This browser keeps no saves at this address.": "Deze browser bewaart geen saves op dit adres.",
+  "Everything was there already.": "Alles stond er al.",
+  "Not downloaded: {why}": "Niet gedownload: {why}",
+  "Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).": "Of download ze hier allemaal en upload de zip op {host} (Savegames, Save uploaden…).",
 };

@@ -1064,7 +1064,10 @@ is left, another one is written as "Name (moved).sav" ("(moved 2)" …), a data 
 as "Set (moved)", and the game's own files at the top of the user folder (settings.txt, game.cfg) stay as the new
 address has them. The page's choices go when the new address has none (language, the statistics answer and its id,
 the tour seen, the colours, the shortlists); its state (the tab's turn, the vault's marks, the cloud's notes) does not.
-The new page takes nothing while another tab there plays the game (its next save of the user folder would remove what
+Only a whole move is remembered: after a partial one the card asks again. Cloud Saves members move the same way
+(each save checked one by one: a member can keep saves only in this browser). From month three, and after a failed
+move, the card has Download all: a zip of the player's files written from the stored Blobs (`exportFiles`), since
+Saved games no longer opens at the old address. The new page takes nothing while another tab there plays the game (its next save of the user folder would remove what
 came), and starts its own game only after the move. The old address keeps its copies and remembers the move
 (`cm0102-moved`): at its next visit it opens the new address by itself, with Stay here this time and Move again. A
 Cloud Saves member's saves come from the cloud at the sign-in on the new address anyway (one sign-in per address).
