@@ -27,6 +27,7 @@ const post = (path, body, keepalive = false) => fetch(path, {
 });
 
 let visitChoice = null;                              // the answer of this visit, when localStorage keeps none
+let answerChanged = () => {};                        // startStats: drops the play time counted, once they are off
 
 // The player's answer: 'on', 'off' or null (not asked yet).
 export function statsChoice() {
@@ -44,7 +45,7 @@ export function statsAllowed(mode) {
 // A signed-in account's own answer (/api/me user.stats, cloud.mjs statsOf): 'on', 'off', null (an account made before
 // accounts were counted, not told yet: the notice of loader.js asks), or undefined: not signed in. Set by loader.js.
 let accountStats;
-export function setAccountStats(v) { accountStats = v; }
+export function setAccountStats(v) { accountStats = v; answerChanged(); }
 export const accountAnswered = () => accountStats === 'on' || accountStats === 'off';
 
 // Whether this visit's play is counted: a signed-in account's answer first, else the browser's.
@@ -62,6 +63,7 @@ export function setStatsAllowed(on, { tell = false } = {}) {
   visitChoice = on ? 'on' : 'off';
   set(CHOICE_KEY, visitChoice);
   if (!on) drop(ANON_KEY);
+  answerChanged();
   if (tell) post('/api/stats/choice', { choice: visitChoice }, true).catch(() => {});
 }
 
@@ -91,7 +93,10 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
     } catch { /* offline: the seconds go with the next one */ }
   }
 
+  // Play time counts only while the statistics are on; turning them off drops what was counted and not sent yet.
+  answerChanged = () => { if (!statsCounted(mode)) played = 0; };
   setInterval(() => {
+    if (!statsCounted(mode)) { played = 0; return; }
     if (isRunning() && document.visibilityState === 'visible' && Date.now() - lastInput < IDLE) played += TICK / 1000;
   }, TICK);
   setInterval(() => beat(), BEAT);
