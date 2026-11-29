@@ -15,6 +15,8 @@ test('the welcome on a first sign-in: the name, free play, the draw, what Member
     assert.ok(m.html.includes(s.replace(/&/g, '&amp;')), `the HTML: ${s}`);
   }
   assert.equal(signupMail(t, { name: '', email: 'x@example.com', site, joinUrl }).subject, 'Welcome to CM 01/02 Web!');
+  // Two buttons side by side: the game, and Membership.
+  assert.match(m.html, /<a href="https:\/\/cm0102\.app"[^>]*>Open CM 01\/02<\/a><\/td><td[^>]*><\/td><td[^>]*>\s*<a href="https:\/\/buymeacoffee\.com\/x\/membership"[^>]*>Become a member<\/a>/);
 });
 
 test('the thank-you to a new member: by level; a Supporter is thanked with no perks', () => {

@@ -8,7 +8,8 @@ const C = { page: '#0b0d10', card: '#151a20', line: '#29313b', text: '#e8ebef', 
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;';
 
 // { emblem, title, lead, paras: [text], box: { title, text }, perks: [{ title, text }], button: { label, href }, note, sign, footer }
-export function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, note, sign, footer, preheader }) {
+// button2: a second button beside the first, outlined (the first stays the main one).
+export function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, button2 = null, note, sign, footer, preheader }) {
   const p = (s, style = '') => `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:1.6;color:${C.muted};${style}">${esc(s)}</p>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
@@ -31,7 +32,8 @@ export function card({ emblem, title, lead, paras = [], box = null, perks = [], 
         <td style="padding:6px 0;"><div style="${FONT}font-size:15px;font-weight:600;color:${C.text};">${esc(k.title)}</div><div style="${FONT}font-size:14px;line-height:1.5;color:${C.muted};">${esc(k.text)}</div></td></tr>`).join('')}</table>` : ''}
       ${cta ? p(cta, `color:${C.text};`) : ''}
       ${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;"><tr><td style="background:${C.accent};border-radius:10px;">
-        <a href="${esc(button.href)}" style="display:inline-block;padding:13px 26px;${FONT}font-size:16px;font-weight:700;color:#06140c;text-decoration:none;border-radius:10px;">${esc(button.label)}</a></td></tr></table>` : ''}
+        <a href="${esc(button.href)}" style="display:inline-block;padding:13px 26px;${FONT}font-size:16px;font-weight:700;color:#06140c;text-decoration:none;border-radius:10px;">${esc(button.label)}</a></td>${button2 ? `<td style="width:10px;"></td><td style="border:2px solid ${C.accent};border-radius:10px;">
+        <a href="${esc(button2.href)}" style="display:inline-block;padding:11px 22px;${FONT}font-size:16px;font-weight:700;color:${C.accent};text-decoration:none;border-radius:10px;">${esc(button2.label)}</a></td>` : ''}</tr></table>` : ''}
       ${note ? p(note, 'font-size:13px;') : ''}
       ${sign ? `<p style="margin:18px 0 0;${FONT}font-size:15px;color:${C.text};">${esc(sign)}</p>` : ''}
     </td></tr>
@@ -140,6 +142,7 @@ export function signupMail(t, { name, email, site, joinUrl, contact }) {
     subject: title,
     text: [title, lead, free, draw, `${t('What Membership adds')}:\n${perksText(t)}\n${levels}`, `${join}\n${joinUrl}`, ask, site, sign].join('\n\n'),
     html: card({ emblem: '⚽', title, lead, paras: [free, draw], perks: perksOf(t), perksTitle: t('What Membership adds'),
-      cta: `${levels} ${join}`, button: { label: t('Open CM 01/02'), href: site }, note: `${t('Membership')}: ${joinUrl} · ${ask}`, sign, footer, preheader: lead }),
+      cta: `${levels} ${join}`, button: { label: t('Open CM 01/02'), href: site }, button2: joinUrl ? { label: t('Become a member'), href: joinUrl } : null,
+      note: ask, sign, footer, preheader: lead }),
   };
 }
