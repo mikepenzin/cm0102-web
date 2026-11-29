@@ -1065,6 +1065,8 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
   cloud, databases taken (`?direct=get`) and Scout searches (`/api/draw/use`, from the page, at most once a minute);
   the admin's Draw tab shows them with the winner's level now (paying or not).
+- **A test email.** `fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder]"` sends the winner's
+  email (or the reminder) as a draw would, "[Test]" in its subject, by Resend with the app's key.
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
