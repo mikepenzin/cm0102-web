@@ -9,11 +9,12 @@ if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to ?? '')) { console.log('usage: node web
 const table = lang === 'en' ? {} : (await import(`./i18n-${lang}.js`).catch(() => ({ default: {} }))).default;
 const t = (en, vars) => { const s = table[en]; return (typeof s === 'string' && s ? s : en).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)); };
 const locale = lang === 'en' ? 'en-GB' : lang;
+const from = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const until = new Date(Date.now() + 30 * 86400000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const month = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const site = (process.env.CM_PUBLIC_URL ?? 'https://cm0102.app').replace(/\/+$/, '');
 const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (l) => console.log(l) });
 if (!mailer.on) { console.log('RESEND_API_KEY is not set on this machine: nothing sent'); process.exit(1); }
-const which = process.argv[4] === 'reminder' ? reminderMail(t, { until, site }) : winnerMail(t, { name: 'Test', month, until, site });
-const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text });
+const which = process.argv[4] === 'reminder' ? reminderMail(t, { until, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
+const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html });
 process.exit(ok ? 0 : 1);

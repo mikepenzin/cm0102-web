@@ -129,7 +129,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month }), { type: 'application/json' });
       await loaded;
       const tr = translator(w.lang);
-      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(month, w.lang), until: dayText(prize.until, w.lang), site });
+      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(month, w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
       if (w.email) await mail?.send({ to: w.email, ...m });
     }
     return r;
