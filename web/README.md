@@ -571,6 +571,9 @@ deleted until the subscription is canceled. In Paddle (start in the sandbox, `sa
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the client of step 1 |
 | `CM_SESSION_SECRET` | 32 characters or more, random (`openssl rand -base64 48`): seals the cookies. A new one signs everyone out |
 | `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
+| `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
+| `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
+| `CM_DRAW_FIRST` | the first month the draw draws, YYYY-MM (default 2026-11, drawn on 1 December 2026); `CM_DRAW=off`: no draw |
 | `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
 | `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
 | `CM_MOVE_OLD` | the old addresses, comma separated (default `https://<FLY_APP_NAME>.fly.dev`) |
@@ -1039,6 +1042,33 @@ wait; the saves of the flight stay in the browser, and Cloud Saves send them onc
 must have room for the game files (a browser that refuses them, as one with a full disk does, has nothing to start
 from), and Safari deletes a site's files after 7 days without a visit unless the page is on the home screen.
 
+## The monthly draw
+
+Each month one signed-in player who joined wins a month of Club Legend (`draw.mjs`, `drawui.js`, `drawmail.js`,
+`mail.mjs`; the spec `docs/specs/2026-11-29-monthly-draw-spec.md`; the rules `/draw-rules`, English and binding).
+
+- **The page.** A card in the corner (once a month in a browser, until the player joins): Sign in to join, or Join the
+  draw; Not now; the rules; last month's winner. Join: "I don't live in Italy" (with why: Italian law asks for an
+  authorisation the site does not have; no country is asked or kept), "I am 18 or older" and "my name may be shown"
+  (the three needed), "news by email" (not needed). Account has the draw's line (in it,
+  drawn on, how many; Leave the draw). The winner gets a card once ("You won the draw!"), and Account says "Won in the
+  monthly draw: Club Legend until …". The card and the line go while the draw is paused. It is for everyone, not Club
+  Legends first: it is how players come to see Club Legend.
+- **The draw.** On the 1st of each month, from 00:05 UTC, the server draws the month before (an hourly check; a server
+  down on the 1st draws when it starts). Who can win: an entry (its player said they do not live in Italy), no prize in the last 12 months, not paying
+  for Club Legend. One winner with crypto's random index, from the entries sorted by id; the record
+  (`draws/<YYYY-MM>.json`: entries, a SHA-256 of the list, the winner and the shown name) is written only if absent
+  (If-None-Match, `s3.put(..., { ifAbsent })`), so Fly's two machines draw a month once. The prize, `prizes/<id>.json`
+  (Club Legend for 30 days), counts in the account's level beside what it pays and an admin's gift (cloud.mjs `prize`),
+  and ends by itself. Emails by Resend from `CM_MAIL_FROM` (`RESEND_API_KEY`; without it nothing is sent, the log says
+  so): the prize at the draw, and five days before its end; in the language the player joined in.
+- **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
+  cloud, databases taken (`?direct=get`) and Scout searches (`/api/draw/use`, from the page, at most once a minute);
+  the admin's Draw tab shows them with the winner's level now (paying or not).
+- **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
+  the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
+  `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
+
 ## The move to a new address
 
 The page moves from its fly.dev address to `cm0102.app` (`docs/specs/2026-11-29-move-to-cm0102-app-spec.md`,
@@ -1231,6 +1261,9 @@ What to know about the Asyncify engine:
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
   player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
   badge, Get), and the account dialog's level.
+- `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
+  in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
+  (once) and level, Paused, the rules page.
 - `NODE_PATH=$(npm root -g) node web/test/move-check.mjs [screenshot folder]`: the move to a new address, with one
   server at two addresses (127.0.0.1 the old, localhost the new): the card, Move my saves (saves, older copies, a save
   in three parts, a data set and its notes, tactics, the page's choices), the old copies kept and the move remembered,

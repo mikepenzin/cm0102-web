@@ -442,6 +442,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       const term = u.cloudFrom === 'subscription' || u.cloudFrom === 'membership'
         ? (u.cancelAt ? esc(t('Canceled: your membership ends on {date}.', { date: day(u.cancelAt) }))
           : u.until ? esc(t('Renews by itself; paid until {date}.', { date: day(u.until) })) : '')
+        : u.cloudFrom === 'prize' && u.prize ? esc(t('Won in the monthly draw: Club Legend until {date}.', { date: day(u.prize.until) }))
         : offer?.free ? '' : esc(t('Given to this account.'));
       // Saves left in the cloud on this device (keepInCloud): bringing one here closed the tab last time.
       const keptNames = Object.keys(keptInCloud());

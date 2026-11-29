@@ -28,21 +28,23 @@ import { MAX_SENT_SAVE, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
+import { createDraw } from './draw.mjs';
+import { createMailer } from './mail.mjs';
 import { spool, unspool } from './spool.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
-  'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html'];
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
+  'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'admin.html', 'package.json'];
-const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing'].map((p) => [`/${p}`, `${p}.html`]),
+export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'admin.html', 'package.json'];
+const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
 // CM_PRICE), as {{SELLER}}, {{CONTACT}} and {{PRICE}} in them; {{MADE_BY}} is " by <seller>" in the footer, or nothing.
-const TEMPLATED = new Set(['privacy.html', 'terms.html', 'refunds.html', 'pricing.html']);
+const TEMPLATED = new Set(['privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html']);
 // What the page keeps for a start without a connection (web/sw.js): itself, without the service worker's own file.
 const SHELL = ['/', ...PAGE_FILES.filter((f) => f !== 'index.html' && f !== 'sw.js').map((f) => `/${f}`)];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
@@ -161,7 +163,30 @@ const json = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(status === 204 ? undefined : JSON.stringify(body));
 };
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, library, early }) {
+// The draw's routes of the page (draw.mjs): its state for the banner (anyone), join and leave (signed in, from the
+// page), the Scout's use (a winner's, from the page).
+async function drawRoute(req, res, url, { draw, cloud }) {
+  const path = url.pathname, user = cloud?.userOf(req) ?? null;
+  if (path === '/api/draw' && req.method === 'GET') { json(res, 200, await draw.state(user)); return; }
+  if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST only' }); return; }
+  const from = req.headers.origin;
+  if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
+  const body = await readJson(req, 2048).catch(() => ({}));
+  if (path === '/api/draw/join' || path === '/api/draw/leave') {
+    const r = path === '/api/draw/join' ? await draw.join(user, body) : await draw.leave(user);
+    json(res, r.status ?? 200, r);
+    return;
+  }
+  if (path === '/api/draw/use') {
+    if (body.kind !== 'scout') { json(res, 400, { error: 'kind: scout' }); return; }
+    if (user) await draw.use(user.sub, 'scout');
+    json(res, 204, null);
+    return;
+  }
+  json(res, 404, { error: 'not found' });
+}
+
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, library, early, draw }) {
   const path = url.pathname;
   const user = cloud?.userOf(req) ?? null;
   if (path === '/api/stats/choice') {
@@ -247,6 +272,19 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const admin = (adminToken && bearer === adminToken) || (user && admins.has(String(user.email).toLowerCase()));
   if (!admin) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
+  if (path === '/api/admin/draw') {
+    // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
+    if (!draw) { req.resume(); json(res, 404, { error: 'no draw on this server (it needs the store)' }); return; }
+    if (req.method === 'GET') { json(res, 200, await draw.adminView()); return; }
+    const from = req.headers.origin;
+    if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
+      req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
+    }
+    const body = await readJson(req, 1024);
+    const r = await draw.admin(String(body.action ?? ''), body.month ?? null);
+    json(res, r.status ?? 200, r);
+    return;
+  }
   if (path === '/api/admin/stats' && req.method === 'GET') {
     const sum = await stats.summary();
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
@@ -333,7 +371,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
 // stats: the statistics (stats.mjs), or null for none; statsMode: 'optin' (the page asks first: nothing is sent or stored
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, releaseCacheMs = 10000, library = null, early = null, move = null, publicUrl = null, now = () => Date.now() }) {
+  adminToken = null, releaseCacheMs = 10000, library = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -359,7 +397,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, early }).catch((err) => {
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, early, draw }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
@@ -371,6 +409,17 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
         return;
       }
       if (url.pathname === '/admin') { sendFile(req, res, join(HERE, 'admin.html'), TYPES['.html']); return; }
+      if (draw && url.pathname.startsWith('/api/draw')) { drawRoute(req, res, url, { draw, cloud }).catch((err) => json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' })); return; }
+      // A winner's use of Club Legend in the prize month (draw.mjs): the days the page opened signed in, the saves sent
+      // to the cloud, the databases taken from the library.
+      if (draw && cloud) {
+        const u = url.pathname.startsWith('/api/') ? cloud.userOf(req) : null;
+        if (u) {
+          if (url.pathname === '/api/me') draw.use(u.sub, 'day').catch(() => {});
+          else if (url.pathname.startsWith('/api/saves/') && ((req.method === 'PUT' && !url.searchParams.has('direct')) || url.searchParams.get('direct') === 'done')) draw.use(u.sub, 'save').catch(() => {});
+          else if (url.pathname.startsWith('/api/library/') && url.searchParams.get('direct') === 'get') draw.use(u.sub, 'library').catch(() => {});
+        }
+      }
       if (library && (url.pathname === '/api/library' || url.pathname.startsWith('/api/library/'))) {   // for everyone (library.mjs)
         library.handle(req, res, url).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
@@ -546,9 +595,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
   const move = moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
   console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
-  const server = createApp({ gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
+  // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
+  const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
+  const draw = store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+    first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
+    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, '') }) : null;
+  draw?.start();
+  console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
+  const server = createApp({ draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); process.exit(0); });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); await draw?.stop(); process.exit(0); });
 }

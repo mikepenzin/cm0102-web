@@ -1,0 +1,105 @@
+// The monthly draw in a browser (draw.mjs, drawui.js, the admin's Draw tab): the card signed out and signed in, the Join
+// dialog (not living in Italy, of age, the name shown: the three boxes needed), the line in Account, Draw now on the admin page, the winner's card, level and
+// email, and Paused.
+// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { startDemoSite } from './demo-site.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `draw-${name}.png`) }); } };
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+const TOKEN = 'an-admin-token-of-16-chars-x';
+const auth = { authorization: `Bearer ${TOKEN}` };
+// The first month a month back, so the admin's Draw now has a finished month to draw (the server's is 2026-11).
+const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+const site = await startDemoSite({ draw: { first: lastMonth }, adminToken: TOKEN });
+const { BASE, google, mails } = site;
+const browser = await chromium.launch();
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const errors = [];
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('dialog', (d) => d.accept());
+  await p.goto(BASE);
+  await p.waitForSelector('#draw-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+  const out = await p.textContent('#draw-card').catch(() => '');
+  check('signed out: the card, with Sign in to join and the rules', /Win a month of Club Legend/.test(out) && /Sign in to join/.test(out) && /The rules/.test(out), out.slice(0, 200));
+  await shot(p, 'card-signed-out');
+  await p.click('#draw-go');
+  await p.waitForSelector('#account-signin', { timeout: 10000 }).catch(() => {});
+  check('Sign in to join opens the account dialog', await p.locator('#account-signin').count() === 1);
+  google.user = { sub: '8800001', email: 'lucky@example.com', email_verified: true, name: 'Lucky Player' };
+  await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+  await p.waitForFunction(() => /Join the draw/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+  check('signed in: the card offers Join the draw', /Join the draw/.test(await p.textContent('#draw-card')));
+  await p.click('#draw-go');
+  await p.waitForSelector('#draw[open]');
+  check('no country asked: a box "I don\'t live in Italy", and why', await p.locator('#draw select').count() === 0 && await p.locator('#draw-not-italy').count() === 1
+    && /law/.test(await p.textContent('#draw')), (await p.textContent('#draw')).slice(0, 300));
+  await shot(p, 'join');
+  await p.check('#draw-adult');
+  await p.check('#draw-name');
+  await p.click('#draw-submit');
+  check('the three boxes are needed', /Tick the three boxes/.test(await p.textContent('#draw-note')));
+  await p.check('#draw-not-italy');
+  await p.uncheck('#draw-name');
+  await p.check('#draw-name');
+  await p.click('#draw-submit');
+  await p.waitForSelector('#draw:not([open])', { timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  check('joined: the dialog closes, the card goes', await p.isHidden('#draw-card'));
+  await p.click('#account-open');
+  await p.waitForFunction(() => /You're in the monthly draw/.test(document.getElementById('account-draw')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+  check('Account says so, with Leave the draw', /You're in the monthly draw: drawn on .*1 player in it/.test(await p.textContent('#account-draw'))
+    && /Leave the draw/.test(await p.textContent('#account-draw')), await p.textContent('#account-draw'));
+  await p.click('#account-close');
+  // The admin: the entry, and Draw now.
+  const actx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });
+  const a = await actx.newPage();
+  a.on('dialog', (d) => d.accept());
+  await a.goto(`${BASE}/admin#draw`);
+  await a.waitForSelector('#view-draw [data-draw-act="draw"]', { timeout: 20000 }).catch(() => {});
+  const tab = await a.textContent('#view-draw');
+  check('the admin\'s Draw tab: On, the entry, Draw now', /The monthly draw\s*On/.test(tab) && /lucky@example\.com/.test(tab) && !/Country/.test(tab), tab.slice(0, 300));
+  await shot(a, 'admin');
+  await a.click('#view-draw [data-draw-act="draw"]');
+  await a.waitForFunction(() => /Past draws\s*1/.test(document.getElementById('view-draw').textContent), null, { timeout: 20000 }).catch(() => {});
+  check('Draw now: the winner in Past draws', /Past draws\s*1/.test(await a.textContent('#view-draw')) && /0 days · 0 cloud saves/.test(await a.textContent('#view-draw')));
+  check('the winner\'s email', mails.length === 1 && mails[0].to === 'lucky@example.com' && /You won a month of Club Legend/.test(mails[0].subject), JSON.stringify(mails[0] ?? {}).slice(0, 200));
+  // The winner: the card at the next visit, Club Legend in Account.
+  await p.reload();
+  await p.waitForFunction(() => /You won the draw/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+  check('the winner\'s card at the next visit', /You won the draw!/.test(await p.textContent('#draw-card')), await p.textContent('#draw-card'));
+  await shot(p, 'winner');
+  await p.click('#draw-ok');
+  await p.click('#account-open');
+  await p.waitForFunction(() => /Won in the monthly draw/.test(document.getElementById('account-body')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+  check('Account: Club Legend, won in the draw', /Club Legend/.test(await p.textContent('#account-body')) && /Won in the monthly draw: Club Legend until/.test(await p.textContent('#account-body')),
+    (await p.textContent('#account-body')).slice(0, 300));
+  await p.click('#account-close');
+  await p.reload();
+  await p.waitForTimeout(2000);
+  check('the winner\'s card comes once', await p.isHidden('#draw-card'));
+  // Paused: no card for anyone.
+  await a.click('#view-draw [data-draw-act="pause"]');
+  await a.waitForFunction(() => /Paused/.test(document.getElementById('view-draw').textContent), null, { timeout: 10000 }).catch(() => {});
+  const fresh = await (await browser.newContext()).newPage();
+  await fresh.goto(BASE);
+  await fresh.waitForTimeout(2500);
+  check('paused: no card', await fresh.isHidden('#draw-card'));
+  // The rules page.
+  const rules = await (await fetch(`${BASE}/draw-rules`)).text();
+  check('the rules page: the prize, Italy, the 1st, the age', /one month \(30 days\) of the Club Legend level/.test(rules) && /not open in Italy/.test(rules) && /18 or older/.test(rules));
+  check('no page errors', errors.length === 0, errors.join('; '));
+} finally {
+  await browser.close();
+  await site.close();
+}
+console.log(ok ? 'draw check: all ok' : 'draw check: FAILED');
+process.exit(ok ? 0 : 1);

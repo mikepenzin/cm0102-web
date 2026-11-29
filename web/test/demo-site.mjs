@@ -21,7 +21,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // features: the page's features in early access (features.js), for the early check.
 // move: { start: 'YYYY-MM-DD' }: the move to a new address (move.js), with http://127.0.0.1:<port> as the old address and
 // http://localhost:<port> as the new one (two addresses of one server, as Fly serves both).
-export async function startDemoSite({ adminToken, withLibrary = true, features = [], move = null } = {}) {   // withLibrary false: a server with no library
+// draw: true: the monthly draw (draw.mjs), its emails kept in mails.
+export async function startDemoSite({ adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false } = {}) {   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -59,6 +60,9 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     libEntries.push({ id, name: name.replace('/', '-'), season, note, size: zip.length, rawSize: zip.length, added: new Date().toISOString() });
   }
   await s3.put('library/index.json', Buffer.from(JSON.stringify({ entries: libEntries })), { type: 'application/json' });
+  const mails = [];
+  const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
+    first: withDraw.first ?? '2026-11', site: 'https://cm0102.app' }) : null;
   let port = 0;
   if (move) {                                         // the port first: the addresses name it
     const probe = (await import('node:net')).createServer();
@@ -66,7 +70,7 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     port = probe.address().port;
     await new Promise((r) => probe.close(r));
   }
-  const server = createApp({ move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null,
+  const server = createApp({ draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null,
     stats: createStats({ store: statsStore(null) }), statsMode: 'optout', adminToken, early,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
@@ -78,5 +82,5 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close };
+  return { BASE, NEW, tmp, s3, google, close, draw, mails };
 }

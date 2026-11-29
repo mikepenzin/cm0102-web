@@ -138,6 +138,11 @@
   @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } }
   .tour-target { outline: 2px solid var(--accent) !important; outline-offset: 2px; position: relative; z-index: 7; }
   @media (max-width: 520px) { #consent, .consent-card { right: 12px; max-width: none; } }
+  /* The draw's card (drawui.js): in the other corner from the statistics' question. */
+  .draw-card { left: auto; right: 12px; }
+  .draw-card .row a { margin-left: 4px; }
+  #draw label.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+  #draw select { width: 100%; margin: 4px 0 8px; }
   /* The move card (loader.js, moveStep): above the start box, in the middle, the first thing seen. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
@@ -620,6 +625,7 @@
         <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <span class="legal-en" data-t>(English)</span></div>
       <p class="small" data-t>You can change it any time in Help, Statistics.</p>
     </div>
+    <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
@@ -706,10 +712,26 @@
     <datalist id="editor-clubs"></datalist>
   </dialog>
 
+  <dialog id="draw" aria-labelledby="draw-title">
+    <h2 id="draw-title" data-t>Join the monthly draw</h2>
+    <div class="dlg-body">
+      <p class="small" data-t>Each month one player who joined wins a month of Club Legend: early access to new seasons and features, Cloud Saves and the full Scout. Joining is free; you stay in every month until you leave.</p>
+      <label class="small check"><input type="checkbox" id="draw-not-italy"> <span data-t>I don't live in Italy</span></label>
+      <p class="small muted" data-t>Italian law asks for an authorisation for prize draws that this site does not have, so the draw is not open to players who live in Italy.</p>
+      <label class="small check"><input type="checkbox" id="draw-adult"> <span data-t>I am 18 or older</span></label>
+      <label class="small check"><input type="checkbox" id="draw-name"> <span data-t>If I win, my first name and the first letter of my last name may be shown on the site</span></label>
+      <label class="small check"><input type="checkbox" id="draw-news"> <span data-t>Send me news of the site by email (new seasons, new features, the draw)</span></label>
+      <p class="small"><a href="/draw-rules" target="_blank" rel="noopener" data-t>The rules</a> <span class="legal-en" data-t>(English)</span></p>
+      <p id="draw-note" class="small bad" role="status"></p>
+    </div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="draw-cancel" data-t>Cancel</button><button class="primary" id="draw-submit" data-t>Join</button></div>
+  </dialog>
+
   <dialog id="account" aria-labelledby="account-title">
     <h2 id="account-title" data-t>Your account</h2>
     <div class="dlg-body">
     <div id="account-body"></div>
+    <div id="account-draw"></div>
     <p id="account-note" class="small" role="status"></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="account-close" data-t>Close</button></div>

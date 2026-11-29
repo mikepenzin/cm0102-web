@@ -30,6 +30,7 @@ import { mountPlay } from './play.js';
 import { watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
+import { mountDraw } from './drawui.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
@@ -445,6 +446,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+mountDraw({ account, toast, log });                     // the monthly draw (drawui.js)
 account.ready.then((me) => { $('help-cloud').hidden = !me?.auth; });
 // The Scout (scout.js): whether this browser's account is a member, kept from each answer of /api/me, so a member
 // offline keeps the whole Scout.

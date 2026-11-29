@@ -4,18 +4,20 @@ Each month the site draws one signed-in player who joined the draw and gives tha
 (about $10, the price of the level). The draw brings players to sign in, shows them what Club Legend gives, and may turn
 some into members. It runs by itself; an admin can pause it.
 
-Status: draft for Mike's approval (29 November 2026). Decided with Mike: the prize, the 1st of each month, join once
+Status: approved by Mike (29 November 2026: paying Club Legends not drawn, 18 or older, the first draw on 1 December 2026 for November); built (draw.mjs, draw-check). Decided with Mike: the prize, the 1st of each month, join once
 and stay in, Italy left out, emails from the site, automatic with a stop, its use and its conversions in the admin page.
 
 ## For players
 
-- **The banner** (everyone, on the start box and in Account): "Win a month of Club Legend: one player each month, drawn
+- **The card** (everyone, in the corner of the page, once a month in a browser until the player joins; and a line in Account): "Win a month of Club Legend: one player each month, drawn
   on the 1st." Signed out: **Sign in to join** (the account dialog). Signed in, not joined: **Join the draw**. Joined:
   "You're in the draw on 1 January · 143 players". Last month's winner under it: "December's winner: Mike P." The
   banner goes when the draw is paused.
 - **Join the draw** (a small dialog, once):
-  - the country you live in (a list; Italy is not in it: "The draw is not open in Italy.");
+  - "I don't live in Italy" (needed), with why: Italian law asks for an authorisation for prize draws that the site
+    does not have (no country is asked or kept: Mike, 29 November 2026);
   - "Show my first name and the first letter of my last name if I win" (needed to join: the winner is announced);
+  - "I am 18 or older" (needed);
   - "Send me news of the site by email (new seasons, new features, the draw)" (not needed; off by default);
   - the rules (link to `/draw-rules`), and **Join**.
   Joining once keeps the player in every month; **Leave the draw** in Account takes them out.
@@ -23,7 +25,7 @@ and stay in, Italy left out, emails from the site, automatic with a stop, its us
   a month of Club Legend" with what it gives (early access, Cloud Saves, the full Scout) and **See what's new**. An
   email says the same. 5 days before the end, an email and a line in Account: "Your month of Club Legend ends on 3
   February. Keep it: Become a member." After it, the account is as before.
-- **Who can win**: signed-in accounts that joined, live outside Italy, and did not win in the last 12 months. A player
+- **Who can win**: signed-in accounts that joined (saying they do not live in Italy), and did not win in the last 12 months. A player
   who already pays for Club Legend is not drawn (the prize gives them nothing). A paying Squad Player can win: the
   month is Club Legend for them, then back to Squad Player.
 
@@ -42,7 +44,7 @@ and stay in, Italy left out, emails from the site, automatic with a stop, its us
 ## Admin: the Draw tab
 
 - **On / Paused** (paused: no draw on the 1st, the banner goes, joining stays possible) and **Skip this month**.
-- This month: the entries (how many, and the list: email, country, joined on, news yes/no), the day of the draw.
+- This month: the entries (how many, and the list: email, joined on, news yes/no), the day of the draw.
 - Past draws, one row each: the month, entries, the winner, the prize's dates, and:
   - **use** in the prize month: days the page was opened signed in, saves sent to the cloud, early-access databases
     taken, Scout searches (the server counts these for each account: they are the service, not the opt-in statistics);
@@ -57,8 +59,8 @@ From `draw@cm0102.app`, by Resend's API (free up to 3,000 a month). Mike: an acc
 `cm0102.app` added there, its DNS records (on the subdomain `send.cm0102.app`, so they do not touch the domain's own
 mail) put in Namecheap, and its key in Fly (`RESEND_API_KEY`). Without the key the draw runs and nothing is sent.
 - To the winner: "You won a month of Club Legend" (on the draw), "Your month ends on …" (5 days before).
-- News, to accounts that ticked the box only, each with a one-click unsubscribe (`/unsubscribe?t=…`, a signed link)
-  and the line "You get this because you asked for news of the site". The first one: the draw itself.
+- News, to accounts that ticked the box only (Not yet: the sending of news and its one-click unsubscribe; the box is
+  kept with the entry, and the admin's tab lists it).
 - In the player's language (the page's language when they joined), as plain text and simple HTML.
 
 ## Texts and pages
@@ -68,7 +70,7 @@ mail) put in Namecheap, and its key in Fly (`RESEND_API_KEY`). Without the key t
   majority, not in Italy, not Mike's household), free to join, no purchase, the prize (one month of Club Legend, no cash
   value, not transferable), the dates, how the winner is drawn and told, the winner's shown name, a winner who does not
   want it, the right to pause or end the draw, the law.
-- The privacy page: the draw's data (country, the two choices, the draws' records), the emails and their address, the
+- The privacy page: the draw's data (the answers when joining, the draws' records), the emails and their address, the
   counts of use for the draw's report (for Mike's approval).
 - Club Legends first: the draw is for everyone (an exception: it is how players come to see Club Legend).
 
@@ -83,11 +85,11 @@ account's level.
 
 - Unit: who can win (Italy, last year's winners, paying Club Legends), one draw a month with two servers at once, the
   prize's level and its end, an admin's gift kept, the counts of use, the email texts, the unsubscribe link.
-- Browser (draw-check): the banner signed out, signed in, joined; Join (the country list, the name box needed); the
+- Browser (draw-check): the banner signed out, signed in, joined; Join (the three boxes needed); the
   admin tab, Draw now, the winner's card and level, Paused.
 
 ## Before it starts (Mike)
 
 1. Approve this spec, then `/draw-rules` and the privacy sentences.
 2. Resend: account, domain, DNS records, `RESEND_API_KEY` in Fly.
-3. The first draw: 1 January 2027 for December (or later if the rules need more time).
+3. The first draw: 1 December 2026, for November (`CM_DRAW_FIRST=2026-11`, the default).

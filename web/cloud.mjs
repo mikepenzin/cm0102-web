@@ -347,8 +347,21 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // by hand in the record: squad) and being an admin (legend). { level, cloud, from, paid, gift, record, grant,
   // member }: from is 'subscription' | 'membership' while a paid level gives Membership, else 'given' while the level
   // does, else null. fresh: read the store, not the minute's copy.
+  // A prize of the monthly draw (draw.mjs): prizes/<id>.json, Club Legend from..until. Kept a minute, like a grant.
+  const prizes = new Map();
+  async function prize(sub, fresh = false) {
+    const c = prizes.get(sub);
+    let p = c && !fresh && Date.now() - c.at < 60000 ? c.prize : undefined;
+    if (p === undefined) {
+      const buf = await s3.getBuffer(`prizes/${sub}.json`);
+      p = buf ? JSON.parse(buf.toString()) : null;
+      prizes.set(sub, { prize: p, at: Date.now() });
+    }
+    return p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null;
+  }
+
   async function planOf(user, fresh = false) {
-    let a = null, g = null, m = null;
+    let a = null, g = null, m = null, won = null;
     try { a = await account(user.sub, fresh); } catch (err) { log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
@@ -359,14 +372,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
     }
     try { g = await grant(user.sub, fresh); } catch (err) { log(`cloud: grant ${user.sub} not read: ${err.message}`); }
+    try { won = await prize(user.sub, fresh); } catch (err) { log(`cloud: prize ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || (subOn && !a.paddle) ? 'squad' : 'free';
     const admin = isAdmin(email) ? 'legend' : 'free';
-    const level = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');
+    const level = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin, won ? 'legend' : 'free'].reduce(higher, 'free');
     const cloud = atLeast(level, 'squad');
-    const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from : 'given';
-    return { level, cloud, from, paid, gift, record: a, grant: kept, member: m };
+    const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
+      : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize' : 'given';
+    return { level, cloud, from, paid, gift, record: a, grant: kept, member: m, prize: won };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -376,7 +391,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const p = await planOf({ sub, email: a.email }, fresh);
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
-      known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())) };
+      known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
+      prizeUntil: p.prize?.until ?? null };
   }
   // level: 'squad' or 'legend' gives that level, null takes the gift back.
   async function give(sub, level, by) {
@@ -493,7 +509,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
-      stats: statsValue(p.record),                     // 'on', 'off', or null: not told yet (the page's notice)
+      stats: statsValue(p.record),
+      prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }
 

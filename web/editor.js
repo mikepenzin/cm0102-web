@@ -733,6 +733,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     }
     if (lists === undefined) { await readLists(); if (pane !== 'scout' || !model) return; drawFilters(); }
     const r = scout(index, { ...filters, nation: nationOpen() ? filters.nation : '', attrs: filters.attrs.filter((a) => a.name) });
+    dispatchEvent(new Event('cm-scout'));             // a winner's use of the Scout (drawui.js counts it)
     const level = access(), cut = freeCut(r, level), attrName = attributeNames();
     // The player's name, club and position codes are the save's own (data-raw: the language check leaves them).
     // One locked line (early.js) when a feature is early and the player is no Club Legend: the shortlist's, else Scout's.

@@ -42,7 +42,7 @@
 
   main { padding: 18px 20px 48px; max-width: 1280px; margin: 0 auto; }
   .view { display: none; }
-  body[data-tab="overview"] #view-overview, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early { display: block; }
+  body[data-tab="overview"] #view-overview, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw { display: block; }
   body.gated .view, body.gated nav.tabs { display: none; }
   .msg { padding: 48px 0; text-align: center; color: var(--muted); }
   #oops { display: none; margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: var(--warn-dim); color: var(--warn); font-size: 13px; }
@@ -222,6 +222,7 @@
     <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span></a>
     <a href="#library" data-tab="library">Library<span class="count" id="n-library"></span></a>
     <a href="#early" data-tab="early">Early access<span class="count" id="n-early"></span></a>
+    <a href="#draw" data-tab="draw">Draw<span class="count" id="n-draw"></span></a>
   </nav>
 </header>
 <main>
@@ -264,6 +265,7 @@
 
   <div class="view" id="view-members"><p class="msg">Loading…</p></div>
   <div class="view" id="view-early"><p class="msg">Loading…</p></div>
+  <div class="view" id="view-draw"><p class="msg">Loading…</p></div>
   <div class="view" id="view-library"><div id="library" hidden></div><p class="msg" id="library-none" hidden></p></div>
 </main>
 
@@ -296,7 +298,7 @@ const DAY_MS = 86400000;
 let data = null, library = null, coffee = null;
 
 // ---- Tabs: the address's #part picks one, so a link or a reload opens the same part. ----
-const TABS = ['overview', 'people', 'members', 'errors', 'library', 'early'];
+const TABS = ['overview', 'people', 'members', 'errors', 'library', 'early', 'draw'];
 function showTab() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
   document.body.dataset.tab = tab;
@@ -994,10 +996,65 @@ function renderEarly() {
   });
 }
 
-$('refresh').onclick = () => { load(); loadLibrary().then(loadEarly); loadMembers(); };
+// ---- The monthly draw (draw.mjs): On / Paused, Skip a month, Draw now; this month's entries; each draw with its
+// winner's use of the prize month and level now; the new accounts of each month. ----
+let drawData = null;
+async function loadDraw() {
+  const r = await fetch('/api/admin/draw', { credentials: 'same-origin' }).catch(() => null);
+  drawData = r?.ok ? await r.json() : { none: true, status: r?.status };
+  renderDraw();
+}
+const prevMonthOf = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7); };
+function renderDraw() {
+  const d = drawData;
+  if (!d) return;
+  if (d.none) { $('view-draw').innerHTML = `<div class="panel"><p class="empty">The draw is off on this server (it needs the bucket and accounts${d.status ? `; HTTP ${d.status}` : ''}).</p></div>`; return; }
+  $('n-draw').textContent = d.entries.length || '';
+  const due = d.month, last = prevMonthOf(d.month);
+  const drawn = new Set(d.draws.map((x) => x.month));
+  const levelName = (p) => (p ? `${LEVEL_NAME[p.level] ?? p.level}${p.paidLevel ? ` · paid (${LEVEL_NAME[p.paidLevel] ?? p.paidLevel})` : ''}` : '–');
+  const drawRow = (x) => `<tr><td><b style="font-weight:500">${esc(x.month)}</b></td>
+    <td data-label="Winner">${x.skipped ? '<span class="muted">skipped</span>' : x.winner ? `${esc(x.winner.shown)}<div class="sub small muted">${esc(x.winner.email ?? '')}</div>` : '<span class="muted">no one could win</span>'}</td>
+    <td class="num" data-label="Entries">${num(x.entries ?? 0)}</td>
+    <td data-label="Prize">${x.prize ? `${esc(x.prize.from.slice(0, 10))} → ${esc(x.prize.until.slice(0, 10))}` : '–'}</td>
+    <td data-label="Use">${x.use ? `${num(x.use.days)} days · ${num(x.use.saves)} cloud saves · ${num(x.use.library)} databases · ${num(x.use.scout)} Scout` : '–'}</td>
+    <td data-label="Now">${x.winner ? esc(levelName(x.plan)) : ''}</td>
+    <td data-label="Drawn" class="small muted" title="${esc(x.hash ?? '')}">${esc((x.at ?? '').slice(0, 16).replace('T', ' '))} · ${esc(x.by ?? '')}</td></tr>`;
+  const months = Object.entries(d.newAccounts ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 12);
+  const winners = d.draws.filter((x) => x.winner), paying = winners.filter((x) => x.plan?.paidLevel).length;
+  $('view-draw').innerHTML = `<div class="panel"><h2>The monthly draw ${d.paused ? '<span class="warn">Paused</span>' : '<span class="good">On</span>'}</h2>
+    <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, for the month before. Next: ${esc(d.drawOn)}, for ${esc(due)}.
+      Emails ${d.mailOn ? 'by Resend' : '<span class="warn">off (RESEND_API_KEY)</span>'}. <a href="/draw-rules" target="_blank">The rules</a></p>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="small" data-draw-act="${d.paused ? 'resume' : 'pause'}">${d.paused ? 'Resume' : 'Pause'}</button>
+      <button class="small" data-draw-act="${d.skip.includes(due) ? 'unskip' : 'skip'}" data-month="${esc(due)}">${d.skip.includes(due) ? `Don't skip ${esc(due)}` : `Skip ${esc(due)}`}</button>
+      ${drawn.has(last) || last < d.first ? '' : `<button class="small primary" data-draw-act="draw" data-month="${esc(last)}">Draw ${esc(last)} now</button>`}
+    </div></div>
+    <div class="panel"><h2>Past draws <span class="count">${d.draws.length}</span></h2>
+      <p class="small muted" style="margin:0 0 10px">${winners.length ? `${num(paying)} of ${num(winners.length)} winners pay now.` : 'No winner yet.'} Use: the winner's prize month, counted by the server.</p>
+      ${d.draws.length ? `<table class="stack"><thead><tr><th>Month</th><th>Winner</th><th class="num">Entries</th><th>Prize</th><th>Use</th><th>Now</th><th>Drawn</th></tr></thead><tbody>${d.draws.map(drawRow).join('')}</tbody></table>` : '<p class="empty">No draw yet.</p>'}</div>
+    <div class="panel"><h2>In the draw <span class="count">${d.entries.length}</span></h2>
+      ${d.entries.length ? `<table class="stack"><thead><tr><th>Player</th><th>News</th><th>Joined</th></tr></thead><tbody>${d.entries.map((e) => `<tr>
+        <td>${esc(e.email ?? '')}<div class="sub small muted">${esc(e.shown)}</div></td>        <td data-label="News">${e.news ? 'yes' : 'no'}</td><td data-label="Joined">${esc((e.joined ?? '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No one has joined yet.</p>'}</div>
+    <div class="panel"><h2>New accounts a month</h2>${months.length ? `<table class="stack"><tbody>${months.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="num">${num(n)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">–</p>'}</div>`;
+  $('view-draw').querySelectorAll('[data-draw-act]').forEach((b) => {
+    b.onclick = async () => {
+      const action = b.dataset.drawAct, month = b.dataset.month ?? null;
+      if (action === 'draw' && !confirm(`Draw ${month} now? The winner gets Club Legend for 30 days and an email.`)) return;
+      const r = await fetch('/api/admin/draw', { method: 'POST', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ action, month }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { alert(`Not done: ${j.error ?? `HTTP ${r.status}`}`); return; }
+      if (action === 'draw') alert(j.winner ? `The winner of ${month}: ${j.winner.shown} (${j.winner.email})` : `${month}: no one could win.`);
+      await loadDraw();
+    };
+  });
+}
+
+$('refresh').onclick = () => { load(); loadLibrary().then(loadEarly); loadMembers(); loadDraw(); };
 load();
 loadLibrary().then(loadEarly);
 loadMembers();
+loadDraw();
 // Every minute while the tab shows; nothing while it is hidden (a tab left open for hours fetched and drew everything
 // each minute, and Chrome flagged it as slowing the browser); back in view after a minute or more, at once.
 let refreshedAt = Date.now();

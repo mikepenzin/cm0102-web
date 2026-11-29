@@ -1,0 +1,240 @@
+// The monthly draw (docs/specs/2026-11-29-monthly-draw-spec.md; web/README.md, "The monthly draw"): each month one
+// signed-in player who joined wins a month of Club Legend.
+//
+// In the store:
+//   draw/state.json            { paused, skip: ['YYYY-MM'] }                      the admin's switches
+//   draw/entries/<id>.json     { sub, email, name, shown, news, lang, joined }   a player in the draw (no country kept)
+//   draws/<YYYY-MM>.json       { month, at, by, entries, hash, winner: { sub, email, shown } | null, prize, skipped? }
+//   prizes/<id>.json           { sub, level: 'legend', from, until, month, reminded? }   cloud.mjs reads it (the level)
+//   draw/use/<YYYY-MM>/<id>.json  { days: [...], saves, scout, library }          a winner's use in the prize month
+// On the 1st of each month, from 00:05 UTC, the month before is drawn (tick, each hour): one record a month, written
+// only if absent (the store's If-None-Match), so the two machines of Fly draw it once. Who can win: an entry (the player
+// said they are of age and do not live in Italy, where the draw is not open), no prize in the last 12 months, not paying
+// for Club Legend already.
+import { createHash, randomInt } from 'node:crypto';
+import { winnerMail, reminderMail } from './drawmail.js';
+
+const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
+const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
+const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
+
+export const drawMonthOf = (t) => new Date(t).toISOString().slice(0, 7);
+const nextMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7); };
+const prevMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7); };
+const json = (b) => Buffer.from(JSON.stringify(b));
+
+// The winner's name as announced: the first name and the first letter of the last.
+export function shownName(name) {
+  const w = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return 'A player';
+  return w.length === 1 ? w[0].slice(0, 30) : `${w[0].slice(0, 30)} ${w.at(-1)[0].toUpperCase()}.`;
+}
+
+// The emails' language: the page's tables (i18n-<code>.js), as the page fills them.
+const tables = { en: {} };
+const loaded = Promise.all(CODES.map(async (c) => { tables[c] = (await import(`./i18n-${c}.js`)).default ?? {}; }));
+const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text);
+const translator = (lang) => (en, vars) => { const s = (tables[lang] ?? {})[en]; return fill(typeof s === 'string' && s ? s : en, vars); };
+const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
+const dayText = (iso, lang) => new Date(iso).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+// s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
+// address the emails name; pick(n): a random index (crypto's, a test's).
+export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', pick = (n) => randomInt(n) }) {
+  const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
+  const listJson = async (prefix) => {
+    const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
+    const out = [];
+    for (let i = 0; i < keys.length; i += 8) out.push(...await Promise.all(keys.slice(i, i + 8).map((k) => getJson(k).catch(() => null))));
+    return out.filter(Boolean);
+  };
+  const settings = async () => ({ paused: false, skip: [], ...(await getJson('draw/state.json').catch(() => null)) });
+  const entryKey = (sub) => `draw/entries/${sub}.json`;
+  let entriesCache = null;                                          // { at, list }: the banner's count, a minute old at most
+  const entries = async (fresh = false) => {
+    if (!fresh && entriesCache && now() - entriesCache.at < 60000) return entriesCache.list;
+    const list = await listJson('draw/entries/');
+    entriesCache = { at: now(), list };
+    return list;
+  };
+  const record = (month) => getJson(`draws/${month}.json`);
+  async function prizeOf(sub) {
+    const p = await getJson(`prizes/${sub}.json`).catch(() => null);
+    return p ? { ...p, active: Date.parse(p.from) <= now() && now() < Date.parse(p.until) } : null;
+  }
+
+  async function join(user, body = {}) {
+    if (!user) return { status: 401, error: 'not signed in' };
+    if (body.notItaly !== true) return { status: 400, error: 'the draw is not open in Italy' };
+    if (body.adult !== true) return { status: 400, error: 'only players of age can join' };
+    if (body.showName !== true) return { status: 400, error: 'the winner\'s name is announced' };
+    const had = await getJson(entryKey(user.sub)).catch(() => null);
+    const lang = ['en', ...CODES].includes(body.lang) ? body.lang : 'en';
+    const e = { sub: user.sub, email: user.email ?? null, name: String(user.name ?? '').slice(0, 100), shown: shownName(user.name),
+      news: body.news === true, lang, joined: had?.joined ?? new Date(now()).toISOString() };
+    await s3.put(entryKey(user.sub), json(e), { type: 'application/json' });
+    entriesCache = null;
+    if (!had) log(`draw: ${user.sub} joined`);
+    return { ok: true };
+  }
+  async function leave(user) {
+    if (!user) return { status: 401, error: 'not signed in' };
+    await s3.delete(entryKey(user.sub));
+    entriesCache = null;
+    log(`draw: ${user.sub} left`);
+    return { ok: true };
+  }
+
+  // The banner's state: on or paused, this month's draw day and entries, the player's entry, last month's winner,
+  // and the player's prize while it runs.
+  async function state(user) {
+    const st = await settings(), list = await entries();
+    const month = drawMonthOf(now());
+    const mine = user ? list.find((e) => e.sub === user.sub) : null;
+    let last = null;
+    for (let m = prevMonth(month), i = 0; i < 3 && m >= first; m = prevMonth(m), i++) {
+      const r = await record(m).catch(() => null);
+      if (r?.winner) { last = { month: m, shown: r.winner.shown }; break; }
+    }
+    const prize = user ? await prizeOf(user.sub) : null;
+    return { on: !st.paused, month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),
+      last, prize: prize?.active ? { month: prize.month, until: prize.until } : null };
+  }
+
+  // Draws month (or records it skipped). null: another machine wrote its record first, or it is there already.
+  async function drawMonth(month, { by = 'the schedule', skipped = false } = {}) {
+    if (await record(month)) return null;
+    const at = new Date(now()).toISOString();
+    if (skipped) {
+      const r = { month, at, by, skipped: true, entries: 0, winner: null, prize: null };
+      return (await s3.put(`draws/${month}.json`, json(r), { type: 'application/json', ifAbsent: true })) ? r : null;
+    }
+    const all = await entries(true);
+    const recent = (await listJson('draws/')).filter((r) => r.winner && now() - Date.parse(r.at) < SITTING_OUT_DAYS * DAY).map((r) => r.winner.sub);
+    const can = [];
+    for (const e of all.sort((a, b) => (a.sub < b.sub ? -1 : 1))) {
+      if (recent.includes(e.sub)) continue;
+      const plan = await cloud.planOfSub(e.sub).catch(() => null);
+      if (!plan || plan.paidLevel === 'legend') continue;            // an account gone, or one that pays for Club Legend
+      can.push(e);
+    }
+    const hash = createHash('sha256').update(can.map((e) => e.sub).join('\n')).digest('hex');
+    const w = can.length ? can[pick(can.length)] : null;
+    const prize = w ? { from: at, until: new Date(now() + PRIZE_DAYS * DAY).toISOString() } : null;
+    const r = { month, at, by, entries: can.length, hash, winner: w ? { sub: w.sub, email: w.email, shown: w.shown } : null, prize };
+    if (!await s3.put(`draws/${month}.json`, json(r), { type: 'application/json', ifAbsent: true })) return null;   // the other machine drew it
+    log(`draw: ${month} drawn: ${can.length} could win; ${w ? `the winner ${w.sub} (${w.shown})` : 'no winner'}`);
+    if (w) {
+      await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month }), { type: 'application/json' });
+      await loaded;
+      const tr = translator(w.lang);
+      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(month, w.lang), until: dayText(prize.until, w.lang), site });
+      if (w.email) await mail?.send({ to: w.email, ...m });
+    }
+    return r;
+  }
+
+  // Each hour: the month before, once it is the 1st after 00:05 UTC; the prizes' reminders.
+  async function tick() {
+    const done = [];
+    const due = prevMonth(drawMonthOf(now()));
+    const st = await settings();
+    if (due >= first && now() >= Date.parse(`${nextMonth(due)}-01T00:00:00Z`) + DRAW_AFTER_MS && !(await record(due))) {
+      if (st.skip.includes(due)) { if (await drawMonth(due, { skipped: true })) done.push({ skipped: due }); }
+      else if (!st.paused) { if (await drawMonth(due)) done.push({ drawn: due }); }
+    }
+    for (const p of await listJson('prizes/')) {
+      const left = Date.parse(p.until) - now();
+      if (p.reminded || left <= 0 || left > REMIND_DAYS * DAY) continue;
+      const e = await getJson(entryKey(p.sub)).catch(() => null);
+      const to = e?.email ?? (await record(p.month).catch(() => null))?.winner?.email;
+      await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
+      await loaded;
+      const lang = e?.lang ?? 'en';
+      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), site }) });
+      done.push({ reminded: p.sub });
+    }
+    return done;
+  }
+
+  // The admin's switches: 'pause', 'resume', 'skip'/'unskip' a month, 'draw' a month now.
+  async function admin(action, month = null) {
+    const st = await settings();
+    if (action === 'pause' || action === 'resume') st.paused = action === 'pause';
+    else if (action === 'skip' || action === 'unskip') {
+      if (!/^\d{4}-\d{2}$/.test(month ?? '')) return { status: 400, error: 'month: YYYY-MM' };
+      st.skip = action === 'skip' ? [...new Set([...st.skip, month])] : st.skip.filter((m) => m !== month);
+    } else if (action === 'draw') {
+      if (!/^\d{4}-\d{2}$/.test(month ?? '')) return { status: 400, error: 'month: YYYY-MM' };
+      if (month < first) return { status: 400, error: `the draw starts with ${first}` };
+      if (month >= drawMonthOf(now())) return { status: 400, error: 'that month has not ended' };
+      if (await record(month)) return { status: 409, error: 'that month is drawn already' };
+      const r = await drawMonth(month, { by: 'an admin' });
+      return r ?? { status: 409, error: 'that month is drawn already' };
+    } else return { status: 400, error: 'action: pause, resume, skip, unskip or draw' };
+    await s3.put('draw/state.json', json(st), { type: 'application/json' });
+    log(`draw: ${action}${month ? ` ${month}` : ''} by an admin`);
+    return { ok: true, ...st };
+  }
+
+  // A winner's use in the prize month: days the page was opened signed in, saves sent to the cloud, Scout searches,
+  // databases taken from the library. Counted here and added to the store's counts at each flush.
+  const pending = new Map();                                       // `${month}/${sub}` -> { days: Set, saves, scout, library }
+  const prizeCache = new Map();
+  async function use(sub, kind) {
+    if (!sub || !['day', 'save', 'scout', 'library'].includes(kind)) return;
+    let c = prizeCache.get(sub);
+    if (!c || now() - c.at > 60000) { c = { at: now(), prize: await prizeOf(sub).catch(() => null) }; prizeCache.set(sub, c); }
+    const p = c.prize;
+    if (!p || !(Date.parse(p.from) <= now() && now() < Date.parse(p.until))) return;
+    const k = `${p.month}/${sub}`;
+    const u = pending.get(k) ?? { days: new Set(), saves: 0, scout: 0, library: 0 };
+    if (kind === 'day') u.days.add(new Date(now()).toISOString().slice(0, 10));
+    else if (kind === 'save') u.saves++;
+    else u[kind]++;
+    pending.set(k, u);
+  }
+  async function flush() {
+    const all = [...pending];
+    pending.clear();
+    for (const [k, u] of all) {
+      const key = `draw/use/${k}.json`;
+      const had = (await getJson(key).catch(() => null)) ?? { days: [], saves: 0, scout: 0, library: 0 };
+      await s3.put(key, json({ days: [...new Set([...had.days, ...u.days])].sort(), saves: had.saves + u.saves, scout: had.scout + u.scout,
+        library: had.library + u.library }), { type: 'application/json' });
+    }
+  }
+
+  // The admin's Draw tab: the switches, this month's entries, each draw with its winner's use and level now, and the
+  // new accounts of each month.
+  async function adminView() {
+    const st = await settings();
+    const list = await entries(true);
+    const draws = (await listJson('draws/')).sort((a, b) => (a.month < b.month ? 1 : -1));
+    for (const d of draws) {
+      if (!d.winner) continue;
+      const u = await getJson(`draw/use/${d.month}/${d.winner.sub}.json`).catch(() => null);
+      d.use = { days: u?.days?.length ?? 0, saves: u?.saves ?? 0, scout: u?.scout ?? 0, library: u?.library ?? 0 };
+      d.plan = await cloud.planOfSub(d.winner.sub).catch(() => null);
+    }
+    const newAccounts = {};
+    for (const a of await cloud.accounts().catch(() => [])) if (a.created) { const m = a.created.slice(0, 7); newAccounts[m] = (newAccounts[m] ?? 0) + 1; }
+    const month = drawMonthOf(now());
+    return { first, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on),
+      entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined }))
+        .sort((a, b) => (a.joined < b.joined ? 1 : -1)), draws, newAccounts };
+  }
+
+  let timer = null, flusher = null;
+  return {
+    join, leave, state, tick, admin, adminView, record, prizeOf, use, flush,
+    start() {
+      const run = () => tick().catch((e) => log(`draw: the hourly check failed: ${e.message}`));
+      setTimeout(run, 30000);
+      timer = setInterval(run, 3600000);
+      flusher = setInterval(() => flush().catch((e) => log(`draw: use not written: ${e.message}`)), 120000);
+    },
+    async stop() { clearInterval(timer); clearInterval(flusher); await flush().catch(() => {}); },
+  };
+}

@@ -132,10 +132,13 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },
-    // metadata: { name: ASCII value } as x-amz-meta-<name>. Resolves to the new ETag.
-    async put(key, body, { type = 'application/octet-stream', metadata = {} } = {}) {
-      const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])) };
+    // metadata: { name: ASCII value } as x-amz-meta-<name>. Resolves to the new ETag. ifAbsent: written only if no
+    // object has the key (If-None-Match: *); resolves to null when one has (another machine wrote it first).
+    async put(key, body, { type = 'application/octet-stream', metadata = {}, ifAbsent = false } = {}) {
+      const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
+        ...(ifAbsent ? { 'if-none-match': '*' } : {}) };
       const r = await request('PUT', key, { headers, body });
+      if (ifAbsent && (r.status === 412 || r.status === 409)) return null;
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },

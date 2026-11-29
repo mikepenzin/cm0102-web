@@ -1,0 +1,206 @@
+// The monthly draw (draw.mjs; docs/specs/2026-11-29-monthly-draw-spec.md): joining, who can win, one draw a month even
+// with two servers, the prize and its end, the emails, the counts of use, the admin's switches.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeS3 } from './fakes.mjs';
+import { createS3 } from '../s3.mjs';
+import { createDraw, shownName, drawMonthOf } from '../draw.mjs';
+
+async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z' } = {}) {
+  const fake = await fakeS3();
+  const s3 = createS3({ endpoint: fake.endpoint, bucket: fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  let now = Date.parse(start);
+  const mails = [];
+  const accounts = [];
+  const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts };
+  const mail = { on: true, send: async (m) => { mails.push(m); return true; } };
+  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first: '2026-11', site: 'https://cm0102.app', log: () => {}, pick });
+  return { fake, s3, mails, accounts, plans, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+}
+const user = (sub, name = 'Mike Penzin') => ({ sub, email: `${sub}@example.com`, name });
+const ok = { notItaly: true, adult: true, showName: true, news: false, lang: 'en' };
+
+test('the shown name: the first name and the first letter of the last', () => {
+  assert.equal(shownName('Mike Penzin'), 'Mike P.');
+  assert.equal(shownName('Ana Maria da Silva'), 'Ana S.');
+  assert.equal(shownName('Prince'), 'Prince');
+  assert.equal(shownName(''), 'A player');
+  assert.equal(drawMonthOf(Date.parse('2026-11-20T00:00:00Z')), '2026-11', 'the month a player joins for');
+});
+
+test('joining: signed in, of age, the name shown, not living in Italy; once, until left', async () => {
+  const s = await setUp();
+  try {
+    assert.equal((await s.draw.join(null, ok)).status, 401);
+    assert.equal((await s.draw.join(user('1'), { ...ok, notItaly: false })).status, 400, 'not open in Italy: the player says they do not live there');
+    assert.equal((await s.draw.join(user('1'), { ...ok, adult: false })).status, 400, 'of age');
+    assert.equal((await s.draw.join(user('1'), { ...ok, showName: false })).status, 400, 'the winner is announced');
+    assert.deepEqual(await s.draw.join(user('1'), ok), { ok: true });
+    await s.draw.join(user('1'), { ...ok, news: true });
+    const st = await s.draw.state(user('1'));
+    assert.deepEqual({ joined: st.joined, entries: st.entries, month: st.month, drawOn: st.drawOn, on: st.on, news: st.news },
+      { joined: true, entries: 1, month: '2026-11', drawOn: '2026-12-01', on: true, news: true }, 'joined once, the answer about news kept');
+    assert.equal((await s.draw.state(null)).joined, false);
+    await s.draw.leave(user('1'));
+    assert.equal((await s.draw.state(user('1'))).entries, 0, 'left');
+  } finally { await s.close(); }
+});
+
+test('the draw: on the 1st for the month before, once, among those who can win; the prize and the winner\'s email', async () => {
+  const s = await setUp({ plans: { 3: { level: 'legend', paidLevel: 'legend' }, 4: { level: 'squad', paidLevel: 'squad' } } });
+  try {
+    for (const sub of ['1', '2', '3', '4']) await s.draw.join(user(sub, `Player ${sub}`), ok);
+    s.at('2026-11-30T23:59:00Z');
+    assert.deepEqual(await s.draw.tick(), [], 'not yet');
+    s.at('2026-12-01T00:06:00Z');
+    // Two servers at once: one record, one prize, one email.
+    const other = s.make((n) => n - 1);
+    const [a, b] = await Promise.all([s.draw.tick(), other.tick()]);
+    const drawn = [...a, ...b].filter((e) => e.drawn);
+    assert.equal(drawn.length, 1, `drawn once: ${JSON.stringify([a, b])}`);
+    const rec = await s.draw.record('2026-11');
+    assert.equal(rec.entries, 3, 'the paying Club Legend is not drawn: three can win');
+    assert.ok(['1', '2', '4'].includes(rec.winner.sub));
+    assert.match(rec.hash, /^[0-9a-f]{64}$/);
+    assert.equal(rec.winner.shown, shownName(`Player ${rec.winner.sub}`));
+    const prize = await s.draw.prizeOf(rec.winner.sub);
+    assert.equal(prize.level, 'legend');
+    assert.equal(prize.until, '2026-12-31T00:06:00.000Z', 'thirty days');
+    assert.equal(s.mails.length, 1);
+    assert.equal(s.mails[0].to, `${rec.winner.sub}@example.com`);
+    assert.match(s.mails[0].subject, /You won a month of Club Legend/);
+    assert.match(s.mails[0].text, /until 31 December 2026/);
+    assert.deepEqual(await s.draw.tick(), [], 'the month is drawn: nothing more');
+    const st = await s.draw.state(user('9'));
+    assert.deepEqual(st.last, { month: '2026-11', shown: rec.winner.shown });
+    assert.equal(st.month, '2026-12', 'the entries stay for December');
+    assert.equal(st.entries, 4);
+    // A winner of the last 12 months is not drawn again.
+    s.at('2027-01-01T00:06:00Z');
+    s.plans[3] = { level: 'free', paidLevel: null };
+    await s.draw.tick();
+    const jan = await s.draw.record('2026-12');
+    assert.notEqual(jan.winner.sub, rec.winner.sub, 'last month\'s winner sat out');
+    assert.equal(jan.entries, 3);
+  } finally { await s.close(); }
+});
+
+test('the prize ends by itself; five days before, one reminder', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    assert.equal((await s.draw.prizeOf('1')).active, true);
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 2);
+    assert.match(s.mails[1].subject, /Your month of Club Legend ends on 31 December 2026/);
+    assert.match(s.mails[1].text, /https:\/\/cm0102\.app/);
+    await s.draw.tick();
+    assert.equal(s.mails.length, 2, 'one reminder');
+    s.at('2026-12-31T00:07:00Z');
+    assert.equal((await s.draw.prizeOf('1')).active, false, 'ended');
+  } finally { await s.close(); }
+});
+
+test('the admin: paused, skip a month, draw now; no one to draw; months before the first are not drawn', async () => {
+  const s = await setUp();
+  try {
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    assert.deepEqual((await s.draw.record('2026-11')).winner, null, 'no entries: no winner, recorded');
+    assert.equal(await s.draw.record('2026-10'), null, 'before the first month: nothing');
+    await s.draw.join(user('1'), ok);
+    await s.draw.admin('pause');
+    assert.equal((await s.draw.state(null)).on, false);
+    s.at('2027-01-01T00:06:00Z');
+    assert.deepEqual(await s.draw.tick(), [], 'paused: no draw');
+    assert.equal((await s.draw.admin('draw', '2026-10')).status, 400, 'not a month before the first');
+    assert.equal((await s.draw.admin('draw', '2027-01')).status, 400, 'not a month that has not ended');
+    assert.equal((await s.draw.admin('draw', '2026-12')).winner.sub, '1', 'Draw now, paused or not');
+    await s.draw.admin('resume');
+    await s.draw.admin('skip', '2027-01');
+    s.at('2027-02-01T00:06:00Z');
+    await s.draw.tick();
+    assert.equal((await s.draw.record('2027-01')).skipped, true);
+    const view = await s.draw.adminView();
+    assert.equal(view.paused, false);
+    assert.equal(view.first, '2026-11');
+    assert.deepEqual(view.draws.map((d) => d.month), ['2027-01', '2026-12', '2026-11'], 'newest first');
+    assert.equal(view.entries.length, 1);
+    assert.equal(view.entries[0].email, '1@example.com');
+    assert.equal(view.entries[0].country, undefined, 'no country is kept');
+  } finally { await s.close(); }
+});
+
+test('the counts of use: only while a prize runs', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    await s.draw.use('1', 'day');
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    await s.draw.use('1', 'day');
+    await s.draw.use('1', 'day');                    // the same day: once
+    s.at('2026-12-02T10:00:00Z');
+    await s.draw.use('1', 'day');
+    await s.draw.use('1', 'save');
+    await s.draw.use('1', 'scout');
+    await s.draw.use('1', 'scout');
+    await s.draw.use('1', 'library');
+    await s.draw.use('2', 'save');                   // no prize: nothing
+    await s.draw.flush();
+    const view = await s.draw.adminView();
+    assert.deepEqual(view.draws[0].use, { days: 2, saves: 1, scout: 2, library: 1 });
+  } finally { await s.close(); }
+});
+
+test('the routes: the banner for everyone, join and leave from the page only, the admin\'s tab for an admin only, the use counted', async () => {
+  const s = await setUp();
+  const { createApp } = await import('../server.mjs');
+  const { createStats } = await import('../stats.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-draw-test-'));
+  mkdirSync(join(tmp, 'game')); mkdirSync(join(tmp, 'build'));
+  writeFileSync(join(tmp, 'game', 'cm0102.exe'), 'MZ');
+  writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
+  const users = { u1: user('1'), boss: user('99', 'The Boss') };
+  const used = [];
+  const draw = { ...s.draw, use: async (sub, kind) => { used.push(`${sub} ${kind}`); } };
+  const cloud = { userOf: (req) => users[req.headers.cookie] ?? null, handle: (req, res) => { res.writeHead(200); res.end('{}'); } };
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), cloud, draw,
+    stats: createStats(), admins: ['99@example.com'] });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = (method, path, { cookie, body, headers = {} } = {}) => fetch(`${base}${path}`, { method,
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  try {
+    const st = await (await call('GET', '/api/draw')).json();
+    assert.equal(st.joined, false);
+    assert.equal(st.drawOn, '2026-12-01');
+    assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: ok })).status, 403, 'only from the page (its header)');
+    assert.equal((await call('POST', '/api/draw/join', { body: ok, headers: { 'x-cm': '1' } })).status, 401, 'signed in only');
+    assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: { ...ok, notItaly: false }, headers: { 'x-cm': '1' } })).status, 400);
+    assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: ok, headers: { 'x-cm': '1' } })).status, 200);
+    assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, true);
+    assert.equal((await call('POST', '/api/draw/use', { cookie: 'u1', body: { kind: 'scout' }, headers: { 'x-cm': '1' } })).status, 204);
+    assert.equal((await call('POST', '/api/draw/use', { cookie: 'u1', body: { kind: 'day' }, headers: { 'x-cm': '1' } })).status, 400, 'the page reports only the Scout');
+    await call('GET', '/api/me', { cookie: 'u1' });
+    assert.deepEqual(used, ['1 scout', '1 day'], 'the Scout from the page; a day from /api/me');
+    assert.equal((await call('GET', '/api/admin/draw', { cookie: 'u1' })).status, 403, 'not an admin');
+    const view = await (await call('GET', '/api/admin/draw', { cookie: 'boss' })).json();
+    assert.equal(view.entries.length, 1);
+    assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' } })).status, 403, 'only from the admin page');
+    assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' }, headers: { 'x-cm': '1' } })).status, 200);
+    assert.equal((await (await call('GET', '/api/draw')).json()).on, false);
+    assert.equal((await call('POST', '/api/draw/leave', { cookie: 'u1', headers: { 'x-cm': '1' } })).status, 200);
+    assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, false);
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+    await s.close();
+  }
+});
