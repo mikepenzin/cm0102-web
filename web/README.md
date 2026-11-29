@@ -1089,7 +1089,7 @@ draw; else English):
 | You won (`winnerMail`) | the monthly draw: the prize, its dates, what it gives | draw.mjs |
 | The end is near (`reminderMail`) | five days before a prize ends: the day the cloud saves go, Become a Club Legend; to a winner with Cloud Saves of its own (a Squad Player who pays, a gift), back to that level with the cloud saves kept, no word of deleting | draw.mjs |
 
-`node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder]`
+`node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad]`
 on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's.
 
 ## When Cloud Saves end
