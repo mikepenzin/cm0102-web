@@ -10,6 +10,8 @@
 // the page asks once (needsChoice, the consent card of loader.js), and the answer stays in localStorage cm0102-stats
 // (on or off). No thanks sends only that answer, with no id, so the admin page can tell how many say no. Turning them
 // off later (Help, Statistics) deletes the browser's id. With the opt-out mode they are on until turned off.
+// A signed-in account has an answer of its own (setAccountStats): a new account's play is counted from its sign-in
+// (the sign-in dialog says so) unless the browser said No before; an older one is told once (loader.js, the notice).
 
 const BEAT = 60000, TICK = 5000, IDLE = 5 * 60000, MAX_REPORTS = 3;
 const ANON_KEY = 'cm0102-anon', CHOICE_KEY = 'cm0102-stats';
@@ -39,8 +41,20 @@ export function statsAllowed(mode) {
   return mode === 'optin' ? c === 'on' : c !== 'off';
 }
 
-// Whether the page asks: the server wants consent and the player has not answered.
-export const needsChoice = (mode) => mode === 'optin' && statsChoice() === null;
+// A signed-in account's own answer (/api/me user.stats, cloud.mjs statsOf): 'on', 'off', null (an account made before
+// accounts were counted, not told yet: the notice of loader.js asks), or undefined: not signed in. Set by loader.js.
+let accountStats;
+export function setAccountStats(v) { accountStats = v; }
+export const accountAnswered = () => accountStats === 'on' || accountStats === 'off';
+
+// Whether this visit's play is counted: a signed-in account's answer first, else the browser's.
+export function statsCounted(mode) {
+  if (!mode) return false;
+  return accountAnswered() ? accountStats === 'on' : statsAllowed(mode);
+}
+
+// Whether the page asks: the server wants consent, the player has not answered, and no account answers for them.
+export const needsChoice = (mode) => mode === 'optin' && statsChoice() === null && !accountAnswered();
 
 // The player's answer. Off deletes the browser's id. tell: send the answer to the server (no id with it), for the count
 // of answers on the admin page.
@@ -66,12 +80,13 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
   for (const t of ['pointerdown', 'keydown', 'touchstart', 'wheel']) addEventListener(t, seen, { capture: true, passive: true });
 
   async function beat(keepalive = false) {
-    if (!statsAllowed(mode)) { played = 0; return; }
+    if (!statsCounted(mode)) { played = 0; return; }
     const seconds = played;
     let s = null;
     try { s = state(); } catch { /* the folder is not there yet */ }
     try {
-      const r = await post('/api/stats/beat', { anon: anonId(), session, seconds, state: s, lang: navigator.language, ...extra() }, keepalive);
+      // The browser's id only with the browser's yes: an account counted on its own answer goes without one.
+      const r = await post('/api/stats/beat', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, seconds, state: s, lang: navigator.language, ...extra() }, keepalive);
       if (r.ok) played = Math.max(0, played - seconds);
     } catch { /* offline: the seconds go with the next one */ }
   }
@@ -86,9 +101,9 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
   return {
     // A stop of the game: what it said and the last lines of the log.
     report(message, lines = [], where = '') {
-      if (!statsAllowed(mode) || reports >= MAX_REPORTS) return;
+      if (!statsCounted(mode) || reports >= MAX_REPORTS) return;
       reports++;
-      post('/api/report', { anon: anonId(), session, message: String(message).slice(0, 500), log: lines.slice(-60), where, ...extra() }, true)
+      post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: String(message).slice(0, 500), log: lines.slice(-60), where, ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },
     // What a report the player sends may say of this browser (report.js): its id only when the statistics are allowed.

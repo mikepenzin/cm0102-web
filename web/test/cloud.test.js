@@ -52,8 +52,8 @@ function browser(at = base) {
     send: (method, path, body, headers = {}) => fetch(`${at}${path}`, { method, body, redirect: 'manual',
       headers: { cookie: cookie(), 'x-cm': '1', ...headers } }).then(keep),
     // The whole sign-in: the site, Google, and back. Resolves to the last answer (the redirect to the page).
-    async signIn(mode = 'page') {
-      const start = await this.get(`/auth/google/start?mode=${mode}`);
+    async signIn(mode = 'page', more = '') {
+      const start = await this.get(`/auth/google/start?mode=${mode}${more}`);
       assert.equal(start.status, 302);
       const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
       assert.equal(atGoogle.status, 302, 'Google sends the browser back');
@@ -133,6 +133,41 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   // Signing out.
   assert.equal((await b.send('POST', '/auth/logout')).status, 204);
   assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
+});
+
+test('statistics of an account: a new one is counted from its sign-in, unless the browser said No before; an older one is asked once; the player turns them off and on', async () => {
+  const record = (sub) => JSON.parse(s3fake.objects.get(`accounts/${sub}.json`).body);
+  // A new account: the sign-in dialog said that play is counted.
+  const fresh = browser();
+  google.user = { sub: '1000301', email: 'new@example.com', email_verified: true, name: 'New' };
+  await fresh.signIn();
+  assert.equal((await (await fresh.get('/api/me')).json()).user.stats, 'on', 'counted from the sign-in');
+  assert.equal(record('1000301').stats, 'on');
+  assert.ok(record('1000301').statsTold, 'told at the sign-in');
+  assert.equal(await cloudApi.statsOf('1000301'), 'on');
+  // A new account from a browser whose player said No to the statistics: that No stays.
+  const no = browser();
+  google.user = { sub: '1000302', email: 'no@example.com', email_verified: true, name: 'No' };
+  await no.signIn('page', '&stats=off');
+  assert.equal((await (await no.get('/api/me')).json()).user.stats, 'off', 'the No of the browser stays');
+  // An account made before: not told yet (null), so the page shows the notice once; signing in again changes nothing.
+  s3fake.objects.set('accounts/1000303.json', { body: Buffer.from(JSON.stringify({ sub: '1000303', email: 'old@example.com', plan: 'free', created: '2026-10-01T00:00:00.000Z' })), etag: '"old"', type: 'application/json', meta: {}, modified: new Date().toISOString() });
+  const old = browser();
+  google.user = { sub: '1000303', email: 'old@example.com', email_verified: true, name: 'Old' };
+  await old.signIn();
+  assert.equal((await (await old.get('/api/me')).json()).user.stats, null, 'an older account is not counted until it is told');
+  assert.equal(await cloudApi.statsOf('1000303'), null);
+  const answer = (b, body) => b.send('POST', '/api/account/stats', JSON.stringify(body), { 'content-type': 'application/json' });
+  assert.equal((await answer(browser(), { on: true })).status, 401, 'signed in only');
+  assert.equal((await answer(old, { on: 'yes' })).status, 400);
+  const ok = await answer(old, { on: true });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { stats: 'on' });
+  assert.equal((await (await old.get('/api/me')).json()).user.stats, 'on');
+  assert.ok(record('1000303').statsTold, 'told: the notice does not come again');
+  assert.equal(record('1000303').created, '2026-10-01T00:00:00.000Z', 'the rest of the record stays');
+  assert.deepEqual(await (await answer(old, { on: false })).json(), { stats: 'off' });
+  assert.equal(await cloudApi.statsOf('1000303'), 'off', 'turned off: at once, not after a minute');
 });
 
 test('the sign-in refuses a wrong state, a cancel, an unverified email and a token for another app', async () => {

@@ -213,6 +213,38 @@ test('the routes: a beat only from the page, the admin data only for an admin', 
   }
 });
 
+test('an account counted for statistics: its beat needs no browser id; one that turned them off is not counted; one not told yet needs the browser\'s yes', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-stats-test-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'MZ');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats();
+  const users = { on: { sub: '2', email: 'on@example.com' }, off: { sub: '4', email: 'off@example.com' }, untold: { sub: '5', email: 'untold@example.com' } };
+  const statsBy = { 2: 'on', 4: 'off' };
+  const cloud = { userOf: (req) => users[req.headers.cookie] ?? null, handle: (req, res) => { res.writeHead(404); res.end(); },
+    statsOf: async (sub) => statsBy[sub] ?? null };
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, cloud, admins: [], adminToken: '' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const beat = (cookie, body) => fetch(`${base}/api/stats/beat`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await beat('on', { session: 's1', seconds: 60 })).status, 204, 'counted: no browser id needed');
+    assert.equal(stats.data.people['g:2'].seconds, 60);
+    assert.equal((await beat('off', { anon: A, session: 's2', seconds: 60 })).status, 204, 'turned off: taken and dropped');
+    assert.equal(stats.data.people['g:4'], undefined, 'nothing of an account that turned them off');
+    assert.equal(stats.data.people[`a:${A}`], undefined, 'nor of its browser');
+    assert.equal((await beat('untold', { session: 's3', seconds: 60 })).status, 400, 'not told yet: only with the browser\'s yes (its id)');
+    assert.equal((await beat('untold', { anon: A, session: 's3', seconds: 60 })).status, 204);
+    assert.equal(stats.data.people['g:5'].seconds, 60);
+    assert.equal((await beat(null, { session: 's4', seconds: 60 })).status, 400, 'no account, no browser id');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('a report the player sends: a note and a long log, a save by a signed link with its token, a link for the admin', async () => {
   let t = Date.parse('2026-11-13T20:00:00Z');
   const store = memoryStore();

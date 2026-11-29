@@ -175,10 +175,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   }
 
   // One heartbeat. user: { sub, email, name } when signed in, else null. Returns null, or why it was not taken.
-  async function beat(body, user, ua = '') {
+  // account: the account's play is counted on its own answer (cloud.mjs statsOf), so the browser need send no id.
+  async function beat(body, user, ua = '', { account = false } = {}) {
     await ready;
-    const anon = String(body?.anon ?? '');
-    if (!ANON.test(anon)) return 'no browser id';
+    const anon = ANON.test(String(body?.anon ?? '')) ? String(body.anon) : null;
+    if (!anon && !(user && account)) return 'no browser id';
     const t = now();
     rollDay(t);
     const id = user ? `g:${user.sub}` : `a:${anon}`;
@@ -199,9 +200,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (body.lang) p.lang = text(body.lang, 16);         // the browser's language (navigator.language), as it is
     if (user) {
       p.cloud = Boolean(body.cloud);
-      p.devices = [...new Set([...(p.devices ?? []), `a:${anon}`])].slice(-20);
-      const a = data.people[`a:${anon}`];
-      if (a && a.account !== id) a.account = id;          // the browser's play before the sign-in belongs to the account
+      if (anon) {
+        p.devices = [...new Set([...(p.devices ?? []), `a:${anon}`])].slice(-20);
+        const a = data.people[`a:${anon}`];
+        if (a && a.account !== id) a.account = id;        // the browser's play before the sign-in belongs to the account
+      }
     }
     if (!todayIds.has(id)) { todayIds.add(id); data.today.ids.push(id); }
     dirty = true;

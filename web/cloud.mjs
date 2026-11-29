@@ -421,7 +421,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function signInStart(req, res, url) {
     const mode = url.searchParams.get('mode') === 'popup' ? 'popup' : 'page';
     const start = googleStart({ clientId, redirectUri: `${origin(req)}/auth/google/callback`, google });
-    setCookie(res, OAUTH, seal.seal('o', { state: start.state, verifier: start.verifier, mode }, 600), { maxAge: 600, secure: secure(req) });
+    // stats=off: this browser's player said No to the statistics before signing in; a new account keeps that No.
+    const statsNo = url.searchParams.get('stats') === 'off';
+    setCookie(res, OAUTH, seal.seal('o', { state: start.state, verifier: start.verifier, mode, ...(statsNo ? { statsNo } : {}) }, 600), { maxAge: 600, secure: secure(req) });
     res.writeHead(302, { Location: start.url, 'Cache-Control': 'no-store' });
     res.end();
   }
@@ -448,7 +450,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const had = await account(user.sub, true);
       const now = new Date().toISOString();
       const record = { plan: 'free', planUntil: null, ...had, sub: user.sub, email: user.email, name: user.name,
-        created: had?.created ?? now, seen: now };              // a plan and a subscription stay as they were
+        created: had?.created ?? now, seen: now,                 // a plan and a subscription stay as they were
+        // A new account's play is counted (the sign-in dialog says so), unless the browser said No before; an older
+        // account keeps its answer, or has none until the page's notice (statsOf).
+        ...(had ? {} : { stats: o.statsNo ? 'off' : 'on', statsTold: now }) };
       await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
       accounts.set(user.sub, { account: record, at: Date.now() });
       if (!had) log(`cloud: new account ${user.sub}`);
@@ -457,6 +462,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     finishSignIn(res, mode, true);
+  }
+
+  // Usage statistics of an account (stats.mjs, the privacy page): 'on' (its play is counted, with or without the
+  // browser's yes), 'off' (never counted), or null: an account made before accounts were counted, not told yet.
+  const statsValue = (record) => (record?.stats === 'on' || record?.stats === 'off' ? record.stats : null);
+  async function statsOf(sub) { return statsValue(await account(sub)); }
+  async function setStats(req, res, user) {
+    const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    if (typeof body?.on !== 'boolean') { send(res, 400, { error: 'on: true or false' }); return; }
+    const had = await account(user.sub, true);
+    if (!had) { send(res, 404, { error: 'no account record: sign in again' }); return; }
+    const record = { ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() };
+    await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
+    accounts.set(user.sub, { account: record, at: Date.now() });
+    log(`cloud: account ${user.sub}: statistics ${record.stats}`);
+    send(res, 200, { stats: record.stats });
   }
 
   // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
@@ -474,6 +495,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
+      stats: statsValue(p.record),                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }
 
@@ -912,6 +934,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }
       return billingPortal(res, user);
     }
+    if (path === '/api/account/stats' && method === 'POST') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      return setStats(req, res, user);
+    }
     if (path === '/api/account' && method === 'DELETE') {
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }
       return deleteAccount(req, res, user);
@@ -962,6 +988,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     give,
     accounts: allAccounts,
+    statsOf,
     memberships,
     async handle(req, res, url) {
       try {

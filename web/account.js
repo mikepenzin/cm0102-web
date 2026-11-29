@@ -15,6 +15,7 @@ import { SAVE_DIR, heldInCloud, listSaves, readBlobNow, saveName, storeSaveStrea
 import { downDirect, upDirect } from './direct.js';
 import { toDisk } from './disk.js';
 import { language, onLanguage, priceText, t } from './i18n.js';
+import { statsChoice } from './stats.js';
 
 const STATE = `${SAVE_DIR}/.cloud-sync.json`;
 const CHANGE = { 'x-cm': '1' };                   // what the server wants on a change (cloud.mjs)
@@ -425,6 +426,9 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       body.innerHTML = `<p>${esc(t('Play for free, or become a member: Cloud Saves keep your saved games on all your devices, and the Scout finds players for your career.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         <p class="small">${esc(t('Membership needs a Google account: signing in is how your saves know they are yours, on any device. Signing in alone changes nothing else in the game.'))}</p>
+        <p class="small">${esc(statsChoice() === 'off'
+          ? t('You said No to the usage statistics in this browser, so your account starts with them off. You can turn them on in Help, Statistics.')
+          : t('While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser\'s language) count for your account. You can turn them off any time in Help, Statistics.'))}</p>
         <div class="row"><button class="primary" id="account-signin">${esc(t('Sign in with Google'))}</button></div>${legal}`;
       $('account-signin').onclick = signIn;
       return;
@@ -486,14 +490,16 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     if (u.admin) $('account-admin').onclick = () => window.open('/admin', '_blank', 'noopener');
   }
 
+  // A player who said No to the statistics in this browser: a new account keeps that No (cloud.mjs signInStart).
+  const noStats = () => (statsChoice() === 'off' ? '&stats=off' : '');
   function signIn() {
-    if (!isRunning()) { leave(); location.href = '/auth/google/start?mode=page'; return; }
-    const w = isStandalone() ? null : window.open('/auth/google/start?mode=popup', 'cm-sign-in', 'popup,width=500,height=680');
+    if (!isRunning()) { leave(); location.href = `/auth/google/start?mode=page${noStats()}`; return; }
+    const w = isStandalone() ? null : window.open(`/auth/google/start?mode=popup${noStats()}`, 'cm-sign-in', 'popup,width=500,height=680');
     if (w) { say(t('Finish the sign-in in the small window.')); return; }
     // An app on the home screen, or a blocked window: the sign-in leaves the page, so the game must be saved first.
     body.querySelector('.row').innerHTML = `<button class="primary" id="account-signin-leave">${esc(t('Saved: sign in now'))}</button>`;
     say(t('Signing in here leaves this page and starts it again. Save your game in the game first.'));
-    $('account-signin-leave').onclick = () => { leave(); location.href = '/auth/google/start?mode=page'; };
+    $('account-signin-leave').onclick = () => { leave(); location.href = `/auth/google/start?mode=page${noStats()}`; };
   }
 
   // After the payment: Paddle tells the server (a webhook), the page asks until Cloud Saves are on.
@@ -591,7 +597,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
 
   // What the listeners follow: the account, Membership, and the level (a Squad Player who becomes a Club Legend keeps
   // Membership, and an early thing unlocks).
-  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.early?.legend)}`;
+  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.early?.legend)}|${m?.user?.stats}`;
   async function refresh() {
     const before = key(me);
     me = (await fetchMe()) ?? me;
@@ -638,6 +644,14 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     },
     setCloud(c) { cloud = c; c?.onChange(() => { if (dialog.open) render(); }); render(); },
     onAccountChange(f) { listeners.add(f); },
+    // The account's answer about the statistics (cloud.mjs setStats): true when the server took it.
+    async setStats(on) {
+      const r = await fetch('/api/account/stats', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ on }) }).catch(() => null);
+      if (!r?.ok) return false;
+      await refresh();
+      return true;
+    },
     // The player opened Become a Club Legend (early.js): ask the server until the level comes.
     waitForLegend() { waitForMember(true); },
   };

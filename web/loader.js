@@ -6,7 +6,7 @@
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
 import { SAVE_DIR, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { needsChoice, setStatsAllowed, startStats, statsAllowed } from './stats.js';
+import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsChoice, statsCounted } from './stats.js';
 import { createVault, isAway } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -118,27 +118,63 @@ function folderState() {
   return { saves: of(saves), older: of(backups), sets: of(sets) };
 }
 
-// The choice in Help: send the statistics or not (stats.js keeps it in localStorage).
-// The statistics: the player's answer in Help, and the question (the consent card) while there is none (stats.js).
+// The statistics: the player's answer in Help, the question (the consent card) while there is none, and the notice to
+// a signed-in account made before accounts were counted (stats.js; the account's answer: cloud.mjs statsOf).
 function mountStatsChoice(info) {
-  const box = $('help-stats'), input = $('help-stats-on'), card = $('consent');
+  const box = $('help-stats'), input = $('help-stats-on'), card = $('consent'), notice = $('stats-notice');
   if (!box || !info.stats) return;
   const mode = info.stats.mode;
   box.hidden = false;
-  input.checked = statsAllowed(mode);
+  let answered = false;                                // the question was answered in this visit
+  const show = () => {
+    input.checked = statsCounted(mode);
+    if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
+  };
+  // No account answers: the browser's answer.
   const answer = (on) => {
+    answered = true;
     setStatsAllowed(on, { tell: true });
-    input.checked = on;
-    if (card) card.hidden = true;
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
+    show();
     if (on) stats?.allowed();
   };
-  input.onchange = () => answer(input.checked);
-  if (card && needsChoice(mode)) {
-    card.hidden = false;
+  // Signed in: the account's answer, kept on the server. Off is off in this browser too.
+  const answerAccount = async (on) => {
+    notice.hidden = true;
+    if (!on) setStatsAllowed(false);
+    const ok = await account.setStats(on);
+    if (!ok) toast(t('Not changed: the server did not answer. Try again in Help, Statistics.'), { kind: 'bad', ms: 8000 });
+    log(`page: statistics of the account ${on ? 'on' : 'off'}${ok ? '' : ': the server did not take it'}`);
+    follow(account.me);
+    if (on && ok) stats?.allowed();
+  };
+  input.onchange = () => (account.me?.user ? answerAccount(input.checked) : answer(input.checked));
+  if (card) {
     $('consent-yes').onclick = () => answer(true);
     $('consent-no').onclick = () => answer(false);
   }
+  // An account not told yet: told once, with its two answers; a No said in this browser before stays the default.
+  const drawNotice = () => {
+    const wasNo = statsChoice() === 'off';
+    $('stats-notice-text').textContent = wasNo
+      ? t('Play while signed in now counts for the usage statistics, with your account. You said No to them in this browser, so they stay off unless you turn them on.')
+      : t('Play while signed in now counts for the usage statistics, with your account: how long you play, how many saves and data sets you have, and the browser\'s language. Never your files. It shows us what to fix and improve.');
+    $('stats-notice-ok').textContent = wasNo ? t('Keep them off') : t('OK');
+    $('stats-notice-other').textContent = wasNo ? t('Turn them on') : t('Turn them off');
+    $('stats-notice-ok').onclick = () => answerAccount(!wasNo);
+    $('stats-notice-other').onclick = () => answerAccount(wasNo);
+    notice.hidden = false;
+  };
+  const follow = (me) => {
+    setAccountStats(me?.user ? me.user.stats ?? null : undefined);
+    const untold = Boolean(me?.user) && me.user.stats === null;
+    if (untold) drawNotice(); else notice.hidden = true;
+    show();
+  };
+  onLanguage(() => { if (!notice.hidden) drawNotice(); });
+  account.onAccountChange(follow);
+  account.ready.then(follow);
+  follow(account.me);
 }
 
 // What the user folder keeps in memory, for the log: the page holds all of it while the game runs.
@@ -374,7 +410,7 @@ function plansForStart(me) {
     email: esc(me.user.email), price: esc(priceText(me.offer.price)), link: `<a href="#" id="go-plans">${t('see Membership')}</a>` })}</p>${links}`;
   // Signed out: the game is free, and Cloud Saves is a note under it, not a plan to pick.
   return `<div class="addon"><b>${t('Optional: Membership')}</b> · <span>${t('{price}. Your saves on every computer and iPad, backed up after each save, and the Scout to find players.', { price: esc(priceText(me.offer.price)) })} ${
-    t('{signin} to get it, or to bring the cloud saves you have.', { signin: `<a href="/auth/google/start?mode=page" id="go-signin">${t('Sign in with Google')}</a>` })} ${
+    t('{signin} to get it, or to bring the cloud saves you have.', { signin: `<a href="#" id="go-signin">${t('Sign in with Google')}</a>` })} ${
     t('Playing needs no account.')}</span></div>${links}`;
 }
 // The page's footer: "Made with ♥ by <CM_SELLER>" (files.json maker), or without the name.
@@ -1449,7 +1485,7 @@ async function start() {
       ${warnings.length ? `<ul>${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
-      ${plansForStart(me)}`, '', { go: () => r(), 'go-plans': (e) => { e.preventDefault(); account.open(); } });
+      ${plansForStart(me)}`, '', { go: () => r(), 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });
     });
   }
   if (!await myTurn()) return;

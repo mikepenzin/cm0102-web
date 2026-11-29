@@ -351,6 +351,12 @@ player's save that would not load reported only "The game ended with code -1" (1
 The page asks first (`CM_STATS` opt-in, the default): a card with Allow and No thanks, which look the same; before a
 yes nothing is sent and no id is stored, and No thanks sends only the answer with no id (`/api/stats/choice`), which the
 admin page counts as the share of players who said yes. Help, Statistics changes the answer; off deletes the id.
+An account has its own answer (`stats` in its record, `on` or `off`; `/api/me` gives it, `POST /api/account/stats`
+changes it). A new account starts `on`, and the sign-in dialog says so; a browser that said No before signs in with
+`stats=off`, and the account starts `off`. An account made before has no answer: its play counts only with the
+browser's yes until the page's notice (`#stats-notice`, loader.js) asks it once, OK or Turn them off (Keep them off or
+Turn them on after a No in that browser). While signed in the account's answer wins: `on` beats need no browser id,
+`off` beats are dropped by the server (server.mjs, `cloud.statsOf`), and Help, Statistics changes the account's answer.
 A person is an account, or without one a browser with a random id (localStorage `cm0102-anon`); no name, email or IP
 address of an anonymous player is kept. When a browser signs in, its record points at the account and its play counts
 for it. The server (`stats.mjs`) keeps one object in the bucket (`stats/stats.json`, written every 2 minutes and when

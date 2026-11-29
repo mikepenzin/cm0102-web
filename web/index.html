@@ -118,11 +118,11 @@
 
   /* The question about the statistics (stats.js, consent): over the game and the start box, in a corner; the two
      answers look the same, so neither is the easy one. */
-  #consent { position: absolute; left: 12px; bottom: calc(12px + var(--covered, 0px)); z-index: 6; max-width: 400px; padding: 12px 14px;
+  #consent, .consent-card { position: absolute; left: 12px; bottom: calc(12px + var(--covered, 0px)); z-index: 6; max-width: 400px; padding: 12px 14px;
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 12px 34px rgba(0, 0, 0, .5); font-size: 13px; }
-  #consent p { margin: 0 0 10px; color: var(--muted); } #consent p b { color: var(--text, inherit); }
-  #consent .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } #consent .row a { margin-left: 4px; }
-  #consent .small { margin: 8px 0 0; font-size: 12px; }
+  #consent p, .consent-card p { margin: 0 0 10px; color: var(--muted); } #consent p b, .consent-card p b { color: var(--text, inherit); }
+  #consent .row, .consent-card .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } #consent .row a, .consent-card .row a { margin-left: 4px; }
+  #consent .small, .consent-card .small { margin: 8px 0 0; font-size: 12px; }
   /* The first-visit tour (tour.js): a card beside one of the page's buttons, which wears a ring meanwhile. Fixed to the
      window, so it can sit beside the bar wherever the bar is (a row above the game, a column beside it, full screen). */
   #tour { position: fixed; z-index: 8; width: min(300px, calc(100vw - 16px)); padding: 12px 14px; background: var(--panel);
@@ -137,7 +137,7 @@
   #tour .spacer { flex: 1; }
   @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } }
   .tour-target { outline: 2px solid var(--accent) !important; outline-offset: 2px; position: relative; z-index: 7; }
-  @media (max-width: 520px) { #consent { right: 12px; max-width: none; } }
+  @media (max-width: 520px) { #consent, .consent-card { right: 12px; max-width: none; } }
 
   /* The boxes over the game: start, progress, errors. */
   #overlay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px;
@@ -615,6 +615,12 @@
         sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game
         stops on an error, its message goes too.</span></p>
       <div class="row"><button id="consent-yes" data-t>Allow</button><button id="consent-no" data-t>No thanks</button>
+        <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <span class="legal-en" data-t>(English)</span></div>
+      <p class="small" data-t>You can change it any time in Help, Statistics.</p>
+    </div>
+    <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
+      <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
+      <div class="row"><button id="stats-notice-ok"></button><button id="stats-notice-other"></button>
         <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <span class="legal-en" data-t>(English)</span></div>
       <p class="small" data-t>You can change it any time in Help, Statistics.</p>
     </div>

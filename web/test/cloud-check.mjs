@@ -92,7 +92,11 @@ try {
     /Start the game Free · no account, no payment/.test(startBox) && /Optional: Membership · \$5 a month/.test(startBox) && !(await a.$('#overlay .plans')), startBox.slice(0, 300));
   check('and the links to pricing, terms, refunds and privacy', (await a.$$eval('#overlay .legal a', (as) => as.map((x) => x.getAttribute('href')))).join() === '/pricing,/terms,/refunds,/privacy');
   await shot(a, 'start');
-  await Promise.all([a.waitForURL(`${BASE}/`), a.click('#go-signin')]);
+  await a.click('#go-signin');
+  await a.waitForSelector('#account-signin');
+  check('the start box\'s Sign in opens the account dialog, which says play is counted while signed in',
+    /your usage statistics .* count for your account/.test(await a.textContent('#account-body')), (await a.textContent('#account-body')).slice(0, 400));
+  await Promise.all([a.waitForURL(`${BASE}/`), a.click('#account-signin')]);
   await a.waitForSelector('#go');
   await waitFor('the account', async () => (await a.textContent('#account-open span')) === 'Alex');
   check('back from Google: signed in, the address is clean, the button names the player', (await a.textContent('#account-open span')) === 'Alex'
@@ -787,6 +791,51 @@ try {
       phone.rows >= 9 && phone.right <= phone.width && !phone.listsScroll && phone.headHidden && phone.cards && phone.getBeside, JSON.stringify(phone));
     await shot(p, 'databases-phone');
     await lctx.close();
+  }
+
+  // ---- Usage statistics of an account: a new one is counted from its sign-in; an older one is told once ----
+  {
+    const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await sctx.newPage();
+    p.on('pageerror', (e) => errors.push(`stats: ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    const signInHere = async (user) => {
+      google.user = user;
+      await p.goto(BASE);
+      await p.waitForSelector('#go');
+      await p.click('#account-open');
+      await p.waitForSelector('#account-signin');
+      await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+      await p.waitForSelector('#go');
+      await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
+    };
+    const meStats = () => p.evaluate(async () => (await (await fetch('/api/me')).json()).user?.stats);
+    await signInHere({ sub: '7300001', email: 'newer@example.com', email_verified: true, name: 'Newer' });
+    await p.waitForTimeout(500);
+    check('a new account: counted from its sign-in, no notice', await meStats() === 'on' && await p.isHidden('#stats-notice'), String(await meStats()));
+    check('Help, Statistics shows them on', await p.evaluate(() => document.getElementById('help-stats-on').checked));
+    await p.evaluate(() => fetch('/auth/logout', { method: 'POST', headers: { 'x-cm': '1' } }));
+    // An account made before accounts were counted: its record has no answer.
+    await s3.put('accounts/7300002.json', Buffer.from(JSON.stringify({ sub: '7300002', email: 'older@example.com', plan: 'free', created: '2026-09-01T00:00:00.000Z' })), { type: 'application/json' });
+    await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
+    await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
+    const noticeText = await p.textContent('#stats-notice').catch(() => '');
+    check('an older account: the notice, once, with its two answers', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
+      && (await p.textContent('#stats-notice-ok')) === 'OK' && (await p.textContent('#stats-notice-other')) === 'Turn them off', noticeText.slice(0, 200));
+    check('and not the question of the browser beside it', await p.isHidden('#consent'));
+    await shot(p, 'stats-notice');
+    await p.click('#stats-notice-other');
+    await waitFor('the answer', async () => (await meStats()) === 'off');
+    check('Turn them off: the account is off, the notice gone, Help shows them off', await meStats() === 'off' && await p.isHidden('#stats-notice')
+      && !(await p.evaluate(() => document.getElementById('help-stats-on').checked)));
+    await p.reload();
+    await p.waitForSelector('#go');
+    await p.waitForTimeout(800);
+    check('the notice does not come again', await p.isHidden('#stats-notice'));
+    await p.check('#help-stats-on').catch(async () => { await p.click('#help-open'); await p.check('#help-stats-on'); });
+    await waitFor('on again', async () => (await meStats()) === 'on');
+    check('Help, Statistics turns the account on again', await meStats() === 'on');
+    await sctx.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

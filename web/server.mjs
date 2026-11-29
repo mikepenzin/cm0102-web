@@ -222,7 +222,11 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
     const body = await readJson(req, path === '/api/report' ? 256 << 10 : 16 << 10);
     if (path === '/api/stats/beat') {
-      const why = await stats.beat(body, user, req.headers['user-agent']);
+      // A signed-in account's own answer (cloud.mjs statsOf) comes first: 'off' is never counted, 'on' needs no browser
+      // id; an account not told yet counts only with the browser's yes (its id), as before.
+      const own = user && cloud?.statsOf ? await cloud.statsOf(user.sub).catch(() => null) : null;
+      if (own === 'off') { json(res, 204, null); return; }
+      const why = await stats.beat(body, user, req.headers['user-agent'], { account: own === 'on' });
       json(res, why ? 400 : 204, why ? { error: why } : null);
     } else {
       const r = await stats.report(body, user, req.headers['user-agent']);
