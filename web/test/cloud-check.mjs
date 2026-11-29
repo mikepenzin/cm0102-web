@@ -15,7 +15,6 @@ import { createCloud } from '../cloud.mjs';
 import { createLibrary } from '../library.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createS3 } from '../s3.mjs';
-import { zipEntries } from '../zip.js';
 import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, paddleEvent, signCoffee, signPaddle } from './fakes.mjs';
 import { writeZip } from '../zip.js';
 
@@ -810,13 +809,14 @@ try {
     await p.waitForSelector('#go');
     await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
     await p.click('#account-open');
-    await p.waitForSelector('#account-kept', { timeout: 10000 }).catch(() => {});
-    check('a former member: Account says a save is still in the cloud, with Download my cloud saves', /1 save is still in the cloud/.test(await p.textContent('#account-body'))
-      && await p.locator('#account-kept').count() === 1, (await p.textContent('#account-body')).slice(0, 300));
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#account-kept')]);
-    const zip = new Uint8Array(readFileSync(await dl.path()));
-    const entries = zipEntries(zip);
-    check('the download: a zip with the save, unpacked', entries.length === 1 && entries[0].name === 'Old Career.sav' && entries[0].size === 3000, JSON.stringify(entries));
+    await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
+    check('a former member: Account lists the save still in the cloud, each with its own Download', /1 save is still in the cloud/.test(await p.textContent('#account-body'))
+      && /Old Career\.sav/.test(await p.textContent('#account-body')) && await p.locator('#account-body [data-kept-save]').count() === 1, (await p.textContent('#account-body')).slice(0, 400));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#account-body [data-kept-save]')]);
+    const bytes = readFileSync(await dl.path());
+    check('the download: the save itself, as a .sav file, unpacked (no zip, no size limit)', dl.suggestedFilename() === 'Old Career.sav' && bytes.length === 3000 && bytes[0] === 7,
+      `${dl.suggestedFilename()} ${bytes.length}`);
+    check('and says so', /Old Career\.sav downloaded/.test(await p.textContent('#account-note')), await p.textContent('#account-note'));
     check('read only: no upload for the account', (await p.evaluate(async () => (await fetch('/api/saves/x.sav', { method: 'PUT', headers: { 'x-cm': '1' }, body: 'x' })).status)) === 403);
     await fctx.close();
   }

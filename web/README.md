@@ -1104,7 +1104,8 @@ tactics, unfinished uploads). Cloud Saves again before that (joining again, a gi
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
-and until when, with Download my cloud saves (one zip, each save unpacked). The email: `drawmail.js` `cloudEndMail`
+and until when, and lists each save with its own Download (the .sav file, unpacked as it comes: no zip, so no 4 GB
+limit; Upload in Saved games takes it back). The email: `drawmail.js` `cloudEndMail`
 (`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
 
 ## The move to a new address
@@ -1301,7 +1302,8 @@ What to know about the Asyncify engine:
   badge, Get), and the account dialog's level.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
-  to do (`endtext.js`); another error box before the end keeps "an error of its own". The stand-in engine ends with
+  to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
+`fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
   given log lines (`window.__fakeEnd`).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card

@@ -318,11 +318,14 @@ const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot alloc
 let stats = null;                                    // stats.js, once files.json told the server's mode
 let report = null, saveInPlay = () => null;          // Send to the developer (report.js), when the server takes reports
 // title and detail: texts as english() and shown() take them; the statistics and the report get their English.
-function fail(title, detail) {
+// quiet: a stop that is no error to look at (a save the game refused, endtext.js): no error report goes, and the box
+// has no Send to the developer.
+function fail(title, detail, { quiet = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
-  stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
+  if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
+  else log(`page: ${titleEn}: ${detailEn}`);
   const last = lines.slice(-8).join('\n');
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
@@ -330,7 +333,7 @@ function fail(title, detail) {
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
   overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
-    <div class="row"><button class="primary" id="fail-again">${t('Start again')}</button>${report ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
+    <div class="row"><button class="primary" id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
@@ -1289,7 +1292,8 @@ function runEngine(files, info) {
             { key: 'Its season data is damaged, or it comes from a newer version of the Bosman Edition.' } }[r.box] ?? r.box;
         fail({ key: 'The save did not load' }, r.save
           ? { key: '{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.', vars: { name: r.save, why } }
-          : { key: 'That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.', vars: { why } });
+          : { key: 'That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.', vars: { why } },
+        { quiet: true });
       } else {
         const box = fatalBox();
         fail({ key: 'The game ended with code {code}', vars: { code } }, box

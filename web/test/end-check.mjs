@@ -15,12 +15,14 @@ const REFUSED = ['recomp: the save /user/_outside/temp_save_file.sav has no seas
   'recomp: season box: Load Game: This save is incomplete. Load an earlier save.',
   'recomp: message box from 0x81c668: Error: v3.9.68 Setup..cpp 1044'];
 try {
-  for (const [name, lines, want, not] of [
-    ['a refused save', REFUSED, /The save did not load.*temp_save_file\.sav cannot be loaded\. This save is incomplete: the game stopped while it was being written\..*Press Start again/s, /error of its own/],
-    ['another error', ['recomp: message box from 0x5a1234: Error: v3.9.68 Match.cpp 99'], /error of its own: "v3\.9\.68 Match\.cpp 99"/, /did not load/],
+  for (const [name, lines, want, not, refused] of [
+    ['a refused save', REFUSED, /The save did not load.*temp_save_file\.sav cannot be loaded\. This save is incomplete: the game stopped while it was being written\..*Press Start again/s, /error of its own/, true],
+    ['another error', ['recomp: message box from 0x5a1234: Error: v3.9.68 Match.cpp 99'], /error of its own: "v3\.9\.68 Match\.cpp 99"/, /did not load/, false],
   ]) {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     const p = await ctx.newPage();
+    const reports = [];
+    p.on('request', (r) => { if (r.url().endsWith('/api/report') && r.method() === 'POST') reports.push(r.postData()); });
     await p.goto(site.BASE);
     await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
     if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
@@ -29,6 +31,10 @@ try {
     await p.waitForSelector('#fail-again', { timeout: 10000 }).catch(() => {});
     const text = (await p.textContent('#overlay')).replace(/\s+/g, ' ');
     check(`${name}: the page says so`, want.test(text) && !not.test(text), text.slice(0, 300));
+    await p.waitForTimeout(800);
+    check(refused ? `${name}: no error report sent, no Send to the developer, Start again there` : `${name}: the error report goes, Send to the developer there`,
+      refused ? reports.filter((r) => /did not load|Setup/.test(r ?? '')).length === 0 && await p.locator('#fail-report').count() === 0 && await p.locator('#fail-again').count() === 1
+        : reports.length > 0 && await p.locator('#fail-report').count() === 1, `${reports.length} reports`);
     await ctx.close();
   }
 } finally {
