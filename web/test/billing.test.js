@@ -113,7 +113,7 @@ test('buy, renew, cancel: the webhooks of Paddle turn Cloud Saves on and off', a
   assert.equal(me.user.cloud, false);
   assert.deepEqual(me.offer, { price: '$5 a month', free: false, url: null, paddle: { env: 'sandbox', token: 'test_client_token', priceId: 'pri_cloud_month' } });
   assert.equal(openAccountRef(me.user.ref, SESSION), '7000007', 'the page gets the mark for the checkout');
-  assert.equal((await a.send('GET', '/api/saves')).status, 403);
+  assert.equal((await a.send('PUT', '/api/saves/a.sav')).status, 403, 'Cloud Saves off: no upload (reading its own saves left is allowed)');
   // Signed out: the offer too, so the page can show the price.
   assert.equal((await (await fetch(`${base}/api/me`)).json()).offer.price, '$5 a month');
 
@@ -161,7 +161,7 @@ test('buy, renew, cancel: the webhooks of Paddle turn Cloud Saves on and off', a
   await hook(paddleEvent('subscription.canceled', { ref: me.user.ref, at: '2026-12-10T12:00:00Z', status: 'canceled' }));
   me = await a.me();
   assert.equal(me.user.cloud, false);
-  assert.equal((await a.send('GET', '/api/saves')).status, 403);
+  assert.equal((await a.send('PUT', '/api/saves/a.sav')).status, 403, 'Cloud Saves off: no upload (reading its own saves left is allowed)');
   // Now the account can be deleted.
   assert.equal((await a.send('DELETE', '/api/account')).status, 204);
 });

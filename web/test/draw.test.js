@@ -15,9 +15,9 @@ async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z', first = '2026
   const dropped = [];
   const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts,
     dropCloudFiles: async (sub) => { dropped.push(sub); } };
-  const mail = { on: true, send: async (m) => { mails.push(m); return true; } };
+  const mail = { on: true, fail: false, send: async (m) => { if (mail.fail) return false; mails.push(m); return true; } };
   const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
-  return { fake, s3, mails, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+  return { fake, s3, mails, mail, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 const user = (sub, name = 'Mike Penzin') => ({ sub, email: `${sub}@example.com`, name });
 const ok = { notItaly: true, adult: true, showName: true, news: false, lang: 'en' };
@@ -134,6 +134,8 @@ test('two weeks after the prize: its cloud saves are deleted, unless the account
     const p1 = await s.draw.prizeOf('1'), p2 = await s.draw.prizeOf('2');
     assert.ok(p1.deleteAfter && !p2.deleteAfter, 'the two weeks only for a prize that brought the first cloud saves');
     s.plans[3] = { level: 'legend', paidLevel: 'legend', cloud: true };   // 3 became a Club Legend in time
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();                                 // the reminders, which the deletion needs
     s.at('2026-12-31T00:07:00Z');
     await s.draw.tick();
     assert.deepEqual(s.dropped, [], 'not yet: the prize just ended');
@@ -246,4 +248,19 @@ test('the routes: the banner for everyone, join and leave from the page only, th
     rmSync(tmp, { recursive: true, force: true });
     await s.close();
   }
+});
+
+test('a prize whose reminder was never accepted: its cloud saves are not deleted by the draw (the rule for every account tells first)', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    s.mail.fail = true;
+    for (const d of ['2026-12-26T01:00:00Z', '2026-12-28T01:00:00Z', '2026-12-31T00:07:00Z', '2027-01-20T00:00:00Z']) { s.at(d); await s.draw.tick(); }
+    assert.deepEqual(s.dropped, [], 'never told: never deleted');
+    const p = await s.draw.prizeOf('1');
+    assert.equal(p.deleteAfter, null, 'handed to cloudend.mjs');
+    assert.ok(p.handedOver);
+  } finally { await s.close(); }
 });

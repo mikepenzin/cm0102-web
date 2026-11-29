@@ -30,7 +30,8 @@ import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
 import { createMailer } from './mail.mjs';
-import { createCloudEnd } from './cloudend.mjs';
+import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
+import { welcomeMail, signupMail } from './drawmail.js';
 import { spool, unspool } from './spool.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -567,7 +568,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Early access (early.mjs): the features' days in the bucket.
   const store = s3FromEnv(process.env);
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: (sub) => stats?.forget(sub),
+  let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: (sub) => stats?.forget(sub), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
@@ -603,6 +605,23 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
   draw?.start();
+  // The welcome email to a new member (cloud.mjs onMemberStarts): in the language of the account with that email, if it
+  // joined the draw (the page's language then), else English. Replies go to CM_CONTACT.
+  const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';
+  // The welcome on a first sign-in (cloud.mjs onAccountCreated), in the browser's language.
+  hello = async ({ email, name, lang }) => {
+    await mailTables;
+    if (email) await mailer.send({ to: email, ...(contact ? { replyTo: contact } : {}),
+      ...signupMail(tOf(lang), { name, email, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact }) });
+  };
+  welcome = async ({ email, level, upgrade }) => {
+    await mailTables;
+    const sub = (await cloud?.accounts().catch(() => []) ?? []).find((a) => String(a.email).toLowerCase() === email)?.sub;
+    const entry = sub && store ? await store.getBuffer(`draw/entries/${sub}.json`).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null) : null;
+    const lang = entry?.lang ?? 'en';
+    await mailer.send({ to: email, ...(contact ? { replyTo: contact } : {}),
+      ...welcomeMail(tOf(lang), { email, level, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), contact }) });
+  };
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
   const cloudEnd = store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),

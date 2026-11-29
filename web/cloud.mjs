@@ -131,7 +131,7 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 // price: how the page names the price ("$5 a month").
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, paddle = null, coffee = null, price = '$5 a month', log = (t) => console.log(t),
-  onAccountDeleted = () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
+  onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3] }) {
   const seal = sealer(sessionSecret);
   // A save may be maxPacked bytes, compressed (MAX_GZ unless a test sets less); the saves list tells the page, so a save
@@ -470,7 +470,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         ...(had ? {} : { stats: 'on', statsTold: now }) };
       await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
       accounts.set(user.sub, { account: record, at: Date.now() });
-      if (!had) log(`cloud: new account ${user.sub}`);
+      if (!had) {
+        log(`cloud: new account ${user.sub}`);
+        // The welcome email (server.mjs), in the language the browser asks for first, when the page has it.
+        const lang = String(req.headers['accept-language'] ?? '').split(',').map((l) => l.trim().slice(0, 2).toLowerCase())
+          .find((l) => ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'nb', 'nn', 'sv'].includes(l)) ?? 'en';
+        try { await onAccountCreated({ sub: user.sub, email: user.email, name: user.name ?? '', lang: ['nb', 'nn'].includes(lang) ? 'no' : lang }); }
+        catch (err) { log(`cloud: the welcome of ${user.sub}: ${err.message}`); }
+      }
     } catch (err) {
       log(`cloud: account ${user.sub} not written: ${err.message}`);      // the sign-in still holds; the plan is read later
     }
@@ -494,6 +501,24 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { stats: record.stats });
   }
 
+  // The saves an account without Cloud Saves still has in the cloud, for Account (download them before they go): their
+  // number and the day they go (cloudend.mjs's record once told, or a prize's two weeks), or null when there are none.
+  const keptCache = new Map();
+  async function keptOf(sub) {
+    const c = keptCache.get(sub);
+    if (c && Date.now() - c.at < 60000) return c.kept;
+    const count = (await s3.list(`saves/${sub}/`)).filter((o) => o.key.endsWith('.gz')).length;
+    let until = null;
+    if (count) {
+      const read = async (k) => { const b = await s3.getBuffer(k).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
+      const rec = await read(`cloudend/${sub}.json`), prize = await read(`prizes/${sub}.json`);
+      until = (rec?.told && !rec.deleted ? rec.deleteAfter : null) ?? (prize?.reminded && prize.deleteAfter && !prize.deleted ? prize.deleteAfter : null);
+    }
+    const kept = count ? { count, until } : null;
+    keptCache.set(sub, { kept, at: Date.now() });
+    return kept;
+  }
+
   // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
   const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {} });
   async function me(req, res) {
@@ -510,7 +535,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
       stats: statsValue(p.record),
-      prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
+      prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
+      kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }
 
@@ -580,6 +606,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const pl = memberLevel(next), label = LEVEL_NAMES[pl.level];
     if (!pl.known) log(`cloud: membership ${next.id}: the level ${next.level ?? next.levelId ?? '?'} is not in CM_LEVELS: counted as Supporter`);
     log(`cloud: membership ${next.id} (${next.level ?? 'no level'}: ${label}): ${type}, ${next.status}, Cloud Saves ${memberOn(next) ? `on until ${next.until}` : 'off'}`);
+    // A membership that starts (or starts again after it ended), or moves up a level: the welcome email (server.mjs).
+    const before = running(had) ? memberLevel(had).level : null;
+    if (running(next) && (before === null || rank(pl.level) > rank(before))) {
+      try { await onMemberStarts({ email, level: pl.level, upgrade: before !== null }); } catch (err) { log(`cloud: the welcome of ${next.id}: ${err.message}`); }
+    }
     await noteLast(type, !pl.known ? `the level ${next.level ?? next.levelId ?? '?'} is not in CM_LEVELS: counted as Supporter${running(next) ? '' : ', and it has ended'}`
       : !running(next) ? 'Membership off' : memberOn(next) ? `Membership on (${label})` : `${label}: no Membership at this level`);
     send(res, 200, { ok: true });
@@ -976,7 +1007,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     if (path === '/api/saves' || path === '/api/saves/' || path.startsWith('/api/saves/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
-      if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      // Without Cloud Saves (a membership that ended): the account's own saves left in the cloud can still be listed and
+      // downloaded until they go (cloudend.mjs), read only: no upload, no deletion, no sync.
+      const readOnly = method === 'GET' && (!url.searchParams.has('direct') || url.searchParams.get('direct') === 'get');
+      if (!readOnly && !(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       if (path === '/api/saves') {
         if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
         send(res, 200, { saves: await listSaves(user), maxSaves, maxPacked, maxRaw, store: await theStore() });
@@ -1053,7 +1087,7 @@ export function corsOrigins(env = process.env) {
 
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
-export function cloudFromEnv(env = process.env, log, { onAccountDeleted, isAdmin, early = null } = {}) {
+export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, isAdmin, early = null } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1065,7 +1099,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, isAdmin
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,
     maxPacked: (Number(env.CM_CLOUD_MAX_PACKED_MB) || MAX_GZ >> 20) << 20, maxRaw: (Number(env.CM_CLOUD_MAX_RAW_MB) || MAX_RAW >> 20) << 20,
-    price: env.CM_PRICE || '$5 a month', paddle: paddleFromEnv(env), coffee: coffeeFromEnv(env), onAccountDeleted, isAdmin, early,
+    price: env.CM_PRICE || '$5 a month', paddle: paddleFromEnv(env), coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, isAdmin, early,
     uploadBudget: (Number(env.CM_UPLOAD_BUDGET_MB) || 160) << 20,
     // Direct to the store (createCloud, "direct"): off with CM_DIRECT=off; on without setting the rules with CM_DIRECT=on
     // (they were set in the store's console). The bucket's CORS rules let in the site's own addresses: CM_PUBLIC_URL

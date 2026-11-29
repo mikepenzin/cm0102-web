@@ -1075,15 +1075,36 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
 
+## The site's emails
+
+By Resend (`mail.mjs`; `RESEND_API_KEY`, `CM_MAIL_FROM`; a reply goes to `CM_CONTACT`), HTML cards with a plain-text
+copy (`drawmail.js`), in the player's language (the browser's at the first sign-in; the page's when they joined the
+draw; else English):
+
+| Email | When | Sent by |
+|---|---|---|
+| Welcome (`signupMail`) | the first sign-in: free play, the draw, what Membership adds and where to join | cloud.mjs `onAccountCreated` → server.mjs |
+| Thank you (`welcomeMail`) | a Buy Me a Coffee membership starts, starts again, or moves up a level (by level) | cloud.mjs `onMemberStarts` → server.mjs |
+| Goodbye (`cloudEndMail`) | a membership has ended: sorry, tell us why, the cloud saves kept until a day, Join again | cloudend.mjs |
+| You won (`winnerMail`) | the monthly draw: the prize, its dates, what it gives | draw.mjs |
+| The end is near (`reminderMail`) | five days before a prize ends: the day the cloud saves go, Become a Club Legend | draw.mjs |
+
+`node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder]`
+on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's.
+
 ## When Cloud Saves end
 
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
 Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
 must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
-cloud saves kept until the day, Join again; and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
+cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
+no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
-prize has its own two weeks (`prizes/<id>.json` `deleteAfter`). The email: `drawmail.js` `cloudEndMail`
+prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
+no reminder sent goes to this rule instead). Until the files go, the account can list and download its own saves left
+in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
+and until when, with Download my cloud saves (one zip, each save unpacked). The email: `drawmail.js` `cloudEndMail`
 (`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
 
 ## The move to a new address

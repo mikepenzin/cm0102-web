@@ -14,7 +14,8 @@
 import { SAVE_DIR, heldInCloud, listSaves, readBlobNow, saveName, storeSaveStream, storedFirst } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { toDisk } from './disk.js';
-import { language, onLanguage, priceText, t } from './i18n.js';
+import { language, onLanguage, priceText, t, tn } from './i18n.js';
+import { zipOfBlobs } from './zip.js';
 
 const STATE = `${SAVE_DIR}/.cloud-sync.json`;
 const CHANGE = { 'x-cm': '1' };                   // what the server wants on a change (cloud.mjs)
@@ -470,7 +471,12 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       };
       if (member) $('account-member').onclick = () => window.open(offer.url, '_blank', 'noopener');
     } else {
-      body.innerHTML = `${signedIn}${level}<p class="small">${esc(t('Your saves stay in this browser, and Saved games downloads them as files.'))}</p>
+      // Saves left in the cloud after Cloud Saves ended (cloud.mjs keptOf): download them before they go.
+      const kept = u.kept?.count ? `<div class="kept"><p class="small"><b>${esc(u.kept.until
+        ? tn(u.kept.count, { one: '{n} save is still in the cloud, until {date}: download it before then.', other: '{n} saves are still in the cloud, until {date}: download them before then.' }, { date: day(u.kept.until) })
+        : tn(u.kept.count, { one: '{n} save is still in the cloud: download it to keep it.', other: '{n} saves are still in the cloud: download them to keep them.' }))}</b></p>
+        <div class="row"><button class="primary" id="account-kept">${esc(t('Download my cloud saves'))}</button></div></div>` : '';
+      body.innerHTML = `${signedIn}${level}${kept}<p class="small">${esc(t('Your saves stay in this browser, and Saved games downloads them as files.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         ${u.member && !u.member.on && u.member.level && offer?.coffee
           ? `<p class="small bad">${esc(t('Your Buy Me a Coffee membership ({level}) is not a level that gives Membership here: change its level on Buy Me a Coffee.', { level: u.member.level }))}</p>` : ''}
@@ -481,11 +487,35 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
           <p class="small">${esc(t('Renews every month; cancel any time. A full refund within 14 days of any payment. Payment by Paddle.'))}</p>`}
         ${own}${legal}`;
       if (buyable()) $('account-buy').onclick = buy;
+      if (kept) $('account-kept').onclick = () => downloadKept().catch((e) => { log(`page: the cloud saves left: not downloaded: ${e.message}`); say(t('Not downloaded: {why}', { why: e.message }), true); });
     }
     $('account-signout').onclick = signOut;
     $('account-delete').onclick = deleteAccount;
     // The statistics in a tab of their own, so the game here goes on (CM_ADMIN_EMAILS lists the admins).
     if (u.admin) $('account-admin').onclick = () => window.open('/admin', '_blank', 'noopener');
+  }
+
+  // The saves left in the cloud (read only, cloud.mjs): one zip of them all, each unpacked as it comes (never sent up).
+  async function downloadKept() {
+    const btn = $('account-kept');
+    if (btn) btn.disabled = true;
+    try {
+      const list = (await (await fetch('/api/saves', { cache: 'no-store', credentials: 'same-origin' })).json()).saves ?? [];
+      const files = [];
+      for (const [i, s] of list.entries()) {
+        say(t('{done} of {total}', { done: i + 1, total: list.length }));
+        const r = await fetch(`/api/saves/${encodeURIComponent(s.name)}`, { cache: 'no-store', credentials: 'same-origin' });
+        if (!r.ok) throw new Error(`${s.name}: HTTP ${r.status}`);
+        files.push({ name: s.name, blob: await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).blob() });
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await zipOfBlobs(files));
+      a.download = `CM 01-02 cloud saves ${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+      say(tn(files.length, { one: 'Downloaded: {n} save.', other: 'Downloaded: {n} saves.' }));
+      log(`page: the cloud saves left: ${files.length} downloaded`);
+    } finally { if (btn) btn.disabled = false; }
   }
 
   function signIn() {

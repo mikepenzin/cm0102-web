@@ -17,6 +17,7 @@ const SECRET = 'bmc_signing_secret_test';
 const DAY = 86400e3, SESSION = 's'.repeat(40), ADMIN = 'an-admin-token-of-16-chars';
 let tmp, s3fake, google, base, server, logs;
 
+const starts = [];                                       // the welcomes the server would send (onMemberStarts)
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-coffee-test-'));
   mkdirSync(join(tmp, 'game'));
@@ -26,7 +27,7 @@ before(async () => {
   logs = [];
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: SESSION, google: google.google,
-    price: '$5 a month', log: (t) => logs.push(t),
+    price: '$5 a month', log: (t) => logs.push(t), onMemberStarts: (m) => { starts.push(m); },
     coffee: { secret: SECRET, url: 'https://buymeacoffee.com/someone/membership', levels: levelsFromEnv({}) } });
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud,
     stats: createStats(), adminToken: ADMIN,
@@ -153,7 +154,7 @@ test('join, cancel at the period end, pause: the webhooks of Buy Me a Coffee tur
   await hook(coffeeEvent('membership.paused', { status: 'paused', created: t + 20, end }));
   me = (await b.me()).user;
   assert.equal(me.cloud, false);
-  assert.equal((await b.send('GET', '/api/saves')).status, 403);
+  assert.equal((await b.send('PUT', '/api/saves/a.sav')).status, 403, 'Cloud Saves off: no upload (reading its own saves left is allowed)');
 });
 
 test('a level that gives no Cloud Saves, and a member who signs in after joining', async () => {
@@ -265,4 +266,22 @@ test('a real membership.started of Buy Me a Coffee (23 November 2026; name and e
   const me = (await b.me()).user;
   assert.deepEqual([me.level, me.cloud, me.cloudFrom], ['legend', true, 'membership']);
   assert.equal(me.until, new Date((t + 30 * 86400) * 1000 + 3 * DAY).toISOString(), 'to the period end and three days');
+});
+
+test('a membership that starts, or moves up a level, asks for a welcome once; a renewal or a retry does not', async () => {
+  starts.length = 0;
+  const t = Math.floor(Date.now() / 1000);
+  const ev = (type, o = {}) => coffeeEvent(type, { email: 'welcome@example.com', id: 9001, ...o });
+  assert.equal((await hook(ev('membership.started', { created: t }))).status, 200);
+  assert.deepEqual(starts, [{ email: 'welcome@example.com', level: 'squad', upgrade: false }], 'a new member: welcome to Squad Player');
+  await hook(ev('membership.started', { created: t }));
+  assert.equal(starts.length, 1, 'the same event again (a retry): no second welcome');
+  await hook(ev('membership.updated', { created: t + 10 }));
+  assert.equal(starts.length, 1, 'a renewal of a running membership: none');
+  await hook(ev('membership.updated', { created: t + 20, level: 'Club Legend', levelId: 3 }));
+  assert.deepEqual(starts.at(-1), { email: 'welcome@example.com', level: 'legend', upgrade: true }, 'up to Club Legend: welcome to it');
+  await hook(ev('membership.cancelled', { created: t + 30, status: 'canceled' }));
+  await hook(ev('membership.started', { created: t + 40, id: 9002 }));
+  assert.deepEqual(starts.at(-1), { email: 'welcome@example.com', level: 'squad', upgrade: false }, 'back after it ended: welcome again');
+  assert.equal(starts.length, 3);
 });

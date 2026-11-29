@@ -1,7 +1,8 @@
 // When Cloud Saves end (the terms, from CM_CLOUD_GRACE_FROM, 29 December 2026): an account's cloud saves are kept two
 // weeks after its Cloud Saves end (a membership that ends, a gift taken back), then deleted, unless it has Cloud Saves
 // again by then. Each hour, from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
-//   email with the day; one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
+//   email with the day (the two weeks start when the email is accepted; a failed send is tried again each hour and
+//   nothing is deleted meanwhile); one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
 //   its cloud files go (cloud.mjs dropCloudFiles). Players who stopped paying before the day get their two weeks from it.
 // A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter).
 import { cloudEndMail } from './drawmail.js';
@@ -9,9 +10,9 @@ import { cloudEndMail } from './drawmail.js';
 const GRACE_DAYS = 14, DAY = 86400000;
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 const tables = { en: {} };
-const loaded = Promise.all(CODES.map(async (c) => { tables[c] = (await import(`./i18n-${c}.js`)).default ?? {}; }));
+export const loaded = Promise.all(CODES.map(async (c) => { tables[c] = (await import(`./i18n-${c}.js`)).default ?? {}; }));
 const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text);
-const tOf = (lang) => (en, vars) => { const s = (tables[lang] ?? {})[en]; return fill(typeof s === 'string' && s ? s : en, vars); };
+export const tOf = (lang) => (en, vars) => { const s = (tables[lang] ?? {})[en]; return fill(typeof s === 'string' && s ? s : en, vars); };
 const tnOf = (lang) => (n, forms, vars = {}) => {
   const e = (tables[lang] ?? {})[forms.one];
   let cat = 'other';
@@ -62,12 +63,20 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         if (now() - Date.parse(rec.seen) < 50 * 60000) continue;
         const f = await filesOf(a.sub);
         if (!f.any) { await s3.delete(key); continue; }
+        // The two weeks start only when the email is accepted: without it (no mailer, no address, a refusal) the record
+        // stays pending, the send is tried again at the next hour, and nothing is deleted.
         const deleteAfter = new Date(now() + GRACE_DAYS * DAY).toISOString();
-        await putJson(key, { ...rec, told: new Date(now()).toISOString(), deleteAfter });
         const lang = await langOf(a.sub);
-        if (a.email) await mail?.send({ to: a.email, ...(contact ? { replyTo: contact } : {}),
-          ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, on: dayText(deleteAfter, lang), site, contact, joinUrl: joinUrl || site }) });
-        log(`cloudend: ${a.sub} has cloud saves and no Cloud Saves: they go on ${deleteAfter}`);
+        const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, ...(contact ? { replyTo: contact } : {}),
+          ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, on: dayText(deleteAfter, lang), site, contact, joinUrl: joinUrl || site }) })
+          .catch(() => false);
+        if (!sent) {
+          await putJson(key, { ...rec, tries: (rec.tries ?? 0) + 1, lastTry: new Date(now()).toISOString() });
+          if (!rec.tries) log(`cloudend: ${a.sub}: the email was not sent; tried again each hour, nothing deleted until it is`);
+          continue;
+        }
+        await putJson(key, { ...rec, told: new Date(now()).toISOString(), deleteAfter });
+        log(`cloudend: ${a.sub} has cloud saves and no Cloud Saves: told; they go on ${deleteAfter}`);
         done.push({ told: a.sub });
         continue;
       }

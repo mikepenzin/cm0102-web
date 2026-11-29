@@ -4,7 +4,7 @@
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
 import net from 'node:net';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
@@ -15,6 +15,7 @@ import { createCloud } from '../cloud.mjs';
 import { createLibrary } from '../library.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createS3 } from '../s3.mjs';
+import { zipEntries } from '../zip.js';
 import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, paddleEvent, signCoffee, signPaddle } from './fakes.mjs';
 import { writeZip } from '../zip.js';
 
@@ -791,6 +792,33 @@ try {
       phone.rows >= 9 && phone.right <= phone.width && !phone.listsScroll && phone.headHidden && phone.cards && phone.getBeside, JSON.stringify(phone));
     await shot(p, 'databases-phone');
     await lctx.close();
+  }
+
+  // ---- A former member: the saves left in the cloud, downloaded from Account (read only) ----
+  {
+    const fctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await fctx.newPage();
+    p.on('pageerror', (e) => errors.push(`former: ${e.message}`));
+    google.user = { sub: '7400001', email: 'former@example.com', email_verified: true, name: 'Former' };
+    const raw = Buffer.alloc(3000, 7);
+    await s3.put(`saves/7400001/${Buffer.from('Old Career.sav').toString('base64url')}.gz`, gzipSync(raw), { type: 'application/gzip', metadata: { 'raw-size': raw.length, saved: Date.now() } });
+    await p.goto(BASE);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-signin');
+    await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+    await p.waitForSelector('#go');
+    await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-kept', { timeout: 10000 }).catch(() => {});
+    check('a former member: Account says a save is still in the cloud, with Download my cloud saves', /1 save is still in the cloud/.test(await p.textContent('#account-body'))
+      && await p.locator('#account-kept').count() === 1, (await p.textContent('#account-body')).slice(0, 300));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#account-kept')]);
+    const zip = new Uint8Array(readFileSync(await dl.path()));
+    const entries = zipEntries(zip);
+    check('the download: a zip with the save, unpacked', entries.length === 1 && entries[0].name === 'Old Career.sav' && entries[0].size === 3000, JSON.stringify(entries));
+    check('read only: no upload for the account', (await p.evaluate(async () => (await fetch('/api/saves/x.sav', { method: 'PUT', headers: { 'x-cm': '1' }, body: 'x' })).status)) === 403);
+    await fctx.close();
   }
 
   // ---- Usage statistics of an account: a new one is counted from its sign-in; an older one is told once ----

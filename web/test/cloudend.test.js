@@ -12,17 +12,18 @@ async function setUp() {
   const s3 = createS3({ endpoint: fake.endpoint, bucket: fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   let now = Date.parse('2026-11-30T10:00:00Z');
   const mails = [], dropped = [];
+  const mailer = { on: true, fail: false, send: async (m) => { if (mailer.fail) return false; mails.push(m); return true; } };
   const plans = { 1: { cloud: true }, 2: { cloud: false }, 3: { cloud: false }, 4: { cloud: false }, 5: { cloud: true } };
   const accounts = ['1', '2', '3', '4', '5'].map((sub) => ({ sub, email: `${sub}@example.com`, name: `P ${sub}` }));
   const cloud = { planOfSub: async (sub) => plans[sub] ?? null, accounts: async () => accounts, dropCloudFiles: async (sub) => { dropped.push(sub); } };
-  const end = createCloudEnd({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } }, now: () => now,
+  const end = createCloudEnd({ s3, cloud, mail: mailer, now: () => now,
     from: '2026-12-29', contact: 'hello@cm0102.app', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x/membership', log: () => {} });
   const put = (key) => s3.put(key, Buffer.from('x'), { type: 'application/octet-stream' });
   // 1: a member with cloud saves; 2: stopped paying, cloud saves; 3: no Cloud Saves and no cloud files; 4: a draw winner
   // whose prize has its own rule; 5: a member with no cloud files.
   for (const k of ['saves/1/a.gz', 'saves/2/a.gz', 'saves/2/b.gz', 'sets/2/s.zip', 'saves/4/a.gz']) await put(k);
   await s3.put('prizes/4.json', Buffer.from(JSON.stringify({ sub: '4', deleteAfter: '2027-01-14T00:00:00Z' })), { type: 'application/json' });
-  return { fake, s3, end, mails, dropped, plans, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+  return { fake, s3, end, mails, dropped, plans, mailer, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 
 test('before the day: nothing at all (no email to anyone, nothing deleted)', async () => {
@@ -89,5 +90,34 @@ test('joining again within the two weeks keeps the cloud saves; ending again lat
     s.at('2027-01-21T01:00:00Z');
     await s.end.tick();
     assert.ok(!s.mails.some((m) => m.to === '1@example.com' && /will be deleted/.test(m.subject)), 'the member is not told');
+  } finally { await s.close(); }
+});
+
+test('the two weeks start only when the email is accepted: a failed send is tried again each hour, and nothing is deleted meanwhile', async () => {
+  const s = await setUp();
+  try {
+    s.mailer.fail = true;
+    s.at('2026-12-29T00:00:00Z'); await s.end.tick();
+    s.at('2026-12-29T01:00:00Z'); await s.end.tick();
+    assert.equal(s.mails.length, 0, 'not sent');
+    s.at('2027-01-20T00:00:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, [], 'three weeks of failed sends: nothing deleted (the player was never told)');
+    s.mailer.fail = false;
+    s.at('2027-01-20T01:00:00Z'); await s.end.tick();
+    assert.equal(s.mails.length, 1, 'sent at last');
+    assert.match(s.mails[0].subject, /until 3 February 2027/, 'two weeks from the day it was sent');
+    s.at('2027-02-02T00:00:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, []);
+    s.at('2027-02-03T01:30:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, ['2']);
+  } finally { await s.close(); }
+});
+
+test('no mailer (no key): no one is told, so nothing is ever deleted', async () => {
+  const s = await setUp();
+  try {
+    s.mailer.on = false; s.mailer.fail = true;
+    for (const d of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z', '2027-03-01T00:00:00Z']) { s.at(d); await s.end.tick(); }
+    assert.deepEqual(s.dropped, []);
   } finally { await s.close(); }
 });

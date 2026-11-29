@@ -101,3 +101,45 @@ export function cloudEndMail(t, tn, { email, saves, on, site, contact, joinUrl }
     html: card({ emblem: '👋', title, paras: [body, ask], box, cta: back, button: { label: t('Join again'), href: joinUrl }, sign, footer, preheader: body }),
   };
 }
+
+// The thank-you to a new member (cloud.mjs onMemberStarts, from Buy Me a Coffee): what their level gives, and that it
+// turns on by itself on the Google account with the same email. level: 'supporter' | 'squad' | 'legend'.
+export function welcomeMail(t, { email, level, site, contact }) {
+  const title = level === 'legend' ? t('Thank you for becoming a Club Legend')
+    : level === 'squad' ? t('Thank you for becoming a Squad Player') : t('Thank you for your support');
+  const lead = t('Thank you for supporting CM 01/02 Web!');
+  const on = level === 'supporter'
+    ? t('Your support keeps the site running and growing. The Supporter level adds nothing to the game; Squad Player and Club Legend add Cloud Saves and the full Scout.')
+    : t('Your level is on for {email}: it turns on by itself on the account that signs in to the site with this Google email.', { email });
+  const other = t('Joined with an email other than your Google account? Reply to this email and we link it.');
+  const perks = level === 'legend' ? perksOf(t) : level === 'squad' ? perksOf(t).slice(1) : [];
+  const ask = contact ? t('Questions or ideas? Just reply to this email, or write to {contact}.', { contact }) : t('Questions or ideas? Just reply to this email.');
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you became a member of {site}.', { site });
+  return {
+    subject: title,
+    text: [lead, on, ...(perks.length ? [`${t('What your level gives')}:\n${perks.map((k) => `- ${k.title}: ${k.text}`).join('\n')}`] : []),
+      ...(level === 'supporter' ? [] : [other]), ask, site, sign].join('\n\n'),
+    html: card({ emblem: level === 'legend' ? '🏆' : level === 'squad' ? '⚽' : '☕', title, lead, paras: [on], perks, perksTitle: perks.length ? t('What your level gives') : '',
+      cta: level === 'supporter' ? '' : other, button: { label: t('Open CM 01/02'), href: site }, note: ask, sign, footer, preheader: lead }),
+  };
+}
+
+// The welcome on the first sign-in (cloud.mjs onAccountCreated): the account is ready, the game is free, the monthly
+// draw, and what Membership adds, with where to join.
+export function signupMail(t, { name, email, site, joinUrl, contact }) {
+  const first = String(name ?? '').trim().split(/\s+/)[0];
+  const title = first ? t('Welcome to CM 01/02 Web, {name}!', { name: first }) : t('Welcome to CM 01/02 Web!');
+  const lead = t('Your account is ready.');
+  const free = t('The game is free: it runs in your browser, with no download, and your saves stay in the browser you play in.');
+  const draw = t('Signed in, you can join the monthly draw: each month one player wins a month of Club Legend.');
+  const levels = t('Squad Player gives Cloud Saves and the full Scout; Club Legend adds early access to new seasons and features.');
+  const join = t('Membership is on Buy Me a Coffee: join with this account\'s email, {email}, and it turns on by itself.', { email });
+  const ask = contact ? t('Questions or ideas? Just reply to this email, or write to {contact}.', { contact }) : t('Questions or ideas? Just reply to this email.');
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you signed in to {site} for the first time.', { site });
+  return {
+    subject: title,
+    text: [title, lead, free, draw, `${t('What Membership adds')}:\n${perksText(t)}\n${levels}`, `${join}\n${joinUrl}`, ask, site, sign].join('\n\n'),
+    html: card({ emblem: '⚽', title, lead, paras: [free, draw], perks: perksOf(t), perksTitle: t('What Membership adds'),
+      cta: `${levels} ${join}`, button: { label: t('Open CM 01/02'), href: site }, note: `${t('Membership')}: ${joinUrl} · ${ask}`, sign, footer, preheader: lead }),
+  };
+}

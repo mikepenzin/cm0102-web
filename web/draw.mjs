@@ -153,7 +153,14 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     }
     for (const p of await listJson('prizes/')) {
       // Two weeks after the end: the prize's cloud saves go, unless the account has Cloud Saves now (a member).
-      if (p.deleteAfter && !p.deleted && !p.kept && now() >= Date.parse(p.deleteAfter)) {
+      // Ended without the reminder accepted (the player was never told the day): no deletion by the draw; the account
+      // goes to the rule for every account (cloudend.mjs), which tells first.
+      if (p.deleteAfter && !p.reminded && !p.deleted && !p.kept && now() >= Date.parse(p.until)) {
+        await s3.put(`prizes/${p.sub}.json`, json({ ...p, deleteAfter: null, handedOver: new Date(now()).toISOString() }), { type: 'application/json' });
+        log(`draw: the prize of ${p.sub} ended with no reminder sent: its cloud saves follow the rule for every account`);
+        continue;
+      }
+      if (p.deleteAfter && p.reminded && !p.deleted && !p.kept && now() >= Date.parse(p.deleteAfter)) {
         const plan = await cloud.planOfSub(p.sub).catch(() => null);
         if (plan?.cloud) {
           await s3.put(`prizes/${p.sub}.json`, json({ ...p, kept: 'Cloud Saves' }), { type: 'application/json' });
@@ -170,15 +177,17 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       if (p.reminded || left <= 0 || left > REMIND_DAYS * DAY) continue;
       const e = await getJson(entryKey(p.sub)).catch(() => null);
       const to = e?.email ?? (await record(p.month).catch(() => null))?.winner?.email;
-      await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
       await loaded;
       const lang = e?.lang ?? 'en';
       // The cloud saves: deleted two weeks after the prize (deleteAfter), or, for a winner who had some before, kept as
       // the terms say (12 months without a subscription), then they may go.
       const keep = p.deleteAfter ? new Date(p.deleteAfter) : new Date(p.until);
       if (!p.deleteAfter) keep.setUTCFullYear(keep.getUTCFullYear() + 1);
-      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
-        surely: Boolean(p.deleteAfter), email: to, joinUrl: joinUrl || site, site }) });
+      // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
+      const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
+        surely: Boolean(p.deleteAfter), email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+      if (!sent) continue;
+      await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
       done.push({ reminded: p.sub });
     }
     return done;

@@ -15,6 +15,7 @@ import { createApp } from '../server.mjs';
 import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 
 let tmp, s3fake, google, base, server, logs, cloudApi;
+const created = [];                                     // the welcomes the server would send (onAccountCreated)
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-cloud-test-'));
@@ -25,7 +26,8 @@ before(async () => {
   logs = [];
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
-    cloudUsers: ['Listed@Example.com'], upgradeUrl: 'https://example.com/support', maxSaves: 3, google: google.google, log: (t) => logs.push(t) });
+    cloudUsers: ['Listed@Example.com'], upgradeUrl: 'https://example.com/support', maxSaves: 3, google: google.google, log: (t) => logs.push(t),
+    onAccountCreated: (a) => { created.push(a); } });
   cloudApi = cloud;
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -128,7 +130,7 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   const record = JSON.parse(s3fake.objects.get('accounts/1000001.json').body);
   assert.equal(record.plan, 'free');
   assert.equal(record.email, 'player@example.com');
-  assert.equal((await b.get('/api/saves')).status, 403, 'no cloud saves on the free plan');
+  assert.deepEqual((await (await b.get('/api/saves')).json()).saves, [], 'the free plan: nothing in the cloud (reading is allowed, read only)');
   assert.equal((await b.send('PUT', '/api/saves/a.sav', gzipSync(fakeSaveBytes()))).status, 403);
   // Signing out.
   assert.equal((await b.send('POST', '/auth/logout')).status, 204);
@@ -683,4 +685,45 @@ test('levels: an admin is a Club Legend, a gift kept before levels is Squad Play
   assert.equal((await make({ cloudFor: 'everyone' }).planOf({ sub: '9100003', email: 'nobody@example.com' }, true)).level, 'squad');
   assert.equal((await c.planOf({ sub: '9100004', email: 'listed@example.com' }, true)).level, 'free');
   assert.equal((await make({ cloudUsers: ['Listed@Example.com'] }).planOf({ sub: '9100004', email: 'listed@example.com' }, true)).level, 'squad');
+});
+
+test('a first sign-in asks for the welcome email once, in the browser\'s language; a later sign-in does not', async () => {
+  created.length = 0;
+  const b = browser();
+  google.user = { sub: '1000501', email: 'hello@example.com', email_verified: true, name: 'Hello There' };
+  const start = await b.get('/auth/google/start?mode=page', { 'accept-language': 'de-DE,de;q=0.9,en;q=0.8' });
+  const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
+  await b.get(atGoogle.headers.get('location'), { 'accept-language': 'de-DE,de;q=0.9,en;q=0.8' });
+  assert.deepEqual(created, [{ sub: '1000501', email: 'hello@example.com', name: 'Hello There', lang: 'de' }]);
+  await b.signIn();
+  assert.equal(created.length, 1, 'the second sign-in: no second welcome');
+});
+
+test('a former member: their own saves left in the cloud can be listed and downloaded, read only; Account knows how many and until when', async () => {
+  const b = browser();
+  google.user = { sub: '1000601', email: 'former@example.com', email_verified: true, name: 'Former' };
+  await b.signIn();
+  const put = (key, body, meta = {}) => s3fake.objects.set(key, { body, etag: '"k"', type: 'application/gzip', meta, modified: new Date().toISOString() });
+  const name = 'Old Career.sav', raw = fakeSaveBytes();
+  put(`saves/1000601/${Buffer.from(name).toString('base64url')}.gz`, gzipSync(raw), { 'x-amz-meta-raw-size': String(raw.length), 'x-amz-meta-saved': '1700000000000' });
+  s3fake.objects.set('cloudend/1000601.json', { body: Buffer.from(JSON.stringify({ seen: '2026-12-29T00:00:00Z', told: '2026-12-29T01:00:00Z', deleteAfter: '2027-01-12T01:00:00.000Z' })), etag: '"c"', type: 'application/json', meta: {}, modified: new Date().toISOString() });
+  const me = (await (await b.get('/api/me')).json()).user;
+  assert.equal(me.cloud, false, 'no Cloud Saves');
+  assert.deepEqual(me.kept, { count: 1, until: '2027-01-12T01:00:00.000Z' }, 'Account: one save kept, until the day');
+  const list = await b.get('/api/saves');
+  assert.equal(list.status, 200, 'listed');
+  assert.deepEqual((await list.json()).saves.map((x) => x.name), [name]);
+  const got = await b.get(`/api/saves/${encodeURIComponent(name)}`);
+  assert.equal(got.status, 200, 'downloaded');
+  assert.deepEqual(gunzipSync(Buffer.from(await got.arrayBuffer())), raw);
+  assert.equal((await b.send('PUT', `/api/saves/${encodeURIComponent('New.sav')}`, gzipSync(raw))).status, 403, 'no upload');
+  assert.equal((await b.send('DELETE', `/api/saves/${encodeURIComponent(name)}`)).status, 403, 'no deletion from the page');
+  assert.equal((await b.get(`/api/saves/${encodeURIComponent(name)}?direct=put`)).status, 403, 'no upload link');
+  assert.equal((await b.get('/api/tactics')).status, 403, 'no sync of tactics');
+  // A free account with nothing in the cloud: nothing to show.
+  const c = browser();
+  google.user = { sub: '1000602', email: 'never@example.com', email_verified: true, name: 'Never' };
+  await c.signIn();
+  assert.equal((await (await c.get('/api/me')).json()).user.kept, null);
+  assert.deepEqual((await (await c.get('/api/saves')).json()).saves, [], 'an empty list, not an error');
 });
