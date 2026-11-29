@@ -197,14 +197,21 @@ try {
     await a.goto(`${BASE}/admin#people`);
     await a.waitForSelector('#people tr.person');
     check('no separate find-by-email form: People lists every account', await a.locator('#find-form, #find-email').count() === 0);
-    await a.fill('#filter', 'QUIET@example');
+    // A filter that leaves the match out (a Free account, Club Legend chosen): the search offers All in one click.
+    await a.click('#kinds [data-kind="legend"]');
+    await a.fill('#filter', 'QUIET@example.com');
     const quietRow = a.locator('#people tr.person', { hasText: 'quiet@example.com' });
+    await a.waitForSelector('#people [data-show-all]', { timeout: 10000 }).catch(() => {});
+    check('a filter that hides the match: the search says so and offers All', await quietRow.count() === 0
+      && /1 more match .*QUIET@example\.com.* in All/.test(await a.textContent('#people')), (await a.textContent('#people')).slice(0, 200));
+    await a.click('#people [data-show-all]');
     await quietRow.waitFor({ timeout: 10000 }).catch(() => {});
-    check('the search finds an account that sent no statistics, marked so', await quietRow.count() === 1 && /no statistics/.test(await quietRow.textContent()),
-      await quietRow.count() ? await quietRow.textContent() : 'not listed');
+    check('one click: All, and the match is there, marked as having no play recorded', await quietRow.count() === 1 && /no play recorded/.test(await quietRow.textContent())
+      && await a.getAttribute('#kinds [data-kind="all"]', 'aria-pressed') === 'true', await quietRow.count() ? await quietRow.textContent() : 'not listed');
     await quietRow.click();
     const quietDetail = await a.locator('#people tr.detail').textContent().catch(() => '');
-    check('its detail: sign-up and last sign-in, no play', /Signed up/.test(quietDetail) && /Last sign-in/.test(quietDetail) && !/visits/.test(quietDetail), quietDetail.slice(0, 160));
+    check('its detail: sign-up and last sign-in, "No play statistics recorded"', /Signed up/.test(quietDetail) && /Last sign-in/.test(quietDetail)
+      && /No play statistics recorded/.test(quietDetail) && !/said No/.test(quietDetail) && !/visits/.test(quietDetail), quietDetail.slice(0, 200));
     await quietRow.locator('[data-give-level="legend"]').click();
     await a.waitForFunction(() => /quiet@example\.com[\s\S]*Club Legend · gift/.test(document.getElementById('people').textContent), null, { timeout: 10000 }).catch(() => {});
     check('Give Club Legend on its row: the account has the gift', /Club Legend · gift/.test(await quietRow.textContent()), (await quietRow.textContent()).slice(0, 160));

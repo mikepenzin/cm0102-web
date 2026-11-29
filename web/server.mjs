@@ -221,15 +221,15 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     const from = req.headers.origin;
     if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
     const body = await readJson(req, path === '/api/report' ? 256 << 10 : 16 << 10);
+    // A signed-in account's own answer (cloud.mjs statsOf) comes first, for beats and error reports alike: 'off' is
+    // never kept, 'on' needs no browser id; an account not told yet counts only with the browser's yes (its id).
+    const own = user && cloud?.statsOf ? await cloud.statsOf(user.sub).catch(() => null) : null;
+    if (own === 'off') { json(res, 204, null); return; }
     if (path === '/api/stats/beat') {
-      // A signed-in account's own answer (cloud.mjs statsOf) comes first: 'off' is never counted, 'on' needs no browser
-      // id; an account not told yet counts only with the browser's yes (its id), as before.
-      const own = user && cloud?.statsOf ? await cloud.statsOf(user.sub).catch(() => null) : null;
-      if (own === 'off') { json(res, 204, null); return; }
       const why = await stats.beat(body, user, req.headers['user-agent'], { account: own === 'on' });
       json(res, why ? 400 : 204, why ? { error: why } : null);
     } else {
-      const r = await stats.report(body, user, req.headers['user-agent']);
+      const r = await stats.report(body, user, req.headers['user-agent'], { account: own === 'on' });
       json(res, r.error ? 400 : 201, r);
     }
     return;
@@ -241,7 +241,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     const sum = await stats.summary();
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
-    // Every signed-in account is listed, even one that said No to the statistics: what its account record holds
+    // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
     // (email, name, created, last sign-in), no play. Its plan comes below, with the others'.
     if (cloud?.accounts) {
       const listed = new Set(sum.people.filter((p) => p.kind === 'account').map((p) => p.id));

@@ -504,6 +504,7 @@ $('people-head').onclick = (e) => {
 };
 $('people-more').onclick = (e) => { const b = e.target.closest('[data-more]'); if (b) { peopleShown = b.dataset.more === 'all' ? Infinity : peopleShown + PAGE; renderPeople(); } };
 $('people').onclick = (e) => {
+  if (e.target.closest('[data-show-all]')) { kind = 'all'; peopleShown = PAGE; renderPeople(); return; }
   const give_ = e.target.closest('[data-give]');
   if (give_) { e.stopPropagation(); give(give_.dataset.give, give_.dataset.giveLevel); return; }
   const back = e.target.closest('[data-take-back]');
@@ -554,7 +555,7 @@ async function give(id, level) {
 function whoHtml(p, byId, browsersOf) {
   if (p.kind === 'account') {
     const n = browsersOf[p.id]?.length ?? 0;
-    const extra = [n ? `${n} ${n === 1 ? 'browser' : 'browsers'}` : '', p.noStats ? '<span class="muted">no statistics</span>' : ''].filter(Boolean).join(' · ');
+    const extra = [n ? `${n} ${n === 1 ? 'browser' : 'browsers'}` : '', p.noStats ? '<span class="muted">no play recorded</span>' : ''].filter(Boolean).join(' · ');
     return `<div class="main">${esc(p.email)}</div><div class="sub">${esc(p.name)}${extra ? `${p.name ? ' · ' : ''}${extra}` : ''}</div>`;
   }
   return `<div class="main">Anonymous <code>${esc(p.id.slice(2, 10))}</code></div>${p.account ? `<div class="sub">signed in as ${esc(byId[p.account]?.email ?? 'an account')}</div>`
@@ -566,9 +567,9 @@ function detailHtml(p, browsersOf) {
   const sized = (x) => `${num(x?.n ?? 0)} · ${mb(x?.bytes ?? 0)}`;
   const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const reports = p.reports + mine.reduce((a, b) => a + (b.reports ?? 0), 0);
-  // An account that said No to the statistics: only what its account record holds.
+  // An account with no play record (not counted, or not played since): only what its account record holds.
   if (p.noStats) return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
-    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'no statistics (the player said No to them)')}${fact('Id', `<code>${esc(p.id)}</code>`)}
+    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'No play statistics recorded')}${fact('Id', `<code>${esc(p.id)}</code>`)}
   </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button></div></td></tr>`;
   return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
     ${fact('First seen', esc(when(p.first)))}${fact('Last seen', esc(when(p.last)))}${fact('Played', `${hours(p.seconds)} in ${num(p.sessions)} visits, ${num(p.days)} days`)}
@@ -590,13 +591,17 @@ function renderPeople() {
   const found = base.filter((p) => !f || `${p.email ?? ''} ${p.name ?? ''} ${p.id} ${p.browser ?? ''}`.toLowerCase().includes(f));
   $('kinds').innerHTML = KINDS.map(([k, label, test]) => `<button class="chip" data-kind="${k}" aria-pressed="${kind === k}">${label}<span class="n">${num(found.filter(test).length)}</span></button>`).join('');
   const list = found.filter(KINDS.find(([k]) => k === kind)[2]);
+  // A search whose matches the chosen filter leaves out (a Free account while Club Legend is chosen): said, with All.
+  const hidden = f && kind !== 'all' ? found.length - list.length : 0;
+  const hiddenRow = hidden ? `<tr class="hidden-matches"><td colspan="${COLS.length + 1}" class="empty">${num(hidden)} more ${hidden === 1 ? 'match' : 'matches'} for “${esc(filter)}” in All.
+    <button class="small" data-show-all>Show all matches</button></td></tr>` : '';
   list.sort((a, b) => { const x = keyOf(a, sortKey), y = keyOf(b, sortKey); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
   $('sort').value = sortKey;
   $('sort-dir').textContent = sortDir < 0 ? '↓' : '↑';
   $('people-head').innerHTML = COLS.map(([k, label, cls]) => `<th data-k="${k}" class="${cls ?? ''}" aria-sort="${sortKey === k ? (sortDir < 0 ? 'descending' : 'ascending') : 'none'}">${label}${sortKey === k ? (sortDir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('') + '<th></th>';
   const page = list.slice(0, peopleShown);
   $('people-status').textContent = list.length ? `${page.length < list.length ? `${num(page.length)} of ` : ''}${num(list.length)} ${list.length === 1 ? 'person' : 'people'}${showLinked ? '' : '. A browser that signed in counts with its account.'}` : '';
-  $('people').innerHTML = page.length ? page.map((p) => {
+  $('people').innerHTML = hiddenRow + (page.length ? page.map((p) => {
     const open = expanded.has(p.id);
     return `<tr class="person${p.account ? ' linked' : ''}${open ? ' open' : ''}" data-id="${esc(p.id)}">
       <td class="who">${whoHtml(p, byId, browsersOf)}</td>
@@ -607,7 +612,7 @@ function renderPeople() {
       <td class="num" data-label="Errors">${p.reports ? `<span class="bad">${p.reports}</span>` : '0'}</td>
       <td class="more"><button class="small" data-toggle aria-expanded="${open}" aria-label="Details" style="min-width:30px;padding:2px 6px"><span class="chev">▾</span></button></td></tr>
       ${open ? detailHtml(p, browsersOf) : ''}`;
-  }).join('') : `<tr><td colspan="${COLS.length + 1}" class="empty">No one${f ? ` matches “${esc(filter)}”` : ''}.</td></tr>`;
+  }).join('') : hidden ? '' : `<tr><td colspan="${COLS.length + 1}" class="empty">No one${f ? ` matches “${esc(filter)}”` : ''}.</td></tr>`);
   const left = list.length - page.length;
   $('people-more').innerHTML = left > 0 ? `<button data-more="page">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button data-more="all">Show all ${num(list.length)}</button>` : ''}` : '';
 }

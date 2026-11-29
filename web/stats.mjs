@@ -211,11 +211,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return null;
   }
 
-  // An error report of the page: kept as a file of its own; the last ones are listed.
-  async function report(body, user, ua = '') {
+  // An error report of the page: kept as a file of its own; the last ones are listed. account: as for beat.
+  async function report(body, user, ua = '', { account = false } = {}) {
     await ready;
-    const anon = String(body?.anon ?? '');
-    if (!ANON.test(anon)) return { error: 'no browser id' };
+    const anon = ANON.test(String(body?.anon ?? '')) ? String(body.anon) : null;
+    if (!anon && !(user && account)) return { error: 'no browser id' };
     const t = now();
     rollDay(t);
     const id = user ? `g:${user.sub}` : `a:${anon}`;

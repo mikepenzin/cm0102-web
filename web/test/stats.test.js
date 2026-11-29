@@ -239,6 +239,16 @@ test('an account counted for statistics: its beat needs no browser id; one that 
     assert.equal((await beat('untold', { anon: A, session: 's3', seconds: 60 })).status, 204);
     assert.equal(stats.data.people['g:5'].seconds, 60);
     assert.equal((await beat(null, { session: 's4', seconds: 60 })).status, 400, 'no account, no browser id');
+    // Error reports follow the same answer: counted accounts need no browser id, an account that is off sends none.
+    const report = (cookie, body) => fetch(`${base}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+    const before = stats.data.reports.length;
+    assert.equal((await report('on', { message: 'stopped on', log: ['x'] })).status, 201, 'a counted account: kept without a browser id');
+    assert.equal(stats.data.reports[0].id, 'g:2');
+    assert.equal(stats.data.people['g:2'].reports, 1);
+    assert.equal((await report('off', { anon: A, message: 'stopped off', log: ['x'] })).status, 204, 'an account that is off: taken and dropped');
+    assert.equal(stats.data.reports.length, before + 1, 'nothing kept of it');
+    assert.equal((await report('untold', { message: 'x' })).status, 400, 'not told yet: only with the browser\'s yes');
+    assert.equal((await report(null, { message: 'x' })).status, 400, 'no account, no browser id');
   } finally {
     server.close();
     rmSync(tmp, { recursive: true, force: true });
