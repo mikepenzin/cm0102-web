@@ -1061,7 +1061,9 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   (If-None-Match, `s3.put(..., { ifAbsent })`), so Fly's two machines draw a month once. The prize, `prizes/<id>.json`
   (Club Legend for 30 days), counts in the account's level beside what it pays and an admin's gift (cloud.mjs `prize`),
   and ends by itself. Emails by Resend from `CM_MAIL_FROM` (`RESEND_API_KEY`; without it nothing is sent, the log says
-  so): the prize at the draw, and five days before its end; in the language the player joined in.
+  so): the prize at the draw (its dates and what it gives), and five days before its end (what happens after: the
+  cloud saves are kept 12 months, as the terms say, then may be deleted; Become a Club Legend on Buy Me a Coffee's
+  membership page with the account's email); HTML with a plain-text copy, in the language the player joined in.
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
   cloud, databases taken (`?direct=get`) and Scout searches (`/api/draw/use`, from the page, at most once a minute);
   the admin's Draw tab shows them with the winner's level now (paying or not).

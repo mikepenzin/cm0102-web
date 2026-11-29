@@ -8,7 +8,7 @@ const C = { page: '#0b0d10', card: '#151a20', line: '#29313b', text: '#e8ebef', 
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;';
 
 // { emblem, title, lead, paras: [text], box: { title, text }, perks: [{ title, text }], button: { label, href }, note, sign, footer }
-function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', button, note, sign, footer, preheader }) {
+function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, note, sign, footer, preheader }) {
   const p = (s, style = '') => `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:1.6;color:${C.muted};${style}">${esc(s)}</p>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
@@ -29,6 +29,7 @@ function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTi
       ${perks.length ? `${perksTitle ? `<div style="${FONT}font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.muted};margin:0 0 8px;">${esc(perksTitle)}</div>` : ''}
         <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">${perks.map((k) => `<tr><td valign="top" style="padding:6px 12px 6px 0;${FONT}font-size:16px;color:${C.accent};">✓</td>
         <td style="padding:6px 0;"><div style="${FONT}font-size:15px;font-weight:600;color:${C.text};">${esc(k.title)}</div><div style="${FONT}font-size:14px;line-height:1.5;color:${C.muted};">${esc(k.text)}</div></td></tr>`).join('')}</table>` : ''}
+      ${cta ? p(cta, `color:${C.text};`) : ''}
       ${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;"><tr><td style="background:${C.accent};border-radius:10px;">
         <a href="${esc(button.href)}" style="display:inline-block;padding:13px 26px;${FONT}font-size:16px;font-weight:700;color:#06140c;text-decoration:none;border-radius:10px;">${esc(button.label)}</a></td></tr></table>` : ''}
       ${note ? p(note, 'font-size:13px;') : ''}
@@ -62,15 +63,18 @@ export function winnerMail(t, { name, month, from, until, site }) {
       button: { label: t('Open CM 01/02'), href: site }, note: how, sign, footer, preheader: box.text }),
   };
 }
-export function reminderMail(t, { until, site }) {
+export function reminderMail(t, { until, keepUntil, email, joinUrl, site }) {
   const title = t('Your month of Club Legend ends on {date}', { date: until });
   const body = t('Your month of Club Legend, won in the draw, ends on {date}.', { date: until });
-  const keep = t('To keep early access, Cloud Saves and the full Scout, become a member at {site} (Account, Become a member).', { site });
+  const box = { title: t('After {date}', { date: until }),
+    text: t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),
+    sub: t('The saves in your browsers stay, and the Scout shows the first 3 players again.') };
+  const keep = t('To keep it all, become a Club Legend on Buy Me a Coffee with this account\'s email, {email}: your level turns on by itself, and your cloud saves stay.', { email });
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you joined the monthly draw on {site}.', { site });
   return {
     subject: title,
-    text: [body, `${t('What Club Legend gives')}:\n${perksText(t)}`, keep, sign].join('\n\n'),
-    html: card({ emblem: '⏳', title, paras: [body, keep], perks: perksOf(t), perksTitle: t('What Club Legend gives'),
-      button: { label: t('Become a member'), href: site }, sign, footer, preheader: body }),
+    text: [body, `${box.title}: ${box.text} ${box.sub}`, `${t('What Club Legend gives')}:\n${perksText(t)}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
+    html: card({ emblem: '⏳', title, paras: [body], box, perks: perksOf(t), perksTitle: t('What Club Legend gives'), cta: keep,
+      button: { label: t('Become a Club Legend'), href: joinUrl }, sign, footer, preheader: body }),
   };
 }

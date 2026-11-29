@@ -14,7 +14,7 @@ async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z' } = {}) {
   const accounts = [];
   const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts };
   const mail = { on: true, send: async (m) => { mails.push(m); return true; } };
-  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first: '2026-11', site: 'https://cm0102.app', log: () => {}, pick });
+  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first: '2026-11', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
   return { fake, s3, mails, accounts, plans, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 const user = (sub, name = 'Mike Penzin') => ({ sub, email: `${sub}@example.com`, name });
@@ -101,8 +101,10 @@ test('the prize ends by itself; five days before, one reminder', async () => {
     await s.draw.tick();
     assert.equal(s.mails.length, 2);
     assert.match(s.mails[1].subject, /Your month of Club Legend ends on 31 December 2026/);
-    assert.match(s.mails[1].text, /https:\/\/cm0102\.app/);
-    assert.match(s.mails[1].html, />Become a member<\/a>/);
+    assert.match(s.mails[1].html, /<a href="https:\/\/buymeacoffee\.com\/cm0102\/membership"[^>]*>Become a Club Legend<\/a>/, 'the button: Buy Me a Coffee\'s membership page');
+    assert.match(s.mails[1].text, /1@example\.com/, 'join with this account\'s email, so the level turns on by itself');
+    assert.match(s.mails[1].text, /until 31 December 2027/, 'the cloud saves: kept 12 months after the prize, then they may be deleted');
+    assert.match(s.mails[1].html, /may be deleted for good/);
     await s.draw.tick();
     assert.equal(s.mails.length, 2, 'one reminder');
     s.at('2026-12-31T00:07:00Z');

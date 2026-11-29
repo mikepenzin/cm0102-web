@@ -1019,7 +1019,6 @@ export default {
   "The CM 01/02 Web team": "Het team van CM 01/02 Web",
   "Your month of Club Legend ends on {date}": "Je maand Club Legend eindigt op {date}",
   "Your month of Club Legend, won in the draw, ends on {date}.": "Je maand Club Legend, gewonnen in de loting, eindigt op {date}.",
-  "To keep early access, Cloud Saves and the full Scout, become a member at {site} (Account, Become a member).": "Om vroege toegang, Cloudsaves en de volledige Scout te houden, word je lid op {site} (Account, Lid worden).",
   "You won the draw!": "Je hebt de loting gewonnen!",
   "Your account has Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout.": "Je account heeft Club Legend tot {date}: vroege toegang tot nieuwe seizoenen en functies, Cloudsaves en de volledige Scout.",
   "Win a month of Club Legend": "Win een maand Club Legend",
@@ -1058,4 +1057,8 @@ export default {
   "You get this email because you joined the monthly draw on {site}.": "Je krijgt deze e-mail omdat je meedoet aan de maandelijkse loting op {site}.",
   "What Club Legend gives": "Wat Club Legend biedt",
   "Open CM 01/02": "CM 01/02 openen",
+  "After {date}": "Na {date}",
+  "Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.": "Je cloudsaves blijven bewaard tot {date}; daarna kunnen ze definitief worden verwijderd.",
+  "The saves in your browsers stay, and the Scout shows the first 3 players again.": "De saves in je browsers blijven, en de Scout toont weer de eerste 3 spelers.",
+  "To keep it all, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself, and your cloud saves stay.": "Om alles te houden, word Club Legend op Buy Me a Coffee met het e-mailadres van dit account, {email}: je niveau gaat vanzelf aan en je cloudsaves blijven.",
 };

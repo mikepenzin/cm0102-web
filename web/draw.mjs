@@ -41,7 +41,8 @@ const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(
 
 // s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
 // address the emails name; pick(n): a random index (crypto's, a test's).
-export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', pick = (n) => randomInt(n) }) {
+// joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
+export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n) }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
     const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
@@ -152,7 +153,9 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
       await loaded;
       const lang = e?.lang ?? 'en';
-      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), site }) });
+      // The cloud copies are kept 12 months after the prize (the terms: an account without a subscription for 12 months).
+      const keep = new Date(p.until); keep.setUTCFullYear(keep.getUTCFullYear() + 1);
+      if (to) await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang), email: to, joinUrl: joinUrl || site, site }) });
       done.push({ reminded: p.sub });
     }
     return done;

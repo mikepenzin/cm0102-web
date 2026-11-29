@@ -1019,7 +1019,6 @@ export default {
   "The CM 01/02 Web team": "Teamet bakom CM 01/02 Web",
   "Your month of Club Legend ends on {date}": "Din månad med Club Legend slutar {date}",
   "Your month of Club Legend, won in the draw, ends on {date}.": "Din månad med Club Legend, vunnen i utlottningen, slutar {date}.",
-  "To keep early access, Cloud Saves and the full Scout, become a member at {site} (Account, Become a member).": "För att behålla tidig tillgång, Molnsparning och hela Scouten, bli medlem på {site} (Konto, Bli medlem).",
   "You won the draw!": "Du vann utlottningen!",
   "Your account has Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout.": "Ditt konto har Club Legend till {date}: tidig tillgång till nya säsonger och funktioner, Molnsparning och hela Scouten.",
   "Win a month of Club Legend": "Vinn en månad med Club Legend",
@@ -1058,4 +1057,8 @@ export default {
   "You get this email because you joined the monthly draw on {site}.": "Du får det här mejlet för att du är med i den månatliga utlottningen på {site}.",
   "What Club Legend gives": "Vad Club Legend ger",
   "Open CM 01/02": "Öppna CM 01/02",
+  "After {date}": "Efter {date}",
+  "Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.": "Dina sparfiler i molnet sparas till {date}; efter det kan de raderas för gott.",
+  "The saves in your browsers stay, and the Scout shows the first 3 players again.": "Sparfilerna i dina webbläsare finns kvar, och Scouten visar åter de första 3 spelarna.",
+  "To keep it all, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself, and your cloud saves stay.": "Behåll allt: bli Club Legend på Buy Me a Coffee med det här kontots e-post, {email}. Din nivå slås på av sig själv, och dina sparfiler i molnet finns kvar.",
 };

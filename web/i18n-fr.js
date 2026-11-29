@@ -1019,7 +1019,6 @@ export default {
   "The CM 01/02 Web team": "L'équipe CM 01/02 Web",
   "Your month of Club Legend ends on {date}": "Votre mois de Club Legend se termine le {date}",
   "Your month of Club Legend, won in the draw, ends on {date}.": "Votre mois de Club Legend, gagné au tirage, se termine le {date}.",
-  "To keep early access, Cloud Saves and the full Scout, become a member at {site} (Account, Become a member).": "Pour garder l'accès anticipé, les Sauvegardes Cloud et le Recruteur complet, devenez membre sur {site} (Compte, Devenir membre).",
   "You won the draw!": "Vous avez gagné le tirage !",
   "Your account has Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout.": "Votre compte a Club Legend jusqu'au {date} : accès anticipé aux nouvelles saisons et fonctionnalités, Sauvegardes Cloud et le Recruteur complet.",
   "Win a month of Club Legend": "Gagnez un mois de Club Legend",
@@ -1058,4 +1057,8 @@ export default {
   "You get this email because you joined the monthly draw on {site}.": "Vous recevez cet e-mail parce que vous participez au tirage mensuel sur {site}.",
   "What Club Legend gives": "Ce que comprend Club Legend",
   "Open CM 01/02": "Ouvrir CM 01/02",
+  "After {date}": "Après le {date}",
+  "Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.": "Vos sauvegardes dans le cloud sont gardées jusqu'au {date} ; ensuite, elles pourront être supprimées définitivement.",
+  "The saves in your browsers stay, and the Scout shows the first 3 players again.": "Les sauvegardes de vos navigateurs restent, et le Recruteur montre de nouveau les 3 premiers joueurs.",
+  "To keep it all, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself, and your cloud saves stay.": "Pour tout garder, devenez Club Legend sur Buy Me a Coffee avec l'e-mail de ce compte, {email} : votre niveau s'active tout seul et vos sauvegardes cloud restent.",
 };
