@@ -573,6 +573,7 @@ deleted until the subscription is canceled. In Paddle (start in the sandbox, `sa
 | `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
 | `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
 | `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
+| `CM_CLOUD_GRACE_FROM` | the day the two weeks after Cloud Saves end start, YYYY-MM-DD (default 2026-12-29; the terms name it); `CM_CLOUD_GRACE=off`: no deletion |
 | `CM_DRAW_FIRST` | the first month the draw draws, YYYY-MM (default 2026-11, drawn on 1 December 2026); `CM_DRAW=off`: no draw |
 | `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
 | `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
@@ -1073,6 +1074,17 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
+
+## When Cloud Saves end
+
+From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
+Cloud Saves end, then deleted (`cloudend.mjs`, each hour). Before that day, once, every account with cloud files gets the
+notice of the rule (`cloudend/notice.json`). From it: an account with cloud files and no Cloud Saves is noted
+(`cloudend/<id>.json`), told an hour later if still so (a failed read of a membership must not frighten a member) with
+the day its files go, and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
+tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
+prize has its own two weeks (`prizes/<id>.json` `deleteAfter`). The emails: `drawmail.js` `cloudNoticeMail`,
+`cloudEndMail`. `CM_CLOUD_GRACE=off`: none of it.
 
 ## The move to a new address
 

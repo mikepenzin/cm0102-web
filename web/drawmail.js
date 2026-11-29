@@ -8,7 +8,7 @@ const C = { page: '#0b0d10', card: '#151a20', line: '#29313b', text: '#e8ebef', 
 const FONT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;';
 
 // { emblem, title, lead, paras: [text], box: { title, text }, perks: [{ title, text }], button: { label, href }, note, sign, footer }
-function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, note, sign, footer, preheader }) {
+export function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, note, sign, footer, preheader }) {
   const p = (s, style = '') => `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:1.6;color:${C.muted};${style}">${esc(s)}</p>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
@@ -78,5 +78,34 @@ export function reminderMail(t, { until, keepUntil, surely = true, email, joinUr
     text: [body, `${box.title}: ${box.text} ${box.sub}`, `${t('What Club Legend gives')}:\n${perksText(t)}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
     html: card({ emblem: '⏳', title, paras: [body], box, perks: perksOf(t), perksTitle: t('What Club Legend gives'), cta: keep,
       button: { label: t('Become a Club Legend'), href: joinUrl }, sign, footer, preheader: body }),
+  };
+}
+
+// When Cloud Saves end (cloudend.mjs; the terms): the notice of the rule before it starts, and the email to an account
+// whose Cloud Saves ended, with the day its cloud saves go. tn: the language's counts.
+export function cloudNoticeMail(t, { from, site }) {
+  const title = t('A change to Cloud Saves');
+  const rule = t('From {date}, when Cloud Saves end on an account, its cloud saves are kept for two weeks, then deleted for good.', { date: from });
+  const how = t('We email you when it happens, with the day they go. Joining again within the two weeks keeps them. The saves in your browsers are never touched.');
+  const runs = t('Nothing changes while your membership runs.');
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your account on {site} has cloud saves.', { site });
+  return {
+    subject: title,
+    text: [rule, how, runs, `${t('Read the terms')}: ${site}/terms`, sign].join('\n\n'),
+    html: card({ emblem: '☁️', title, paras: [rule, how, runs], button: { label: t('Read the terms'), href: `${site}/terms` }, sign, footer, preheader: rule }),
+  };
+}
+export function cloudEndMail(t, tn, { email, saves, on, site, joinUrl }) {
+  const title = t('Your cloud saves will be deleted on {date}', { date: on });
+  const body = t('Cloud Saves have ended on your account, {email}.', { email });
+  const box = { title: t('Deleted on {date}', { date: on }),
+    text: tn(saves, { one: '{n} save in the cloud', other: '{n} saves in the cloud' }),
+    sub: t('The saves in your browsers stay. Download any cloud save you want to keep in Saved games, or join again before then.') };
+  const keep = t('Join on Buy Me a Coffee with this account\'s email, {email}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email });
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because your account on {site} has cloud saves.', { site });
+  return {
+    subject: title,
+    text: [body, `${box.title}: ${box.text}. ${box.sub}`, `${keep}\n${joinUrl}`, sign].join('\n\n'),
+    html: card({ emblem: '☁️', title, paras: [body], box, cta: keep, button: { label: t('Join again'), href: joinUrl }, sign, footer, preheader: box.sub }),
   };
 }
