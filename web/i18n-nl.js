@@ -1110,4 +1110,7 @@ export default {
   "Downloading {done} of {total}: {name}…": "{done} van {total} downloaden: {name}…",
   "All {n} saves downloaded.": "Alle {n} saves gedownload.",
   "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} van {total} saves gedownload: druk op Downloaden naast de andere om het opnieuw te proberen.",
+  "You go back to your {level} level, and your cloud saves stay with it.": "Je gaat terug naar je niveau {level}, en je cloudsaves blijven daarbij.",
+  "Early access to new seasons, databases and features ends with the prize.": "Vroege toegang tot nieuwe seizoenen, databases en functies stopt met de prijs.",
+  "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Om vroege toegang te houden, word Club Legend op Buy Me a Coffee met het e-mailadres van dit account, {email}: je niveau gaat vanzelf aan.",
 };

@@ -1110,4 +1110,7 @@ export default {
   "Downloading {done} of {total}: {name}…": "Laster ned {done} av {total}: {name}…",
   "All {n} saves downloaded.": "Alle {n} lagringer lastet ned.",
   "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} av {total} lagringer lastet ned: trykk Last ned ved de andre for å prøve igjen.",
+  "You go back to your {level} level, and your cloud saves stay with it.": "Du går tilbake til nivået ditt, {level}, og lagringene i skyen blir med det.",
+  "Early access to new seasons, databases and features ends with the prize.": "Tidlig tilgang til nye sesonger, databaser og funksjoner slutter med premien.",
+  "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Behold den tidlige tilgangen: bli Club Legend på Buy Me a Coffee med e-posten til denne kontoen, {email}. Nivået ditt slås på av seg selv.",
 };

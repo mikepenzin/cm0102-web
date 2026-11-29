@@ -377,11 +377,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || (subOn && !a.paddle) ? 'squad' : 'free';
     const admin = isAdmin(email) ? 'legend' : 'free';
-    const level = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin, won ? 'legend' : 'free'].reduce(higher, 'free');
+    const own = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
+    const level = higher(own, won ? 'legend' : 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
       : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize' : 'given';
-    return { level, cloud, from, paid, gift, record: a, grant: kept, member: m, prize: won };
+    return { level, cloud, cloudOwn: atLeast(own, 'squad'), from, paid, gift, record: a, grant: kept, member: m, prize: won };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -392,7 +393,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
       known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
-      prizeUntil: p.prize?.until ?? null };
+      prizeUntil: p.prize?.until ?? null, cloudOwn: p.cloudOwn };
   }
   // level: 'squad' or 'legend' gives that level, null takes the gift back.
   async function give(sub, level, by) {

@@ -1110,4 +1110,7 @@ export default {
   "Downloading {done} of {total}: {name}…": "Lade {done} von {total} herunter: {name}…",
   "All {n} saves downloaded.": "Alle {n} Spielstände heruntergeladen.",
   "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} von {total} Spielständen heruntergeladen: Tippe neben den anderen auf Herunterladen, um es erneut zu versuchen.",
+  "You go back to your {level} level, and your cloud saves stay with it.": "Du kehrst zu deiner Stufe {level} zurück, und deine Cloud-Spielstände bleiben dabei.",
+  "Early access to new seasons, databases and features ends with the prize.": "Der frühere Zugang zu neuen Saisons, Datenbanken und Funktionen endet mit dem Preis.",
+  "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Um den früheren Zugang zu behalten, werde Club Legend auf Buy Me a Coffee mit der E-Mail dieses Kontos, {email}: Deine Stufe schaltet sich von selbst ein.",
 };

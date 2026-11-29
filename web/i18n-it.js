@@ -1110,4 +1110,7 @@ export default {
   "Downloading {done} of {total}: {name}…": "Download {done} di {total}: {name}…",
   "All {n} saves downloaded.": "Tutti i {n} salvataggi scaricati.",
   "{got} of {total} saves downloaded: press Download beside the others to try again.": "{got} di {total} salvataggi scaricati: premi Scarica accanto agli altri per riprovare.",
+  "You go back to your {level} level, and your cloud saves stay with it.": "Torni al tuo livello {level} e i salvataggi nel cloud restano con esso.",
+  "Early access to new seasons, databases and features ends with the prize.": "L'accesso anticipato a nuove stagioni, database e funzioni finisce con il premio.",
+  "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Per tenere l'accesso anticipato, diventa Club Legend su Buy Me a Coffee con l'email di questo account, {email}: il tuo livello si attiva da solo.",
 };

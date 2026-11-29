@@ -185,6 +185,7 @@ test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then th
   assert.equal(me.cloudFrom, 'prize');
   assert.equal(me.prize.month, '2026-11');
   assert.equal((await cloudApi.planOfSub('1000401')).prizeUntil, me.prize.until, 'the admin page sees it');
+  assert.equal((await cloudApi.planOfSub('1000401')).cloudOwn, false, 'Cloud Saves from the prize only (the draw\'s reminder: deleted after)');
   put({ sub: '1000401', level: 'legend', from: new Date(Date.now() - 31 * day).toISOString(), until: new Date(Date.now() - day).toISOString(), month: '2026-10' });
   me = (await (await b.get('/api/me')).json()).user;
   assert.deepEqual([me.level, me.cloud, me.prize], ['free', false, null], 'ended: as before');
@@ -192,6 +193,7 @@ test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then th
   put({ sub: '1000401', level: 'legend', from: new Date(Date.now() - day).toISOString(), until: new Date(Date.now() + 29 * day).toISOString(), month: '2026-11' });
   me = (await (await b.get('/api/me')).json()).user;
   assert.equal(me.level, 'legend', 'a gift and a prize: the higher');
+  assert.equal((await cloudApi.planOfSub('1000401')).cloudOwn, true, 'Cloud Saves of its own under the prize: the gift\'s');
   put({ sub: '1000401', level: 'legend', from: new Date(Date.now() - 31 * day).toISOString(), until: new Date(Date.now() - day).toISOString(), month: '2026-10' });
   me = (await (await b.get('/api/me')).json()).user;
   assert.deepEqual([me.level, me.cloudFrom], ['squad', 'given'], 'the prize ended: the admin\'s gift is still there');
@@ -366,7 +368,7 @@ test('a plan of "cloud" in the account record gives cloud saves', async () => {
 
   // An admin gives Cloud Saves (the admin page): a file of its own, grants/<id>.json; the record stays as it was.
   assert.deepEqual(await cloudApi.planOfSub('3000004'), { level: 'free', cloud: false, from: null, given: false, givenLevel: null, givenAt: null, until: null,
-    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null });
+    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null, cloudOwn: false });
   const given = await cloudApi.give('3000004', true, 'boss@example.com');
   assert.deepEqual([given.cloud, given.from, given.given], [true, 'given', true]);
   let me = (await (await c.get('/api/me')).json()).user;

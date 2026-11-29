@@ -183,9 +183,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       // the terms say (12 months without a subscription), then they may go.
       const keep = p.deleteAfter ? new Date(p.deleteAfter) : new Date(p.until);
       if (!p.deleteAfter) keep.setUTCFullYear(keep.getUTCFullYear() + 1);
+      // A winner with Cloud Saves of its own (a Squad Player who pays, a gift): back to that level, the cloud saves stay;
+      // no word of deleting them (two weeks on, the deletion checks again and keeps them).
+      const plan = await cloud.planOfSub(p.sub).catch(() => null);
+      const own = plan?.cloudOwn ? (plan.paidLevel === 'legend' || plan.givenLevel === 'legend' || plan.admin ? 'Club Legend' : 'Squad Player') : null;
       // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
       const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
-        surely: Boolean(p.deleteAfter), email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+        surely: Boolean(p.deleteAfter), own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
       if (!sent) continue;
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString() }), { type: 'application/json' });
       done.push({ reminded: p.sub });

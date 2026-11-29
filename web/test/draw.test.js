@@ -114,6 +114,30 @@ test('the prize ends by itself; five days before, one reminder', async () => {
   } finally { await s.close(); }
 });
 
+test('a winner who pays for Squad Player: the reminder says the cloud saves stay with that level, nothing about deleting them', async () => {
+  // cloudOwn: Cloud Saves apart from the prize (cloud.mjs planOfSub), here the paid Squad Player membership.
+  const s = await setUp({ plans: { 1: { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true } } });
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    s.plans[1] = { level: 'legend', paidLevel: 'squad', cloud: true, cloudOwn: true };
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 2, 'one reminder');
+    const m = s.mails[1];
+    assert.match(m.subject, /Your month of Club Legend ends on 31 December 2026/);
+    assert.doesNotMatch(m.text + m.html, /deleted/, 'no word of deleting cloud saves');
+    assert.match(m.text, /back to your Squad Player level/);
+    assert.match(m.text, /cloud saves stay/);
+    assert.match(m.html, /Become a Club Legend/, 'still the invitation to keep Club Legend');
+    s.plans[1] = { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true };
+    s.at('2027-01-20T01:00:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, [], 'nothing deleted');
+  } finally { await s.close(); }
+});
+
 test('two weeks after the prize: its cloud saves are deleted, unless the account has Cloud Saves then or had cloud saves before', async () => {
   const s = await setUp({ plans: { 2: { level: 'free', paidLevel: null, cloud: false } }, first: '2026-01' });
   try {
