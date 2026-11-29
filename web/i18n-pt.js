@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Baixado: {n} save.", "many": "Baixados: {n} saves.", "other": "Baixados: {n} saves."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} save continua na nuvem até {date}: baixe-o antes disso.", "many": "{n} saves continuam na nuvem até {date}: baixe-os antes disso.", "other": "{n} saves continuam na nuvem até {date}: baixe-os antes disso."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} save continua na nuvem: baixe-o para mantê-lo.", "many": "{n} saves continuam na nuvem: baixe-os para mantê-los.", "other": "{n} saves continuam na nuvem: baixe-os para mantê-los."},
+  "This save is incomplete: the game stopped while it was being written.": "Este save está incompleto: o jogo parou enquanto ele era gravado.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Os dados da temporada estão danificados, ou ele vem de uma versão mais nova da Bosman Edition.",
+  "The save did not load": "O save não carregou",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} não pode ser carregado. {why} Depois de um save que não consegue carregar, o jogo fecha, como o original. Toque em Iniciar de novo e carregue outro save: Jogos salvos guarda as cópias anteriores de cada save.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Esse save não pode ser carregado. {why} Depois de um save que não consegue carregar, o jogo fecha, como o original. Toque em Iniciar de novo e carregue outro save: Jogos salvos guarda as cópias anteriores de cada save.",
 };

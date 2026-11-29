@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Lastet ned: {n} lagring.", "other": "Lastet ned: {n} lagringer."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} lagring er fortsatt i skyen til {date}: last den ned før det.", "other": "{n} lagringer er fortsatt i skyen til {date}: last dem ned før det."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} lagring er fortsatt i skyen: last den ned for å beholde den.", "other": "{n} lagringer er fortsatt i skyen: last dem ned for å beholde dem."},
+  "This save is incomplete: the game stopped while it was being written.": "Denne lagringen er ufullstendig: spillet stoppet mens den ble skrevet.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Sesongdataene er skadet, eller den kommer fra en nyere versjon av Bosman Edition.",
+  "The save did not load": "Lagringen ble ikke lastet",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} kan ikke lastes. {why} Etter en lagring det ikke kan laste, lukker spillet seg, slik originalen gjør. Trykk Start på nytt og last en annen lagring: Lagrede spill har de eldre kopiene av hver lagring.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Den lagringen kan ikke lastes. {why} Etter en lagring det ikke kan laste, lukker spillet seg, slik originalen gjør. Trykk Start på nytt og last en annen lagring: Lagrede spill har de eldre kopiene av hver lagring.",
 };

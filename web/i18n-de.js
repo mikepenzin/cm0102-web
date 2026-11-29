@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Heruntergeladen: {n} Spielstand.", "other": "Heruntergeladen: {n} Spielstände."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} Spielstand ist noch bis zum {date} in der Cloud: lade ihn vorher herunter.", "other": "{n} Spielstände sind noch bis zum {date} in der Cloud: lade sie vorher herunter."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} Spielstand ist noch in der Cloud: lade ihn herunter, um ihn zu behalten.", "other": "{n} Spielstände sind noch in der Cloud: lade sie herunter, um sie zu behalten."},
+  "This save is incomplete: the game stopped while it was being written.": "Dieser Spielstand ist unvollständig: Das Spiel wurde angehalten, während er geschrieben wurde.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Seine Saisondaten sind beschädigt, oder er stammt aus einer neueren Version der Bosman Edition.",
+  "The save did not load": "Der Spielstand wurde nicht geladen",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} kann nicht geladen werden. {why} Nach einem Spielstand, den es nicht laden kann, schließt sich das Spiel, wie das Original. Tippe auf Neu starten und lade einen anderen Spielstand: Spielstände hat die älteren Kopien jedes Spielstands.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Dieser Spielstand kann nicht geladen werden. {why} Nach einem Spielstand, den es nicht laden kann, schließt sich das Spiel, wie das Original. Tippe auf Neu starten und lade einen anderen Spielstand: Spielstände hat die älteren Kopien jedes Spielstands.",
 };

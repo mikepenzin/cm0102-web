@@ -31,6 +31,7 @@ import { watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
+import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
@@ -1278,6 +1279,17 @@ function runEngine(files, info) {
           status(() => t('The game ended'));
           overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again. Your saves stay in this browser.')}</p>`);
         });
+      } else if (refusedLoad(lines)) {
+        // The game refused a save (incomplete, or a damaged season part) and, as the original does after a failed
+        // load from Restore Saved Game, ended (endtext.js): said plainly, with what to do.
+        const r = refusedLoad(lines);
+        // The box's reason in the page's language (a message: the log and the report keep the English).
+        const why = { 'This save is incomplete. Load an earlier save.': { key: 'This save is incomplete: the game stopped while it was being written.' },
+          'This saved game cannot be loaded. Its season data is damaged, or it comes from a newer version of the Bosman Edition.':
+            { key: 'Its season data is damaged, or it comes from a newer version of the Bosman Edition.' } }[r.box] ?? r.box;
+        fail({ key: 'The save did not load' }, r.save
+          ? { key: '{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.', vars: { name: r.save, why } }
+          : { key: 'That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.', vars: { why } });
       } else {
         const box = fatalBox();
         fail({ key: 'The game ended with code {code}', vars: { code } }, box

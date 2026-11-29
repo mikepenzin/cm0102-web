@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Gedownload: {n} save.", "other": "Gedownload: {n} saves."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} save staat nog in de cloud tot {date}: download hem vóór die tijd.", "other": "{n} saves staan nog in de cloud tot {date}: download ze vóór die tijd."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} save staat nog in de cloud: download hem om hem te houden.", "other": "{n} saves staan nog in de cloud: download ze om ze te houden."},
+  "This save is incomplete: the game stopped while it was being written.": "Deze save is onvolledig: het spel stopte terwijl hij werd geschreven.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "De seizoensgegevens zijn beschadigd, of hij komt uit een nieuwere versie van de Bosman Edition.",
+  "The save did not load": "De save is niet geladen",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} kan niet worden geladen. {why} Na een save die het niet kan laden, sluit het spel, zoals het origineel. Druk op Opnieuw starten en laad een andere save: Savegames bewaart de oudere kopieën van elke save.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Die save kan niet worden geladen. {why} Na een save die het niet kan laden, sluit het spel, zoals het origineel. Druk op Opnieuw starten en laad een andere save: Savegames bewaart de oudere kopieën van elke save.",
 };

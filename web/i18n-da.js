@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Hentet: {n} gemt spil.", "other": "Hentet: {n} gemte spil."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} gemt spil er stadig i skyen til {date}: hent det inden da.", "other": "{n} gemte spil er stadig i skyen til {date}: hent dem inden da."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} gemt spil er stadig i skyen: hent det for at beholde det.", "other": "{n} gemte spil er stadig i skyen: hent dem for at beholde dem."},
+  "This save is incomplete: the game stopped while it was being written.": "Dette gemte spil er ufuldstændigt: spillet stoppede, mens det blev skrevet.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Dets sæsondata er beskadigede, eller det kommer fra en nyere version af Bosman Edition.",
+  "The save did not load": "Det gemte spil blev ikke indlæst",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} kan ikke indlæses. {why} Efter et gemt spil, det ikke kan indlæse, lukker spillet, som originalen gør. Tryk på Start igen, og indlæs et andet gemt spil: Gemte spil har de ældre kopier af hvert gemt spil.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Det gemte spil kan ikke indlæses. {why} Efter et gemt spil, det ikke kan indlæse, lukker spillet, som originalen gør. Tryk på Start igen, og indlæs et andet gemt spil: Gemte spil har de ældre kopier af hvert gemt spil.",
 };

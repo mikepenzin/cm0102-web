@@ -89,6 +89,8 @@
   M.callMain = (args) => {
     window.__fakeAt = Date.now();
     const all = [...files].filter(([p]) => p.startsWith('/game/')).map(([, f]) => f);   // the game files (the user folder has the page's own)
+    // A check ends the game as the engine would: its last log lines (the engine's stderr), then its exit code.
+    window.__fakeEnd = (lines, code = -1) => { for (const l of lines) M.printErr?.(l); M.onExit?.(code); };
     window.__fake = {
       args, files: all.length, bytes: all.reduce((a, f) => a + f.size, 0), owned: all.every((f) => f.own),
       mounts, env: { ...M.ENV }, exe: files.has('/game/cm0102.exe'), rules: files.has('/game/Seasons/rules.tsv'),

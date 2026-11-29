@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Nedladdat: {n} sparfil.", "other": "Nedladdat: {n} sparfiler."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} sparfil finns kvar i molnet till {date}: ladda ner den innan dess.", "other": "{n} sparfiler finns kvar i molnet till {date}: ladda ner dem innan dess."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} sparfil finns kvar i molnet: ladda ner den för att behålla den.", "other": "{n} sparfiler finns kvar i molnet: ladda ner dem för att behålla dem."},
+  "This save is incomplete: the game stopped while it was being written.": "Den här sparfilen är ofullständig: spelet stannade medan den skrevs.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Säsongsdatan är skadad, eller så kommer den från en nyare version av Bosman Edition.",
+  "The save did not load": "Sparfilen laddades inte",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} kan inte laddas. {why} Efter en sparfil det inte kan ladda stänger spelet, som originalet gör. Tryck på Starta igen och ladda en annan sparfil: Sparade spel har de äldre kopiorna av varje sparfil.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Den sparfilen kan inte laddas. {why} Efter en sparfil det inte kan ladda stänger spelet, som originalet gör. Tryck på Starta igen och ladda en annan sparfil: Sparade spel har de äldre kopiorna av varje sparfil.",
 };

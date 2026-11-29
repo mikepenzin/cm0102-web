@@ -1299,6 +1299,10 @@ What to know about the Asyncify engine:
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
   player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
   badge, Get), and the account dialog's level.
+- `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
+  box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
+  to do (`endtext.js`); another error box before the end keeps "an error of its own". The stand-in engine ends with
+  given log lines (`window.__fakeEnd`).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

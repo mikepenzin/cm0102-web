@@ -1,0 +1,26 @@
+// Why the game ended, for the player (endtext.js): a save the game refused to load (its season box before the end of
+// the original's Restore Saved Game, "Setup..cpp 1044") is said plainly, not as an error to send to the developer.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { refusedLoad } from '../endtext.js';
+
+const report = [
+  'recomp: the save /user/_outside/temp_save_file.sav has no season part and lacks 24 key competition names',
+  'cm0102_recomp: the save C:\\temp_save_file.sav has renamed competitions but no season part, so the game does not load it.',
+  'recomp: season box: Load Game: This save is incomplete. Load an earlier save.',
+  'recomp: message box from 0x40000000: Load Game: This save is incomplete. Load an earlier save.',
+  'recomp: message box from 0x81c668: Error: v3.9.68 Setup..cpp 1044',
+  'recomp: display report written (at quit)',
+];
+
+test('a refused load before the end: the box\'s text and the save\'s name', () => {
+  assert.deepEqual(refusedLoad(report), { box: 'This save is incomplete. Load an earlier save.', save: 'temp_save_file.sav' });
+  assert.deepEqual(refusedLoad(['recomp: season box: Load Game: This saved game cannot be loaded. Its season data is damaged, or it comes from a newer version of the Bosman Edition.',
+    'recomp: message box from 0x81c668: Error: v3.9.68 Setup..cpp 1044']).box, 'This saved game cannot be loaded. Its season data is damaged, or it comes from a newer version of the Bosman Edition.');
+});
+
+test('not a refused load: another error, or a refusal long before an end of another kind', () => {
+  assert.equal(refusedLoad(['recomp: message box from 0x5a1234: Error: v3.9.68 Match.cpp 99']), null);
+  assert.equal(refusedLoad(['recomp: season box: Load Game: This save is incomplete. Load an earlier save.', 'recomp: message box from 0x5a1234: Error: v3.9.68 Match.cpp 99']), null,
+    'the end came from another error');
+});

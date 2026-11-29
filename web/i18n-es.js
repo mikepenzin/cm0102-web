@@ -1097,4 +1097,9 @@ export default {
   "Downloaded: {n} save.": {"one": "Descargada: {n} partida.", "many": "Descargadas: {n} partidas.", "other": "Descargadas: {n} partidas."},
   "{n} save is still in the cloud, until {date}: download it before then.": {"one": "{n} partida sigue en la nube hasta el {date}: descárgala antes.", "many": "{n} partidas siguen en la nube hasta el {date}: descárgalas antes.", "other": "{n} partidas siguen en la nube hasta el {date}: descárgalas antes."},
   "{n} save is still in the cloud: download it to keep it.": {"one": "{n} partida sigue en la nube: descárgala para conservarla.", "many": "{n} partidas siguen en la nube: descárgalas para conservarlas.", "other": "{n} partidas siguen en la nube: descárgalas para conservarlas."},
+  "This save is incomplete: the game stopped while it was being written.": "Esta partida está incompleta: el juego se detuvo mientras se guardaba.",
+  "Its season data is damaged, or it comes from a newer version of the Bosman Edition.": "Sus datos de temporada están dañados, o viene de una versión más nueva de la Bosman Edition.",
+  "The save did not load": "La partida no se cargó",
+  "{name} cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "{name} no se puede cargar. {why} Tras una partida que no puede cargar, el juego se cierra, como el original. Pulsa Empezar de nuevo y carga otra partida: Mis partidas guarda las copias anteriores de cada partida.",
+  "That save cannot be loaded. {why} After a save it cannot load, the game closes, as the original does. Press Start again and load another save: Saved games keeps the older copies of each save.": "Esa partida no se puede cargar. {why} Tras una partida que no puede cargar, el juego se cierra, como el original. Pulsa Empezar de nuevo y carga otra partida: Mis partidas guarda las copias anteriores de cada partida.",
 };
