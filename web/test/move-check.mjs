@@ -1,7 +1,7 @@
 // The move to the new address in a browser (move.js; docs/specs/2026-11-29-move-to-cm0102-app-spec.md): one server
 // with two addresses, http://127.0.0.1:<port> (the old) and http://localhost:<port> (the new), as Fly serves both.
 // Saves, a save in parts, a data set, tactics and the page's choices move; nothing is overwritten; the old address
-// remembers the move; four months on the old address runs only the card.
+// remembers the move; three months on the old address runs only the card.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/move-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -62,7 +62,7 @@ try {
   const { BASE, NEW } = site;
   try {
     const files = await (await fetch(`${BASE}/files.json`)).json();
-    check('files.json names the move', files.move?.to === NEW && files.move.from[0] === BASE && files.move.stops === addMonths(today, 4), JSON.stringify(files.move));
+    check('files.json names the move', files.move?.to === NEW && files.move.from[0] === BASE && files.move.stops === addMonths(today, 3), JSON.stringify(files.move));
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     const errors = [];
     ctx.on('page', (p) => p.on('pageerror', (e) => errors.push(`${p.url()}: ${e.message}`)));
@@ -128,8 +128,8 @@ try {
     await ctx.close();
   } finally { await site.close(); }
 
-  // ---- Four months on: the old address runs only the card ----
-  const later = await startDemoSite({ move: { start: addMonths(today, -5) } });
+  // ---- Three months on: the old address runs only the card ----
+  const later = await startDemoSite({ move: { start: addMonths(today, -4) } });
   try {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     const p = await ctx.newPage();
@@ -139,7 +139,7 @@ try {
     await p.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(1500);
     const text = await p.textContent('#move-card');
-    check('four months on: the card, with no Later; the game no longer runs here', /Move my saves/.test(text) && !/Later/.test(text) && /no longer runs/.test(text)
+    check('three months on: the card, with no Later; the game no longer runs here', /Move my saves/.test(text) && !/Later/.test(text) && /no longer runs/.test(text)
       && await p.locator('#go').count() === 0 && !(await p.evaluate(() => Boolean(window.__fake))), text.slice(0, 200));
     check('and the start box says so, with no spinner', /then play at localhost/.test(await p.textContent('#overlay')) && await p.locator('#overlay .spin').count() === 0,
       await p.textContent('#overlay'));

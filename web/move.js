@@ -9,13 +9,13 @@
 // its own (planMove). The old address keeps its copies.
 //
 // The dates (moveDates): from the day (CM_MOVE_DATE) both addresses run the game, and the old one shows the move card;
-// after four months the old address no longer runs the game, only the card; after six it sends visitors on (server.mjs).
+// after three months the old address no longer runs the game, only the card; after five it sends visitors on (server.mjs).
 import { VAULT_DB, VAULT_VERSION, PART, openDB } from './vault.js';
 
 export const IDBFS_DB = '/user', IDBFS_STORE = 'FILE_DATA', IDBFS_VERSION = 21;
 const VAULT_STORE = 'files';
 export const MOVED_KEY = 'cm0102-moved';            // the old address: the day this browser moved its saves
-export const STOPS_MONTHS = 4, ENDS_MONTHS = 6;
+export const STOPS_MONTHS = 3, ENDS_MONTHS = 5;
 
 // 'YYYY-MM-DD' plus n months; a day past the end of the month is its last day.
 export function addMonths(day, n) {

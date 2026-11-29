@@ -5,16 +5,17 @@ import { addMonths, movePhase, moveDates, planMove, movableSetting, moveSummary 
 
 const move = { to: 'https://cm0102.app', from: ['https://cm0102-web.fly.dev'], start: '2026-12-01' };
 
-test('the dates: four months of both addresses, two of moving only, then the old address sends visitors on', () => {
+test('the dates: three months of both addresses, two of moving only, then the old address sends visitors on', () => {
   assert.equal(addMonths('2026-12-01', 4), '2027-04-01');
   assert.equal(addMonths('2026-10-31', 4), '2027-02-28', 'the last day of a shorter month');
-  assert.deepEqual(moveDates(move), { start: '2026-12-01', stops: '2027-04-01', ends: '2027-06-01' });
+  assert.deepEqual(moveDates(move), { start: '2026-12-01', stops: '2027-03-01', ends: '2027-05-01' });
   const at = (d, origin = move.from[0]) => movePhase(move, origin, Date.parse(`${d}T12:00:00Z`));
   assert.equal(at('2026-11-30'), null, 'before the day: nothing');
   assert.equal(at('2026-12-01'), 'notice');
-  assert.equal(at('2027-03-31'), 'notice');
-  assert.equal(at('2027-04-01'), 'moveOnly');
-  assert.equal(at('2027-06-01'), 'gone');
+  assert.equal(at('2027-02-28'), 'notice');
+  assert.equal(at('2027-03-01'), 'moveOnly');
+  assert.equal(at('2027-04-30'), 'moveOnly');
+  assert.equal(at('2027-05-01'), 'gone');
   assert.equal(at('2026-12-05', 'https://cm0102.app'), 'new');
   assert.equal(at('2026-11-30', 'https://cm0102.app'), null, 'the new address before the day: nothing either');
   assert.equal(at('2026-12-05', 'https://elsewhere.example'), null);
@@ -71,7 +72,7 @@ test('the summary counts saves, older copies, data sets, tactics and other files
   assert.deepEqual(moveSummary(keys), { saves: 2, older: 1, sets: 2, tactics: 1, other: 1 });
 });
 
-test('the server: files.json names the move; after six months the old address sends every visitor to the new one', async () => {
+test('the server: files.json names the move; after five months the old address sends every visitor to the new one', async () => {
   const { createApp } = await import('../server.mjs');
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -96,14 +97,14 @@ test('the server: files.json names the move; after six months the old address se
   });
   try {
     const files = await (await get('/files.json')).json();
-    assert.deepEqual(files.move, { to: 'https://cm0102.app', from: ['https://old.example'], start: '2026-12-01', stops: '2027-04-01', ends: '2027-06-01' });
+    assert.deepEqual(files.move, { to: 'https://cm0102.app', from: ['https://old.example'], start: '2026-12-01', stops: '2027-03-01', ends: '2027-05-01' });
     assert.equal((await get('/', 'old.example')).status, 200, 'the notice period: the old address runs the page');
     const www = await get('/terms', 'www.cm0102.app');
     assert.equal(www.status, 301, 'www: one address (the sign-in knows only that one)');
     assert.equal(www.headers.get('location'), 'https://cm0102.app/terms');
-    now = Date.parse('2027-06-02T00:00:00Z');
+    now = Date.parse('2027-05-02T00:00:00Z');
     const r = await get('/pricing?x=1', 'old.example');
-    assert.equal(r.status, 301, 'six months on: sent on');
+    assert.equal(r.status, 301, 'five months on: sent on');
     assert.equal(r.headers.get('location'), 'https://cm0102.app/pricing?x=1');
     assert.equal((await get('/', 'cm0102.app')).status, 200, 'the new address itself: served');
     assert.equal((await get('/healthz', 'old.example')).status, 200, 'Fly\'s check still answers');

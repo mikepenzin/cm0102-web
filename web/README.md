@@ -1047,11 +1047,11 @@ page's choices stay at the old address until they are moved. One server serves b
 (YYYY-MM-DD) starts the move, `CM_MOVE_TO` (else `CM_PUBLIC_URL`) is the new address, `CM_MOVE_OLD` (else the app's
 fly.dev address) the old ones; `files.json` gives the page the move and its dates.
 
-- From the day, for four months: both addresses run the game. The old one shows the move card above the start box:
+- From the day, for three months: both addresses run the game. The old one shows the move card above the start box:
   Move my saves (or Go to the new address when this browser keeps nothing), and Later (back after a day). The card
   names the last day.
-- Months four to six: the old address runs only the card (and a line in the start box); the game no longer starts there.
-- After six months the server sends every request to the old address on to the new one (301), Fly's check aside.
+- Months three to five: the old address runs only the card (and a line in the start box); the game no longer starts there.
+- After five months the server sends every request to the old address on to the new one (301), Fly's check aside.
   Saves still left at the old address in a browser stay in that browser, out of the page's reach.
 - `www.` of the public address goes on to the address itself (the sign-in knows only that one).
 
@@ -1231,7 +1231,7 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/move-check.mjs [screenshot folder]`: the move to a new address, with one
   server at two addresses (127.0.0.1 the old, localhost the new): the card, Move my saves (saves, older copies, a save
   in three parts, a data set and its notes, tactics, the page's choices), the old copies kept and the move remembered,
-  a second move that leaves what is the same and names a changed save "(moved)", ?move=1 with no old page, and five
+  a second move that leaves what is the same and names a changed save "(moved)", ?move=1 with no old page, and four
   months on the old address with the card only.
 - `NODE_PATH=$(npm root -g) node web/test/scout-check.mjs [screenshot folder]`: the Scout in Chromium on a saved game
   of ten players, with `/api/me` played by Playwright: a free player (3 matches, the rest held back and nowhere in the

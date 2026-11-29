@@ -5,16 +5,16 @@ save. A browser keeps a site's data per address, so saved games, data sets, tact
 browser stay at the old address until they are moved. The old address keeps working through the notice period, and
 the move is one button.
 
-Status: approved by Mike (29 November 2026: four months of both, then two of the card only); built (move.js, move-check).
+Status: approved by Mike (29 November 2026: three months of both, then two of the card only); built (move.js, move-check).
 
 ## Timeline
 
 | When | What |
 | --- | --- |
 | Day 0 (the switch) | `cm0102.app` serves the site. Both addresses work. The old address shows the move card. New links, the Google sign-in and emails use the new address. |
-| Day 0 to month 4 | The notice period. The old address works as now, with the card. |
-| Month 4 | The old address stops running the game: it shows only the card and Move my saves (and Download all), so the saves left there can still go. |
-| After month 6 | The old address only sends visitors to the new one. Saves still left in a browser there stay in that browser (the page cannot reach them any more); the README says so. |
+| Day 0 to month 3 | The notice period. The old address works as now, with the card. |
+| Month 3 | The old address stops running the game: it shows only the card and Move my saves (and Download all), so the saves left there can still go. |
+| After month 5 | The old address only sends visitors to the new one. Saves still left in a browser there stay in that browser (the page cannot reach them any more); the README says so. |
 
 The card names the last day the old address runs the game from the start. The day of the switch is set by
 `CM_MOVE_DATE` (YYYY-MM-DD) and the dates of the other steps follow from it (`CM_MOVE_TO`, else `CM_PUBLIC_URL`, is
@@ -57,7 +57,7 @@ the card still moves the settings and any data set or tactic kept only in the br
 - `CM_PUBLIC_URL` becomes `https://cm0102.app`: sign-in, links to the admin page, the store's CORS rules (both
   addresses during the notice period).
 - Google sign-in: the new address's callback is added in Google's console before the switch; the old one stays until
-  month 6. A session cookie is per address: players sign in once on the new address.
+  month 5. A session cookie is per address: players sign in once on the new address.
 - `www.cm0102.app` goes on to `cm0102.app` (`CM_PUBLIC_URL`): the sign-in knows one address.
 - The installed app stays tied to the old address (a browser does not move it): the player installs it again from the
   new address (Not yet: a line on the card for an installed app).
@@ -79,7 +79,7 @@ your browser to the new address directly; they do not pass through our server." 
   settings move; a name that is there already gets " (moved)"; a broken piece is listed and Try again moves it; the
   new page refuses files from another address; the old page refuses to send to another address.
 - The card: shown, Later hides it for a day, the after-move state opens the new address.
-- The dates: before month 4 the old address runs the game; after it, only the card.
+- The dates: before month 3 the old address runs the game; after it, only the card.
 
 ## Before the switch (Mike)
 
