@@ -198,6 +198,15 @@ async function downloadAllHere() {
 // move card (and, four months on, only the card: the game no longer starts there); the new one, opened by Move my saves
 // (?move=1), takes the saves before the game starts, so no tab of it holds the user folder meanwhile.
 const MOVE_LATER_KEY = 'cm0102-move-later';
+const HOME_HINT_KEY = 'cm0102-home-hint-seen';
+// An iPhone or iPad Home Screen app (navigator.standalone, which only iOS and iPadOS set): its storage is its own, apart
+// from Safari's (WebKit, Safari 17.2), so Move my saves, which opens the new address in Safari, would not reach a new
+// icon. Its saves go by hand: Download all to Files, Upload a save in the new icon. An installed app on Android or a
+// computer shares the browser's storage, so the move reaches it.
+const homeScreenApp = () => navigator.standalone === true;
+// How a zip of Download all comes back: Upload a save takes its saves (and tactics), not its older copies (backups/,
+// which would take the name of their save) nor its data sets (Databases/).
+const zipBack = (host) => t('At {host}, upload the zip with Saved games, Upload a save…: it brings your saves. An older copy (the zip\'s folder backups) does not come with them: unzip it and upload it on its own, under a name of its own. A data set (the folder Databases) goes under Data sets.', { host });
 // The line of a finished move: what moved, or that everything was there already.
 const movedLine = (s) => (s.saves + s.older + s.sets + (s.tactics ?? 0) + s.other ? t('Moved: {list}.', { list: movedText(s) }) : t('Everything was there already.'));
 function movedText(s) {
@@ -216,7 +225,17 @@ async function moveStep(info) {
   onLanguage(() => { if (!card.hidden) card.innerHTML = draw(); });
   const on = (id, f) => { const b = card.querySelector(`#${id}`); if (b) b.onclick = f; };
   if (phase === 'new') {
-    if (new URLSearchParams(location.search).get('move') !== '1') return;
+    if (new URLSearchParams(location.search).get('move') !== '1') {
+      // A new Home Screen icon with nothing in it yet: the saves are in the old icon, and come by hand. Said once.
+      if (!homeScreenApp() || localStorage.getItem(HOME_HINT_KEY)) return;
+      const what = await inventory().catch(() => null);
+      if (!what || what.saves + what.older + what.sets > 0) return;
+      const old = new URL(info.move.from[0]).host;
+      show(() => `<p><b>${esc(t('Your saves from the old icon'))}</b> ${esc(t('This icon keeps its own saves, apart from the old one. In the old icon ({old}), press Download all and save the zip to Files; then here, open Saved games, Upload a save…, and choose it. Keep the old icon until your save opens here.', { old }))}</p>
+        <div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
+      on('move-ok', () => { try { localStorage.setItem(HOME_HINT_KEY, '1'); } catch { /* storage off */ } card.hidden = true; });
+      return;
+    }
     history.replaceState(null, '', '/');
     show(() => `<p><b>${esc(t('Moving your saves here'))}</b> <span id="move-progress">${esc(t('Waiting for the old address…'))}</span></p>`);
     try {
@@ -247,7 +266,17 @@ async function moveStep(info) {
   const has = what && (what.saves + what.older + what.sets + what.tactics + what.other) > 0;
   const laterAt = Number(localStorage.getItem(MOVE_LATER_KEY) ?? 0);
   const until = phase === 'notice' ? esc(t('This address works until {date}.', { date: stops })) : esc(t('The game no longer runs at this address.'));
-  const ask = () => show(() => `<p><b>${esc(t('We\'ve moved to {host}', { host }))}</b> ${has
+  const home = homeScreenApp();
+  const ask = () => show(() => home ? `<p><b>${esc(t('We\'ve moved to {host}', { host }))}</b> ${esc(t('You play from a Home Screen icon. It keeps its saves apart from Safari, so they cannot move by themselves to a new icon: bring them over by hand.'))} ${until}</p>
+    ${has ? `<ol class="small"><li>${esc(t('Press Download all and save the zip to Files.'))}</li>
+      <li>${esc(t('In Safari, open {host} and add it to the Home Screen.', { host }))}</li>
+      <li>${esc(t('Open the new icon, then Saved games, Upload a save…, and choose the zip from Files.'))}</li>
+      <li>${esc(t('Load your save there once.'))}</li></ol>
+      <p><b>${esc(t('Keep this icon until your save opens in the new one.'))}</b></p><p class="small">${esc(zipBack(host))}</p>`
+      : `<p class="small">${esc(t('In Safari, open {host} and add it to the Home Screen.', { host }))}</p>`}
+    <div class="row">${has ? `<button class="primary" id="move-download">${esc(t('Download all'))}</button>` : ''}
+      ${phase === 'notice' ? `<button id="move-later">${esc(t('Later'))}</button>` : ''}</div>`
+    : `<p><b>${esc(t('We\'ve moved to {host}', { host }))}</b> ${has
       ? esc(t('Your saves in this browser stay here until you move them. One click copies them to the new address, browser to browser: nothing goes through our server.'))
       : ''} ${until}</p>
     <div class="row">${has ? `<button class="primary" id="move-go">${esc(t('Move my saves'))}</button>` : `<button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>`}
@@ -267,17 +296,17 @@ async function moveStep(info) {
       show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(movedLine(summary))}
         ${summary.failed.length ? esc(t('{n} files did not move: {names}.', { n: summary.failed.length, names: summary.failed.slice(0, 5).join(', ') })) : esc(t('The copies here stay, until you clear this site\'s data.'))}</p>
         <div class="row"><button class="primary" id="move-there">${esc(t('Go to {host}', { host }))}</button>${summary.failed.length ? `<button id="move-go">${esc(t('Try again'))}</button>` : ''}</div>
-        ${summary.failed.length ? `<div class="row"><button id="move-download">${esc(t('Download all'))}</button></div><p class="small">${esc(t('Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).', { host }))}</p>` : ''}`);
+        ${summary.failed.length ? `<div class="row"><button id="move-download">${esc(t('Download all'))}</button></div><p class="small">${esc(t('Or download them all here.'))} ${esc(zipBack(host))}</p>` : ''}`);
       wire();
     } catch (e) {
       log(`page: the move did not happen: ${e.message}`);
       show(() => `<p><b>${esc(t('The move did not happen'))}</b> ${esc(e.key ? t(e.key) : e.message)}</p>
         <div class="row"><button class="primary" id="move-go">${esc(t('Try again'))}</button><button id="move-download">${esc(t('Download all'))}</button></div>
-        <p class="small">${esc(t('Or download them all here, and upload the zip at {host} (Saved games, Upload a save…).', { host }))}</p>`);
+        <p class="small">${esc(t('Or download them all here.'))} ${esc(zipBack(host))}</p>`);
       wire();
     }
   }
-  if (movedOn && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
+  if (movedOn && !home && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
     // Moved before: the new address opens by itself, with a way to stay this once.
     show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Opening it…'))}</p>
       <div class="row"><button id="move-stay">${esc(t('Stay here this time'))}</button><button id="move-again">${esc(t('Move again'))}</button></div>`);

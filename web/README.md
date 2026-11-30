@@ -1143,6 +1143,11 @@ came), and starts its own game only after the move. The old address keeps its co
 Cloud Saves member's saves come from the cloud at the sign-in on the new address anyway (one sign-in per address).
 The admin Overview counts the browsers that moved and their saves (`/api/stats/moved`, no id).
 
+On an iPhone or iPad Home Screen icon (`navigator.standalone`) the card has no Move my saves: such an icon keeps its
+storage apart from Safari's, and the move would land in Safari. It offers Download all (to Files) and the steps to
+upload the zip in a new icon, and says to keep the old icon until the save opens in the new one. The new icon with
+nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm0102-app-spec.md).
+
 ## Browser requirements
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:

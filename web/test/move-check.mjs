@@ -149,6 +149,47 @@ try {
     await ctx.close();
   } finally { await site.close(); }
 
+  // ---- An iPhone or iPad Home Screen app: its storage is its own, not Safari's ----
+  const home = await startDemoSite({ move: { start: today } });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
+    const errors = [];
+    ctx.on('page', (p) => p.on('pageerror', (e) => errors.push(`${p.url()}: ${e.message}`)));
+    const old = await ctx.newPage();
+    await old.goto(home.BASE);
+    await old.evaluate(SEED);
+    await old.reload();
+    await old.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    const text = await old.textContent('#move-card').catch(() => '');
+    check('the old Home Screen icon: no Move my saves (it would reach Safari, not a new icon); Download all, and the steps',
+      await old.locator('#move-go').count() === 0 && await old.locator('#move-card #move-download').count() === 1
+      && /Home Screen/.test(text) && /Files/.test(text) && /Upload a save/.test(text), text.slice(0, 500));
+    check('and: keep the old icon until the save opens in the new one', /Keep this icon until/.test(text), text.slice(0, 500));
+    await shot(old, 'home-screen-old');
+    const [dl] = await Promise.all([old.waitForEvent('download', { timeout: 30000 }), old.click('#move-download')]);
+    check('its Download all gives the zip', /\.zip$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    // The new icon, with nothing in it yet: where the saves are, and how they come in.
+    const fresh = await ctx.newPage();
+    await fresh.goto(home.NEW);
+    await fresh.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    const freshText = await fresh.textContent('#move-card').catch(() => '');
+    check('the new Home Screen icon with no saves: bring them from the old icon (Files, Upload a save)',
+      /old icon/.test(freshText) && /Upload a save/.test(freshText), freshText.slice(0, 400));
+    await shot(fresh, 'home-screen-new');
+    await fresh.click('#move-ok');
+    await fresh.reload();
+    await fresh.waitForTimeout(2500);
+    check('said once', await fresh.isHidden('#move-card'));
+    // In Safari (not the Home Screen) the new address says nothing of it.
+    const safari = await (await browser.newContext()).newPage();
+    await safari.goto(home.NEW);
+    await safari.waitForTimeout(2500);
+    check('not in a browser tab', await safari.isHidden('#move-card'));
+    check('no page errors (Home Screen)', errors.length === 0, errors.join('; '));
+    await ctx.close();
+  } finally { await home.close(); }
+
   // ---- Three months on: the old address runs only the card ----
   const later = await startDemoSite({ move: { start: addMonths(today, -4) } });
   try {
@@ -175,6 +216,8 @@ try {
     const failText = await p.textContent('#move-card');
     check('the move fails while the new address plays: said, with Try again and Download all', /The game runs in another tab/.test(failText)
       && await p.locator('#move-card #move-download').count() === 1, failText.slice(0, 300));
+    check('the recovery: the zip by Upload a save for the saves; older copies (backups) one by one under a name of their own; data sets under Data sets',
+      /Upload a save/.test(failText) && /backups/.test(failText) && /name of its own/.test(failText) && /Data sets/.test(failText), failText.slice(0, 600));
     await popup.close();
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#move-download')]);
     const path = await dl.path();

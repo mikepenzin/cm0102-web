@@ -89,9 +89,27 @@ your browser to the new address directly; they do not pass through our server." 
 - After the old address stops running the game, a failed move: Download all on the card gives a zip of the saves.
 - The dates: before month 3 the old address runs the game; after it, only the card.
 
+## An iPhone or iPad Home Screen app (30 November 2026)
+
+A Home Screen app on iOS and iPadOS keeps its storage apart from Safari's (WebKit, Safari 17.2: "web apps"), so Move
+my saves, which opens the new address in Safari, fills Safari's storage, not a new icon's. A move that went well in
+Safari is not enough. So in a Home Screen app (`navigator.standalone`, set only by iOS and iPadOS):
+- the old icon's card has no Move my saves. It has Download all (the zip, to Files) and the steps: add the new address
+  to the Home Screen from Safari, open the new icon, Saved games, Upload a save…, choose the zip, load the save there
+  once; and "Keep this icon until your save opens in the new one". It never opens the new address by itself;
+- the new icon, with no save, data set or older copy yet, says once where the saves are and how they come.
+An installed app on Android or a computer shares the browser's storage, and Move my saves reaches it.
+
+The zip back (the card's text, wherever Download all is offered): Upload a save… takes its saves and tactics; an older
+copy (`backups/`, named `<save>.1.sav`) is unzipped and uploaded on its own, under a name of its own; a data set
+(`Databases/`) goes under Data sets.
+
 ## Before the switch (Mike)
 
 1. Buy `cm0102.app` (and `cm0102.com` to forward, if it is free).
 2. `fly certs add cm0102.app` and the two DNS records it prints.
 3. In Google's console: the new address's callback (`https://cm0102.app/auth/google/callback`) and origin.
-4. Then the switch: set `CM_PUBLIC_URL` and `CM_MOVE_DATE` (YYYY-MM-DD; the server reads only this name), deploy.
+4. On an iPhone: a test career in the old address's Home Screen icon; Download all to Files; the new address added to
+   the Home Screen from Safari; in the new icon, Upload a save… and load the career. It must open from the new icon (a
+   move in Safari alone is not enough: the icon's storage is its own).
+5. Then the switch: set `CM_PUBLIC_URL` and `CM_MOVE_DATE` (YYYY-MM-DD; the server reads only this name), deploy.
