@@ -41,9 +41,10 @@ try {
   await p.goto(BASE);
   // Red for the best, chosen once (as the choice in Help or Squad Hub keeps it), before the game starts.
   await p.evaluate(() => { localStorage.setItem('cm0102-attribute-colours', 'red'); localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'no'); });
-  // The scheme the running game uses, once main() has read settings.txt (the box the runtime skips comes after it).
+  // The scheme the running game uses, once main() has read settings.txt: the rules table is read right after it
+  // (main.c: win_read_settings, then season_rules_init, which prints "recomp: rules table").
   const scheme = async () => {
-    await p.waitForFunction(() => /CD Not Required/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 });
+    await p.waitForFunction(() => /recomp: rules table/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 });
     return p.evaluate(() => (window.Module._rt_web_attribute_scheme_now() === 1 ? 'red' : 'green'));
   };
   const startGame = async () => {
