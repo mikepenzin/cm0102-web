@@ -20,7 +20,8 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // rejectLinks: the store refuses the signature of every signed link (other Fly users saw Tigris answer so for a link
   // that signs content-type).
   // corsHost: the rules let pages in only at this host (as Tigris may at one of its addresses and not the other).
-  const faults = { failPuts: 0, failMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null };
+  // failGets: the next n GETs of keys that match failGetMatch answer 500 InternalError.
+  const faults = { failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null };
   let cors = null;                            // the bucket's CORS rules: { origins }
   const server = http.createServer(async (req, res) => {
     const data = await body(req);
@@ -89,6 +90,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     }
     const o = objects.get(key);
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
+    if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
     if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {
       const src = objects.get(decodeURIComponent(req.headers['x-amz-copy-source'].split('/').slice(2).join('/')));
       if (!src) return error(404, 'NoSuchKey');

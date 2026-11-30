@@ -161,7 +161,9 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
         continue;
       }
       if (p.deleteAfter && p.reminded && !p.deleted && !p.kept && now() >= Date.parse(p.deleteAfter)) {
-        const plan = await cloud.planOfSub(p.sub).catch(() => null);
+        // A lookup that failed (it threw, or a part was not read): nothing deleted now; tried again at the next hour.
+        const plan = await cloud.planOfSub(p.sub).catch((err) => { log(`draw: the plan of ${p.sub} not read: ${err.message}`); return undefined; });
+        if (plan === undefined || plan?.readFailed) continue;
         if (plan?.cloud) {
           await s3.put(`prizes/${p.sub}.json`, json({ ...p, kept: 'Cloud Saves' }), { type: 'application/json' });
           log(`draw: the prize of ${p.sub} ended; its cloud saves stay (the account has Cloud Saves)`);
@@ -183,10 +185,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       // the terms say (12 months without a subscription), then they may go.
       const keep = p.deleteAfter ? new Date(p.deleteAfter) : new Date(p.until);
       if (!p.deleteAfter) keep.setUTCFullYear(keep.getUTCFullYear() + 1);
-      // A winner with Cloud Saves of its own (a Squad Player who pays, a gift): back to that level, the cloud saves stay;
-      // no word of deleting them (two weeks on, the deletion checks again and keeps them).
-      const plan = await cloud.planOfSub(p.sub).catch(() => null);
-      const own = plan?.cloudOwn ? (plan.paidLevel === 'legend' || plan.givenLevel === 'legend' || plan.admin ? 'Club Legend' : 'Squad Player') : null;
+      // A winner with a level of its own that keeps Cloud Saves: a Squad Player (who pays, or a gift) goes back to it with
+      // the cloud saves kept; a Club Legend keeps it all. No word of deleting them (two weeks on, the deletion checks again
+      // and keeps them). A lookup that failed (it threw, or a part was not read): no reminder now, and not marked sent, so
+      // it is tried again at the next hour (a wrong level would tell a member the cloud saves go).
+      const plan = await cloud.planOfSub(p.sub).catch((err) => { log(`draw: the plan of ${p.sub} not read: ${err.message}`); return undefined; });
+      if (plan === undefined || plan?.readFailed) continue;
+      const own = plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
       // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
       const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
         surely: Boolean(p.deleteAfter), own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);

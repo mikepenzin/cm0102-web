@@ -15,7 +15,7 @@ import { coffeeEvent, fakeGoogle, fakeS3, signCoffee } from './fakes.mjs';
 
 const SECRET = 'bmc_signing_secret_test';
 const DAY = 86400e3, SESSION = 's'.repeat(40), ADMIN = 'an-admin-token-of-16-chars';
-let tmp, s3fake, google, base, server, logs;
+let tmp, s3fake, google, base, server, logs, cloudApi;
 
 const starts = [];                                       // the welcomes the server would send (onMemberStarts)
 before(async () => {
@@ -29,6 +29,7 @@ before(async () => {
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: SESSION, google: google.google,
     price: '$5 a month', log: (t) => logs.push(t), onMemberStarts: (m) => { starts.push(m); },
     coffee: { secret: SECRET, url: 'https://buymeacoffee.com/someone/membership', levels: levelsFromEnv({}) } });
+  cloudApi = cloud;
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud,
     stats: createStats(), adminToken: ADMIN,
     site: { seller: 'A. Seller', contact: 'help@example.com', price: '$5 a month' } });
@@ -219,6 +220,18 @@ test('levels: a Club Legend, a Squad Player, a Supporter, an unknown level', asy
   assert.equal(got.members.find((m) => m.email === 'gold@example.com').known, false);
   assert.equal(got.members.find((m) => m.email === 'legend@example.com').siteLevel, 'legend');
   assert.match(got.last.result, /not in CM_LEVELS/, 'the last one, Gold');
+});
+
+test('a membership that cannot be read: planOfSub says so (readFailed), so no one acts on a level that may be wrong', async () => {
+  const t = Math.floor(Date.now() / 1000);
+  await hook(coffeeEvent('membership.started', { email: 'unread@example.com', id: 705, level: 'Squad Player', levelId: 705, created: t }));
+  await signIn({ sub: '8000705', email: 'unread@example.com', email_verified: true, name: 'Unread' });
+  Object.assign(s3fake.faults, { failGets: 20, failGetMatch: /^members\// });   // more than s3.mjs's retries
+  let plan = await cloudApi.planOfSub('8000705');
+  assert.equal(plan.readFailed, true, 'the membership was not read');
+  s3fake.faults.failGets = 0;
+  plan = await cloudApi.planOfSub('8000705');
+  assert.deepEqual([plan.readFailed, plan.ownLevel, plan.cloudOwn], [false, 'squad', true], 'read: a Squad Player');
 });
 
 test('a gift and a paid level: the higher counts; taking the gift back leaves the paid one', async () => {

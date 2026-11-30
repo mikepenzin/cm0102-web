@@ -13,11 +13,13 @@ async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z', first = '2026
   const mails = [];
   const accounts = [];
   const dropped = [];
-  const cloud = { planOfSub: async (sub) => plans[sub] ?? { level: 'free', paidLevel: null }, accounts: async () => accounts,
+  const box = { throwPlan: false };
+  const cloud = { planOfSub: async (sub) => { if (box.throwPlan) throw new Error('read failed'); return plans[sub] ?? { level: 'free', paidLevel: null }; }, accounts: async () => accounts,
     dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const mail = { on: true, fail: false, send: async (m) => { if (mail.fail) return false; mails.push(m); return true; } };
   const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
-  return { fake, s3, mails, mail, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+  return { fake, s3, mails, mail, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close(),
+    set throwPlan(v) { box.throwPlan = v; } };
 }
 const user = (sub, name = 'Mike Penzin') => ({ sub, email: `${sub}@example.com`, name });
 const ok = { notItaly: true, adult: true, showName: true, news: false, lang: 'en' };
@@ -116,12 +118,12 @@ test('the prize ends by itself; five days before, one reminder', async () => {
 
 test('a winner who pays for Squad Player: the reminder says the cloud saves stay with that level, nothing about deleting them', async () => {
   // cloudOwn: Cloud Saves apart from the prize (cloud.mjs planOfSub), here the paid Squad Player membership.
-  const s = await setUp({ plans: { 1: { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true } } });
+  const s = await setUp({ plans: { 1: { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true, ownLevel: 'squad' } } });
   try {
     await s.draw.join(user('1'), ok);
     s.at('2026-12-01T00:06:00Z');
     await s.draw.tick();
-    s.plans[1] = { level: 'legend', paidLevel: 'squad', cloud: true, cloudOwn: true };
+    s.plans[1] = { level: 'legend', paidLevel: 'squad', cloud: true, cloudOwn: true, ownLevel: 'squad' };
     s.at('2026-12-26T01:00:00Z');
     await s.draw.tick();
     assert.equal(s.mails.length, 2, 'one reminder');
@@ -131,10 +133,81 @@ test('a winner who pays for Squad Player: the reminder says the cloud saves stay
     assert.match(m.text, /back to your Squad Player level/);
     assert.match(m.text, /cloud saves stay/);
     assert.match(m.html, /Become a Club Legend/, 'still the invitation to keep Club Legend');
-    s.plans[1] = { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true };
+    s.plans[1] = { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true, ownLevel: 'squad' };
     s.at('2027-01-20T01:00:00Z');
     await s.draw.tick();
     assert.deepEqual(s.dropped, [], 'nothing deleted');
+  } finally { await s.close(); }
+});
+
+test('a winner who is a Club Legend already (a gift, or joined after winning): early access and cloud saves stay; not asked to become one', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    s.plans[1] = { level: 'legend', paidLevel: 'legend', cloud: true, cloudOwn: true, ownLevel: 'legend' };
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 2, 'one reminder');
+    const m = s.mails[1];
+    assert.match(m.subject, /Your month of Club Legend ends on 31 December 2026/);
+    assert.match(m.text, /You stay a Club Legend: your early access and cloud saves stay\./);
+    assert.doesNotMatch(m.text + m.html, /Become a Club Legend|become a Club Legend|deleted|ends with the prize/, 'not asked to join, nothing deleted, nothing ends');
+    s.at('2027-01-20T01:00:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, [], 'nothing deleted');
+  } finally { await s.close(); }
+});
+
+test('the membership could not be read: no reminder and not marked sent; the next hour, once it is read, the right one', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    const squad = { level: 'legend', paidLevel: 'squad', cloud: true, cloudOwn: true, ownLevel: 'squad' };
+    s.plans[1] = { ...squad, cloudOwn: false, ownLevel: 'free', readFailed: true };   // planOf when the membership's read failed
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 1, 'a read that failed: nothing sent (it would say the cloud saves go)');
+    assert.equal((await s.draw.prizeOf('1')).reminded, undefined, 'not marked sent');
+    const real = s.plans[1];
+    s.plans[1] = undefined;
+    s.throwPlan = true;                                           // the lookup itself throws (the account's read failed)
+    s.at('2026-12-26T02:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 1, 'a lookup that threw: nothing sent');
+    s.throwPlan = false;
+    s.plans[1] = { ...real, readFailed: false, cloudOwn: true, ownLevel: 'squad' };
+    s.at('2026-12-26T03:00:00Z');
+    await s.draw.tick();
+    assert.equal(s.mails.length, 2, 'read at last: sent');
+    assert.match(s.mails[1].text, /back to your Squad Player level/);
+    assert.doesNotMatch(s.mails[1].text, /deleted/);
+  } finally { await s.close(); }
+});
+
+test('two weeks after the prize, the membership could not be read: nothing deleted that hour; deleted the next, once read', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    s.at('2026-12-26T01:00:00Z');
+    await s.draw.tick();                                          // the reminder: the two weeks
+    s.plans[1] = { level: 'free', paidLevel: null, cloud: false, cloudOwn: false, ownLevel: 'free', readFailed: true };
+    s.at('2027-01-14T01:00:00Z');
+    await s.draw.tick();
+    s.throwPlan = true;
+    s.at('2027-01-14T02:00:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, [], 'a read that failed or threw: nothing deleted');
+    s.throwPlan = false;
+    s.plans[1] = { level: 'free', paidLevel: null, cloud: false, cloudOwn: false, ownLevel: 'free', readFailed: false };
+    s.at('2027-01-14T03:00:00Z');
+    await s.draw.tick();
+    assert.deepEqual(s.dropped, ['1'], 'read: no Cloud Saves, deleted');
   } finally { await s.close(); }
 });
 

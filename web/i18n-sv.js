@@ -1113,4 +1113,6 @@ export default {
   "You go back to your {level} level, and your cloud saves stay with it.": "Du går tillbaka till din nivå {level}, och dina sparfiler i molnet finns kvar med den.",
   "Early access to new seasons, databases and features ends with the prize.": "Tidig tillgång till nya säsonger, databaser och funktioner slutar med priset.",
   "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Behåll den tidiga tillgången: bli Club Legend på Buy Me a Coffee med det här kontots e-post, {email}. Din nivå slås på av sig själv.",
+  "You stay a Club Legend: your early access and cloud saves stay.": "Du är fortfarande Club Legend: din tidiga tillgång och dina sparfiler i molnet finns kvar.",
+  "Thank you for being a Club Legend.": "Tack för att du är Club Legend.",
 };

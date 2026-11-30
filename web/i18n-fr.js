@@ -1113,4 +1113,6 @@ export default {
   "You go back to your {level} level, and your cloud saves stay with it.": "Vous revenez à votre niveau {level}, et vos sauvegardes cloud restent avec lui.",
   "Early access to new seasons, databases and features ends with the prize.": "L'accès anticipé aux nouvelles saisons, bases de données et fonctions prend fin avec le prix.",
   "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Pour garder l'accès anticipé, devenez Club Legend sur Buy Me a Coffee avec l'e-mail de ce compte, {email} : votre niveau s'active tout seul.",
+  "You stay a Club Legend: your early access and cloud saves stay.": "Vous restez Club Legend : votre accès anticipé et vos sauvegardes cloud restent.",
+  "Thank you for being a Club Legend.": "Merci d'être Club Legend.",
 };

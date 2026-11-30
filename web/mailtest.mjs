@@ -1,7 +1,7 @@
 // A test of the draw's emails on the running app (web/README.md, "The monthly draw"): the winner's email and the
 // reminder, as a real draw sends them, with "[Test]" in the subject, to the address given. On Fly:
-//   fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad]"
-// goodbye: the email when a membership ends (cloudend.mjs). reminder-squad: the reminder to a winner who pays for Squad Player.
+//   fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend]"
+// goodbye: the email when a membership ends (cloudend.mjs). reminder-squad, reminder-legend: the reminder to a winner who is a Squad Player, a Club Legend.
 import { createMailer } from './mail.mjs';
 import { winnerMail, reminderMail, cloudEndMail, welcomeMail, signupMail } from './drawmail.js';
 
@@ -25,7 +25,8 @@ const twoWeeks = new Date(Date.now() + 14 * 86400000).toLocaleDateString(locale,
 const which = process.argv[4] === 'signup' ? signupMail(t, { name: 'Test Player', email: to, site, joinUrl, contact })
   : /^welcome/.test(process.argv[4] ?? '') ? welcomeMail(t, { email: to, level: process.argv[4].split('-')[1] ?? 'legend', site, contact })
   : process.argv[4] === 'goodbye' ? cloudEndMail(t, tn, { email: to, saves: 3, on: twoWeeks, site, contact, joinUrl })
-  : process.argv[4] === 'reminder-squad' ? reminderMail(t, { until, keepUntil, own: 'Squad Player', email: to, joinUrl, site })
+  : process.argv[4] === 'reminder-squad' ? reminderMail(t, { until, keepUntil, own: 'squad', email: to, joinUrl, site })
+  : process.argv[4] === 'reminder-legend' ? reminderMail(t, { until, keepUntil, own: 'legend', email: to, joinUrl, site })
   : process.argv[4] === 'reminder' ? reminderMail(t, { until, keepUntil, email: to, joinUrl, site }) : winnerMail(t, { name: 'Test', month, from, until, site });
 const ok = await mailer.send({ to, subject: `[Test] ${which.subject}`, text: which.text, html: which.html, ...(contact ? { replyTo: contact } : {}) });
 process.exit(ok ? 0 : 1);
