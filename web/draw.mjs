@@ -120,13 +120,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     const can = [];
     for (const e of all.sort((a, b) => (a.sub < b.sub ? -1 : 1))) {
       if (recent.includes(e.sub)) continue;
-      // Not drawn: an account gone, or one that has Club Legend already, paid, given or an admin's (the prize would give
-      // it nothing). A plan not read (the lookup threw, or a part of it was not read) could leave out a player who can
+      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), or an admin (the
+      // rules: not open to us). A Club Legend given by an admin can win. A plan not read (the lookup threw, or a part of it was not read) could leave out a player who can
       // win: no draw now, the next hour tries again.
       let plan;
       try { plan = await cloud.planOfSub(e.sub); } catch (err) { log(`draw: ${month} waits: the plan of ${e.sub} not read: ${err.message}`); return null; }
       if (plan?.readFailed) { log(`draw: ${month} waits: the plan of ${e.sub} not read in full`); return null; }
-      if (!plan || plan.paidLevel === 'legend' || plan.ownLevel === 'legend' || plan.admin) continue;
+      if (!plan || plan.paidLevel === 'legend' || plan.admin) continue;
       can.push(e);
     }
     const hash = createHash('sha256').update(can.map((e) => e.sub).join('\n')).digest('hex');
