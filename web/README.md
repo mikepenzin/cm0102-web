@@ -654,7 +654,13 @@ is open, the title is the save's name and Players and Scout are its tabs):
   choice as the Scout's Manager list (kept for the save).
 - The values are coloured on the game's 1–20 scale (low, middling, good, high; a position only where he plays): green
   for the best, or, by the viewer's choice above the attributes (kept in the browser; `features.js` `attribute-colours`,
-  Club Legends first), red for the best with the low end grey. And
+  Club Legends first), red for the best with the low end grey. The same choice colours the game's own attribute numbers:
+  Help has it as Colours (`gamecolours.js`, `features.js` `game-colours`, Club Legends first; a player who has it not
+  yet sees the locked line there), and the page gives it to the game at each start and each change
+  (`rt_web_attribute_scheme`, `src/recomp_rt/win/columns.c`: the running game only, settings.txt is not written). In
+  the game red for the best turns the bands round, 16 to 20 red and 1 to 5 bright green, from the next screen it opens;
+  the desktop builds have it as `attribute_scheme` in settings.txt and as Best attributes on the Squads tab of the
+  options box. And
   the attribute groups stand side by side on a computer, as on the game's profile screen. On a phone the head is one
   line (the file's name, Save, Close) and a player's form has one way back, to the list.
 - The numbers are those of the game's player profile. The game keeps 18 attributes relative to current ability (the

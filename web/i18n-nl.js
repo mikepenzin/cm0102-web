@@ -1124,4 +1124,5 @@ export default {
   "To keep early access, become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.": "Om vroege toegang te houden, word Club Legend op Buy Me a Coffee met het e-mailadres van dit account, {email}: je niveau gaat vanzelf aan.",
   "You stay a Club Legend: your early access and cloud saves stay.": "Je blijft Club Legend: je vroege toegang en je cloudsaves blijven.",
   "Thank you for being a Club Legend.": "Bedankt dat je Club Legend bent.",
+  "The attribute numbers in the game, from the next screen it opens, and in Squad Hub.": "De cijfers van de attributen in het spel, vanaf het volgende scherm dat het opent, en in Squad Hub.",
 };

@@ -91,12 +91,28 @@ static uint32_t attribute_colour(const char *s)
     return columns_attribute_colour(v);
 }
 
-/* The attribute colour of a value 1 to 20, or 0 for any other value. The Best XI tab uses it too. */
+/* The attribute colour of a value 1 to 20, or 0 for any other value. The Best XI tab uses it too. With
+ * attribute_scheme = red the bands turn round, as players asked: 16 to 20 red, 11 to 15 amber, 6 to 10 light green,
+ * 1 to 5 bright green. The scheme is read at each label, so a change shows on the next screen that is built. */
 uint32_t columns_attribute_colour(int v)
 {
     if (v < 1 || v > 20) return 0;
+    if (options_enum(OPT_ATTRIBUTE_SCHEME) == 1) v = 21 - v;
     return v <= 5 ? COLOUR_LOW : v <= 10 ? COLOUR_MID : v <= 15 ? COLOUR_GOOD : COLOUR_TOP;
 }
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+/* The browser page's choice of the colours (web/index.html, Help: Colours; the same choice as Squad Hub's, kept in
+ * the browser): "green" or "red", for the running game only (options_set_running: no file is written, so the call
+ * needs no promising with the vault on). The page gives it at each start and at each change. 1 when it is taken. */
+EMSCRIPTEN_KEEPALIVE int rt_web_attribute_scheme(const char *scheme)
+{
+    int ok = options_set_running(OPT_ATTRIBUTE_SCHEME, scheme);
+    fprintf(stderr, "recomp: attribute colours: %s%s\n", scheme ? scheme : "(none)", ok ? "" : " not taken");
+    return ok;
+}
+#endif
 
 /* Calls of the game's functions. Each keeps the registers of the caller. */
 static uint32_t call_this(uint32_t fn, uint32_t self, int n, const uint32_t *args)

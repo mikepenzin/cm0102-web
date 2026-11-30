@@ -77,6 +77,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_CHANGING_RULES) == 1);
     CHECK(options_bool(OPT_ONLINE_PLAY) == 1);
     CHECK(options_bool(OPT_SQUAD_NUMBERS_99) == 0);
+    CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 0 && !strcmp(options_string(OPT_ATTRIBUTE_SCHEME), "green"));
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
     CHECK(!strcmp(options_string(OPT_DATABASE), "3.9.60"));   /* item 11 of 0.6.1: the original data */
     CHECK(options_enum(OPT_SEASON) == 0 && !strcmp(options_string(OPT_SEASON), "2001/02"));
@@ -110,6 +111,8 @@ int main(void)
     CHECK(strstr(get(), "\nonline_play = on\n") != NULL);
     CHECK(strstr(get(), "\nsquad_numbers_99 = off\n") != NULL);
     CHECK(strstr(get(), "squad_numbers_99 = on lets a new game keep database squad numbers") != NULL);
+    CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
+    CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);
@@ -255,6 +258,17 @@ int main(void)
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960 && options_bool(OPT_SOUND) == 0);
     CHECK(options_set_enum(OPT_DATABASE, "3.9.99") == 0);
     CHECK(options_set_enum(OPT_SOUND, "off") == 0);
+    /* attribute_scheme: the page sets it for the running game only (options_set_running), the file stays. */
+    {
+        static char kept[16384];
+        snprintf(kept, sizeof kept, "%s", get());
+        CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "Red") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 1);
+        CHECK(!strcmp(kept, get()));
+        CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "blue") == 0 && options_enum(OPT_ATTRIBUTE_SCHEME) == 1);
+        CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "green") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 0);
+        CHECK(options_set_enum(OPT_ATTRIBUTE_SCHEME, "red") == 1 && strstr(get(), "\nattribute_scheme = red") != NULL);
+        CHECK(options_set_enum(OPT_ATTRIBUTE_SCHEME, "green") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 0);
+    }
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
     /* A custom data set is "folder:<name>" (Q143). The name keeps its case, spaces and letters. */
     put("database = folder:May 2026\n");
@@ -345,6 +359,8 @@ int main(void)
             CHECK(options_set(oid, "folder:Mixed Case") == 1 && options_enum(oid) == DATABASE_CUSTOM);
         } else if (!strcmp(options_name(oid), "season")) {
             CHECK(options_set(oid, "2026/27") == 1 && options_enum(oid) == 25);
+        } else if (!strcmp(options_name(oid), "attribute_scheme")) {
+            CHECK(options_set(oid, "red") == 1 && options_enum(oid) == 1);
         } else {
             CHECK(options_set(oid, "off") == 1 && options_bool(oid) == 0);
         }

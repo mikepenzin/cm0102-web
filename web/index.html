@@ -740,6 +740,14 @@
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title" data-t>How to play here</h2>
     <p class="row lang-row"><label for="help-lang" data-t>Language</label> <select id="help-lang"></select></p>
+    <!-- The colours of the attribute numbers (gamecolours.js): the game's and Squad Hub's, one choice. -->
+    <div id="help-colours" hidden>
+      <p class="row lang-row"><label for="help-colours-pick" data-t>Colours</label> <select id="help-colours-pick">
+        <option value="green" data-t>Green for the best</option><option value="red" data-t>Red for the best</option></select>
+        <span id="help-colours-badge"></span></p>
+      <div id="help-colours-locked" hidden></div>
+      <p class="small" data-t>The attribute numbers in the game, from the next screen it opens, and in Squad Hub.</p>
+    </div>
     <p id="help-machine" class="small" hidden><span data-t>Translated by machine: tell us a better word.</span>
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <div class="dlg-body">

@@ -131,16 +131,19 @@
   // Play (play.c): rt_web_play's names in window.__played, and its answer window.__playAnswer (-1: on its way);
   // rt_web_in_game says window.__inGame (a game in play).
   window.__played = [];
+  // The attribute colours (columns.c rt_web_attribute_scheme): each scheme the page gives, in window.__schemes.
+  window.__schemes = [];
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);
     else if (name === 'rt_web_play') { window.__played.push(args[0]); return window.__playAnswer ?? -1; }
+    else if (name === 'rt_web_attribute_scheme') { window.__schemes.push(args[0]); return args[0] === 'green' || args[0] === 'red' ? 1 : 0; }
     else throw new Error(`no export ${name}`);
     return null;
   };
   // An engine built before the keyboard calls has neither export (the page check sets __oldEngine for that case).
   if (!window.__oldEngine) {
-    M._rt_web_type = M._rt_web_key = M._rt_web_play = () => {};
+    M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = () => {};
     M._rt_web_in_game = () => (window.__inGame ? 1 : 0);
     M._rt_web_progress = () => window.__progress ?? -1;          // display.c: the share done of a long job, -1: none
     M._rt_web_typing_row = () => window.__typingRow ?? -1;     // user32.c: the row of a text entry that takes keys, -1: none

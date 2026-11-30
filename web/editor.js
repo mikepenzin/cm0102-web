@@ -11,6 +11,7 @@ import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
 import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
+import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -69,13 +70,13 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
-  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
   joining = () => {} }) {
   const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
   // The colours of the 1-20 values (features.js 'attribute-colours'): green for the best (the page's own), or red for
   // the best with the low end grey (a player asked: too much green). The viewer's choice, kept in this browser.
-  const COLOURS_KEY = 'cm0102-attribute-colours';
-  const coloursNow = () => { try { return localStorage.getItem(COLOURS_KEY) === 'red' ? 'red' : 'green'; } catch { return 'green'; } };
+  // The same choice colours the game's numbers (gamecolours.js, Help: Colours): onColoursChange tells it.
+  const coloursNow = coloursChoice;
   const paintColours = () => dialog.classList.toggle('bands-red', coloursAccess().state !== 'locked' && coloursNow() === 'red');
   const coloursHtml = () => (paintColours(), coloursAccess().state === 'locked') ? '' : `<p class="small ed-colours"><label>${esc(t('Colours'))}
     <select id="ed-colours"><option value="green"${coloursNow() === 'green' ? ' selected' : ''}>${esc(t('Green for the best'))}</option>
@@ -85,6 +86,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     e.stopImmediatePropagation();
     try { localStorage.setItem(COLOURS_KEY, e.target.value); } catch { /* this visit only */ }
     paintColours();
+    onColoursChange();
   }, true);
   paintColours();
   const search = $('editor-search'), saveButton = $('editor-save'), body = dialog.querySelector('.ed-body');

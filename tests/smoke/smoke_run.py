@@ -249,7 +249,7 @@ SAME_SAVE_RUNS = [
              "match_columns": "off", "condition_colours": "off", "save_backups": "off", "remember_window": "off",
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
-             "squad_numbers_99": "off"}),
+             "squad_numbers_99": "off", "attribute_scheme": "green"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("search-on", {"faster_days": "off", "full_player_search": "on"}),
@@ -266,6 +266,9 @@ SAME_SAVE_RUNS = [
     # Squad numbers 1 to 99 (issue 140): off is the original. On is compared only in a saved game (SQUAD_ON_RUN).
     ("squad99-off", {"faster_days": "off", "squad_numbers_99": "off"}),
     ("online-off", {"faster_days": "off", "online_play": "off"}),
+    # The attribute colours turned round (attribute_scheme): only the colour of a label changes, never its text.
+    ("scheme-red", {"faster_days": "off", "attribute_scheme": "red"}),
+    ("scheme-green", {"faster_days": "off", "attribute_scheme": "green"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -424,6 +427,8 @@ MATCH_RUNS = [
     ("online-off", {"online_play": "off"}),
     ("squad99-on", {"squad_numbers_99": "on"}),
     ("squad99-off", {"squad_numbers_99": "off"}),
+    ("scheme-red", {"attribute_scheme": "red"}),
+    ("scheme-green", {"attribute_scheme": "green"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

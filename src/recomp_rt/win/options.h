@@ -38,6 +38,7 @@ typedef enum {
     OPT_ONLINE_PLAY,           /* switch, on: online games in the game list and a host in the lobby (net_lobby.c) */
     OPT_GAME_PASSWORD,         /* text, empty: the password of a network game that this computer hosts (net_lobby.c) */
     OPT_SQUAD_NUMBERS_99,      /* switch, off: squad numbers up to 99 (squad_numbers.c) */
+    OPT_ATTRIBUTE_SCHEME,      /* enum green|red, green: the colours of attribute_colours (columns.c) */
     OPT_COUNT
 } OptionId;
 
@@ -69,6 +70,12 @@ int options_set(OptionId id, const char *value);
 
 /* options_set for an enum option only: returns 0 for a switch or a text. */
 int options_set_enum(OptionId id, const char *value);
+
+/* Sets option id to value for the running game only: the settings file stays as it is. For a choice that its owner
+ * keeps elsewhere (the browser page keeps attribute_scheme and gives it at each start, rt_web_attribute_scheme), so
+ * no file is written from a call of the page. Returns 1 when the value is set, 0 when it does not fit (nothing
+ * changes). */
+int options_set_running(OptionId id, const char *value);
 
 /* The name of an option in the file, for messages. */
 const char *options_name(OptionId id);

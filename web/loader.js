@@ -17,6 +17,7 @@ import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, keepInCloud, legalLinks, mountAccount, plansHtml } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
+import { mountGameColours } from './gamecolours.js';
 import { retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
@@ -1207,8 +1208,13 @@ function runEngine(files, info) {
         clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),
         coloursAccess: () => featureAccess('attribute-colours'),
+        onColoursChange: () => gameColours.refresh(),
         joining: () => account.waitForLegend(),
         onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()) });
+      // The colours of the game's attribute numbers, from Help (gamecolours.js), with Squad Hub's: early access 'game-colours'.
+      const gameColours = mountGameColours({ module: () => window.Module, access: () => featureAccess('game-colours'), log,
+        signIn: () => account.open(), joining: () => account.waitForLegend() });
+      account.onAccountChange(() => gameColours.refresh());
       account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
       $('editor-open').hidden = false;
       $('editor-open').onclick = () => editor.open();

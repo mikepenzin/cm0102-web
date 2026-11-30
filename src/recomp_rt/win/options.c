@@ -70,6 +70,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* 0.7.3 slice 13 (issue 140): read at each new number (squad_numbers.c). */
     [OPT_SQUAD_NUMBERS_99] = {"squad_numbers_99", KIND_SWITCH, "off", NULL,
         "squad_numbers_99 = on lets a new game keep database squad numbers from 51 to 99, and gives a signing a number up to 99 when 1 to 50 are taken. off gives no new number above 50. In a network game the host's setting applies."},
+    /* Read at each attribute label (columns.c); the browser page sets it from its Help box (rt_web_attribute_scheme). */
+    [OPT_ATTRIBUTE_SCHEME] = {"attribute_scheme", KIND_ENUM, "green", "green|red",
+        "attribute_scheme = green colours the best attribute numbers (16 to 20) green and the lowest (1 to 5) red. red turns it round: the best red, the lowest green."},
 };
 
 #define TEXT_MAX 1100
@@ -440,6 +443,15 @@ int options_set(OptionId id, const char *value)
     int saved = write_option((int)id, word);
     if (saved) present[id] = 1;
     return saved ? 1 : -1;
+}
+
+int options_set_running(OptionId id, const char *value)
+{
+    if (!loaded) reset();
+    char word[TEXT_MAX];
+    if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
+    snprintf(text_value[id], TEXT_MAX, "%s", word);
+    return 1;
 }
 
 int options_set_enum(OptionId id, const char *value)

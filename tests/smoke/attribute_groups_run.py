@@ -15,7 +15,9 @@ colours.
 The runtime also logs the text and colour of each value label of the profile (RECOMP_COLOUR_LOG=1,
 columns.c). With the option on, every value that is a whole number 1 to 20 must have the attribute colour of
 that number (1 to 5 red, 6 to 10 amber, 11 to 15 light green, 16 to 20 bright green, as RGB565), and the two
-profiles must show at least 40 such values together.
+profiles must show at least 40 such values together. A third run, "red", has the option on and attribute_scheme = red:
+its values must have the colours turned round (16 to 20 red, 11 to 15 amber, 6 to 10 light green, 1 to 5 bright
+green), and its save must equal the save of the run "on" (only colours change).
 """
 import concurrent.futures
 import os
@@ -52,25 +54,30 @@ ACCEPTED_DIFFERENCE = {"classic": "accepted: 13 rows in place of 12, Q152 and Q1
 
 
 def run(program, game, mode, value, work):
+    """One run: value "on" or "off" (attribute_groups), or "red" (on, with attribute_scheme = red)."""
     out = os.path.join(work, value)
     steps = os.path.join(work, value + ".steps")
     with open(steps, "w") as f:
         f.write("\n".join(STEPS[mode]) + "\n")
+    sets = ["--set", f"attribute_groups={'on' if value == 'red' else value}"]
+    if value == "red":
+        sets += ["--set", "attribute_scheme=red"]
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, "start.sav", steps, out, "--mode", mode,
-                        "--set", f"attribute_groups={value}", "--days", str(DAYS)], capture_output=True, text=True,
+                        *sets, "--days", str(DAYS)], capture_output=True, text=True,
                        env=dict(os.environ, RECOMP_COLOUR_LOG="1"))
     return r, out
 
 
-def check_colours(folder):
+def check_colours(folder, turned=False):
     """Problems of the attribute colours of the profiles in the log of a run with the option on. The log
-    holds the goalkeeper's profile and then the outfield player's (the steps of STEPS)."""
+    holds the goalkeeper's profile and then the outfield player's (the steps of STEPS). turned: the scheme red, whose
+    value v has the colour of 21 - v."""
     log = open(os.path.join(folder, "stderr.txt"), errors="replace").read()
     values = [(m.group(1).strip(), int(m.group(2), 16)) for m in VALUE.finditer(log)]
     numbers = [(int(t), c) for t, c in values if t.isdigit() and 1 <= int(t) <= 20]
     problems = []
     for v, c in numbers:
-        want = next(colour for top, colour in COLOUR if v <= top)
+        want = next(colour for top, colour in COLOUR if (21 - v if turned else v) <= top)
         if c != want:
             problems.append(f"the value {v} has the colour {c:#x}, expected {want:#x}")
     if len(numbers) < 40:
@@ -89,8 +96,8 @@ def main(argv):
         print(f"unknown mode {mode}: use classic or widescreen")
         return 2
     with tempfile.TemporaryDirectory(prefix="cm0102-groups-") as work:
-        with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            jobs = {v: pool.submit(run, program, game, mode, v, work) for v in ("on", "off")}
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            jobs = {v: pool.submit(run, program, game, mode, v, work) for v in ("on", "off", "red")}
             results = {v: j.result() for v, j in jobs.items()}
         failed = 0
         for v, (r, out) in results.items():
@@ -122,6 +129,19 @@ def main(argv):
             failed += 1
         else:
             print("ok    the attribute colours match the values on the grouped profiles")
+        red = results["red"][1]
+        problems = check_colours(red, turned=True)
+        for p in problems:
+            print(f"FAIL  red colours: {p}")
+        if problems:
+            failed += 1
+        else:
+            print("ok    attribute_scheme = red turns the colours round")
+        if read(os.path.join(red, "samesave.sav")) == read(os.path.join(on, "samesave.sav")):
+            print("ok    the save with attribute_scheme = red equals the save with green")
+        else:
+            print("FAIL  the save with attribute_scheme = red differs from the save with green")
+            failed += 1
         for name in ("gk", "outfield"):
             if read(os.path.join(on, name + ".bmp")) != read(os.path.join(off, name + ".bmp")):
                 print(f"ok    {name}: the profile differs with the option on")

@@ -146,7 +146,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define MANAGERS 15
 #define LIST_BOTTOM 505             /* the Kick list ends above Close (509) */
 
-typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH } RowKind;
+typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_SCHEME } RowKind;
 
 typedef struct {
     int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads */
@@ -177,12 +177,18 @@ static const Row rows[] = {
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
     {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
     {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Squad numbers 1 to 99", "New numbers from now on\nNew games keep database numbers"},
+#ifndef __EMSCRIPTEN__
+    /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
+    {4, OPT_ATTRIBUTE_SCHEME, ROW_SCHEME, "Best attributes", "When a screen opens next"},
+#endif
 };
 #define ROW_COUNT ((int)(sizeof rows / sizeof rows[0]))
 
 static const char *const switch_text[] = {"On", "Off"}, *const switch_word[] = {"on", "off"};
 static const char *const display_text[] = {"Widescreen", "Classic"};
 static const char *const display_word[] = {"widescreen", "classic"};
+static const char *const scheme_text[] = {"Green", "Red"};
+static const char *const scheme_word[] = {"green", "red"};
 
 /* Game memory for the texts and the column weights. The create functions copy each text. */
 static uint32_t scratch;
@@ -323,7 +329,7 @@ static int open_save_folder(const char *dir)
 static int current_index(const Row *r)
 {
     if (r->kind == ROW_SWITCH) return options_bool(r->id) ? 0 : 1;
-    if (r->kind == ROW_DISPLAY) return options_enum(r->id);
+    if (r->kind == ROW_DISPLAY || r->kind == ROW_SCHEME) return options_enum(r->id);
     return 0;
 }
 
@@ -386,7 +392,7 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
     int a = area(ROW_X1, y1, ROW_X2, y2, 4, weights_two, 1, 0);
     plain(a, 0, r->label, 3, light);
     for (int i = 0; i < 2; i++) {
-        const char *s = r->kind == ROW_SWITCH ? switch_text[i] : display_text[i];
+        const char *s = r->kind == ROW_SWITCH ? switch_text[i] : r->kind == ROW_SCHEME ? scheme_text[i] : display_text[i];
         if (i == cur) current(a, i + 1, s);
         else choice(a, i + 1, s, VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
     }
@@ -668,6 +674,7 @@ static void apply(const Row *r, int index, int value)
     const char *word = NULL;
     if (r->kind == ROW_SWITCH && value < 2) word = switch_word[value];
     if (r->kind == ROW_DISPLAY && value < 2) word = display_word[value];
+    if (r->kind == ROW_SCHEME && value < 2) word = scheme_word[value];
     if (!word) return;
     char old[1100];
     snprintf(old, sizeof old, "%s", options_string(r->id));
