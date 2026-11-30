@@ -23,6 +23,8 @@ const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC 
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 
 export const drawMonthOf = (t) => new Date(t).toISOString().slice(0, 7);
+// A draw's record is kept under the month whose entries it drew (draws/<YYYY-MM>.json), and the draw is held on the
+// 1st of the month after: players see it named for that month, the one its prize starts in (the December 2026 draw).
 const nextMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7); };
 const prevMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7); };
 const json = (b) => Buffer.from(JSON.stringify(b));
@@ -141,7 +143,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month, ...(deleteAfter ? { deleteAfter } : {}) }), { type: 'application/json' });
       await loaded;
       const tr = translator(w.lang);
-      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(month, w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
+      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(nextMonth(month), w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
       if (w.email) await mail?.send({ to: w.email, ...m });
     }
     return r;

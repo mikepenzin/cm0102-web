@@ -79,6 +79,7 @@ test('the draw: on the 1st for the month before, once, among those who can win; 
     assert.match(s.mails[0].html, /The full Scout/);
     assert.match(s.mails[0].text, /Club Legend from 1 December 2026 to 31 December 2026/);
     assert.match(s.mails[0].html, /you joined the monthly draw/);
+    assert.match(s.mails[0].text, /You won the draw of December 2026 /, 'a draw is named for the month it is held in, the prize\'s month');
     assert.deepEqual(await s.draw.tick(), [], 'the month is drawn: nothing more');
     const st = await s.draw.state(user('9'));
     assert.deepEqual(st.last, { month: '2026-11', shown: rec.winner.shown });
