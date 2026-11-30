@@ -1,7 +1,8 @@
 /* Attribute colours (#19), match columns (#23) and condition and morale colours (#29).
  *
  * Attribute colours: the label create 0x804100 makes every attribute number. The runtime knows the two
- * call sites by their return address (tools/recomp/callsites.py): the value cells of the player profile
+ * call sites by their return address (tools/recomp/callsites.py): the value cells of the player profile,
+ * the value cells of a non-player's profile (managers, coaches, scouts, physios: the same 0x87a510, 0x87afc9)
  * and the Attributes view of the squad list. For a text of 1 to 20 it changes the text colour argument to
  * the colour of the value band. All other labels, and every label with the option off, keep the colours
  * of the original.
@@ -42,6 +43,7 @@
 
 extern const uint32_t rt_site_profile_value;
 extern const uint32_t rt_site_squad_attribute;
+extern const uint32_t rt_site_staff_value;
 extern const uint32_t rt_site_tactics_area;
 extern const uint32_t rt_site_tactics_area_heading;
 extern const uint32_t rt_site_tactics_status;
@@ -483,7 +485,8 @@ RT_WRAP(00804100, label_create)
 {
     groups_label_before();
     uint32_t ret = rd32(g_mem, cpu.esp);
-    if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute) && options_bool(OPT_ATTRIBUTE_COLOURS)) {
+    if ((ret == rt_site_profile_value || ret == rt_site_squad_attribute || ret == rt_site_staff_value) &&
+        options_bool(OPT_ATTRIBUTE_COLOURS)) {
         uint32_t text = rt_arg(8);
         uint32_t colour = text ? attribute_colour(win_str(text)) : 0;
         if (colour) wr32(g_mem, cpu.esp + 4 + 4 * 7, colour);
@@ -497,7 +500,8 @@ RT_WRAP(00804100, label_create)
     last.morale_colour = 0;
     /* RECOMP_COLOUR_LOG=1: the text and the colour of each value label of the profile, for the check that
      * each attribute colour matches its value (tests/smoke/attribute_groups_run.py). */
-    if (ret == rt_site_profile_value && getenv("RECOMP_COLOUR_LOG") && rt_arg(8))
-        fprintf(stderr, "recomp: profile value \"%s\" colour %#x\n", win_str(rt_arg(8)), rt_arg(7) & 0xffff);
+    if ((ret == rt_site_profile_value || ret == rt_site_staff_value) && getenv("RECOMP_COLOUR_LOG") && rt_arg(8))
+        fprintf(stderr, "recomp: %s value \"%s\" colour %#x\n", ret == rt_site_staff_value ? "staff" : "profile",
+                win_str(rt_arg(8)), rt_arg(7) & 0xffff);
     o_00804100();
 }

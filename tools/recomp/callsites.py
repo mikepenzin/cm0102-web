@@ -15,6 +15,10 @@ CALL_SITES = {
     # Attribute colours (#19): the label create 0x804100 of an attribute number.
     "profile_value": (0x87AC15, 0x804100),       # player profile, every value cell (0x87a510)
     "squad_attribute": (0x45C7CA, 0x804100),     # squad list, View Attributes (0x456900)
+    # A non-player's profile (managers, coaches, scouts, physios) in the same 0x87a510: the "%d" value label of
+    # each attribute row (0x87af90..0x87afc9), after its name label at 0x87af08; the attributes come from
+    # staff_compute_non_player_attribute 0x543fd0 (0x87ad6b..0x87adb4).
+    "staff_value": (0x87AFC9, 0x804100),
     # Attribute groups (#43): the attribute area and the name label of each cell of the player profile
     # 0x87a510 (docs/research/2026-10-15-attribute-groups.md).
     "profile_area": (0x87A705, 0x55FBA0),

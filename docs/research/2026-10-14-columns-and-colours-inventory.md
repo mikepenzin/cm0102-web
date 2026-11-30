@@ -26,6 +26,19 @@ Research for issues #19 (attribute colours), #23 (position, condition and match 
   - 0xfd: morale word (0x4cc2e0), 0xfe: a text from 0x7c1660, 0xff: preferred foot (thresholds on player +0x30, +0x3b: "Left Only" 0xa86374, "Either" 0xa86344, "Right Only" 0xa86338; corrected in slice 5 of 0.3.0), 0xf9: "  -". Colours `[0xaebdd4]` or `[0xaebdec]`.
 - Font 2, text flags 0xc, area 28. Code: trace line `col=1 row=0 ... tcol=ffe0 text='2' area=28 stk=87ac1a`.
 
+### A non-player's profile, Profile tab (30 November 2026)
+
+- The same builder `0x87a510`, its non-player branch (the staff record's non-player pointer `[ebx+0x69]`).
+  It walks attributes 1 to 12 with `staff_compute_non_player_attribute` 0x543fd0 (0x87ad6b..0x87adb4), keeps
+  their names (`database_get_non_player_attribute_name` 0x543b10, 0x87ad97) and values, then builds a row per
+  attribute.
+- The name label: call at 0x87af08, text colour `[0xae3184]`.
+- The value: call at **0x87afc9** (returns **0x87afce**). A number is `sprintf("%d")` (format 0x98806c) at
+  0x87af9e, text colour `[0xaebdec]` yellow (0x87afa3); the row of the coaching style (marker 0xfa) is a text
+  (0x87af13..0x87af8e) in orange `[0xaebdd4]`. The runtime colours the numbers 1 to 20 only (call site
+  `staff_value`), so the text keeps its colour. Checked in a run: tests/smoke/staff_colours_run.py (Mikel
+  Arteta, 12 values, green and red).
+
 ### Squad screen lists (View: Attributes and others)
 
 - Builder: `0x456900` (25 KB, one function for the whole squad list). Two halves side by side (columns 3 and 7 at 0x45c013 `add ebx, 4`).
