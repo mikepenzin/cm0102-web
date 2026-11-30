@@ -1012,8 +1012,10 @@ function renderDraw() {
   $('n-draw').textContent = d.entries.length || '';
   const due = d.month, last = prevMonthOf(d.month);
   const drawn = new Set(d.draws.map((x) => x.month));
+  // A record's month is the month whose entries it drew; the draw is held on the 1st of the month after, and named so.
+  const drawName = (m) => { const [y, mo] = m.split('-').map(Number); return `${new Date(Date.UTC(y, mo, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} draw`; };
   const levelName = (p) => (p ? `${LEVEL_NAME[p.level] ?? p.level}${p.paidLevel ? ` · paid (${LEVEL_NAME[p.paidLevel] ?? p.paidLevel})` : ''}` : '–');
-  const drawRow = (x) => `<tr><td><b style="font-weight:500">${esc(x.month)}</b></td>
+  const drawRow = (x) => `<tr><td><b style="font-weight:500">${esc(drawName(x.month))}</b></td>
     <td data-label="Winner">${x.skipped ? '<span class="muted">skipped</span>' : x.winner ? `${esc(x.winner.shown)}<div class="sub small muted">${esc(x.winner.email ?? '')}</div>` : '<span class="muted">no one could win</span>'}</td>
     <td class="num" data-label="Entries">${num(x.entries ?? 0)}</td>
     <td data-label="Prize">${x.prize ? `${esc(x.prize.from.slice(0, 10))} → ${esc(x.prize.until.slice(0, 10))}` : '–'}</td>
@@ -1023,12 +1025,12 @@ function renderDraw() {
   const months = Object.entries(d.newAccounts ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 12);
   const winners = d.draws.filter((x) => x.winner), paying = winners.filter((x) => x.plan?.paidLevel).length;
   $('view-draw').innerHTML = `<div class="panel"><h2>The monthly draw ${d.paused ? '<span class="warn">Paused</span>' : '<span class="good">On</span>'}</h2>
-    <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, for the month before. Next: ${esc(d.drawOn)}, for ${esc(due)}.
+    <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, among everyone in it. Next: the ${esc(drawName(due))}, on ${esc(d.drawOn)}.
       Emails ${d.mailOn ? 'by Resend' : '<span class="warn">off (RESEND_API_KEY)</span>'}. <a href="/draw-rules" target="_blank">The rules</a></p>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="small" data-draw-act="${d.paused ? 'resume' : 'pause'}">${d.paused ? 'Resume' : 'Pause'}</button>
-      <button class="small" data-draw-act="${d.skip.includes(due) ? 'unskip' : 'skip'}" data-month="${esc(due)}">${d.skip.includes(due) ? `Don't skip ${esc(due)}` : `Skip ${esc(due)}`}</button>
-      ${drawn.has(last) || last < d.first ? '' : `<button class="small primary" data-draw-act="draw" data-month="${esc(last)}">Draw ${esc(last)} now</button>`}
+      <button class="small" data-draw-act="${d.skip.includes(due) ? 'unskip' : 'skip'}" data-month="${esc(due)}">${d.skip.includes(due) ? `Don't skip the ${esc(drawName(due))}` : `Skip the ${esc(drawName(due))}`}</button>
+      ${drawn.has(last) || last < d.first ? '' : `<button class="small primary" data-draw-act="draw" data-month="${esc(last)}">Hold the ${esc(drawName(last))} now</button>`}
     </div></div>
     <div class="panel"><h2>Past draws <span class="count">${d.draws.length}</span></h2>
       <p class="small muted" style="margin:0 0 10px">${winners.length ? `${num(paying)} of ${num(winners.length)} winners pay now.` : 'No winner yet.'} Use: the winner's prize month, counted by the server.</p>
@@ -1040,11 +1042,11 @@ function renderDraw() {
   $('view-draw').querySelectorAll('[data-draw-act]').forEach((b) => {
     b.onclick = async () => {
       const action = b.dataset.drawAct, month = b.dataset.month ?? null;
-      if (action === 'draw' && !confirm(`Draw ${month} now? The winner gets Club Legend for 30 days and an email.`)) return;
+      if (action === 'draw' && !confirm(`Hold the ${drawName(month)} now? The winner gets Club Legend for 30 days and an email.`)) return;
       const r = await fetch('/api/admin/draw', { method: 'POST', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ action, month }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { alert(`Not done: ${j.error ?? `HTTP ${r.status}`}`); return; }
-      if (action === 'draw') alert(j.winner ? `The winner of ${month}: ${j.winner.shown} (${j.winner.email})` : `${month}: no one could win.`);
+      if (action === 'draw') alert(j.winner ? `The winner of the ${drawName(month)}: ${j.winner.shown} (${j.winner.email})` : `The ${drawName(month)}: no one could win.`);
       await loadDraw();
     };
   });

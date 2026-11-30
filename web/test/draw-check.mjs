@@ -71,6 +71,8 @@ try {
   await a.click('#view-draw [data-draw-act="draw"]');
   await a.waitForFunction(() => /Past draws\s*1/.test(document.getElementById('view-draw').textContent), null, { timeout: 20000 }).catch(() => {});
   check('Draw now: the winner in Past draws', /Past draws\s*1/.test(await a.textContent('#view-draw')) && /0 days · 0 cloud saves/.test(await a.textContent('#view-draw')));
+  const thisMonth = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  check('a draw is named for the month it is held in (the prize\'s month)', new RegExp(`${thisMonth} draw`).test(await a.textContent('#view-draw')), thisMonth);
   check('the winner\'s email', mails.length === 1 && mails[0].to === 'lucky@example.com' && /You won a month of Club Legend/.test(mails[0].subject), JSON.stringify(mails[0] ?? {}).slice(0, 200));
   // The winner: the card at the next visit, Club Legend in Account.
   await p.reload();

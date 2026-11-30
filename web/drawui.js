@@ -8,6 +8,8 @@ const get = (k) => { try { return localStorage.getItem(k); } catch { return null
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } };
 const post = (path, body) => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(body ?? {}) });
 const dayText = (iso) => new Date(iso).toLocaleDateString(language(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+// A record's month (the entries it drew) names the draw held the month after (draw.mjs).
+const heldIn = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7); };
 const monthText = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(language(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // account: account.js's (me, open(), onAccountChange); toast; log.
@@ -33,7 +35,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
     // The draw, once a month in this browser, until the player joins.
     if (!st.on || st.joined || get(SEEN_KEY) === st.month) { card.hidden = true; return; }
     card.innerHTML = `<p><b>${esc(t('Win a month of Club Legend'))}</b> ${esc(t('One player each month, drawn on the 1st: early access to new seasons and features, Cloud Saves and the full Scout. Free to join.'))}
-      ${st.last ? esc(t('Last winner ({month}): {name}', { month: monthText(st.last.month), name: st.last.shown })) : ''}</p>
+      ${st.last ? esc(t('Last winner ({month}): {name}', { month: monthText(heldIn(st.last.month)), name: st.last.shown })) : ''}</p>
       <div class="row"><button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>
         <button id="draw-later">${esc(t('Not now'))}</button><a href="/draw-rules" target="_blank" rel="noopener">${esc(t('The rules'))}</a> <span class="legal-en">${esc(t('(English)'))}</span></div>`;
     card.hidden = false;

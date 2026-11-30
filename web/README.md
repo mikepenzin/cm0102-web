@@ -1061,7 +1061,8 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   drawn on, how many; Leave the draw). The winner gets a card once ("You won the draw!"), and Account says "Won in the
   monthly draw: Club Legend until …". The card and the line go while the draw is paused. It is for everyone, not Club
   Legends first: it is how players come to see Club Legend.
-- **The draw.** On the 1st of each month, from 00:05 UTC, the server draws the month before (an hourly check; a server
+- **The draw.** On the 1st of each month, from 00:05 UTC, the server holds that month's draw among everyone in it,
+  named for that month (the December 2026 draw, 1 December), its record kept under the month before (an hourly check; a server
   down on the 1st draws when it starts). Who can win: an entry (its player said they do not live in Italy), no prize in the last 12 months, not paying
   for Club Legend. One winner with crypto's random index, from the entries sorted by id; the record
   (`draws/<YYYY-MM>.json`: entries, a SHA-256 of the list, the winner and the shown name) is written only if absent

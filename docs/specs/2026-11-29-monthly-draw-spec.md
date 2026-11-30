@@ -31,7 +31,7 @@ and stay in, Italy left out, emails from the site, automatic with a stop, its us
 
 ## The draw
 
-- On the 1st of each month, from 00:05 UTC, the server draws for the month before: the accounts in the draw at that
+- On the 1st of each month, from 00:05 UTC, the server holds that month's draw (Mike, 30 November 2026: named for the month it is held in, the December 2026 draw on 1 December; its record stays under the month before, draws/2026-11.json): the accounts in the draw at that
   moment that can win (above). One winner, picked with the server's random generator (crypto). The record of the draw
   (`draws/<YYYY-MM>.json` in the store): the time, the number of entries, a SHA-256 of the sorted list of entries, the
   winner's id and shown name, the prize's dates. It is written only if no record of that month is there (the two
@@ -92,4 +92,4 @@ account's level.
 
 1. Approve this spec, then `/draw-rules` and the privacy sentences.
 2. Resend: account, domain, DNS records, `RESEND_API_KEY` in Fly.
-3. The first draw: 1 December 2026, for November (`CM_DRAW_FIRST=2026-11`, the default).
+3. The first draw: the December 2026 draw, on 1 December 2026 (`CM_DRAW_FIRST=2026-11`, the default: the record's month).
