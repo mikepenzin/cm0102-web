@@ -5,6 +5,7 @@
 // Checked twice: the first start, and a reload of the page.
 //
 //   NODE_PATH=$(npm root -g) node web/test/colours-check.mjs <build-web folder> <game folder>
+//   NODE_PATH=$(npm root -g) node web/test/colours-check.mjs https://cm0102.app     (the live site, as it is now)
 //
 // Needs Playwright, a browser build of the engine (web/README.md, step 4) and the game files of
 // tools/clean_files/manifest.tsv.
@@ -16,13 +17,14 @@ import { createApp } from '../server.mjs';
 const require = createRequire(`${process.env.NODE_PATH ?? ''}/`);
 const { chromium } = require('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url));
+const live = /^https?:\/\//.test(process.argv[2] ?? '') ? process.argv[2].replace(/\/+$/, '') : null;
 const build = resolve(process.argv[2] ?? ''), game = resolve(process.argv[3] ?? '');
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 
-const server = createApp({ gameDir: game, buildDir: build, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const BASE = `http://127.0.0.1:${server.address().port}`;
+const server = live ? null : createApp({ gameDir: game, buildDir: build, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
+if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = live ?? `http://127.0.0.1:${server.address().port}`;
 // A Club Legend (the choice is in early access, features.js 'game-colours').
 const me = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: { 'game-colours': '2099-01-01' } },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
@@ -30,6 +32,7 @@ const me = { auth: true, user: { email: 'legend@example.com', cloud: false, leve
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  if (live) await ctx.route('**/api/stats/**', (r) => r.fulfill({ status: 204, body: '' }));   // a check is no visit
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   const p = await ctx.newPage();
   const errors = [];
@@ -60,7 +63,7 @@ try {
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser.close();
-  server.close();
+  server?.close();
 }
 console.log(ok ? 'colours check: all ok' : 'colours check: FAILED');
 process.exit(ok ? 0 : 1);
