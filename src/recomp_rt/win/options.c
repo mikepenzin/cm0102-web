@@ -80,6 +80,11 @@ static char text_value[OPT_COUNT][TEXT_MAX];   /* the current text of each optio
 static int present[OPT_COUNT];                 /* the file has a line for the option */
 static int loaded;
 static char file_path[TEXT_MAX];               /* the settings file of options_load */
+/* A value the browser page gave the running game (options_set_running): applied again after each options_load, so
+ * the page's choice counts whichever comes first, the page's call or main()'s read of settings.txt (win_read_settings,
+ * display.c). A value written to the file (options_set) ends it. */
+static char running_value[OPT_COUNT][TEXT_MAX];
+static int has_running[OPT_COUNT];
 
 static void lower(char *s)
 {
@@ -179,7 +184,16 @@ static void read_line(const char *path, char *line)
     }
 }
 
+static void load_file(const char *path);
+
 void options_load(const char *path)
+{
+    load_file(path);
+    for (int id = 0; id < OPT_COUNT; id++)
+        if (has_running[id]) snprintf(text_value[id], TEXT_MAX, "%s", running_value[id]);
+}
+
+static void load_file(const char *path)
 {
     reset();
     snprintf(file_path, sizeof file_path, "%s", path);
@@ -440,6 +454,7 @@ int options_set(OptionId id, const char *value)
     char word[TEXT_MAX];
     if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);       /* the running game has the value now */
+    has_running[id] = 0;                                  /* the file's value counts again */
     int saved = write_option((int)id, word);
     if (saved) present[id] = 1;
     return saved ? 1 : -1;
@@ -451,6 +466,8 @@ int options_set_running(OptionId id, const char *value)
     char word[TEXT_MAX];
     if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);
+    snprintf(running_value[id], TEXT_MAX, "%s", word);    /* kept over the next options_load */
+    has_running[id] = 1;
     return 1;
 }
 

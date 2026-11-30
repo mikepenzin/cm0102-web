@@ -268,6 +268,16 @@ int main(void)
         CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "green") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 0);
         CHECK(options_set_enum(OPT_ATTRIBUTE_SCHEME, "red") == 1 && strstr(get(), "\nattribute_scheme = red") != NULL);
         CHECK(options_set_enum(OPT_ATTRIBUTE_SCHEME, "green") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 0);
+        /* The page's choice outlives a load of settings.txt: the page can give it before main() reads the file
+         * (win_read_settings, display.c), and a reload of the page starts the game again in that order. */
+        CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "red") == 1);
+        options_load(path);                                 /* the file says green (written just above) */
+        CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 1);
+        CHECK(strstr(get(), "\nattribute_scheme = green") != NULL);   /* and the file is left as it was */
+        /* A choice written to the file (the desktop's options box) ends the page's: the file's value counts again. */
+        CHECK(options_set_enum(OPT_ATTRIBUTE_SCHEME, "green") == 1);
+        options_load(path);
+        CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 0);
     }
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
     /* A custom data set is "folder:<name>" (Q143). The name keeps its case, spaces and letters. */

@@ -112,6 +112,12 @@ EMSCRIPTEN_KEEPALIVE int rt_web_attribute_scheme(const char *scheme)
     fprintf(stderr, "recomp: attribute colours: %s%s\n", scheme ? scheme : "(none)", ok ? "" : " not taken");
     return ok;
 }
+/* The colours the running game uses now: 1 red, 0 green. For the page's check that the choice outlives the read of
+ * settings.txt at the start (web/test/colours-check.mjs). */
+EMSCRIPTEN_KEEPALIVE int rt_web_attribute_scheme_now(void)
+{
+    return options_enum(OPT_ATTRIBUTE_SCHEME) == 1;
+}
 #endif
 
 /* Calls of the game's functions. Each keeps the registers of the caller. */
