@@ -26,7 +26,7 @@ and stay in, Italy left out, emails from the site, automatic with a stop, its us
   email says the same. 5 days before the end, an email and a line in Account: "Your month of Club Legend ends on 3
   February. Keep it: Become a member." After it, the account is as before.
 - **Who can win**: signed-in accounts that joined (saying they do not live in Italy), and did not win in the last 12 months. A player
-  who already pays for Club Legend is not drawn (the prize gives them nothing). A paying Squad Player can win: the
+  who already has Club Legend, paid, given or an admin's, is not drawn (the prize gives them nothing; 30 November 2026: given ones too). A plan that could not be read makes the draw wait an hour. A paying Squad Player can win: the
   month is Club Legend for them, then back to Squad Player.
 
 ## The draw

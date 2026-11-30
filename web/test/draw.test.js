@@ -94,6 +94,29 @@ test('the draw: on the 1st for the month before, once, among those who can win; 
   } finally { await s.close(); }
 });
 
+test('who has Club Legend already, paid, given or an admin, is never drawn; a plan not read makes the draw wait an hour', async () => {
+  const legend = { level: 'legend', cloud: true, cloudOwn: true, ownLevel: 'legend' };
+  const s = await setUp({ plans: { 1: { ...legend, paidLevel: 'squad', givenLevel: 'legend' }, 2: { ...legend, paidLevel: null, admin: true },
+    3: { level: 'squad', paidLevel: 'squad', cloud: true, cloudOwn: true, ownLevel: 'squad', readFailed: true } } });
+  try {
+    for (const sub of ['1', '2', '3']) await s.draw.join(user(sub), ok);
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    assert.equal(await s.draw.record('2026-11'), null, 'a plan not read: no draw yet (it could leave out a player who can win)');
+    s.throwPlan = true;
+    s.at('2026-12-01T01:06:00Z');
+    await s.draw.tick();
+    assert.equal(await s.draw.record('2026-11'), null, 'a lookup that threw: no draw yet');
+    s.throwPlan = false;
+    s.plans[3] = { ...s.plans[3], readFailed: false };
+    s.at('2026-12-01T02:06:00Z');
+    await s.draw.tick();
+    const r = await s.draw.record('2026-11');
+    assert.equal(r.entries, 1, 'the gift Club Legend and the admin are not in it');
+    assert.equal(r.winner.sub, '3');
+  } finally { await s.close(); }
+});
+
 test('the prize ends by itself; five days before, one reminder', async () => {
   const s = await setUp();
   try {
