@@ -3,7 +3,8 @@
 // holds the page's settings (Language, Colours, Statistics: moved from Help with their ids, so their own code runs
 // them) and the game's options. The game's options are the rows of the game's options box
 // (src/recomp_rt/win/options_screen.c), in its groups and order, with its words, less the rows a browser has no use
-// for (Remember window, Save folder; Best attributes is the Colours row above). They come from the engine each time
+// for (Remember window, Save folder; Best attributes is the Colours row above) and Online play (not supported in the
+// browser yet). They come from the engine each time
 // the tab is drawn (rt_web_options) and a change goes to it (rt_web_option); the engine holds it and makes it the next
 // time the game waits for the player (web_options.c), as a click in the game's box would. The game's options here are a
 // feature in early access (features.js 'game-options'): a Club Legend sees them with the badge while it is early, any
@@ -35,9 +36,6 @@ const GROUPS = () => [
     ['faster_days', t('Faster holidays'), ''],
     ['save_backups', t('Save backups'), ''],
     ['changing_rules', t('Changing rules'), t('Default for a new game: Setup Game sets each game')],
-  ]],
-  [t('Network'), [
-    ['online_play', t('Online play'), t('Off: LAN games only')],
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],

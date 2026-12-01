@@ -945,8 +945,8 @@ Options has two groups:
   game's options, out of the way. Their blocks
   keep their old ids (`help-lang`, `help-colours`, `help-stats`), so loader.js and gamecolours.js run them unchanged.
 - **The game**: the rows of the game's own options box (`src/recomp_rt/win/options_screen.c`), in its groups and order
-  (Screen, Game, Network, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser;
-  Best attributes is Colours above). Before the game runs the group says to start it. While it runs the rows come from
+  (Screen, Game, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser), Online
+  play (not supported in the browser yet) and Best attributes (Colours above). Before the game runs the group says to start it. While it runs the rows come from
   the engine each time the tab is drawn (`rt_web_options`: `name=value` lines) and a change goes to it
   (`rt_web_option(name, value)`, 1 taken, 0 refused; `src/recomp_rt/win/web_options.c`). The engine holds the change
   and makes it the next time the game waits for the player (`web_options_idle`, called from user32.c's idle rest),
