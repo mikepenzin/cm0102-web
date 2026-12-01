@@ -50,8 +50,8 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
    - Its own key in `web/features.js` (under "Each new game option is a feature"; name `Option: …`).
    - The same key as the fifth field of its row in `web/settings.js` GROUPS: the row shows the locked line in place of
      its select until the day. The whole game group is also behind `game-options`.
-   - The game's own options box cannot know the account, so it has the option for everyone (as the add-option skill
-     says). That is accepted: the page is where players find options.
+   - The game's own options box cannot know the account, so it has the option for everyone (settings.js says so). Build
+     the option itself with the add-option skill (its step 7 is this gate).
 5. **Texts:** the badge and the locked line are already translated. The feature's own texts follow the web-languages
    skill.
 6. **Checks** (web-checks skill), in the feature's own check (or early-check.mjs). Fake `/api/me` with
