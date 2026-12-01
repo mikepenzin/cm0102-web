@@ -79,6 +79,18 @@ int options_set_enum(OptionId id, const char *value);
  * changes). */
 int options_set_running(OptionId id, const char *value);
 
+/* A change as the game's options box makes it (options_screen.c): options_set, the follow-up, the log. 1: done. */
+int options_screen_apply(OptionId id, const char *word);
+
+/* The page's held changes (web_options.c): applied when the game waits for the player (user32.c idle_rest). */
+void web_options_idle(void);
+
+/* The option of a name in the file ("uncapped_attributes"), or -1. */
+int options_find(const char *name);
+
+/* 1 when value is a value that option id takes (as options_set would take it), 0 if not. Sets nothing. */
+int options_check(OptionId id, const char *value);
+
 /* The name of an option in the file, for messages. */
 const char *options_name(OptionId id);
 

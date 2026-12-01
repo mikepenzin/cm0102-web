@@ -80,6 +80,11 @@ static void check_defaults(void)
     CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 0 && !strcmp(options_string(OPT_ATTRIBUTE_SCHEME), "green"));
     CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_SCHOOL_WONDERKIDS) == 0);
+    /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
+    CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
+    CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
+    CHECK(options_check(OPT_DISPLAY, "classic") == 1 && options_check(OPT_DISPLAY, "tiny") == 0);
+    CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0 && options_enum(OPT_DISPLAY) == 0);   /* nothing set */
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
     CHECK(!strcmp(options_string(OPT_DATABASE), "3.9.60"));   /* item 11 of 0.6.1: the original data */
     CHECK(options_enum(OPT_SEASON) == 0 && !strcmp(options_string(OPT_SEASON), "2001/02"));

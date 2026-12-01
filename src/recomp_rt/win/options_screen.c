@@ -678,18 +678,25 @@ static void apply(const Row *r, int index, int value)
     if (r->kind == ROW_DISPLAY && value < 2) word = display_word[value];
     if (r->kind == ROW_SCHEME && value < 2) word = scheme_word[value];
     if (!word) return;
+    failed_row = options_screen_apply(r->id, word) ? -1 : index;
+}
+
+/* A change of an option as the box makes it: options_set (the running game and settings.txt), the old value back
+ * when the file cannot be written, the log line, and what must follow at once (Sharp picture). The page's Settings
+ * makes its changes through this too (web_options.c), when the game next waits for the player. 1: done. */
+int options_screen_apply(OptionId id, const char *word)
+{
     char old[1100];
-    snprintf(old, sizeof old, "%s", options_string(r->id));
-    int ok = options_set(r->id, word);
+    snprintf(old, sizeof old, "%s", options_string(id));
+    int ok = options_set(id, word);
     if (ok < 0) {
-        options_set(r->id, old);        /* the file cannot be written: only the memory changes back */
-        failed_row = index;
-        fprintf(stderr, "recomp: option %s = %s not saved, kept %s\n", options_name(r->id), word, old);
-        return;
+        options_set(id, old);           /* the file cannot be written: only the memory changes back */
+        fprintf(stderr, "recomp: option %s = %s not saved, kept %s\n", options_name(id), word, old);
+        return 0;
     }
-    failed_row = -1;
-    fprintf(stderr, "recomp: option %s = %s (%d)\n", options_name(r->id), word, ok);
-    if (r->id == OPT_SHARP_PICTURE) win_sharp_picture_changed();
+    fprintf(stderr, "recomp: option %s = %s (%d)\n", options_name(id), word, ok);
+    if (id == OPT_SHARP_PICTURE) win_sharp_picture_changed();
+    return 1;
 }
 
 /* The input of the box: cdecl (s16 widget). Only the box's own widgets: the box covers the screen. */

@@ -483,6 +483,19 @@ int options_set_enum(OptionId id, const char *value)
     return options_set(id, value);
 }
 
+int options_find(const char *name)
+{
+    for (int id = 0; name && id < OPT_COUNT; id++)
+        if (defs[id].name && !strcmp(defs[id].name, name)) return id;
+    return -1;
+}
+
+int options_check(OptionId id, const char *value)
+{
+    char word[TEXT_MAX];
+    return id < OPT_COUNT && value && normalise((int)id, value, word);
+}
+
 const char *options_name(OptionId id)
 {
     return id < OPT_COUNT ? defs[id].name : "";
