@@ -828,7 +828,7 @@ const PORT = 8097;
     check('the bar fits a phone held sideways, upright and a small phone: icons only, every button on screen, one height',
       [phone, upright, small].every((x) => x.bar.n >= 6 && x.bar.inside && x.bar.heights.length === 1 && !x.bar.labels)
         && /compact/.test(upright.bar.cls) && /compact/.test(small.bar.cls)       // sideways: a column, icons only by itself
-        && upright.bar.title && !small.bar.title,
+        && !small.bar.title,                    // with Settings' gear (eight buttons) an upright phone has no room for the title either
       [phone, upright, small].map((x) => JSON.stringify(x.bar)).join(' | '));
     await upright.ctx.close();
     await small.ctx.close();

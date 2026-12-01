@@ -111,5 +111,18 @@ export function mountSettings({ module, running, log, onAccount = () => {} }) {
     show,
     // Settings on a tab: 'options' (the gear) or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
+    // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours
+    // are someone else's early access, the access line (its first link, else the line itself).
+    openColours() {
+      this.open('options');
+      const pick = $('help-colours-pick'), locked = $('help-colours-locked');
+      let target = pick;
+      if (pick.hidden) {
+        target = locked.querySelector('a, button') ?? locked;
+        if (target === locked) locked.tabIndex = -1;
+      }
+      $('help-colours').scrollIntoView({ block: 'center' });
+      target.focus({ preventScroll: true });
+    },
   };
 }

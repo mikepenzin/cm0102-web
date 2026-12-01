@@ -935,7 +935,9 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
 It is the Account dialog (`#account`) with two tabs. The gear in the bar opens it on **Options**, the Account button
 (and every sign-in link, the draw, Membership) on **Account**, which is account.js as before. Help keeps only help, with
-a line that opens Settings.
+a line that opens Settings, and **Colours**, a shortcut to the one Colours row of Options (shown once the game runs, as
+the row is; supporter emails name the path Help, Colours): the choice comes into view with the focus, or, while the
+colours are someone else's early access, the access line.
 
 Options has two groups:
 
@@ -1321,7 +1323,8 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps, the cards beside their buttons and over none, Escape, the Membership step's words.
 - `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
-  Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it.
+  Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
+  narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.
 - `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Settings' choice with a
   dialog open, and the sweep (a stand-in table marks every text; any English left outside the marks in the start box,
   the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout fails); a server with no

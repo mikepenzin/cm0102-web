@@ -32,7 +32,7 @@ try {
   // Before the game starts.
   await p.click('#settings-open');
   await p.waitForSelector('#account[open]');
-  const tab = () => p.evaluate(() => document.querySelector('#settings-tabs [aria-selected="true"]')?.dataset.tab);
+  const tab = (pg = p) => pg.evaluate(() => document.querySelector('#settings-tabs [aria-selected="true"]')?.dataset.tab);
   check('the gear opens Settings on Options', await tab() === 'options' && await p.isVisible('#settings-options') && await p.isHidden('#account-panel'));
   check('Options has Language (and Colours and Statistics, when they apply)', await p.locator('#settings-options #help-lang').count() === 1
     && await p.locator('#settings-options #help-colours').count() === 1 && await p.locator('#settings-options #help-stats').count() === 1);
@@ -67,6 +67,40 @@ try {
   await p.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 5000 }).catch(() => {});
   check('Language from Settings changes the page\'s language', await p.evaluate(() => document.documentElement.lang) === 'de');
   await p.selectOption('#help-lang', 'en');
+  // Help, Colours: a shortcut to the one Colours row of Settings, Options, on a narrow phone (the supporter email
+  // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
+  for (const [what, me] of [['open', null],
+    ['locked', { auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+      early: { legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
+    const phone = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+    if (me) await phone.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const q = await phone.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.reload();
+    await q.waitForSelector('#help-open');
+    check(`${what}: before the game runs, no Colours row and no shortcut`, await q.isHidden('#help-colours-go'));
+    if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+    await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    if (me) await q.waitForFunction(() => !document.getElementById('help-colours-locked').hidden, null, { timeout: 10000 }).catch(() => {});
+    await q.click('#help-open');
+    await q.waitForSelector('#help[open]');
+    check(`${what}: Help has Colours`, await q.isVisible('#help #help-colours-go') && /Colours/.test(await q.textContent('#help-colours-go')));
+    await q.click('#help-colours-go');
+    await q.waitForSelector('#account[open]');
+    await q.waitForTimeout(400);
+    const target = what === 'open' ? '#help-colours-pick' : '#help-colours-locked';
+    const inView = await q.$eval(target, (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    check(`${what}: Help, Colours lands on Settings, Options, the ${what === 'open' ? 'choice' : 'access line'} in view`,
+      !(await q.evaluate(() => document.getElementById('help').open)) && await tab(q) === 'options' && inView, String(inView));
+    const focus = await q.evaluate(() => document.activeElement?.closest('#help-colours') !== null);
+    check(`${what}: and the focus on it`, focus, await q.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+    check(`${what}: one colour control`, await q.locator('#help-colours-pick').count() === 1 && await q.locator('select:has(option[value="red"])').count() === 1);
+    if (what === 'locked') check('locked: no choice shown', await q.isHidden('#help-colours-pick'));
+    await shot(q, `phone-colours-${what}`);
+    await phone.close();
+  }
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser.close();

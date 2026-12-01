@@ -17,6 +17,8 @@
 - Every text a player reads in ten languages (web-languages skill); the game's box stays English.
 - web-checks skill before the push.
 - Remember window and Save folder are not on the page; Best attributes is the page's Colours row.
+- Help keeps **Colours** as a shortcut to that row (supporter emails name Help, Colours): one control, its access rules
+  unchanged; it lands on the choice or its access line, checked on a narrow phone (settings-check).
 
 ## Review Focus
 

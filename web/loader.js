@@ -485,6 +485,7 @@ const account = mountAccount({ log, toast, isRunning: () => running, isStandalon
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh() });
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
+$('help-colours-go').onclick = () => { $('help').close(); settings.openColours(); };
 mountDraw({ account, toast, log });                     // the monthly draw (drawui.js)
 account.ready.then((me) => { $('help-cloud').hidden = !me?.auth; });
 // The Scout (scout.js): whether this browser's account is a member, kept from each answer of /api/me, so a member
@@ -1220,6 +1221,7 @@ function runEngine(files, info) {
       const gameColours = mountGameColours({ module: () => window.Module, access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
+      $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
       account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
       $('editor-open').hidden = false;
       $('editor-open').onclick = () => editor.open();
