@@ -192,6 +192,9 @@ static void read_line(const char *path, char *line)
 
 static void load_file(const char *path);
 
+/* Whether settings.txt has been read (main: win_read_settings); a change before that would be read over. */
+int options_loaded(void) { return loaded; }
+
 void options_load(const char *path)
 {
     load_file(path);

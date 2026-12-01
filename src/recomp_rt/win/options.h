@@ -53,6 +53,7 @@ enum { DATABASE_3968 = 0, DATABASE_3960 = 1, DATABASE_3965 = 2, DATABASE_CUSTOM 
 /* Reads the settings file at path, or writes it when it is missing, and adds the lines that it lacks.
  * Call it once, at start. Before it, and when the file cannot be read, every getter gives the default. */
 void options_load(const char *path);
+int options_loaded(void);
 
 /* The value of a switch option: 1 or 0. */
 int options_bool(OptionId id);
