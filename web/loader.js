@@ -24,7 +24,7 @@ import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
-import { fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
+import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, suddenStopText } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -442,6 +442,7 @@ $('right-click').onclick = () => {
   if (on) toast(t('Tap the game: that tap is a right click'), { ms: 2500 });
 };
 mountBusy($('busy'));
+calmNumberWheel();
 fitBar($('bar'), $('app'));                            // icons only when the buttons do not fit in one row
 
 function resumeAudio() {

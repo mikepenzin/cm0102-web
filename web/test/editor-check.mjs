@@ -205,6 +205,14 @@ try {
       && await p.evaluate(() => document.activeElement?.closest?.('#editor-form') !== null && document.activeElement?.dataset?.f !== 'Heading'));
     check(`${label}: a value is coloured by its rating (Pace 20: high)`, await p.$eval('[data-f="Pace"]', (i) => i.dataset.band === 'high'));
     await shot(p, `${label}-form`);
+    if (!touch) {      // a wheel or a trackpad over a number field scrolls the form; it never runs the value to 1 or 20
+      await p.focus('[data-f="Pace"]');
+      const at = await p.locator('[data-f="Pace"]').boundingBox();
+      await p.mouse.move(at.x + at.width - 8, at.y + at.height / 2);
+      for (let i = 0; i < 30; i++) await p.mouse.wheel(0, 40);
+      await p.waitForTimeout(200);
+      check(`${label}: the wheel over a number field leaves its value`, await p.inputValue('[data-f="Pace"]') === '20', await p.inputValue('[data-f="Pace"]'));
+    }
     const note = await p.textContent('#editor-note');
     check(`${label}: a change tells what the game cannot show as asked`, /Heading shows \d+: with this ability the game cannot show it as asked/.test(note), note);
     check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === 'Save the game file (1 changed)');
