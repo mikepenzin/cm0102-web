@@ -178,6 +178,7 @@ static const Row rows[] = {
     {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
     {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Squad numbers 1 to 99", "New numbers from now on\nNew games keep database numbers"},
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes above 20", "When a profile opens next"},
+    {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
     {4, OPT_ATTRIBUTE_SCHEME, ROW_SCHEME, "Best attributes", "When a screen opens next"},

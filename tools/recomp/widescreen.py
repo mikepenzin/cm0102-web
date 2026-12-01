@@ -286,3 +286,9 @@ from referees import INSNS as REFEREE_INSNS  # noqa: E402
 
 assert not set(REFEREE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(REFEREE_INSNS)
+
+# The search code School lists wonderkids only with the option school_wonderkids (school_search.py).
+from school_search import INSNS as SCHOOL_INSNS  # noqa: E402
+
+assert not set(SCHOOL_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SCHOOL_INSNS)

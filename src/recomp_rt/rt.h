@@ -343,6 +343,7 @@ uint32_t rt_squad_screen_list_bottom(void);
 /* The ban release's nation index (win/discipline_ban.c, tools/recomp/discipline_ban.py at 0x556dcf): the entry
  * of the staff id under any nation, 0 for none, or 1 when the fix is off (the original's box). */
 uint32_t rt_discipline_ban_entry(uint32_t discipline, uint32_t staff);
+int rt_school_skip(uint32_t person, int adult);   /* the search code School (win/school_search.c) */
 /* 1 when the fix of group 0 (captain), 1 (players), 2 (daily), 3 (stats), 4 (loans), 5 (squads), 6 (officials), 7
  * (training), 8 (contracts), 9 (schedules) or 10 (fitness) of the reads that depend on where memory lies acts (open
  * item 138b; win/layout_reads.c, tools/recomp/layout_reads.py). RECOMP_LAYOUT_FIXES=keep... turns it off. */

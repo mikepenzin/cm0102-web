@@ -249,7 +249,7 @@ SAME_SAVE_RUNS = [
              "match_columns": "off", "condition_colours": "off", "save_backups": "off", "remember_window": "off",
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
-             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off"}),
+             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("search-on", {"faster_days": "off", "full_player_search": "on"}),
@@ -272,6 +272,9 @@ SAME_SAVE_RUNS = [
     # Attributes above 20 (uncap.c): only the profile's cells show the value before the cap; the game keeps 20.
     ("uncap-on", {"faster_days": "off", "uncapped_attributes": "on"}),
     ("uncap-off", {"faster_days": "off", "uncapped_attributes": "off"}),
+    # School: wonderkids only (school_search.c): acts only on the search code School, which these runs never type.
+    ("school-on", {"faster_days": "off", "school_wonderkids": "on"}),
+    ("school-off", {"faster_days": "off", "school_wonderkids": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -434,6 +437,8 @@ MATCH_RUNS = [
     ("scheme-green", {"attribute_scheme": "green"}),
     ("uncap-on", {"uncapped_attributes": "on"}),
     ("uncap-off", {"uncapped_attributes": "off"}),
+    ("school-on", {"school_wonderkids": "on"}),
+    ("school-off", {"school_wonderkids": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

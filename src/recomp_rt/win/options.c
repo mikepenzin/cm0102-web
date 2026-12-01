@@ -76,6 +76,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each profile (uncap.c): only the screen changes, never the game. */
     [OPT_UNCAPPED_ATTRIBUTES] = {"uncapped_attributes", KIND_SWITCH, "off", NULL,
         "uncapped_attributes = on shows a player's attributes above 20 on his profile, as the old Uncap 20s patch did, in blue. These are values the original hides (the game caps what it shows at 20); the game itself plays the same."},
+    /* Read at each search (school_search.c): only the list of the search changes, never the game. */
+    [OPT_SCHOOL_WONDERKIDS] = {"school_wonderkids", KIND_SWITCH, "off", NULL,
+        "school_wonderkids = on makes the search code School (Find, Player) list wonderkids only: players aged 19 or younger with a potential ability of 180 or more. off lists every player under 18, as the original. The potential is a value the original hides; the game itself plays the same."},
 };
 
 #define TEXT_MAX 1100

@@ -79,6 +79,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_SQUAD_NUMBERS_99) == 0);
     CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 0 && !strcmp(options_string(OPT_ATTRIBUTE_SCHEME), "green"));
     CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
+    CHECK(options_bool(OPT_SCHOOL_WONDERKIDS) == 0);
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
     CHECK(!strcmp(options_string(OPT_DATABASE), "3.9.60"));   /* item 11 of 0.6.1: the original data */
     CHECK(options_enum(OPT_SEASON) == 0 && !strcmp(options_string(OPT_SEASON), "2001/02"));
@@ -116,6 +117,8 @@ int main(void)
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);
     CHECK(strstr(get(), "uncapped_attributes = on shows a player's attributes above 20 on his profile") != NULL);
+    CHECK(strstr(get(), "\nschool_wonderkids = off\n") != NULL);
+    CHECK(strstr(get(), "school_wonderkids = on makes the search code School") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);
