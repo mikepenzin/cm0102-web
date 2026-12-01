@@ -40,6 +40,11 @@
     background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
   .brand { font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
   .brand { display: inline-flex; align-items: center; gap: 8px; } .brand-logo { width: 22px; height: 22px; border-radius: 5px; flex: none; }
+  /* The letters, not their line box, centred on the logo and the buttons: a line box keeps room for descenders, so its
+     capitals sit about 1.5px above its middle. text-box trims it to the capitals; older browsers move them down as much. */
+  .brand-text { text-box: trim-both cap alphabetic; }
+  @supports not (text-box: trim-both cap alphabetic) { .brand-text { position: relative; top: .1em; } }
+  #bar #status { position: relative; top: .1em; }       /* not trimmed: it clips (ellipsis), so a trim would cut "y" */
   #status { color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--r);
     padding: 0 12px; height: 32px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
@@ -597,7 +602,7 @@
 <body>
 <div id="app">
   <header id="bar">
-    <span class="brand"><img class="brand-logo" src="/icon.svg" alt="" width="22" height="22">CM 01/02</span>
+    <span class="brand"><img class="brand-logo" src="/icon.svg" alt="" width="22" height="22"><span class="brand-text">CM 01/02</span></span>
     <span id="status" role="status">Loading…</span>
     <button id="kbd-open" hidden aria-pressed="false" aria-label="Keyboard" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Keyboard</span></button>
