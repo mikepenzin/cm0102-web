@@ -172,6 +172,22 @@ test('statistics of an account: a new one is counted from its sign-in, even afte
   assert.equal(await cloudApi.statsOf('1000303'), 'off', 'turned off: at once, not after a minute');
 });
 
+test('the game options of an account: kept with it, only the kept options and their words, signed in only', async () => {
+  const b = browser();
+  google.user = { sub: '1000351', email: 'opts@example.com', email_verified: true, name: 'Opts' };
+  await b.signIn();
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.options, {}, 'none yet');
+  const put = (who, body) => who.send('POST', '/api/account/options', JSON.stringify(body), { 'content-type': 'application/json' });
+  assert.equal((await put(browser(), { options: { school_wonderkids: 'on' } })).status, 401, 'signed in only');
+  assert.equal((await put(b, { options: 'on' })).status, 400);
+  const ok = await put(b, { options: { school_wonderkids: 'on', uncapped_attributes: 'off', display: 'classic', evil: 'x', sound: '<b>' } });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { options: { uncapped_attributes: 'off', school_wonderkids: 'on' } }, 'display stays with the device; unknown names and odd values dropped');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.options, { uncapped_attributes: 'off', school_wonderkids: 'on' }, 'another device gets them');
+  const rec = JSON.parse(s3fake.objects.get('accounts/1000351.json').body);
+  assert.equal(rec.email, 'opts@example.com', 'the rest of the record stays');
+});
+
 test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then the level as before; an admin\'s gift stays', async () => {
   const b = browser();
   google.user = { sub: '1000401', email: 'winner@example.com', email_verified: true, name: 'Win Ner' };

@@ -16,6 +16,7 @@
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size and saved (ms)
 import { randomBytes } from 'node:crypto';
+import { cleanOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { spool, unspool } from './spool.mjs';
@@ -502,6 +503,20 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { stats: record.stats });
   }
 
+  // The game's options the player chose (gameoptions.js): kept in the account record, so every device of the account
+  // starts the game with them. Only the kept options with the engine's words; the rest is dropped.
+  async function setOptions(req, res, user) {
+    const body = await readBody(req, 8192).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    if (!body?.options || typeof body.options !== 'object' || Array.isArray(body.options)) { send(res, 400, { error: 'options: { name: value }' }); return; }
+    const had = await account(user.sub, true);
+    if (!had) { send(res, 404, { error: 'no account record: sign in again' }); return; }
+    const record = { ...had, options: cleanOptions(body.options) };
+    await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
+    accounts.set(user.sub, { account: record, at: Date.now() });
+    log(`cloud: account ${user.sub}: game options ${Object.entries(record.options).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    send(res, 200, { options: record.options });
+  }
+
   // The saves an account without Cloud Saves still has in the cloud, for Account (download them before they go): their
   // number and the day they go (cloudend.mjs's record once told, or a prize's two weeks), or null when there are none.
   const keptCache = new Map();
@@ -536,6 +551,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
       stats: statsValue(p.record),
+      options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
@@ -991,6 +1007,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (path === '/api/account/stats' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setStats(req, res, user);
+    }
+    if (path === '/api/account/options' && method === 'POST') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      return setOptions(req, res, user);
     }
     if (path === '/api/account' && method === 'DELETE') {
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }

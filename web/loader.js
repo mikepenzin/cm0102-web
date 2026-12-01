@@ -19,6 +19,7 @@ import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
+import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js';
 import { retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
@@ -490,8 +491,11 @@ const featureAccess = (key) => {
 };
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
+// The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
+const optionStore = createOptionStore({ me: () => account.me, save: (o) => account.setOptions(o), log });
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
-  access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend() });
+  access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
+  onOption: (name, value) => optionStore.keep({ [name]: value }) });
 account.onAccountChange(() => settings.refresh());
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
@@ -1161,10 +1165,18 @@ function runEngine(files, info) {
           let settings = null;
           try { settings = FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { /* none yet */ }
           const off = backupsOffOnce(settings);
-          if (off.changed) {
-            try { FS.writeFile('/user/settings.txt', off.text); sync(); log('page: older copies (save_backups) turned off in settings.txt, once'); }
-            catch (e) { log(`page: settings.txt not written (${e?.message ?? e})`); }
+          // The game's options the player chose (gameoptions.js), from the account or this browser, before the engine
+          // reads the file: the same game on every device of the account.
+          await account.ready;
+          const mine = optionStore.current(), text = withOptions(off.text, mine);
+          if (off.changed || text !== off.text) {
+            try {
+              FS.writeFile('/user/settings.txt', text); sync();
+              if (off.changed) log('page: older copies (save_backups) turned off in settings.txt, once');
+              if (text !== off.text) log(`page: the game options kept for the player into settings.txt (${Object.keys(mine).join(', ')})`);
+            } catch (e) { log(`page: settings.txt not written (${e?.message ?? e})`); }
           }
+          off.text = text;
           const all = !backupsOn(off.text);
           const gone = removeOrphanCopies(FS, { inCloud: (name) => Boolean(cloud?.keeps(name)), log, all });
           if (gone.n) { log(`page: removed ${gone.n} older copies${all ? ' (Save backups is off)' : ' of saves that are gone'} (${gone.bytes} bytes)`); sync(); }
@@ -1192,6 +1204,17 @@ function runEngine(files, info) {
       // A save file that was added or changed, and has stayed the same for 2 seconds (the game finished writing it),
       // goes to IndexedDB at once, not at the next 15-second write.
       // A save that the cloud sync wrote is not a save of the game: the watcher takes it as seen.
+      // settings.txt changed (the game's Options box, or a change from Settings made): to the browser's storage at once,
+      // and its options kept for the player (gameoptions.js).
+      const settingsTime = () => { try { return FS.stat('/user/settings.txt').mtime.getTime(); } catch { return 0; } };
+      let lastSettings = settingsTime();
+      setInterval(() => {
+        const now = settingsTime();
+        if (now === lastSettings || handedOver) return;
+        lastSettings = now;
+        sync();
+        try { optionStore.keep(optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))); } catch { /* none */ }
+      }, 2000);
       let lastSaves = savesSignature(FS), seen = lastSaves;
       watcher = { rebase() { lastSaves = seen = savesSignature(FS); } };
       setInterval(() => {

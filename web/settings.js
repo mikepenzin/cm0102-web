@@ -46,9 +46,10 @@ const GROUPS = () => [
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.
 // onAccount(): the Account tab is chosen (account.js draws the account). access(): the early access of the game's options
-// (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend.
+// (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend; onOption(name,
+// value): a change the engine took, to keep for the player (gameoptions.js).
 export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
-  joining = () => {} }) {
+  joining = () => {}, onOption = () => {} }) {
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
@@ -120,7 +121,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     let taken = 0;
     try { taken = M.ccall('rt_web_option', 'number', ['string', 'string'], [s.dataset.option, s.value]); } catch (err) { log(`page: settings: ${err.message}`); }
     log(`page: settings: ${s.dataset.option} = ${s.value}${taken ? '' : ' not taken'}`);
-    if (taken) held.add(s.dataset.option);
+    if (taken) { held.add(s.dataset.option); onOption(s.dataset.option, s.value); }   // kept for the player at once (gameoptions.js)
     drawGame();
   });
   onLanguage(() => { if (dialog.open && !$('settings-options').hidden) drawGame(); });

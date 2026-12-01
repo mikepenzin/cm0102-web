@@ -146,6 +146,56 @@ try {
     await shot(q, `phone-colours-${what}`);
     await phone.close();
   }
+  // The game's options follow the player (gameoptions.js): signed out in this browser, signed in in the account; before
+  // the game starts the page writes them into settings.txt, so a reload (or another device) starts with them.
+  {
+    const startIn = async (q) => {
+      await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+      await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    };
+    const fileLine = (q) => q.evaluate(() => { try { return String(window.Module.FS.readFile('/user/settings.txt')).split('\n').find((l) => /^school_wonderkids/.test(l)) ?? ''; } catch { return 'none'; } });
+    const changeSchool = async (q) => {
+      await q.click('#settings-open');
+      await q.waitForSelector('#settings-game select[data-option="school_wonderkids"]', { timeout: 10000 });
+      await q.selectOption('#settings-game select[data-option="school_wonderkids"]', 'on');
+      await q.waitForTimeout(400);
+      await q.click('#account-close');
+    };
+    const out = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    const q = await out.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.reload();
+    await startIn(q);
+    await changeSchool(q);
+    check('signed out: the choice is kept in this browser', /"school_wonderkids":"on"/.test(await q.evaluate(() => localStorage.getItem('cm0102-game-options') ?? '')),
+      await q.evaluate(() => localStorage.getItem('cm0102-game-options')));
+    await q.reload();
+    await startIn(q);
+    check('signed out: after a reload the game starts with it (settings.txt)', await fileLine(q) === 'school_wonderkids = on', await fileLine(q));
+    await out.close();
+    const inside = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    let kept = { uncapped_attributes: 'on' };
+    const posted = [];
+    const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
+      user: { email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
+    await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
+    await inside.route('**/api/account/options', (r) => { const o = JSON.parse(r.request().postData()).options; posted.push(o); kept = o; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options: o }) }); });
+    const w = await inside.newPage();
+    w.on('pageerror', (e) => errors.push(e.message));
+    await w.goto(site.BASE);
+    await w.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await w.reload();
+    await startIn(w);
+    check('signed in: the game starts with the account\'s options (another device chose them)',
+      await w.evaluate(() => /^uncapped_attributes = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    await changeSchool(w);
+    check('signed in: a change goes to the account, with the ones it had', JSON.stringify(posted.at(-1)) === JSON.stringify({ uncapped_attributes: 'on', school_wonderkids: 'on' }), JSON.stringify(posted));
+    check('signed in: not kept in the browser instead', !(await w.evaluate(() => localStorage.getItem('cm0102-game-options'))));
+    await inside.close();
+  }
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser.close();

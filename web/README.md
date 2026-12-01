@@ -954,6 +954,13 @@ Options has two groups:
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
 
+**The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
+sees settings.txt change, every 2 s), is kept in the account when signed in (`POST /api/account/options`; the account
+record's `options`, `/api/me` says `user.options`) and in this browser's localStorage (`cm0102-game-options`) when not.
+Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
+other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
+(`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.
+
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
 ## The first-visit tour
