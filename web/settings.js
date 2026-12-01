@@ -88,12 +88,15 @@ export function mountSettings({ module, running, log, onAccount = () => {} }) {
       return;
     }
     const v = values(M);
+    // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
+    const had = gameBox.contains(document.activeElement) ? document.activeElement.dataset.option : null;
     gameBox.innerHTML = GROUPS().map(([group, rows]) => `<h4>${esc(group)}</h4>${rows.filter(([id]) => id in v).map(([id, label, note, choices]) => {
       const opts = choices ?? [['on', t('On')], ['off', t('Off')]];
       const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
         `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
     }).join('')}`).join('');
+    if (had) gameBox.querySelector(`select[data-option="${had}"]`)?.focus();
   }
   gameBox.addEventListener('change', (e) => {
     const s = e.target.closest('select[data-option]');

@@ -53,8 +53,13 @@ try {
     && /School: wonderkids only/.test(game) && /Faster holidays/.test(game), game.slice(0, 300));
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
+  await p.focus('#settings-game select[data-option="uncapped_attributes"]');
   await p.selectOption('#settings-game select[data-option="uncapped_attributes"]', 'on');
   await p.waitForTimeout(300);
+  const focused = () => p.evaluate(() => document.activeElement?.dataset?.option ?? document.activeElement?.tagName);
+  check('the focus stays on the setting just changed', await focused() === 'uncapped_attributes', await focused());
+  await p.keyboard.press('Tab');
+  check('and Tab goes on to the next setting', await focused() === 'school_wonderkids', await focused());
   check('a change goes to the engine', JSON.stringify(await p.evaluate(() => window.__optionCalls)) === JSON.stringify([['uncapped_attributes', 'on']]),
     JSON.stringify(await p.evaluate(() => window.__optionCalls)));
   check('and the row says when it applies', /Applies when the game next waits for you/.test(await p.textContent('#settings-game')));
