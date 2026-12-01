@@ -30,7 +30,8 @@ before(() => {
   writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.concat([Buffer.from([0, 0x61, 0x73, 0x6d]), Buffer.alloc(8000)]));
   for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(build, 'seasons', `${t}.tsv`), `${t}\n`);
   writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=jspi\n');
-  opts = { game, build, out: join(tmp, 'stage'), manifest };
+  // Without an Asyncify build the stage stops unless told (--jspi-only): these tests stage the JSPI engine alone.
+  opts = { game, build, out: join(tmp, 'stage'), manifest, jspiOnly: true };
 });
 
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -130,6 +131,10 @@ test('the Asyncify build is staged beside the JSPI one, and a JSPI build in its 
   assert.equal(again.asyncify, false);
   assert.equal(existsSync(join(o, 'build-web-asyncify/cm0102_recomp.wasm')), false);
   assert.ok(existsSync(join(o, 'build-web-asyncify/.keep')));
+});
+
+test('the stage refuses to go without the Asyncify engine unless told: Safari and iPads before 27 could not play', async () => {
+  await assert.rejects(stage({ ...opts, jspiOnly: false, asyncify: join(tmp, 'no-such-build') }), /no Asyncify engine in .*--jspi-only/s);
 });
 
 test('the stage refuses a game file that is not the clean file, and a missing engine', async () => {

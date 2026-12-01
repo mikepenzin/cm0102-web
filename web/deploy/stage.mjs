@@ -3,9 +3,12 @@
 // the Dockerfile and fly.toml. `fly deploy` in that folder puts it on Fly.io.
 //
 //   node web/deploy/stage.mjs --game ~/cm0102-game [--build build-web] [--asyncify build-web-asyncify] [--out web/deploy/stage]
+//     [--jspi-only]
 //
-// --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari, every iPad browser: web/README.md,
-// "Other browsers"). It is staged when it holds an engine; without one only JSPI browsers can play.
+// --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari before 27, every iPad and iPhone
+// browser before iPadOS and iOS 27: web/README.md, "Other browsers"). The stage stops when it holds no engine: a deploy
+// without it locked those players out with "The engine needs JSPI" (a player's report of 29 November 2026, an iPad on
+// iPadOS 26 that played the day before). --jspi-only stages without it on purpose.
 //
 // It stops when a game file is missing or is not the clean file (size and SHA-256 against
 // tools/clean_files/manifest.tsv), or when the engine is not built. A fly.toml already in the stage folder stays
@@ -27,6 +30,7 @@ function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
     manifest: join(ROOT, 'tools/clean_files/manifest.tsv') };
   for (let i = 0; i < argv.length; i += 2) {
+    if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
     const key = argv[i].replace(/^--/, '');
     if (!['game', 'build', 'asyncify', 'out', 'manifest'].includes(key) || argv[i + 1] === undefined) throw new Error(`unknown argument ${argv[i]}`);
     out[key] = resolve(argv[i + 1]);
@@ -86,6 +90,10 @@ export async function stage(opts) {
   if (!inv.engine.js || !inv.engine.wasm) throw new Error(`the engine is not built in ${opts.build} (web/README.md, step 2)`);
   const second = inv.engines.find((e) => e.base === '/engine/asyncify/');
   if (second && second.suspend !== 'asyncify') throw new Error(`${opts.asyncify} holds a ${second.suspend ?? 'unknown'} build, not an Asyncify one (web/README.md, "Other browsers")`);
+  if (!second && !opts.jspiOnly) {
+    throw new Error(`no Asyncify engine in ${opts.asyncify}: Safari and every iPad and iPhone browser before iPadOS and iOS 27 `
+      + 'could not play. Build it (web/README.md, "Other browsers"), or stage with --jspi-only to leave those players out on purpose.');
+  }
   const bad = await verify(inv, opts.manifest);
   if (bad.length) throw new Error(`${bad.length} files are not the clean files, first: ${bad.slice(0, 5).join(', ')}`);
 

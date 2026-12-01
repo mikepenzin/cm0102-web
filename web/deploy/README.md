@@ -90,6 +90,12 @@ run. `--force` deploys HEAD even when it is the one last deployed. The first run
 and deploys once. `--no-build` skips the engine builds, `--game <folder>` names another game
 folder, and what follows `--` goes to `fly deploy` (`web/deploy/release.sh --no-build -- --wg=false`).
 
+Both engines go out with every deploy: the JSPI one (`build-web`) and the Asyncify one (`build-web-asyncify`, web/README.md,
+"Other browsers"), which Safari and every iPad and iPhone browser before iPadOS and iOS 27 need. Without the second
+engine `release.sh` and `stage.mjs` stop (a deploy without it locked those players out with "The engine needs JSPI";
+a player's report of 29 November 2026). `--jspi-only`, on either, deploys without it on purpose. To see what a live site
+serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them `/engine/asyncify/`.
+
 ## Accounts and cloud saves (optional)
 
 Sign in with Google and cloud saves (`web/README.md`, "Cloud saves") are off until their settings are on the app. Once:

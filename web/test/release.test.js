@@ -23,6 +23,7 @@ function setUp() {
   writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true });\n");
   writeFileSync(join(repo, 'README'), 'one\n');
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'one'); git(repo, 'push', '-q', 'origin', 'main');
+  mkdirSync(join(repo, 'build-web-asyncify'));          // the second engine's build folder (not in git)
   // cmake: nothing to build. fly: notes the commit it deployed, or fails when FLY_FAIL is set.
   mkdirSync(bin);
   writeFileSync(join(bin, 'cmake'), '#!/bin/sh\nexit 0\n');
@@ -65,5 +66,20 @@ test('release.sh: a failed deploy is not recorded, so the next run deploys again
     const forced = r.run(['--force']);
     assert.equal(forced.status, 0, forced.stderr);
     assert.equal(r.deployed().length, 2, '--force: deployed again');
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+test('release.sh: with no build-web-asyncify it stops before any build and deploys nothing; --jspi-only deploys', () => {
+  const r = setUp();
+  try {
+    rmSync(join(r.repo, 'build-web-asyncify'), { recursive: true });
+    const stopped = r.run();
+    assert.notEqual(stopped.status, 0, 'no Asyncify build: the script stops');
+    assert.match(stopped.stderr, /no build-web-asyncify/);
+    assert.match(stopped.stderr, /--jspi-only/);
+    assert.equal(r.deployed().length, 0, 'nothing deployed');
+    const jspi = r.run(['--jspi-only']);
+    assert.equal(jspi.status, 0, jspi.stderr);
+    assert.equal(r.deployed().length, 1, '--jspi-only: deployed on purpose');
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
 });
