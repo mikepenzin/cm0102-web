@@ -5,8 +5,9 @@
 #
 # When HEAD is the commit of the last successful deploy (kept in .git/cm0102-last-deploy), it stops there: a commit
 # made and pushed from this checkout itself is new though git pull brings nothing, and a failed deploy is not kept.
-# --force     deploys HEAD even when it is the one last deployed
-# --no-build  skips the engine builds (when the engine's code did not change since the last build)
+# --force     deploys HEAD even when it is the one last deployed, and builds both engines from scratch (--clean-first:
+#             a build otherwise redoes only what changed, so an engine built from the same code is used as it is)
+# --no-build  skips the engine builds (when the engine's code did not change since the last build); with --force too
 # --jspi-only deploys without the Asyncify engine (build-web-asyncify) on purpose: Safari and iPad and iPhone browsers
 #             before iPadOS and iOS 27 cannot play then. Without it, a checkout with no build-web-asyncify stops.
 # --game      the folder that holds cm0102.exe and Data (default: the Bosman Edition app's game folder)
@@ -27,7 +28,7 @@ while [[ $# -gt 0 ]]; do
     --jspi-only) jspi_only=1 ;;
     --game) game="${2:?--game needs a folder}"; shift ;;
     --) shift; fly_args=("$@"); break ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "release: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -54,12 +55,14 @@ if [[ ! -d build-web-asyncify && $jspi_only -eq 0 ]]; then
   exit 1
 fi
 
+clean=()
+[[ $force -eq 1 ]] && clean=(--clean-first)
 if [[ $build -eq 1 ]]; then
-  echo "== build the engine (JSPI)"
-  cmake --build build-web --target cm0102_recomp seasons_rules
+  echo "== build the engine (JSPI)${clean[0]+, from scratch}"
+  cmake --build build-web --target cm0102_recomp seasons_rules ${clean[@]+"${clean[@]}"}
   if [[ -d build-web-asyncify ]]; then
-    echo "== build the engine (Asyncify)"
-    cmake --build build-web-asyncify --target cm0102_recomp
+    echo "== build the engine (Asyncify)${clean[0]+, from scratch}"
+    cmake --build build-web-asyncify --target cm0102_recomp ${clean[@]+"${clean[@]}"}
   else
     echo "== no build-web-asyncify (--jspi-only): only JSPI browsers can play"
   fi

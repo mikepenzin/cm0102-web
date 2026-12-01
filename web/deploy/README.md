@@ -86,7 +86,7 @@ cd web/deploy/stage && fly deploy
 `web/deploy/release.sh` does all of it, and stops after the pull when HEAD is the commit of the last successful
 deploy (kept in `.git/cm0102-last-deploy`, written only after `fly deploy` succeeds). A commit made and pushed from
 this checkout itself is deployed although the pull brings nothing, and a failed deploy is tried again at the next
-run. `--force` deploys HEAD even when it is the one last deployed. The first run after this change has no record yet
+run. `--force` deploys HEAD even when it is the one last deployed, and builds both engines from scratch (`--clean-first`, as long as a first build; without it a build redoes only what changed). The first run after this change has no record yet
 and deploys once. `--no-build` skips the engine builds, `--game <folder>` names another game
 folder, and what follows `--` goes to `fly deploy` (`web/deploy/release.sh --no-build -- --wg=false`).
 

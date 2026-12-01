@@ -26,13 +26,17 @@ function setUp() {
   mkdirSync(join(repo, 'build-web-asyncify'));          // the second engine's build folder (not in git)
   // cmake: nothing to build. fly: notes the commit it deployed, or fails when FLY_FAIL is set.
   mkdirSync(bin);
-  writeFileSync(join(bin, 'cmake'), '#!/bin/sh\nexit 0\n');
+  writeFileSync(join(bin, 'cmake'), `#!/bin/sh\necho "$*" >> "${join(tmp, 'cmake.log')}"\nexit 0\n`);
   writeFileSync(join(bin, 'fly'), `#!/bin/sh\n[ -n "$FLY_FAIL" ] && exit 1\ngit -C "${repo}" rev-parse HEAD >> "${log}"\n`);
   for (const f of ['cmake', 'fly']) chmodSync(join(bin, f), 0o755);
   const run = (args = [], env = {}) => spawnSync('bash', [join(repo, 'web', 'deploy', 'release.sh'), '--no-build', '--game', tmp, ...args],
     { cwd: repo, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env } });
   const deployed = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
-  return { tmp, repo, git, run, deployed };
+  // With the engine builds (no --no-build): the cmake lines it ran.
+  const runBuild = (args = []) => spawnSync('bash', [join(repo, 'web', 'deploy', 'release.sh'), '--game', tmp, ...args],
+    { cwd: repo, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  const cmakeLines = () => (existsSync(join(tmp, 'cmake.log')) ? readFileSync(join(tmp, 'cmake.log'), 'utf8').trim().split('\n') : []);
+  return { tmp, repo, git, run, runBuild, cmakeLines, deployed };
 }
 
 test('release.sh: deploys a commit made in the release checkout itself, skips one already deployed', () => {
@@ -81,5 +85,23 @@ test('release.sh: with no build-web-asyncify it stops before any build and deplo
     const jspi = r.run(['--jspi-only']);
     assert.equal(jspi.status, 0, jspi.stderr);
     assert.equal(r.deployed().length, 1, '--jspi-only: deployed on purpose');
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+test('release.sh: --force builds both engines from scratch; a plain run builds only what changed', () => {
+  const r = setUp();
+  try {
+    const plain = r.runBuild();
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.deepEqual(r.cmakeLines(), ['--build build-web --target cm0102_recomp seasons_rules', '--build build-web-asyncify --target cm0102_recomp']);
+    const forced = r.runBuild(['--force']);
+    assert.equal(forced.status, 0, forced.stderr);
+    assert.deepEqual(r.cmakeLines().slice(2), ['--build build-web --target cm0102_recomp seasons_rules --clean-first',
+      '--build build-web-asyncify --target cm0102_recomp --clean-first']);
+    assert.match(forced.stdout, /from scratch/);
+    assert.equal(r.deployed().length, 2);
+    const noBuild = r.run(['--force']);
+    assert.equal(noBuild.status, 0, noBuild.stderr);
+    assert.equal(r.cmakeLines().length, 4, '--no-build with --force: no build');
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
 });
