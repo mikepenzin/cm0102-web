@@ -494,27 +494,46 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function setStats(req, res, user) {
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     if (typeof body?.on !== 'boolean') { send(res, 400, { error: 'on: true or false' }); return; }
-    const had = await account(user.sub, true);
-    if (!had) { send(res, 404, { error: 'no account record: sign in again' }); return; }
-    const record = { ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() };
-    await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
-    accounts.set(user.sub, { account: record, at: Date.now() });
+    const record = await changeRecord(user.sub, (had) => ({ ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() }));
+    if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     log(`cloud: account ${user.sub}: statistics ${record.stats}`);
     send(res, 200, { stats: record.stats });
   }
 
-  // The game's options the player chose (gameoptions.js): kept in the account record, so every device of the account
-  // starts the game with them. Only the kept options with the engine's words; the rest is dropped.
+  // A read, change and write of one account's record, one after another per account in this server: two requests at
+  // the same moment (two quick changes of the game's options, a statistics answer beside them) each change the record
+  // the other left, not the one both read. (Two server machines at the same instant are not ordered: the store has no
+  // conditional write.) change(record) returns the new record, or null to write nothing.
+  const recordLocks = new Map();
+  function changeRecord(sub, change) {
+    const before = recordLocks.get(sub) ?? Promise.resolve();
+    const run = before.then(async () => {
+      const had = await account(sub, true);
+      if (!had) return null;
+      const next = change(had);
+      if (!next) return had;
+      await s3.put(accountKey(sub), Buffer.from(JSON.stringify(next)), { type: 'application/json' });
+      accounts.set(sub, { account: next, at: Date.now() });
+      return next;
+    });
+    const tail = run.catch(() => {});
+    recordLocks.set(sub, tail);
+    tail.then(() => { if (recordLocks.get(sub) === tail) recordLocks.delete(sub); });
+    return run;
+  }
+
+  // The game's options the player chose (gameoptions.js), kept in the account record so every device of the account
+  // starts the game with them. The page sends only what changed ({ changes }), merged into what the record has; only the
+  // kept options with the engine's words, the rest dropped. An older page's whole set ({ options }) merges the same way.
   async function setOptions(req, res, user) {
     const body = await readBody(req, 8192).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
-    if (!body?.options || typeof body.options !== 'object' || Array.isArray(body.options)) { send(res, 400, { error: 'options: { name: value }' }); return; }
-    const had = await account(user.sub, true);
-    if (!had) { send(res, 404, { error: 'no account record: sign in again' }); return; }
-    const record = { ...had, options: cleanOptions(body.options) };
-    await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
-    accounts.set(user.sub, { account: record, at: Date.now() });
-    log(`cloud: account ${user.sub}: game options ${Object.entries(record.options).map(([k, v]) => `${k}=${v}`).join(' ')}`);
-    send(res, 200, { options: record.options });
+    const changes = body?.changes ?? body?.options;
+    if (!changes || typeof changes !== 'object' || Array.isArray(changes)) { send(res, 400, { error: 'changes: { name: value }' }); return; }
+    const add = cleanOptions(changes);
+    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...cleanOptions(had.options), ...add } }));
+    if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
+    log(`cloud: account ${user.sub}: game options ${Object.entries(add).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    send(res, 200, { options: cleanOptions(record.options) });
   }
 
   // The saves an account without Cloud Saves still has in the cloud, for Account (download them before they go): their

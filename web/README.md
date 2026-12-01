@@ -955,8 +955,13 @@ Options has two groups:
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
 
 **The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
-sees settings.txt change, every 2 s), is kept in the account when signed in (`POST /api/account/options`; the account
-record's `options`, `/api/me` says `user.options`) and in this browser's localStorage (`cm0102-game-options`) when not.
+sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,
+the page sends only the options that changed (`POST /api/account/options { changes }`); the server merges them into the
+account record's `options` (`/api/me` says `user.options`), one read-change-write at a time per account
+(`cloud.mjs changeRecord`, which the statistics answer uses too), so two quick changes both stay. A change the server
+did not take waits in that account's queue in this browser (`cm0102-game-options-pending:<email>`): the next start
+counts it (over the account's) and sends it again. (Two server machines writing one account at the same instant are not
+ordered: the store has no conditional write.)
 Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
 other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
 (`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.

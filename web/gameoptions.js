@@ -41,31 +41,56 @@ export function optionsOfText(text) {
 }
 
 const LOCAL = 'cm0102-game-options';
-const readLocal = () => { try { return cleanOptions(JSON.parse(localStorage.getItem(LOCAL) ?? '{}')); } catch { return {}; } };
-const writeLocal = (o) => { try { localStorage.setItem(LOCAL, JSON.stringify(o)); return true; } catch { return false; } };
+const readJson = (key) => { try { return cleanOptions(JSON.parse(localStorage.getItem(key) ?? '{}')); } catch { return {}; } };
+const writeJson = (key, o) => { try { localStorage.setItem(key, JSON.stringify(o)); return true; } catch { return false; } };
+const readLocal = () => readJson(LOCAL);
+// The changes an account has not taken yet (the server did not answer): this account's own queue in this browser, so
+// another account signed in here does not get them. Read at the start (current) and sent again (flush).
+const pendingKey = (who) => `${LOCAL}-pending:${who}`;
 
-// me(): the account as /api/me told it (account.js); save(options): the account's write (account.js setOptions), true
-// when the server took it.
+// me(): the account as /api/me told it (account.js); save(changes): the account's write of these changes only, merged
+// on the server (account.js setOptions, cloud.mjs setOptions), true when the server took them.
 export function createOptionStore({ me, save, log = () => {} }) {
-  const signedIn = () => Boolean(me()?.user);
-  return {
-    // The player's choices: the account's when signed in (the browser's, the first time, until it has some).
+  const who = () => { const e = me()?.user?.email; return e ? String(e).toLowerCase() : null; };
+  const ownOf = () => cleanOptions(me()?.user?.options);
+  let chain = Promise.resolve();
+  const store = {
+    // The player's choices: signed out this browser's; signed in the account's (the browser's while it has none), with
+    // the changes it has not taken yet over them.
     current() {
-      if (!signedIn()) return readLocal();
-      const own = cleanOptions(me().user.options);
-      return Object.keys(own).length ? own : readLocal();
+      const w = who();
+      if (!w) return readLocal();
+      const own = ownOf();
+      return { ...(Object.keys(own).length ? own : readLocal()), ...readJson(pendingKey(w)) };
     },
-    // Keep these choices: in the account when signed in (its first choices start from the browser's), else here.
-    async keep(changes) {
-      const add = cleanOptions(changes), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      if (signedIn()) {
-        const own = cleanOptions(me().user.options), next = { ...(Object.keys(own).length ? own : readLocal()), ...add };
-        if (Object.keys(own).length && same(next, own)) return;
-        if (await save(next)) { log(`page: game options kept in the account (${Object.keys(add).join(', ')})`); return; }
-        log('page: game options: the account did not take them; kept in this browser');
-      }
-      const local = readLocal(), next = { ...local, ...add };
-      if (!same(next, local)) writeLocal(next);
+    // Keep these choices (only those that differ from the current ones): signed out here, signed in in the account,
+    // through this account's queue.
+    keep(changes) {
+      const now = store.current();
+      const add = Object.fromEntries(Object.entries(cleanOptions(changes)).filter(([k, v]) => now[k] !== v));
+      if (!Object.keys(add).length) return chain;
+      const w = who();
+      if (!w) { writeJson(LOCAL, { ...readLocal(), ...add }); return chain; }
+      writeJson(pendingKey(w), { ...readJson(pendingKey(w)), ...add });
+      return store.flush();
+    },
+    // Send this account's queue, one write at a time; what the server took leaves the queue (a newer change of the same
+    // option made meanwhile stays). An account with none yet gets the browser's choices with it.
+    flush() {
+      chain = chain.then(async () => {
+        const w = who();
+        if (!w) return;
+        const queued = readJson(pendingKey(w));
+        const send = { ...(Object.keys(ownOf()).length ? {} : readLocal()), ...queued };
+        if (!Object.keys(send).length) return;
+        if (!(await save(send).catch(() => false))) { log(`page: game options: the account did not take ${Object.keys(queued).join(', ')}; sent again at the next start`); return; }
+        const left = readJson(pendingKey(w));
+        for (const [k, v] of Object.entries(queued)) if (left[k] === v) delete left[k];
+        writeJson(pendingKey(w), left);
+        log(`page: game options kept in the account (${Object.keys(send).join(', ')})`);
+      });
+      return chain;
     },
   };
+  return store;
 }

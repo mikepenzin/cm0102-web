@@ -1169,6 +1169,7 @@ function runEngine(files, info) {
           // reads the file: the same game on every device of the account.
           await account.ready;
           const mine = optionStore.current(), text = withOptions(off.text, mine);
+          optionStore.flush();                               // the changes the account did not take last time, again
           if (off.changed || text !== off.text) {
             try {
               FS.writeFile('/user/settings.txt', text); sync();

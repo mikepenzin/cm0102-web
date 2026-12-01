@@ -182,7 +182,14 @@ try {
     const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
       user: { email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
-    await inside.route('**/api/account/options', (r) => { const o = JSON.parse(r.request().postData()).options; posted.push(o); kept = o; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options: o }) }); });
+    let serverUp = true;
+    await inside.route('**/api/account/options', (r) => {
+      const c = JSON.parse(r.request().postData()).changes;
+      posted.push(c);
+      if (!serverUp) { r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); return; }
+      kept = { ...kept, ...c };
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options: kept }) });
+    });
     const w = await inside.newPage();
     w.on('pageerror', (e) => errors.push(e.message));
     await w.goto(site.BASE);
@@ -192,8 +199,25 @@ try {
     check('signed in: the game starts with the account\'s options (another device chose them)',
       await w.evaluate(() => /^uncapped_attributes = on$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     await changeSchool(w);
-    check('signed in: a change goes to the account, with the ones it had', JSON.stringify(posted.at(-1)) === JSON.stringify({ uncapped_attributes: 'on', school_wonderkids: 'on' }), JSON.stringify(posted));
+    check('signed in: only the change goes to the account, which keeps the ones it had', JSON.stringify(posted.at(-1)) === JSON.stringify({ school_wonderkids: 'on' })
+      && JSON.stringify(kept) === JSON.stringify({ uncapped_attributes: 'on', school_wonderkids: 'on' }), `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     check('signed in: not kept in the browser instead', !(await w.evaluate(() => localStorage.getItem('cm0102-game-options'))));
+    // The server does not answer: the change waits in this account's queue; the reload starts with it and sends it again.
+    serverUp = false;
+    await w.click('#settings-open');
+    await w.waitForSelector('#settings-game select[data-option="faster_days"]', { timeout: 10000 });
+    await w.selectOption('#settings-game select[data-option="faster_days"]', 'off');
+    await w.waitForTimeout(400);
+    await w.click('#account-close');
+    check('the account did not take it: kept nowhere on the server', !('faster_days' in kept), JSON.stringify(kept));
+    serverUp = true;
+    const sentBefore = posted.length;
+    await w.reload();
+    await startIn(w);
+    await w.waitForTimeout(500);
+    check('the reload starts the game with it', await w.evaluate(() => /^faster_days = off$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
+      && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
   }
   check('no page errors', errors.length === 0, errors.join('; '));

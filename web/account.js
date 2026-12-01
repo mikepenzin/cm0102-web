@@ -717,10 +717,10 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       await refresh();
       return true;
     },
-    // The game's options the player chose (gameoptions.js, cloud.mjs setOptions): true when the server took them.
-    async setOptions(options) {
+    // Changes of the game's options (gameoptions.js), merged into the account's (cloud.mjs setOptions): true when taken.
+    async setOptions(changes) {
       const r = await fetch('/api/account/options', { method: 'POST', credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ options }) }).catch(() => null);
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes }) }).catch(() => null);
       if (!r?.ok) return false;
       // The account's copy, in place: no account change for the rest of the page (Squad Hub would redraw).
       const kept = await r.json().catch(() => null);
