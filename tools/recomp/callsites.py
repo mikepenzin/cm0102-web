@@ -19,6 +19,10 @@ CALL_SITES = {
     # each attribute row (0x87af90..0x87afc9), after its name label at 0x87af08; the attributes come from
     # staff_compute_non_player_attribute 0x543fd0 (0x87ad6b..0x87adb4).
     "staff_value": (0x87AFC9, 0x804100),
+    # Attributes above 20 (uncap.c): the value of each attribute cell of the player profile 0x87a510, from
+    # staff_get_player_attribute_for_viewer (fog of war on) or staff_compute_player_attribute (off).
+    "profile_attr_viewer": (0x87A754, 0x543440),
+    "profile_attr": (0x87A764, 0x543540),
     # Attribute groups (#43): the attribute area and the name label of each cell of the player profile
     # 0x87a510 (docs/research/2026-10-15-attribute-groups.md).
     "profile_area": (0x87A705, 0x55FBA0),

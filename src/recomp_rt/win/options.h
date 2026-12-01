@@ -39,6 +39,7 @@ typedef enum {
     OPT_GAME_PASSWORD,         /* text, empty: the password of a network game that this computer hosts (net_lobby.c) */
     OPT_SQUAD_NUMBERS_99,      /* switch, off: squad numbers up to 99 (squad_numbers.c) */
     OPT_ATTRIBUTE_SCHEME,      /* enum green|red, green: the colours of attribute_colours (columns.c) */
+    OPT_UNCAPPED_ATTRIBUTES,   /* switch, off: a player's attributes above 20 on his profile (uncap.c) */
     OPT_COUNT
 } OptionId;
 

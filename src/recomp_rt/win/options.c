@@ -73,6 +73,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each attribute label (columns.c); the browser page sets it from its Help box (rt_web_attribute_scheme). */
     [OPT_ATTRIBUTE_SCHEME] = {"attribute_scheme", KIND_ENUM, "green", "green|red",
         "attribute_scheme = green colours the best attribute numbers (16 to 20) green and the lowest (1 to 5) red. red turns it round: the best red, the lowest green."},
+    /* Read at each profile (uncap.c): only the screen changes, never the game. */
+    [OPT_UNCAPPED_ATTRIBUTES] = {"uncapped_attributes", KIND_SWITCH, "off", NULL,
+        "uncapped_attributes = on shows a player's attributes above 20 on his profile, as the old Uncap 20s patch did, in blue. These are values the original hides (the game caps what it shows at 20); the game itself plays the same."},
 };
 
 #define TEXT_MAX 1100

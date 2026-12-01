@@ -54,6 +54,7 @@ extern const uint32_t rt_site_ratings_area;
 #define COLOUR_MID 0xFD84u       /* 6 to 10: amber (255, 176, 32) */
 #define COLOUR_GOOD 0xA70Cu      /* 11 to 15: light green (160, 224, 96) */
 #define COLOUR_TOP 0x37E6u       /* 16 to 20: bright green (48, 255, 48) */
+#define COLOUR_ABOVE 0x5D7Fu     /* above 20 (option uncapped_attributes, uncap.c): light blue (90, 175, 255) */
 
 /* The condition and morale bands use red, amber and bright green. */
 static uint32_t condition_colour(int percent)
@@ -90,6 +91,7 @@ static uint32_t attribute_colour(const char *s)
     for (; *s >= '0' && *s <= '9' && n < 3; s++, n++) v = v * 10 + (*s - '0');
     while (*s == ' ') s++;
     if (!n || *s) return 0;
+    if (v > 20 && v < 100 && options_bool(OPT_UNCAPPED_ATTRIBUTES)) return COLOUR_ABOVE;   /* uncap.c */
     return columns_attribute_colour(v);
 }
 
