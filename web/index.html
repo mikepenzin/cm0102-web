@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>CM 01/02 in the Browser</title>
 <meta name="theme-color" content="#0b0d10">
 <meta name="mobile-web-app-capable" content="yes">
@@ -539,7 +539,7 @@
     .ed-attrs { grid-template-columns: 1fr; }
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
-    #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; }
+    #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; flex: none; }   /* its own height: the pane scrolls */
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -590,8 +590,22 @@
 
   /* Less motion asked for: nothing slides, pulses or fades in; what tells the state stays (the long-press ring fills, the
      busy mark turns, slower). */
+  /* Every dropdown of the page in one style (the site's raised face, line and radius, a chevron of its own): this rule
+     wins over each screen's older select rules, which keep only their width and margins. */
+  #app select { appearance: none; -webkit-appearance: none; font: inherit; color: var(--text); background-color: var(--raised);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2397a2af' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+    border: 1px solid var(--line); border-radius: var(--r); padding: 6px 32px 6px 11px; min-height: 34px; line-height: 1.3;
+    cursor: pointer; transition: border-color var(--ease), background-color var(--ease); }
+  #app select:hover { border-color: var(--line-hi); background-color: var(--raised-hi); }
+  #app select:focus { border-color: var(--accent); }
+  #app select:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+  #app select:disabled { opacity: .55; cursor: default; }
+  #app select.changed { border-color: var(--accent); }
+  #app select option { background: var(--panel); color: var(--text); }
+  @media (pointer: coarse) { #app select { min-height: 40px; } }   /* a finger's size; the text stays the page's (maximum-scale=1: no zoom on focus) */
   @media (prefers-reduced-motion: reduce) {
-    #canvas, button, a, input, select, textarea, .bar i, #app.fs #bar { transition: none; }
+    #canvas, button, a, input, select, textarea, .bar i, #app.fs #bar, #app select { transition: none; }
     #type-chip, .toast, .ping:not(.hold), #tour { animation: none; }
     .ping:not(.hold) { opacity: 0; }
     button:active:not(:disabled) { transform: none; }
