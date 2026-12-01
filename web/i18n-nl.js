@@ -637,7 +637,7 @@ export default {
   "Tap to type": "Tik om te typen",
   "Working…": "Bezig…",
   "Help us improve the game?": "Help je het spel te verbeteren?",
-  "May we count how long you play, how many saves and data sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game stops on an error, its message goes too.": "Mogen we tellen hoe lang je speelt, hoeveel saves en datasets je hebt en wat de taal van je browser is, onder een willekeurige id van deze browser? Nooit je bestanden, je naam of je IP-adres. Als het spel stopt op een fout, gaat de foutmelding ook mee.",
+  "Play statistics and error reports under a random id, never your files.": "Speelstatistieken en foutmeldingen onder een willekeurige id, nooit je bestanden.",
   "Allow": "Toestaan",
   "No thanks": "Nee, bedankt",
   "Saves": "Saves",

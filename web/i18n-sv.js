@@ -637,7 +637,7 @@ export default {
   "Tap to type": "Tryck och skriv",
   "Working…": "Arbetar…",
   "Help us improve the game?": "Hjälp oss förbättra spelet?",
-  "May we count how long you play, how many saves and data sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game stops on an error, its message goes too.": "Får vi räkna hur länge du spelar, hur många sparfiler och dataset du har och webbläsarens språk, under ett slumpat id för den här webbläsaren? Aldrig dina filer, ditt namn eller din IP-adress. Om spelet stannar på ett fel skickas även felmeddelandet.",
+  "Play statistics and error reports under a random id, never your files.": "Spelstatistik och felrapporter under ett slumpmässigt id, aldrig dina filer.",
   "Allow": "Tillåt",
   "No thanks": "Nej tack",
   "Saves": "Sparfiler",

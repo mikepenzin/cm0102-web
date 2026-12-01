@@ -348,7 +348,7 @@ sites in the original, each `gui_show_message_box` 0x5e8290 then `exit(-1)` 0x94
 the game with its caller, and a fatal one with the return addresses on its stack (`waits.c`), and the page's error box
 quotes it ("The game stopped on an error of its own: …"), so a report names the check that failed. Before that, a
 player's save that would not load reported only "The game ended with code -1" (14 November 2026).
-The page asks first (`CM_STATS` opt-in, the default): a card with Allow and No thanks, which look the same; before a
+The page asks first (`CM_STATS` opt-in, the default): a quiet strip at the bottom (one sentence, a Privacy link, Allow and No thanks, which look the same); before a
 yes nothing is sent and no id is stored, and No thanks sends only the answer with no id (`/api/stats/choice`), which the
 admin page counts as the share of players who said yes. Settings, Options changes the answer; off deletes the id.
 An account has its own answer (`stats` in its record, `on` or `off`; `/api/me` gives it, `POST /api/account/stats`

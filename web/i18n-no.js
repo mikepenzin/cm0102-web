@@ -637,7 +637,7 @@ export default {
   "Tap to type": "Trykk for å skrive",
   "Working…": "Jobber…",
   "Help us improve the game?": "Hjelpe oss å gjøre spillet bedre?",
-  "May we count how long you play, how many saves and data sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game stops on an error, its message goes too.": "Kan vi telle hvor lenge du spiller, hvor mange lagringer og datasett du har og språket i nettleseren din, under en tilfeldig id for denne nettleseren? Aldri filene dine, navnet ditt eller IP-adressen din. Hvis spillet stopper på en feil, sendes feilmeldingen også.",
+  "Play statistics and error reports under a random id, never your files.": "Spillstatistikk og feilrapporter under en tilfeldig id, aldri filene dine.",
   "Allow": "Tillat",
   "No thanks": "Nei takk",
   "Saves": "Lagringer",

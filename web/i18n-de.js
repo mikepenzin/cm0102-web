@@ -637,7 +637,7 @@ export default {
   "Tap to type": "Text eingeben",
   "Working…": "Bitte warten…",
   "Help us improve the game?": "Hilfst du uns, das Spiel zu verbessern?",
-  "May we count how long you play, how many saves and data sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game stops on an error, its message goes too.": "Dürfen wir zählen, wie lange du spielst, wie viele Spielstände und Datenbanken du hast und welche Sprache dein Browser nutzt, unter einer zufälligen ID dieses Browsers? Niemals deine Dateien, deinen Namen oder deine IP-Adresse. Wenn das Spiel bei einem Fehler stehen bleibt, geht auch dessen Meldung mit.",
+  "Play statistics and error reports under a random id, never your files.": "Spielstatistik und Fehlerberichte unter einer zufälligen ID, niemals deine Dateien.",
   "Allow": "Erlauben",
   "No thanks": "Nein danke",
   "Saves": "Spielstände",

@@ -22,7 +22,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // move: { start: 'YYYY-MM-DD' }: the move to a new address (move.js), with http://127.0.0.1:<port> as the old address and
 // http://localhost:<port> as the new one (two addresses of one server, as Fly serves both).
 // draw: true: the monthly draw (draw.mjs), its emails kept in mails.
-export async function startDemoSite({ adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false } = {}) {   // withLibrary false: a server with no library
+export async function startDemoSite({ adminToken, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode } = {}) {   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -71,7 +71,7 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     await new Promise((r) => probe.close(r));
   }
   const server = createApp({ draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null,
-    stats: createStats({ store: statsStore(null) }), statsMode: 'optout', adminToken, early,
+    stats: createStats({ store: statsStore(null) }), statsMode: statsMode ?? 'optout', adminToken, early,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;

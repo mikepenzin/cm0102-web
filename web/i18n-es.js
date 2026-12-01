@@ -589,7 +589,7 @@ export default {
   "Tap to type": "Toca para escribir",
   "Working…": "Trabajando…",
   "Help us improve the game?": "¿Nos ayudas a mejorar el juego?",
-  "May we count how long you play, how many saves and data sets you keep and your browser's language, under a random id of this browser? Never your files, your name or your IP address. If the game stops on an error, its message goes too.": "¿Podemos contar cuánto juegas, cuántas partidas y bases de datos guardas y el idioma de tu navegador, con un id aleatorio de este navegador? Nunca tus archivos, tu nombre ni tu dirección IP. Si el juego se detiene por un error, también se envía su mensaje.",
+  "Play statistics and error reports under a random id, never your files.": "Estadísticas de juego e informes de errores con un id aleatorio, nunca tus archivos.",
   "Allow": "Permitir",
   "No thanks": "No, gracias",
   "Saves": "Partidas",
