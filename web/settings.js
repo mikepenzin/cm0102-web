@@ -1,0 +1,115 @@
+// Settings (docs/superpowers/specs/2026-12-01-settings-screen-design.md): one screen for the account and the options.
+// The Account dialog (#account) is the Settings dialog: its Account tab is account.js's as before, its Options tab
+// holds the page's settings (Language, Colours, Statistics: moved from Help with their ids, so their own code runs
+// them) and the game's options. The game's options are the rows of the game's options box
+// (src/recomp_rt/win/options_screen.c), in its groups and order, with its words, less the rows a browser has no use
+// for (Remember window, Save folder; Best attributes is the Colours row above). They come from the engine each time
+// the tab is drawn (rt_web_options) and a change goes to it (rt_web_option); the engine holds it and makes it the next
+// time the game waits for the player (web_options.c), as a click in the game's box would.
+import { onLanguage, t } from './i18n.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// [option, label, note, choices]: choices null is On / Off. The labels and notes as the game's box has them.
+const GROUPS = () => [
+  [t('Screen'), [
+    ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
+    ['sharp_picture', t('Sharp picture'), ''],
+    ['sound', t('All sound'), t('When the page loads again')],
+    ['attribute_colours', t('Attribute colours'), ''],
+    ['condition_colours', t('Condition colours'), ''],
+    ['foreign_colours', t('Foreign colours'), ''],
+    ['match_columns', t('Match columns'), t('When the tactics or match screen opens next')],
+    ['attribute_groups', t('Attribute groups'), t('When a profile opens next')],
+  ]],
+  [t('Game'), [
+    ['space_to_continue', t('Space to continue'), ''],
+    ['shortcuts', t('Shortcut keys'), ''],
+    ['clickable_names', t('Clickable names'), ''],
+    ['squad_views', t('Team views'), ''],
+    ['full_player_search', t('Full player search'), t('From the next game day')],
+    ['faster_days', t('Faster holidays'), ''],
+    ['save_backups', t('Save backups'), ''],
+    ['changing_rules', t('Changing rules'), t('Default for a new game: Setup Game sets each game')],
+  ]],
+  [t('Network'), [
+    ['online_play', t('Online play'), t('Off: LAN games only')],
+  ]],
+  [t('Squads'), [
+    ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
+    ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next')],
+    ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School')],
+  ]],
+];
+
+// module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.
+// onAccount(): the Account tab is chosen (account.js draws the account).
+export function mountSettings({ module, running, log, onAccount = () => {} }) {
+  const dialog = $('account'), gameBox = $('settings-game');
+  const held = new Set();                         // options changed here since the tab was last drawn
+  const tabs = [...document.querySelectorAll('#settings-tabs [role="tab"]')];
+  const show = (name) => {
+    for (const b of tabs) {
+      const on = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      $(b.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (name === 'options') { held.clear(); drawGame(); } else onAccount();
+  };
+  for (const b of tabs) b.onclick = () => show(b.dataset.tab);
+  $('settings-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    show(next.dataset.tab);
+    next.focus();
+  });
+
+  const engine = () => {
+    const M = module();
+    return running() && typeof M?._rt_web_options === 'function' && typeof M.ccall === 'function' ? M : null;
+  };
+  function values(M) {
+    const out = {};
+    try {
+      for (const line of String(M.ccall('rt_web_options', 'string', [], []) ?? '').split('\n')) {
+        const k = line.indexOf('=');
+        if (k > 0) out[line.slice(0, k)] = line.slice(k + 1);
+      }
+    } catch (e) { log(`page: settings: the game's options not read: ${e.message}`); }
+    return out;
+  }
+  function drawGame() {
+    const M = engine();
+    if (!M) {
+      gameBox.innerHTML = `<p class="small">${esc(t('Start the game to change its options. The game\'s own Options box has them too.'))}</p>`;
+      return;
+    }
+    const v = values(M);
+    gameBox.innerHTML = GROUPS().map(([group, rows]) => `<h4>${esc(group)}</h4>${rows.filter(([id]) => id in v).map(([id, label, note, choices]) => {
+      const opts = choices ?? [['on', t('On')], ['off', t('Off')]];
+      const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
+      return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
+        `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
+    }).join('')}`).join('');
+  }
+  gameBox.addEventListener('change', (e) => {
+    const s = e.target.closest('select[data-option]');
+    const M = engine();
+    if (!s || !M) return;
+    let taken = 0;
+    try { taken = M.ccall('rt_web_option', 'number', ['string', 'string'], [s.dataset.option, s.value]); } catch (err) { log(`page: settings: ${err.message}`); }
+    log(`page: settings: ${s.dataset.option} = ${s.value}${taken ? '' : ' not taken'}`);
+    if (taken) held.add(s.dataset.option);
+    drawGame();
+  });
+  onLanguage(() => { if (dialog.open && !$('settings-options').hidden) drawGame(); });
+
+  return {
+    show,
+    // Settings on a tab: 'options' (the gear) or 'account' (account.js opens it so).
+    open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
+  };
+}

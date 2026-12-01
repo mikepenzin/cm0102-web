@@ -660,7 +660,17 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     return me;
   }
 
-  const open = () => { say(''); render(); dialog.showModal(); };
+  // The Account tab of Settings (settings.js): this dialog with that tab chosen.
+  const open = () => { say(''); render(); selectTab(); if (!dialog.open) dialog.showModal(); };
+  const selectTab = () => {
+    for (const b of document.querySelectorAll('#settings-tabs [role="tab"]')) {
+      const on = b.dataset.tab === 'account';
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      const panel = $(b.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+    }
+  };
   onLanguage(() => render());                    // the button's label, and the dialog when it is open
   button.onclick = open;
   $('account-close').onclick = () => dialog.close();
@@ -690,6 +700,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     ready,                                       // resolves to the account, once asked
     get me() { return me; },
     open,
+    refresh() { say(''); render(); },             // the Account tab chosen in Settings
     // A line for a player who could have Cloud Saves and has not (Saved games, after a save), or null.
     promo() {
       if (!me?.auth || me.user?.cloud || me.offer?.free === undefined) return null;

@@ -18,6 +18,7 @@ import { createCloudSync, keepInCloud, legalLinks, mountAccount, plansHtml } fro
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
+import { mountSettings } from './settings.js';
 import { retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
@@ -480,6 +481,10 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+// Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account.
+const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh() });
+$('settings-open').onclick = () => settings.open('options');
+$('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
 mountDraw({ account, toast, log });                     // the monthly draw (drawui.js)
 account.ready.then((me) => { $('help-cloud').hidden = !me?.auth; });
 // The Scout (scout.js): whether this browser's account is a member, kept from each answer of /api/me, so a member
@@ -1595,7 +1600,7 @@ async function start() {
     $('help-report').hidden = false;
     $('help-report-open').onclick = () => { $('help').close(); report.open({ where: 'Help' }); };
     $('help-machine-report').hidden = false;
-    $('help-machine-report').onclick = () => { $('help').close(); report.open({ where: 'Help, a better word' }); };
+    $('help-machine-report').onclick = () => { $('account').close(); report.open({ where: 'Settings, a better word' }); };
   }
   const { problems, warnings } = requirements(info);
   sweepDisk().then((n) => { if (n) log(`page: ${n} unfinished file${n > 1 ? 's' : ''} of an earlier visit removed from the browser's disk`); });

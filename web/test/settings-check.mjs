@@ -1,0 +1,76 @@
+// The Settings screen in a browser (settings.js; docs/superpowers/specs/2026-12-01-settings-screen-design.md): the gear
+// opens Settings on Options, the Account button on Account; Language, Colours and Statistics are in Options and gone
+// from Help; before the start the game's options wait for the game; once it runs, its options show the engine's values
+// and a change goes to the engine (rt_web_option), held until the game waits for the player.
+// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/settings-check.mjs [screenshot folder]
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { startDemoSite } from './demo-site.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `settings-${name}.png`) }); } };
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+
+const site = await startDemoSite({ adminToken: 'an-admin-token-of-16-chars-x' });
+const browser = await chromium.launch();
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(site.BASE);
+  await p.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+  await p.reload();
+  await p.waitForSelector('#settings-open');
+  // Help is help only.
+  check('Help has no Language, Colours or Statistics any more', await p.locator('#help #help-lang, #help #help-colours, #help #help-stats').count() === 0);
+  check('Help points to Settings', await p.locator('#help #help-settings').count() === 1);
+  // Before the game starts.
+  await p.click('#settings-open');
+  await p.waitForSelector('#account[open]');
+  const tab = () => p.evaluate(() => document.querySelector('#settings-tabs [aria-selected="true"]')?.dataset.tab);
+  check('the gear opens Settings on Options', await tab() === 'options' && await p.isVisible('#settings-options') && await p.isHidden('#account-panel'));
+  check('Options has Language (and Colours and Statistics, when they apply)', await p.locator('#settings-options #help-lang').count() === 1
+    && await p.locator('#settings-options #help-colours').count() === 1 && await p.locator('#settings-options #help-stats').count() === 1);
+  check('before the start: the game\'s options wait for the game', /Start the game to change its options/.test(await p.textContent('#settings-game'))
+    && await p.locator('#settings-game select').count() === 0, await p.textContent('#settings-game'));
+  await shot(p, 'before-start');
+  await p.click('#settings-tab-account');
+  check('the Account tab shows the account', await tab() === 'account' && await p.isVisible('#account-panel') && await p.isHidden('#settings-options'));
+  await p.click('#account-close');
+  // The game runs.
+  if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+  await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+  await p.evaluate(() => { window.__options.uncapped_attributes = 'off'; });
+  await p.click('#settings-open');
+  await p.waitForSelector('#settings-game select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
+  const game = await p.textContent('#settings-game');
+  check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Attributes above 20/.test(game)
+    && /School: wonderkids only/.test(game) && /Faster holidays/.test(game), game.slice(0, 300));
+  check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
+  check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
+  await p.selectOption('#settings-game select[data-option="uncapped_attributes"]', 'on');
+  await p.waitForTimeout(300);
+  check('a change goes to the engine', JSON.stringify(await p.evaluate(() => window.__optionCalls)) === JSON.stringify([['uncapped_attributes', 'on']]),
+    JSON.stringify(await p.evaluate(() => window.__optionCalls)));
+  check('and the row says when it applies', /Applies when the game next waits for you/.test(await p.textContent('#settings-game')));
+  await shot(p, 'game-options');
+  await p.click('#account-close');
+  await p.click('#settings-open');
+  check('opened again, the row shows the value the engine has', await p.$eval('#settings-game select[data-option="uncapped_attributes"]', (s) => s.value) === 'on');
+  // Language from Settings.
+  await p.selectOption('#help-lang', 'de');
+  await p.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 5000 }).catch(() => {});
+  check('Language from Settings changes the page\'s language', await p.evaluate(() => document.documentElement.lang) === 'de');
+  await p.selectOption('#help-lang', 'en');
+  check('no page errors', errors.length === 0, errors.join('; '));
+} finally {
+  await browser.close();
+  await site.close();
+}
+console.log(ok ? 'settings check: all ok' : 'settings check: FAILED');
+process.exit(ok ? 0 : 1);

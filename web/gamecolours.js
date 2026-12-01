@@ -36,7 +36,7 @@ export function mountGameColours({ module, access, log, signIn = () => {}, joini
     give();
   };
   lockedBox.addEventListener('click', (e) => {
-    if (e.target.closest('[data-early-signin]')) { $('help').close(); signIn(); }
+    if (e.target.closest('[data-early-signin]')) { box.closest('dialog')?.close(); signIn(); }
     else if (e.target.closest('.early-join')) joining();       // the link opens the membership page in a new tab
   });
   select.addEventListener('change', () => {
