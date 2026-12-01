@@ -486,6 +486,15 @@ uint32_t rt_alloc_zero(uint32_t size)
     return a;
 }
 
+/* 1 when addr is a block of the heap in use (not freed), for a fix that must not free a block twice
+ * (src/recomp_rt/win/coaches_panel.c). With the bump heap of tests, which keeps no state, always 1. */
+int rt_heap_live(uint32_t addr)
+{
+    if (rt_heap_bump) return 1;
+    if (in_zone(addr)) return addr >= RT_ZONE_BASE + HDR && addr < zone_top && h_state(addr) == MAGIC_USED;
+    return addr >= RT_HEAP_BASE + HDR && addr < heap_top && h_state(addr) == MAGIC_USED;
+}
+
 void rt_free(uint32_t addr)
 {
     if (!addr || rt_heap_bump) return;

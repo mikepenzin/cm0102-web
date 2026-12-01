@@ -52,6 +52,7 @@ void wrf80(uint8_t *m, uint32_t a, double v);
  * that free_game_data frees (0x830398 -> 0x59a5a0 -> 0x9462bb), read a record's first word (a sum of money) as a
  * vtable, and the old test (below 0xfff00000) let a debt of a few million through. */
 uint32_t rt_heap_top(void);
+int rt_heap_live(uint32_t addr);   /* a heap block in use (heap.c) */
 /* Also not 0x21000000 to 0x60000000: no block of the game lies there (the native RECOMP_GUARD protects the range),
  * but in the browser it holds the engine's own data, C stack and heap (host/web.c), so a sum of money in that range
  * taken for a pointer would read, or let the runtime write, the engine's memory. */
