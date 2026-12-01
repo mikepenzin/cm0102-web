@@ -1,7 +1,8 @@
 // The Settings screen in a browser (settings.js; docs/superpowers/specs/2026-12-01-settings-screen-design.md): the gear
 // opens Settings on Options, the Account button on Account; Language, Colours and Statistics are in Options and gone
 // from Help; before the start the game's options wait for the game; once it runs, its options show the engine's values
-// and a change goes to the engine (rt_web_option), held until the game waits for the player.
+// and a change goes to the engine (rt_web_option), held until the game waits for the player. Early access: the game's
+// options ('game-options') and each new option (its own key) show the locked line to a player who has them not yet.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/settings-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -72,6 +73,43 @@ try {
   await p.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 5000 }).catch(() => {});
   check('Language from Settings changes the page\'s language', await p.evaluate(() => document.documentElement.lang) === 'de');
   await p.selectOption('#help-lang', 'en');
+  // Early access (features.js): the game's options here are a feature ('game-options'), and each new option has its own key.
+  const soon = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+  const member = (legend, features) => ({ auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+    early: { legend, features } });
+  for (const [what, me] of [['game options early, no Club Legend', member(false, { 'game-options': soon })],
+    ['game options early, a Club Legend', member(true, { 'game-options': soon })],
+    ['one new option early, no Club Legend', member(false, { 'uncapped-attributes': soon })]]) {
+    const c = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.reload();
+    // The start box shows while game files are to be fetched; a later visit of the same browser starts at once.
+    await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+    await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await q.waitForTimeout(600);                            // /api/me answered
+    await q.click('#settings-open');
+    await q.waitForSelector('#account[open]');
+    const rows = await q.locator('#settings-game select[data-option]').count();
+    const lockedLines = await q.locator('#settings-game .early-locked').count();
+    if (what.startsWith('game options early, no')) {
+      check(`${what}: the locked line in place of the game's options`, rows === 0 && lockedLines === 1, `${rows} rows, ${lockedLines} lines`);
+      check(`${what}: Language stays`, await q.isVisible('#help-lang'));
+    } else if (what.startsWith('game options early, a')) {
+      check(`${what}: the options with the Early access badge`, rows > 10 && await q.locator('#settings-game .early-badge').count() >= 1 && lockedLines === 0,
+        `${rows} rows`);
+    } else {
+      check(`${what}: its row has the locked line, the other options stay`, lockedLines === 1
+        && await q.locator('#settings-game select[data-option="uncapped_attributes"]').count() === 0
+        && await q.locator('#settings-game select[data-option="school_wonderkids"]').count() === 1 && rows > 10, `${rows} rows, ${lockedLines} lines`);
+    }
+    await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
+    await c.close();
+  }
   // Help, Colours: a shortcut to the one Colours row of Settings, Options, on a narrow phone (the supporter email
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],
@@ -86,6 +124,8 @@ try {
     await q.reload();
     await q.waitForSelector('#help-open');
     check(`${what}: before the game runs, no Colours row and no shortcut`, await q.isHidden('#help-colours-go'));
+    // The start box shows while game files are to be fetched; a later visit of the same browser starts at once.
+    await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
     if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
     await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     if (me) await q.waitForFunction(() => !document.getElementById('help-colours-locked').hidden, null, { timeout: 10000 }).catch(() => {});

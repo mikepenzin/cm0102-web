@@ -481,8 +481,17 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
-// Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account.
-const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh() });
+// A feature of features.js: its early-access state, its badge and its locked line (early.js).
+const featureAccess = (key) => {
+  const state = earlyState(account.me, key);
+  return { state, badge: state === 'early' ? ` ${badgeHtml()}` : '',
+    locked: state === 'locked' ? lockedHtml(account.me.early.features[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
+};
+// Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
+// there are a feature in early access (features.js 'game-options').
+const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
+  access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend() });
+account.onAccountChange(() => settings.refresh());
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
 $('help-colours-go').onclick = () => { $('help').close(); settings.openColours(); };
@@ -1197,12 +1206,6 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
-      // A feature of features.js for the editor: its early-access state, its badge and its locked line (early.js).
-      const featureAccess = (key) => {
-        const state = earlyState(account.me, key);
-        return { state, badge: state === 'early' ? ` ${badgeHtml()}` : '',
-          locked: state === 'locked' ? lockedHtml(account.me.early.features[key], { signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }) : '' };
-      };
       const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, isRunning: () => running,
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).

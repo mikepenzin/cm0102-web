@@ -5,13 +5,16 @@
 // (src/recomp_rt/win/options_screen.c), in its groups and order, with its words, less the rows a browser has no use
 // for (Remember window, Save folder; Best attributes is the Colours row above). They come from the engine each time
 // the tab is drawn (rt_web_options) and a change goes to it (rt_web_option); the engine holds it and makes it the next
-// time the game waits for the player (web_options.c), as a click in the game's box would.
+// time the game waits for the player (web_options.c), as a click in the game's box would. The game's options here are a
+// feature in early access (features.js 'game-options'): a Club Legend sees them with the badge while it is early, any
+// other player the locked line (early.js) in their place; the game's own Options box has them for everyone.
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// [option, label, note, choices]: choices null is On / Off. The labels and notes as the game's box has them.
+// [option, label, note, choices, feature]: choices null is On / Off; feature: the option's own key in features.js (every
+// new option has one: it is Club Legends' first, as any new feature). The labels and notes as the game's box has them.
 const GROUPS = () => [
   [t('Screen'), [
     ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
@@ -38,14 +41,19 @@ const GROUPS = () => [
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
-    ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next')],
-    ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School')],
+    ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next'), null, 'uncapped-attributes'],
+    ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School'), null, 'school-wonderkids'],
   ]],
 ];
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.
-// onAccount(): the Account tab is chosen (account.js draws the account).
-export function mountSettings({ module, running, log, onAccount = () => {} }) {
+// onAccount(): the Account tab is chosen (account.js draws the account). access(): the early access of the game's options
+// (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend.
+export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
+  joining = () => {} }) {
+  // access(key): the early access of features.js key (the section's own without one).
+  const OPEN = { state: 'open', badge: '', locked: '' };
+  const accessOf = (key) => (key ? access(key) ?? OPEN : access());
   const dialog = $('account'), gameBox = $('settings-game');
   const held = new Set();                         // options changed here since the tab was last drawn
   const tabs = [...document.querySelectorAll('#settings-tabs [role="tab"]')];
@@ -82,22 +90,31 @@ export function mountSettings({ module, running, log, onAccount = () => {} }) {
     return out;
   }
   function drawGame() {
+    const a = accessOf();
+    if (a.state === 'locked') { gameBox.innerHTML = a.locked; return; }
+    const badge = a.state === 'early' ? `<p class="small">${a.badge}</p>` : '';
     const M = engine();
     if (!M) {
-      gameBox.innerHTML = `<p class="small">${esc(t('Start the game to change its options. The game\'s own Options box has them too.'))}</p>`;
+      gameBox.innerHTML = `${badge}<p class="small">${esc(t('Start the game to change its options. The game\'s own Options box has them too.'))}</p>`;
       return;
     }
     const v = values(M);
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = gameBox.contains(document.activeElement) ? document.activeElement.dataset.option : null;
-    gameBox.innerHTML = GROUPS().map(([group, rows]) => `<h4>${esc(group)}</h4>${rows.filter(([id]) => id in v).map(([id, label, note, choices]) => {
+    gameBox.innerHTML = badge + GROUPS().map(([group, rows]) => `<h4>${esc(group)}</h4>${rows.filter(([id]) => id in v).map(([id, label, note, choices, feature]) => {
+      const own = feature ? accessOf(feature) : OPEN;
+      if (own.state === 'locked') return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
       const opts = choices ?? [['on', t('On')], ['off', t('Off')]];
       const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
+        `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
     }).join('')}`).join('');
     if (had) gameBox.querySelector(`select[data-option="${had}"]`)?.focus();
   }
+  gameBox.addEventListener('click', (e) => {                // the locked line (early.js)
+    if (e.target.closest('[data-early-signin]')) show('account');
+    else if (e.target.closest('.early-join')) joining();
+  });
   gameBox.addEventListener('change', (e) => {
     const s = e.target.closest('select[data-option]');
     const M = engine();
@@ -112,6 +129,8 @@ export function mountSettings({ module, running, log, onAccount = () => {} }) {
 
   return {
     show,
+    // The account changed (signed in, a Club Legend now): the game's options follow.
+    refresh() { if (dialog.open && !$('settings-options').hidden) drawGame(); },
     // Settings on a tab: 'options' (the gear) or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours

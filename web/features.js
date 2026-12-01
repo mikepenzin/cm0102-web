@@ -1,7 +1,8 @@
 // The page's features in early access (web/README.md, "Levels and early access"): a new feature adds its line here
 // when it is built, { key, name } (key: a-z, 0-9 and -, the name in English for the admin page), and gates its entry
 // point with early.js (earlyState, lockedHtml). The server (early.mjs) gives a key it sees for the first time 14 days
-// of Club Legends only; the admin page's Early access tab changes the day. Features already out are not listed.
+// of Club Legends only; the admin page's Early access tab changes the day. Features already out are not listed. A new
+// option of the game is a feature too: its own key here, and in settings.js GROUPS.
 export const FEATURES = [
   { key: 'shortlist', name: 'Scout to shortlist' },          // Squad Hub: a Scout player onto a manager's Short List (shortlist.js)
   { key: 'scout-request', name: 'Scout a player' },          // Squad Hub: the manager's club asks its scouts to watch him (shortlist.js)
@@ -11,4 +12,8 @@ export const FEATURES = [
   { key: 'player-details', name: 'Player details' },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)
   { key: 'attribute-colours', name: 'Attribute colours' },  // Squad Hub: green or red for the best 1-20 values (the viewer's choice)
   { key: 'game-colours', name: 'Game colours' },            // Help: the game's attribute numbers with Squad Hub's choice (gamecolours.js)
+  { key: 'game-options', name: 'Game options' },            // Settings, Options: the game's options from the page (settings.js)
+  // Each new game option is a feature (settings.js GROUPS, its fifth field): its row in Settings, Options.
+  { key: 'uncapped-attributes', name: 'Option: attributes above 20' },
+  { key: 'school-wonderkids', name: 'Option: School wonderkids only' },
 ];
