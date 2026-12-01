@@ -178,7 +178,7 @@ opens `/admin` in a new tab. The token is for scripts:
 `curl -H "Authorization: Bearer <token>" https://<your-app>.fly.dev/api/admin/stats`. `fly logs` shows
 `statistics: on (opt-in: the page asks first), kept in the bucket`: each player is asked once, and only those who allow
 them are counted (the admin page shows the share who said yes). `CM_STATS=optout` counts everyone until they turn them
-off in Help, with no question (EU consent rules want the question); `CM_STATS=off` turns them off.
+off in Settings, Options, with no question (EU consent rules want the question); `CM_STATS=off` turns them off.
 
 **A notice when a player sends a report.** Set a webhook and each report a player sends (Send to the developer) gives
 you a short message: the game's error, the browser, whether there is a note, the save's name and size, and a link to

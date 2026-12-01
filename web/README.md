@@ -941,7 +941,8 @@ colours are someone else's early access, the access line.
 
 Options has two groups:
 
-- **This page**: Language, Colours (early access `game-colours`) and Statistics, kept in this browser. Their blocks
+- **This page**: Language and Colours (early access `game-colours`), kept in this browser; Statistics is last, below the
+  game's options, out of the way. Their blocks
   keep their old ids (`help-lang`, `help-colours`, `help-stats`), so loader.js and gamecolours.js run them unchanged.
 - **The game**: the rows of the game's own options box (`src/recomp_rt/win/options_screen.c`), in its groups and order
   (Screen, Game, Network, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser;
