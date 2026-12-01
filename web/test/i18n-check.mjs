@@ -1,5 +1,5 @@
 // The page's language (web/i18n.js, web/README.md "Languages") on the stand-in site (demo-site.mjs): ?lang= and the
-// browser's language choose it, Help's Language choice changes it at once with no reload (an open dialog too), and the
+// browser's language choose it, Settings' Language choice changes it at once with no reload (an open dialog too), and the
 // choice is kept. A stand-in German table is served in place of i18n-de.js, so the check does not hang on the wording.
 //   NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs
 import { createRequire } from 'node:module';
@@ -39,12 +39,15 @@ try {
     await p.goto(`${site.BASE}/?lang=de`);
     await start(p);
     await p.locator('#help-open').click();
-    const help = await p.evaluate(() => ({ title: document.getElementById('help-title').textContent, lang: document.documentElement.lang,
-      options: [...document.querySelectorAll('#help-lang option')].map((o) => o.value), chosen: document.getElementById('help-lang')?.value }));
-    check('?lang=de: Help\'s title in German, the page\'s lang de', help.title === 'So spielst du hier' && help.lang === 'de', JSON.stringify(help));
-    check('Help\'s Language choice: English and the nine of the game, the page\'s one chosen',
-      help.options.join(',') === 'en,es,pt,it,fr,de,nl,da,no,sv' && help.chosen === 'de', JSON.stringify(help));
+    const helpTitle = await p.textContent('#help-title');
     await p.locator('#help-close').click();
+    await p.locator('#settings-open').click();
+    const help = await p.evaluate((title) => ({ title, lang: document.documentElement.lang,
+      options: [...document.querySelectorAll('#help-lang option')].map((o) => o.value), chosen: document.getElementById('help-lang')?.value }), helpTitle);
+    check('?lang=de: Help\'s title in German, the page\'s lang de', help.title === 'So spielst du hier' && help.lang === 'de', JSON.stringify(help));
+    check('Settings\' Language choice: English and the nine of the game, the page\'s one chosen',
+      help.options.join(',') === 'en,es,pt,it,fr,de,nl,da,no,sv' && help.chosen === 'de', JSON.stringify(help));
+    await p.locator('#account-close').click();
     await p.evaluate(() => { window.__same = true; });
     await p.locator('#saves-open').click();
     const before = await p.textContent('#saves-title');
@@ -146,6 +149,11 @@ try {
     await p.locator('#account-open').click();
     const account = await english();
     await p.locator('#account-close').click();
+    await p.locator('#settings-open').click();
+    await p.waitForSelector('#settings-game select', { timeout: 10000 }).catch(() => {});
+    const settings = await english();
+    const optionRows = await p.locator('#settings-game select').count();
+    await p.locator('#account-close').click();
     await p.locator('#help-open').click();
     const help = await english();
     // The Editor's Scout as a free player: its filters, 3 matches and the invitation.
@@ -162,12 +170,13 @@ try {
     const scout = await english();
     const invited = await p.isVisible('#scout-invite');
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, help, scout };
+    const left = { startBox, tour, saves, tabs, account, settings, help, scout };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
-    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Help, the toasts, a refused upload and the Scout', n === 0,
+    check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
     check('the toasts and the refusal were seen: saved, the cloud hint, and junk.sav refused in Saved games', toastsSeen >= 2 && /junk\.sav/.test(refusal),
       `${await p.evaluate(() => window.__toasts.join(' | '))} || ${refusal}`);
+    check('Settings was swept with the game\'s options showing', optionRows > 10, String(optionRows));
     check('the Scout was swept as a free player (its invitation showed)', invited);
     check('an early database was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
     check('the engine log stays English', !/DE:/.test(log));

@@ -547,20 +547,20 @@ try {
     check('early access: no Nationality filter in the Scout either', await p2.locator('#scout-filters [data-k="nation"]').count() === 0);
     await ctx2.close();
   }
-  // ---- The game's attribute colours (gamecolours.js, Help: Colours): one choice with Squad Hub's, in early access. ----
+  // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.member);
     await p.click('#editor-close');
     check('colours: the game gets green at the start', (await p.evaluate(() => window.__schemes)).join() === 'green', (await p.evaluate(() => window.__schemes)).join());
-    await p.click('#help-open');
-    await p.waitForSelector('#help[open]');
-    check('colours: Help shows the choice, green for the best', await p.isVisible('#help-colours-pick') && await p.inputValue('#help-colours-pick') === 'green'
+    await p.click('#settings-open');
+    await p.waitForSelector('#account[open]');
+    check('colours: Settings shows the choice, green for the best', await p.isVisible('#help-colours-pick') && await p.inputValue('#help-colours-pick') === 'green'
       && !(await p.isVisible('#help-colours-locked')));
     await p.selectOption('#help-colours-pick', 'red');
-    check('colours: red in Help goes to the game', (await p.evaluate(() => window.__schemes)).at(-1) === 'red');
-    await shot(p, 'help-colours');
-    await p.click('#help-close');
+    check('colours: red in Settings goes to the game', (await p.evaluate(() => window.__schemes)).at(-1) === 'red');
+    await shot(p, 'settings-colours');
+    await p.click('#account-close');
     await p.click('#saves-open');
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
@@ -576,18 +576,18 @@ try {
     await ctx2.addInitScript(() => { try { localStorage.setItem('cm0102-attribute-colours', 'red'); } catch { /* none */ } });
     const p2 = await editorOn(ctx2, { ...ME.member, early: { legend: false, features: { 'game-colours': day } } });
     await p2.click('#editor-close');
-    await p2.click('#help-open');
-    await p2.waitForSelector('#help[open]');
+    await p2.click('#settings-open');
+    await p2.waitForSelector('#account[open]');
     check('colours early, no Club Legend: the locked line in place of the choice', await p2.isVisible('#help-colours-locked .early-locked')
       && !(await p2.isVisible('#help-colours-pick')));
     check('colours early, no Club Legend: the game keeps green', !(await p2.evaluate(() => window.__schemes)).includes('red'));
-    await shot(p2, 'help-colours-locked');
+    await shot(p2, 'settings-colours-locked');
     await ctx2.close();
     const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p3 = await editorOn(ctx3, { ...ME.member, early: { legend: true, features: { 'game-colours': day } } });
     await p3.click('#editor-close');
-    await p3.click('#help-open');
-    await p3.waitForSelector('#help[open]');
+    await p3.click('#settings-open');
+    await p3.waitForSelector('#account[open]');
     check('colours early, a Club Legend: the choice with the Early access badge', await p3.isVisible('#help-colours-pick')
       && await p3.locator('#help-colours-badge .early-badge').count() === 1);
     await ctx3.close();

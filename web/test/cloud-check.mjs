@@ -852,7 +852,7 @@ try {
     await signInHere({ sub: '7300001', email: 'newer@example.com', email_verified: true, name: 'Newer' });
     await p.waitForTimeout(500);
     check('a new account: counted from its sign-in, no notice', await meStats() === 'on' && await p.isHidden('#stats-notice'), String(await meStats()));
-    check('Help, Statistics shows them on', await p.evaluate(() => document.getElementById('help-stats-on').checked));
+    check('Settings, Options shows them on', await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.evaluate(() => fetch('/auth/logout', { method: 'POST', headers: { 'x-cm': '1' } }));
     // An account made before accounts were counted: its record has no answer.
     await s3.put('accounts/7300002.json', Buffer.from(JSON.stringify({ sub: '7300002', email: 'older@example.com', plan: 'free', created: '2026-09-01T00:00:00.000Z' })), { type: 'application/json' });
@@ -862,23 +862,23 @@ try {
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
     check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
-      && /change it any time in Help, Statistics/.test(noticeText) && (await p.textContent('#stats-notice-ok')) === 'OK'
+      && /change it any time in Settings, Options/.test(noticeText) && (await p.textContent('#stats-notice-ok')) === 'OK'
       && await p.locator('#stats-notice button').count() === 1, noticeText.slice(0, 300));
     check('and not the question of the browser beside it', await p.isHidden('#consent'));
     await shot(p, 'stats-notice');
     check('not counted before OK', await meStats() === null);
     await p.click('#stats-notice-ok');
     await waitFor('the answer', async () => (await meStats()) === 'on');
-    check('OK, after a No in this browser: the account is counted, the notice gone, Help shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
+    check('OK, after a No in this browser: the account is counted, the notice gone, Settings shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
       && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
     await p.waitForSelector('#go');
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
-    await p.click('#help-open');
+    await p.click('#settings-open');
     await p.uncheck('#help-stats-on');
     await waitFor('off', async () => (await meStats()) === 'off');
-    check('Help, Statistics turns the account off', await meStats() === 'off');
+    check('Settings, Options turns the account off', await meStats() === 'off');
     await sctx.close();
   }
 

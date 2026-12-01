@@ -39,7 +39,7 @@ try {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
   await p.goto(BASE);
-  // Red for the best, chosen once (as the choice in Help or Squad Hub keeps it), before the game starts.
+  // Red for the best, chosen once (as the choice in Settings or Squad Hub keeps it), before the game starts.
   await p.evaluate(() => { localStorage.setItem('cm0102-attribute-colours', 'red'); localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'no'); });
   // The scheme the running game uses, once main() has read settings.txt: the rules table is read right after it
   // (main.c: win_read_settings, then season_rules_init, which prints "recomp: rules table").
@@ -54,12 +54,12 @@ try {
   await p.reload();
   await startGame();
   check('the first start: the game paints red, after it read settings.txt', await scheme() === 'red');
-  check('Help shows Red for the best', await p.$eval('#help-colours-pick', (s) => s.value) === 'red');
+  check('Settings shows Red for the best', await p.$eval('#help-colours-pick', (s) => s.value) === 'red');
   // A reload of the page, the choice untouched.
   await p.reload();
   await startGame();
   check('after a reload, untouched: still red', await scheme() === 'red');
-  check('Help still shows Red for the best', await p.$eval('#help-colours-pick', (s) => s.value) === 'red');
+  check('Settings still shows Red for the best', await p.$eval('#help-colours-pick', (s) => s.value) === 'red');
   check('the game was told red at each start', ((await p.textContent('#log')).match(/attribute colours: red/g) ?? []).length >= 1);
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

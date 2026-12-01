@@ -425,7 +425,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       body.innerHTML = `<p>${esc(t('Play for free, or become a member: Cloud Saves keep your saved games on all your devices, and the Scout finds players for your career.'))}</p>
         ${plansHtml(offer, me.maxSaves)}
         <p class="small">${esc(t('Membership needs a Google account: signing in is how your saves know they are yours, on any device. Signing in alone changes nothing else in the game.'))}</p>
-        <p class="small">${esc(t('While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser\'s language) count for your account. You can turn them off any time in Help, Statistics.'))}</p>
+        <p class="small">${esc(t('While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser\'s language) count for your account. You can turn them off any time in Settings, Options.'))}</p>
         <div class="row"><button class="primary" id="account-signin">${esc(t('Sign in with Google'))}</button></div>${legal}`;
       $('account-signin').onclick = signIn;
       return;

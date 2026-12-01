@@ -350,13 +350,13 @@ quotes it ("The game stopped on an error of its own: …"), so a report names th
 player's save that would not load reported only "The game ended with code -1" (14 November 2026).
 The page asks first (`CM_STATS` opt-in, the default): a card with Allow and No thanks, which look the same; before a
 yes nothing is sent and no id is stored, and No thanks sends only the answer with no id (`/api/stats/choice`), which the
-admin page counts as the share of players who said yes. Help, Statistics changes the answer; off deletes the id.
+admin page counts as the share of players who said yes. Settings, Options changes the answer; off deletes the id.
 An account has its own answer (`stats` in its record, `on` or `off`; `/api/me` gives it, `POST /api/account/stats`
 changes it). A new account starts `on`, and the sign-in dialog says so. An account made before has no answer: its
 play counts only with the browser's yes until the page's notice (`#stats-notice`, loader.js) tells it once: OK only
-(`on`), and Help, Statistics to turn them off. A No said in the browser before does not carry over to the account:
-the player turns them off in Help once more (the privacy page says so). While signed in the account's answer wins: `on` beats need no browser id,
-`off` beats are dropped by the server (server.mjs, `cloud.statsOf`), and Help, Statistics changes the account's answer.
+(`on`), and Settings, Options to turn them off. A No said in the browser before does not carry over to the account:
+the player turns them off in Settings once more (the privacy page says so). While signed in the account's answer wins: `on` beats need no browser id,
+`off` beats are dropped by the server (server.mjs, `cloud.statsOf`), and Settings, Options changes the account's answer.
 A person is an account, or without one a browser with a random id (localStorage `cm0102-anon`); no name, email or IP
 address of an anonymous player is kept. When a browser signs in, its record points at the account and its play counts
 for it. The server (`stats.mjs`) keeps one object in the bucket (`stats/stats.json`, written every 2 minutes and when
@@ -380,7 +380,7 @@ It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed 
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). Such an account has an Admin panel button in
 its Account dialog (`/api/me` says `admin`), which opens `/admin` in a tab of its own, so the game goes on. The people
 table's Cloud Saves column shows each account's plan (free, paid until a day, given by an admin, or given by the
-server list) and gives Cloud Saves to an account, or takes a gift back (`POST /api/admin/cloud`, Cloud saves below). Help, Statistics turns them off for a browser
+server list) and gives Cloud Saves to an account, or takes a gift back (`POST /api/admin/cloud`, Cloud saves below). Settings, Options turns them off for a browser
 (localStorage `cm0102-stats` = `off`). `CM_STATS=optout`: on until the player turns them off, with no question (not for
 players in the EU, whose consent rules want the question); `CM_STATS=off`: none. Without a bucket they stay in memory only. The privacy page says what is collected.
 
@@ -655,7 +655,7 @@ is open, the title is the save's name and Players and Scout are its tabs):
 - The values are coloured on the game's 1–20 scale (low, middling, good, high; a position only where he plays): green
   for the best, or, by the viewer's choice above the attributes (kept in the browser; `features.js` `attribute-colours`,
   Club Legends first), red for the best with the low end grey. The same choice colours the game's own attribute numbers:
-  Help has it as Colours (`gamecolours.js`, `features.js` `game-colours`, Club Legends first; a player who has it not
+  Settings, Options has it as Colours (`gamecolours.js`, `features.js` `game-colours`, Club Legends first; a player who has it not
   yet sees the locked line there), and the page gives it to the game at each start and each change
   (`rt_web_attribute_scheme`, `src/recomp_rt/win/columns.c`: the running game only, settings.txt is not written). In
   the game red for the best turns the bands round, 16 to 20 red and 1 to 5 bright green, from the next screen it opens;
@@ -872,7 +872,7 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
 
 - The game fills the page: the canvas has the picture's shape (1280x800, or 800x600 in classic mode), as large as
   the window allows, drawn at the screen's own pixels (sharp on a high-DPI screen), with no bars.
-- The bar above it has Saved games, Help and Full screen. In full screen the bar becomes three small buttons over the
+- The bar above it has Saved games, Settings, Help and Full screen (and the Account button). In full screen the bar becomes three small buttons over the
   corner, and Escape goes to the game (in Chrome, hold Escape to leave).
 - Keys go to the game unless a dialog of the page is open.
 - "Saved in this browser" shows when a save has reached the browser's storage.
@@ -930,6 +930,29 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   wheel and its right click, and a page zoomed by a pinch would leave the game half out of view. Every field is 16px,
   so no browser zooms into one either.
 
+## Settings
+
+One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
+It is the Account dialog (`#account`) with two tabs. The gear in the bar opens it on **Options**, the Account button
+(and every sign-in link, the draw, Membership) on **Account**, which is account.js as before. Help keeps only help, with
+a line that opens Settings.
+
+Options has two groups:
+
+- **This page**: Language, Colours (early access `game-colours`) and Statistics, kept in this browser. Their blocks
+  keep their old ids (`help-lang`, `help-colours`, `help-stats`), so loader.js and gamecolours.js run them unchanged.
+- **The game**: the rows of the game's own options box (`src/recomp_rt/win/options_screen.c`), in its groups and order
+  (Screen, Game, Network, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser;
+  Best attributes is Colours above). Before the game runs the group says to start it. While it runs the rows come from
+  the engine each time the tab is drawn (`rt_web_options`: `name=value` lines) and a change goes to it
+  (`rt_web_option(name, value)`, 1 taken, 0 refused; `src/recomp_rt/win/web_options.c`). The engine holds the change
+  and makes it the next time the game waits for the player (`web_options_idle`, called from user32.c's idle rest),
+  through `options_screen_apply`, the box's own apply: settings.txt is written by `options_set` exactly as a click in
+  the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
+  `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
+
+`test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
+
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
@@ -951,7 +974,7 @@ held upright and one held sideways.
 
 The page around the game speaks English and the nine languages of the game: Spanish, Portuguese, Italian, French,
 German, Dutch, Danish, Norwegian and Swedish (`i18n.js`, the tables `i18n-<code>.js`). The game keeps its own
-Language setting; the page does not change it. The language is the one chosen in Help (Language), else the browser's
+Language setting; the page does not change it. The language is the one chosen in Settings (Options, Language), else the browser's
 first one the page speaks (`pt-BR` is Portuguese, `nb` and `nn` Norwegian), else English; `?lang=de` picks one for a
 link. The choice is kept in localStorage (`cm0102-lang`). A change takes effect at once, with no reload: the open
 dialog, the bar, the tour card and the start box are drawn again, and the game keeps running. Only the chosen table
@@ -977,7 +1000,7 @@ the English and the tables together: the English alone leaves stale entries, and
 has the steps). `node --test web/test/i18n.test.js` (and CI) fails on an entry whose English is no longer on the
 page, a wrong `{placeholder}` and a plural without every form of its language, and lists the texts missing from a
 table; with `I18N_STRICT=1` a missing text fails too. `test/i18n-check.mjs` chooses the language by `?lang=`, by the browser
-and in Help (with a dialog open), and sweeps the start box, the bar, the tour, Saved games, Account, Help, two toasts
+and in Settings (with a dialog open), and sweeps the start box, the bar, the tour, Saved games, Account, Settings, Help, two toasts
 and a refused upload with a stand-in table that marks every text: any English left outside the marks fails.
 `test/screens.mjs <folder> de` takes every screen in one language on a laptop and a phone held upright and sideways,
 and fails when a label, a tab, a dialog button or the tour card is cut or leaves the window. The statistics count
@@ -1297,9 +1320,11 @@ What to know about the Asyncify engine:
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps, the cards beside their buttons and over none, Escape, the Membership step's words.
-- `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Help's choice with a
+- `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
+  Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it.
+- `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Settings' choice with a
   dialog open, and the sweep (a stand-in table marks every text; any English left outside the marks in the start box,
-  the bar, the tour, Saved games, Account, Help, the toasts, a refused upload and the Scout fails); a server with no
+  the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout fails); a server with no
   library. The skill `web-checks` says which check to run for which change.
 - `NODE_PATH=$(npm root -g) node web/test/editor-check.mjs`: the editors in Chromium, with a small saved game and a small
   data set in the game's formats (`test/fakes.mjs`). The save editor on a computer and a phone: Edit, search, change,

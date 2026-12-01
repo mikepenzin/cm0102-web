@@ -54,8 +54,8 @@ const errorMsg = (e) => (isMsg(e) ? { key: e.key, vars: e.vars } : String(e?.mes
 const CONNECTIONS = 6;
 const TOUCH = hasTouch();
 
-// The page's language (i18n.js): ?lang=<code> (checks and screenshots), else the one chosen in Help, else the browser's
-// when the game speaks it, else English. Only a choice made in Help is kept; the start box shows in that language.
+// The page's language (i18n.js): ?lang=<code> (checks and screenshots), else the one chosen in Settings, else the browser's
+// when the game speaks it, else English. Only a choice made in Settings is kept; the start box shows in that language.
 const langParam = new URLSearchParams(location.search).get('lang');
 const keptLang = (() => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } })();
 await setLanguage(pickLanguage({ stored: langParam ?? keptLang, browser: navigator.languages ?? [navigator.language] }), { keep: false });
@@ -124,7 +124,7 @@ function folderState() {
   return { saves: of(saves), older: of(backups), sets: of(sets) };
 }
 
-// The statistics: the player's answer in Help, the question (the consent card) while there is none, and the notice to
+// The statistics: the player's answer in Settings, the question (the consent card) while there is none, and the notice to
 // a signed-in account made before accounts were counted (stats.js; the account's answer: cloud.mjs statsOf).
 function mountStatsChoice(info) {
   const box = $('help-stats'), input = $('help-stats-on'), card = $('consent'), notice = $('stats-notice');
@@ -149,7 +149,7 @@ function mountStatsChoice(info) {
     notice.hidden = true;
     if (!on) setStatsAllowed(false);
     const ok = await account.setStats(on);
-    if (!ok) toast(t('Not changed: the server did not answer. Try again in Help, Statistics.'), { kind: 'bad', ms: 8000 });
+    if (!ok) toast(t('Not changed: the server did not answer. Try again in Settings, Options.'), { kind: 'bad', ms: 8000 });
     log(`page: statistics of the account ${on ? 'on' : 'off'}${ok ? '' : ': the server did not take it'}`);
     follow(account.me);
     if (on && ok) stats?.allowed();
@@ -159,7 +159,7 @@ function mountStatsChoice(info) {
     $('consent-yes').onclick = () => answer(true);
     $('consent-no').onclick = () => answer(false);
   }
-  // An account not told yet: told once, with OK only (Help, Statistics turns them off). An earlier No in this browser
+  // An account not told yet: told once, with OK only (Settings, Options turns them off). An earlier No in this browser
   // does not carry over to the account: the player turns them off there once more.
   const drawNotice = () => {
     $('stats-notice-text').textContent = t('Play while signed in now counts for the usage statistics, with your account: how long you play, how many saves and data sets you have, and the browser\'s language. Never your files. It shows us what to fix and improve.');

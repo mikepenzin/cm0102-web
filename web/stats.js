@@ -9,7 +9,7 @@
 // Consent. With the server's opt-in mode (the default) nothing is sent and no id is stored until the player allows it:
 // the page asks once (needsChoice, the consent card of loader.js), and the answer stays in localStorage cm0102-stats
 // (on or off). No thanks sends only that answer, with no id, so the admin page can tell how many say no. Turning them
-// off later (Help, Statistics) deletes the browser's id. With the opt-out mode they are on until turned off.
+// off later (Settings, Options) deletes the browser's id. With the opt-out mode they are on until turned off.
 // A signed-in account has an answer of its own (setAccountStats): a new account's play is counted from its sign-in
 // (the sign-in dialog says so) unless the browser said No before; an older one is told once (loader.js, the notice).
 
