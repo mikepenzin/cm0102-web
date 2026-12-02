@@ -1165,4 +1165,7 @@ export default {
   "This page": "Cette page",
   "Language, colours and the game's options are in Settings.": "La langue, les couleurs et les options du jeu sont dans Paramètres.",
   "Open Settings": "Ouvrir Paramètres",
+  "Any club": "Tous les clubs",
+  "Any league": "Tous les championnats",
+  "League": "Championnat",
 };

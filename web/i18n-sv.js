@@ -1165,4 +1165,7 @@ export default {
   "This page": "Den här sidan",
   "Language, colours and the game's options are in Settings.": "Språk, färger och spelets egna inställningar finns i Inställningar.",
   "Open Settings": "Öppna Inställningar",
+  "Any club": "Alla klubbar",
+  "Any league": "Alla ligor",
+  "League": "Liga",
 };

@@ -782,7 +782,15 @@ changed is written. The game lowers reputations day by day and gives a new chair
 **Nationality** (`savedit.js` and `dataset.js` `nationNames()` and `search(text, limit, nation)`, `scout.js` `nation`). A
 Nationality list beside the Players search (of a save and of a data set) and a Nationality filter in the Scout: the
 nations of the data's players, by the names the data has. A feature of `features.js` (`nationality`): Club Legends
-first; while it is early for a player, neither list shows. On a phone the list takes its own line.
+first; while it is early for a player, neither list shows. It has a line of its own under the search.
+
+**League and Club** (`savedit.js` and `dataset.js` `leagueNames()`, `clubsOf(league)`, `search(text, limit, nation,
+{ league, club })`). Two lists under Nationality in the Players list (of a save and of a data set): the leagues of the
+players' clubs, and the clubs of the league chosen (every club with players without one). A club's league is its
+division, club record +0x57, an id into `club_comp.dat` (+4 its name; checked on the base data: Juventus 24, Italian
+Serie A; Arsenal 7, English Premier Division); a save reads `club_comp.dat` with its other tables. A league or a club
+chosen lists all its players, not the best 80 (the Premier League of the 2025/26 data: 849). A feature of `features.js`
+(`league-club`): Club Legends first; while it is early for a player, the locked line shows in their place.
 
 **Scout a player** (`shortlist.js`; docs/research/2026-11-25-scout-request-in-save.md). An eye beside the star, and
 "+ Scout" in the player's panel, ask the chosen manager's club to scout the player, as the game's own "scout him" does;

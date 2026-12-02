@@ -447,9 +447,10 @@
   .ed-ftabs button { flex: none; white-space: nowrap; }
   .ed-grid select.changed { border-color: var(--accent); }
   .ed-search { display: flex; gap: 6px; } .ed-search input { flex: 1; min-width: 0; }
-  #editor-nation { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
-    border-radius: var(--r); padding: 8px 6px; max-width: 42%; min-width: 0; }
-  @media (max-width: 600px) { .ed-search { flex-wrap: wrap; } #editor-nation { flex: 1 1 100%; max-width: 100%; } }
+  /* The players' filters under the search: Nationality on a row of its own, League and Club side by side below it. */
+  .ed-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; } .ed-filters:not(:has(select:not([hidden]))) { display: none; }
+  .ed-filters select { flex: 1 1 0; min-width: 0; } .ed-filters #editor-nation { flex-basis: 100%; }
+  #editor-league-locked { margin: 6px 0 0; }
   /* The Editor's two tabs over the list of a saved game: Players and the Scout (scout.js). */
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
@@ -729,8 +730,12 @@
           <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
           <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button></div>
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
-        <select id="editor-nation" hidden aria-label="Nationality" data-t-attr="aria-label"></select>
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
+        <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
+        <div class="ed-filters"><select id="editor-nation" hidden aria-label="Nationality" data-t-attr="aria-label"></select>
+          <select id="editor-league" hidden aria-label="League" data-t-attr="aria-label"></select>
+          <select id="editor-club" hidden aria-label="Club" data-t-attr="aria-label"></select><span id="editor-league-badge"></span></div>
+        <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>

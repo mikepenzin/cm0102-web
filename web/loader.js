@@ -1238,6 +1238,7 @@ function runEngine(files, info) {
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
+        leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),

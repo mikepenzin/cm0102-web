@@ -362,9 +362,12 @@ export async function fakeSaveGame(players = [
   [1, -1, -1, -1, -1, -1, -1, -1, -1].forEach((v, k) => club.writeInt32LE(v, 0x9b + 4 * k));
   const natClub = Buffer.alloc(581); natClub.writeInt32LE(1, 0); natClub.write('Italy', 4, 'latin1');
   const nation = Buffer.alloc(2 * 290); nation.writeInt32LE(0, 0); nation.write('Italy', 4, 'latin1'); nation.writeInt32LE(1, 290); nation.write('France', 294, 'latin1');
+  // The leagues (club_comp.dat, 107 bytes: +0 id, +4 name): Juventus's division (club +0x57) is 0, Serie A.
+  const comps = Buffer.alloc(2 * 107); comps.writeInt32LE(0, 0); comps.write('Italian Serie A', 4, 'latin1'); comps.writeInt32LE(1, 107); comps.write('Italian Serie B', 111, 'latin1');
   const tables = [['first_names.dat', 13, names(first)], ['second_names.dat', 14, names(second)], ['common_names.dat', 15, names(common)],
-    ['club.dat', 0, club], ['nat_club.dat', 1, natClub], ['nation.dat', 4, nation], ['staff.dat', 6, staff], ['player.dat', 10, player]];
-  const sizes = { 13: 60, 14: 60, 15: 60, 0: 581, 1: 581, 4: 290, 6: 110, 10: 70 };
+    ['club.dat', 0, club], ['nat_club.dat', 1, natClub], ['nation.dat', 4, nation], ['staff.dat', 6, staff], ['player.dat', 10, player],
+    ['club_comp.dat', 12, comps]];
+  const sizes = { 13: 60, 14: 60, 15: 60, 0: 581, 1: 581, 4: 290, 6: 110, 10: 70, 12: 107 };
   const index = Buffer.alloc(8 + 22 * 0x43 + 0x1cc, 0xcc);           // the save writes stack bytes after the entries
   index.writeInt32LE(127, 0); index.writeInt32LE(16, 4);
   for (let k = 0; k < 22; k++) {
@@ -443,7 +446,7 @@ export function fakeDataSet() {
   const clubs = Buffer.alloc(2 * 581);
   [['Juventus', [0, 1]], ['AC Milan', []]].forEach(([n, squad], c) => {
     const o = c * 581;
-    clubs.writeInt32LE(c, o); clubs.write(n, o + 4, 'latin1'); clubs.writeInt32LE(0, o + 0x53);
+    clubs.writeInt32LE(c, o); clubs.write(n, o + 4, 'latin1'); clubs.writeInt32LE(0, o + 0x53); clubs.writeInt32LE(c, o + 0x57);   // Serie A, Serie B
     for (let k = 0; k < 50; k++) clubs.writeInt32LE(k < squad.length ? squad[k] : -1, o + 0xd7 + 4 * k);
     for (let k = 0; k < 20; k++) clubs.writeInt32LE(-1, o + 0x1e0 + 4 * k);
   });
@@ -452,12 +455,14 @@ export function fakeDataSet() {
   const staffFile = Buffer.concat([staff, nonPlayers, players]);
   const files = { 'club.dat': clubs, 'nat_club.dat': natClub, 'nation.dat': nations, 'staff.dat': staffFile,
     'first_names.dat': NAMES(first), 'second_names.dat': NAMES(second), 'common_names.dat': NAMES(['']) };
-  for (const f of ['city.dat', 'club_comp.dat', 'club_comp_history.dat', 'colour.dat', 'continent.dat', 'nation_comp.dat',
+  const comps = Buffer.alloc(2 * 107); comps.writeInt32LE(0, 0); comps.write('Italian Serie A', 4, 'latin1'); comps.writeInt32LE(1, 107); comps.write('Italian Serie B', 111, 'latin1');
+  for (const f of ['city.dat', 'club_comp_history.dat', 'colour.dat', 'continent.dat', 'nation_comp.dat',
     'nation_comp_history.dat', 'officials.dat', 'stadium.dat', 'staff_comp.dat', 'staff_comp_history.dat', 'staff_history.dat']) files[f] = Buffer.alloc(0);
+  files['club_comp.dat'] = comps;
   const entries = [['club.dat', 0, 2, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, 0, 0, 1], ['continent.dat', 3, 0, 0, 1],
     ['nation.dat', 4, 2, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, 0, 0, 1], ['staff.dat', 6, people.length, 0, 1],
     ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
-    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, 0, 0, 1], ['club_comp.dat', 12, 0, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
+    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, 0, 0, 1], ['club_comp.dat', 12, 2, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
     ['first_names.dat', 13, first.length, 0, 1], ['second_names.dat', 14, second.length, 0, 1], ['common_names.dat', 15, 1, 0, 1],
     ['staff_history.dat', 17, 0, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
     ['nation_comp_history.dat', 20, 0, 0, 1]];

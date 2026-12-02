@@ -16,6 +16,7 @@
 const HEADER = 0x416ec, ENTRY = 0x10c, MAX_ENTRIES = 1000;
 const INDEX_ENTRIES = 22, INDEX_ENTRY = 0x43;
 export const STAFF_SIZE = 110, PLAYER_SIZE = 70, NAME_SIZE = 60, CLUB_SIZE = 581, NATION_SIZE = 290;
+const COMP_SIZE = 107;                              // a club_comp.dat record (0x6b)
 
 // ---- The container ----
 
@@ -501,6 +502,16 @@ export function positionText(pos) {
 const latin1 = (b, o, n) => { let e = o; while (e < o + n && b[e]) e++; return String.fromCharCode(...b.subarray(o, e)); };
 const fold = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// The League and Club filters of Squad Hub's players (savedit.js and dataset.js share them; features.js 'league-club').
+export const leagueNamesOf = (players) => [...new Set(players.map((x) => x.league).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+export function clubsOfPlayers(players, league = '') {
+  const out = new Map();
+  for (const x of players) if (x.clubId >= 0 && x.club && (!league || x.league === league)) out.set(x.clubId, x.club);
+  return [...out].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+}
+export const filterPlayers = (players, nation = '', { league = '', club = null } = {}) => players.filter((x) =>
+  (!nation || x.nation === nation) && (!league || x.league === league) && (club === null || club === '' || x.clubId === Number(club)));
+
 // The tables of index.dat: id -> { file, count }.
 function tablesOf(index) {
   if (index.length < 8 + INDEX_ENTRIES * INDEX_ENTRY) throw Object.assign(new Error('the saved game has no table index'), { key: 'the saved game has no table index' });
@@ -512,7 +523,7 @@ function tablesOf(index) {
   }
   return tables;
 }
-const TABLES = [6, 10, 13, 14, 15, 0, 1, 4];       // staff, player, the three name tables, clubs, national clubs, nations
+const TABLES = [6, 10, 13, 14, 15, 0, 1, 4];       // staff, player, the three name tables, clubs, national clubs, nations (and club_comp.dat by name)
 
 // ---- A player as the GK Save Game Editor shows him (docs/research/2026-11-26-player-editor-fields.md) ----
 
@@ -607,6 +618,20 @@ export class SaveGame {
     for (const t of this.clubTables) {
       for (let i = 0; i < t.count; i++) this.clubs.set(t.dv.getInt32(i * CLUB_SIZE, true), latin1(t.b, i * CLUB_SIZE + 4, 51));
     }
+    // The leagues (club_comp.dat, +0 id, +4 name) and each club's league (club +0x57, its division), for the League and
+    // Club filters; a save without the table has none.
+    const leagues = new Map();
+    const compsAt = Object.values(this.tables).find((t) => t.file === 'club_comp.dat');
+    if (compsAt && this.file.has('club_comp.dat') && this.file.ready('club_comp.dat')) {
+      const cb = this.file.read('club_comp.dat'), cdv = new DataView(cb.buffer, cb.byteOffset, cb.byteLength);
+      for (let i = 0; i + COMP_SIZE <= cb.length; i += COMP_SIZE) leagues.set(cdv.getInt32(i, true), latin1(cb, i + 4, 51));
+    }
+    this.clubLeague = new Map();
+    const own = this.clubTables[0];
+    for (let i = 0; i < own.count; i++) {
+      const name = leagues.get(own.dv.getInt32(i * CLUB_SIZE + 0x57, true));
+      if (name) this.clubLeague.set(own.dv.getInt32(i * CLUB_SIZE, true), name);
+    }
     const n = table(4, NATION_SIZE);
     this.nations = new Map();
     for (let i = 0; i < n.count; i++) this.nations.set(n.dv.getInt32(i * NATION_SIZE, true), latin1(n.b, i * NATION_SIZE + 4, 51));
@@ -627,7 +652,9 @@ export class SaveGame {
       const full = common || both;
       const po = d * PLAYER_SIZE;
       const born = readDate(s.b, o + 0x10);
-      out.push({ row: i, data: d, name: full || '(no name)', key: fold(`${both} ${common}`), club: this.clubs.get(s.dv.getInt32(o + 0x39, true)) ?? '',
+      const clubId = s.dv.getInt32(o + 0x39, true);
+      out.push({ row: i, data: d, name: full || '(no name)', key: fold(`${both} ${common}`), club: this.clubs.get(clubId) ?? '',
+        clubId, league: this.clubLeague.get(clubId) ?? '',
         nation: this.nations.get(s.dv.getInt32(o + 0x1a, true)) ?? '', born: born?.year ?? '',
         ca: p.dv.getInt16(po + 5, true), pa: p.dv.getInt16(po + 7, true), pos: positionText(p.b.subarray(po + 0x0f, po + 0x1b)) });
     }
@@ -639,10 +666,14 @@ export class SaveGame {
   // The nations of the players, by name, sorted (the Nationality filter; nations is the id map).
   nationNames() { return [...new Set(this.players().map((x) => x.nation).filter(Boolean))].sort((a, b) => a.localeCompare(b)); }
 
-  // nation: only the players of that nation (its name as nations() gives it); '' every nation.
-  search(text, limit = 60, nation = '') {
+  // The leagues of the players' clubs and the clubs of one league (the League and Club filters, dataset.js).
+  leagueNames() { return leagueNamesOf(this.players()); }
+  clubsOf(league = '') { return clubsOfPlayers(this.players(), league); }
+
+  // nation: only the players of that nation (its name as nations() gives it); '' every nation. more: { league, club }.
+  search(text, limit = 60, nation = '', more = {}) {
     const words = fold(text).split(/\s+/).filter(Boolean);
-    const all = nation ? this.players().filter((x) => x.nation === nation) : this.players();
+    const all = filterPlayers(this.players(), nation, more);
     const hit = words.length ? all.filter((x) => words.every((w) => x.key.includes(w) || fold(x.club).includes(w))) : all;
     // A player whose name as the list shows it has the words comes first ("Mendonca": Mendonça before Marcelo Mattos,
     // who is Marcelo Mendonça de Mattos), then the best known.
@@ -818,7 +849,7 @@ export class SaveGame {
     const file = await SaveFile.open(blob);
     await file.load(['index.dat']);
     const tables = tablesOf(file.read('index.dat'));
-    await file.load(TABLES.map((id) => tables[id]?.file).filter(Boolean));
+    await file.load([...TABLES.map((id) => tables[id]?.file), ...(Object.values(tables).some((t) => t.file === 'club_comp.dat') ? ['club_comp.dat'] : [])].filter(Boolean));
     return new SaveGame(file);
   }
 

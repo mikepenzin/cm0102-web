@@ -1165,4 +1165,7 @@ export default {
   "This page": "Denne side",
   "Language, colours and the game's options are in Settings.": "Sprog, farver og spillets egne indstillinger er under Indstillinger.",
   "Open Settings": "Åbn Indstillinger",
+  "Any club": "Alle klubber",
+  "Any league": "Alle ligaer",
+  "League": "Liga",
 };

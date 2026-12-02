@@ -1165,4 +1165,7 @@ export default {
   "This page": "Deze pagina",
   "Language, colours and the game's options are in Settings.": "Taal, kleuren en de opties van het spel staan in Instellingen.",
   "Open Settings": "Instellingen openen",
+  "Any club": "Elke club",
+  "Any league": "Elke competitie",
+  "League": "Competitie",
 };
