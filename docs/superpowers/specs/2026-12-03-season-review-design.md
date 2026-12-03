@@ -49,6 +49,11 @@ picture made to be shared, gives them that, and each shared picture names the si
   `player stats.dat` (running); transfers from `transfer.dat` and `transfers_<year>.tmp`; the manager's clubs from
   `staff history.tmp`. A season runs from day 170 of its year to day 169 of the next, as the game counts it. Every
   season of a long save is there (Leeds 2001/02 to 2007/08).
+- **Saved games row:** Play, Season review, Download and a ⋯ menu with Edit (Squad Hub) and Delete (last, red), all one
+  height on one line; on a phone the buttons go under the save's name. A save with no finished season yet (a new game
+  before its first summer) shows Season review dimmed (aria-disabled), and a tap says "No finished season yet: the
+  first review comes at the end of the season". The Databases tab takes the same ⋯ menu. Mockup, approved by Mike on
+  3 December 2026: https://claude.ai/artifact/Y3DWEj3AA87iGQDDE8tcKY
 - **Page:** a button "Season review" on each save in Saved games and in Squad Hub's head, opening a dialog: the
   manager (when more than one), the season (newest first), then the review; "Save picture" and, where the browser can,
   "Share". The picture is drawn on a canvas in the page, in the page's language.
