@@ -377,7 +377,11 @@ account's statistics answer, as beats do: `on` needs no browser id, `off` is dro
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
 without opening). A phone gets each row as a card.
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
-with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). Such an account has an Admin panel button in
+with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
+token) reads the error reports and nothing else, for a developer's session (Claude Code) to investigate them: `GET
+/api/admin/errors` (the list, newest first: at, id, message, browser, engine, key) and `GET /api/admin/report?key=` (one
+report: its log, note and a link to a sent save for an hour). Any other admin route answers 403 to it. Set it with
+`fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
 its Account dialog (`/api/me` says `admin`), which opens `/admin` in a tab of its own, so the game goes on. The people
 table's Cloud Saves column shows each account's plan (free, paid until a day, given by an admin, or given by the
 server list) and gives Cloud Saves to an account, or takes a gift back (`POST /api/admin/cloud`, Cloud saves below). Settings, Options turns them off for a browser

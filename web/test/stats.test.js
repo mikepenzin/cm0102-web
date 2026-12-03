@@ -414,3 +414,38 @@ test('the browser\'s language: kept with the person, counted by its first part o
   const { languages } = await s.summary();
   assert.deepEqual(languages, [{ lang: 'pt', people: 2 }, { lang: '?', people: 1 }, { lang: 'de', people: 1 }, { lang: 'xxxxxxxxxxxxxxxx', people: 1 }]);
 });
+
+test('the support token: the error reports and one report to read, nothing else of the admin page', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-support-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats({ store: memoryStore() });
+  const { key } = await stats.report({ anon: A, message: 'The game stopped: RuntimeError', log: ['a', 'b'], engine: 'v1' }, null);
+  const SUPPORT = 'support-token-of-16-chars', ADMIN = 'a-token-of-16-chars-or-more';
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: ADMIN, supportToken: SUPPORT });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const as = (token, path, opts = {}) => fetch(`${base}${path}`, { ...opts, headers: { authorization: `Bearer ${token}`, ...opts.headers } });
+  try {
+    const list = await as(SUPPORT, '/api/admin/errors');
+    assert.equal(list.status, 200);
+    const { reports } = await list.json();
+    assert.deepEqual(reports.map((r) => [r.key, r.message]), [[key, 'The game stopped: RuntimeError']], 'the reports, newest first');
+    const one = await as(SUPPORT, `/api/admin/report?key=${encodeURIComponent(key)}`);
+    assert.equal(one.status, 200);
+    assert.deepEqual((await one.json()).log, ['a', 'b']);
+    for (const [path, opts] of [['/api/admin/stats'], ['/api/admin/members'], ['/api/admin/early'], ['/api/admin/backgrounds'],
+      ['/api/admin/cloud', { method: 'POST', body: '{}' }], ['/api/admin/errors', { method: 'POST', body: '{}' }]]) {
+      assert.equal((await as(SUPPORT, path, opts)).status, 403, `${opts?.method ?? 'GET'} ${path}: not with the support token`);
+    }
+    assert.equal((await as('another-token-of-16-chars', '/api/admin/errors')).status, 403, 'a wrong token');
+    assert.equal((await fetch(`${base}/api/admin/errors`)).status, 401, 'no token');
+    assert.equal((await as(ADMIN, '/api/admin/errors')).status, 200, 'the admin token reads them too');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
