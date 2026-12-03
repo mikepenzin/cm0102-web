@@ -136,6 +136,14 @@ try {
   check('a player who has it not yet: the locked line, no review', /everyone from/.test(await p.textContent('#review-body')) && !(await p.$('#review .rv-seasons')));
   await shot(p, 'locked');
   await ctx.close();
+  // Signed out: the locked line offers Sign in.
+  const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+  const { p: p3 } = await pageWith(ctx3, { auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'season-review': LATER } } });
+  await p3.click('#saves-open');
+  await p3.click(`${JUVE_ROW} button[data-review]`);
+  await p3.waitForSelector('#review[open] .early-locked');
+  check('signed out: the locked line with Sign in, no review', Boolean(await p3.$('#review [data-early-signin]')) && !(await p3.$('#review .rv-seasons')));
+  await ctx3.close();
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
   const { p: p2 } = await pageWith(ctx2, { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { legend: true, features: { 'season-review': LATER } } });
   await p2.click('#saves-open');
