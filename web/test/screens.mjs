@@ -130,6 +130,7 @@ async function walk(kind, options) {
   await p.waitForSelector('#sets-season', { timeout: 30000 });
   await shot('databases-use');
   await tap('#saves .tabs [data-tab="saves"]');
+  await tap('#saves-list button[data-more]');   // Edit is in the row's ⋯ menu
   await tap('#saves-list button[data-edit]');
   await p.waitForSelector('#editor[open] .ed-row');
   await shot('editor-save');

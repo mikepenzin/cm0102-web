@@ -728,7 +728,7 @@ try {
     const lined = await p.evaluate(() => {
       const right = (sel) => document.querySelector(sel)?.getBoundingClientRect().right;
       const row = document.querySelector('#sets-lib tr:nth-child(2)'), name = row.cells[0].getBoundingClientRect(), get = row.querySelector('button').getBoundingClientRect();
-      return { get: right('#sets-lib button[data-lib-get]'), del: right('#sets-list button[data-set-delete]'), head: !document.getElementById('sets-lib-head').hidden,
+      return { get: right('#sets-lib button[data-lib-get]'), del: right('#sets-list button[data-more]'), head: !document.getElementById('sets-lib-head').hidden,
         again: row.querySelector('button').textContent, middle: Math.abs((name.top + name.bottom) / 2 - (get.top + get.bottom) / 2) };
     });
     check('the library shows by itself under the data sets, its Get lined up with their buttons and its text with its button',

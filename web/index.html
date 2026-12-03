@@ -373,6 +373,53 @@
   #saves-list:has(tr + tr + tr + tr + tr + tr + tr + tr) { min-height: min(46vh, 360px); }
   /* Little room left in the browser for saves (saves.js, lowOnSpace): a mark on the bar's button. */
   #saves-open.low::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
+  /* A row's ⋯ menu (saves.js moreHtml): Edit in Squad Hub and Delete, last and in red. Fixed to its button. */
+  .more { display: inline-flex; }
+  button.dots { width: 34px; padding: 0; justify-content: center; font-size: 16px; letter-spacing: .05em; }
+  .more .menu { position: fixed; z-index: 30; min-width: 170px; display: grid; background: var(--raised); border: 1px solid var(--line);
+    border-radius: var(--r); padding: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+  .more .menu[hidden] { display: none; }
+  .more .menu button { background: none; border: 0; justify-content: flex-start; width: 100%; border-radius: var(--r-sm); }
+  @media (hover: hover) and (pointer: fine) { .more .menu button:hover:not(:disabled) { background: var(--raised-hi); } }
+  .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
+  @media (max-width: 640px) {       /* a phone: the row's four buttons on one line under the name, when the words allow */
+    #saves-list td.acts .btns { gap: 6px; }
+    #saves-list td.acts .btns > button { padding: 0 10px; }
+  }
+  td.acts button.dim { opacity: .45; cursor: default; }
+  @media (hover: hover) and (pointer: fine) { td.acts button.dim:hover { background-color: var(--raised); border-color: var(--line); } }
+  td.acts button.dim:active { transform: none; }
+  /* Season review (review.js): the seasons, a season's page, its picture. */
+  dialog#review { width: min(760px, calc(100vw - 24px)); }
+  #review h2 .early-badge { font-size: 11px; }
+  #review .rv-manager { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+  #review select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 6px; max-width: 100%; }
+  #review .rv-seasons { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+  #review .rv-seasons li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; min-height: 48px; }
+  #review .rv-year { font-weight: 650; font-variant-numeric: tabular-nums; }
+  #review .rv-what { color: var(--muted); font-size: 13px; min-width: 0; }
+  #review .rv-what.gold { color: var(--warn); }
+  #review .rv-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  #review .rv-big { font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  #review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #review .rv-trophy { font-size: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 3px 10px; }
+  #review .rv-trophy.lost { border-color: var(--line); color: var(--muted); }
+  #review .rv-table { overflow-x: auto; margin-top: 12px; }
+  #review .rv-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #review .rv-table th, #review .rv-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  #review .rv-table :is(th, td):nth-child(2) { text-align: left; }
+  #review .rv-table th { color: var(--muted); font-weight: 500; }
+  #review .rv-table tr.me td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
+  #review .rv-table tr.gap td { color: var(--muted); text-align: center; }
+  #review .rv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  @media (max-width: 560px) { #review .rv-facts { grid-template-columns: minmax(0, 1fr); } }
+  #review .rv-fact { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; min-width: 0; }
+  #review .rv-fact .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  #review .rv-fact .v { font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+  #review .rv-fact .s { font-size: 12px; color: var(--muted); }
+  #review .row { margin-top: 12px; flex-wrap: wrap; }
+  #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
   td.acts .btns button + button { margin-left: 0; }   /* the wrapper's gap spaces them */
 
@@ -696,10 +743,16 @@
     <div class="row dlg-foot"><span class="spacer"></span><button id="saves-close" data-t>Close</button></div>
   </dialog>
 
+  <dialog id="review" aria-labelledby="review-title">
+    <h2 id="review-title" data-t>Season review</h2>
+    <div class="dlg-body" id="review-body"></div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="review-close" data-t>Close</button></div>
+  </dialog>
+
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="ed-head"><button class="link" id="editor-home-button" type="button" data-t>← Squad Hub</button>
       <h2 id="editor-title">Squad Hub</h2><span id="editor-file" class="small"></span>
-      <span class="spacer"></span><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
+      <span class="spacer"></span><button id="editor-review" type="button" hidden data-t>Season review</button><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
     <p id="editor-note" class="small" role="status"></p>
     <div id="editor-home"></div>
     <div class="ed-body" hidden>

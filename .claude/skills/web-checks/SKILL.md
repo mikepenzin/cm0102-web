@@ -6,7 +6,7 @@ description: Which checks to run for a change to the browser page and server (we
 # Checks of the page (web/)
 
 CI (.github/workflows/web.yml) runs, in order: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-scout-check.mjs, early-check.mjs, cloud-check.mjs, tour-check.mjs, settings-check.mjs, i18n-check.mjs. Push to main only when the ones a change touches pass
+scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, settings-check.mjs, i18n-check.mjs. Push to main only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -21,6 +21,7 @@ lines and the last line ("… check: all ok").
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | scout-check.mjs | ~2 min | the Scout (scout.js, editor.js), the Membership gate |
 | early-check.mjs | ~1 min | levels (levels.mjs, cloud.mjs planOf), Give on the admin page, early access (early.mjs, early.js, library.mjs, setspanel.js), admin.html |
+| review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |

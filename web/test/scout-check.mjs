@@ -80,6 +80,7 @@ async function editorOn(ctx, me) {
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(saveBytes));
   await p.click('#saves-open');
+  await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
   await p.waitForSelector('#editor[open] .ed-row');
   return p;
@@ -89,6 +90,7 @@ async function scoutWhileOpening(ctx, me) {
   const p = await editorOn(ctx, me);
   await p.click('#editor-close');
   await p.click('#saves-open');
+  await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
   await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
   await p.click('#editor-tabs [data-pane="scout"]');
   return p;
@@ -436,6 +438,7 @@ try {
     const again = new SaveGame(new Uint8Array(await p.evaluate(() => Array.from(window.Module.FS.readFile('/user/Scouting 2001-07-29.sav')))));
     await p.click('#editor-close');
     await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
     await p.click('#editor-tabs [data-pane="clubs"]');
@@ -562,6 +565,7 @@ try {
     await shot(p, 'settings-colours');
     await p.click('#account-close');
     await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
     await p.click('#editor-results .ed-row');                  // a player's form holds Squad Hub's choice

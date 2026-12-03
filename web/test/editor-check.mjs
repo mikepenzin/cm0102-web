@@ -158,6 +158,7 @@ async function setsPanel(p, label) {
   await p.setInputFiles('#sets-file', { name: 'staff.dat', mimeType: 'application/octet-stream', buffer: Buffer.from(fakeDataSet()['staff.dat']) });
   check(`${label}: one database file alone is refused`, /go together/.test(await p.textContent('#sets-note')));
   await shot(p, 'sets');
+  await p.click('#sets-list tr:has([data-set-delete="0"]) button[data-more]');   // Delete is in the row's ⋯ menu
   await p.click('#sets-list [data-set-delete="0"]');                   // the page's confirm: accepted by the check's handler
   await p.waitForFunction(() => !/Loose files/.test(document.getElementById('sets-list').textContent));
   check(`${label}: Delete`, !(await p.textContent('#sets-list')).includes('Loose files'));
@@ -178,6 +179,7 @@ try {
     await p.click('#saves-open');
     const edits = await p.$$eval('#saves-list button[data-edit]', (bs) => bs.length);
     check(`${label}: Saved games has an Edit button for each save`, edits === 2, `${edits}`);
+    await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
     check(`${label}: an open save's title is its name`, (await p.textContent('#editor-title')) === 'Juventus 2001-07-29.sav'
@@ -221,6 +223,7 @@ try {
     await p.click('#editor-close');
     // The stand-in game's own save is not a real one: the editor says so.
     await p.click('#saves-open');
+    await p.click('#saves-list tr:has-text("Harbour City") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Harbour City") button[data-edit]');
     await p.waitForFunction(() => /cannot be edited/.test(document.getElementById('editor-note').textContent));
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));

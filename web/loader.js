@@ -6,11 +6,12 @@
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
 import { mountEditor } from './editor.js';
+import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { createSetSync, listDataSets } from './datasets.js';
@@ -1206,7 +1207,11 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
-      const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, isRunning: () => running,
+      // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
+      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
+        signIn: () => account.open(), joining: () => account.waitForLegend() });
+      account.onAccountChange(() => review.redraw());
+      const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
@@ -1243,7 +1248,7 @@ function runEngine(files, info) {
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
-        t, tn, onLanguage });
+        review, t, tn, onLanguage });
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
       // A new version on the server (release.js): a button in the bar loads it the way Restart Game does, the saves
       // stored first; with a game in play the page asks first. The page never loads it by itself.

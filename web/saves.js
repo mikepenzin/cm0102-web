@@ -29,6 +29,46 @@ export const whenCell = (d) => {
   const t = new Date(d), locale = dateLocale();
   return `<td class="when">${esc(t.toLocaleDateString(locale, { dateStyle: 'medium' }))}<br><span class="small">${esc(t.toLocaleTimeString(locale, { timeStyle: 'short' }))}</span></td>`;
 };
+// A row's ⋯ menu (Saved games, Databases): the actions used less often, Delete last. items: the menu's buttons, each
+// with the data attributes its list's click handler reads. wireMenus(root) opens and closes the menus of a list.
+export const moreHtml = (label, items) => `<span class="more"><button type="button" class="dots" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true" data-raw>⋯</span></button><span class="menu" role="menu" hidden>${items}</span></span>`;
+export function wireMenus(root) {
+  const shut = (except = null) => root.querySelectorAll('.more .menu:not([hidden])').forEach((m) => {
+    if (m === except) return;
+    m.hidden = true;
+    m.previousElementSibling.setAttribute('aria-expanded', 'false');
+  });
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-more]');
+    if (b) {
+      const m = b.nextElementSibling, open = m.hidden;
+      shut(m);
+      m.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
+      if (open) {
+        // Fixed to the button, so the list's scroll box never clips it: under it, or over it at the window's foot.
+        const r = b.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
+        m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+        m.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4}px`;
+        m.querySelector('button')?.focus();
+      }
+      return;
+    }
+    if (!e.target.closest('.menu')) shut();
+    else queueMicrotask(() => shut());                 // an item: its handler runs, then the menu closes
+  }, true);
+  root.addEventListener('scroll', () => shut(), true);     // a fixed menu would stay where its row was
+  // Escape closes an open menu, not its dialog (the dialog's cancel: keyboard.js stops the page's keys before a list's).
+  const dlg = root.closest('dialog');
+  dlg?.addEventListener('close', () => shut());
+  dlg?.addEventListener('cancel', (e) => {
+    const open = root.querySelector('.more .menu:not([hidden])');
+    if (!open) return;
+    e.preventDefault();
+    shut();
+    open.previousElementSibling.focus();
+  });
+}
 const size = (n) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 2 ** 20))} MB`);
 
 // The text a player reads, in the page's language. This module never imports i18n.js (the server imports this one): the
@@ -377,8 +417,10 @@ export function storageWarning(cloudOn, t = englishT) {
 // from the page.
 // t, tn, onLanguage: the page's translation (i18n.js; this module does not import it, the server imports this one).
 // Without them the panel is English. The report and the log get the English.
+// review: the Season review (review.js), or null: { known(f) true, false or undefined, check(files, onLearn), open(name) };
+// a save with no finished season shows its button dimmed.
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
-  t = englishT, tn = englishTn, onLanguage = () => {} }) {
+  review = null, t = englishT, tn = englishTn, onLanguage = () => {} }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -413,7 +455,12 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
-      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${edit && kind === 'save' ? `<button data-edit="${i}">${esc(tx({ key: 'Edit' }))}</button>` : ''}<button data-kind="${kind}" data-i="${i}">${esc(tx({ key: 'Download' }))}</button><button class="link danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button></div></td></tr>`;
+      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}">${esc(tx({ key: 'Download' }))}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
+        `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
+    // Season review: dimmed (aria-disabled, still focusable: a press says why) for a save with no finished season.
+    const reviewButton = (f, i) => (review.known(f) === false
+      ? `<button class="dim" aria-disabled="true" data-review="${i}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${esc(tx({ key: 'Season review' }))}</button>`
+      : `<button data-review="${i}">${esc(tx({ key: 'Season review' }))}</button>`);
     list.innerHTML = shown.saves.length
       ? `<table><tr><th>${esc(tx({ key: 'Save' }))}</th><th class="num">${esc(tx({ key: 'Size' }))}</th><th>${esc(tx({ key: 'Saved' }))}</th>${c ? `<th>${esc(tx({ key: 'Cloud' }))}</th>` : ''}<th></th></tr>${shown.saves.map((f, i) => row(f, i, 'save')).join('')}</table>`
       : `<p class="small">${esc(tx({ key: 'No saved games yet. Save in the game (Game Options, Save Game), or upload one.' }))}</p>`;
@@ -431,7 +478,9 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       el.className = sp.low ? 'small warn' : 'small';
     });
     if (c && c !== watched) { watched = c; c.onChange(() => { if (dialog.open) render(); }); }
+    review?.check(shown.saves, () => { if (dialog.open) render(); });
   }
+  wireMenus(list);
 
   document.getElementById('saves-open').onclick = () => { say(''); render(); dialog.showModal(); };
   document.getElementById('saves-close').onclick = () => dialog.close();
@@ -497,6 +546,14 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (pl && play) {
       const f = shown.saves[Number(pl.dataset.play)];
       if (f && play.play(f.name)) dialog.close();
+      return;
+    }
+    const rv = e.target.closest('button[data-review]');
+    if (rv && review) {
+      const f = shown.saves[Number(rv.dataset.review)];
+      if (rv.getAttribute('aria-disabled') === 'true') { say({ key: 'No finished season yet: the first review comes at the end of the season' }); return; }
+      dialog.close();
+      review.open(f.name);
       return;
     }
     const ed = e.target.closest('button[data-edit]');

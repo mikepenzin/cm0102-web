@@ -1226,11 +1226,12 @@ const PORT = 8097;
         JSON.stringify(left) === JSON.stringify(['Harbour City 2001-07-14 (before edit).sav', 'Harbour City 2001-07-14.1.sav', 'my own copy.sav'])
           && /removed 3 older copies of saves that are gone/.test(logText), JSON.stringify(left));
       await pg.click('#saves-open');
-      await pg.waitForSelector('#saves-list button[data-delete="save"]');
+      await pg.waitForSelector('#saves-list button[data-more]');          // Delete is in each row's ⋯ menu
       const i = await pg.$$eval('#saves-list button[data-delete="save"]', (bs) => bs.findIndex((x) => x.closest('tr').textContent.includes('Harbour City 2001-07-14.sav')));
       const asked = [];
       pg.removeAllListeners('dialog');
       pg.on('dialog', (d) => { asked.push(d.message()); d.accept().catch(() => {}); });
+      await pg.locator('#saves-list button[data-more]').nth(i).click();
       await pg.locator('#saves-list button[data-delete="save"]').nth(i).click();
       await pg.waitForFunction(() => /is deleted/.test(document.getElementById('saves-note').textContent), null, { timeout: 5000 }).catch(() => {});
       const after = await pg.evaluate(() => window.Module.FS.readdir('/user/backups').filter((n) => /\.sav$/.test(n)));

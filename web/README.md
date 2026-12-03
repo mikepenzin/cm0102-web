@@ -611,7 +611,8 @@ the whole sync, so the saves after it never went up, and the failed sync packed 
 
 ## Edit a saved game
 
-Saved games has an **Edit** button by each save. It opens the save editor (`editor.js`, `savedit.js`) in **Squad Hub**,
+Saved games has **Edit in Squad Hub** in the ⋯ menu of each save (the row: Play, Season review, Download, ⋯; the
+menu holds Edit in Squad Hub and Delete, last and in red; the Databases tab's rows have the same menu). It opens the save editor (`editor.js`, `savedit.js`) in **Squad Hub**,
 the page's name for the Editor since it also shows and scouts players (its bar button, its title and Help; once a save
 is open, the title is the save's name and Players and Scout are its tabs):
 
@@ -713,6 +714,22 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
 - The admin page's **Early access** tab lists the features and the databases still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
+
+## Season review
+
+A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
+finished season of its human manager: the trophies won and the finals lost, the game's own final table (the top five,
+the club and its neighbours, the bottom three), the top scorer, the player of the season (the best average league
+rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
+record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
+running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
+(Save picture; Share where the browser has the Web Share API; Copy text for a forum post). Read only: the save never
+changes. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
+docs/superpowers/specs/2026-12-03-season-review-design.md.
+
+A save with no finished season shows the button dimmed (aria-disabled): a press says why. To know it, the page reads a
+few MB of each save once (`hasSeasonReview`: the header, the tables and the staff history) and keeps the answer in this
+browser (`cm0102-review-known`, by name, size and time). A feature in early access, `season-review`.
 
 ## The Scout
 
@@ -1337,6 +1354,10 @@ What to know about the Asyncify engine:
   New data set, an edit with a move to another club, Add a player, an unknown club refused, Save, Delete; the Data sets
   of Saved games: Use (through settings.txt and through the runtime call), Download, Upload of a zip and of the 20
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
+- `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
+  a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
+  season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's
+  button; the locked line for a player who has it not yet, and a Club Legend's badge.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
   levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free

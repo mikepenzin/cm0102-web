@@ -228,8 +228,9 @@ async function editorVideo() {
   await v.say('The editor is in Saved games', 'the button at the top of the page', 2600);
   await v.click('#saves-open');
   const row = `#saves-list tr:has-text("${SAVE.name}")`;
-  await p.waitForSelector(`${row} button[data-edit]`);
-  await v.say('Each saved game has an Edit button', '', 2200);
+  await p.waitForSelector(`${row} button[data-more]`);
+  await v.say('Edit in Squad Hub is in each saved game\'s ⋯ menu', '', 2200);
+  await v.click(`${row} button[data-more]`);   // Edit is in the row's ⋯ menu
   await v.click(`${row} button[data-edit]`);
   await p.waitForSelector('#editor[open] .ed-row', { timeout: 120000 });
   await v.say('The editor lists the players of the save, best first', 'Search by a player\'s name or by a club', 3600);

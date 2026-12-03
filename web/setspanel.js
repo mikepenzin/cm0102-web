@@ -1,7 +1,7 @@
 // The data sets in the Saved games dialog (web/README.md, "Data sets"), as the saves are there: each with Use (for
 // the next new game, in a season), Edit, Download (a zip) and Delete, and Upload for a zip or the 20 files. With
 // Cloud Saves, a Cloud column and Remove, as for the saves. The work is in datasets.js.
-import { whenCell } from './saves.js';
+import { moreHtml, whenCell, wireMenus } from './saves.js';
 import { onLanguage, t, tn } from './i18n.js';
 import { badgeHtml, entryState, lockedHtml } from './early.js';
 import { DATA_SET_FILES } from './dataset.js';
@@ -24,6 +24,7 @@ const why = (e) => t(e.key ?? e.message, e.vars);   // an error in the page's la
 export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () => null, edit, create, changed = () => {}, library = false,
   early = () => ({ signedIn: true, offer: null }), signIn = () => {}, joining = () => {} }) {
   const box = $('sets-list'), note = $('sets-note'), input = $('sets-file'), lib = $('sets-lib');
+  wireMenus(box);
   const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'small bad' : 'small'; };
   let shown = [], using = null, watched = null;
   let entries = [], askedAt = 0;                      // the library's list (showLibrary), and when it was asked
@@ -45,8 +46,8 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
         return `<tr><td>${esc(s.name)}</td><td class="num">${MB(s.size)}</td>${whenCell(s.mtime)}
         ${c ? (fromLibrary(s) ? `<td class="cloud">${esc(t('From the library'))}</td>`
           : `<td class="cloud ${st}">${esc(CLOUD[st]())}${st === 'cloud' ? ` <button class="link" data-set-remove="${i}">${esc(t('Remove'))}</button>` : ''}</td>`) : ''}
-        <td class="acts"><div class="btns"><button class="primary" data-set-use="${i}">${esc(t('Use'))}</button><button data-set-edit="${i}">${esc(t('Edit'))}</button>
-          <button data-set-download="${i}">${esc(t('Download'))}</button><button class="link danger" data-set-delete="${i}">${esc(t('Delete'))}</button></div></td></tr>
+        <td class="acts"><div class="btns"><button class="primary" data-set-use="${i}">${esc(t('Use'))}</button><button data-set-download="${i}">${esc(t('Download'))}</button>${moreHtml(t('More for {name}', { name: s.name }),
+          `<button type="button" role="menuitem" data-set-edit="${i}">${esc(t('Edit in Squad Hub'))}</button><button type="button" role="menuitem" class="danger" data-set-delete="${i}">${esc(t('Delete'))}</button>`)}</div></td></tr>
         ${using === s.name ? `<tr class="use"><td colspan="${c ? 5 : 4}"><div class="use-row"><label>${esc(t('Season of the next new game'))}
           <select id="sets-season">${Array.from({ length: LAST_SEASON - FIRST_SEASON + 1 }, (_, k) => FIRST_SEASON + k)
             .map((y) => `<option value="${y}"${y === (s.season ?? FIRST_SEASON) ? ' selected' : ''}>${seasonText(y)}</option>`).join('')}</select></label>

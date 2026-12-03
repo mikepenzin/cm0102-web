@@ -64,7 +64,8 @@ export function dataSetNameProblem(name, taken) {
 // access: 'full' or 'free' for the Scout (scout.js, scoutAccess); inviteKind: its invitation's button ('signin',
 // 'member', 'free', 'none'); invite: opens the Account dialog. onPageKey: keyboard.js's, for the tabs' arrow keys (its
 // guard keeps the page's keys from the elements' own listeners).
-export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {},
+// review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
+export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -246,6 +247,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     body.hidden = true;
     home.hidden = false;
     $('editor-home-button').hidden = true;            // the start itself: no way back to it
+    $('editor-review').hidden = true;
     dirty();
     const saves = listSaves(FS).saves, sets = dataSets();
     const edit = esc(t('Edit')), del = esc(t('Delete'));
@@ -299,6 +301,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   // A save or a data set open: its own name is the title.
   function showEditing(label) {
     home.hidden = true;
+    $('editor-review').hidden = !(review && kind === 'save');
     $('editor-home-button').hidden = false;
     body.hidden = false;
     body.classList.remove('detail');
@@ -1230,6 +1233,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     else if (x) deleteSet(x.dataset.deleteSet);
   };
   $('editor-add').onclick = () => { if (model && kind === 'set') show(null); };
+  $('editor-review').onclick = () => { if (review && kind === 'save' && name) review(name); };
   $('editor-home-button').onclick = () => {
     if (edited.size && !confirm(tn(edited.size, { one: '{n} player changed and not saved. Leave without saving?', other: '{n} players changed and not saved. Leave without saving?' }))) return;
     say('');

@@ -29,7 +29,7 @@ export const MIN_GAMES = 10;             // a player of the season played this m
 export const CAREER_MEMBERS = ['general.dat', 'nonplayer.dat', 'staff records.dat', 'staff history.tmp', 'club history.dat',
   'club league history.tmp', 'club_comp.dat', 'nation_comp.dat', 'club_comp_history.dat', 'player stats.dat', 'player stats history.tmp'];
 
-const fail = (key, vars) => Object.assign(new Error(vars ? key.replace(/\{(\w+)\}/g, (_, k) => vars[k]) : key), { key, vars });
+const fail = ({ key, vars }) => Object.assign(new Error(vars ? key.replace(/\{(\w+)\}/g, (_, k) => vars[k]) : key), { key, vars });
 const latin1 = (b, o, n) => { let s = ''; for (let i = 0; i < n && b[o + i]; i++) s += String.fromCharCode(b[o + i]); return s; };
 const dvOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 // The season of a date (year, day of the year from 0).
@@ -64,6 +64,21 @@ export function partsOf(file, prefix) {
   return out;
 }
 
+// What seasons() reads, and what a review needs besides.
+const SEASON_MEMBERS = ['general.dat', 'nonplayer.dat', 'staff records.dat', 'staff history.tmp'];
+const NEEDED = ['staff records.dat', 'staff history.tmp', 'club history.dat', 'club league history.tmp', 'club_comp_history.dat',
+  'player stats.dat', 'player stats history.tmp', 'nonplayer.dat'];
+
+// Whether a save has a finished season to review (the Saved games button is dimmed otherwise): its header, the tables
+// SaveGame reads and the staff history, a few MB of a save of 690 MB. False for a file that is no saved game.
+export async function hasSeasonReview(blob) {
+  try {
+    const game = await SaveGame.open(blob);
+    await game.file.load(SEASON_MEMBERS.filter((n) => game.file.has(n)));
+    return new Career(game, { light: true }).hasReview();
+  } catch { return false; }
+}
+
 // A save opened for its career: the SaveGame and the career's members read. blob: the file.
 export async function openCareer(blob) {
   const game = await SaveGame.open(blob);
@@ -72,11 +87,11 @@ export async function openCareer(blob) {
 }
 
 export class Career {
-  constructor(game) {
+  // light: only the manager's seasons are read (hasSeasonReview), not the tables, results and players.
+  constructor(game, { light = false } = {}) {
     this.game = game;
     const f = game.file;
-    for (const n of ['staff records.dat', 'staff history.tmp', 'club history.dat', 'club league history.tmp', 'club_comp_history.dat',
-      'player stats.dat', 'player stats history.tmp', 'nonplayer.dat']) if (!f.ready(n)) throw fail('the saved game has no {name}', { name: n });
+    for (const n of light ? SEASON_MEMBERS.slice(1) : NEEDED) if (!f.ready(n)) throw fail({ key: 'the saved game has no {name}', vars: { name: n } });
     this.comps = new Map();
     for (const n of ['club_comp.dat', 'nation_comp.dat']) {
       if (!f.ready(n)) continue;
@@ -274,7 +289,7 @@ export class Career {
   // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none).
   review(manager, year) {
     const s = this.seasons(manager).find((x) => x.year === year && !x.running);
-    if (!s) throw fail('no finished season {season} in this saved game', { season: seasonText(year) });
+    if (!s) throw fail({ key: 'no finished season {season} in this saved game', vars: { season: seasonText(year) } });
     const table = this.table(s.comp, year), row = table.find((r) => r.club === s.club) ?? null;
     const games = this.fixtures().filter((m) => m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
       const home = m.home === s.club, us = home ? m.hg : m.ag, them = home ? m.ag : m.hg;

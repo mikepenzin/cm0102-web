@@ -163,6 +163,7 @@ try {
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(scoutSave));
     await p.locator('#saves-open').click();
     await p.locator('#saves .tabs [data-tab="saves"]').click();
+    await p.locator('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-more]').click();   // Edit is in the row's ⋯ menu
     await p.locator('#saves-list tr:has-text("Scouting 2001-07-29.sav") button[data-edit]').click();
     await p.waitForSelector('#editor[open] .ed-row');
     await p.locator('#editor-tabs [data-pane="scout"]').click();
