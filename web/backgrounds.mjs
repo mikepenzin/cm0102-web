@@ -1,5 +1,5 @@
 // The background pictures (docs/superpowers/specs/2026-12-03-own-backgrounds-design.md): sets of pictures that the admin
-// offers to every player as the game's backgrounds (Settings, Options, Backgrounds), and a Club Legend's own pictures,
+// offers to every player as the game's backgrounds (Settings, Backgrounds), and a Club Legend's own pictures,
 // kept with their Cloud Saves. The server does not read a picture: the admin page and the page make the JPEGs in the
 // browser (a canvas), and the server checks only that it is a JPEG of its size.
 //
