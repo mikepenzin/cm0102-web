@@ -54,14 +54,34 @@ export function tableRows(table, club) {
 // The line of a season: its finish and its trophies.
 const finishText = (s) => t('{pos} in the {league}', { pos: ordinal(s.pos), league: s.compName });
 
-// The text to copy for a forum post (one paragraph, in the page's language).
+export const SITE_URL = `https://${SITE}`;
+
+// The season's shout, on the picture and first in the text: Champions!, the trophies, Runners-up!, or none.
+export function headline(r) {
+  const won = r.trophies.filter((x) => x.won);
+  if (won.some((x) => x.comp === r.comp)) return t('Champions!');
+  if (won.length === 1) return t('Trophy winners!');
+  if (won.length) return t('{n} trophies!', { n: won.length });
+  if (r.pos === 2) return t('Runners-up!');
+  return '';
+}
+
+// The text that goes with the picture (a post on Discord, Reddit or X), in the page's language: the season's story in
+// a few lines, the top scorer, the best night, and a challenge with the site's address.
 export function shareText(r) {
-  const won = r.trophies.filter((x) => x.won).map((x) => x.compName);
-  return [t('{club} {season}: {pos} in the {league}, {pts} points.', { club: r.clubName, season: seasonText(r.year), pos: ordinal(r.pos),
-    league: r.compName, pts: r.row?.pts ?? '–' }),
-  won.length ? t('Trophies: {list}.', { list: won.join(', ') }) : '',
-  r.topScorer ? tn(r.topScorer.goals, { one: 'Top scorer: {name}, {n} goal.', other: 'Top scorer: {name}, {n} goals.' }, { name: r.topScorer.name }) : '',
-  t('Played at {site}', { site: SITE })].filter(Boolean).join(' ');
+  const won = r.trophies.filter((x) => x.won), others = won.filter((x) => x.comp !== r.comp).map((x) => x.compName);
+  const season = seasonText(r.year), pts = r.row?.pts ?? 0;
+  const leagueWon = won.some((x) => x.comp === r.comp);
+  const story = leagueWon
+    ? t('🏆 Champions! {club} won the {league} {season} with {pts} points.', { club: r.clubName, league: r.compName, season, pts })
+    : others.length
+      ? t('🏆 {club} won the {list} in {season}!', { club: r.clubName, list: others.join(', '), season })
+      : t('{club} finished {pos} in the {league} {season} with {pts} points.', { club: r.clubName, pos: ordinal(r.pos), league: r.compName, season, pts });
+  return [story,
+    leagueWon && others.length ? t('And the {list} too!', { list: others.join(', ') }) : '',
+    r.topScorer ? tn(r.topScorer.goals, { one: '⚽ {name} scored {n} goal.', other: '⚽ {name} scored {n} goals.' }, { name: r.topScorer.name }) : '',
+    r.biggestWin?.opponent ? t('Best night: {match}.', { match: matchText(r.biggestWin) }) : '',
+    t('Can you do better? Play Championship Manager 01/02 in your browser: {url}', { url: SITE_URL })].filter(Boolean).join('\n');
 }
 
 // The picture of a season, drawn on canvas (1200 x 675).
@@ -83,6 +103,9 @@ export function drawPicture(canvas, r) {
   c.fillText(t('Season {season}', { season: seasonText(r.year) }).toUpperCase(), X, 80);
   c.textAlign = 'right'; c.fillText(r.manager.toUpperCase(), W - X, 80); c.textAlign = 'left';
   // The club, the finish and the record.
+  // The shout of the season, in gold, over the club.
+  const shout = headline(r).toUpperCase();
+  if (shout) { c.fillStyle = '#e3b341'; c.font = font(fit(shout, 40, 800, W - 2 * X), 800); c.fillText(shout, X, 146); }
   const clubSize = fit(r.clubName, 88, 800, W - 2 * X);
   c.fillStyle = '#ffffff'; c.font = font(clubSize, 800); c.fillText(r.clubName, X, 230);
   const line = [finishText(r), r.row ? tn(r.row.pts, { one: '{n} point', other: '{n} points' }) : '',
@@ -208,15 +231,42 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   function drawPictureView() {
     const r = review;
     picture = drawPicture(document.createElement('canvas'), r);
-    const share = typeof navigator.canShare === 'function';
     body.innerHTML = `<div class="rv-head"><div class="rv-big" data-raw>${esc(`${r.clubName} ${seasonText(r.year)}`)}</div>
       <button type="button" class="link" data-review-back="review">${esc(t('← Review'))}</button></div>
       <div class="rv-picture"></div>
-      <div class="row"><button type="button" class="primary" data-review-save>${esc(t('Save picture'))}</button>${share ? `<button type="button" data-review-share>${esc(t('Share'))}</button>` : ''}<button type="button" data-review-copy>${esc(t('Copy text'))}</button></div>
-      <p class="small" id="review-text" data-raw>${esc(shareText(r))}</p>`;
+      <div class="row"><button type="button" class="primary" data-review-share>${esc(t('Share'))}</button><button type="button" data-review-save>${esc(t('Save picture'))}</button><button type="button" data-review-copy>${esc(t('Copy text'))}</button></div>
+      <p class="small rv-text" id="review-text" data-raw>${esc(shareText(r))}</p>`;
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', shareText(r));
     body.querySelector('.rv-picture').append(picture);
+  }
+
+  async function savePicture() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await pictureBlob()); a.download = pictureName();
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  // Share: the picture itself with its text. A phone's share sheet takes both (WhatsApp, Instagram, X, Discord). A
+  // computer has none for files: the picture and the text go to the clipboard together, to paste into a post; where
+  // the browser cannot hold a picture there, the picture is saved and the text copied.
+  async function sharePicture() {
+    const text = shareText(review), blob = pictureBlob();     // a promise: the clipboard must be written at the press (Safari)
+    const data = { files: [new File([await blob], pictureName(), { type: 'image/png' })], text, title: t('My season in Championship Manager 01/02') };
+    if (navigator.canShare?.(data)) {
+      try { await navigator.share(data); log(`page: season review shared (${review.year})`); }
+      catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
+      return;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob, 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      toast(t('Picture and text copied: paste them into your post on Discord, Reddit or X.'), { ms: 6000 });
+      log(`page: season review copied to the clipboard (${review.year})`);
+      return;
+    } catch (err) { log(`page: share: the clipboard took no picture: ${err?.message}`); }
+    await savePicture();
+    try { await navigator.clipboard.writeText(text); } catch { /* the text is on the page */ }
+    toast(t('Picture saved and text copied: add both to your post.'), { ms: 6000 });
   }
 
   const pictureName = () => `${review.clubName} ${seasonText(review.year).replace('/', '-')}.png`;
@@ -237,20 +287,8 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const back = e.target.closest('[data-review-back]');
     if (back) { view = back.dataset.reviewBack; draw(); return; }
     if (e.target.closest('[data-review-picture]')) { view = 'picture'; draw(); log(`page: season review picture of ${file} ${review.year}`); return; }
-    if (e.target.closest('[data-review-save]')) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(await pictureBlob()); a.download = pictureName();
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      return;
-    }
-    if (e.target.closest('[data-review-share]')) {
-      const f = new File([await pictureBlob()], pictureName(), { type: 'image/png' });
-      const data = { files: [f], text: shareText(review) };
-      try { await navigator.share(navigator.canShare(data) ? data : { text: shareText(review) }); }
-      catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
-      return;
-    }
+    if (e.target.closest('[data-review-save]')) { await savePicture(); return; }
+    if (e.target.closest('[data-review-share]')) { await sharePicture(); return; }
     if (e.target.closest('[data-review-copy]')) {
       try { await navigator.clipboard.writeText(shareText(review)); toast(t('Copied')); }
       catch { const r = document.createRange(); r.selectNodeContents($('review-text')); getSelection().removeAllRanges(); getSelection().addRange(r); }

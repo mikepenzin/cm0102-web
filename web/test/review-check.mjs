@@ -70,7 +70,8 @@ const JUVE_ROW = '#saves-list tr:has-text("Juventus 2002-05-30.sav")', NEW_ROW =
 
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
-    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1 });
+    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1,
+      permissions: ['clipboard-read', 'clipboard-write'] });
     const { p, errors } = await pageWith(ctx, null);
     // Eight more saves with no career (ten with New game and Harbour City), newest, so the first look at Saved games
     // reads them while a ⋯ menu is open:
@@ -129,7 +130,24 @@ try {
     await p.waitForSelector('#review .rv-picture canvas');
     const size = await p.$eval('#review .rv-picture canvas', (c) => [c.width, c.height]);
     check(`${label}: the picture is 1200 x 675`, size.join('x') === '1200x675', size.join('x'));
-    check(`${label}: the text to copy names the site`, (await p.textContent('#review-text')).includes('cm0102.app'));
+    const said = await p.textContent('#review-text');
+    check(`${label}: the text with the picture: the story, the top scorer, a challenge and the site's address`,
+      ['🏆 Champions! Juventus won the Serie A 2001/02 with 78 points.', '⚽ Alessandro Del Piero scored 20 goals.', 'Can you do better?', 'https://cm0102.app']
+        .every((w) => said.includes(w)), said);
+    // Share on a computer (no share sheet for files here): the picture and its text on the clipboard, to paste.
+    if (!touch) {
+      await p.click('#review [data-review-share]');
+      await p.waitForFunction(() => /Picture and text copied/.test(document.body.textContent), null, { timeout: 5000 }).catch(() => {});
+      const clip = await p.evaluate(async () => {
+        const items = await navigator.clipboard.read();
+        const types = items.flatMap((i) => i.types);
+        const text = types.includes('text/plain') ? await (await items[0].getType('text/plain')).text() : '';
+        const png = types.includes('image/png') ? (await items[0].getType('image/png')).size : 0;
+        return { types, text, png };
+      });
+      check(`${label}: Share puts the picture and its text on the clipboard, and says so`, clip.png > 10000 && clip.text.includes('https://cm0102.app')
+        && /Picture and text copied/.test(await p.textContent('body')), JSON.stringify({ ...clip, text: clip.text.slice(0, 60) }));
+    }
     const overflow = await p.evaluate(() => document.getElementById('review').scrollWidth - document.getElementById('review').clientWidth);
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);
     await shot(p, `${label}-picture`);

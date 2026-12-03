@@ -68,9 +68,9 @@ test('career: a save without the career parts is refused, not misread', async ()
   await assert.rejects(async () => career({ withCareer: false }), (e) => e.key === 'the saved game has no {name}');
 });
 
-// The review's own pieces (review.js): the places, the table's rows, the text to copy.
+// The review's own pieces (review.js): the places, the table's rows, the text that goes with the picture, its shout.
 test('review: ordinal places, the rows of a long table, the text to copy', async () => {
-  const { ordinal, tableRows, shareText } = await import('../review.js');
+  const { ordinal, tableRows, shareText, headline } = await import('../review.js');
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map((n) => ordinal(n, 'en')), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']);
   assert.equal(ordinal(1, 'fr'), '1er'); assert.equal(ordinal(2, 'fr'), '2e'); assert.equal(ordinal(3, 'de'), '3.');
   assert.equal(ordinal(2, 'sv'), '2:a'); assert.equal(ordinal(3, 'sv'), '3:e'); assert.equal(ordinal(4, 'es'), '4º');
@@ -80,8 +80,18 @@ test('review: ordinal places, the rows of a long table, the text to copy', async
   assert.deepEqual(pos(tableRows(table, 110)), [1, 2, 3, 4, 5, '…', 10, 11, 12, '…', 18, 19, 20]);
   assert.deepEqual(pos(tableRows(table, 106)), [1, 2, 3, 4, 5, 6, 7, 8, '…', 18, 19, 20]);
   assert.deepEqual(pos(tableRows(table.slice(0, 6), 103)), [1, 2, 3, 4, 5, 6]);
-  const text = shareText({ clubName: 'Leeds United', year: 2006, pos: 1, compName: 'Premier League', row: { pts: 86 },
-    trophies: [{ compName: 'Premier League', won: true }, { compName: 'FA Cup', won: true }, { compName: 'League Cup', won: false }],
-    topScorer: { name: 'Maxim Tsigalko', goals: 21 } });
-  assert.equal(text, 'Leeds United 2006/07: 1st in the Premier League, 86 points. Trophies: Premier League, FA Cup. Top scorer: Maxim Tsigalko, 21 goals. Played at cm0102.app');
+  const leeds = { clubName: 'Leeds United', year: 2006, pos: 1, comp: 7, compName: 'Premier League', row: { pts: 86 },
+    trophies: [{ comp: 7, compName: 'Premier League', won: true }, { comp: 351, compName: 'FA Cup', won: true }, { comp: 352, compName: 'League Cup', won: false }],
+    topScorer: { name: 'Maxim Tsigalko', goals: 21 }, biggestWin: { us: 4, them: 0, home: true, opponent: 'Barnsley' } };
+  assert.equal(shareText(leeds), ['🏆 Champions! Leeds United won the Premier League 2006/07 with 86 points.', 'And the FA Cup too!',
+    '⚽ Maxim Tsigalko scored 21 goals.', 'Best night: 4–0 v Barnsley.',
+    'Can you do better? Play Championship Manager 01/02 in your browser: https://cm0102.app'].join('\n'));
+  assert.equal(headline(leeds), 'Champions!');
+  const cup = { ...leeds, pos: 3, trophies: [{ comp: 351, compName: 'FA Cup', won: true }], topScorer: { name: 'Mark Viduka', goals: 1 }, biggestWin: null };
+  assert.equal(shareText(cup).split('\n').slice(0, 2).join('|'), '🏆 Leeds United won the FA Cup in 2006/07!|⚽ Mark Viduka scored 1 goal.');
+  assert.equal(headline(cup), 'Trophy winners!');
+  const plain = { ...cup, pos: 5, trophies: [], topScorer: null };
+  assert.equal(shareText(plain).split('\n')[0], 'Leeds United finished 5th in the Premier League 2006/07 with 86 points.');
+  assert.equal(headline(plain), '');
+  assert.equal(headline({ ...plain, pos: 2 }), 'Runners-up!');
 });
