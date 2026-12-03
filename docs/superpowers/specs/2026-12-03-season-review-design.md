@@ -43,8 +43,12 @@ picture made to be shared, gives them that, and each shared picture names the si
   0x4f-byte records in `fixtures_<year>.tmp`; +0x43 and +0x44 the home and away goals, +0x45 and +0x46 the half-time
   score, -1 not played; read against the Leeds save of 25 November 2026), its trophies and finals lost (the
   competition history rows of `club_comp_history.dat`, as tests/seasons/future/history_check.py reads them), its
-  players' season stats and its transfers. The layouts of the table, the player stats and the transfers: research in
-  progress (docs/research/2026-12-03-season-review-in-save.md, to come), each with the original's function addresses.
+  players' season stats and its transfers. Every layout, with the original's addresses and the Leeds save's numbers:
+  docs/research/2026-12-03-season-review-in-save.md. In short: an ended season's table from `club league history.tmp`
+  (the game's own rows), the running one from the league's part; players from `player stats history.tmp` (ended) and
+  `player stats.dat` (running); transfers from `transfer.dat` and `transfers_<year>.tmp`; the manager's clubs from
+  `staff history.tmp`. A season runs from day 170 of its year to day 169 of the next, as the game counts it. Every
+  season of a long save is there (Leeds 2001/02 to 2007/08).
 - **Page:** a button "Season review" on each save in Saved games and in Squad Hub's head, opening a dialog: the
   manager (when more than one), the season (newest first), then the review; "Save picture" and, where the browser can,
   "Share". The picture is drawn on a canvas in the page, in the page's language.
@@ -55,7 +59,6 @@ picture made to be shared, gives them that, and each shared picture names the si
 
 ## Open questions
 
-- Which seasons a long save still holds for the table, the stats and the transfers (the research says).
 - The best signing: the highest fee, or the signing with the most appearances and goals in the season? (Proposal: the
   signing of the season with the best average rating, at least ten appearances; else the highest fee.)
 - Best player: the highest average rating with at least ten appearances (proposal).
