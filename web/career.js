@@ -1,0 +1,298 @@
+// A human manager's career in a saved game, season by season (docs/research/2026-12-03-season-review-in-save.md, the
+// layouts and the original's functions; docs/superpowers/specs/2026-12-03-season-review-design.md). Read only. The
+// Season review (review.js) shows one finished season of it; Achievements will read it too. Page and server alike: no
+// i18n import (its errors carry key and vars, as savedit.js).
+//
+// A season is the game's (key_nation_get_club_season_year 0x669950): season Y runs from day 170 of Y (about 20 June)
+// to day 169 of Y + 1. Its sources:
+// - the manager's clubs and finishes: his staff history (`staff history.tmp`, kind-10 entries of
+//   add_league_finish_records 0x86a070), through the index of `staff records.dat`;
+// - the final table: every club's row of `club league history.tmp` (Club_History::record_comp_season 0x442e80) of that
+//   league and season, through the index of `club history.dat`;
+// - the results: the fixtures (`fixtures_<year>.tmp`: +0x43 and +0x44 the goals, -1 not played);
+// - trophies and finals lost: `club_comp_history.dat`, each row put in the season of the edition that ended in its
+//   year (trophies below: a league title in May and a Club World Cup in December fall in different seasons);
+// - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
+// - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
+import { SaveGame } from './savedit.js';
+
+const STAFF = 110, NAME = 60, COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
+const LEAGUE_NODE = 0x19, STATS_NODE = 0x2f, STAFF_NODE = 0x39, STATS_ENTRY = 0x27, STATS_RECORD = 0x20;
+const HUMANS = 16;                       // the last 16 staff rows are the human places (0x86fc70, 0x600a50)
+const SEASON_DAY = 170;                  // the first day of a season (from 0), as the game counts it
+const GAME_DATE = 0xf85;                 // general.dat: the game's date (save_game_data 0x82e430)
+const LEAGUE = 2;                        // the League category of the player stats (0x7c3920)
+const FINISH = 10;                       // staff history: a league finish (0x86a070)
+export const MIN_GAMES = 10;             // a player of the season played this many league games at least
+
+// The members the career reads, besides those SaveGame reads itself.
+export const CAREER_MEMBERS = ['general.dat', 'nonplayer.dat', 'staff records.dat', 'staff history.tmp', 'club history.dat',
+  'club league history.tmp', 'club_comp.dat', 'nation_comp.dat', 'club_comp_history.dat', 'player stats.dat', 'player stats history.tmp'];
+
+const fail = (key, vars) => Object.assign(new Error(vars ? key.replace(/\{(\w+)\}/g, (_, k) => vars[k]) : key), { key, vars });
+const latin1 = (b, o, n) => { let s = ''; for (let i = 0; i < n && b[o + i]; i++) s += String.fromCharCode(b[o + i]); return s; };
+const dvOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+// The season of a date (year, day of the year from 0).
+export const seasonOf = (year, day) => (day >= SEASON_DAY ? year : year - 1);
+const at = (year, day) => year * 1000 + day;            // a date as one number, for comparisons
+// The dates of a season, from its league's finish: a finish in the first half of the year (May, June) ends a season
+// that runs from day 170 to day 169 (2006: 20 June 2006 to 19 June 2007); a later finish (a calendar-year league: the
+// Allsvenskan in November) ends a season of that calendar year. { from, to }: from inclusive, to exclusive.
+const windowOf = (year, day) => (day < SEASON_DAY ? { from: at(year - 1, SEASON_DAY), to: at(year, SEASON_DAY) }
+  : { from: at(year, 0), to: at(year + 1, 0) });
+const BREAK = 60;                        // days: a longer gap between a club's matches of a competition ends an edition
+export const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+
+// The files of one kind in a save: each its own member ("fixtures_2007.tmp"), or one merged member of 0.6.2 and later
+// ("fixtures_#.tmp.parts": b"BEPARTS1", u32 count, then for each file u32 name length, the name, u32 size, the bytes;
+// src/recomp_rt/win/save_parts.c). [{ name, b }].
+export function partsOf(file, prefix) {
+  const out = [], re = new RegExp(`^${prefix}_\\d+\\.tmp$`, 'i');
+  for (const m of file.members) {
+    if (re.test(m.name)) out.push({ name: m.name, b: file.read(m.name) });
+    else if (m.name.toLowerCase() === `${prefix.toLowerCase()}_#.tmp.parts`) {
+      const b = file.read(m.name), dv = dvOf(b);
+      if (latin1(b, 0, 8) !== 'BEPARTS1') continue;
+      let o = 12;
+      for (let k = dv.getUint32(8, true); k > 0 && o + 4 <= b.length; k--) {
+        const n = dv.getUint32(o, true), name = latin1(b, o + 4, n), size = dv.getUint32(o + 4 + n, true);
+        out.push({ name, b: b.subarray(o + 8 + n, o + 8 + n + size) });
+        o += 8 + n + size;
+      }
+    }
+  }
+  return out;
+}
+
+// A save opened for its career: the SaveGame and the career's members read. blob: the file.
+export async function openCareer(blob) {
+  const game = await SaveGame.open(blob);
+  await game.file.load([...CAREER_MEMBERS, ...game.file.members.map((m) => m.name).filter((n) => /^fixtures_/i.test(n))]);
+  return new Career(game);
+}
+
+export class Career {
+  constructor(game) {
+    this.game = game;
+    const f = game.file;
+    for (const n of ['staff records.dat', 'staff history.tmp', 'club history.dat', 'club league history.tmp', 'club_comp_history.dat',
+      'player stats.dat', 'player stats history.tmp', 'nonplayer.dat']) if (!f.ready(n)) throw fail('the saved game has no {name}', { name: n });
+    this.comps = new Map();
+    for (const n of ['club_comp.dat', 'nation_comp.dat']) {
+      if (!f.ready(n)) continue;
+      const b = f.read(n), dv = dvOf(b);
+      for (let o = 0; o + COMP <= b.length; o += COMP) { const name = latin1(b, o + 4, 51); if (name) this.comps.set(dv.getInt32(o, true), name); }
+    }
+    this.date = (() => {
+      if (!f.ready('general.dat')) return null;
+      const b = f.read('general.dat');
+      if (b.length < GAME_DATE + 4) return null;
+      const dv = dvOf(b), day = dv.getInt16(GAME_DATE, true), year = dv.getInt16(GAME_DATE + 2, true);
+      return day >= 0 && day < 366 && year > 1900 ? { year, day } : null;
+    })();
+    this._fixtures = null;
+    this._stats = null;
+  }
+
+  staffName(row) {
+    const g = this.game, s = g.staff, o = row * STAFF;
+    const id = (k) => s.dv.getInt32(o + k, true), at = (list, k) => (k >= 0 && k < list.length ? list[k] : '');
+    return at(g.commonNames, id(0x0c)) || `${at(g.firstNames, id(0x04))} ${at(g.secondNames, id(0x08))}`.trim();
+  }
+
+  clubName(id) { return this.game.clubs.get(id) ?? ''; }
+  compName(id) { return this.comps.get(id) ?? ''; }
+
+  // The human managers with a name: [{ id (staff row), name, club (id, -1 none), clubName }].
+  managers() {
+    const s = this.game.staff, out = [];
+    for (let row = Math.max(0, s.count - HUMANS); row < s.count; row++) {
+      const name = this.staffName(row);
+      if (!name) continue;
+      const club = s.dv.getInt32(row * STAFF + 0x39, true);
+      out.push({ id: row, name, club, clubName: club >= 0 ? this.clubName(club) : '' });
+    }
+    return out;
+  }
+
+  // The manager's finished league seasons, newest first: [{ year, club, clubName, comp, compName, pos (from 1) }],
+  // from his staff history's league finishes; then the running season (running: true) when he has a club now.
+  seasons(manager) {
+    const f = this.game.file, idx = f.read('staff records.dat'), hist = f.read('staff history.tmp');
+    const np = Math.floor(f.read('nonplayer.dat').length / NONPLAYER);
+    const at = (np + HUMANS) * MANAGER_RECORD + manager * 8, dv = dvOf(hist), out = [];
+    if (at + 8 <= idx.length) {
+      const iv = dvOf(idx);
+      let o = iv.getInt32(at, true);
+      const last = iv.getInt32(at + 4, true);
+      for (let guard = 0; o >= 0 && o + STAFF_NODE <= hist.length && guard < 100000; guard++) {
+        if (hist[o + 0x0c] === FINISH) {
+          const day = dv.getInt16(o, true), year = dv.getInt16(o + 2, true), club = dv.getInt32(o + 8, true), comp = dv.getInt32(o + 0x0d, true);
+          // Written when the league ends: May 2007 is season 2006, a calendar-year league's November 2007 is 2007.
+          out.push({ year: seasonOf(year, day), club, clubName: this.clubName(club), comp,
+            compName: this.compName(comp), pos: dv.getInt32(o + 0x15, true), ...windowOf(year, day) });
+        }
+        if (o === last) break;
+        o = dv.getInt32(o + 0x35, true);
+      }
+    }
+    const seen = new Set(), finished = out.filter((x) => !seen.has(x.year) && seen.add(x.year)).sort((a, b) => b.year - a.year);
+    const now = this.managers().find((m) => m.id === manager);
+    if (this.date && now?.club >= 0) {
+      const y = seasonOf(this.date.year, this.date.day);
+      if (!finished.some((x) => x.year === y)) finished.unshift({ year: y, club: now.club, clubName: now.clubName, running: true,
+        ...windowOf(y + 1, 0) });
+    }
+    return finished;
+  }
+
+  // Every first-team match of the save: [{ comp, home, away, hg, ag, year, day, season }] (played ones only).
+  fixtures() {
+    if (this._fixtures) return this._fixtures;
+    const out = [];
+    for (const { b } of partsOf(this.game.file, 'fixtures')) {
+      if (b.length < 4) continue;
+      const dv = dvOf(b), count = dv.getInt32(0, true);
+      if (count < 0 || 4 + count * FIXTURE !== b.length) continue;
+      for (let i = 0; i < count; i++) {
+        const o = 4 + i * FIXTURE, hg = dv.getInt8(o + 0x43), ag = dv.getInt8(o + 0x44);
+        if (hg < 0 || ag < 0) continue;
+        const comp = dv.getInt32(o, true), year = dv.getInt16(o + 0x28, true), day = dv.getInt16(o + 0x2a, true);
+        if (!this.firstTeam(comp) || year < 1900 || day < 0 || day > 365) continue;
+        out.push({ comp, home: dv.getInt32(o + 0x0c, true), away: dv.getInt32(o + 0x10, true), hg, ag, year, day, at: at(year, day),
+          ord: Date.UTC(year, 0, 1) / 86400000 + day });
+      }
+    }
+    return (this._fixtures = out);
+  }
+
+  // A competition of the first team: one the save names, not a reserve league or a friendly.
+  firstTeam(comp) {
+    const n = this.compName(comp);
+    return Boolean(n) && !/reserve|friendl/i.test(n);
+  }
+
+  // The final table of a league season, by position: [{ pos, club, clubName, p, w, d, l, gf, ga, pts }].
+  table(comp, year) {
+    const f = this.game.file, idx = f.read('club history.dat'), hist = f.read('club league history.tmp');
+    const iv = dvOf(idx), hv = dvOf(hist), clubs = iv.getInt32(0, true), rows = [];
+    for (let c = 0; c < clubs && 4 + c * 16 + 8 <= idx.length; c++) {
+      let o = iv.getInt32(4 + c * 16, true);
+      const last = iv.getInt32(8 + c * 16, true);
+      for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
+        if (hv.getInt32(o, true) === comp && hv.getInt16(o + 4, true) === year) {
+          rows.push({ pos: hv.getInt8(o + 6) + 1, club: c, clubName: this.clubName(c), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
+            l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) });
+          break;
+        }
+        if (o === last) break;
+        o = hv.getInt32(o + 0x15, true);
+      }
+    }
+    return rows.sort((a, b) => a.pos - b.pos);
+  }
+
+  // The club's trophies and finals lost in a season (its window): [{ comp, compName, won }], the won first. A row of
+  // the history names a calendar year; the club's matches of that competition are cut into runs at breaks of more than
+  // BREAK days, and the row is the run that ended in its year (a league title in May, a Club World Cup in December, a
+  // Community Shield in August): the season is the one whose window holds that run's last match.
+  trophies(club, season) {
+    const b = this.game.file.read('club_comp_history.dat'), dv = dvOf(b), out = [];
+    const fx = this.fixtures();
+    const runs = new Map();
+    const runsOf = (comp) => {
+      if (runs.has(comp)) return runs.get(comp);
+      const games = fx.filter((m) => m.comp === comp && (m.home === club || m.away === club)).sort((a, b2) => a.ord - b2.ord);
+      const list = [];
+      for (const g of games) {
+        const last = list.at(-1);
+        if (last && g.ord - last.at(-1).ord <= BREAK) last.push(g); else list.push([g]);
+      }
+      runs.set(comp, list);
+      return list;
+    };
+    for (let o = 0; o + HIST <= b.length; o += HIST) {
+      const comp = dv.getInt32(o + 4, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true);
+      if (first !== club && second !== club) continue;
+      const rowYear = dv.getUint16(o + 8, true);
+      const run = runsOf(comp).filter((r) => r.at(-1).year === rowYear).at(-1);
+      const end = run?.at(-1);
+      if (!end || end.at < season.from || end.at >= season.to) continue;
+      if (!out.some((t) => t.comp === comp)) out.push({ comp, compName: this.compName(comp), won: first === club });
+    }
+    return out.sort((a, b2) => b2.won - a.won);
+  }
+
+  // The club's league records of a season and the moves of its players: { players: [{ name, apps, goals, rating, mom }],
+  // signings: [{ name, fee, from }], sales: [{ name, fee, to }] }, each by the biggest first.
+  people(club, year) {
+    const f = this.game.file, ps = f.read('player stats.dat'), hist = f.read('player stats history.tmp');
+    const pv = dvOf(ps), hv = dvOf(hist);
+    const records = pv.getInt32(4, true), entries = 8 + records * STATS_RECORD, count = pv.getInt32(entries, true);
+    if (!this._stats) {
+      this._stats = new Map();
+      for (const p of this.game.players()) this._stats.set(p.data, p);
+    }
+    const players = [], signings = [], sales = [];
+    for (let d = 0; d < count; d++) {
+      const e = entries + 4 + d * STATS_ENTRY;
+      if (e + STATS_ENTRY > ps.length) break;
+      let o = pv.getInt32(e + 0x18, true);
+      const last = pv.getInt32(e + 0x1c, true);
+      const nodes = [];
+      for (let guard = 0; o >= 0 && o + STATS_NODE <= hist.length && guard < 4000; guard++) {
+        nodes.push(o);
+        if (o === last) break;
+        o = hv.getInt32(o + 0x2b, true);
+      }
+      if (!nodes.length) continue;
+      let league = null, bought = null, sold = null;
+      nodes.forEach((n, i) => {
+        const y = hv.getInt16(n, true), c = hv.getInt32(n + 2, true), fee = hv.getInt32(n + 0x26, true);
+        if (y !== year) return;
+        if (c === club && hist[n + 0x2a] >> 3 === LEAGUE) {
+          const r = n + 6;
+          league = { apps: hist[r], goals: hist[r + 2], ratingSum: hv.getInt16(r + 0x0e, true), mom: hist[r + 0x0d] };
+        }
+        if (fee >= 0 && (hist[n + 0x2a] & 7) === 0) {
+          const next = nodes.slice(i + 1).map((m) => hv.getInt32(m + 2, true)).find((x) => x !== c);
+          if (next === club && c !== club && !bought) bought = { fee, from: c };
+          if (c === club && next !== undefined && next !== club && !sold) sold = { fee, to: next };
+        }
+      });
+      if (!league && !bought && !sold) continue;
+      const name = this._stats.get(d)?.name ?? '';
+      if (league && league.apps > 0) players.push({ name, apps: league.apps, goals: league.goals, mom: league.mom,
+        rating: Math.round((league.ratingSum / league.apps) * 100) / 100 });
+      if (bought) signings.push({ name, fee: bought.fee, from: this.clubName(bought.from) });
+      if (sold) sales.push({ name, fee: sold.fee, to: this.clubName(sold.to) });
+    }
+    return { players, signings: signings.sort((a, b) => b.fee - a.fee), sales: sales.sort((a, b) => b.fee - a.fee) };
+  }
+
+  // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
+  // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none).
+  review(manager, year) {
+    const s = this.seasons(manager).find((x) => x.year === year && !x.running);
+    if (!s) throw fail('no finished season {season} in this saved game', { season: seasonText(year) });
+    const table = this.table(s.comp, year), row = table.find((r) => r.club === s.club) ?? null;
+    const games = this.fixtures().filter((m) => m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {
+      const home = m.home === s.club, us = home ? m.hg : m.ag, them = home ? m.ag : m.hg;
+      return { ...m, us, them, home, opponent: this.clubName(home ? m.away : m.home), compName: this.compName(m.comp) };
+    });
+    const record = games.reduce((r, g) => ({ p: r.p + 1, w: r.w + (g.us > g.them), d: r.d + (g.us === g.them), l: r.l + (g.us < g.them),
+      gf: r.gf + g.us, ga: r.ga + g.them }), { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+    const byDate = (a, b) => a.at - b.at;
+    const biggestWin = games.filter((g) => g.us > g.them).sort((a, b) => (b.us - b.them) - (a.us - a.them) || b.us - a.us || byDate(a, b))[0] ?? null;
+    const worstDefeat = games.filter((g) => g.us < g.them).sort((a, b) => (b.them - b.us) - (a.them - a.us) || b.them - a.them || byDate(a, b))[0] ?? null;
+    const { players, signings, sales } = this.people(s.club, year);
+    const topScorer = [...players].sort((a, b) => b.goals - a.goals || a.apps - b.apps || b.rating - a.rating)[0] ?? null;
+    const ranked = players.filter((p) => p.apps >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.apps - a.apps);
+    return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
+      topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
+      signing: signings[0] ?? null, sale: sales[0] ?? null };
+  }
+
+  // True when the manager has a finished season to review (the Season review button is dimmed otherwise).
+  hasReview() { return this.managers().some((m) => this.seasons(m.id).some((x) => !x.running)); }
+}

@@ -62,8 +62,11 @@ picture made to be shared, gives them that, and each shared picture names the si
 - **Proof:** unit tests of `career.js` on fake saves (fakes.mjs) and on numbers read from the Leeds save; a browser
   check (review shown, picture made, its size, the locked line for a player who has it not yet); screens in de, nl, fr.
 
-## Open questions
+## Decisions (3 December 2026)
 
-- The best signing: the highest fee, or the signing with the most appearances and goals in the season? (Proposal: the
-  signing of the season with the best average rating, at least ten appearances; else the highest fee.)
-- Best player: the highest average rating with at least ten appearances (proposal).
+- The best signing: the signing of the season with the highest fee (Mike).
+- The player of the season: the highest average league rating with at least ten league appearances (Mike).
+- Trophies: a row of `club_comp_history.dat` names a calendar year; the club's matches of that competition are cut into
+  runs at breaks of more than 60 days, and the row goes to the season that holds the last match of the run that ended in
+  that year (a league title in May, a Club World Cup in December, a Community Shield in August). Leeds: the League Cup
+  final lost in 2001/02, the league and FA Cup in 2005/06, six trophies in 2006/07.
