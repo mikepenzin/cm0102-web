@@ -5,14 +5,14 @@
 // chosen pictures into the engine's file system as RGN files of the screen's size and a pics.cfg whose pool names them
 // (bgpics.js). A feature of features.js ('backgrounds'): Club Legends first; own pictures stay a Club Legend's.
 import { onLanguage, t } from './i18n.js';
-import { coverCrop, picsCfgWith, rgnOf, screenOf, startShares } from './bgpics.js';
+import { coverCrop, pictureFrame, picsCfgWith, rgnOf, startShares } from './bgpics.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const CHOICE = 'cm0102-backgrounds';            // localStorage: { pick: 'game' | 'set' | 'mine' | 'mine+game' | 'mine+set', set }
 const GONE = 'cm0102-backgrounds-gone:';        // + the account: its own pictures deleted here, not yet in the cloud: [id]
 const DB = 'cm0102-backgrounds', STORE = 'pics';
-const MAX_OWN = 12, AT_START = 12;              // own pictures kept; pictures written at one start (each 2 MB in widescreen)
+const MAX_OWN = 12;                             // own pictures kept (a set's are the admin's: all of them at each start)
 const OWN_W = 1600, OWN_H = 1000, OWN_QUALITY = 0.85;
 const CACHE = 'cm0102-backgrounds';             // the sets' pictures, by URL (Cache API)
 const DEADLINE = 5000;                          // ms a start waits for a set (its list and pictures), then the game's
@@ -49,16 +49,22 @@ export const ownPictures = (owner) => (owner ? tx('readonly', (s) => s.getAll())
 const putOwn = (p) => tx('readwrite', (s) => s.put(p));
 const dropOwn = (id) => tx('readwrite', (s) => s.delete(id));
 
-// A picture (Blob) drawn into w x h, the middle of it in the screen's shape. Returns the canvas.
-async function drawn(blob, w, h) {
+// A picture (Blob) drawn into w x h, the middle of it in the shape of box (all of the canvas when none; the rest of the
+// canvas then has the picture too, for the edges the runtime cuts). Returns the canvas.
+async function drawn(blob, w, h, box = { x: 0, y: 0, w, h }) {
   const img = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const { sx, sy, sw, sh } = coverCrop(img.width, img.height, w, h);
-  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  const g = c.getContext('2d');
+  for (const b of box.w === w && box.h === h ? [box] : [{ x: 0, y: 0, w, h }, box]) {
+    const { sx, sy, sw, sh } = coverCrop(img.width, img.height, b.w, b.h);
+    g.drawImage(img, sx, sy, sw, sh, b.x, b.y, b.w, b.h);
+  }
   img.close?.();
   return c;
 }
+// A phone or tablet: its pictures are smaller and fewer (bgpics.js pictureFrame).
+const small = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 const jpegOf = (canvas, q) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', q));
 
 // me(): the account as /api/me says it (account.js); access(): features.js 'backgrounds' ({ state, badge, locked });
@@ -155,7 +161,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     box.innerHTML = `<p class="row lang-row"><label for="bg-pick">${esc(t('Pictures'))}</label> <select id="bg-pick">${opts.map(([p, s, label]) =>
         `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select>${a.badge ?? ''}</p>
       ${legend() ? `<label class="small check bg-mine"><input type="checkbox" id="bg-mine"${c.pick.startsWith('mine') ? ' checked' : ''}${c.pick === 'mine' ? ' disabled' : ''}> <span>${esc(t('Use my own pictures'))}</span></label>` : ''}
-      ${shown ? `<div class="bg-strip">${shown.pictures.slice(0, 8).map((p) => `<img src="${picUrl(shown.id, p.id, true)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+      ${shown ? `<div class="bg-strip">${shown.pictures.map((p) => `<img src="${picUrl(shown.id, p.id, true)}" alt="" loading="lazy">`).join('')}</div>` : ''}
       ${legend() ? `<div id="bg-own"><p class="small"><b>${esc(t('Your own pictures'))}</b> (${own.length}/${MAX_OWN})</p>
         <div class="bg-strip">${own.map((p) => `<span class="bg-own"><img data-own="${esc(p.id)}" alt=""><button class="small" data-del="${esc(p.id)}" aria-label="${esc(t('Delete'))}">×</button></span>`).join('')}</div>
         ${pending ? `<div class="bg-pending"><img id="bg-preview" alt=""><p class="row"><button id="bg-ok">${esc(t('OK'))}</button> <button id="bg-cancel">${esc(t('Cancel'))}</button></p></div>`
@@ -226,29 +232,33 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
       if (read(CHOICE, {}).pick?.endsWith('set') && sets === null) await loadSets(signal);
       const c = choice();
       if (c.pick === 'game') return 0;
-      const own = c.pick.startsWith('mine') ? shuffled(await ownPictures(owner())) : [];
+      // A computer: every picture of the set (40 at most, backgrounds.mjs) and of the player's own (12 at most). A phone
+      // or tablet: 16 at random, half each when both (pictureFrame, startShares). The set's come six at a time, what came
+      // by the deadline (the browser keeps each, so the next start has them at once).
+      const frame = pictureFrame(mode, small());
+      const ownAll = c.pick.startsWith('mine') ? shuffled(await ownPictures(owner())).slice(0, MAX_OWN) : [];
       const set = c.pick.endsWith('set') ? (sets ?? []).find((s) => s.id === c.set) : null;
-      const [nOwn, nSet] = startShares(own.length, set?.pictures.length ?? 0, AT_START);
-      const blobs = own.slice(0, nOwn).map((p) => p.blob);
+      const [nOwn, nSet] = startShares(ownAll.length, set?.pictures.length ?? 0, frame.places);
+      const blobs = ownAll.slice(0, nOwn).map((p) => p.blob);
       if (set) {
-        const cache = await caches.open(CACHE).catch(() => null), got = [];
-        for (const p of shuffled(set.pictures)) {
-          if (got.length >= nSet || signal.aborted) break;
+        const cache = await caches.open(CACHE).catch(() => null), got = [], todo = shuffled(set.pictures).slice(0, nSet);
+        const one = async (p) => {
           const url = picUrl(set.id, p.id);
           try {
             let r = await cache?.match(url);
-            if (!r) { r = await fetch(url, { signal }); if (r.ok) cache?.put(url, r.clone()).catch(() => {}); }
+            if (!r) { r = await fetch(url, { signal }); if (r.ok) await cache?.put(url, r.clone()).catch(() => {}); }
             if (r.ok) got.push(await r.blob());
           } catch { /* not in time, or not there */ }
-        }
+        };
+        await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length && !signal.aborted) await one(todo.shift()); }));
         if (got.length < nSet) log(`page: backgrounds: ${got.length} of ${nSet} pictures of the set ${signal.aborted ? 'in time' : 'reached'}`);
-        blobs.push(...got, ...own.slice(nOwn, nOwn + nSet - got.length).map((p) => p.blob));
+        blobs.push(...got, ...ownAll.slice(nOwn, nOwn + nSet - got.length).map((p) => p.blob));
       }
-      const { w, h } = screenOf(mode), names = [];
+      const { w, h, box } = frame, names = [];
       try { FS.mkdirTree('/game/Pictures'); } catch { /* there */ }
       for (const b of blobs) {
         try {
-          const canvas = await drawn(b, w, h);
+          const canvas = await drawn(b, w, h, box);
           const name = `bg${String(names.length + 1).padStart(2, '0')}.rgn`;
           FS.writeFile(`/game/Pictures/${name}`, rgnOf(canvas.getContext('2d').getImageData(0, 0, w, h).data, w, h));
           names.push(name);

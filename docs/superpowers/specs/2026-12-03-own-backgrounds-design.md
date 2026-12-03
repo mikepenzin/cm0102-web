@@ -87,7 +87,8 @@ deleted id answers 410), so another device's copy is deleted, not sent up again.
 
 Before the engine reads pics.cfg, the page writes the chosen pictures as `/game/Pictures/bg01.rgn` .. and a `pics.cfg`
 made from the game's, with LF line ends (the start never waits on the network for the game's pictures or for the
-cloud; a set has 5 seconds, then the game's pictures; "Mine and a set" gives each half of the 12 places): "The game's" leaves it as it is; a set or "Mine" replaces the `[NATIONS]
+cloud; a set has 5 seconds, then the game's pictures; a set gives all its pictures at each start, own pictures are 12 at most (Mike, 4 December 2026); a phone or tablet takes 16 at most, as 800x600 files the runtime scales; the pool goes in lines of
+12 names): "The game's" leaves it as it is; a set or "Mine" replaces the `[NATIONS]
 England:` line with those pictures; "Mine and a set" with both. The other sections (training, boardroom, trophy,
 transfer, SI) stay. The game's files are not changed on the server; the page writes in the engine's memory file
 system at each start.

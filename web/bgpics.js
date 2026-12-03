@@ -29,43 +29,55 @@ export function rgnOf(rgba, w, h) {
   return out;
 }
 
-// The game's pics.cfg with the pool of [NATIONS] made of these names (keepGame: the game's names first, then these), the
-// other sections as they are. LF line ends: the game keeps a CR on the last name of a line, and that name's file then
-// does not open (docs/research/2026-10-14-start-screen-helpers.md, section 6).
+// The game's pics.cfg with the pool of [NATIONS] made of these names (keepGame: the game's line as it is, then these),
+// the other sections as they are. The names go in lines of LINE names at most (Pool1: ..., Pool2: ...): a line no longer
+// than the game's own (35 names), whatever a set holds; the picker draws a line, then a name of it (0x41bfb0), and the
+// key is not matched to the screen. LF line ends: the game keeps a CR on the last name of a line, and that name's file
+// then does not open (docs/research/2026-10-14-start-screen-helpers.md, section 6).
+const LINE = 12;
 export function picsCfgWith(text, names, { keepGame = false } = {}) {
   const lines = String(text ?? '').replace(/\r/g, '').split('\n');
   if (!names.length) return lines.join('\n');
+  const pool = [];
+  for (let i = 0; i < names.length; i += LINE) pool.push(`Pool${pool.length + 1}: ${names.slice(i, i + LINE).join(', ')}`);
   let section = '', done = false;
   const out = [];
   for (const line of lines) {
     const head = /^\s*\[([^\]]*)\]/.exec(line);
     if (head) {
-      if (section === 'NATIONS' && !done) { out.push(`England: ${names.join(', ')}`); done = true; }
+      if (section === 'NATIONS' && !done) { out.push(...pool); done = true; }
       section = head[1].trim().toUpperCase();
       out.push(line);
       continue;
     }
     if (section === 'NATIONS' && /^\s*[^#:\s][^:]*:/.test(line)) {
-      if (!done) {
-        const own = keepGame ? line.slice(line.indexOf(':') + 1).split(',').map((s) => s.trim()).filter(Boolean) : [];
-        out.push(`England: ${[...own, ...names].join(', ')}`);
-        done = true;
-      }
-      continue;                                       // the pool is one line: any other line of the section goes
+      if (keepGame) out.push(line);
+      if (!done) { out.push(...pool); done = true; }
+      continue;                                       // with no keepGame, the game's lines of the pool go
     }
     out.push(line);
   }
   if (!done) {
-    if (section === 'NATIONS') out.push(`England: ${names.join(', ')}`);
-    else out.push('', '[NATIONS]', `England: ${names.join(', ')}`);
+    if (section === 'NATIONS') out.push(...pool);
+    else out.push('', '[NATIONS]', ...pool);
   }
   let result = out.join('\n');
   if (!result.endsWith('\n')) result += '\n';
   return result;
 }
 
-// "My pictures and a set": how many of each go into the places of one start, [mine, the set's]. Each has half (mine the
-// odd one); what one has too few for, the other fills. With 12 own pictures the set still has its half.
+// The pictures' files for a start: w x h, the picture drawn into box, places pictures at most. A computer: the screen's
+// size and every picture. A phone or tablet (small): 800x600 (0.96 MB each, half of widescreen's 2 MB) and 16 a start.
+// In widescreen the runtime scales an 800x600 picture by 1.6 to cover the screen, centred (display.c, picture load
+// 0x5e40d0), so 50 rows go at the top and the bottom: the picture goes in the 800x500 between.
+export const SMALL_PLACES = 16;
+export function pictureFrame(mode, small) {
+  if (!small) { const { w, h } = screenOf(mode); return { w, h, box: { x: 0, y: 0, w, h }, places: Infinity }; }
+  return { w: 800, h: 600, box: mode === 'classic' ? { x: 0, y: 0, w: 800, h: 600 } : { x: 0, y: 50, w: 800, h: 500 }, places: SMALL_PLACES };
+}
+
+// My pictures and a set on a phone: how many of each go into the places, [mine, the set's]. Each has half (mine the odd
+// one); what one has too few for, the other fills. With no cap (Infinity), all of both.
 export function startShares(own, set, places) {
   const mine = Math.min(own, Math.max(Math.ceil(places / 2), places - set));
   return [mine, Math.min(set, places - mine)];

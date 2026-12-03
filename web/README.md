@@ -1023,8 +1023,15 @@ docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgr
 At each start, before the game reads `Pictures/pics.cfg` (setup_background_system 0x41b3d0, once), the page writes the
 chosen pictures into the engine's memory file system as `/game/Pictures/bg01.rgn` .. (RGB565 RGN, 800x600 in classic,
 1280x800 in widescreen, which the runtime draws as it is) and a `pics.cfg` whose `[NATIONS]` pool names them (LF ends:
-the game keeps a CR on a line's last name and drops it). At most 12 a start; "mine and a set" gives each half, and what
-one lacks the other fills (bgpics.js startShares). The start does not wait on the network for the game's pictures
+the game keeps a CR on a line's last name and drops it). A set gives all its pictures at each start (40 at most), and the player's own
+all theirs (12 at most). The pool goes in lines of 12 names at most (`Pool1:`, `Pool2:` ...), no longer than the game's
+own 35-name line; the picker draws a line, then a name (0x41bfb0), and a native start showed a picture of the second
+line. Each picture is a file of the screen's size in the engine's memory (2 MB in widescreen, RGN has no compression), so a
+full set and 12 own pictures take about 100 MB on a computer. A phone or tablet (`pointer: coarse`) gets 16 at most a
+start, at random (half each for "Use my own pictures" with a set, `startShares`), as 800x600 files (0.96 MB): the
+runtime scales an 800x600 picture by 1.6 to cover the widescreen screen and cuts 50 rows off its top and bottom
+(display.c, picture load 0x5e40d0), so the page draws the picture in the 800x500 between (`pictureFrame`; a native
+start showed a frame drawn there on the screen's edges). About 15 MB. The start does not wait on the network for the game's pictures
 (nothing is asked), nor for the cloud (its round goes on beside the game: own pictures are this browser's); a set's list
 and pictures have 5 seconds, then what came, else the game's pictures. The game picks a background at random from
 the pool at each new screen (0x41bfb0); in game it changes only with the game's own setting Background Changes on.
@@ -1036,7 +1043,7 @@ days: another save; the same pool twice: the same save). The game's pictures, th
 
 `test/backgrounds-check.mjs` checks the choice, the files written at the start, no request for the game's pictures, a
 set that does not come in time, a Club Legend's own picture to and from the cloud, two accounts on one browser, a
-picture deleted on another device, the shares of "mine and a set", and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
+picture deleted on another device, all of a set and of one's own at the start, and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
 
 ## The first-visit tour
 

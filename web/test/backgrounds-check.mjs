@@ -65,8 +65,21 @@ try {
     });
     check('at the start: the set\'s two pictures as RGN of the screen (widescreen 1280x800)', fs.a === 48 + 1280 * 800 * 2 && fs.b === fs.a
       && fs.w === 1280 && fs.h === 800, JSON.stringify({ a: fs.a, w: fs.w, h: fs.h }));
-    check('and the pool of pics.cfg names them', /\[NATIONS\]\nEngland: bg01\.rgn, bg02\.rgn\n/.test(fs.cfg), fs.cfg.slice(0, 200));
+    check('and the pool of pics.cfg names them', /\[NATIONS\]\nPool1: bg01\.rgn, bg02\.rgn\n/.test(fs.cfg), fs.cfg.slice(0, 200));
     check('the log says so', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')));
+    await ctx.close();
+  }
+  // A phone (touch): the set's pictures as 800x600 files, which the runtime scales to the screen (half the memory).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const p = await open(ctx);
+    check('a phone matches (pointer: coarse)', await p.evaluate(() => matchMedia('(pointer: coarse)').matches));
+    await p.evaluate((set) => localStorage.setItem('cm0102-backgrounds', JSON.stringify({ pick: 'set', set })), SET);
+    await p.reload();
+    await start(p);
+    const f = await p.evaluate(() => { try { const a = window.Module.FS.readFile('/game/Pictures/bg01.rgn'); const v = new DataView(a.buffer, a.byteOffset, 12); return { n: a.length, w: v.getUint32(0, true), h: v.getUint32(4, true) }; } catch { return null; } });
+    check('on a phone: the set\'s pictures as 800x600 files (0.96 MB, not 2 MB)', f?.n === 48 + 800 * 600 * 2 && f.w === 800 && f.h === 600
+      && /backgrounds: 2 pictures \(set Example grounds\) for the game, 800x600/.test(await p.textContent('#log')), JSON.stringify(f));
     await ctx.close();
   }
   // The game's pictures (the default): the start asks nothing of the network for backgrounds.
@@ -125,14 +138,19 @@ try {
     const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-backgrounds') ?? '{}').pick);
     check('Use my own pictures: a choice beside the game\'s pictures, not ticked', await tick() === 'off', await tick());
     await p.selectOption('#bg-pick', 'mine');
+    await p.waitForTimeout(400);                          // the tab draws again
     check('with My pictures: ticked, and cannot be unticked', await tick() === 'on fixed' && await stored() === 'mine', `${await tick()} ${await stored()}`);
     await p.selectOption('#bg-pick', `set:${SET}`);
+    await p.waitForTimeout(400);                          // the tab draws again
     check('a set after My pictures: the set alone, Use my own pictures unticked to choose', await tick() === 'off' && await stored() === 'set', `${await tick()} ${await stored()}`);
     await p.check('#bg-mine');
+    await p.waitForTimeout(400);                          // the tab draws again
     check('ticked with a set: mine and the set', await tick() === 'on' && await stored() === 'mine+set', `${await tick()} ${await stored()}`);
     await p.selectOption('#bg-pick', 'game');
+    await p.waitForTimeout(400);                          // the tab draws again
     check('the game\'s pictures, still ticked: mine and the game\'s', await tick() === 'on' && await stored() === 'mine+game', `${await tick()} ${await stored()}`);
     await p.uncheck('#bg-mine');
+    await p.waitForTimeout(400);                          // the tab draws again
     check('unticked: the game\'s pictures alone', await stored() === 'game');
     await shot(p, 'choice');
     const jpeg = await p.evaluate(async (u) => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), `/api/backgrounds/sets/${SET}/00000000000000c0.jpg`);
@@ -189,7 +207,7 @@ try {
     await start(p);
     check('own pictures kept, a set chosen: the set\'s pictures at the start', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')),
       (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
-    // My pictures and a set: with 12 of my own, the set still has its places.
+    // My pictures and a set: all 12 of mine and all of the set's.
     await p.evaluate(async (set) => {
       const blob = await (await fetch(`/api/backgrounds/sets/${set}/00000000000000c0.jpg`)).blob();
       const d = await new Promise((r) => { const q = indexedDB.open('cm0102-backgrounds', 1); q.onsuccess = () => r(q.result); });
@@ -199,9 +217,11 @@ try {
     }, SET);
     await p.reload();
     await start(p);
-    check('my 12 pictures and a set of 2: 10 of mine and the set\'s 2 at the start',
-      /backgrounds: 12 pictures \(mine\+set Example grounds\)/.test(await p.textContent('#log'))
-      && await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg12.rgn'); return true; } catch { return false; } }));
+    const cfg = await p.evaluate(() => window.Module.FS.readFile('/game/Pictures/pics.cfg', { encoding: 'utf8' }));
+    check('my 12 pictures and a set of 2: all 14 at the start, in lines of 12 names',
+      /backgrounds: 14 pictures \(mine\+set Example grounds\)/.test(await p.textContent('#log'))
+      && await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg14.rgn'); return true; } catch { return false; } })
+      && /\nPool1: bg01\.rgn(, bg\d\d\.rgn){11}\nPool2: bg13\.rgn, bg14\.rgn\n/.test(cfg), cfg.slice(0, 300));
     await ctx.close();
   }
   // Early: a player who is no Club Legend sees the locked line in place of the section.

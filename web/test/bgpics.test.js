@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { decodeRgn } from '../rgn.mjs';
-import { coverCrop, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
+import { coverCrop, pictureFrame, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
 
 test('rgnOf: the header the game reads (800x600, 565) and the pixels, read back the same', () => {
   const w = 4, h = 2, rgba = new Uint8ClampedArray(w * h * 4);
@@ -48,7 +48,7 @@ const GAME_CFG = '# NOTE: All definitions must match database long names exactly
 test('picsCfgWith: the pool becomes the given pictures; the other sections stay; LF ends, so no name loses its file', () => {
   const out = picsCfgWith(GAME_CFG, ['bg01.rgn', 'bg02.rgn']);
   assert.ok(!out.includes('\r'), 'LF only: a CR would stay on the last name of a line and its file would not open');
-  assert.match(out, /\[NATIONS\]\nEngland: bg01\.rgn, bg02\.rgn\n/);
+  assert.match(out, /\[NATIONS\]\nPool1: bg01\.rgn, bg02\.rgn\n/);
   assert.ok(!/boro3/.test(out), 'the game\'s pool is replaced');
   assert.match(out, /\[TRAINING\]\nMisc: training1\.rgn, training2\.rgn\n/);
   assert.match(out, /\[TROPHY\]\nMisc: trophy1\.rgn\n/);
@@ -56,20 +56,41 @@ test('picsCfgWith: the pool becomes the given pictures; the other sections stay;
 
 test('picsCfgWith: the game\'s pool kept and the pictures added (mine and the game\'s)', () => {
   const out = picsCfgWith(GAME_CFG, ['bg01.rgn'], { keepGame: true });
-  assert.match(out, /\[NATIONS\]\nEngland: boro3\.rgn, boro5\.rgn, holywell03\.RGN, bg01\.rgn\n/);
+  assert.match(out, /\[NATIONS\]\nEngland: boro3\.rgn, boro5\.rgn, holywell03\.RGN\nPool1: bg01\.rgn\n/, 'the game\'s line as it is, then the pictures');
 });
 
 test('picsCfgWith: a pics.cfg with no NATIONS line gets one', () => {
-  assert.match(picsCfgWith('[TROPHY]\nMisc: trophy1.rgn\n', ['bg01.rgn']), /\[NATIONS\]\nEngland: bg01\.rgn\n/);
+  assert.match(picsCfgWith('[TROPHY]\nMisc: trophy1.rgn\n', ['bg01.rgn']), /\[NATIONS\]\nPool1: bg01\.rgn\n/);
   assert.equal(picsCfgWith(GAME_CFG, []), GAME_CFG.replace(/\r/g, ''), 'no pictures: the game\'s, with LF ends');
 });
 
-test('startShares: my pictures and a set share the places at a start, half each; what one lacks the other fills', () => {
-  assert.deepEqual(startShares(12, 20, 12), [6, 6], '12 own pictures leave the set its half');
-  assert.deepEqual(startShares(3, 20, 12), [3, 9]);
-  assert.deepEqual(startShares(12, 2, 12), [10, 2]);
-  assert.deepEqual(startShares(12, 0, 12), [12, 0], 'my pictures only');
-  assert.deepEqual(startShares(0, 30, 12), [0, 12], 'a set only');
-  assert.deepEqual(startShares(2, 1, 12), [2, 1]);
-  assert.deepEqual(startShares(7, 7, 11), [6, 5], 'an odd number of places: the extra one is mine');
+test('picsCfgWith: a set of 35 and 12 of mine: every picture, in lines of 12 names at most (shorter than the game\'s own line)', () => {
+  const names = Array.from({ length: 47 }, (_, i) => `bg${String(i + 1).padStart(2, '0')}.rgn`);
+  const out = picsCfgWith(GAME_CFG, names);
+  const pool = out.split('[NATIONS]\n')[1].split('\n\n')[0].split('\n').filter(Boolean);
+  assert.deepEqual(pool.map((l) => l.split(':')[0]), ['Pool1', 'Pool2', 'Pool3', 'Pool4']);
+  assert.deepEqual(pool.map((l) => l.split(', ').length), [12, 12, 12, 11]);
+  assert.deepEqual(pool.flatMap((l) => l.slice(l.indexOf(':') + 2).split(', ')), names, 'every name once, in order');
+  assert.ok(!/boro3/.test(out));
+});
+
+test('pictureFrame: a computer: the screen\'s size, all of the picture, no cap', () => {
+  assert.deepEqual(pictureFrame('widescreen', false), { w: 1280, h: 800, box: { x: 0, y: 0, w: 1280, h: 800 }, places: Infinity });
+  assert.deepEqual(pictureFrame('classic', false), { w: 800, h: 600, box: { x: 0, y: 0, w: 800, h: 600 }, places: Infinity });
+});
+
+test('pictureFrame: a phone or tablet: 800x600 files (half the memory), 16 a start; in widescreen the picture in the band the runtime keeps', () => {
+  // display.c 0x5e40d0: an 800x600 picture is scaled by 1.6 to cover 1280x800 and centred, so 50 rows go at the top and
+  // at the bottom; the picture goes in the 800x500 between.
+  assert.deepEqual(pictureFrame('widescreen', true), { w: 800, h: 600, box: { x: 0, y: 50, w: 800, h: 500 }, places: 16 });
+  assert.deepEqual(pictureFrame('classic', true), { w: 800, h: 600, box: { x: 0, y: 0, w: 800, h: 600 }, places: 16 });
+});
+
+test('startShares: on a phone, my pictures and a set share the 16 places, half each; what one lacks the other fills', () => {
+  assert.deepEqual(startShares(12, 35, 16), [8, 8], '12 own pictures leave the set its half');
+  assert.deepEqual(startShares(3, 35, 16), [3, 13]);
+  assert.deepEqual(startShares(12, 2, 16), [12, 2]);
+  assert.deepEqual(startShares(12, 0, 16), [12, 0], 'my pictures only');
+  assert.deepEqual(startShares(0, 35, 16), [0, 16], 'a set only');
+  assert.deepEqual(startShares(12, 35, Infinity), [12, 35], 'a computer: all of both');
 });
