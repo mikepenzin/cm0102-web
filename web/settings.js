@@ -10,7 +10,9 @@
 // feature in early access (features.js 'game-options'): a Club Legend sees them with the badge while it is early, any
 // other player the locked line (early.js) in their place; the game's own Options box has them for everyone.
 // The Patches tab holds the options this site added to the game (a feature key of their own, the fifth field of GROUPS;
-// the game's Options box has them on its Squads tab); Options the game's others.
+// the game's Options box has them on its Squads tab); Options the game's others. A patch still in early access for
+// this player is locked in the engine too (applyLocks, web_options.c): it runs at its default and the game's own Options
+// box leaves its row out, so the box is no way round the lock.
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -95,8 +97,26 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     } catch (e) { log(`page: settings: the game's options not read: ${e.message}`); }
     return out;
   }
+  // Each patch still in early access for this player is locked in the engine (rt_web_option_lock): at its default, out
+  // of the game's own Options box; unlocked (a Club Legend now, or the period over), the player's value is back. The
+  // engine makes the change when the game next waits for the player, as it does a change of an option.
+  const lockedNow = new Map();
+  function applyLocks() {
+    const M = engine();
+    if (!M || typeof M._rt_web_option_lock !== 'function') return;
+    for (const [, rows] of GROUPS()) {
+      for (const [id, , , , feature] of rows) {
+        if (!feature) continue;
+        const locked = accessOf(feature).state === 'locked' ? 1 : 0;
+        if (lockedNow.get(id) === locked) continue;
+        let r = 0;
+        try { r = M.ccall('rt_web_option_lock', 'number', ['string', 'number'], [id, locked]); } catch (e) { log(`page: settings: ${e.message}`); }
+        if (r === 1) { lockedNow.set(id, locked); log(`page: settings: ${id} ${locked ? 'locked (early access)' : 'unlocked'}`); }
+      }
+    }
+  }
   // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
-  const drawGame = () => { drawRows(gameBox, false); drawRows(patchBox, true); };
+  const drawGame = () => { applyLocks(); drawRows(gameBox, false); drawRows(patchBox, true); };
   function drawRows(box, patches) {
     const a = accessOf();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
@@ -138,8 +158,9 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
 
   return {
     show,
-    // The account changed (signed in, a Club Legend now): the game's options follow.
-    refresh() { if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
+    // The game has started, or the account changed (signed in, a Club Legend now): the engine's locks and the open
+    // tab of options follow.
+    refresh() { applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
     // Settings on a tab: 'options' (the gear), 'patches', 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours

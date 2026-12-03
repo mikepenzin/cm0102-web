@@ -115,6 +115,18 @@ try {
       check(`${what}: its row on Patches has the locked line, the other options stay`, lockedLines === 0 && patchLocked === 1
         && await q.locator('#settings-patches select[data-option="uncapped_attributes"]').count() === 0
         && await q.locator('#settings-patches select[data-option="school_wonderkids"]').count() === 1 && rows > 10, `${rows} rows, ${patchLocked} lines`);
+      // The engine has the lock too (rt_web_option_lock), so the game's own Options box is no way round it.
+      const last = async () => Object.fromEntries(await q.evaluate(() => window.__optionLocks));
+      const locks = await last();
+      check(`${what}: the engine has that option locked, the other patches not`, locks.uncapped_attributes === 1
+        && Object.entries(locks).every(([n, l]) => n === 'uncapped_attributes' || l === 0) && 'school_wonderkids' in locks, JSON.stringify(locks));
+      // A Club Legend now (the account changed): the engine unlocks it, and the row is back.
+      await c.unroute('**/api/me');
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(member(true, { 'uncapped-attributes': soon })) }));
+      await q.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+      await q.waitForFunction(() => window.__optionLocks.at(-1)?.[0] === 'uncapped_attributes' && window.__optionLocks.at(-1)?.[1] === 0, null, { timeout: 10000 }).catch(() => {});
+      check(`${what}: a Club Legend now, the engine unlocks it and its row is back`, (await last()).uncapped_attributes === 0
+        && await q.locator('#settings-patches select[data-option="uncapped_attributes"]').count() === 1, JSON.stringify(await q.evaluate(() => window.__optionLocks)));
     }
     await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
     await c.close();

@@ -36,6 +36,8 @@ days (default 14) after the first news screen (RECOMP_SAVE_AFTER_DAYS) and stops
                scopes 0x7c1350, 0x7bfd50 and 0x5aff00, item 151) change nothing
     rules-on-again  (new game only) the same as rules-on, compared with rules-on in every part: the season part
                is repeatable too (it once held unset host bytes after each changed name)
+    locks    RECOMP_TEST_OPTION_LOCK=<every patch>: the early-access lock of the site's options (web_options.c,
+               options_lock) changes no game decision
     kinds-base  RECOMP_SEASON_CHANGE_TEST=write (0.6.0 slice 16): a rule kind that writes the game in every
                hook changes nothing in the base game, because the base game calls no kind
 Each run prints its count of idle sleeps (RECOMP_IDLE_COUNT=1). The check fails when the normal run
@@ -239,6 +241,9 @@ def with_set_keep(env):
     return dict(env, RECOMP_ORIGINAL_FAULTS="keep:" + ",".join(dict.fromkeys(groups)))
 
 
+# The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
+# page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
+PATCH_OPTIONS = "uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes"
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -318,6 +323,7 @@ SAME_SAVE_RUNS = [
     # a game of the normal start years gives the save of normal.
     ("date-jump-on", {"faster_days": "off", "_env": {"RECOMP_DATE_JUMP": "1"}}),
     ("files-off", {"faster_days": "off", "_env": {"RECOMP_FOLDER_CACHE": "0", "RECOMP_KEEP_FILES": "0"}}),
+    ("locks", {"faster_days": "off", "_env": {"RECOMP_TEST_OPTION_LOCK": PATCH_OPTIONS}}),
     # The fixes of faults of the original (0.6.2 slice 11, original_faults.c) act in every game, but only when a
     # small nation's national team loses or misses its manager (at the latest at the first month change in play),
     # for money above 2,147,483,647 (the top wage from about 1.65 billion), at an age above 127 and at an Olympic
@@ -464,6 +470,7 @@ MATCH_RUNS = [
     ("original-faults-keep", {"_env": {"RECOMP_ORIGINAL_FAULTS": KEEP_IN_RUNS}}),
     ("save-parts-keep", {"_env": {"RECOMP_SAVE_PARTS": "keep"}}),
     ("files-off", {"_env": {"RECOMP_FOLDER_CACHE": "0", "RECOMP_KEEP_FILES": "0"}}),
+    ("locks", {"_env": {"RECOMP_TEST_OPTION_LOCK": PATCH_OPTIONS}}),
 ]
 # A saved game holds no number above 50 and no full squad, so the option changes nothing in it. A new game differs by
 # plan: it keeps the database numbers from 51 to 99.

@@ -1284,6 +1284,7 @@ function runEngine(files, info) {
       $('sets').hidden = false;
       $('saves-open').addEventListener('click', () => sets.render());
       setSync?.run();                                   // the cloud's data sets come in while the game starts
+      settings.refresh();                               // the engine's early-access locks of new options (settings.js)
       $('help-tour-row').hidden = false;
       // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows.
       setTimeout(() => { if (running && !handedOver && !document.querySelector('dialog[open]') && !$('overlay').innerHTML.trim()) tour.maybeStart(); }, 1500);

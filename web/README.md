@@ -983,7 +983,10 @@ Options has two groups:
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column: each with its own key in features.js, the fifth field of
 `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
-Squads). A new such option goes on Patches by its key. **Backgrounds** is the Backgrounds section below.
+Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
+row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
+of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
+of account, and the engine makes the change when the game next waits for the player. **Backgrounds** is the Backgrounds section below.
 
 **The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
 sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,

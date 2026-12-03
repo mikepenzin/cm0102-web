@@ -278,6 +278,27 @@ int main(void)
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960 && options_bool(OPT_SOUND) == 0);
     CHECK(options_set_enum(OPT_DATABASE, "3.9.99") == 0);
     CHECK(options_set_enum(OPT_SOUND, "off") == 0);
+    /* Early access (options_lock): a locked option runs at its default and keeps its value aside, nothing sets it, the
+     * file stays; unlocked, its value is back. */
+    {
+        static char kept[16384];
+        CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
+        snprintf(kept, sizeof kept, "%s", get());
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 1) == 1 && options_locked(OPT_UNCAPPED_ATTRIBUTES));
+        CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 1) == 0);           /* already locked */
+        CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "on") == 0 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
+        CHECK(options_set_running(OPT_UNCAPPED_ATTRIBUTES, "on") == 0 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
+        CHECK(!strcmp(kept, get()));
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 0) == 1 && !options_locked(OPT_UNCAPPED_ATTRIBUTES));
+        CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
+        /* The file read again while locked: still at its default, the file's value back when it unlocks. */
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 1) == 1);
+        options_load(path);
+        CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0 && !strcmp(kept, get()));
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 0) == 1 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
+        CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "off") == 1);
+    }
     /* attribute_scheme: the page sets it for the running game only (options_set_running), the file stays. */
     {
         static char kept[16384];

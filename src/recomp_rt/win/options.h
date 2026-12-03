@@ -88,6 +88,15 @@ int options_screen_apply(OptionId id, const char *word);
 
 /* The page's held changes (web_options.c): applied when the game waits for the player (user32.c idle_rest). */
 void web_options_idle(void);
+/* The page's word on a new option in early access (web_options.c, rt_web_option_lock): options_lock by its name. */
+int web_option_lock(const char *name, int locked);
+
+/* Early access (the browser page: web/features.js, settings.js): a locked option runs at its default (the original's
+ * way) and its value is kept aside; unlocked, the value comes back. options_set and the page's change leave a locked
+ * option as it is (0), and the options box leaves its row out. The settings file is never changed by a lock. Returns 1
+ * when the lock changed. */
+int options_lock(OptionId id, int locked);
+int options_locked(OptionId id);
 
 /* The option of a name in the file ("uncapped_attributes"), or -1. */
 int options_find(const char *name);

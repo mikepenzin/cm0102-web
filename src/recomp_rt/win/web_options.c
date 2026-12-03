@@ -8,7 +8,12 @@
  * from the page never lands while a day is processed or a match plays: options such as squad_numbers_99,
  * full_player_search and faster_days are read in the middle of that work.
  *
- * Test switch: RECOMP_TEST_WEB_OPTION=name=value holds that change at the start, as a call of the page would. */
+ * Early access: rt_web_option_lock(name, locked) is the page's word on a new option that is still for Club Legends
+ * only (web/features.js, the option's key on its row in settings.js): locked, the option runs at its default, the
+ * page's change and a click in the options box cannot set it, and the box leaves its row out (options_lock).
+ *
+ * Test switches: RECOMP_TEST_WEB_OPTION=name=value holds that change at the start, as a call of the page would;
+ * RECOMP_TEST_OPTION_LOCK=name,name locks those options at the start. */
 #include "win.h"
 #include "options.h"
 #include <stdio.h>
@@ -20,10 +25,42 @@
 static char held[OPT_COUNT][WORD_MAX];
 static int is_held[OPT_COUNT];
 static int any_held, test_read;
+static int lock_held[OPT_COUNT];                 /* 1: lock, 2: unlock, when the game next waits */
+
+/* The lock is held as a change is (it lands when the game waits for the player), so an option never changes in the
+ * middle of a day or a match. */
+int web_option_lock(const char *name, int locked)
+{
+    int id = options_find(name);
+    if (id < 0) {
+        fprintf(stderr, "recomp: settings: no option %s to lock\n", name ? name : "(none)");
+        return 0;
+    }
+    lock_held[id] = locked ? 1 : 2;
+    any_held = 1;
+    return 1;
+}
+
+static void apply_locks(void)
+{
+    for (int id = 0; id < OPT_COUNT; id++) {
+        if (!lock_held[id]) continue;
+        int locked = lock_held[id] == 1;
+        lock_held[id] = 0;
+        if (locked) is_held[id] = 0;                      /* a change held before the lock is not taken */
+        if (options_lock((OptionId)id, locked))
+            fprintf(stderr, "recomp: settings: %s %s (early access)\n", options_name((OptionId)id),
+                    locked ? "locked, at its default" : "unlocked");
+    }
+}
 
 int web_option_hold(const char *name, const char *value)
 {
     int id = options_find(name);
+    if (id >= 0 && (options_locked((OptionId)id) || lock_held[id] == 1)) {
+        fprintf(stderr, "recomp: settings: %s is locked (early access): %s not taken\n", name, value ? value : "(none)");
+        return 0;
+    }
     if (id < 0 || !value || strlen(value) >= WORD_MAX || !options_check((OptionId)id, value)) {
         fprintf(stderr, "recomp: settings: %s = %s not taken\n", name ? name : "(none)", value ? value : "(none)");
         return 0;
@@ -39,6 +76,12 @@ void web_options_idle(void)
 {
     if (!test_read) {
         test_read = 1;
+        const char *locks = getenv("RECOMP_TEST_OPTION_LOCK");
+        if (locks) {
+            char list[512], *save = NULL;
+            snprintf(list, sizeof list, "%s", locks);
+            for (char *n = strtok_r(list, ",", &save); n; n = strtok_r(NULL, ",", &save)) web_option_lock(n, 1);
+        }
         const char *t = getenv("RECOMP_TEST_WEB_OPTION");
         if (t && strchr(t, '=')) {
             char name[WORD_MAX];
@@ -48,6 +91,7 @@ void web_options_idle(void)
     }
     if (!any_held || !options_loaded()) return;
     any_held = 0;
+    apply_locks();
     for (int id = 0; id < OPT_COUNT; id++) {
         if (!is_held[id]) continue;
         is_held[id] = 0;
@@ -71,4 +115,7 @@ EMSCRIPTEN_KEEPALIVE const char *rt_web_options(void)
 }
 
 EMSCRIPTEN_KEEPALIVE int rt_web_option(const char *name, const char *value) { return web_option_hold(name, value); }
+
+/* The page: a new option still in early access for this player (1) or not (0). 1 when the name is an option. */
+EMSCRIPTEN_KEEPALIVE int rt_web_option_lock(const char *name, int locked) { return web_option_lock(name, locked); }
 #endif

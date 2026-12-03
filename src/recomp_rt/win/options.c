@@ -199,6 +199,9 @@ static void read_line(const char *path, char *line)
     }
 }
 
+static int lock_on[OPT_COUNT];
+static char lock_kept[OPT_COUNT][TEXT_MAX];      /* the value of a locked option, back when it unlocks */
+
 static void load_file(const char *path);
 
 /* Whether settings.txt has been read (main: win_read_settings); a change before that would be read over. */
@@ -207,8 +210,13 @@ int options_loaded(void) { return loaded; }
 void options_load(const char *path)
 {
     load_file(path);
-    for (int id = 0; id < OPT_COUNT; id++)
+    for (int id = 0; id < OPT_COUNT; id++) {
         if (has_running[id]) snprintf(text_value[id], TEXT_MAX, "%s", running_value[id]);
+        if (lock_on[id]) {                                /* still locked (options_lock): the file's value aside */
+            snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
+            snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
+        }
+    }
 }
 
 static void load_file(const char *path)
@@ -469,6 +477,7 @@ static int write_option(int id, const char *value)
 int options_set(OptionId id, const char *value)
 {
     if (!loaded) reset();
+    if (options_locked(id)) return 0;                     /* early access: not for this player yet */
     char word[TEXT_MAX];
     if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);       /* the running game has the value now */
@@ -481,6 +490,7 @@ int options_set(OptionId id, const char *value)
 int options_set_running(OptionId id, const char *value)
 {
     if (!loaded) reset();
+    if (options_locked(id)) return 0;
     char word[TEXT_MAX];
     if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);
@@ -494,6 +504,22 @@ int options_set_enum(OptionId id, const char *value)
     if (id >= OPT_COUNT || defs[id].kind != KIND_ENUM) return 0;
     return options_set(id, value);
 }
+
+int options_lock(OptionId id, int locked)
+{
+    if (!loaded) reset();
+    if (id >= OPT_COUNT || lock_on[id] == (locked != 0)) return 0;
+    if (locked) {
+        snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
+        snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
+    } else {
+        snprintf(text_value[id], TEXT_MAX, "%s", lock_kept[id]);
+    }
+    lock_on[id] = locked != 0;
+    return 1;
+}
+
+int options_locked(OptionId id) { return id < OPT_COUNT && lock_on[id]; }
 
 int options_find(const char *name)
 {

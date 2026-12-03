@@ -620,6 +620,10 @@ static void options_build(void)
     int y = 176;
     for (int i = 0; i < ROW_COUNT; i++) {
         if (rows[i].tab != tab) continue;
+        if (options_locked(rows[i].id)) {              /* early access, not for this player yet (options_lock) */
+            fprintf(stderr, "recomp: options box: %s left out (early access)\n", options_name(rows[i].id));
+            continue;
+        }
         build_row(&rows[i], i, y, y + 32, green, light);
         y += 35;
     }

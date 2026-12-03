@@ -133,6 +133,8 @@
   window.__played = [];
   // The attribute colours (columns.c rt_web_attribute_scheme): each scheme the page gives, in window.__schemes.
   window.__schemes = [];
+  // The early-access locks of new options (web_options.c rt_web_option_lock): [name, locked] in window.__optionLocks.
+  window.__optionLocks = [];
   window.__optionCalls = [];
   window.__options = { display: 'widescreen', sharp_picture: 'on', sound: 'on', attribute_colours: 'on', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
@@ -145,6 +147,7 @@
     else if (name === 'rt_web_attribute_scheme') { window.__schemes.push(args[0]); return args[0] === 'green' || args[0] === 'red' ? 1 : 0; }
     // Settings (web_options.c): the stand-in's options, each change the page asks for in window.__optionCalls.
     else if (name === 'rt_web_options') return Object.entries(window.__options).map(([k, v]) => `${k}=${v}\n`).join('');
+    else if (name === 'rt_web_option_lock') { window.__optionLocks.push([args[0], args[1]]); return args[0] in window.__options ? 1 : 0; }
     else if (name === 'rt_web_option') {
       window.__optionCalls.push([args[0], args[1]]);
       if (!(args[0] in window.__options)) return 0;
@@ -156,7 +159,7 @@
   };
   // An engine built before the keyboard calls has neither export (the page check sets __oldEngine for that case).
   if (!window.__oldEngine) {
-    M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = M._rt_web_options = M._rt_web_option = () => {};
+    M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = M._rt_web_options = M._rt_web_option = M._rt_web_option_lock = () => {};
     M._rt_web_in_game = () => (window.__inGame ? 1 : 0);
     M._rt_web_progress = () => window.__progress ?? -1;          // display.c: the share done of a long job, -1: none
     M._rt_web_typing_row = () => window.__typingRow ?? -1;     // user32.c: the row of a text entry that takes keys, -1: none
