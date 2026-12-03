@@ -23,6 +23,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cloudFromEnv, coffeeFromEnv, paddleFromEnv } from './cloud.mjs';
 import { createLibrary } from './library.mjs';
+import { createBackgrounds } from './backgrounds.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
@@ -38,10 +39,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'settings.js', 'gameoptions.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'admin.html', 'package.json'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -188,7 +189,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
   json(res, 404, { error: 'not found' });
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, library, early, draw }) {
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, library, backgrounds, early, draw }) {
   const path = url.pathname;
   const user = cloud?.userOf(req) ?? null;
   if (path === '/api/stats/choice') {
@@ -361,6 +362,16 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     await library.admin(req, res, url);
     return;
   }
+  if (path === '/api/admin/backgrounds' || path.startsWith('/api/admin/backgrounds/')) {
+    // The background sets (backgrounds.mjs): a change only from the admin page (or a script with the token).
+    if (!backgrounds) { req.resume(); json(res, 404, { error: 'the backgrounds need the store (BUCKET_NAME and its key)' }); return; }
+    const from = req.headers.origin;
+    if (req.method !== 'GET' && !(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
+      req.resume(); json(res, 403, { error: 'not from this site' }); return;
+    }
+    await backgrounds.admin(req, res, url);
+    return;
+  }
   if (path === '/api/admin/report' && req.method === 'GET') {
     const r = await stats.reportFile(url.searchParams.get('key') ?? '');
     json(res, r ? 200 : 404, r ?? { error: 'no such report' });
@@ -372,8 +383,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
 // cloud: accounts and cloud saves (cloud.mjs), or null for none. site: { seller, contact, price } for the terms pages.
 // stats: the statistics (stats.mjs), or null for none; statsMode: 'optin' (the page asks first: nothing is sent or stored
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
+// library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
 export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, releaseCacheMs = 10000, library = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+  adminToken = null, releaseCacheMs = 10000, library = null, backgrounds = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -399,7 +411,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, early, draw }).catch((err) => {
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, backgrounds, early, draw }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
@@ -424,6 +436,13 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (library && (url.pathname === '/api/library' || url.pathname.startsWith('/api/library/'))) {   // for everyone (library.mjs)
         library.handle(req, res, url).catch((err) => {
+          if (res.headersSent) { res.destroy(err); return; }
+          json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
+        });
+        return;
+      }
+      if (backgrounds && (url.pathname === '/api/backgrounds' || url.pathname.startsWith('/api/backgrounds/'))) {   // backgrounds.mjs
+        backgrounds.handle(req, res, url).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
@@ -589,6 +608,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t),
     // The asker's level: a database still early is for Club Legends (early.mjs, levels.mjs).
     levelOf: async (req) => { const u = cloud?.userOf(req); return u ? (await cloud.planOf(u)).level : 'free'; } }) : null;
+  // The background pictures: in the same bucket, as the library. The admin is an account of CM_ADMIN_EMAILS or the token.
+  const adminToken = process.env.CM_ADMIN_TOKEN && process.env.CM_ADMIN_TOKEN.length >= 16 ? process.env.CM_ADMIN_TOKEN : null;
+  const backgrounds = store ? createBackgrounds({ s3: store, presign: (m, k, o) => (cloud?.presign ?? store.presign)(m, k, o),
+    isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t), userOf: (req) => cloud?.userOf(req) ?? null,
+    levelOf: async (user) => (await cloud.planOf(user)).level,
+    isAdmin: (req) => (adminToken && /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] === adminToken)
+      || adminEmails.has(String(cloud?.userOf(req)?.email ?? '').toLowerCase()) }) : null;
+  console.log(backgrounds ? 'background pictures: on (admin page, Backgrounds; players: Settings, Options, Backgrounds)' : 'background pictures: off (they need the bucket)');
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
@@ -631,7 +658,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, backgrounds, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); await draw?.stop(); process.exit(0); });

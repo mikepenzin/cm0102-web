@@ -448,6 +448,11 @@
   .ed-grid select.changed { border-color: var(--accent); }
   .ed-search { display: flex; gap: 6px; } .ed-search input { flex: 1; min-width: 0; }
   /* The players' filters under the search: Nationality on a row of its own, League and Club side by side below it. */
+  /* Backgrounds (backgrounds.js): thumbnails in a row, a Club Legend's own with a delete button over each. */
+  .bg-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .bg-strip img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+  .bg-own { position: relative; } .bg-own button { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-height: 0; line-height: 18px; }
+  .bg-pending img { width: 240px; max-width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: var(--r-sm); }
+  label.button { display: inline-block; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raised); }
   .ed-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; } .ed-filters:not(:has(select:not([hidden]))) { display: none; }
   .ed-filters select { flex: 1 1 0; min-width: 0; } .ed-filters #editor-nation { flex-basis: 100%; }
   #editor-league-locked { margin: 6px 0 0; }
@@ -789,6 +794,8 @@
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <h3 data-t>The game</h3>
     <div id="settings-game"></div>
+    <!-- Backgrounds (backgrounds.js): the game's pictures, a set, or a Club Legend's own. -->
+    <div id="settings-backgrounds"></div>
     <!-- Last, out of the way: the usage statistics (loader.js mountStatsChoice). -->
     <div id="help-stats" hidden>
       <h3 data-t>Statistics</h3>

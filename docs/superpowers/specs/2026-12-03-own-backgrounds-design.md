@@ -93,6 +93,15 @@ Sets: every player (after the early-access days). Own pictures: Club Legends. A 
 the pictures in the browser and in the cloud (Cloud Saves' end rules), but the game shows them no more (the choice
 falls back to the game's pictures or the set).
 
+## Found while building: other pictures, another game
+
+A new game with a pool of two test pictures (800x600, the game's size) saves another game after 14 days than with the
+game's pool; the same pool twice saves the same. The fades allocate a block for each colour of a picture (0x5e30e0,
+0x5e31e3), so a picture of another colour count leaves the game's memory otherwise (as the intro logo did:
+tools/release/make_intro_logo.py, Q152). Each of the game's own pictures has its own count and the pick is random, so
+this cannot be avoided; it is as the game's own random pick of another picture. The default (the game's pictures)
+changes nothing. So the anti-goal below holds for the default only.
+
 ## Anti-goals
 
 - A picture that changes the game: a same-save run with the player's pictures must equal the run without.

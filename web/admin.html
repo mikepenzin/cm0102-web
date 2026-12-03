@@ -42,7 +42,7 @@
 
   main { padding: 18px 20px 48px; max-width: 1280px; margin: 0 auto; }
   .view { display: none; }
-  body[data-tab="overview"] #view-overview, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw { display: block; }
+  body[data-tab="overview"] #view-overview, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="backgrounds"] #view-backgrounds, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw { display: block; }
   body.gated .view, body.gated nav.tabs { display: none; }
   .msg { padding: 48px 0; text-align: center; color: var(--muted); }
   #oops { display: none; margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: var(--warn-dim); color: var(--warn); font-size: 13px; }
@@ -176,6 +176,17 @@
   #library img { display: block; border-radius: 4px; }
   .lib-actions { white-space: nowrap; text-align: right; }
 
+  /* The background sets. */
+  .bg-set { border-top: 1px solid var(--line); padding: 12px 0; }
+  .bg-set:first-of-type { border-top: 0; }
+  .bg-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .bg-head input { flex: 1 1 200px; min-width: 0; }
+  .bg-pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .bg-pic { position: relative; width: 120px; }
+  .bg-pic img { display: block; width: 120px; height: 75px; object-fit: cover; border-radius: 4px; background: var(--raised); }
+  .bg-pic button { position: absolute; top: 4px; right: 4px; }
+  .bg-pic .small { display: block; margin-top: 2px; }
+
   @media (max-width: 860px) { .charts { grid-template-columns: minmax(0, 1fr); } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 720px) {
     .bar { padding: 10px 16px 0; } nav.tabs { padding: 4px 8px 0; } main { padding: 14px 16px 40px; }
@@ -221,6 +232,7 @@
     <a href="#members" data-tab="members">Members<span class="count" id="n-members"></span></a>
     <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span></a>
     <a href="#library" data-tab="library">Library<span class="count" id="n-library"></span></a>
+    <a href="#backgrounds" data-tab="backgrounds">Backgrounds<span class="count" id="n-backgrounds"></span></a>
     <a href="#early" data-tab="early">Early access<span class="count" id="n-early"></span></a>
     <a href="#draw" data-tab="draw">Draw<span class="count" id="n-draw"></span></a>
   </nav>
@@ -267,6 +279,7 @@
   <div class="view" id="view-early"><p class="msg">Loading…</p></div>
   <div class="view" id="view-draw"><p class="msg">Loading…</p></div>
   <div class="view" id="view-library"><div id="library" hidden></div><p class="msg" id="library-none" hidden></p></div>
+  <div class="view" id="view-backgrounds"><p class="msg">Loading…</p></div>
 </main>
 
 <dialog id="report-dialog" aria-labelledby="report-title">
@@ -298,7 +311,7 @@ const DAY_MS = 86400000;
 let data = null, library = null, coffee = null;
 
 // ---- Tabs: the address's #part picks one, so a link or a reload opens the same part. ----
-const TABS = ['overview', 'people', 'members', 'errors', 'library', 'early', 'draw'];
+const TABS = ['overview', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw'];
 function showTab() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
   document.body.dataset.tab = tab;
@@ -917,6 +930,99 @@ function put(url, body, headers, onPart, same) {
   });
 }
 
+// ---- The background sets (backgrounds.mjs): pictures every player can choose as the game's backgrounds. Each picture
+// is made here with a canvas (at most 2560 px wide, JPEG 0.88) with its thumbnail (240x150, cropped to fill), and sent
+// to the server, which keeps them as they come. ----
+let bgSets = null;
+const bgSay = (t, bad = false) => { const m = $('bg-msg'); if (m) { m.textContent = t; m.className = `small ${bad ? 'bad' : 'muted'}`; } };
+const bgId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function loadBackgrounds() {
+  const r = await fetch('/api/admin/backgrounds', { credentials: 'same-origin' }).catch(() => null);
+  if (!r || !r.ok) {
+    $('view-backgrounds').innerHTML = r?.status === 401 || r?.status === 403 ? ''
+      : `<p class="msg">${r?.status === 404 ? 'The backgrounds need the bucket (BUCKET_NAME and its key).' : 'The backgrounds did not load.'}</p>`;
+    return;
+  }
+  bgSets = (await r.json()).sets;
+  $('n-backgrounds').textContent = bgSets.length || '';
+  renderBackgrounds();
+}
+function renderBackgrounds() {
+  $('view-backgrounds').innerHTML = `<div class="panel"><h2>Make a set</h2>
+    <p class="small muted" style="margin:0 0 10px">Pictures every player can choose as the game's backgrounds (Settings, Options, Backgrounds).
+      Use only pictures you own or may use. Players see a set once it is published.</p>
+    <div class="bg-head"><input id="bg-name" placeholder="Name, as players see it" maxlength="60" aria-label="Name of the new set">
+      <button id="bg-make" class="primary">Make the set</button></div>
+    <span id="bg-msg" class="small"></span></div>
+    <div class="panel"><h2>Sets <span class="count">${bgSets.length}</span></h2>
+    ${bgSets.length ? bgSets.map((s) => `<div class="bg-set" data-set="${esc(s.id)}">
+      <div class="bg-head"><input value="${esc(s.name)}" maxlength="60" aria-label="Name" data-bg-name>
+        <button class="small" data-bg-rename>Rename</button>
+        <span class="small ${s.published ? 'good' : 'muted'}">${s.published ? 'published' : 'not published'} · ${s.pictures.length} ${s.pictures.length === 1 ? 'picture' : 'pictures'}</span>
+        <span class="spacer"></span>
+        <button class="small${s.published ? '' : ' primary'}" data-bg-publish>${s.published ? 'Unpublish' : 'Publish'}</button>
+        <label class="small" style="display:inline-flex;align-items:center;gap:6px">Add pictures <input type="file" accept="image/jpeg,image/png,image/webp" multiple data-bg-add></label>
+        <button class="small" data-bg-delete>Delete the set</button></div>
+      <div class="bg-pics">${s.pictures.map((p) => `<div class="bg-pic"><img src="/api/backgrounds/sets/${esc(s.id)}/${esc(p.id)}.thumb.jpg" alt="" loading="lazy">
+        <span class="small muted">${p.w}x${p.h} · ${p.size < 1048576 ? `${Math.max(1, Math.round(p.size / 1024))} KB` : mb(p.size)}</span><button class="small" data-bg-remove="${esc(p.id)}" aria-label="Remove this picture">Remove</button></div>`).join('')}</div>
+    </div>`).join('') : '<p class="empty">No set yet.</p>'}</div>`;
+  const send = async (method, path, body, type = 'application/json') => {
+    const r = await fetch(path, { method, credentials: 'same-origin', headers: { 'content-type': type, 'x-cm': '1' }, body: type === 'application/json' && body !== undefined ? JSON.stringify(body) : body });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`);
+    return r.json();
+  };
+  $('bg-make').onclick = async () => {
+    const name = $('bg-name').value.trim();
+    if (!name) { bgSay('Give it a name.', true); return; }
+    try { await send('POST', '/api/admin/backgrounds', { name }); await loadBackgrounds(); bgSay(`${name}: made. Add its pictures, then publish it.`); }
+    catch (err) { bgSay(`Not made: ${err.message}`, true); }
+  };
+  document.querySelectorAll('.bg-set').forEach((el) => {
+    const set = bgSets.find((s) => s.id === el.dataset.set);
+    const base = `/api/admin/backgrounds/${set.id}`;
+    const act = async (fn, what) => { try { await fn(); await loadBackgrounds(); } catch (err) { alert(`${what}: ${err.message}`); } };
+    el.querySelector('[data-bg-rename]').onclick = () => act(() => send('PATCH', base, { name: el.querySelector('[data-bg-name]').value.trim() }), 'Not renamed');
+    el.querySelector('[data-bg-publish]').onclick = () => act(() => send('PATCH', base, { published: !set.published }), 'Not changed');
+    el.querySelector('[data-bg-delete]').onclick = () => {
+      if (confirm(`Delete the set ${set.name} and its ${set.pictures.length} pictures? Players who chose it get the game's pictures again.`)) act(() => send('DELETE', base), 'Not deleted');
+    };
+    el.querySelectorAll('[data-bg-remove]').forEach((b) => { b.onclick = () => act(() => send('DELETE', `${base}/pictures/${b.dataset.bgRemove}`), 'Not removed'); });
+    el.querySelector('[data-bg-add]').onchange = async (e) => {
+      const files = [...e.target.files];
+      let done = 0, said = null;
+      e.target.disabled = true;
+      try {
+        for (const file of files) {
+          bgSay(`${set.name}: picture ${done + 1} of ${files.length}…`);
+          const { pic, thumb, w, h } = await bgPictures(file);
+          const id = bgId();
+          await send('PUT', `${base}/pictures/${id}?w=${w}&h=${h}`, pic, 'image/jpeg');
+          await send('PUT', `${base}/pictures/${id}/thumb`, thumb, 'image/jpeg');
+          done++;
+        }
+        said = [`${set.name}: ${done} ${done === 1 ? 'picture' : 'pictures'} added.`];
+      } catch (err) { said = [`${set.name}: ${done} added, then not: ${err.message}`, true]; }
+      await loadBackgrounds();
+      bgSay(...said);
+    };
+  });
+}
+// A picture of a file as the sets keep it: at most 2560 px wide (JPEG 0.88), and its thumbnail, 240x150 cropped to fill.
+async function bgPictures(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error(`${file.name} is not a picture this browser reads`); });
+  const jpegOf = (canvas, q) => new Promise((ok, bad) => canvas.toBlob((b) => (b ? ok(b) : bad(new Error('the browser made no JPEG'))), 'image/jpeg', q));
+  const scale = Math.min(1, 2560 / img.width), w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+  const big = document.createElement('canvas');
+  big.width = w; big.height = h;
+  big.getContext('2d').drawImage(img, 0, 0, w, h);
+  const small = document.createElement('canvas');
+  small.width = 240; small.height = 150;
+  const cover = Math.max(240 / img.width, 150 / img.height), cw = 240 / cover, ch = 150 / cover;
+  small.getContext('2d').drawImage(img, (img.width - cw) / 2, (img.height - ch) / 2, cw, ch, 0, 0, 240, 150);
+  img.close?.();
+  return { pic: await jpegOf(big, 0.88), thumb: await jpegOf(small, 0.85), w, h };
+}
+
 // ---- Buy Me a Coffee members (cloud.mjs, memberships): every membership its webhook told the server of, whether or not
 // the member has signed in here, and the last notification, so a missing member can be traced. ----
 async function loadMembers() {
@@ -1052,9 +1158,10 @@ function renderDraw() {
   });
 }
 
-$('refresh').onclick = () => { load(); loadLibrary().then(loadEarly); loadMembers(); loadDraw(); };
+$('refresh').onclick = () => { load(); loadLibrary().then(loadEarly); loadBackgrounds(); loadMembers(); loadDraw(); };
 load();
 loadLibrary().then(loadEarly);
+loadBackgrounds();
 loadMembers();
 loadDraw();
 // Every minute while the tab shows; nothing while it is hidden (a tab left open for hours fetched and drew everything

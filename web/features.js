@@ -20,4 +20,5 @@ export const FEATURES = [
   { key: 'any-club-finances', name: "Option: any club's finances" },
   { key: 'manager-attributes-own', name: "Option: your manager's attributes" },
   { key: 'hidden-attributes', name: 'Option: hidden attributes column' },
+  { key: 'backgrounds', name: 'Backgrounds' },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
 ];

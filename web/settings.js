@@ -52,7 +52,7 @@ const GROUPS = () => [
 // (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend; onOption(name,
 // value): a change the engine took, to keep for the player (gameoptions.js).
 export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
-  joining = () => {}, onOption = () => {} }) {
+  joining = () => {}, onOption = () => {}, onOptions = () => {} }) {
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
@@ -66,7 +66,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       b.tabIndex = on ? 0 : -1;
       $(b.getAttribute('aria-controls')).hidden = !on;
     }
-    if (name === 'options') { held.clear(); drawGame(); } else onAccount();
+    if (name === 'options') { held.clear(); drawGame(); onOptions(); } else onAccount();
   };
   for (const b of tabs) b.onclick = () => show(b.dataset.tab);
   $('settings-tabs').addEventListener('keydown', (e) => {

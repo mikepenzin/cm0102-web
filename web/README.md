@@ -976,6 +976,35 @@ other lines stay), so a reload or another device of the account starts the game 
 
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
 
+## Backgrounds
+
+The game's background pictures, chosen in Settings, Options, Backgrounds (`backgrounds.js`, `bgpics.js`; spec
+docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgrounds`, Club Legends first):
+
+- **The game's pictures** (default): nothing changes.
+- **A set**: the admin page's Backgrounds tab makes sets of pictures for every player (`backgrounds.mjs`: the store's
+  `backgrounds/index.json` and `backgrounds/sets/<set>/<pic>.jpg` with a thumbnail; `GET /api/backgrounds` lists the
+  published ones). Only pictures the admin owns or may use.
+- **My pictures** (Club Legends only, a lasting perk): added in the section (JPG, PNG, WebP; cropped to the screen's
+  shape, kept as a 1600x1000 JPEG), up to 12, in this browser (IndexedDB) and in the Club Legend's Cloud Saves
+  (`/api/backgrounds/mine`, the store's `backgrounds/users/<id>/`; deleted with the other cloud files when Cloud Saves
+  end, cloud.mjs dropCloudFiles). Also "mine and the game's" or "mine and a set". A player who is no Club Legend sees
+  that own pictures are a Club Legend's.
+
+At each start, before the game reads `Pictures/pics.cfg` (setup_background_system 0x41b3d0, once), the page writes the
+chosen pictures into the engine's memory file system as `/game/Pictures/bg01.rgn` .. (RGB565 RGN, 800x600 in classic,
+1280x800 in widescreen, which the runtime draws as it is) and a `pics.cfg` whose `[NATIONS]` pool names them (LF ends:
+the game keeps a CR on a line's last name and drops it). At most 12 a start. The game picks a background at random from
+the pool at each new screen (0x41bfb0); in game it changes only with the game's own setting Background Changes on.
+
+Another picture sends a game another way from the same save, as the game's own random pick of a picture does: the fades
+allocate a block for each colour of the picture (0x5e30e0, 0x5e31e3; tools/release/make_intro_logo.py), so pictures of
+other colours leave the game's memory otherwise, and later days differ (a pool of two test pictures, a new game, 14
+days: another save; the same pool twice: the same save). The game's pictures, the default, change nothing.
+
+`test/backgrounds-check.mjs` checks the choice, the files written at the start, a Club Legend's own picture to and from
+the cloud, and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
+
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
@@ -1346,6 +1375,8 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
   Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
   narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.
+- `NODE_PATH=$(npm root -g) node web/test/backgrounds-check.mjs`: Backgrounds: a set chosen and written at the start, a
+  Club Legend's own picture to and from the cloud, the line for everyone else, the locked line while early.
 - `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Settings' choice with a
   dialog open, and the sweep (a stand-in table marks every text; any English left outside the marks in the start box,
   the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout fails); a server with no

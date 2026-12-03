@@ -20,6 +20,7 @@ import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
 import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js';
+import { mountBackgrounds } from './backgrounds.js';
 import { retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
@@ -493,9 +494,13 @@ const featureAccess = (key) => {
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
 const optionStore = createOptionStore({ me: () => account.me, save: (o) => account.setOptions(o), log });
+// Backgrounds (backgrounds.js): the game's, a set of the admin's, or a Club Legend's own pictures; written before the start.
+const backgrounds = mountBackgrounds({ me: () => account.me, access: () => featureAccess('backgrounds'), log,
+  signIn: () => account.open(), joining: () => account.waitForLegend() });
+account.onAccountChange(() => backgrounds.sync());
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
-  onOption: (name, value) => optionStore.keep({ [name]: value }) });
+  onOption: (name, value) => optionStore.keep({ [name]: value }), onOptions: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
@@ -1104,6 +1109,16 @@ function runEngine(files, info) {
     locateFile: (name) => engineUrl(info.chosen, name),
     preRun: [() => {
       const M = window.Module, FS = M.FS;
+      // The background pictures (backgrounds.js): written once the game files are in (pics.cfg among them) and the user
+      // folder is read (the display mode of settings.txt), before the game reads pics.cfg.
+      let filesIn, folderIn;
+      const gameFilesIn = new Promise((r) => { filesIn = r; }), userFolderIn = new Promise((r) => { folderIn = r; });
+      M.addRunDependency('backgrounds');
+      Promise.all([gameFilesIn, userFolderIn]).then(async () => {
+        let mode = 'widescreen';
+        try { if (/^\s*display\s*=\s*classic\b/m.test(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))) mode = 'classic'; } catch { /* widescreen */ }
+        try { await backgrounds.prepare(FS, mode); } catch (e) { log(`page: backgrounds: ${e?.message ?? e}`); }
+      }).finally(() => M.removeRunDependency('backgrounds'));
       saveInPlay = watchSaveInPlay(FS);                // which save a report sends by default
       reserveSaveRoom(FS, { when: () => Boolean(vault?.active) });   // a save being written gets its room at once (room.js)
       const lazyOnes = [...files.values()].filter(isLazy).length;
@@ -1111,11 +1126,12 @@ function runEngine(files, info) {
         // The vault did not hook this engine: the game cannot read the cache in pieces, so every file comes in whole.
         log(`page: the engine's reads could not be hooked: the ${lazyOnes} large game files come into memory`);
         M.addRunDependency('game-files');
-        bringIn(files).then(() => { install(FS, files); files.clear(); M.removeRunDependency('game-files'); },
+        bringIn(files).then(() => { install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
           (e) => fail({ key: 'A game file did not load' }, { key: '{error}.', vars: { error: errorMsg(e) } }));
       } else {
         const { lazy, lazyBytes } = install(FS, files, (...a) => vault.gameFile(...a));
         files.clear();
+        filesIn();
         if (lazy) {
           useVault(vault);                               // the page's reads of /game (the editor) go through the vault
           log(`page: ${lazy} game files (${mb(lazyBytes)}) stay in the browser's cache until the game opens them`);
@@ -1183,6 +1199,7 @@ function runEngine(files, info) {
           if (gone.n) { log(`page: removed ${gone.n} older copies${all ? ' (Save backups is off)' : ' of saves that are gone'} (${gone.bytes} bytes)`); sync(); }
         }
         log(`page: ${userFolderSizes(FS)}`);
+        folderIn();
         M.removeRunDependency('user-folder');
       }));
     }],

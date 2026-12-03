@@ -969,11 +969,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
-  // An account's files in the cloud: its saves, data sets, tactics and unfinished uploads (the account stays). The draw
-  // calls it two weeks after a prize that brought them (draw.mjs).
+  // An account's files in the cloud: its saves, data sets, tactics, background pictures (backgrounds.mjs) and unfinished
+  // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   async function dropCloudFiles(sub) {
     for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
+    for (const o of await s3.list(`backgrounds/users/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
     await s3.delete(tacticsKey(sub));
     log(`cloud: account ${sub}: its cloud files deleted`);
