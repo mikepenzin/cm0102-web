@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { decodeRgn } from '../rgn.mjs';
-import { coverCrop, picsCfgWith, rgnOf, screenOf } from '../bgpics.js';
+import { coverCrop, pictureFrame, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
 
 test('rgnOf: the header the game reads (800x600, 565) and the pixels, read back the same', () => {
   const w = 4, h = 2, rgba = new Uint8ClampedArray(w * h * 4);
@@ -72,4 +72,25 @@ test('picsCfgWith: a set of 35 and 12 of mine: every picture, in lines of 12 nam
   assert.deepEqual(pool.map((l) => l.split(', ').length), [12, 12, 12, 11]);
   assert.deepEqual(pool.flatMap((l) => l.slice(l.indexOf(':') + 2).split(', ')), names, 'every name once, in order');
   assert.ok(!/boro3/.test(out));
+});
+
+test('pictureFrame: a computer: the screen\'s size, all of the picture, no cap', () => {
+  assert.deepEqual(pictureFrame('widescreen', false), { w: 1280, h: 800, box: { x: 0, y: 0, w: 1280, h: 800 }, places: Infinity });
+  assert.deepEqual(pictureFrame('classic', false), { w: 800, h: 600, box: { x: 0, y: 0, w: 800, h: 600 }, places: Infinity });
+});
+
+test('pictureFrame: a phone or tablet: 800x600 files (half the memory), 16 a start; in widescreen the picture in the band the runtime keeps', () => {
+  // display.c 0x5e40d0: an 800x600 picture is scaled by 1.6 to cover 1280x800 and centred, so 50 rows go at the top and
+  // at the bottom; the picture goes in the 800x500 between.
+  assert.deepEqual(pictureFrame('widescreen', true), { w: 800, h: 600, box: { x: 0, y: 50, w: 800, h: 500 }, places: 16 });
+  assert.deepEqual(pictureFrame('classic', true), { w: 800, h: 600, box: { x: 0, y: 0, w: 800, h: 600 }, places: 16 });
+});
+
+test('startShares: on a phone, my pictures and a set share the 16 places, half each; what one lacks the other fills', () => {
+  assert.deepEqual(startShares(12, 35, 16), [8, 8], '12 own pictures leave the set its half');
+  assert.deepEqual(startShares(3, 35, 16), [3, 13]);
+  assert.deepEqual(startShares(12, 2, 16), [12, 2]);
+  assert.deepEqual(startShares(12, 0, 16), [12, 0], 'my pictures only');
+  assert.deepEqual(startShares(0, 35, 16), [0, 16], 'a set only');
+  assert.deepEqual(startShares(12, 35, Infinity), [12, 35], 'a computer: all of both');
 });

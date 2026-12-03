@@ -69,6 +69,19 @@ try {
     check('the log says so', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')));
     await ctx.close();
   }
+  // A phone (touch): the set's pictures as 800x600 files, which the runtime scales to the screen (half the memory).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const p = await open(ctx);
+    check('a phone matches (pointer: coarse)', await p.evaluate(() => matchMedia('(pointer: coarse)').matches));
+    await p.evaluate((set) => localStorage.setItem('cm0102-backgrounds', JSON.stringify({ pick: 'set', set })), SET);
+    await p.reload();
+    await start(p);
+    const f = await p.evaluate(() => { try { const a = window.Module.FS.readFile('/game/Pictures/bg01.rgn'); const v = new DataView(a.buffer, a.byteOffset, 12); return { n: a.length, w: v.getUint32(0, true), h: v.getUint32(4, true) }; } catch { return null; } });
+    check('on a phone: the set\'s pictures as 800x600 files (0.96 MB, not 2 MB)', f?.n === 48 + 800 * 600 * 2 && f.w === 800 && f.h === 600
+      && /backgrounds: 2 pictures \(set Example grounds\) for the game, 800x600/.test(await p.textContent('#log')), JSON.stringify(f));
+    await ctx.close();
+  }
   // The game's pictures (the default): the start asks nothing of the network for backgrounds.
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
