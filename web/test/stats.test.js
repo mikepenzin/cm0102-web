@@ -449,3 +449,50 @@ test('the support token: the error reports and one report to read, nothing else 
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('a report\'s state: open until set; fixed, no fix or no need to fix; kept in the store; in the admin page\'s summary', async () => {
+  const store = memoryStore();
+  const s = createStats({ store });
+  const { key } = await s.report({ anon: A, message: 'The game stopped: RuntimeError', log: ['a'], engine: 'v1' }, null);
+  assert.deepEqual(await s.states(), {}, 'every report is open at first');
+  assert.equal((await s.setState(key, 'fixed', 'boss@example.com')).state, 'fixed');
+  assert.equal((await s.setState(key, 'maybe', 'x')).error, 'a state: open, fixed, nofix or notneeded');
+  assert.equal((await s.setState('reports/../x.json', 'fixed', 'x')).error, 'no such report');
+  await s.flush();
+  const again = createStats({ store });                    // another machine, or after a restart: read from the store
+  assert.equal((await again.states())[key].state, 'fixed');
+  assert.equal((await again.states())[key].by, 'boss@example.com');
+  await again.setState(key, 'open', 'boss@example.com');
+  assert.deepEqual(await again.states(), {}, 'open again: no entry');
+  await again.setState(key, 'notneeded', 'boss@example.com');
+  assert.equal((await again.summary()).reports[0].state, 'notneeded', 'the summary\'s reports carry it');
+});
+
+test('a report\'s state by route: the admin page or the token; the support token too, and still nothing else', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-state-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats({ store: memoryStore() });
+  const { key } = await stats.report({ anon: A, message: 'boom', log: ['a'], engine: 'v1' }, null);
+  const SUPPORT = 'support-token-of-16-chars', ADMIN = 'a-token-of-16-chars-or-more';
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: ADMIN, supportToken: SUPPORT });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const put = (token, body) => fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await put(SUPPORT, { key, state: 'fixed' })).status, 200, 'the support token marks a report it fixed');
+    const { reports } = await (await fetch(`${base}/api/admin/errors`, { headers: { authorization: `Bearer ${SUPPORT}` } })).json();
+    assert.equal(reports[0].state, 'fixed', 'the list carries the state');
+    assert.equal((await put(ADMIN, { key, state: 'nofix' })).status, 200);
+    assert.equal((await put(ADMIN, { key, state: 'maybe' })).status, 400);
+    assert.equal((await put(ADMIN, { key: 'reports/2026-01-01/1-zzzzzz.json', state: 'fixed' })).status, 404, 'no such report');
+    assert.equal((await fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { authorization: `Bearer ${SUPPORT}` } })).status, 403, 'still nothing else');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

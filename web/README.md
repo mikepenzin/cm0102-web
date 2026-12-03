@@ -378,9 +378,13 @@ report; a report opens with its log, and Copy report, Copy log only and Download
 without opening). A phone gets each row as a card.
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
-token) reads the error reports and nothing else, for a developer's session (Claude Code) to investigate them: `GET
-/api/admin/errors` (the list, newest first: at, id, message, browser, engine, key) and `GET /api/admin/report?key=` (one
-report: its log, note and a link to a sent save for an hour). Any other admin route answers 403 to it. Set it with
+token) reads the error reports and sets their state, nothing else, for a developer's session (Claude Code) to investigate
+them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state), `GET
+/api/admin/report?key=` (one report: its log, note and a link to a sent save for an hour) and `PUT /api/admin/errors`
+`{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
+nofix (no fix) or notneeded (no need to fix), in `reports/states.json` with who set it and when; the Errors tab has a
+State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Any state), and the
+tab's count and the Overview count open reports only. Set it with
 `fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
 its Account dialog (`/api/me` says `admin`), which opens `/admin` in a tab of its own, so the game goes on. The people
 table's Cloud Saves column shows each account's plan (free, paid until a day, given by an admin, or given by the

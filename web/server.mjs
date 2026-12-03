@@ -277,8 +277,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
   // developer's session, web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
-  if (support && !(req.method === 'GET' && (path === '/api/admin/errors' || path === '/api/admin/report'))) {
-    req.resume(); json(res, 403, { error: 'the support token reads the error reports only' }); return;
+  if (support && !((req.method === 'GET' && (path === '/api/admin/errors' || path === '/api/admin/report')) || (req.method === 'PUT' && path === '/api/admin/errors'))) {
+    req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
   }
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
@@ -381,9 +381,19 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   if (path === '/api/admin/errors') {
     // The error reports, newest first (the Errors tab's list): { at, id, message, browser, engine, key }; each by
     // /api/admin/report?key=.
-    if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET only' }); return; }
+    // PUT { key, state }: a report's state (open, fixed, nofix, notneeded), from the admin page or a token.
+    if (req.method === 'PUT') {
+      const from = req.headers.origin;
+      if (!bearer && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) { req.resume(); json(res, 403, { error: 'not from the admin page' }); return; }
+      const body = await readJson(req, 2048);
+      const r = await stats.setState(body?.key, body?.state, user?.email ?? (support ? 'support token' : 'admin token'));
+      json(res, r.error ? r.status ?? 400 : 200, r);
+      return;
+    }
+    if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
     await stats.ready;
-    json(res, 200, { reports: stats.data.reports ?? [] });
+    const st = await stats.states();
+    json(res, 200, { reports: (stats.data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' })) });
     return;
   }
   if (path === '/api/admin/report' && req.method === 'GET') {
