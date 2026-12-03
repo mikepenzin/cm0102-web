@@ -5,16 +5,18 @@ pictures?"
 
 ## Goals
 
-- A member (Squad Player and up; Club Legends first, early access) adds pictures of their own, and the game shows them
-  as its screen backgrounds, among the game's own or in their place.
-- The pictures follow the player: kept in this browser, and in Cloud Saves for a member, so their other devices show
-  them too.
+Mike's decisions (3 December 2026):
+
+- **Background sets for everyone**: Mike uploads sets of pictures (his own) on the admin page; every player chooses in
+  Settings the game's original pictures or one of the sets.
+- **Your own pictures: Club Legends only** (a lasting perk of the level, not early access). Everyone else sees the
+  section with a line that it is for Club Legends and Become a Club Legend.
+- A Club Legend's own pictures go to Cloud Saves, so their other devices show them too.
 - The game itself plays the same (same-save rule).
 
 ## Non-goals
 
-- A new set of backgrounds for everyone. Possible the same way, but only with pictures we have the rights to; the
-  community "background packs" are mostly press photos. A separate decision (see the end).
+- Community "background packs" (mostly press photos): only Mike's own sets.
 - Pictures per club, nation or competition: the game does not show them by context (below).
 - The badge, player or stadium pictures; the left bar (game.mbr).
 
@@ -35,44 +37,61 @@ pictures?"
   0xf800, 0x7e0, 0x1f) and RGB565 pixels; gui_load_rgn_picture 0x5e40d0 reads them. The backgrounds are 800x600
   (960,048 bytes).
 - Widescreen: the runtime scales a picture of exactly 800x600 by 1.6 and cuts 80 rows off the top and the bottom
-  (display.c). A picture of another size is drawn as it is.
+  (display.c). A picture of another size is drawn as it is: a 1280x800 test picture showed 1:1 in widescreen
+  (native, 3 December 2026), its diagonal where it belongs, the left bar over it as over the game's.
+- pics.cfg with LF line ends: the CR that the shipped file leaves on a line's last name makes that name fail to open.
+  A pics.cfg of two test pictures replaced the pool: the start screen showed one of them.
+- The game's own setting Background Changes (Game Settings, On/Off) decides whether the in-game screens change
+  picture; with it off they keep one (prematch.sav kept the net). The builder finds where it is kept (game.cfg) and the
+  Backgrounds section says to turn it on, or sets it with the player's choice.
 
 ## The design
 
 ### Settings, Options: "Backgrounds"
 
-A section after the game's options (a feature of features.js `own-backgrounds`; for a player below Squad Player the
-membership invitation in its place, as the Scout's):
+A section after the game's options:
 
-- **Add a picture** (JPG, PNG or WebP, up to 15 MB): the page shows it cropped to the screen's shape (cover, centred),
-  with a preview of the game's left bar over it, and OK / Cancel.
-- The list of the player's pictures (thumbnails, up to 12), each with Delete.
-- **Show**: "The game's pictures and mine" (default), "Only mine", "Only the game's".
-- The note: "From the next start of the game" (the game reads its pictures once, at start).
+- **Pictures**: "The game's" (default), or one of Mike's sets by name (with a thumbnail strip), or, for a Club Legend,
+  "Mine", or "Mine and a set".
+- **Your own pictures** (Club Legends): Add a picture (JPG, PNG or WebP, up to 15 MB), shown cropped to the screen's
+  shape (cover, centred) with OK / Cancel; the list (thumbnails, up to 12) with Delete. For any other player: the line
+  "Your own background pictures are for Club Legends." with Become a Club Legend (and Sign in when signed out).
+- The note: "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new
+  picture on each screen." (or the page sets it, see above).
+- The section is a new feature of features.js (`backgrounds`): Club Legends first for the early-access days, then the
+  sets for everyone; own pictures stay Club Legends only.
+
+### Mike's sets (admin page)
+
+A "Backgrounds" tab on the admin page, as the Library's: make a set (name), add pictures (JPG or PNG), remove a
+picture or the set, publish. The server keeps each set in the store: `backgrounds/index.json` ({ sets: [{ id, name,
+pictures: [{ id, w, h }], added }] }), `backgrounds/<set>/<pic>.jpg` (the picture as uploaded, at most 2560 px
+wide), `backgrounds/<set>/<pic>.thumb.jpg`. `GET /api/backgrounds` lists the published sets for every player;
+pictures download straight from the store (a signed link) or through the server, as the Library's files.
 
 ### Turning a picture into the game's
 
 In the page, with a canvas: the picture scaled and cropped to the screen (800x600 in classic, 1280x800 in widescreen,
-the mode the page starts the game in), as RGB565 with the RGN header. A 1280x800 picture in widescreen is drawn as it is
-(no scaling, no cut rows): the builder checks it on screen; if the game cannot draw it, 800x600 for both modes.
+the mode the page starts the game in), as RGB565 with the RGN header. Cached as RGN in the browser per mode, so a start
+does not convert again.
 
-Kept: each picture once, as a JPEG of the cropped picture at 1600x1000 or less (about 300 KB), in the browser
-(IndexedDB, as the vault keeps saves) and, for a member, in Cloud Saves (a new kind next to saves, tactics and data
-sets; the same sync rules as tactics: tacticsync.js). The RGN files are made again at each start.
+A Club Legend's own picture is kept once, as a JPEG of the cropped picture at 1600x1000 or less (about 300 KB), in the
+browser (IndexedDB) and in Cloud Saves (a new kind next to saves, tactics and data sets: `/api/backgrounds/mine`, the
+same sync rules as tactics, tacticsync.js).
 
 ### At the start of the game
 
-Before the engine reads pics.cfg, the page writes the player's pictures as `/game/Pictures/own01.rgn` .. and a
-`pics.cfg` made from the game's: with "mine and the game's", the player's names added to the `[NATIONS] England:` line
-(so each picture of the pool is as likely); with "only mine", that line holds only theirs. The other sections
-(training, boardroom, trophy, transfer, SI) stay. The game's files are not changed on the server; the page writes in
-the engine's memory file system at each start.
+Before the engine reads pics.cfg, the page writes the chosen pictures as `/game/Pictures/bg01.rgn` .. and a `pics.cfg`
+made from the game's, with LF line ends: "The game's" leaves it as it is; a set or "Mine" replaces the `[NATIONS]
+England:` line with those pictures; "Mine and a set" with both. The other sections (training, boardroom, trophy,
+transfer, SI) stay. The game's files are not changed on the server; the page writes in the engine's memory file
+system at each start.
 
 ### Who has it
 
-Squad Player and up (Membership), Club Legends first for the early-access days. A member whose membership ends keeps
-the pictures in this browser, but the game no longer shows them (the setting turns to "only the game's"); Cloud Saves'
-end rules apply to the copies in the cloud.
+Sets: every player (after the early-access days). Own pictures: Club Legends. A Club Legend who is no longer one keeps
+the pictures in the browser and in the cloud (Cloud Saves' end rules), but the game shows them no more (the choice
+falls back to the game's pictures or the set).
 
 ## Anti-goals
 
@@ -82,12 +101,13 @@ end rules apply to the copies in the cloud.
 
 ## Checks
 
-- Unit (node): the RGN writer (header, 565 pixels, size); the pics.cfg maker for the three choices (the game's lines
-  kept, the CR of the last name kept as the game has it).
-- Browser (stand-in engine): add, crop, list, delete, the choice; the files written at start; locked for a free player,
-  early access for a member below Club Legend.
-- Native: prematch.sav with two own pictures in the pool, "only mine": the start screen and a news screen show them
-  (dumps); the same-save run with them equals the run without.
+- Unit (node): the RGN writer (header, 565 pixels, size, against a picture of the game read back with rgn.mjs); the
+  pics.cfg maker for each choice (the other sections kept, LF ends, no name dropped); the server's sets (admin only,
+  list, a picture's size and type checked) and a Club Legend's own pictures (Club Legends only; a cap).
+- Browser (stand-in engine): the choice of a set; add, crop, list, delete of own pictures for a Club Legend; the locked
+  line for anyone else; the files written into /game/Pictures at start; the admin page's tab.
+- Native: a set of two pictures replacing the pool: the start screen and an in-game screen (Background Changes on) show
+  them; a same-save run with them equals the run without.
 - Real engine in the browser, before release: the pictures show in classic and widescreen.
 
 ## Texts and legal
@@ -95,7 +115,3 @@ end rules apply to the copies in the cloud.
 New texts in ten languages (web-languages). The privacy page: Cloud Saves keep a member's background pictures too
 (a sentence for Mike's approval).
 
-## Left to decide
-
-- A new set of backgrounds for everyone: only with pictures we own or license (for example Mike's own photos of
-  grounds, or a paid licence). Not in this design.
