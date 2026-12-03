@@ -144,16 +144,17 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
     const list = sets ?? await loadSets();
     const c = choice(), own = await ownPictures(owner());
+    // The choice: the game's pictures, a set or (a Club Legend) My pictures only; and Use my own pictures, to add a Club
+    // Legend's to the game's or the set's (ticked, and not to be changed, with My pictures).
     const opts = [['game', null, t("The game's pictures")], ...list.map((s) => ['set', s.id, s.name])];
-    if (legend()) {
-      opts.push(['mine', null, t('My pictures')], ['mine+game', null, t("My pictures and the game's")]);
-      for (const s of list) opts.push(['mine+set', s.id, t('My pictures and {set}', { set: s.name })]);
-    }
+    if (legend()) opts.push(['mine', null, t('My pictures')]);
     const value = (pick, set) => (set ? `${pick}:${set}` : pick);
-    const now = value(c.pick, c.pick.endsWith('set') ? c.set : null);
+    const base = c.pick === 'mine' ? 'mine' : c.pick.replace(/^mine\+/, '');
+    const now = value(base, base === 'set' ? c.set : null);
     const shown = c.pick.endsWith('set') ? list.find((s) => s.id === c.set) : null;
     box.innerHTML = `<p class="row lang-row"><label for="bg-pick">${esc(t('Pictures'))}</label> <select id="bg-pick">${opts.map(([p, s, label]) =>
         `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select>${a.badge ?? ''}</p>
+      ${legend() ? `<label class="small check bg-mine"><input type="checkbox" id="bg-mine"${c.pick.startsWith('mine') ? ' checked' : ''}${c.pick === 'mine' ? ' disabled' : ''}> <span>${esc(t('Use my own pictures'))}</span></label>` : ''}
       ${shown ? `<div class="bg-strip">${shown.pictures.slice(0, 8).map((p) => `<img src="${picUrl(shown.id, p.id, true)}" alt="" loading="lazy">`).join('')}</div>` : ''}
       ${legend() ? `<div id="bg-own"><p class="small"><b>${esc(t('Your own pictures'))}</b> (${own.length}/${MAX_OWN})</p>
         <div class="bg-strip">${own.map((p) => `<span class="bg-own"><img data-own="${esc(p.id)}" alt=""><button class="small" data-del="${esc(p.id)}" aria-label="${esc(t('Delete'))}">×</button></span>`).join('')}</div>
@@ -169,10 +170,14 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
   }
 
   box?.addEventListener('change', async (e) => {
-    if (e.target.id === 'bg-pick') {
-      const [pick, set = null] = e.target.value.split(':');
+    if (e.target.id === 'bg-pick' || e.target.id === 'bg-mine') {
+      const [base, set = null] = $('bg-pick').value.split(':');
+      // Use my own pictures adds them to the game's or the set's; coming from My pictures it starts unticked.
+      const was = choice().pick, tick = $('bg-mine');
+      const mine = Boolean(tick?.checked) && !(e.target.id === 'bg-pick' && was === 'mine');
+      const pick = base === 'mine' ? 'mine' : mine ? `mine+${base}` : base;
       write(CHOICE, { pick, set });
-      log(`page: backgrounds: ${e.target.value}`);
+      log(`page: backgrounds: ${pick}${set ? `:${set}` : ''}`);
       draw();
     } else if (e.target.id === 'bg-file' && e.target.files?.[0]) {
       const f = e.target.files[0];

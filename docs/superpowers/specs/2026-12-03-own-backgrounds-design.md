@@ -52,7 +52,7 @@ Mike's decisions (3 December 2026):
 A section after the game's options:
 
 - **Pictures**: "The game's" (default), or one of Mike's sets by name (with a thumbnail strip), or, for a Club Legend,
-  "Mine", or "Mine and a set".
+  "My pictures"; and a box, Use my own pictures, that adds them to the game's or a set's (Mike, 4 December 2026).
 - **Your own pictures** (Club Legends): Add a picture (JPG, PNG or WebP, up to 15 MB), shown cropped to the screen's
   shape (cover, centred) with OK / Cancel; the list (thumbnails, up to 12) with Delete. For any other player: the line
   "Your own background pictures are for Club Legends." with Become a Club Legend (and Sign in when signed out).

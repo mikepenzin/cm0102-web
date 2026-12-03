@@ -1011,7 +1011,8 @@ docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgr
 - **My pictures** (Club Legends only, a lasting perk): added in the section (JPG, PNG, WebP; cropped to the screen's
   shape, kept as a 1600x1000 JPEG), up to 12, in this browser (IndexedDB) and in the Club Legend's Cloud Saves
   (`/api/backgrounds/mine`, the store's `backgrounds/users/<id>/`; deleted with the other cloud files when Cloud Saves
-  end, cloud.mjs dropCloudFiles). Also "mine and the game's" or "mine and a set". A player who is no Club Legend sees
+  end, cloud.mjs dropCloudFiles). Beside the game's pictures or a set, the box **Use my own pictures** adds them (ticked, and fixed, with "My
+  pictures"; choosing a set or the game's after "My pictures" starts it unticked). A player who is no Club Legend sees
   that own pictures are a Club Legend's.
   - Each picture in IndexedDB names its account (the email); only that account's are shown, used and synced, so two
     accounts on one browser keep their own. A sync round is for one account: another signing in cancels it.

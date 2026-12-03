@@ -120,7 +120,21 @@ try {
     const p = await open(ctx);
     await settings(p);
     const opts = await p.$$eval('#bg-pick option', (o) => o.map((x) => x.textContent));
-    check('a Club Legend: My pictures among the choices', opts.includes('My pictures') && opts.includes("My pictures and the game's") && opts.includes('My pictures and Example grounds'), opts.join());
+    check('a Club Legend: My pictures among the choices', opts.join() === "The game's pictures,Example grounds,My pictures", opts.join());
+    const tick = () => p.evaluate(() => { const c = document.getElementById('bg-mine'); return c ? `${c.checked ? 'on' : 'off'}${c.disabled ? ' fixed' : ''}` : 'none'; });
+    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-backgrounds') ?? '{}').pick);
+    check('Use my own pictures: a choice beside the game\'s pictures, not ticked', await tick() === 'off', await tick());
+    await p.selectOption('#bg-pick', 'mine');
+    check('with My pictures: ticked, and cannot be unticked', await tick() === 'on fixed' && await stored() === 'mine', `${await tick()} ${await stored()}`);
+    await p.selectOption('#bg-pick', `set:${SET}`);
+    check('a set after My pictures: the set alone, Use my own pictures unticked to choose', await tick() === 'off' && await stored() === 'set', `${await tick()} ${await stored()}`);
+    await p.check('#bg-mine');
+    check('ticked with a set: mine and the set', await tick() === 'on' && await stored() === 'mine+set', `${await tick()} ${await stored()}`);
+    await p.selectOption('#bg-pick', 'game');
+    check('the game\'s pictures, still ticked: mine and the game\'s', await tick() === 'on' && await stored() === 'mine+game', `${await tick()} ${await stored()}`);
+    await p.uncheck('#bg-mine');
+    check('unticked: the game\'s pictures alone', await stored() === 'game');
+    await shot(p, 'choice');
     const jpeg = await p.evaluate(async (u) => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), `/api/backgrounds/sets/${SET}/00000000000000c0.jpg`);
     const add = async () => {
       await p.setInputFiles('#bg-file', { name: 'mine.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
