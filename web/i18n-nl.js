@@ -1172,6 +1172,7 @@ export default {
   "When a club screen opens next": "Als er weer een clubscherm opent",
   "Your manager's attributes": "Attributen van je manager",
   "Hidden attributes column": "Kolom met verborgen attributen",
+  "Patches": "Patches",
   "Backgrounds": "Achtergronden",
   "The game's pictures": "De afbeeldingen van het spel",
   "My pictures": "Mijn afbeeldingen",

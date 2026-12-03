@@ -941,7 +941,8 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
-It is the Account dialog (`#account`) with two tabs. The gear in the bar opens it on **Options**, the Account button
+It is the Account dialog (`#account`) with four tabs: Account, Options, Patches and Backgrounds (on a phone the row
+scrolls sideways, the chosen tab in view). The gear in the bar opens it on **Options**, the Account button
 (and every sign-in link, the draw, Membership) on **Account**, which is account.js as before. Help keeps only help, with
 a line that opens Settings, and **Colours**, a shortcut to the one Colours row of Options (shown once the game runs, as
 the row is; supporter emails name the path Help, Colours): the choice comes into view with the focus, or, while the
@@ -961,6 +962,11 @@ Options has two groups:
   through `options_screen_apply`, the box's own apply: settings.txt is written by `options_set` exactly as a click in
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
+
+**Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
+finances, Your manager's attributes, Hidden attributes column: each with its own key in features.js, the fifth field of
+`GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+Squads). A new such option goes on Patches by its key. **Backgrounds** is the Backgrounds section below.
 
 **The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
 sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,

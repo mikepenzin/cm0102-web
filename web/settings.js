@@ -9,6 +9,8 @@
 // time the game waits for the player (web_options.c), as a click in the game's box would. The game's options here are a
 // feature in early access (features.js 'game-options'): a Club Legend sees them with the badge while it is early, any
 // other player the locked line (early.js) in their place; the game's own Options box has them for everyone.
+// The Patches tab holds the options this site added to the game (a feature key of their own, the fifth field of GROUPS;
+// the game's Options box has them on its Squads tab); Options the game's others.
 import { onLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,7 +58,8 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
-  const dialog = $('account'), gameBox = $('settings-game');
+  const dialog = $('account'), gameBox = $('settings-game'), patchBox = $('settings-patches');
+  const boxes = [gameBox, patchBox];
   const held = new Set();                         // options changed here since the tab was last drawn
   const tabs = [...document.querySelectorAll('#settings-tabs [role="tab"]')];
   const show = (name) => {
@@ -65,8 +68,9 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
       $(b.getAttribute('aria-controls')).hidden = !on;
+      if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });   // a phone: the chosen tab in view
     }
-    if (name === 'options') { held.clear(); drawGame(); } else if (name === 'backgrounds') onBackgrounds(); else onAccount();
+    if (name === 'options' || name === 'patches') { held.clear(); drawGame(); } else if (name === 'backgrounds') onBackgrounds(); else onAccount();
   };
   for (const b of tabs) b.onclick = () => show(b.dataset.tab);
   $('settings-tabs').addEventListener('keydown', (e) => {
@@ -91,19 +95,22 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     } catch (e) { log(`page: settings: the game's options not read: ${e.message}`); }
     return out;
   }
-  function drawGame() {
+  // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
+  const drawGame = () => { drawRows(gameBox, false); drawRows(patchBox, true); };
+  function drawRows(box, patches) {
     const a = accessOf();
-    if (a.state === 'locked') { gameBox.innerHTML = a.locked; return; }
+    if (a.state === 'locked') { box.innerHTML = a.locked; return; }
     const badge = a.state === 'early' ? `<p class="small">${a.badge}</p>` : '';
     const M = engine();
     if (!M) {
-      gameBox.innerHTML = `${badge}<p class="small">${esc(t('Start the game to change its options. The game\'s own Options box has them too.'))}</p>`;
+      box.innerHTML = `${badge}<p class="small">${esc(t('Start the game to change its options. The game\'s own Options box has them too.'))}</p>`;
       return;
     }
     const v = values(M);
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
-    const had = gameBox.contains(document.activeElement) ? document.activeElement.dataset.option : null;
-    gameBox.innerHTML = badge + GROUPS().map(([group, rows]) => `<h4>${esc(group)}</h4>${rows.filter(([id]) => id in v).map(([id, label, note, choices, feature]) => {
+    const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
+    box.innerHTML = badge + GROUPS().map(([group, all]) => [group, all.filter((r) => Boolean(r[4]) === patches && r[0] in v)]).filter(([, rows]) => rows.length)
+      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature]) => {
       const own = feature ? accessOf(feature) : OPEN;
       if (own.state === 'locked') return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
       const opts = choices ?? [['on', t('On')], ['off', t('Off')]];
@@ -111,13 +118,13 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
         `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
     }).join('')}`).join('');
-    if (had) gameBox.querySelector(`select[data-option="${had}"]`)?.focus();
+    if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
   }
-  gameBox.addEventListener('click', (e) => {                // the locked line (early.js)
+  for (const box of boxes) box.addEventListener('click', (e) => {                // the locked line (early.js)
     if (e.target.closest('[data-early-signin]')) show('account');
     else if (e.target.closest('.early-join')) joining();
   });
-  gameBox.addEventListener('change', (e) => {
+  for (const box of boxes) box.addEventListener('change', (e) => {
     const s = e.target.closest('select[data-option]');
     const M = engine();
     if (!s || !M) return;
@@ -127,13 +134,13 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     if (taken) { held.add(s.dataset.option); onOption(s.dataset.option, s.value); }   // kept for the player at once (gameoptions.js)
     drawGame();
   });
-  onLanguage(() => { if (dialog.open && !$('settings-options').hidden) drawGame(); });
+  onLanguage(() => { if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); });
 
   return {
     show,
     // The account changed (signed in, a Club Legend now): the game's options follow.
-    refresh() { if (dialog.open && !$('settings-options').hidden) drawGame(); },
-    // Settings on a tab: 'options' (the gear), 'backgrounds' or 'account' (account.js opens it so).
+    refresh() { if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },
+    // Settings on a tab: 'options' (the gear), 'patches', 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours
     // are someone else's early access, the access line (its first link, else the line itself).

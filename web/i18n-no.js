@@ -1172,6 +1172,7 @@ export default {
   "When a club screen opens next": "Neste gang en klubbskjerm åpnes",
   "Your manager's attributes": "Din managers egenskaper",
   "Hidden attributes column": "Kolonne med skjulte egenskaper",
+  "Patches": "Patcher",
   "Backgrounds": "Bakgrunner",
   "The game's pictures": "Spillets bilder",
   "My pictures": "Mine bilder",
