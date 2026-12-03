@@ -978,7 +978,7 @@ other lines stay), so a reload or another device of the account starts the game 
 
 ## Backgrounds
 
-The game's background pictures, chosen in Settings, Options, Backgrounds (`backgrounds.js`, `bgpics.js`; spec
+The game's background pictures, chosen in Settings, Backgrounds (a tab of its own) (`backgrounds.js`, `bgpics.js`; spec
 docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgrounds`, Club Legends first):
 
 - **The game's pictures** (default): nothing changes.

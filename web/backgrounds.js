@@ -1,5 +1,5 @@
 // Backgrounds (docs/superpowers/specs/2026-12-03-own-backgrounds-design.md): the player chooses the game's background
-// pictures in Settings, Options: the game's own, one of the sets that the admin offers every player (backgrounds.mjs,
+// pictures in Settings, Backgrounds (a tab of its own): the game's own, one of the sets that the admin offers every player (backgrounds.mjs,
 // GET /api/backgrounds), or, for a Club Legend, pictures of their own, kept in this browser (IndexedDB) and in their
 // Cloud Saves (/api/backgrounds/mine). At each start, before the game reads Pictures/pics.cfg, the page writes the
 // chosen pictures into the engine's file system as RGN files of the screen's size and a pics.cfg whose pool names them
@@ -137,11 +137,11 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     return mine.done;
   }
 
-  // ---- Settings, Options: the section ----
+  // ---- Settings, Backgrounds: the tab ----
   async function draw() {
     if (!box) return;
     const a = access();
-    if (a.state === 'locked') { box.innerHTML = `<h3>${esc(t('Backgrounds'))}</h3>${a.locked}`; return; }
+    if (a.state === 'locked') { box.innerHTML = a.locked; return; }
     const list = sets ?? await loadSets();
     const c = choice(), own = await ownPictures(owner());
     const opts = [['game', null, t("The game's pictures")], ...list.map((s) => ['set', s.id, s.name])];
@@ -152,9 +152,8 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     const value = (pick, set) => (set ? `${pick}:${set}` : pick);
     const now = value(c.pick, c.pick.endsWith('set') ? c.set : null);
     const shown = c.pick.endsWith('set') ? list.find((s) => s.id === c.set) : null;
-    box.innerHTML = `<h3>${esc(t('Backgrounds'))}${a.badge ?? ''}</h3>
-      <p class="row lang-row"><label for="bg-pick">${esc(t('Pictures'))}</label> <select id="bg-pick">${opts.map(([p, s, label]) =>
-        `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select></p>
+    box.innerHTML = `<p class="row lang-row"><label for="bg-pick">${esc(t('Pictures'))}</label> <select id="bg-pick">${opts.map(([p, s, label]) =>
+        `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select>${a.badge ?? ''}</p>
       ${shown ? `<div class="bg-strip">${shown.pictures.slice(0, 8).map((p) => `<img src="${picUrl(shown.id, p.id, true)}" alt="" loading="lazy">`).join('')}</div>` : ''}
       ${legend() ? `<div id="bg-own"><p class="small"><b>${esc(t('Your own pictures'))}</b> (${own.length}/${MAX_OWN})</p>
         <div class="bg-strip">${own.map((p) => `<span class="bg-own"><img data-own="${esc(p.id)}" alt=""><button class="small" data-del="${esc(p.id)}" aria-label="${esc(t('Delete'))}">×</button></span>`).join('')}</div>
@@ -208,7 +207,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
   onLanguage(() => { if (box && !box.closest('[hidden]')) draw(); });
 
   return {
-    // Settings, Options is shown: the section, and the own pictures of the cloud.
+    // Settings, Backgrounds is shown: the section, and the own pictures of the cloud.
     show() { draw(); sync().then(() => draw()); },
     sync,
     // Before the game starts (loader.js): the chosen pictures into /game/Pictures as RGN of the screen's size, and the

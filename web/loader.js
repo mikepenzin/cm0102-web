@@ -500,7 +500,7 @@ const backgrounds = mountBackgrounds({ me: () => account.me, access: () => featu
 account.onAccountChange(() => backgrounds.sync());
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
-  onOption: (name, value) => optionStore.keep({ [name]: value }), onOptions: () => backgrounds.show() });
+  onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };

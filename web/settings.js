@@ -52,7 +52,7 @@ const GROUPS = () => [
 // (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend; onOption(name,
 // value): a change the engine took, to keep for the player (gameoptions.js).
 export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
-  joining = () => {}, onOption = () => {}, onOptions = () => {} }) {
+  joining = () => {}, onOption = () => {}, onBackgrounds = () => {} }) {
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
@@ -66,7 +66,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       b.tabIndex = on ? 0 : -1;
       $(b.getAttribute('aria-controls')).hidden = !on;
     }
-    if (name === 'options') { held.clear(); drawGame(); onOptions(); } else onAccount();
+    if (name === 'options') { held.clear(); drawGame(); } else if (name === 'backgrounds') onBackgrounds(); else onAccount();
   };
   for (const b of tabs) b.onclick = () => show(b.dataset.tab);
   $('settings-tabs').addEventListener('keydown', (e) => {
@@ -133,7 +133,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     show,
     // The account changed (signed in, a Club Legend now): the game's options follow.
     refresh() { if (dialog.open && !$('settings-options').hidden) drawGame(); },
-    // Settings on a tab: 'options' (the gear) or 'account' (account.js opens it so).
+    // Settings on a tab: 'options' (the gear), 'backgrounds' or 'account' (account.js opens it so).
     open(tab = 'options') { show(tab); if (!dialog.open) dialog.showModal(); },
     // Settings, Options at the Colours row (Help, Colours): the choice in view with the focus, or, while the colours
     // are someone else's early access, the access line (its first link, else the line itself).

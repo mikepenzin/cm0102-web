@@ -34,7 +34,11 @@ const start = async (p) => {
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await p.waitForTimeout(500);
 };
-const settings = async (p) => { await p.click('#settings-open'); await p.waitForSelector('#settings-backgrounds h3', { timeout: 10000 }); };
+const settings = async (p) => {
+  await p.click('#settings-open');
+  await p.click('#settings-tab-backgrounds');
+  await p.waitForSelector('#bg-pick, #settings-backgrounds .early-locked', { timeout: 10000 });
+};
 try {
   // A free player: the sets, and own pictures for Club Legends only.
   {
@@ -161,6 +165,16 @@ try {
     await p.click('#bg-own [data-del]');
     await p.waitForTimeout(800);
     check('deleted: gone from the list and from the cloud', await owned() === 0 && A.size === 0, calls.join(', '));
+    // A Club Legend with pictures of their own who chooses a set: the set's pictures at the start, none of theirs.
+    await add();
+    await p.click('#bg-ok');
+    await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 1, null, { timeout: 10000 }).catch(() => {});
+    await p.selectOption('#bg-pick', `set:${SET}`);
+    await p.click('#account-close');
+    await p.reload();
+    await start(p);
+    check('own pictures kept, a set chosen: the set\'s pictures at the start', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')),
+      (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
     // My pictures and a set: with 12 of my own, the set still has its places.
     await p.evaluate(async (set) => {
       const blob = await (await fetch(`/api/backgrounds/sets/${set}/00000000000000c0.jpg`)).blob();

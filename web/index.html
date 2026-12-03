@@ -772,6 +772,7 @@
     <div id="settings-tabs" class="ed-tabs" role="tablist">
       <button type="button" role="tab" id="settings-tab-account" data-tab="account" aria-selected="true" aria-controls="account-panel" data-t>Account</button>
       <button type="button" role="tab" id="settings-tab-options" data-tab="options" aria-selected="false" aria-controls="settings-options" tabindex="-1" data-t>Options</button>
+      <button type="button" role="tab" id="settings-tab-backgrounds" data-tab="backgrounds" aria-selected="false" aria-controls="settings-backgrounds-panel" tabindex="-1" data-t>Backgrounds</button>
     </div>
     <div class="dlg-body">
     <div id="account-panel" role="tabpanel" aria-labelledby="settings-tab-account">
@@ -794,8 +795,6 @@
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <h3 data-t>The game</h3>
     <div id="settings-game"></div>
-    <!-- Backgrounds (backgrounds.js): the game's pictures, a set, or a Club Legend's own. -->
-    <div id="settings-backgrounds"></div>
     <!-- Last, out of the way: the usage statistics (loader.js mountStatsChoice). -->
     <div id="help-stats" hidden>
       <h3 data-t>Statistics</h3>
@@ -804,6 +803,10 @@
         never your files, and no IP address is kept. When the game stops on an error, its message and the last lines of the
         engine log go too.</span> <a href="/privacy" target="_blank" rel="noopener">Privacy</a> <span class="legal-en" data-t>(English)</span></label>
     </div>
+    </div>
+    <!-- Backgrounds (backgrounds.js): the game's pictures, a set, or a Club Legend's own. -->
+    <div id="settings-backgrounds-panel" role="tabpanel" aria-labelledby="settings-tab-backgrounds" hidden>
+    <div id="settings-backgrounds"></div>
     </div>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="account-close" data-t>Close</button></div>
