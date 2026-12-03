@@ -1,0 +1,61 @@
+# Season review — design
+
+3 December 2026. Chosen by Mike from the feature ideas of 2 December ("Season review first"), before Achievements,
+which will read the same career summary.
+
+## Why
+
+A season of CM 01/02 ends on a news item and a history row. Players want to look back at it, and they post their
+seasons on Reddit and Discord as screenshots of several game screens. A one-page review of a finished season, with a
+picture made to be shared, gives them that, and each shared picture names the site.
+
+## Goals
+
+- For a saved game and one of its finished seasons, a review of the human manager's club: the final league table
+  (the club's row highlighted, with the rows around it), the trophies won and the finals lost, the top scorer and the
+  best player, the best signing, the biggest win and the worst defeat, and the record (played, won, drawn, lost, goals).
+- A share picture (PNG, 1200 x 675, the size Reddit, Discord and X show whole) with the club, the season, the
+  position, the trophies and two or three lines, and the site's address. Save it, or share it where the browser can
+  (the Web Share API on a phone).
+- Every season the save still holds, not only the last one: a season list for the career.
+- Ten languages (skill web-languages). The players', clubs' and competitions' names are the save's own (`data-raw`).
+- Read only: the review never changes the save.
+
+## Non-goals
+
+- Achievements and badges (the next feature, on the same reader).
+- A public page or a link to a review on the site; the picture is the only thing shared (later, with the community
+  features).
+- Seasons the save no longer holds (the game trims its history: docs/research/2026-10-19-club-records.md and
+  history_trim.c); a season whose data is gone is left out, never guessed.
+- Network games with several human managers: the review takes one manager, the one chosen (as the Scout's Manager).
+
+## Anti-goals
+
+- A number the game does not show or would not agree with (a table recomputed from fixtures that differs from the
+  game's own, a top scorer of the wrong club).
+- Hidden values in the review or the picture (current or potential ability).
+
+## Design
+
+- **Career reader** (`web/career.js`, page and server alike: no i18n import, as savedit.js). From a SaveGame: the
+  human managers and their clubs, and for a club and a season: its league and final table, its results (fixtures:
+  0x4f-byte records in `fixtures_<year>.tmp`; +0x43 and +0x44 the home and away goals, +0x45 and +0x46 the half-time
+  score, -1 not played; read against the Leeds save of 25 November 2026), its trophies and finals lost (the
+  competition history rows of `club_comp_history.dat`, as tests/seasons/future/history_check.py reads them), its
+  players' season stats and its transfers. The layouts of the table, the player stats and the transfers: research in
+  progress (docs/research/2026-12-03-season-review-in-save.md, to come), each with the original's function addresses.
+- **Page:** a button "Season review" on each save in Saved games and in Squad Hub's head, opening a dialog: the
+  manager (when more than one), the season (newest first), then the review; "Save picture" and, where the browser can,
+  "Share". The picture is drawn on a canvas in the page, in the page's language.
+- **Who:** everyone, signed in or not (the picture advertises the site); a feature of `web/features.js`, key
+  `season-review`, Club Legends first (CLAUDE.md; web/README.md, "Levels and early access").
+- **Proof:** unit tests of `career.js` on fake saves (fakes.mjs) and on numbers read from the Leeds save; a browser
+  check (review shown, picture made, its size, the locked line for a player who has it not yet); screens in de, nl, fr.
+
+## Open questions
+
+- Which seasons a long save still holds for the table, the stats and the transfers (the research says).
+- The best signing: the highest fee, or the signing with the most appearances and goals in the season? (Proposal: the
+  signing of the season with the best average rating, at least ten appearances; else the highest fee.)
+- Best player: the highest average rating with at least ten appearances (proposal).
