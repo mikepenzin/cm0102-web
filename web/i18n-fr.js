@@ -1168,4 +1168,7 @@ export default {
   "Any club": "Tous les clubs",
   "Any league": "Tous les championnats",
   "League": "Championnat",
+  "Any club's finances": "Finances de n'importe quel club",
+  "When a club screen opens next": "À la prochaine ouverture d'un écran de club",
+  "Your manager's attributes": "Attributs de votre entraîneur",
 };

@@ -19,6 +19,10 @@ CALL_SITES = {
     # each attribute row (0x87af90..0x87afc9), after its name label at 0x87af08; the attributes come from
     # staff_compute_non_player_attribute 0x543fd0 (0x87ad6b..0x87adb4).
     "staff_value": (0x87AFC9, 0x804100),
+    # Any club's finances (club_finances.c): the two questions of the club screen's finances and info tab 0x460590
+    # whether the human manager controls the club (human_manager_current_controls_club 0x600c90).
+    "club_finances_view": (0x46066F, 0x600C90),
+    "club_finances_tab": (0x4608EA, 0x600C90),
     # Attributes above 20 (uncap.c): the value of each attribute cell of the player profile 0x87a510, from
     # staff_get_player_attribute_for_viewer (fog of war on) or staff_compute_player_attribute (off).
     "profile_attr_viewer": (0x87A754, 0x543440),

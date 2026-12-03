@@ -41,6 +41,8 @@ const GROUPS = () => [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
     ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next'), null, 'uncapped-attributes'],
     ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School'), null, 'school-wonderkids'],
+    ['any_club_finances', t("Any club's finances"), t('When a club screen opens next'), null, 'any-club-finances'],
+    ['manager_attributes', t("Your manager's attributes"), t('When a profile opens next'), null, 'manager-attributes-own'],
   ]],
 ];
 

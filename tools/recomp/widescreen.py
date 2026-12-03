@@ -292,3 +292,8 @@ from school_search import INSNS as SCHOOL_INSNS  # noqa: E402
 
 assert not set(SCHOOL_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(SCHOOL_INSNS)
+# A human manager's own attributes on his profile with the option manager_attributes (manager_attributes.py).
+from manager_attributes import INSNS as MANAGER_ATTRIBUTE_INSNS  # noqa: E402
+
+assert not set(MANAGER_ATTRIBUTE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(MANAGER_ATTRIBUTE_INSNS)

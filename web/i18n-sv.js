@@ -1168,4 +1168,7 @@ export default {
   "Any club": "Alla klubbar",
   "Any league": "Alla ligor",
   "League": "Liga",
+  "Any club's finances": "Alla klubbars ekonomi",
+  "When a club screen opens next": "Nästa gång en klubbskärm öppnas",
+  "Your manager's attributes": "Din managers egenskaper",
 };

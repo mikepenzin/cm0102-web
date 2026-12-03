@@ -41,6 +41,8 @@ typedef enum {
     OPT_ATTRIBUTE_SCHEME,      /* enum green|red, green: the colours of attribute_colours (columns.c) */
     OPT_UNCAPPED_ATTRIBUTES,   /* switch, off: a player's attributes above 20 on his profile (uncap.c) */
     OPT_SCHOOL_WONDERKIDS,     /* switch, off: the search code School lists wonderkids only (school_search.c) */
+    OPT_ANY_CLUB_FINANCES,     /* switch, off: the finances of any club on its club screen (club_finances.c) */
+    OPT_MANAGER_ATTRIBUTES,    /* switch, off: a human manager's own attributes on his profile (manager_attributes.c) */
     OPT_COUNT
 } OptionId;
 

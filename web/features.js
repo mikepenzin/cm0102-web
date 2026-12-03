@@ -17,4 +17,6 @@ export const FEATURES = [
   // Each new game option is a feature (settings.js GROUPS, its fifth field): its row in Settings, Options.
   { key: 'uncapped-attributes', name: 'Option: attributes above 20' },
   { key: 'school-wonderkids', name: 'Option: School wonderkids only' },
+  { key: 'any-club-finances', name: "Option: any club's finances" },
+  { key: 'manager-attributes-own', name: "Option: your manager's attributes" },
 ];

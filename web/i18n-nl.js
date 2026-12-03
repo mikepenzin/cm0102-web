@@ -1168,4 +1168,7 @@ export default {
   "Any club": "Elke club",
   "Any league": "Elke competitie",
   "League": "Competitie",
+  "Any club's finances": "Financiën van elke club",
+  "When a club screen opens next": "Als er weer een clubscherm opent",
+  "Your manager's attributes": "Attributen van je manager",
 };
