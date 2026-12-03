@@ -197,7 +197,7 @@ test('own pictures: a Club Legend adds, lists, gets, replaces and deletes; a JPE
   const b = browser();
   await b.signIn({ sub: '2000004', email: 'legend@example.com' });
   await cloudApi.give('2000004', 'legend', 'test');
-  assert.deepEqual(await (await b.get('/api/backgrounds/mine')).json(), { pictures: [] });
+  assert.deepEqual(await (await b.get('/api/backgrounds/mine')).json(), { pictures: [], deleted: [] });
   const pic = jpeg(3000, 4);
   let r = await putMine(b, hex(1), pic);
   assert.equal(r.status, 200);
@@ -241,8 +241,25 @@ test('own pictures: a Club Legend adds, lists, gets, replaces and deletes; a JPE
   const other = browser();
   await other.signIn({ sub: '2000005', email: 'other@example.com' });
   await cloudApi.give('2000005', 'legend', 'test');
-  assert.deepEqual(await (await other.get('/api/backgrounds/mine')).json(), { pictures: [] });
+  assert.deepEqual(await (await other.get('/api/backgrounds/mine')).json(), { pictures: [], deleted: [] });
   assert.equal((await other.get(`/api/backgrounds/mine/${hex(2)}`)).status, 404);
+});
+
+test('own pictures: a deletion leaves a marker, so a stale copy on another device is not sent up again', async () => {
+  const b = browser();
+  await b.signIn({ sub: '2000014', email: 'marker@example.com' });
+  await cloudApi.give('2000014', 'legend', 'test');
+  assert.equal((await putMine(b, hex(41))).status, 200);
+  assert.equal((await putMine(b, hex(42))).status, 200);
+  assert.equal((await b.send('DELETE', `/api/backgrounds/mine/${hex(41)}`)).status, 200);
+  const list = await (await b.get('/api/backgrounds/mine')).json();
+  assert.deepEqual(list.pictures.map((p) => p.id), [hex(42)]);
+  assert.deepEqual(list.deleted, [hex(41)], 'the list names the deleted picture');
+  const again = await putMine(b, hex(41));
+  assert.equal(again.status, 410, 'another device sends its old copy up: gone, not stored');
+  assert.ok(!s3fake.objects.has(`backgrounds/users/2000014/${hex(41)}.jpg`));
+  assert.equal((await b.send('DELETE', `/api/backgrounds/mine/${hex(41)}`)).status, 200, 'deleting it again is fine');
+  assert.deepEqual((await (await b.get('/api/backgrounds/mine')).json()).deleted, [hex(41)], 'one marker');
 });
 
 test('an admin account has own pictures too', async () => {

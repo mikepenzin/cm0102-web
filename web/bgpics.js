@@ -63,3 +63,10 @@ export function picsCfgWith(text, names, { keepGame = false } = {}) {
   if (!result.endsWith('\n')) result += '\n';
   return result;
 }
+
+// "My pictures and a set": how many of each go into the places of one start, [mine, the set's]. Each has half (mine the
+// odd one); what one has too few for, the other fills. With 12 own pictures the set still has its half.
+export function startShares(own, set, places) {
+  const mine = Math.min(own, Math.max(Math.ceil(places / 2), places - set));
+  return [mine, Math.min(set, places - mine)];
+}

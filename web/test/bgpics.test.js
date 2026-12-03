@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { decodeRgn } from '../rgn.mjs';
-import { coverCrop, picsCfgWith, rgnOf, screenOf } from '../bgpics.js';
+import { coverCrop, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
 
 test('rgnOf: the header the game reads (800x600, 565) and the pixels, read back the same', () => {
   const w = 4, h = 2, rgba = new Uint8ClampedArray(w * h * 4);
@@ -62,4 +62,14 @@ test('picsCfgWith: the game\'s pool kept and the pictures added (mine and the ga
 test('picsCfgWith: a pics.cfg with no NATIONS line gets one', () => {
   assert.match(picsCfgWith('[TROPHY]\nMisc: trophy1.rgn\n', ['bg01.rgn']), /\[NATIONS\]\nEngland: bg01\.rgn\n/);
   assert.equal(picsCfgWith(GAME_CFG, []), GAME_CFG.replace(/\r/g, ''), 'no pictures: the game\'s, with LF ends');
+});
+
+test('startShares: my pictures and a set share the places at a start, half each; what one lacks the other fills', () => {
+  assert.deepEqual(startShares(12, 20, 12), [6, 6], '12 own pictures leave the set its half');
+  assert.deepEqual(startShares(3, 20, 12), [3, 9]);
+  assert.deepEqual(startShares(12, 2, 12), [10, 2]);
+  assert.deepEqual(startShares(12, 0, 12), [12, 0], 'my pictures only');
+  assert.deepEqual(startShares(0, 30, 12), [0, 12], 'a set only');
+  assert.deepEqual(startShares(2, 1, 12), [2, 1]);
+  assert.deepEqual(startShares(7, 7, 11), [6, 5], 'an odd number of places: the extra one is mine');
 });

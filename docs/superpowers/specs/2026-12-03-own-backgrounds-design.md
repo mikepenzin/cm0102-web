@@ -79,10 +79,15 @@ A Club Legend's own picture is kept once, as a JPEG of the cropped picture at 16
 browser (IndexedDB) and in Cloud Saves (a new kind next to saves, tactics and data sets: `/api/backgrounds/mine`, the
 same sync rules as tactics, tacticsync.js).
 
+Found in review (4 December 2026): the pictures in IndexedDB name their account, and a sync round stops when another
+account signs in (one browser, two accounts); a deletion leaves a marker in the cloud (`deleted.json`; a PUT of a
+deleted id answers 410), so another device's copy is deleted, not sent up again.
+
 ### At the start of the game
 
 Before the engine reads pics.cfg, the page writes the chosen pictures as `/game/Pictures/bg01.rgn` .. and a `pics.cfg`
-made from the game's, with LF line ends: "The game's" leaves it as it is; a set or "Mine" replaces the `[NATIONS]
+made from the game's, with LF line ends (the start never waits on the network for the game's pictures or for the
+cloud; a set has 5 seconds, then the game's pictures; "Mine and a set" gives each half of the 12 places): "The game's" leaves it as it is; a set or "Mine" replaces the `[NATIONS]
 England:` line with those pictures; "Mine and a set" with both. The other sections (training, boardroom, trophy,
 transfer, SI) stay. The game's files are not changed on the server; the page writes in the engine's memory file
 system at each start.

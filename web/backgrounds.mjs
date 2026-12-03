@@ -8,6 +8,8 @@
 //   backgrounds/sets/<set>/<pic>.jpg                a picture of a set, at most 2560 px wide
 //   backgrounds/sets/<set>/<pic>.thumb.jpg          its thumbnail (240x150)
 //   backgrounds/users/<sub>/<pic>.jpg               a Club Legend's own picture (no index: the folder is the list)
+//   backgrounds/users/<sub>/deleted.json            { ids: [...] } the pictures they deleted, newest last (at most
+//                                                   MAX_DELETED): another device's copy of one is deleted, not sent up again
 // A player's download goes straight from the store where it can (?direct=get: a signed link), else through this server.
 // The own pictures are Cloud Saves data: they go with the account (cloud.mjs dropCloudFiles) and at the end of Cloud
 // Saves (cloudend.mjs).
@@ -23,6 +25,8 @@ const setPrefix = (set) => `backgrounds/sets/${set}/`;
 const picKey = (set, pic) => `${setPrefix(set)}${pic}.jpg`, thumbKey = (set, pic) => `${setPrefix(set)}${pic}.thumb.jpg`;
 const userPrefix = (sub) => `backgrounds/users/${sub}/`;
 const ownKey = (sub, pic) => `${userPrefix(sub)}${pic}.jpg`;
+const deletedKey = (sub) => `${userPrefix(sub)}deleted.json`;
+export const MAX_DELETED = 500;
 const validId = (id) => typeof id === 'string' && /^[0-9a-f]{16}$/.test(id);
 const isJpeg = (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
@@ -125,9 +129,10 @@ export function createBackgrounds({ s3, presign = (m, k, o) => s3.presign?.(m, k
     if (!await isAdmin(req) && await levelOf(user).catch(() => 'free') !== 'legend') { req.resume(); send(res, 403, { error: 'Club Legends only' }); return; }
     const own = async () => (await s3.list(userPrefix(user.sub))).filter((o) => /\/[0-9a-f]{16}\.jpg$/.test(o.key))
       .map((o) => ({ id: o.key.slice(-20, -4), size: o.size, added: o.modified })).sort((a, b) => String(a.added).localeCompare(String(b.added)));
+    const deleted = async () => { try { const ids = JSON.parse((await s3.getBuffer(deletedKey(user.sub)))?.toString() || '{}').ids; return Array.isArray(ids) ? ids.filter(validId) : []; } catch { return []; } };
     if (pic === undefined) {
       if (method !== 'GET') { req.resume(); send(res, 405, { error: 'GET only' }); return; }
-      send(res, 200, { pictures: await own() });
+      send(res, 200, { pictures: await own(), deleted: await deleted() });
       return;
     }
     if (!validId(pic)) { req.resume(); send(res, 400, { error: 'a picture id: 16 hex digits' }); return; }
@@ -135,6 +140,8 @@ export function createBackgrounds({ s3, presign = (m, k, o) => s3.presign?.(m, k
     if (method === 'PUT') {
       const { body, status, error } = await readJpeg(req, MAX_OWN_PICTURE, 'a picture');
       if (error) { send(res, status, { error }); return; }
+      // A picture deleted on another device: gone (the page deletes its copy).
+      if ((await deleted()).includes(pic)) { send(res, 410, { error: 'deleted' }); return; }
       const pictures = await own();
       if (!pictures.some((p) => p.id === pic) && pictures.length >= MAX_OWN_PICTURES) { send(res, 409, { error: `at most ${MAX_OWN_PICTURES} pictures` }); return; }
       await s3.put(ownKey(user.sub, pic), body, { type: 'image/jpeg' });
@@ -142,6 +149,11 @@ export function createBackgrounds({ s3, presign = (m, k, o) => s3.presign?.(m, k
       return;
     }
     if (method === 'DELETE') {
+      req.resume();
+      await changing(async () => {
+        const ids = (await deleted()).filter((id) => id !== pic);
+        await s3.put(deletedKey(user.sub), Buffer.from(JSON.stringify({ ids: [...ids, pic].slice(-MAX_DELETED) })), { type: 'application/json' });
+      });
       await s3.delete(ownKey(user.sub, pic));
       send(res, 200, { deleted: true });
       return;

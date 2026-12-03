@@ -990,11 +990,19 @@ docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgr
   (`/api/backgrounds/mine`, the store's `backgrounds/users/<id>/`; deleted with the other cloud files when Cloud Saves
   end, cloud.mjs dropCloudFiles). Also "mine and the game's" or "mine and a set". A player who is no Club Legend sees
   that own pictures are a Club Legend's.
+  - Each picture in IndexedDB names its account (the email); only that account's are shown, used and synced, so two
+    accounts on one browser keep their own. A sync round is for one account: another signing in cancels it.
+  - A deletion leaves a marker in the cloud (`backgrounds/users/<id>/deleted.json`, listed as `deleted` by
+    `GET /api/backgrounds/mine`; a PUT of a deleted id answers 410), so another device deletes its copy instead of
+    sending it up again.
 
 At each start, before the game reads `Pictures/pics.cfg` (setup_background_system 0x41b3d0, once), the page writes the
 chosen pictures into the engine's memory file system as `/game/Pictures/bg01.rgn` .. (RGB565 RGN, 800x600 in classic,
 1280x800 in widescreen, which the runtime draws as it is) and a `pics.cfg` whose `[NATIONS]` pool names them (LF ends:
-the game keeps a CR on a line's last name and drops it). At most 12 a start. The game picks a background at random from
+the game keeps a CR on a line's last name and drops it). At most 12 a start; "mine and a set" gives each half, and what
+one lacks the other fills (bgpics.js startShares). The start does not wait on the network for the game's pictures
+(nothing is asked), nor for the cloud (its round goes on beside the game: own pictures are this browser's); a set's list
+and pictures have 5 seconds, then what came, else the game's pictures. The game picks a background at random from
 the pool at each new screen (0x41bfb0); in game it changes only with the game's own setting Background Changes on.
 
 Another picture sends a game another way from the same save, as the game's own random pick of a picture does: the fades
@@ -1002,8 +1010,9 @@ allocate a block for each colour of the picture (0x5e30e0, 0x5e31e3; tools/relea
 other colours leave the game's memory otherwise, and later days differ (a pool of two test pictures, a new game, 14
 days: another save; the same pool twice: the same save). The game's pictures, the default, change nothing.
 
-`test/backgrounds-check.mjs` checks the choice, the files written at the start, a Club Legend's own picture to and from
-the cloud, and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
+`test/backgrounds-check.mjs` checks the choice, the files written at the start, no request for the game's pictures, a
+set that does not come in time, a Club Legend's own picture to and from the cloud, two accounts on one browser, a
+picture deleted on another device, the shares of "mine and a set", and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
 
 ## The first-visit tour
 
@@ -1376,7 +1385,8 @@ What to know about the Asyncify engine:
   Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
   narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.
 - `NODE_PATH=$(npm root -g) node web/test/backgrounds-check.mjs`: Backgrounds: a set chosen and written at the start, a
-  Club Legend's own picture to and from the cloud, the line for everyone else, the locked line while early.
+  start that does not wait, a Club Legend's own picture to and from the cloud (two accounts, deletions on another
+  device), the line for everyone else, the locked line while early.
 - `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Settings' choice with a
   dialog open, and the sweep (a stand-in table marks every text; any English left outside the marks in the start box,
   the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout fails); a server with no

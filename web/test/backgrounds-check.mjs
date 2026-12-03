@@ -65,19 +65,52 @@ try {
     check('the log says so', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')));
     await ctx.close();
   }
-  // A Club Legend: add a picture of their own, it goes to the cloud; delete it, it goes from the cloud.
+  // The game's pictures (the default): the start asks nothing of the network for backgrounds.
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
-    const cloud = new Map(), calls = [];
-    const me = { auth: true, offer: { free: false, url: 'https://example.com/join' }, maxSaves: 30, early: { legend: true, features: {} },
-      user: { email: 'legend@example.com', level: 'legend', cloud: true, stats: 'on', options: {} } };
-    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const asked = [];
+    ctx.on('request', (r) => { if (/\/api\/backgrounds/.test(r.url())) asked.push(r.url()); });
+    const p = await open(ctx);
+    await start(p);
+    check('the game\'s pictures: no request for backgrounds at the start, no picture written', asked.length === 0
+      && await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg01.rgn'); return false; } catch { return true; } }), asked.join(', '));
+    await ctx.close();
+  }
+  // A set whose pictures do not come: the start goes on after the deadline, with the game's pictures.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    await ctx.route(/\/api\/backgrounds\/sets\//, () => { /* never answers */ });
+    const p = await open(ctx);
+    await p.evaluate((set) => localStorage.setItem('cm0102-backgrounds', JSON.stringify({ pick: 'set', set })), SET);
+    await p.reload();
+    const t0 = Date.now();
+    await start(p);
+    const took = Date.now() - t0;
+    const none = await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg01.rgn'); return false; } catch { return true; } });
+    check('a set not reached: the game starts within the deadline, with the game\'s pictures', none && took < 15000
+      && /0 of 2 pictures of the set in time/.test(await p.textContent('#log')), `${took} ms`);
+    await ctx.close();
+  }
+  // Club Legends: a picture of their own goes to their cloud and is deleted from it; two accounts in one browser keep
+  // their own; a picture deleted on another device goes from this one, and is not sent up again.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    const clouds = { 'a@example.com': new Map(), 'b@example.com': new Map() }, deleted = { 'a@example.com': new Set(), 'b@example.com': new Set() };
+    const calls = [];
+    const meOf = (email) => ({ auth: true, offer: { free: false, url: 'https://example.com/join' }, maxSaves: 30, early: { legend: true, features: {} },
+      user: { email, level: 'legend', cloud: true, stats: 'on', options: {} } });
+    let who = 'a@example.com';
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }));
     await ctx.route('**/api/backgrounds/mine**', async (r) => {
-      const req = r.request(), id = new URL(req.url()).pathname.split('/').pop();
-      calls.push(`${req.method()} ${id}`);
-      if (req.method() === 'GET' && id === 'mine') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ pictures: [...cloud.keys()].map((k) => ({ id: k, size: 1, added: new Date().toISOString() })) }) });
-      if (req.method() === 'PUT') { cloud.set(id, req.postDataBuffer()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id, size: 1 }) }); }
-      if (req.method() === 'DELETE') { cloud.delete(id); return r.fulfill({ contentType: 'application/json', body: '{"deleted":true}' }); }
+      const req = r.request(), id = new URL(req.url()).pathname.split('/').pop(), cloud = clouds[who], gone = deleted[who];
+      calls.push(`${who[0]} ${req.method()} ${id}`);
+      if (req.method() === 'GET' && id === 'mine') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ pictures: [...cloud.keys()].map((k) => ({ id: k, size: 1, added: new Date().toISOString() })), deleted: [...gone] }) });
+      if (req.method() === 'GET') return cloud.has(id) ? r.fulfill({ contentType: 'image/jpeg', body: cloud.get(id) }) : r.fulfill({ status: 404, body: '{}' });
+      if (req.method() === 'PUT') {
+        if (gone.has(id)) return r.fulfill({ status: 410, contentType: 'application/json', body: '{"error":"deleted"}' });
+        cloud.set(id, req.postDataBuffer()); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id, size: 1 }) });
+      }
+      if (req.method() === 'DELETE') { cloud.delete(id); gone.add(id); return r.fulfill({ contentType: 'application/json', body: '{"deleted":true}' }); }
       return r.fulfill({ status: 404, body: '{}' });
     });
     const p = await open(ctx);
@@ -85,18 +118,62 @@ try {
     const opts = await p.$$eval('#bg-pick option', (o) => o.map((x) => x.textContent));
     check('a Club Legend: My pictures among the choices', opts.includes('My pictures') && opts.includes("My pictures and the game's") && opts.includes('My pictures and Example grounds'), opts.join());
     const jpeg = await p.evaluate(async (u) => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), `/api/backgrounds/sets/${SET}/00000000000000c0.jpg`);
-    await p.setInputFiles('#bg-file', { name: 'mine.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
-    await p.waitForSelector('#bg-ok', { timeout: 10000 });
+    const add = async () => {
+      await p.setInputFiles('#bg-file', { name: 'mine.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
+      await p.waitForSelector('#bg-ok', { timeout: 10000 });
+    };
+    const owned = () => p.locator('#bg-own img[data-own]').count();
+    await add();
     check('the picture shown cropped to the screen, with OK and Cancel', await p.isVisible('#bg-preview') && await p.isVisible('#bg-cancel'));
     await shot(p, 'add');
     await p.click('#bg-ok');
     await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 1, null, { timeout: 10000 }).catch(() => {});
     await p.waitForTimeout(800);
-    check('it is in the list, and went to the cloud', await p.locator('#bg-own img[data-own]').count() === 1 && cloud.size === 1, calls.join(', '));
+    const A = clouds['a@example.com'];
+    check('it is in the list, and went to the cloud', await owned() === 1 && A.size === 1, calls.join(', '));
     await shot(p, 'own');
+    // Another account signs in on this browser: A's picture is not B's, and does not go to B's cloud.
+    who = 'b@example.com';
+    await p.reload();
+    await settings(p);
+    await p.waitForTimeout(800);
+    check('another account on this browser: none of the first one\'s pictures, none sent to its cloud',
+      await owned() === 0 && clouds['b@example.com'].size === 0 && !calls.some((c) => c.startsWith('b PUT')), calls.join(', '));
+    who = 'a@example.com';
+    await p.reload();
+    await settings(p);
+    await p.waitForTimeout(800);
+    check('back to the first account: its picture again', await owned() === 1);
+    // Deleted on another device: the cloud says so, and this browser's copy goes (not sent up again).
+    const [first] = A.keys();
+    A.delete(first); deleted['a@example.com'].add(first);
+    calls.length = 0;
+    await p.click('#account-close');
+    await settings(p);
+    await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 0, null, { timeout: 10000 }).catch(() => {});
+    check('deleted on another device: gone from here too, and not sent up again', await owned() === 0 && A.size === 0
+      && !calls.some((c) => c.includes('PUT')), calls.join(', '));
+    // Deleted here: from the list and the cloud.
+    await add();
+    await p.click('#bg-ok');
+    await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 1, null, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(800);
     await p.click('#bg-own [data-del]');
     await p.waitForTimeout(800);
-    check('deleted: gone from the list and from the cloud', await p.locator('#bg-own img[data-own]').count() === 0 && cloud.size === 0, calls.join(', '));
+    check('deleted: gone from the list and from the cloud', await owned() === 0 && A.size === 0, calls.join(', '));
+    // My pictures and a set: with 12 of my own, the set still has its places.
+    await p.evaluate(async (set) => {
+      const blob = await (await fetch(`/api/backgrounds/sets/${set}/00000000000000c0.jpg`)).blob();
+      const d = await new Promise((r) => { const q = indexedDB.open('cm0102-backgrounds', 1); q.onsuccess = () => r(q.result); });
+      await new Promise((r) => { const tx = d.transaction('pics', 'readwrite'); for (let i = 0; i < 12; i++) tx.objectStore('pics').put({ id: `00000000000001${String(i).padStart(2, '0')}`, blob, added: i, owner: 'a@example.com' }); tx.oncomplete = r; });
+      d.close();
+      localStorage.setItem('cm0102-backgrounds', JSON.stringify({ pick: 'mine+set', set }));
+    }, SET);
+    await p.reload();
+    await start(p);
+    check('my 12 pictures and a set of 2: 10 of mine and the set\'s 2 at the start',
+      /backgrounds: 12 pictures \(mine\+set Example grounds\)/.test(await p.textContent('#log'))
+      && await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg12.rgn'); return true; } catch { return false; } }));
     await ctx.close();
   }
   // Early: a player who is no Club Legend sees the locked line in place of the section.
