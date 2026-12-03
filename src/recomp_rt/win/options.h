@@ -43,6 +43,7 @@ typedef enum {
     OPT_SCHOOL_WONDERKIDS,     /* switch, off: the search code School lists wonderkids only (school_search.c) */
     OPT_ANY_CLUB_FINANCES,     /* switch, off: the finances of any club on its club screen (club_finances.c) */
     OPT_MANAGER_ATTRIBUTES,    /* switch, off: a human manager's own attributes on his profile (manager_attributes.c) */
+    OPT_HIDDEN_ATTRIBUTES,     /* switch, off: a 4th column of hidden attributes on the player profile (groups.c) */
     OPT_COUNT
 } OptionId;
 

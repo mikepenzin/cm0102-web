@@ -137,7 +137,7 @@
   window.__options = { display: 'widescreen', sharp_picture: 'on', sound: 'on', attribute_colours: 'on', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
     squad_views: 'on', full_player_search: 'off', faster_days: 'on', save_backups: 'on', changing_rules: 'on', online_play: 'on',
-    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'off', manager_attributes: 'off', remember_window: 'on', save_folder: '' };
+    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'off', manager_attributes: 'off', hidden_attributes: 'off', remember_window: 'on', save_folder: '' };
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);

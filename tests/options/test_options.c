@@ -82,6 +82,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_SCHOOL_WONDERKIDS) == 0);
     CHECK(options_bool(OPT_ANY_CLUB_FINANCES) == 0);
     CHECK(options_bool(OPT_MANAGER_ATTRIBUTES) == 0);
+    CHECK(options_bool(OPT_HIDDEN_ATTRIBUTES) == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -130,6 +131,8 @@ int main(void)
     CHECK(strstr(get(), "any_club_finances = on shows the finances of any club") != NULL);
     CHECK(strstr(get(), "\nmanager_attributes = off\n") != NULL);
     CHECK(strstr(get(), "manager_attributes = on shows a human manager's own attributes") != NULL);
+    CHECK(strstr(get(), "\nhidden_attributes = off\n") != NULL);
+    CHECK(strstr(get(), "hidden_attributes = on adds a 4th column") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);

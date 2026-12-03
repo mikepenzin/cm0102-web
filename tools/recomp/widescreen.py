@@ -297,3 +297,10 @@ from manager_attributes import INSNS as MANAGER_ATTRIBUTE_INSNS  # noqa: E402
 
 assert not set(MANAGER_ATTRIBUTE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(MANAGER_ATTRIBUTE_INSNS)
+# A 4th column of hidden attributes on the player profile with the option hidden_attributes (hidden_attributes.py).
+from hidden_attributes import INSNS as HIDDEN_INSNS, PATCHES as HIDDEN_PATCHES  # noqa: E402
+
+assert not set(HIDDEN_INSNS) & (set(INSNS) | set(PATCHES))
+assert not set(HIDDEN_PATCHES) & (set(INSNS) | set(PATCHES))
+INSNS.update(HIDDEN_INSNS)
+PATCHES.update(HIDDEN_PATCHES)

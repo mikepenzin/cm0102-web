@@ -151,6 +151,7 @@ CALLBACKS = {
     0x53EE50: ("b8a4110000e8b667", "positions text of a player (data, text, size, 1)"),
     0x543440: ("81ec000200005355", "shown value of an attribute, masked (viewer, staff, attribute)"),
     0x543540: ("8b54240481ec0402", "shown value of an attribute (staff, data, attribute)"),
+    0x5442F0: ("8b4424040fbe5424", "a relative attribute as a rating with a tenth of the ability (player data, byte)"),
     0x5E5AD0: ("b804200000e836fb", "width of a text in screen pixels (font, text)"),
     0x7F7920: ("0fbf057a7cb70081", "player of the comparison (scout manager, 1 or 2)"),
     0x8B1750: ("81ec340400005355", "training manager: train a player"),

@@ -19,4 +19,5 @@ export const FEATURES = [
   { key: 'school-wonderkids', name: 'Option: School wonderkids only' },
   { key: 'any-club-finances', name: "Option: any club's finances" },
   { key: 'manager-attributes-own', name: "Option: your manager's attributes" },
+  { key: 'hidden-attributes', name: 'Option: hidden attributes column' },
 ];

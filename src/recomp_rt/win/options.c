@@ -85,6 +85,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each staff profile (manager_attributes.c): only what the profile shows changes, never the game. */
     [OPT_MANAGER_ATTRIBUTES] = {"manager_attributes", KIND_SWITCH, "off", NULL,
         "manager_attributes = on shows a human manager's own attributes on his profile, as the Human Manager Attributes patch (Xeno) did; the other managers' attributes show in the original too. These are values the original hides; the game itself plays the same."},
+    /* Read at each player profile (groups.c, hidden_attributes.py): only the profile changes, never the game. */
+    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_SWITCH, "off", NULL,
+        "hidden_attributes = on adds a 4th column to a player's profile with his hidden attributes (Adaptability, Consistency, Corners, Dirtiness, Big Matches, Injury Prone, Loyalty, Natural Fitness, One On Ones, Penalties, Versatility), as the Show Hidden Attributes patch of Nick's CM0102 Patcher did. These are values the original hides; the game itself plays the same."},
 };
 
 #define TEXT_MAX 1100

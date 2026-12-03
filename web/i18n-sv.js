@@ -1171,4 +1171,5 @@ export default {
   "Any club's finances": "Alla klubbars ekonomi",
   "When a club screen opens next": "Nästa gång en klubbskärm öppnas",
   "Your manager's attributes": "Din managers egenskaper",
+  "Hidden attributes column": "Kolumn med dolda egenskaper",
 };

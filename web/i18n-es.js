@@ -1171,4 +1171,5 @@ export default {
   "Any club's finances": "Finanzas de cualquier club",
   "When a club screen opens next": "Cuando se abra una pantalla de club",
   "Your manager's attributes": "Atributos de tu mánager",
+  "Hidden attributes column": "Columna de atributos ocultos",
 };

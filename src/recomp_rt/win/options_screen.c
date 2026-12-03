@@ -181,6 +181,7 @@ static const Row rows[] = {
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
     {4, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club's finances", "When a club screen opens next"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
+    {4, OPT_HIDDEN_ATTRIBUTES, ROW_SWITCH, "Hidden attributes column", "When a profile opens next"},
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
     {4, OPT_ATTRIBUTE_SCHEME, ROW_SCHEME, "Best attributes", "When a screen opens next"},

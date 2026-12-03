@@ -1171,4 +1171,5 @@ export default {
   "Any club's finances": "Finanzen jedes Vereins",
   "When a club screen opens next": "Wenn der nächste Vereinsbildschirm öffnet",
   "Your manager's attributes": "Attribute deines Trainers",
+  "Hidden attributes column": "Spalte der versteckten Attribute",
 };
