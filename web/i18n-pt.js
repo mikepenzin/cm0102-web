@@ -1234,6 +1234,7 @@ export default {
   "When a club screen opens next": "Quando uma tela de clube abrir de novo",
   "Your manager's attributes": "Atributos do seu técnico",
   "Hidden attributes column": "Coluna de atributos ocultos",
+  "Patches": "Patches",
   "Backgrounds": "Fundos",
   "The game's pictures": "As imagens do jogo",
   "My pictures": "Minhas imagens",

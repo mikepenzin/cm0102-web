@@ -1234,6 +1234,7 @@ export default {
   "When a club screen opens next": "Næste gang en klubskærm åbner",
   "Your manager's attributes": "Din managers egenskaber",
   "Hidden attributes column": "Kolonne med skjulte egenskaber",
+  "Patches": "Patches",
   "Backgrounds": "Baggrunde",
   "The game's pictures": "Spillets billeder",
   "My pictures": "Mine billeder",

@@ -48,14 +48,20 @@ try {
   await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await p.evaluate(() => { window.__options.uncapped_attributes = 'off'; });
   await p.click('#settings-open');
-  await p.waitForSelector('#settings-game select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
+  await p.waitForSelector('#settings-game select[data-option="faster_days"]', { timeout: 10000 }).catch(() => {});
   const game = await p.textContent('#settings-game');
-  check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Attributes above 20/.test(game)
-    && /School: wonderkids only/.test(game) && /Faster holidays/.test(game), game.slice(0, 300));
+  check('the game\'s options, in the game box\'s groups and words', /Screen/.test(game) && /Squads/.test(game) && /Squad numbers 1 to 99/.test(game)
+    && /Faster holidays/.test(game) && !/Attributes above 20/.test(game) && !/School: wonderkids only/.test(game), game.slice(0, 300));
+  await p.click('#settings-tab-patches');
+  await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
+  const patches = await p.textContent('#settings-patches');
+  check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
+    "Your manager's attributes", 'Hidden attributes column'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+  await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
-  await p.focus('#settings-game select[data-option="uncapped_attributes"]');
-  await p.selectOption('#settings-game select[data-option="uncapped_attributes"]', 'on');
+  await p.focus('#settings-patches select[data-option="uncapped_attributes"]');
+  await p.selectOption('#settings-patches select[data-option="uncapped_attributes"]', 'on');
   await p.waitForTimeout(300);
   const focused = () => p.evaluate(() => document.activeElement?.dataset?.option ?? document.activeElement?.tagName);
   check('the focus stays on the setting just changed', await focused() === 'uncapped_attributes', await focused());
@@ -63,11 +69,13 @@ try {
   check('and Tab goes on to the next setting', await focused() === 'school_wonderkids', await focused());
   check('a change goes to the engine', JSON.stringify(await p.evaluate(() => window.__optionCalls)) === JSON.stringify([['uncapped_attributes', 'on']]),
     JSON.stringify(await p.evaluate(() => window.__optionCalls)));
-  check('and the row says when it applies', /Applies when the game next waits for you/.test(await p.textContent('#settings-game')));
+  check('and the row says when it applies', /Applies when the game next waits for you/.test(await p.textContent('#settings-patches')));
   await shot(p, 'game-options');
   await p.click('#account-close');
   await p.click('#settings-open');
-  check('opened again, the row shows the value the engine has', await p.$eval('#settings-game select[data-option="uncapped_attributes"]', (s) => s.value) === 'on');
+  await p.click('#settings-tab-patches');
+  check('opened again, the row shows the value the engine has', await p.$eval('#settings-patches select[data-option="uncapped_attributes"]', (s) => s.value) === 'on');
+  await p.click('#settings-tab-options');
   // Language from Settings.
   await p.selectOption('#help-lang', 'de');
   await p.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 5000 }).catch(() => {});
@@ -103,9 +111,10 @@ try {
       check(`${what}: the options with the Early access badge`, rows > 10 && await q.locator('#settings-game .early-badge').count() >= 1 && lockedLines === 0,
         `${rows} rows`);
     } else {
-      check(`${what}: its row has the locked line, the other options stay`, lockedLines === 1
-        && await q.locator('#settings-game select[data-option="uncapped_attributes"]').count() === 0
-        && await q.locator('#settings-game select[data-option="school_wonderkids"]').count() === 1 && rows > 10, `${rows} rows, ${lockedLines} lines`);
+      const patchLocked = await q.locator('#settings-patches .early-locked').count();
+      check(`${what}: its row on Patches has the locked line, the other options stay`, lockedLines === 0 && patchLocked === 1
+        && await q.locator('#settings-patches select[data-option="uncapped_attributes"]').count() === 0
+        && await q.locator('#settings-patches select[data-option="school_wonderkids"]').count() === 1 && rows > 10, `${rows} rows, ${patchLocked} lines`);
     }
     await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
     await c.close();
@@ -157,8 +166,9 @@ try {
     const fileLine = (q) => q.evaluate(() => { try { return String(window.Module.FS.readFile('/user/settings.txt')).split('\n').find((l) => /^school_wonderkids/.test(l)) ?? ''; } catch { return 'none'; } });
     const changeSchool = async (q) => {
       await q.click('#settings-open');
-      await q.waitForSelector('#settings-game select[data-option="school_wonderkids"]', { timeout: 10000 });
-      await q.selectOption('#settings-game select[data-option="school_wonderkids"]', 'on');
+      await q.click('#settings-tab-patches');
+      await q.waitForSelector('#settings-patches select[data-option="school_wonderkids"]', { timeout: 10000 });
+      await q.selectOption('#settings-patches select[data-option="school_wonderkids"]', 'on');
       await q.waitForTimeout(400);
       await q.click('#account-close');
     };
