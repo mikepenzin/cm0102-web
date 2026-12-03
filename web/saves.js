@@ -33,6 +33,12 @@ export const whenCell = (d) => {
 // with the data attributes its list's click handler reads. wireMenus(root) opens and closes the menus of a list.
 export const moreHtml = (label, items) => `<span class="more"><button type="button" class="dots" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true" data-raw>⋯</span></button><span class="menu" role="menu" hidden>${items}</span></span>`;
 export function wireMenus(root) {
+  // Fixed to its button, so the list's scroll box never clips it: under it, or over it at the window's foot.
+  const place = (m) => {
+    const r = m.previousElementSibling.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
+    m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+    m.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4}px`;
+  };
   const shut = (except = null) => root.querySelectorAll('.more .menu:not([hidden])').forEach((m) => {
     if (m === except) return;
     m.hidden = true;
@@ -46,18 +52,20 @@ export function wireMenus(root) {
       m.hidden = !open;
       b.setAttribute('aria-expanded', String(open));
       if (open) {
-        // Fixed to the button, so the list's scroll box never clips it: under it, or over it at the window's foot.
-        const r = b.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
-        m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
-        m.style.top = `${r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4}px`;
-        m.querySelector('button')?.focus();
+        place(m);
+        m.querySelector('button')?.focus({ preventScroll: true });
       }
       return;
     }
     if (!e.target.closest('.menu')) shut();
     else queueMicrotask(() => shut());                 // an item: its handler runs, then the menu closes
   }, true);
-  root.addEventListener('scroll', () => shut(), true);     // a fixed menu would stay where its row was
+  // A scroll of the list: the open menu follows its button, and closes once the button is out of the list's view. (A
+  // scroll event comes a frame late: the scroll that brought the button into view arrives after the menu opened.)
+  root.addEventListener('scroll', () => root.querySelectorAll('.more .menu:not([hidden])').forEach((m) => {
+    const r = m.previousElementSibling.getBoundingClientRect(), box = root.getBoundingClientRect();
+    if (r.bottom <= box.top || r.top >= box.bottom) shut(); else place(m);
+  }), true);
   // Escape closes an open menu, not its dialog (the dialog's cancel: keyboard.js stops the page's keys before a list's).
   const dlg = root.closest('dialog');
   dlg?.addEventListener('close', () => shut());
@@ -478,7 +486,20 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       el.className = sp.low ? 'small warn' : 'small';
     });
     if (c && c !== watched) { watched = c; c.onChange(() => { if (dialog.open) render(); }); }
-    review?.check(shown.saves, () => { if (dialog.open) render(); });
+    review?.check(shown.saves, dimReview);
+  }
+  // A save the Season review has just read: only its button changes (a redraw of the list would close an open ⋯ menu
+  // and drop the keyboard's focus). The save is looked for in the list as it is now (it may have been drawn again).
+  function dimReview(f) {
+    const i = shown.saves.findIndex((x) => x.path === f.path && +x.mtime === +f.mtime && x.size === f.size);
+    const b = i < 0 ? null : list.querySelector(`button[data-review="${i}"]`);
+    if (!b) return;
+    const none = review.known(f) === false;
+    b.classList.toggle('dim', none);
+    if (none) {
+      b.setAttribute('aria-disabled', 'true');
+      b.title = tx({ key: 'No finished season yet: the first review comes at the end of the season' });
+    } else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
   }
   wireMenus(list);
 

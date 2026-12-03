@@ -72,7 +72,28 @@ try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1 });
     const { p, errors } = await pageWith(ctx, null);
+    // Eight more saves with no career (ten with New game and Harbour City), newest, so the first look at Saved games
+    // reads them while a ⋯ menu is open:
+    // each one learnt dims its own button only, and the open menu and the focus in it stay.
+    await p.evaluate((b) => { for (let k = 0; k < 8; k++) window.Module.FS.writeFile(`/user/Copy ${k}.sav`, new Uint8Array(b)); }, Array.from(without));
+    // Each file read 150 ms slower meanwhile: the reads are still going when the menu opens.
+    await p.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      window.__read = read;
+      Blob.prototype.arrayBuffer = function slow() { return new Promise((r) => setTimeout(r, 150)).then(() => read.call(this)); };
+    });
     await p.click('#saves-open');
+    await p.click(`${JUVE_ROW} button[data-more]`);
+    const dimAtOpen = await p.$$eval('#saves-list button[data-review].dim', (bs) => bs.length);
+    await p.waitForFunction(() => document.querySelectorAll('#saves-list button[data-review].dim').length >= 10, null, { timeout: 60000 });
+    await p.evaluate(() => { Blob.prototype.arrayBuffer = window.__read; });
+    const kept = await p.evaluate(() => {
+      const row = [...document.querySelectorAll('#saves-list tr')].find((tr) => tr.cells[0]?.textContent === 'Juventus 2002-05-30.sav');
+      return { open: Boolean(row?.querySelector('.menu:not([hidden])')), focus: Boolean(row?.querySelector('.menu')?.contains(document.activeElement)) };
+    });
+    check(`${label}: saves read while a ⋯ menu is open leave it open, the focus in it`, kept.open && kept.focus && dimAtOpen < 10,
+      `${JSON.stringify(kept)}, dimmed when it opened: ${dimAtOpen} of 10`);
+    await p.keyboard.press('Escape');
     await p.waitForSelector(`${NEW_ROW} button[data-review].dim`, { timeout: 15000 });
     const row = await p.$$eval(`${JUVE_ROW} td.acts .btns > button, ${JUVE_ROW} td.acts .btns > .more > button`, (bs) => bs.map((b) => b.textContent.trim()));
     check(`${label}: a save's row is Play, Season review, Download and ⋯`, row.join('|') === 'Play|Season review|Download|⋯', row.join('|'));
@@ -113,6 +134,24 @@ try {
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);
     await shot(p, `${label}-picture`);
     await p.click('#review-close');
+    // Closed while the save is still being read (its first read made 1.5 s slower here): the read is dropped
+    // when it ends, and nothing is drawn into the closed dialog.
+    await p.click('#saves-open');
+    await p.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      window.__slowRead = read;
+      let first = true;                                // the first read waits 1.5 s, the rest go as usual
+      Blob.prototype.arrayBuffer = function slow() {
+        const wait = first ? 1500 : 0; first = false;
+        return new Promise((r) => setTimeout(r, wait)).then(() => read.call(this));
+      };
+    });
+    await p.click(`${JUVE_ROW} button[data-review]`);
+    await p.click('#review-close');
+    await p.waitForTimeout(4000);
+    await p.evaluate(() => { Blob.prototype.arrayBuffer = window.__slowRead; });
+    check(`${label}: a review closed while it read stays closed, and the late read draws nothing`, !(await p.isVisible('#review[open]'))
+      && !(await p.$('#review .rv-seasons, #review .bad')) && /Reading the saved game/.test(await p.textContent('#review-body')));
     // Squad Hub: the button in its head opens the same review.
     await p.click('#saves-open');
     await p.click(`${JUVE_ROW} button[data-more]`);

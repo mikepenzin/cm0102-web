@@ -128,7 +128,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
 
   const close = () => dialog.close();
   $('review-close').onclick = close;
-  dialog.addEventListener('close', () => { career = null; review = null; });
+  dialog.addEventListener('close', () => { request++; career = null; review = null; });   // a read still under way is dropped
 
   function draw() {
     const a = access();
@@ -257,7 +257,11 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     }
   });
 
+  // Each open is a request of its own: a slow read of an earlier save (or one whose dialog was closed) is dropped
+  // when it ends, never drawn over the save open now.
+  let request = 0;
   async function open(name) {
+    const mine = ++request;
     file = name; career = null; review = null; view = 'seasons'; manager = null;
     if (!dialog.open) dialog.showModal();
     draw();
@@ -265,11 +269,14 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     body.innerHTML = `<p class="small">${esc(t('Reading the saved game…'))}</p>`;
     const t0 = Date.now();
     try {
-      career = await openCareer(await readBlob(FS, `${dir}/${name}`));
+      const read = await openCareer(await readBlob(FS, `${dir}/${name}`));
+      if (mine !== request) { log(`page: season review of ${name} read after it was left (${Date.now() - t0} ms)`); return; }
+      career = read;
       log(`page: season review of ${name} opened in ${Date.now() - t0} ms`);
-      if (file === name) draw();
+      draw();
     } catch (err) {
       log(`page: season review of ${name}: ${err.message}`);
+      if (mine !== request) return;
       body.innerHTML = `<p class="small bad">${esc(t('This saved game cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) }))}</p>`;
     }
   }
@@ -287,7 +294,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     redraw() { if (dialog.open) draw(); },
     // true, false, or undefined while not known.
     known: (f) => known[sig(f)],
-    // Reads, one at a time, the saves not known yet; onLearn() after each one learnt.
+    // Reads, one at a time, the saves not known yet; onLearn(file) after each one learnt.
     async check(files, onLearn) {
       if (checking) return;
       checking = true;
@@ -298,7 +305,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
           const keep = Object.entries(known).slice(-100);
           known = Object.fromEntries(keep);
           try { localStorage.setItem(KEY, JSON.stringify(known)); } catch { /* not kept */ }
-          onLearn();
+          onLearn(f);
         }
       } catch (err) { log(`page: season review check: ${err.message}`); }
       checking = false;
