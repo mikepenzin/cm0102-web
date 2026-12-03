@@ -717,6 +717,16 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       await refresh();
       return true;
     },
+    // Changes of the game's options (gameoptions.js), merged into the account's (cloud.mjs setOptions): true when taken.
+    async setOptions(changes) {
+      const r = await fetch('/api/account/options', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ changes }) }).catch(() => null);
+      if (!r?.ok) return false;
+      // The account's copy, in place: no account change for the rest of the page (Squad Hub would redraw).
+      const kept = await r.json().catch(() => null);
+      if (me?.user && kept?.options) me.user.options = kept.options;
+      return true;
+    },
     // The player opened Become a Club Legend (early.js): ask the server until the level comes.
     waitForLegend() { waitForMember(true); },
   };

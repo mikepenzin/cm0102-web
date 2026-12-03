@@ -46,7 +46,7 @@ void web_options_idle(void)
             web_option_hold(name, strchr(t, '=') + 1);
         }
     }
-    if (!any_held) return;
+    if (!any_held || !options_loaded()) return;
     any_held = 0;
     for (int id = 0; id < OPT_COUNT; id++) {
         if (!is_held[id]) continue;

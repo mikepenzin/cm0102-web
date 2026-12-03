@@ -79,6 +79,15 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each search (school_search.c): only the list of the search changes, never the game. */
     [OPT_SCHOOL_WONDERKIDS] = {"school_wonderkids", KIND_SWITCH, "off", NULL,
         "school_wonderkids = on makes the search code School (Find, Player) list wonderkids only: players aged 19 or younger with a potential ability of 180 or more. off lists every player under 18, as the original. The potential is a value the original hides; the game itself plays the same."},
+    /* Read at each club screen (club_finances.c): only what the screen shows changes, never the game. */
+    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "off", NULL,
+        "any_club_finances = on shows the finances of any club on its club screen (Information, Finances), as the See Any Team's Finances patch of Nick's CM0102 Patcher did. off shows them for your own clubs only, as the original. These are values the original hides; the game itself plays the same."},
+    /* Read at each staff profile (manager_attributes.c): only what the profile shows changes, never the game. */
+    [OPT_MANAGER_ATTRIBUTES] = {"manager_attributes", KIND_SWITCH, "off", NULL,
+        "manager_attributes = on shows a human manager's own attributes on his profile, as the Human Manager Attributes patch (Xeno) did; the other managers' attributes show in the original too. These are values the original hides; the game itself plays the same."},
+    /* Read at each player profile (groups.c, hidden_attributes.py): only the profile changes, never the game. */
+    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_SWITCH, "off", NULL,
+        "hidden_attributes = on adds a 4th column to a player's profile with his hidden attributes (Adaptability, Consistency, Corners, Dirtiness, Big Matches, Injury Prone, Loyalty, Natural Fitness, One On Ones, Penalties, Versatility), as the Show Hidden Attributes patch of Nick's CM0102 Patcher did. These are values the original hides; the game itself plays the same."},
 };
 
 #define TEXT_MAX 1100
@@ -191,6 +200,9 @@ static void read_line(const char *path, char *line)
 }
 
 static void load_file(const char *path);
+
+/* Whether settings.txt has been read (main: win_read_settings); a change before that would be read over. */
+int options_loaded(void) { return loaded; }
 
 void options_load(const char *path)
 {

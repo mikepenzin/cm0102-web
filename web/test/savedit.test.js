@@ -46,6 +46,18 @@ test('ratings of relative bytes as 0x544380 and 0x5442f0, and the byte for a rat
   assert.deepEqual([r.shows], [4], 'out of reach: the nearest that shows');
 });
 
+test('the saved game: the players\' leagues (club +0x57, club_comp.dat) and a search of one league or one club', async () => {
+  const g = new SaveGame(await fakeSaveGame([
+    { first: 'Alessandro', second: 'Del Piero', ca: 181, pa: 190, gk: 1, born: [1974, 11, 9], club: 0, fill: 15 },
+    { first: 'Free', second: 'Agent', ca: 90, pa: 100, gk: 1, born: [1980, 1, 1], club: -1, fill: 10 }]));
+  assert.deepEqual(g.players().map((p) => [p.name, p.league, p.clubId]), [['Alessandro Del Piero', 'Italian Serie A', 0], ['Free Agent', '', -1]]);
+  assert.deepEqual(g.leagueNames(), ['Italian Serie A']);
+  assert.deepEqual(g.clubsOf('Italian Serie A'), [{ id: 0, name: 'Juventus' }]);
+  assert.deepEqual(g.search('', 60, '', { league: 'Italian Serie A' }).map((p) => p.name), ['Alessandro Del Piero']);
+  assert.deepEqual(g.search('', 60, '', { club: 0 }).map((p) => p.name), ['Alessandro Del Piero']);
+  assert.equal(g.search('', 60, '', {}).length, 2);
+});
+
 test('the saved game: players, search, read, write; only the changed tables change', async () => {
   const bytes = await fakeSaveGame();
   const g = new SaveGame(bytes);
@@ -114,7 +126,7 @@ test('a saved game from a Blob: only the header and the edited tables are read; 
   const g = await SaveGame.open(blob);
   assert.deepEqual(g.players().map((p) => p.name), ['Alessandro Del Piero', 'Gianluigi Buffon']);
   const tables = ['index.dat', 'staff.dat', 'player.dat', 'first_names.dat', 'second_names.dat', 'common_names.dat', 'club.dat',
-    'nat_club.dat', 'nation.dat'];
+    'nat_club.dat', 'nation.dat', 'club_comp.dat'];   // club_comp.dat: the leagues of the League filter
   const f0 = new SaveFile(big);
   const need = 0x416ec + f0.members.filter((m) => tables.includes(m.name)).reduce((a, m) => a + m.raw.length, 0);
   assert.ok(counter.read <= need, `read ${counter.read} bytes, the header and the tables are ${need}`);

@@ -41,6 +41,9 @@ typedef enum {
     OPT_ATTRIBUTE_SCHEME,      /* enum green|red, green: the colours of attribute_colours (columns.c) */
     OPT_UNCAPPED_ATTRIBUTES,   /* switch, off: a player's attributes above 20 on his profile (uncap.c) */
     OPT_SCHOOL_WONDERKIDS,     /* switch, off: the search code School lists wonderkids only (school_search.c) */
+    OPT_ANY_CLUB_FINANCES,     /* switch, off: the finances of any club on its club screen (club_finances.c) */
+    OPT_MANAGER_ATTRIBUTES,    /* switch, off: a human manager's own attributes on his profile (manager_attributes.c) */
+    OPT_HIDDEN_ATTRIBUTES,     /* switch, off: a 4th column of hidden attributes on the player profile (groups.c) */
     OPT_COUNT
 } OptionId;
 
@@ -53,6 +56,7 @@ enum { DATABASE_3968 = 0, DATABASE_3960 = 1, DATABASE_3965 = 2, DATABASE_CUSTOM 
 /* Reads the settings file at path, or writes it when it is missing, and adds the lines that it lacks.
  * Call it once, at start. Before it, and when the file cannot be read, every getter gives the default. */
 void options_load(const char *path);
+int options_loaded(void);
 
 /* The value of a switch option: 1 or 0. */
 int options_bool(OptionId id);

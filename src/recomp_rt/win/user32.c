@@ -1223,6 +1223,8 @@ static void run_script(void)
     }
 }
 
+static void options_when_idle(void);
+
 void win_poll_events(void)
 {
 #ifdef __EMSCRIPTEN__
@@ -1250,6 +1252,7 @@ void win_poll_events(void)
     invite_poll();
     win_screen_mode_poll();
     if (window) run_script();
+    options_when_idle();
 }
 
 /* PeekMessageA(msg, hwnd, first, last, remove) */
@@ -1384,6 +1387,20 @@ static uint32_t work_count, work_seen;            /* calls that count as game wo
 static uint64_t last_work_at, sleep_count;
 
 void win_game_work(void) { work_count++; }
+
+/* The page's held options (web_options.c) are made when the game waits for the player, as a click in the game's own
+ * box would be. The in-game screens wait in the input poll (idle_rest, below); the start screens wait in the message
+ * pump only, so it asks too: no button down, no queued message, and no game work (the random function, the
+ * commentary) for WORK_HOLD ms, which keeps it out of a day or a match being played. A change made on the start
+ * screen stayed held, and a reload lost it (2 December 2026). */
+static uint32_t pump_work_seen;
+static uint64_t pump_work_at;
+static void options_when_idle(void)
+{
+    uint64_t now = SDL_GetTicks64();
+    if (work_count != pump_work_seen) { pump_work_seen = work_count; pump_work_at = now; }
+    if (!buttons && q_head == q_tail && now - pump_work_at >= WORK_HOLD) web_options_idle();
+}
 
 void o_0090cfc0(void);
 

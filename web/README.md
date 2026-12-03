@@ -799,7 +799,15 @@ changed is written. The game lowers reputations day by day and gives a new chair
 **Nationality** (`savedit.js` and `dataset.js` `nationNames()` and `search(text, limit, nation)`, `scout.js` `nation`). A
 Nationality list beside the Players search (of a save and of a data set) and a Nationality filter in the Scout: the
 nations of the data's players, by the names the data has. A feature of `features.js` (`nationality`): Club Legends
-first; while it is early for a player, neither list shows. On a phone the list takes its own line.
+first; while it is early for a player, neither list shows. It has a line of its own under the search.
+
+**League and Club** (`savedit.js` and `dataset.js` `leagueNames()`, `clubsOf(league)`, `search(text, limit, nation,
+{ league, club })`). Two lists under Nationality in the Players list (of a save and of a data set): the leagues of the
+players' clubs, and the clubs of the league chosen (every club with players without one). A club's league is its
+division, club record +0x57, an id into `club_comp.dat` (+4 its name; checked on the base data: Juventus 24, Italian
+Serie A; Arsenal 7, English Premier Division); a save reads `club_comp.dat` with its other tables. A league or a club
+chosen lists all its players, not the best 80 (the Premier League of the 2025/26 data: 849). A feature of `features.js`
+(`league-club`): Club Legends first; while it is early for a player, the locked line shows in their place.
 
 **Scout a player** (`shortlist.js`; docs/research/2026-11-25-scout-request-in-save.md). An eye beside the star, and
 "+ Scout" in the player's panel, ask the chosen manager's club to scout the player, as the game's own "scout him" does;
@@ -962,8 +970,8 @@ Options has two groups:
   game's options, out of the way. Their blocks
   keep their old ids (`help-lang`, `help-colours`, `help-stats`), so loader.js and gamecolours.js run them unchanged.
 - **The game**: the rows of the game's own options box (`src/recomp_rt/win/options_screen.c`), in its groups and order
-  (Screen, Game, Network, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser;
-  Best attributes is Colours above). Before the game runs the group says to start it. While it runs the rows come from
+  (Screen, Game, Squads), with its notes, less Remember window and Save folder (nothing to do in a browser), Online
+  play (not supported in the browser yet) and Best attributes (Colours above). Before the game runs the group says to start it. While it runs the rows come from
   the engine each time the tab is drawn (`rt_web_options`: `name=value` lines) and a change goes to it
   (`rt_web_option(name, value)`, 1 taken, 0 refused; `src/recomp_rt/win/web_options.c`). The engine holds the change
   and makes it the next time the game waits for the player (`web_options_idle`, called from user32.c's idle rest),
@@ -971,7 +979,57 @@ Options has two groups:
   the box writes it. The row says "Applies when the game next waits for you" until Settings opens again.
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
 
+**The choices follow the player** (`gameoptions.js`): a change in Settings, or in the game's own Options box (the page
+sees settings.txt change, every 2 s), is kept in the account when signed in and in this browser's localStorage (`cm0102-game-options`) when not. Signed in,
+the page sends only the options that changed (`POST /api/account/options { changes }`); the server merges them into the
+account record's `options` (`/api/me` says `user.options`), one read-change-write at a time per account
+(`cloud.mjs changeRecord`, which the statistics answer uses too), so two quick changes both stay. A change the server
+did not take waits in that account's queue in this browser (`cm0102-game-options-pending:<email>`): the next start
+counts it (over the account's) and sends it again. (Two server machines writing one account at the same instant are not
+ordered: the store has no conditional write.)
+Before the engine reads settings.txt at the start, the page writes those choices into it (`withOptions`; the player's
+other lines stay), so a reload or another device of the account starts the game with them. Only the Settings rows go
+(`KEPT_OPTIONS`); Display mode stays with the device. A signed-in account with none yet starts from the browser's.
+
 `test/settings-check.mjs` checks the tabs, the moved blocks and the game's rows with the stand-in engine.
+
+## Backgrounds
+
+The game's background pictures, chosen in Settings, Options, Backgrounds (`backgrounds.js`, `bgpics.js`; spec
+docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgrounds`, Club Legends first):
+
+- **The game's pictures** (default): nothing changes.
+- **A set**: the admin page's Backgrounds tab makes sets of pictures for every player (`backgrounds.mjs`: the store's
+  `backgrounds/index.json` and `backgrounds/sets/<set>/<pic>.jpg` with a thumbnail; `GET /api/backgrounds` lists the
+  published ones). Only pictures the admin owns or may use.
+- **My pictures** (Club Legends only, a lasting perk): added in the section (JPG, PNG, WebP; cropped to the screen's
+  shape, kept as a 1600x1000 JPEG), up to 12, in this browser (IndexedDB) and in the Club Legend's Cloud Saves
+  (`/api/backgrounds/mine`, the store's `backgrounds/users/<id>/`; deleted with the other cloud files when Cloud Saves
+  end, cloud.mjs dropCloudFiles). Also "mine and the game's" or "mine and a set". A player who is no Club Legend sees
+  that own pictures are a Club Legend's.
+  - Each picture in IndexedDB names its account (the email); only that account's are shown, used and synced, so two
+    accounts on one browser keep their own. A sync round is for one account: another signing in cancels it.
+  - A deletion leaves a marker in the cloud (`backgrounds/users/<id>/deleted.json`, listed as `deleted` by
+    `GET /api/backgrounds/mine`; a PUT of a deleted id answers 410), so another device deletes its copy instead of
+    sending it up again.
+
+At each start, before the game reads `Pictures/pics.cfg` (setup_background_system 0x41b3d0, once), the page writes the
+chosen pictures into the engine's memory file system as `/game/Pictures/bg01.rgn` .. (RGB565 RGN, 800x600 in classic,
+1280x800 in widescreen, which the runtime draws as it is) and a `pics.cfg` whose `[NATIONS]` pool names them (LF ends:
+the game keeps a CR on a line's last name and drops it). At most 12 a start; "mine and a set" gives each half, and what
+one lacks the other fills (bgpics.js startShares). The start does not wait on the network for the game's pictures
+(nothing is asked), nor for the cloud (its round goes on beside the game: own pictures are this browser's); a set's list
+and pictures have 5 seconds, then what came, else the game's pictures. The game picks a background at random from
+the pool at each new screen (0x41bfb0); in game it changes only with the game's own setting Background Changes on.
+
+Another picture sends a game another way from the same save, as the game's own random pick of a picture does: the fades
+allocate a block for each colour of the picture (0x5e30e0, 0x5e31e3; tools/release/make_intro_logo.py), so pictures of
+other colours leave the game's memory otherwise, and later days differ (a pool of two test pictures, a new game, 14
+days: another save; the same pool twice: the same save). The game's pictures, the default, change nothing.
+
+`test/backgrounds-check.mjs` checks the choice, the files written at the start, no request for the game's pictures, a
+set that does not come in time, a Club Legend's own picture to and from the cloud, two accounts on one browser, a
+picture deleted on another device, the shares of "mine and a set", and the locked line; `test/bgpics.test.js` the RGN and the pics.cfg; `test/backgrounds.test.js` the server.
 
 ## The first-visit tour
 
@@ -1343,6 +1401,9 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
   Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
   narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.
+- `NODE_PATH=$(npm root -g) node web/test/backgrounds-check.mjs`: Backgrounds: a set chosen and written at the start, a
+  start that does not wait, a Club Legend's own picture to and from the cloud (two accounts, deletions on another
+  device), the line for everyone else, the locked line while early.
 - `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the languages: `?lang=`, the browser's, Settings' choice with a
   dialog open, and the sweep (a stand-in table marks every text; any English left outside the marks in the start box,
   the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout fails); a server with no

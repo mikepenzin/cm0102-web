@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>CM 01/02 in the Browser</title>
 <meta name="theme-color" content="#0b0d10">
 <meta name="mobile-web-app-capable" content="yes">
@@ -39,6 +39,12 @@
   #bar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px;
     background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
   .brand { font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; } .brand-logo { width: 22px; height: 22px; border-radius: 5px; flex: none; }
+  /* The letters, not their line box, centred on the logo and the buttons: a line box keeps room for descenders, so its
+     capitals sit about 1.5px above its middle. text-box trims it to the capitals; older browsers move them down as much. */
+  .brand-text { text-box: trim-both cap alphabetic; }
+  @supports not (text-box: trim-both cap alphabetic) { .brand-text { position: relative; top: .1em; } }
+  #bar #status { position: relative; top: .1em; }       /* not trimmed: it clips (ellipsis), so a trim would cut "y" */
   #status { color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--r);
     padding: 0 12px; height: 32px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
@@ -488,9 +494,15 @@
   .ed-ftabs button { flex: none; white-space: nowrap; }
   .ed-grid select.changed { border-color: var(--accent); }
   .ed-search { display: flex; gap: 6px; } .ed-search input { flex: 1; min-width: 0; }
-  #editor-nation { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
-    border-radius: var(--r); padding: 8px 6px; max-width: 42%; min-width: 0; }
-  @media (max-width: 600px) { .ed-search { flex-wrap: wrap; } #editor-nation { flex: 1 1 100%; max-width: 100%; } }
+  /* The players' filters under the search: Nationality on a row of its own, League and Club side by side below it. */
+  /* Backgrounds (backgrounds.js): thumbnails in a row, a Club Legend's own with a delete button over each. */
+  .bg-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .bg-strip img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+  .bg-own { position: relative; } .bg-own button { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-height: 0; line-height: 18px; }
+  .bg-pending img { width: 240px; max-width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: var(--r-sm); }
+  label.button { display: inline-block; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raised); }
+  .ed-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; } .ed-filters:not(:has(select:not([hidden]))) { display: none; }
+  .ed-filters select { flex: 1 1 0; min-width: 0; } .ed-filters #editor-nation { flex-basis: 100%; }
+  #editor-league-locked { margin: 6px 0 0; }
   /* The Editor's two tabs over the list of a saved game: Players and the Scout (scout.js). */
   .ed-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
   .ed-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 34px; padding: 0 12px; color: var(--muted); }
@@ -580,7 +592,7 @@
     .ed-attrs { grid-template-columns: 1fr; }
     .ed-attrs .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
     /* The Scout on a phone: the filters and the matches scroll as one, so the matches have the height. */
-    #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; }
+    #editor-scout:not([hidden]) { overflow: auto; } #scout-results { overflow: visible; flex: none; }   /* its own height: the pane scrolls */
   }
   .promo .link { color: var(--accent); }
   details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
@@ -631,8 +643,22 @@
 
   /* Less motion asked for: nothing slides, pulses or fades in; what tells the state stays (the long-press ring fills, the
      busy mark turns, slower). */
+  /* Every dropdown of the page in one style (the site's raised face, line and radius, a chevron of its own): this rule
+     wins over each screen's older select rules, which keep only their width and margins. */
+  #app select { appearance: none; -webkit-appearance: none; font: inherit; color: var(--text); background-color: var(--raised);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2397a2af' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+    border: 1px solid var(--line); border-radius: var(--r); padding: 6px 32px 6px 11px; min-height: 34px; line-height: 1.3;
+    cursor: pointer; transition: border-color var(--ease), background-color var(--ease); }
+  #app select:hover { border-color: var(--line-hi); background-color: var(--raised-hi); }
+  #app select:focus { border-color: var(--accent); }
+  #app select:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+  #app select:disabled { opacity: .55; cursor: default; }
+  #app select.changed { border-color: var(--accent); }
+  #app select option { background: var(--panel); color: var(--text); }
+  @media (pointer: coarse) { #app select { min-height: 40px; } }   /* a finger's size; the text stays the page's (maximum-scale=1: no zoom on focus) */
   @media (prefers-reduced-motion: reduce) {
-    #canvas, button, a, input, select, textarea, .bar i, #app.fs #bar { transition: none; }
+    #canvas, button, a, input, select, textarea, .bar i, #app.fs #bar, #app select { transition: none; }
     #type-chip, .toast, .ping:not(.hold), #tour { animation: none; }
     .ping:not(.hold) { opacity: 0; }
     button:active:not(:disabled) { transform: none; }
@@ -643,7 +669,7 @@
 <body>
 <div id="app">
   <header id="bar">
-    <span class="brand">CM 01/02</span>
+    <span class="brand"><img class="brand-logo" src="/icon.svg" alt="" width="22" height="22"><span class="brand-text">CM 01/02</span></span>
     <span id="status" role="status">Loading…</span>
     <button id="kbd-open" hidden aria-pressed="false" aria-label="Keyboard" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Keyboard</span></button>
@@ -762,8 +788,12 @@
           <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
           <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button></div>
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
-        <select id="editor-nation" hidden aria-label="Nationality" data-t-attr="aria-label"></select>
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
+        <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
+        <div class="ed-filters"><select id="editor-nation" hidden aria-label="Nationality" data-t-attr="aria-label"></select>
+          <select id="editor-league" hidden aria-label="League" data-t-attr="aria-label"></select>
+          <select id="editor-club" hidden aria-label="Club" data-t-attr="aria-label"></select><span id="editor-league-badge"></span></div>
+        <div id="editor-league-locked" class="small" hidden></div>
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
@@ -817,6 +847,8 @@
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <h3 data-t>The game</h3>
     <div id="settings-game"></div>
+    <!-- Backgrounds (backgrounds.js): the game's pictures, a set, or a Club Legend's own. -->
+    <div id="settings-backgrounds"></div>
     <!-- Last, out of the way: the usage statistics (loader.js mountStatsChoice). -->
     <div id="help-stats" hidden>
       <h3 data-t>Statistics</h3>

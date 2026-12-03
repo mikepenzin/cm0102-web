@@ -17,6 +17,16 @@ export function toast(text, { ms = 2600, kind = '' } = {}) {
   el.timer = setTimeout(() => el.remove(), ms);
 }
 
+// A wheel or a trackpad over a focused number field: Chrome steps its value at each tick, and a trackpad's swipe sends
+// dozens, so the value ran to its lowest or highest (Squad Hub's 1-20, a player's report). The field lets go of the
+// focus first, so the wheel scrolls the form as everywhere else; leaving the field is when a typed change counts.
+export function calmNumberWheel(root = document) {
+  root.addEventListener('wheel', (e) => {
+    const i = e.target;
+    if (i instanceof HTMLInputElement && i.type === 'number' && i === document.activeElement) i.blur();
+  }, { capture: true, passive: true });
+}
+
 // The busy sign. The game runs on the page's own thread; while it works without asking for input (a database load,
 // a long day), the page cannot run any script, so it cannot decide to show a sign then. So the sign is an animation
 // that would fade in after BUSY_MS, and a timer sets it back to its start four times a second. While the page's

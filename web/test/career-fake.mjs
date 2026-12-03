@@ -2,8 +2,9 @@
 // (docs/research/2026-12-03-season-review-in-save.md): career.test.js and review-check.mjs read it.
 import { fakeSaveGame } from './fakes.mjs';
 
-export const JUVE = 0, OTHER = 5, RIVAL = 9, LEAGUE = 7, CUP = 351, RESERVES = 900, MANAGER = 3;
+export const JUVE = 0, OTHER = 5, RIVAL = 9, LEAGUE = 0, CUP = 351, RESERVES = 900, MANAGER = 3;
 
+// The competitions (club_comp.dat, in place of fakes.mjs's): Serie A keeps its id 0 there, Juventus's division.
 function comps() {
   const b = Buffer.alloc(3 * 0x6b);
   [[LEAGUE, 'Serie A'], [CUP, 'Coppa Italia'], [RESERVES, 'Campionato Primavera Reserve']].forEach(([id, name], k) => {

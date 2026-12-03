@@ -7,6 +7,7 @@ export const FEATURES = [
   { key: 'shortlist', name: 'Scout to shortlist' },          // Squad Hub: a Scout player onto a manager's Short List (shortlist.js)
   { key: 'scout-request', name: 'Scout a player' },          // Squad Hub: the manager's club asks its scouts to watch him (shortlist.js)
   { key: 'nationality', name: 'Nationality filter' },        // Squad Hub: the Players list and the Scout by a player's nation
+  { key: 'league-club', name: 'League and club filter' },     // Squad Hub: the Players list by a club's league and by club (editor.js)
   { key: 'manager-attributes', name: 'Manager attributes' }, // Squad Hub, Managers tab: any manager's or coach's attributes, changed
   { key: 'club-finances', name: 'Club finances' },           // Squad Hub, Clubs tab: any club's record, stadium and finances, changed as the GK editor does
   { key: 'player-details', name: 'Player details' },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)
@@ -17,4 +18,8 @@ export const FEATURES = [
   // Each new game option is a feature (settings.js GROUPS, its fifth field): its row in Settings, Options.
   { key: 'uncapped-attributes', name: 'Option: attributes above 20' },
   { key: 'school-wonderkids', name: 'Option: School wonderkids only' },
+  { key: 'any-club-finances', name: "Option: any club's finances" },
+  { key: 'manager-attributes-own', name: "Option: your manager's attributes" },
+  { key: 'hidden-attributes', name: 'Option: hidden attributes column' },
+  { key: 'backgrounds', name: 'Backgrounds' },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
 ];

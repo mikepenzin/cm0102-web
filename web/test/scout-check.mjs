@@ -550,6 +550,50 @@ try {
     check('early access: no Nationality filter in the Scout either', await p2.locator('#scout-filters [data-k="nation"]').count() === 0);
     await ctx2.close();
   }
+  // ---- League and Club (savedit.js leagueNames, clubsOf, search; features.js 'league-club'): the Players list by a club's
+  // league (club +0x57 in club_comp.dat) or by one club, all its players ----
+  {
+    const names = (q) => q.$$eval('#editor-results .ed-row b', (b) => b.map((x) => x.textContent));
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const p = await editorOn(ctx, ME.member);
+    await p.waitForSelector('#editor-league:not([hidden])', { timeout: 10000 }).catch(() => {});
+    check('Players: a League list of the save\'s leagues, Any league first', (await p.$$eval('#editor-league option', (o) => o.map((x) => x.textContent))).join() === 'Any league,Italian Serie A');
+    check('Players: a Club list, Any club first', (await p.$$eval('#editor-club option', (o) => o.map((x) => x.textContent))).join() === 'Any club,Juventus');
+    check('open to everyone: no Early access badge', await p.locator('#editor-league-badge .early-badge').count() === 0 && await p.isHidden('#editor-league-locked'));
+    await p.selectOption('#editor-league', 'Italian Serie A');
+    await p.waitForTimeout(400);
+    const serieA = await names(p);
+    check('Players: Serie A lists its players, not the one with no club', serieA.length === 9 && !serieA.includes('Cassiano Scoutson'), serieA.join());
+    await p.selectOption('#editor-club', '0');
+    await p.waitForTimeout(400);
+    check('Players: Juventus lists its players', (await names(p)).length === 9);
+    await p.fill('#editor-search', 'Hilarion');
+    await p.waitForTimeout(400);
+    check('Players: a name and a club together', (await names(p)).join() === 'Hilarion Scoutson');
+    await shot(p, 'league-club');
+    await scoutTab(p);
+    check('the filters go with the Players list (not on the Scout)', await p.isHidden('#editor-league') && await p.isHidden('#editor-club'));
+    await ctx.close();
+    const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const legend = await editorOn(c2, { ...ME.member, early: { legend: true, features: { 'league-club': day } } });
+    await legend.waitForSelector('#editor-league:not([hidden])', { timeout: 10000 }).catch(() => {});
+    check('early, a Club Legend: the lists with the Early access badge', await legend.isVisible('#editor-league') && await legend.locator('#editor-league-badge .early-badge').count() === 1);
+    await c2.close();
+    const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const member = await editorOn(c3, { ...ME.member, early: { legend: false, features: { 'league-club': day } } });
+    await member.waitForTimeout(800);
+    check('early, a member who is no Club Legend: the locked line in their place, no lists', await member.isVisible('#editor-league-locked .early-locked')
+      && !(await member.isVisible('#editor-league')) && !(await member.isVisible('#editor-club')));
+    check('and every player still listed as before', (await names(member)).length === 10);
+    await shot(member, 'league-club-locked');
+    await c3.close();
+    const c4 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const out = await editorOn(c4, { auth: true, user: null, offer: { price: '$5 a month', free: false }, maxSaves: 0, early: { legend: false, features: { 'league-club': day } } });
+    await out.waitForTimeout(800);
+    check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
+    await c4.close();
+  }
   // ---- The game's attribute colours (gamecolours.js, Settings, Options: Colours): one choice with Squad Hub's, in early access. ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });

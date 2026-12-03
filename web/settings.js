@@ -3,7 +3,8 @@
 // holds the page's settings (Language, Colours, Statistics: moved from Help with their ids, so their own code runs
 // them) and the game's options. The game's options are the rows of the game's options box
 // (src/recomp_rt/win/options_screen.c), in its groups and order, with its words, less the rows a browser has no use
-// for (Remember window, Save folder; Best attributes is the Colours row above). They come from the engine each time
+// for (Remember window, Save folder; Best attributes is the Colours row above) and Online play (not supported in the
+// browser yet). They come from the engine each time
 // the tab is drawn (rt_web_options) and a change goes to it (rt_web_option); the engine holds it and makes it the next
 // time the game waits for the player (web_options.c), as a click in the game's box would. The game's options here are a
 // feature in early access (features.js 'game-options'): a Club Legend sees them with the badge while it is early, any
@@ -36,21 +37,22 @@ const GROUPS = () => [
     ['save_backups', t('Save backups'), ''],
     ['changing_rules', t('Changing rules'), t('Default for a new game: Setup Game sets each game')],
   ]],
-  [t('Network'), [
-    ['online_play', t('Online play'), t('Off: LAN games only')],
-  ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
     ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next'), null, 'uncapped-attributes'],
     ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School'), null, 'school-wonderkids'],
+    ['any_club_finances', t("Any club's finances"), t('When a club screen opens next'), null, 'any-club-finances'],
+    ['manager_attributes', t("Your manager's attributes"), t('When a profile opens next'), null, 'manager-attributes-own'],
+    ['hidden_attributes', t('Hidden attributes column'), t('When a profile opens next'), null, 'hidden-attributes'],
   ]],
 ];
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.
 // onAccount(): the Account tab is chosen (account.js draws the account). access(): the early access of the game's options
-// (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend.
+// (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend; onOption(name,
+// value): a change the engine took, to keep for the player (gameoptions.js).
 export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
-  joining = () => {} }) {
+  joining = () => {}, onOption = () => {}, onOptions = () => {} }) {
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
@@ -64,7 +66,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       b.tabIndex = on ? 0 : -1;
       $(b.getAttribute('aria-controls')).hidden = !on;
     }
-    if (name === 'options') { held.clear(); drawGame(); } else onAccount();
+    if (name === 'options') { held.clear(); drawGame(); onOptions(); } else onAccount();
   };
   for (const b of tabs) b.onclick = () => show(b.dataset.tab);
   $('settings-tabs').addEventListener('keydown', (e) => {
@@ -122,7 +124,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     let taken = 0;
     try { taken = M.ccall('rt_web_option', 'number', ['string', 'string'], [s.dataset.option, s.value]); } catch (err) { log(`page: settings: ${err.message}`); }
     log(`page: settings: ${s.dataset.option} = ${s.value}${taken ? '' : ' not taken'}`);
-    if (taken) held.add(s.dataset.option);
+    if (taken) { held.add(s.dataset.option); onOption(s.dataset.option, s.value); }   // kept for the player at once (gameoptions.js)
     drawGame();
   });
   onLanguage(() => { if (dialog.open && !$('settings-options').hidden) drawGame(); });

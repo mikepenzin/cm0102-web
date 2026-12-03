@@ -140,6 +140,20 @@ test('search: every name of a player, accents aside, though the list shows his c
   assert.deepEqual(names('paulo silva'), ['Mendonça'], 'his first and second names');
 });
 
+test('league and club: the leagues and clubs of the players, and a search of one league or one club', () => {
+  const ds = new DataSet(fakeDataSet());
+  ds.add(fields({ first: 'Paolo', second: 'Maldini', club: 1, ca: 170 }));
+  assert.deepEqual(ds.leagueNames(), ['Italian Serie A', 'Italian Serie B'], 'the leagues of the clubs that have players');
+  assert.deepEqual(ds.clubsOf('Italian Serie B'), [{ id: 1, name: 'AC Milan' }]);
+  assert.deepEqual(ds.clubsOf('').map((c) => c.name), ['AC Milan', 'Juventus'], 'every club with players');
+  const names = (more, text = '') => ds.search(text, 60, '', more).map((p) => p.name);
+  assert.deepEqual(names({ league: 'Italian Serie A' }), ['Gianluigi Buffon', 'Alessandro Del Piero'], 'the league, the best first');
+  assert.deepEqual(names({ club: 1 }), ['Paolo Maldini']);
+  assert.deepEqual(names({ league: 'Italian Serie B', club: 0 }), [], 'a club of another league: none');
+  assert.deepEqual(names({ league: 'Italian Serie A' }, 'buffon'), ['Gianluigi Buffon'], 'with a name too');
+  assert.equal(ds.search('', 60, '', {}).length, 4, 'no league, no club: every player');
+});
+
 test('nationality: the nations of the players, and a search of one nation (with or without a name)', () => {
   const ds = new DataSet(fakeDataSet());
   assert.deepEqual(ds.nationNames(), ['Argentina', 'Italy']);

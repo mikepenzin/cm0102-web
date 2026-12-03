@@ -20,12 +20,14 @@ import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
+import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js';
+import { mountBackgrounds } from './backgrounds.js';
 import { retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
-import { fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
+import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, suddenStopText } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -443,6 +445,7 @@ $('right-click').onclick = () => {
   if (on) toast(t('Tap the game: that tap is a right click'), { ms: 2500 });
 };
 mountBusy($('busy'));
+calmNumberWheel();
 fitBar($('bar'), $('app'));                            // icons only when the buttons do not fit in one row
 
 function resumeAudio() {
@@ -490,8 +493,15 @@ const featureAccess = (key) => {
 };
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
+// The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
+const optionStore = createOptionStore({ me: () => account.me, save: (o) => account.setOptions(o), log });
+// Backgrounds (backgrounds.js): the game's, a set of the admin's, or a Club Legend's own pictures; written before the start.
+const backgrounds = mountBackgrounds({ me: () => account.me, access: () => featureAccess('backgrounds'), log,
+  signIn: () => account.open(), joining: () => account.waitForLegend() });
+account.onAccountChange(() => backgrounds.sync());
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
-  access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend() });
+  access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
+  onOption: (name, value) => optionStore.keep({ [name]: value }), onOptions: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
@@ -1100,6 +1110,16 @@ function runEngine(files, info) {
     locateFile: (name) => engineUrl(info.chosen, name),
     preRun: [() => {
       const M = window.Module, FS = M.FS;
+      // The background pictures (backgrounds.js): written once the game files are in (pics.cfg among them) and the user
+      // folder is read (the display mode of settings.txt), before the game reads pics.cfg.
+      let filesIn, folderIn;
+      const gameFilesIn = new Promise((r) => { filesIn = r; }), userFolderIn = new Promise((r) => { folderIn = r; });
+      M.addRunDependency('backgrounds');
+      Promise.all([gameFilesIn, userFolderIn]).then(async () => {
+        let mode = 'widescreen';
+        try { if (/^\s*display\s*=\s*classic\b/m.test(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))) mode = 'classic'; } catch { /* widescreen */ }
+        try { await backgrounds.prepare(FS, mode); } catch (e) { log(`page: backgrounds: ${e?.message ?? e}`); }
+      }).finally(() => M.removeRunDependency('backgrounds'));
       saveInPlay = watchSaveInPlay(FS);                // which save a report sends by default
       reserveSaveRoom(FS, { when: () => Boolean(vault?.active) });   // a save being written gets its room at once (room.js)
       const lazyOnes = [...files.values()].filter(isLazy).length;
@@ -1107,11 +1127,12 @@ function runEngine(files, info) {
         // The vault did not hook this engine: the game cannot read the cache in pieces, so every file comes in whole.
         log(`page: the engine's reads could not be hooked: the ${lazyOnes} large game files come into memory`);
         M.addRunDependency('game-files');
-        bringIn(files).then(() => { install(FS, files); files.clear(); M.removeRunDependency('game-files'); },
+        bringIn(files).then(() => { install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
           (e) => fail({ key: 'A game file did not load' }, { key: '{error}.', vars: { error: errorMsg(e) } }));
       } else {
         const { lazy, lazyBytes } = install(FS, files, (...a) => vault.gameFile(...a));
         files.clear();
+        filesIn();
         if (lazy) {
           useVault(vault);                               // the page's reads of /game (the editor) go through the vault
           log(`page: ${lazy} game files (${mb(lazyBytes)}) stay in the browser's cache until the game opens them`);
@@ -1161,15 +1182,25 @@ function runEngine(files, info) {
           let settings = null;
           try { settings = FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { /* none yet */ }
           const off = backupsOffOnce(settings);
-          if (off.changed) {
-            try { FS.writeFile('/user/settings.txt', off.text); sync(); log('page: older copies (save_backups) turned off in settings.txt, once'); }
-            catch (e) { log(`page: settings.txt not written (${e?.message ?? e})`); }
+          // The game's options the player chose (gameoptions.js), from the account or this browser, before the engine
+          // reads the file: the same game on every device of the account.
+          await account.ready;
+          const mine = optionStore.current(), text = withOptions(off.text, mine);
+          optionStore.flush();                               // the changes the account did not take last time, again
+          if (off.changed || text !== off.text) {
+            try {
+              FS.writeFile('/user/settings.txt', text); sync();
+              if (off.changed) log('page: older copies (save_backups) turned off in settings.txt, once');
+              if (text !== off.text) log(`page: the game options kept for the player into settings.txt (${Object.keys(mine).join(', ')})`);
+            } catch (e) { log(`page: settings.txt not written (${e?.message ?? e})`); }
           }
+          off.text = text;
           const all = !backupsOn(off.text);
           const gone = removeOrphanCopies(FS, { inCloud: (name) => Boolean(cloud?.keeps(name)), log, all });
           if (gone.n) { log(`page: removed ${gone.n} older copies${all ? ' (Save backups is off)' : ' of saves that are gone'} (${gone.bytes} bytes)`); sync(); }
         }
         log(`page: ${userFolderSizes(FS)}`);
+        folderIn();
         M.removeRunDependency('user-folder');
       }));
     }],
@@ -1192,6 +1223,17 @@ function runEngine(files, info) {
       // A save file that was added or changed, and has stayed the same for 2 seconds (the game finished writing it),
       // goes to IndexedDB at once, not at the next 15-second write.
       // A save that the cloud sync wrote is not a save of the game: the watcher takes it as seen.
+      // settings.txt changed (the game's Options box, or a change from Settings made): to the browser's storage at once,
+      // and its options kept for the player (gameoptions.js).
+      const settingsTime = () => { try { return FS.stat('/user/settings.txt').mtime.getTime(); } catch { return 0; } };
+      let lastSettings = settingsTime();
+      setInterval(() => {
+        const now = settingsTime();
+        if (now === lastSettings || handedOver) return;
+        lastSettings = now;
+        sync();
+        try { optionStore.keep(optionsOfText(FS.readFile('/user/settings.txt', { encoding: 'utf8' }))); } catch { /* none */ }
+      }, 2000);
       let lastSaves = savesSignature(FS), seen = lastSaves;
       watcher = { rebase() { lastSaves = seen = savesSignature(FS); } };
       setInterval(() => {
@@ -1218,6 +1260,7 @@ function runEngine(files, info) {
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
+        leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),

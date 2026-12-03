@@ -3,7 +3,8 @@
 // again by then. Each hour, from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
 //   email with the day (the two weeks start when the email is accepted; a failed send is tried again each hour and
 //   nothing is deleted meanwhile); one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
-//   its cloud files go (cloud.mjs dropCloudFiles). Players who stopped paying before the day get their two weeks from it.
+//   its cloud files go (cloud.mjs dropCloudFiles: saves, data sets, tactics, background pictures). Players who stopped
+//   paying before the day get their two weeks from it.
 // A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter).
 import { cloudEndMail } from './drawmail.js';
 
@@ -33,7 +34,8 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
   const filesOf = async (sub) => {
     const saves = (await s3.list(`saves/${sub}/`)).length, sets = (await s3.list(`sets/${sub}/`)).length;
     const tactics = (await s3.head(`tactics/${sub}.json`).catch(() => null)) ? 1 : 0;
-    return { saves, any: saves + sets + tactics > 0 };
+    const pictures = (await s3.list(`backgrounds/users/${sub}/`)).length;      // a Club Legend's backgrounds (backgrounds.mjs)
+    return { saves, any: saves + sets + tactics + pictures > 0 };
   };
 
   async function tick() {

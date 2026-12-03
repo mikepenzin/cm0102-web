@@ -14,7 +14,7 @@
 //   player +0x61, preferences +0x65, non-player +0x69). Player rows are 70 bytes; attributes are 0..20, 0 random.
 // - A club (581 bytes) lists its squad in 50 slots at +0xd7, -1 when empty, used slots first.
 // - A name row (60 bytes): the name (51), its id +0x33, a nation +0x37, a count byte +0x3b.
-import { ATTRIBUTES as SAVE_ATTRIBUTES, POSITIONS, positionText, readDate, writeDate } from './savedit.js';
+import { ATTRIBUTES as SAVE_ATTRIBUTES, POSITIONS, clubsOfPlayers, filterPlayers, leagueNamesOf, positionText, readDate, writeDate } from './savedit.js';
 
 const INDEX_ENTRIES = 22, INDEX_ENTRY = 0x43;
 const ROW = { 0: 581, 1: 581, 2: 58, 3: 198, 4: 290, 5: 78, 7: 43, 8: 157, 9: 68, 10: 70, 11: 101, 12: 107, 13: 60, 14: 60,
@@ -33,6 +33,7 @@ export { POSITIONS };
 
 const latin1 = (b, o, n) => { let e = o; while (e < o + n && b[e]) e++; return String.fromCharCode(...b.subarray(o, e)); };
 const fold = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)) || 0));
 
 export class DataSetError extends Error {}
@@ -152,6 +153,14 @@ export class DataSet {
 
   nationName(id) { return id >= 0 && id < this.count(4) ? latin1(this.row(4, id), 4, 51) : ''; }
 
+  // A club's league: its division (club +0x57) in club_comp.dat (+4 the name); '' for a national side or none.
+  leagueOf(club) {
+    if (club < 0 || club >= this.entry(0).count) return '';
+    const comps = this.entries.find((e) => e.file === 'club_comp.dat');
+    const div = i32(this.row(0, club), 0x57);
+    return comps && div >= 0 && div < this.count(comps.table) ? latin1(this.row(comps.table, div), 4, 51) : '';
+  }
+
   // The clubs a player can join (club.dat, not the national teams), by name.
   clubs() {
     const out = [];
@@ -179,6 +188,7 @@ export class DataSet {
       const common = this.name(15, i32(s, 0x0c)), both = `${this.name(13, i32(s, 0x04))} ${this.name(14, i32(s, 0x08))}`.trim();
       const full = common || both;
       out.push({ row: i, data: d, name: full || '(no name)', key: fold(`${both} ${common}`), club: this.clubName(i32(s, 0x39)),
+        clubId: i32(s, 0x39), league: this.leagueOf(i32(s, 0x39)),
         nation: this.nationName(i32(s, 0x1a)), born: this.bornOut(readDate(s, 0x10))?.year ?? u16(s, 0x18),
         ca: i16(p, 5), pa: i16(p, 7), pos: positionText(p.subarray(0x0f, 0x1b)) });
     }
@@ -189,10 +199,16 @@ export class DataSet {
   // The nations of the players, by name, sorted (the Nationality filter; nations is the id map).
   nationNames() { return [...new Set(this.players().map((x) => x.nation).filter(Boolean))].sort((a, b) => a.localeCompare(b)); }
 
-  // nation: only the players of that nation (its name as nations() gives it); '' every nation.
-  search(text, limit = 60, nation = '') {
+  // The leagues of the players' clubs, by name, sorted (the League filter), and the clubs with players of one league
+  // ('' every club), { id, name } by name (the Club filter).
+  leagueNames() { return leagueNamesOf(this.players()); }
+  clubsOf(league = '') { return clubsOfPlayers(this.players(), league); }
+
+  // nation: only the players of that nation (its name as nations() gives it); '' every nation. more: { league (a name
+  // of leagueNames), club (an id of clubsOf) }, each left out for every one.
+  search(text, limit = 60, nation = '', more = {}) {
     const words = fold(text).split(/\s+/).filter(Boolean);
-    const all = nation ? this.players().filter((x) => x.nation === nation) : this.players();
+    const all = filterPlayers(this.players(), nation, more);
     const hit = words.length ? all.filter((x) => words.every((w) => x.key.includes(w) || fold(x.club).includes(w))) : all;
     // A player whose name as the list shows it has the words comes first ("Mendonca": Mendonça before Marcelo Mattos,
     // who is Marcelo Mendonça de Mattos), then the best known.

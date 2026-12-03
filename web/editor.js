@@ -69,6 +69,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
@@ -310,6 +311,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     form.innerHTML = '';
     search.value = '';
     nationsOf = null; nationBox.innerHTML = ''; nationBox.hidden = true;
+    leaguesOf = null; leagueBox.innerHTML = ''; clubBox.innerHTML = ''; leagueBox.hidden = clubBox.hidden = true; leagueLocked.hidden = true;
     $('editor-add').hidden = kind !== 'set';
     index = null;
     tabs.hidden = kind !== 'save';                  // the Scout is a saved game's only
@@ -665,9 +667,33 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     nationsOf = model;
     nationBox.innerHTML = `<option value="">${esc(t('Any nationality'))}</option>${model.nationNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
   }
+  // The League and Club lists (features.js 'league-club'): the leagues of the open save's or data set's clubs, and the
+  // clubs of the league chosen (every club with players without one). A league or a club chosen shows all its players,
+  // not the best 80. While the feature is early and the player is no Club Legend, its locked line in their place.
+  const leagueBox = $('editor-league'), clubBox = $('editor-club'), leagueLocked = $('editor-league-locked');
+  let leaguesOf = null;
+  const leagueOpen = () => leagueAccess().state !== 'locked';
+  function drawClubChoices() {
+    const keep = clubBox.value;
+    clubBox.innerHTML = `<option value="">${esc(t('Any club'))}</option>${model.clubsOf(leagueBox.value).map((c) => `<option value="${c.id}" data-raw>${esc(c.name)}</option>`).join('')}`;
+    clubBox.value = [...clubBox.options].some((o) => o.value === keep) ? keep : '';
+  }
+  function drawLeagues() {
+    const a = leagueAccess(), open = Boolean(model) && a.state !== 'locked';
+    leagueBox.hidden = clubBox.hidden = !open;
+    $('editor-league-badge').innerHTML = open ? a.badge : '';
+    leagueLocked.hidden = !model || open;
+    leagueLocked.innerHTML = model && !open ? a.locked : '';
+    if (!open || leaguesOf === model) return;
+    leaguesOf = model;
+    leagueBox.innerHTML = `<option value="">${esc(t('Any league'))}</option>${model.leagueNames().map((n) => `<option value="${esc(n)}" data-raw>${esc(n)}</option>`).join('')}`;
+    drawClubChoices();
+  }
   function results() {
     drawNations();
-    const found = model.search(search.value, 80, nationOpen() ? nationBox.value : '');
+    drawLeagues();
+    const more = leagueOpen() ? { league: leagueBox.value, club: clubBox.value } : {};
+    const found = model.search(search.value, more.league || more.club ? 5000 : 80, nationOpen() ? nationBox.value : '', more);
     list.innerHTML = found.length ? found.map((x) => `<button class="ed-row${edited.has(x.row) ? ' edited' : ''}${current === x.row ? ' on' : ''}" data-row="${x.row}">
         <b>${esc(playerName(x))}</b><span>${esc(x.club || t('No club'))} · ${esc(x.pos)} · ${x.born || ''}</span><i>${x.ca}/${x.pa}</i></button>`).join('')
       : `<p class="small">${esc(t('No player of that name.'))}</p>`;
@@ -690,6 +716,8 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
     const scouting = pane === 'scout', managing = pane === 'managers', clubbing = pane === 'clubs';
     dialog.querySelector('.ed-search').hidden = scouting || managing || clubbing;
+    dialog.querySelector('.ed-filters').hidden = scouting || managing || clubbing;
+    if (scouting || managing || clubbing) leagueLocked.hidden = true;
     list.hidden = scouting || managing || clubbing;
     scoutBox.hidden = !scouting;
     managersBox.hidden = !managing;
@@ -1176,6 +1204,12 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
 
   let timer = 0;
   nationBox.onchange = () => { if (model && pane === 'players') results(); };
+  leagueBox.onchange = () => { if (!model || pane !== 'players') return; drawClubChoices(); results(); };
+  clubBox.onchange = () => { if (model && pane === 'players') results(); };
+  leagueLocked.onclick = (e) => {                     // the locked line (early.js)
+    if (e.target.closest('[data-early-signin]')) invite();
+    else if (e.target.closest('.early-join')) joining();
+  };
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => model && pane === 'players' && results(), 120); };
   list.onclick = (e) => { const b = e.target.closest('[data-row]'); if (b) show(Number(b.dataset.row)); };
   tabs.onclick = (e) => { const b = e.target.closest('[data-pane]'); if (b && b.dataset.pane !== pane) setPane(b.dataset.pane); };
@@ -1276,7 +1310,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     openSave,
     openSet,
     // The account changed (account.js): the Scout's matches for the account as it is now.
-    redraw() { if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); },
+    redraw() { if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); else if (dialog.open && model && pane === 'players') results(); },
     open() { if (!dialog.open) dialog.showModal(); say(''); showHome(); },
   };
 }

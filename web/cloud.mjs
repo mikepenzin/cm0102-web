@@ -16,6 +16,7 @@
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size and saved (ms)
 import { randomBytes } from 'node:crypto';
+import { cleanOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { spool, unspool } from './spool.mjs';
@@ -493,13 +494,46 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function setStats(req, res, user) {
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     if (typeof body?.on !== 'boolean') { send(res, 400, { error: 'on: true or false' }); return; }
-    const had = await account(user.sub, true);
-    if (!had) { send(res, 404, { error: 'no account record: sign in again' }); return; }
-    const record = { ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() };
-    await s3.put(accountKey(user.sub), Buffer.from(JSON.stringify(record)), { type: 'application/json' });
-    accounts.set(user.sub, { account: record, at: Date.now() });
+    const record = await changeRecord(user.sub, (had) => ({ ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() }));
+    if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     log(`cloud: account ${user.sub}: statistics ${record.stats}`);
     send(res, 200, { stats: record.stats });
+  }
+
+  // A read, change and write of one account's record, one after another per account in this server: two requests at
+  // the same moment (two quick changes of the game's options, a statistics answer beside them) each change the record
+  // the other left, not the one both read. (Two server machines at the same instant are not ordered: the store has no
+  // conditional write.) change(record) returns the new record, or null to write nothing.
+  const recordLocks = new Map();
+  function changeRecord(sub, change) {
+    const before = recordLocks.get(sub) ?? Promise.resolve();
+    const run = before.then(async () => {
+      const had = await account(sub, true);
+      if (!had) return null;
+      const next = change(had);
+      if (!next) return had;
+      await s3.put(accountKey(sub), Buffer.from(JSON.stringify(next)), { type: 'application/json' });
+      accounts.set(sub, { account: next, at: Date.now() });
+      return next;
+    });
+    const tail = run.catch(() => {});
+    recordLocks.set(sub, tail);
+    tail.then(() => { if (recordLocks.get(sub) === tail) recordLocks.delete(sub); });
+    return run;
+  }
+
+  // The game's options the player chose (gameoptions.js), kept in the account record so every device of the account
+  // starts the game with them. The page sends only what changed ({ changes }), merged into what the record has; only the
+  // kept options with the engine's words, the rest dropped. An older page's whole set ({ options }) merges the same way.
+  async function setOptions(req, res, user) {
+    const body = await readBody(req, 8192).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    const changes = body?.changes ?? body?.options;
+    if (!changes || typeof changes !== 'object' || Array.isArray(changes)) { send(res, 400, { error: 'changes: { name: value }' }); return; }
+    const add = cleanOptions(changes);
+    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...cleanOptions(had.options), ...add } }));
+    if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
+    log(`cloud: account ${user.sub}: game options ${Object.entries(add).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    send(res, 200, { options: cleanOptions(record.options) });
   }
 
   // The saves an account without Cloud Saves still has in the cloud, for Account (download them before they go): their
@@ -536,6 +570,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
       stats: statsValue(p.record),
+      options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
@@ -934,11 +969,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
-  // An account's files in the cloud: its saves, data sets, tactics and unfinished uploads (the account stays). The draw
-  // calls it two weeks after a prize that brought them (draw.mjs).
+  // An account's files in the cloud: its saves, data sets, tactics, background pictures (backgrounds.mjs) and unfinished
+  // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   async function dropCloudFiles(sub) {
     for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
+    for (const o of await s3.list(`backgrounds/users/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
     await s3.delete(tacticsKey(sub));
     log(`cloud: account ${sub}: its cloud files deleted`);
@@ -991,6 +1027,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (path === '/api/account/stats' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setStats(req, res, user);
+    }
+    if (path === '/api/account/options' && method === 'POST') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      return setOptions(req, res, user);
     }
     if (path === '/api/account' && method === 'DELETE') {
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }
