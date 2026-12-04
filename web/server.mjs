@@ -25,7 +25,7 @@ import { cloudFromEnv, coffeeFromEnv, paddleFromEnv } from './cloud.mjs';
 import { createLibrary } from './library.mjs';
 import { createBackgrounds } from './backgrounds.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
@@ -391,13 +391,23 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       return;
     }
     if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
+    // ?state= only the reports in that state; ?limit= no more than that many (1 to 200), the newest first.
+    const want = url.searchParams.get('state'), limitArg = url.searchParams.get('limit');
+    const limit = limitArg === null ? Infinity : Number(limitArg);
+    if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
+    if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     await stats.ready;
     const st = await stats.states();
-    json(res, 200, { reports: (stats.data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' })) });
+    const all = (stats.data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' }));
+    json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
     return;
   }
   if (path === '/api/admin/report' && req.method === 'GET') {
+    // ?tail= only the log's last lines (1 to 100000), with logLines the whole log's count: a smaller read.
+    const tailArg = url.searchParams.get('tail'), tail = tailArg === null ? null : Number(tailArg);
+    if (tail !== null && !(Number.isInteger(tail) && tail >= 1 && tail <= 100000)) { json(res, 400, { error: 'a tail from 1 to 100000' }); return; }
     const r = await stats.reportFile(url.searchParams.get('key') ?? '');
+    if (r && tail !== null && Array.isArray(r.log)) { r.logLines = r.log.length; r.log = r.log.slice(-tail); }
     json(res, r ? 200 : 404, r ?? { error: 'no such report' });
     return;
   }

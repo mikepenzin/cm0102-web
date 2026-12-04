@@ -638,7 +638,7 @@ function renderPeople() {
 let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25 };
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
-const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request']];
+const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
 const groups = (reports) => {
   const by = new Map();
   for (const r of reports) {
