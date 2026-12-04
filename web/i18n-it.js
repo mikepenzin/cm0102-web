@@ -618,6 +618,8 @@ export default {
   "Drag with two fingers": "Trascinamento con due dita",
   "The mouse wheel: lists scroll with your fingers": "La rotella del mouse: le liste scorrono con le dita",
   "Pinch with two fingers": "Pizzica con due dita",
+  "Pinch to zoom": "Pizzica per lo zoom",
+  "Two fingers zoom the game in and out. Off: a pinch does nothing.": "Due dita ingrandiscono e rimpiccioliscono il gioco. Disattivato: pizzicare non fa nulla.",
   "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Ingrandisce e rimpicciolisce il gioco; tieni entrambe le dita sullo schermo e muovile per guardarti intorno. Pizzica fino in fondo per tornare allo schermo intero.",
   "Tap a text box, or Tap to type": "Tocca una casella di testo, o Tocca per scrivere",
   "The keyboard opens; it closes when the text is entered": "Si apre la tastiera; si chiude quando il testo è inserito",

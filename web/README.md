@@ -1179,8 +1179,10 @@ zoomed or not, and a short two-finger tap is still the right click. One finger t
 zoomed picture as before. The zoom is a CSS transform of the canvas (index.html: `--zx`, `--zy`, `--zs`); SDL places
 the mouse by the canvas's box, which the transform moves and scales too, so a tap lands on the picture under the
 finger (sdl-check.mjs, with the real SDL backend). The page itself still never zooms (below). Until its day the
-gesture is locked for players below Club Legend: a pinch does what it did before, and Help's touch table shows the
-locked line in the row of the pinch.
+gesture is locked for players below Club Legend: a pinch does what it did before, and Help's touch table and the
+option below show the locked line. Settings, Options has the option **Pinch to zoom** under Language, on a touch
+screen only: on by default; off, a pinch does what it did before (the wheel). The choice is kept in this browser
+(localStorage `cm0102-pinch-zoom`, `0` for off).
 
 The game draws its text entries (a name, a search) on the canvas, so the device does not open its keyboard by
 itself. When a text entry of the game takes keys, a "Tap to type" chip shows on the game's red title bar, at its

@@ -669,6 +669,8 @@ export default {
   "Drag with two fingers": "Træk med to fingre",
   "The mouse wheel: lists scroll with your fingers": "Musehjulet: lister ruller med fingrene",
   "Pinch with two fingers": "Knib med to fingre",
+  "Pinch to zoom": "Knib for at zoome",
+  "Two fingers zoom the game in and out. Off: a pinch does nothing.": "To fingre zoomer spillet ind og ud. Fra: et knib gør ingenting.",
   "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Zoomer ind og ud på spillet; hold begge fingre nede og bevæg dem for at se dig omkring. Knib helt sammen for hele skærmen.",
   "Tap a text box, or Tap to type": "Tryk på et tekstfelt, eller Tryk for at skrive",
   "The keyboard opens; it closes when the text is entered": "Tastaturet åbner; det lukker, når teksten er skrevet",

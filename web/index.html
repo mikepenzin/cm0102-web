@@ -851,6 +851,13 @@
     <div id="settings-options" role="tabpanel" aria-labelledby="settings-tab-options" hidden>
     <h3 data-t>This page</h3>
     <p class="row lang-row"><label for="help-lang" data-t>Language</label> <select id="help-lang"></select></p>
+    <!-- Pinch to zoom (touch.js, loader.js drawPinchHelp): on by default; a touch screen only. -->
+    <div id="pinch-option" hidden>
+      <p class="row lang-row"><label class="check"><input type="checkbox" id="pinch-on" checked> <span data-t>Pinch to zoom</span></label>
+        <span id="pinch-option-badge"></span></p>
+      <div id="pinch-option-locked" hidden></div>
+      <p class="small" data-t>Two fingers zoom the game in and out. Off: a pinch does nothing.</p>
+    </div>
     <!-- The colours of the attribute numbers (gamecolours.js): the game's and Squad Hub's, one choice. -->
     <div id="help-colours" hidden>
       <p class="row lang-row"><label for="help-colours-pick" data-t>Colours</label> <select id="help-colours-pick">

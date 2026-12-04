@@ -56,6 +56,10 @@ const shown = (m) => (typeof m === 'function' ? m() : isMsg(m) ? t(m.key, varsOf
 const errorMsg = (e) => (isMsg(e) ? { key: e.key, vars: e.vars } : String(e?.message ?? e));
 const CONNECTIONS = 6;
 const TOUCH = hasTouch();
+// The pinch to zoom option (Settings, Options): on unless the player turned it off in this browser.
+const PINCH_KEY = 'cm0102-pinch-zoom';
+let pinchOff = (() => { try { return localStorage.getItem(PINCH_KEY) === '0'; } catch { return false; } })();
+const pinchOn = () => !pinchOff;
 
 // The page's language (i18n.js): ?lang=<code> (checks and screenshots), else the one chosen in Settings, else the browser's
 // when the game speaks it, else English. Only a choice made in Settings is kept; the start box shows in that language.
@@ -448,7 +452,7 @@ const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', Str
 // A pinch zooms the picture (touch.js): a feature in early access (features.js 'pinch-zoom'); featureAccess is defined
 // with the account below, before any touch can come.
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
-  onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' });
+  onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn() });
 // A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
 // Only a real change of size: a browser may send a resize with the same size (a bar shown again).
 let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
@@ -523,18 +527,32 @@ const settings = mountSettings({ module: () => window.Module, running: () => run
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
   onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
-// Help's row of the pinch (index.html #help-pinch): the gesture, its badge, or the locked line in its place.
+// Help's row of the pinch (index.html #help-pinch) and its option in Settings, Options (#pinch-option, a touch screen
+// only): the gesture, its badge, or the locked line in its place.
 function drawPinchHelp() {
   const a = featureAccess('pinch-zoom'), locked = a.state === 'locked';
   $('help-pinch-text').hidden = locked;
   $('help-pinch-badge').innerHTML = locked ? '' : a.badge;
   $('help-pinch-locked').hidden = !locked;
   $('help-pinch-locked').innerHTML = a.locked;
-  if (locked) touch.resetZoom();
+  $('pinch-option').hidden = !TOUCH;
+  $('pinch-on').closest('p').hidden = locked;
+  $('pinch-on').checked = pinchOn();
+  $('pinch-option-badge').innerHTML = locked ? '' : a.badge;
+  $('pinch-option-locked').hidden = !locked;
+  $('pinch-option-locked').innerHTML = a.locked;
+  if (locked || !pinchOn()) touch.resetZoom();
 }
-$('help-pinch-locked').addEventListener('click', (e) => {
-  if (e.target.closest('[data-early-signin]')) { $('help').close(); account.open(); }
-  else if (e.target.closest('.early-join')) account.waitForLegend();
+for (const [id, close] of [['help-pinch-locked', () => $('help').close()], ['pinch-option-locked', () => $('account').close()]]) {
+  $(id).addEventListener('click', (e) => {
+    if (e.target.closest('[data-early-signin]')) { close(); account.open(); }
+    else if (e.target.closest('.early-join')) account.waitForLegend();
+  });
+}
+$('pinch-on').addEventListener('change', () => {
+  try { localStorage.setItem(PINCH_KEY, $('pinch-on').checked ? '1' : '0'); } catch { /* storage off: this visit only */ }
+  pinchOff = !$('pinch-on').checked;
+  drawPinchHelp();
 });
 drawPinchHelp();
 account.ready.then(drawPinchHelp);                       // the first answer of /api/me (its early days)

@@ -669,6 +669,8 @@ export default {
   "Drag with two fingers": "Glisser à deux doigts",
   "The mouse wheel: lists scroll with your fingers": "La molette de la souris : les listes défilent sous vos doigts",
   "Pinch with two fingers": "Pincer avec deux doigts",
+  "Pinch to zoom": "Pincer pour zoomer",
+  "Two fingers zoom the game in and out. Off: a pinch does nothing.": "Deux doigts zooment le jeu en avant et en arrière. Désactivé : pincer ne fait rien.",
   "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Zoome sur le jeu ou dézoome ; garde les deux doigts sur l'écran et déplace-les pour regarder autour. Pince jusqu'au bout pour revenir à l'écran entier.",
   "Tap a text box, or Tap to type": "Toucher une zone de texte, ou Toucher pour écrire",
   "The keyboard opens; it closes when the text is entered": "Le clavier s'ouvre ; il se ferme une fois le texte saisi",

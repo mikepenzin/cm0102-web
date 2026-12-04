@@ -300,6 +300,19 @@ try {
   await p.evaluate(() => window.__keyboard(0)); await settle(p);
   check('Help\'s touch table names the pinch, with no badge or locked line while it is open',
     await p.evaluate(() => !document.getElementById('help-pinch-text').hidden && document.getElementById('help-pinch-locked').hidden && !document.getElementById('help-pinch-badge').textContent));
+  // Settings, Options: the pinch's option, on by default; off, a pinch zooms nothing; kept in this browser.
+  const opt = () => p.evaluate(() => ({ shown: !document.getElementById('pinch-option').hidden, on: document.getElementById('pinch-on').checked,
+    first: document.querySelector('#settings-options > p.lang-row')?.nextElementSibling?.id }));
+  let o = await opt();
+  check('Settings, Options: Pinch to zoom, under Language, on by default', o.shown && o.on && o.first === 'pinch-option', JSON.stringify(o));
+  await p.evaluate(() => { const c = document.getElementById('pinch-on'); c.checked = false; c.dispatchEvent(new Event('change')); });
+  await pinch(p, touch, mid, 80, 320);
+  check('the option off: a pinch zooms nothing and is kept in this browser',
+    await zoomOf(p) === 1 && await p.evaluate(() => localStorage.getItem('cm0102-pinch-zoom')) === '0');
+  await p.evaluate(() => { const c = document.getElementById('pinch-on'); c.checked = true; c.dispatchEvent(new Event('change')); });
+  await pinch(p, touch, mid, 80, 320);
+  check('the option on again: a pinch zooms', await zoomOf(p) > 2.5);
+  await pinch(p, touch, mid, 320, 90);
 
   // The on-screen keyboard and a text entry of the game.
   await p.evaluate(() => window.Module._probe_set_typing(640));
@@ -384,9 +397,10 @@ try {
     await pinch(q, tq, c, 80, 320);
     const zq = await zoomOf(q);
     const row = await q.evaluate(() => ({ text: !document.getElementById('help-pinch-text').hidden, badge: document.getElementById('help-pinch-badge').textContent,
-      locked: document.getElementById('help-pinch-locked').hidden ? '' : document.getElementById('help-pinch-locked').textContent }));
-    if (legend) check('a Club Legend before the day: the pinch zooms, Help\'s row has the Early access badge', zq > 2.5 && row.text && /Early access/.test(row.badge), `${zq} ${JSON.stringify(row)}`);
-    else check('below Club Legend before the day: a pinch zooms nothing, Help\'s row has the locked line in place of the gesture', zq === 1 && !row.text && /everyone from/.test(row.locked), `${zq} ${JSON.stringify(row)}`);
+      locked: document.getElementById('help-pinch-locked').hidden ? '' : document.getElementById('help-pinch-locked').textContent,
+      option: document.getElementById('pinch-on').closest('p').hidden ? document.getElementById('pinch-option-locked').textContent : document.getElementById('pinch-option-badge').textContent }));
+    if (legend) check('a Club Legend before the day: the pinch zooms, Help\'s row has the Early access badge', zq > 2.5 && row.text && /Early access/.test(row.badge) && /Early access/.test(row.option), `${zq} ${JSON.stringify(row)}`);
+    else check('below Club Legend before the day: a pinch zooms nothing, Help\'s row has the locked line in place of the gesture', zq === 1 && !row.text && /everyone from/.test(row.locked) && /everyone from/.test(row.option), `${zq} ${JSON.stringify(row)}`);
     check(`no page errors (${legend ? 'Club Legend' : 'locked'})`, q.errors.length === 0, q.errors.join('; '));
     await ctx.close();
   }

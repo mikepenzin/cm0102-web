@@ -669,6 +669,8 @@ export default {
   "Drag with two fingers": "Dra med två fingrar",
   "The mouse wheel: lists scroll with your fingers": "Mushjulet: listor scrollar med fingrarna",
   "Pinch with two fingers": "Nyp med två fingrar",
+  "Pinch to zoom": "Nyp för att zooma",
+  "Two fingers zoom the game in and out. Off: a pinch does nothing.": "Två fingrar zoomar spelet in och ut. Av: en nypning gör ingenting.",
   "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Zoomar in och ut i spelet; håll båda fingrarna nere och flytta dem för att se dig omkring. Nyp ihop helt för hela skärmen.",
   "Tap a text box, or Tap to type": "Tryck på en textruta, eller Tryck och skriv",
   "The keyboard opens; it closes when the text is entered": "Tangentbordet öppnas; det stängs när texten är inskriven",
