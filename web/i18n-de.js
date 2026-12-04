@@ -1235,6 +1235,8 @@ export default {
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Ab dem nächsten Spielstart. Schalte Background Changes in den Game Settings des Spiels ein, um auf jedem Bildschirm ein neues Bild zu sehen.",
   "Apply": "Übernehmen",
   "Applied: the game shows these pictures from its next start.": "Übernommen: Das Spiel zeigt diese Bilder ab seinem nächsten Start.",
+  "Restart the game now to show the new pictures? The game in play closes: what you did since your last save is lost.": "Das Spiel jetzt neu starten, um die neuen Bilder zu zeigen? Das laufende Spiel wird geschlossen: Was du seit dem letzten Speichern getan hast, geht verloren.",
+  "Restart the game now to show the new pictures?": "Das Spiel jetzt neu starten, um die neuen Bilder zu zeigen?",
   "Champions!": "Meister!",
   "Runners-up!": "Vizemeister!",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Meister! {club} hat die {league} {season} mit {pts} Punkten gewonnen.",

@@ -1235,6 +1235,8 @@ export default {
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Vanaf de volgende start van het spel. Zet Background Changes aan in de Game Settings van het spel om op elk scherm een nieuwe afbeelding te zien.",
   "Apply": "Toepassen",
   "Applied: the game shows these pictures from its next start.": "Toegepast: het spel toont deze afbeeldingen vanaf de volgende start.",
+  "Restart the game now to show the new pictures? The game in play closes: what you did since your last save is lost.": "Het spel nu herstarten om de nieuwe afbeeldingen te tonen? Het lopende spel sluit: wat je sinds je laatste opslag deed, gaat verloren.",
+  "Restart the game now to show the new pictures?": "Het spel nu herstarten om de nieuwe afbeeldingen te tonen?",
   "Champions!": "Kampioen!",
   "Runners-up!": "Tweede!",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Kampioen! {club} won de {league} {season} met {pts} punten.",

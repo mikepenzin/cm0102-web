@@ -74,6 +74,21 @@ try {
       && fs.w === 1280 && fs.h === 800, JSON.stringify({ a: fs.a, w: fs.w, h: fs.h }));
     check('and the pool of pics.cfg names them', /\[NATIONS\]\nPool1: bg01\.rgn, bg02\.rgn\n/.test(fs.cfg), fs.cfg.slice(0, 200));
     check('the log says so', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')));
+    // Apply with the game running: the page asks to restart it. No: kept for the next start; yes: the game restarts.
+    await settings(p);
+    await p.selectOption('#bg-pick', 'game');
+    let asked = '';
+    p.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+    await p.click('#bg-apply');
+    await p.waitForSelector('#bg-applied');
+    check('Apply with the game running asks to restart it; No keeps the choice and the game', /^Restart the game now/.test(asked)
+      && await kept() === 'game' && await p.evaluate(() => Boolean(window.__fake) && document.getElementById('account').open), asked);
+    await p.selectOption('#bg-pick', `set:${SET}`);
+    p.once('dialog', (d) => { asked = d.message(); d.accept(); });
+    await Promise.all([p.waitForEvent('load', { timeout: 90000 }), p.click('#bg-apply')]);
+    await start(p);
+    check('Yes: the game restarts with the new pictures', await kept() === 'set'
+      && /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')), (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
     await ctx.close();
   }
   // A phone (touch): the set's pictures as 800x600 files, which the runtime scales to the screen (half the memory).

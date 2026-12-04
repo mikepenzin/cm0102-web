@@ -69,7 +69,8 @@ const jpegOf = (canvas, q) => new Promise((resolve) => canvas.toBlob(resolve, 'i
 
 // me(): the account as /api/me says it (account.js); access(): features.js 'backgrounds' ({ state, badge, locked });
 // signIn(), joining(): as Membership's (account.js); log.
-export function mountBackgrounds({ me, access, signIn = () => {}, joining = () => {}, log = () => {} }) {
+// onApplied(): Apply kept a new choice (loader.js: with a game running, it offers to restart it to show the pictures).
+export function mountBackgrounds({ me, access, signIn = () => {}, joining = () => {}, onApplied = () => {}, log = () => {} }) {
   const box = $('settings-backgrounds');
   let sets = null, pending = null;                // the admin's sets (null: not asked yet); a picture to add, cropped
   // The choice in the tab, not applied yet ({ pick, set }, null: the one kept); applied: Apply was just pressed.
@@ -208,7 +209,8 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
       log(`page: backgrounds: ${draft.pick}${draft.set ? `:${draft.set}` : ''}`);
       draft = null;
       applied = true;
-      draw();
+      await draw();
+      onApplied();
       return;
     }
     if (e.target.id === 'bg-ok' && pending) {

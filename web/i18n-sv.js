@@ -1235,6 +1235,8 @@ export default {
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Från nästa start av spelet. Slå på Background Changes i spelets Game Settings för att se en ny bild på varje skärm.",
   "Apply": "Verkställ",
   "Applied: the game shows these pictures from its next start.": "Verkställt: spelet visar de här bilderna från nästa start.",
+  "Restart the game now to show the new pictures? The game in play closes: what you did since your last save is lost.": "Starta om spelet nu för att visa de nya bilderna? Spelet som pågår stängs: det du gjort sedan du senast sparade går förlorat.",
+  "Restart the game now to show the new pictures?": "Starta om spelet nu för att visa de nya bilderna?",
   "Champions!": "Mästare!",
   "Runners-up!": "Tvåa!",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Mästare! {club} vann {league} {season} med {pts} poäng.",

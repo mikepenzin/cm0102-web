@@ -1235,6 +1235,8 @@ export default {
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Fra næste start af spillet. Slå Background Changes til i spillets Game Settings for at se et nyt billede på hver skærm.",
   "Apply": "Anvend",
   "Applied: the game shows these pictures from its next start.": "Anvendt: spillet viser disse billeder fra næste start.",
+  "Restart the game now to show the new pictures? The game in play closes: what you did since your last save is lost.": "Genstart spillet nu for at vise de nye billeder? Spillet i gang lukkes: det, du har gjort siden sidste gemning, går tabt.",
+  "Restart the game now to show the new pictures?": "Genstart spillet nu for at vise de nye billeder?",
   "Champions!": "Mestre!",
   "Runners-up!": "Nummer to!",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Mestre! {club} vandt {league} {season} med {pts} point.",

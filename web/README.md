@@ -1037,7 +1037,10 @@ docs/superpowers/specs/2026-12-03-own-backgrounds-design.md; features.js `backgr
 
 The choice (the list and **Use my own pictures**) is kept only with **Apply**, beside the list: on (and green) while
 the tab shows a choice not kept yet; once pressed, "Applied: the game shows these pictures from its next start." The
-game reads its pictures once, at its start. Leaving the tab without Apply keeps the choice as it was.
+game reads its pictures once, at its start, so with the game running Apply asks to restart it now (loader.js
+`restartForPictures`, Restart Game's path: the saves stored first, then the page loads again; with a save in play the
+question says that what was done since the last save is lost). No: the new pictures come with the next start. Leaving
+the tab without Apply keeps the choice as it was.
 
 - **The game's pictures** (default): nothing changes.
 - **A set**: the admin page's Backgrounds tab makes sets of pictures for every player (`backgrounds.mjs`: the store's

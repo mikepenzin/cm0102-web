@@ -521,8 +521,21 @@ const featureAccess = (key) => {
 const optionStore = createOptionStore({ me: () => account.me, save: (o) => account.setOptions(o), log });
 // Backgrounds (backgrounds.js): the game's, a set of the admin's, or a Club Legend's own pictures; written before the start.
 const backgrounds = mountBackgrounds({ me: () => account.me, access: () => featureAccess('backgrounds'), log,
-  signIn: () => account.open(), joining: () => account.waitForLegend() });
+  signIn: () => account.open(), joining: () => account.waitForLegend(), onApplied: restartForPictures });
 account.onAccountChange(() => backgrounds.sync());
+// Apply in Settings, Backgrounds with the game running: the game reads its pictures once, at its start, so the page
+// offers to restart it (Restart Game's path: the saves stored first). No: from the next start, as the tab says.
+function restartForPictures() {
+  const M = window.Module;
+  if (!running || typeof M?.rtRestart !== 'function') return;
+  // An engine without rt_web_in_game (before Play) cannot say: it asks as for a game in play.
+  const inGame = typeof M._rt_web_in_game === 'function' ? M._rt_web_in_game() : true;
+  if (!confirm(inGame ? t('Restart the game now to show the new pictures? The game in play closes: what you did since your last save is lost.')
+    : t('Restart the game now to show the new pictures?'))) return;
+  log('page: backgrounds: restart to show the new pictures');
+  $('account').close();
+  M.rtRestart();
+}
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
   onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
