@@ -22,7 +22,7 @@ import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
 import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
-import { retryable } from './retry.js';
+import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
@@ -794,20 +794,20 @@ function install(FS, files, gameFile) {
     FS.mkdirTree(full.slice(0, full.lastIndexOf('/')));
     if (isLazy(data)) {
       const { url, size } = data;
-      gameFile(full, size, async () => {
-        const r = await gameCache?.match(url);
-        if (!r) {
-          throw Object.assign(new Error(`the browser's cache no longer has the game file ${path}: load the page again`),
-            { key: 'the browser\'s cache no longer has the game file {path}: load the page again', vars: { path } });
-        }
-        return r.blob();
-      });
+      gameFile(full, size, () => gameFileBlob(lazyIo, url, path));
       lazy++; lazyBytes += size;
     } else FS.writeFile(full, data, { canOwn: true });
   }
   return { lazy, lazyBytes };
 }
 let gameCache = null;                                 // the cache that the lazy game files are read from
+
+const lazyIo = {
+  cache: () => gameCache,
+  reopen: async () => { gameCache = (await openCache()) ?? gameCache; return gameCache; },
+  get: (url) => fetch(url),
+  log: (text) => log(text),
+};
 // The lazy files of the list into memory, from the cache: the way back when the engine's open could not be hooked.
 async function bringIn(files) {
   for (const [path, data] of files) {

@@ -1,7 +1,7 @@
 // Tests of retry.js: which errors of a game file's download are a dropped connection, so the file is asked for again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { retryable } from '../retry.js';
+import { gameFileBlob, retryable } from '../retry.js';
 
 test('a dropped connection is asked for again: fetch\'s TypeError, a short body, a server error', () => {
   assert.equal(retryable(new TypeError('Failed to fetch')), true);
@@ -18,4 +18,50 @@ test('a stop the player asked for, or an error that will not go away, is not', (
   assert.equal(retryable(new DOMException('Quota exceeded', 'QuotaExceededError')), false);
   assert.equal(retryable(Object.assign(new Error('HTTP 404'), { again: false })), false);
   assert.equal(retryable(null), false);
+});
+
+// A cache as the browser's: match gives a Response or undefined; fail makes it reject as Safari's did ("Internal error").
+const cacheOf = (files, fail = null) => ({
+  puts: [],
+  async match(url) { if (fail) throw new Error(fail); return files.has(url) ? new Response(files.get(url)) : undefined; },
+  async put(url, r) { this.puts.push(url); files.set(url, await r.text()); },
+});
+const ioOf = ({ cache, reopened = cache, server = null }) => {
+  const io = { logs: [], gets: 0, reopens: 0, now: cache };
+  io.cache = () => io.now;
+  io.reopen = async () => { io.reopens++; io.now = reopened; return reopened; };
+  io.get = async () => { io.gets++; if (!server) throw new TypeError('Failed to fetch'); return new Response(server); };
+  io.log = (t) => io.logs.push(t);
+  return io;
+};
+
+test('a lazy game file comes from the cache, with nothing else asked', async () => {
+  const io = ioOf({ cache: cacheOf(new Map([['/game/a?v=1', 'cache']])) });
+  assert.equal(await (await gameFileBlob(io, '/game/a?v=1', 'a')).text(), 'cache');
+  assert.deepEqual([io.reopens, io.gets, io.logs.length], [0, 0, 0]);
+});
+
+test('Safari\'s "Internal error" of the cache (an iPhone, 2 December 2026): the cache is opened again', async () => {
+  const io = ioOf({ cache: cacheOf(new Map(), 'Internal error'), reopened: cacheOf(new Map([['/game/a?v=1', 'again']])) });
+  assert.equal(await (await gameFileBlob(io, '/game/a?v=1', 'Data/events_eng.cfg')).text(), 'again');
+  assert.equal(io.reopens, 1);
+  assert.equal(io.gets, 0);
+  assert.match(io.logs[0], /did not give the game file Data\/events_eng\.cfg \(Internal error\): it is opened again/);
+});
+
+test('a cache that fails again, or no longer has the file: it comes from the server and back into the cache', async () => {
+  const io = ioOf({ cache: cacheOf(new Map(), 'Internal error'), server: 'server' });
+  assert.equal(await (await gameFileBlob(io, '/game/a?v=1', 'a')).text(), 'server');
+  assert.deepEqual([io.reopens, io.gets], [1, 1]);
+  const kept = new Map(), io2 = ioOf({ cache: cacheOf(kept), server: 'server' });
+  assert.equal(await (await gameFileBlob(io2, '/game/a?v=1', 'a')).text(), 'server');
+  assert.deepEqual([io2.reopens, io2.gets], [0, 1]);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.get('/game/a?v=1'), 'server');
+});
+
+test('no cache and no server: the error of a file the cache lost, with its key', async () => {
+  const io = ioOf({ cache: cacheOf(new Map()) });
+  await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'a'), (e) => e.key === 'the browser\'s cache no longer has the game file {path}: load the page again'
+    && e.vars.path === 'a');
 });
