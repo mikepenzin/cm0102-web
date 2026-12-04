@@ -298,6 +298,23 @@ try {
   await p.evaluate(() => window.__keyboard(300)); await settle(p);
   check('a new size of the page (the keyboard) takes the zoom away', await zoomOf(p) === 1);
   await p.evaluate(() => window.__keyboard(0)); await settle(p);
+  // A new size of the page while the fingers are still down: the pinch is over, and those fingers do nothing until
+  // they lift (no error, no zoom, nothing to the game); the next touch is as usual.
+  n = await count(p);
+  const errs0 = p.errors.length, two = (d) => [{ x: mid.x - d / 2, y: mid.y, id: 0 }, { x: mid.x + d / 2, y: mid.y, id: 1 }];
+  await touch('touchStart', [two(80)[0]]); await touch('touchStart', two(80));
+  for (let i = 1; i <= 4; i++) { await touch('touchMove', two(80 + 30 * i)); await p.waitForTimeout(20); }
+  await p.evaluate(() => window.__keyboard(300)); await settle(p);
+  for (let i = 5; i <= 8; i++) { await touch('touchMove', two(80 + 30 * i)); await p.waitForTimeout(20); }
+  await touch('touchEnd', [two(320)[0]]); await touch('touchEnd', []);
+  await p.evaluate(() => window.__keyboard(0)); await settle(p);
+  ev = (await since(p, n)).filter((e) => e.probe !== 'move');
+  check('a new size of the page during a pinch: no error, the fingers left zoom nothing and send the game nothing',
+    p.errors.length === errs0 && await zoomOf(p) === 1 && ev.length === 0, `${p.errors.slice(errs0).join('; ')} zoom ${await zoomOf(p)} ${JSON.stringify(ev)}`);
+  n = await count(p);
+  await touch('touchStart', [mid]); await p.waitForTimeout(50); await touch('touchEnd', []);
+  await settle(p);
+  check('and the next tap clicks as usual', (await since(p, n)).filter((e) => e.probe === 'button').length === 2);
   check('Help\'s touch table names the pinch, with no badge or locked line while it is open',
     await p.evaluate(() => !document.getElementById('help-pinch-text').hidden && document.getElementById('help-pinch-locked').hidden && !document.getElementById('help-pinch-badge').textContent));
   // Settings, Options: the pinch's option, on by default; off, a pinch zooms nothing; kept in this browser.

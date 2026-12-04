@@ -1173,7 +1173,8 @@ already (a run of the real engine in Chromium: the dashed target while held, the
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
 moving them moves the zoomed picture. A pinch that ends under 1.1x is the whole picture again, and so is a new size of
-the page (the on-screen keyboard, turning the phone, full screen). The two fingers' distance changing by 24 px before
+the page (the on-screen keyboard, turning the phone, full screen); a pinch under way then ends, and its fingers do
+nothing until they lift. The two fingers' distance changing by 24 px before
 their centre has moved 36 px (one step of the wheel) makes the gesture a pinch; the other way round it is the wheel,
 zoomed or not, and a short two-finger tap is still the right click. One finger taps, drags and long-presses on the
 zoomed picture as before. The zoom is a CSS transform of the canvas (index.html: `--zx`, `--zy`, `--zs`); SDL places

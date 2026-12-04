@@ -152,7 +152,9 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     canvas.style.setProperty('--zx', `${x}px`);
     canvas.style.setProperty('--zy', `${y}px`);
   }
+  // The whole picture again. A pinch under way is over: its fingers do nothing until they lift ('done').
   function resetZoom() {
+    if (mode === 'pinch') mode = 'done';
     pinch = null;
     canvas.classList.remove('pinching');
     if (view.s !== 1 || view.x || view.y) setView(1, 0, 0);
