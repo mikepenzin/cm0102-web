@@ -1042,6 +1042,10 @@ game reads its pictures once, at its start, so with the game running Apply asks 
 question says that what was done since the last save is lost). No: the new pictures come with the next start. Leaving
 the tab without Apply keeps the choice as it was.
 
+A set's pictures and a player's own go into the game under a black layer of 40% (bgpics.js `DIM`, written into the
+RGN files at the start), so the game's text reads on a bright picture; the tab's previews show them as dark. The
+pictures kept (the set's on the server, own ones in IndexedDB and Cloud Saves) stay as they were.
+
 - **The game's pictures** (default): nothing changes.
 - **A set**: the admin page's Backgrounds tab makes sets of pictures for every player (`backgrounds.mjs`: the store's
   `backgrounds/index.json` and `backgrounds/sets/<set>/<pic>.jpg` with a thumbnail; `GET /api/backgrounds` lists the

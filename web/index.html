@@ -505,9 +505,9 @@
   /* The players' filters under the search: Nationality on a row of its own, League and Club side by side below it. */
   /* Backgrounds (backgrounds.js): thumbnails in a row, a Club Legend's own with a delete button over each. */
   .bg-mine { margin: 4px 0 14px; }
-  .bg-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .bg-strip img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+  .bg-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .bg-strip img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); filter: brightness(0.6); } /* as in the game: bgpics.js DIM */
   .bg-own { position: relative; } .bg-own button { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-height: 0; line-height: 18px; }
-  .bg-pending img { width: 240px; max-width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: var(--r-sm); }
+  .bg-pending img { width: 240px; max-width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: var(--r-sm); filter: brightness(0.6); }
   label.button { display: inline-block; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raised); }
   .ed-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; } .ed-filters:not(:has(select:not([hidden]))) { display: none; }
   .ed-filters select { flex: 1 1 0; min-width: 0; } .ed-filters #editor-nation { flex-basis: 100%; }

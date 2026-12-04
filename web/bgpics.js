@@ -19,11 +19,15 @@ export function coverCrop(sw, sh, w, h) {
 // An RGN file (the game's picture format, rgn.mjs decodeRgn; gui_load_rgn_picture 0x5e40d0) of RGBA pixels: the header
 // of 12 little-endian numbers as the game's own backgrounds have it (width, height, size, then 0x1684c14, 0x20, 0x40, 0,
 // 16 bits, the RGB565 masks), then the pixels, row by row.
-export function rgnOf(rgba, w, h) {
-  const out = new Uint8Array(48 + w * h * 2), dv = new DataView(out.buffer);
+// The black layer over a set's and a player's own pictures in the game (the tab's previews show it too: index.html
+// .bg-strip img). The game's own pictures are dark already and stay as they are.
+export const DIM = 0.4;
+// dim: a black layer of that opacity over the picture (0 none), so the game's text reads on a bright one.
+export function rgnOf(rgba, w, h, { dim = 0 } = {}) {
+  const out = new Uint8Array(48 + w * h * 2), dv = new DataView(out.buffer), keep = 1 - dim;
   [w, h, w * h * 2, 0x1684c14, 0x20, 0x40, 0, 0x10, 0xf800, 0x7e0, 0x1f, 0].forEach((v, k) => dv.setUint32(k * 4, v, true));
   for (let i = 0, o = 48; i < w * h; i++, o += 2) {
-    const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+    const r = Math.round(rgba[i * 4] * keep), g = Math.round(rgba[i * 4 + 1] * keep), b = Math.round(rgba[i * 4 + 2] * keep);
     dv.setUint16(o, ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), true);
   }
   return out;

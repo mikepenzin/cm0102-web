@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { decodeRgn } from '../rgn.mjs';
-import { coverCrop, pictureFrame, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
+import { DIM, coverCrop, pictureFrame, picsCfgWith, rgnOf, screenOf, startShares } from '../bgpics.js';
 
 test('rgnOf: the header the game reads (800x600, 565) and the pixels, read back the same', () => {
   const w = 4, h = 2, rgba = new Uint8ClampedArray(w * h * 4);
@@ -17,6 +17,16 @@ test('rgnOf: the header the game reads (800x600, 565) and the pixels, read back 
   const back = decodeRgn(out);
   assert.equal(back.w, w); assert.equal(back.h, h);
   colours.forEach(([r, g, b], i) => {
+    const got = back.rgb.subarray(i * 3, i * 3 + 3);
+    assert.ok(Math.abs(got[0] - r) <= 8 && Math.abs(got[1] - g) <= 4 && Math.abs(got[2] - b) <= 8, `pixel ${i}: ${[...got]} for ${[r, g, b]}`);
+  });
+});
+
+test('rgnOf with dim: a black layer of that opacity over the picture (the text of the game reads on a bright one)', () => {
+  assert.ok(DIM > 0 && DIM < 1);
+  const rgba = new Uint8ClampedArray([255, 255, 255, 255, 200, 100, 40, 255]);
+  const back = decodeRgn(rgnOf(rgba, 2, 1, { dim: 0.4 }));
+  [[153, 153, 153], [120, 60, 24]].forEach(([r, g, b], i) => {
     const got = back.rgb.subarray(i * 3, i * 3 + 3);
     assert.ok(Math.abs(got[0] - r) <= 8 && Math.abs(got[1] - g) <= 4 && Math.abs(got[2] - b) <= 8, `pixel ${i}: ${[...got]} for ${[r, g, b]}`);
   });

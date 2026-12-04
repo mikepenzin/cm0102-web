@@ -5,7 +5,7 @@
 // chosen pictures into the engine's file system as RGN files of the screen's size and a pics.cfg whose pool names them
 // (bgpics.js). A feature of features.js ('backgrounds'): Club Legends first; own pictures stay a Club Legend's.
 import { onLanguage, t } from './i18n.js';
-import { coverCrop, pictureFrame, picsCfgWith, rgnOf, startShares } from './bgpics.js';
+import { DIM, coverCrop, pictureFrame, picsCfgWith, rgnOf, startShares } from './bgpics.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -276,7 +276,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
         try {
           const canvas = await drawn(b, w, h, box);
           const name = `bg${String(names.length + 1).padStart(2, '0')}.rgn`;
-          FS.writeFile(`/game/Pictures/${name}`, rgnOf(canvas.getContext('2d').getImageData(0, 0, w, h).data, w, h));
+          FS.writeFile(`/game/Pictures/${name}`, rgnOf(canvas.getContext('2d').getImageData(0, 0, w, h).data, w, h, { dim: DIM }));
           names.push(name);
         } catch (e) { log(`page: backgrounds: a picture not made (${e?.message ?? e})`); }
       }
