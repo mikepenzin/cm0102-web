@@ -374,28 +374,44 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 
   // The state of each report (the admin's: Errors tab, or the support token): reports/states.json { key: { state, by,
   // at } }; a report with none is open. Read fresh before each change and written at once, one change at a time here
-  // (two machines at the same instant: the later write wins, a change the admin sees and can make again).
+  // (two machines at the same instant: the later write wins, a change the admin sees and can make again). A change
+  // reads the file first and is not made when that read fails: only a file that storage says is not there is empty.
   let statesCache = null, statesAt = 0, statesQueue = Promise.resolve();
-  async function states(fresh = false) {
-    if (!store) return statesCache ??= {};
-    if (!fresh && statesCache && now() - statesAt < 10000) return statesCache;
-    try { const buf = await store.get(STATES); statesCache = buf ? JSON.parse(buf.toString()) : {}; } catch (e) { log(`stats: states not read: ${e.message}`); statesCache ??= {}; }
+  async function readStates() {
+    const buf = await store.get(STATES);                 // null: not there; throws: not read
+    statesCache = buf ? JSON.parse(buf.toString()) : {};
     statesAt = now();
     return statesCache;
   }
-  function setState(key, state, by) {
+  // For the lists: the last read on a failed one (or none), so the page still shows its reports.
+  async function states() {
+    if (!store) return statesCache ??= {};
+    if (statesCache && now() - statesAt < 10000) return statesCache;
+    try { return await readStates(); } catch (e) { log(`stats: states not read: ${e.message}`); return statesCache ?? {}; }
+  }
+  // A change to the file under the queue: change(all) changes the copy and says whether to write it.
+  function changeStates(change) {
     const run = statesQueue.then(async () => {
-      if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude' };
-      if (!REPORT_KEY.test(String(key)) || (!data.reports.some((r) => r.key === key) && !(store && await store.get(key)))) return { error: 'no such report', status: 404 };
-      const all = { ...(await states(true)) };
-      if (state === 'open') delete all[key];
-      else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
-      if (store) await store.put(STATES, Buffer.from(JSON.stringify(all)));
+      if (!store) { change(statesCache ??= {}); return true; }
+      let all;
+      try { all = { ...(await readStates()) }; } catch (e) { log(`stats: states not read, not changed: ${e.message}`); return false; }
+      if (!change(all)) return true;
+      await store.put(STATES, Buffer.from(JSON.stringify(all)));
       statesCache = all; statesAt = now();
-      return { key, state };
+      return true;
     });
     statesQueue = run.catch(() => {});
     return run;
+  }
+  async function setState(key, state, by) {
+    if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude' };
+    if (!REPORT_KEY.test(String(key)) || (!data.reports.some((r) => r.key === key) && !(store && await store.get(key)))) return { error: 'no such report', status: 404 };
+    const done = await changeStates((all) => {
+      if (state === 'open') delete all[key];
+      else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
+      return true;
+    });
+    return done ? { key, state } : { error: 'the states could not be read; try again', status: 503 };
   }
 
   // An account that was deleted: its record goes, and its browsers no longer point at it.
@@ -426,6 +442,14 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       }
     } catch (e) { log(`stats: old reports not removed: ${e.message}`); }
     data.reports = data.reports.filter((r) => r.at.slice(0, 10) >= oldest);
+    // Their states go with them (the state, who set it and when).
+    try {
+      await changeStates((all) => {
+        const gone = Object.keys(all).filter((k) => (/^reports\/(\d{4}-\d{2}-\d{2})\//.exec(k)?.[1] ?? '') < oldest);
+        for (const k of gone) delete all[k];
+        return gone.length > 0;
+      });
+    } catch (e) { log(`stats: old states not removed: ${e.message}`); }
     return n;
   }
 

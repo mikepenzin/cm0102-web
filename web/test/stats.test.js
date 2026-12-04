@@ -537,3 +537,37 @@ test('the support token\'s small reads: the list by state and a number, a report
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('a report\'s state: a states file that cannot be read is not written over', async () => {
+  const store = memoryStore();
+  const s = createStats({ store });
+  const one = (await s.report({ anon: A, message: 'one', log: ['a'], engine: 'v1' }, null)).key;
+  const two = (await s.report({ anon: A, message: 'two', log: ['a'], engine: 'v1' }, null)).key;
+  await s.setState(one, 'fixed', 'boss@example.com');
+  const before = store.m.get('reports/states.json').toString();
+  const get = store.get;
+  store.get = async (k) => { if (k === 'reports/states.json') throw new Error('storage down'); return get(k); };
+  const r = await s.setState(two, 'nofix', 'boss@example.com');
+  assert.equal(r.status, 503, 'the change fails, to be made again');
+  assert.equal(store.m.get('reports/states.json').toString(), before, 'the file stays as it was');
+  store.get = get;
+  assert.equal((await s.setState(two, 'nofix', 'boss@example.com')).state, 'nofix', 'and works again once storage reads');
+  assert.equal(JSON.parse(store.m.get('reports/states.json'))[one].state, 'fixed', 'the earlier state kept');
+});
+
+test('a report\'s state goes with its report after 90 days', async () => {
+  const store = memoryStore();
+  let t = Date.parse('2026-01-01T12:00:00Z');
+  const s = createStats({ store, now: () => t });
+  const old = (await s.report({ anon: A, message: 'old', log: ['a'], engine: 'v1' }, null)).key;
+  await s.setState(old, 'fixed', 'boss@example.com');
+  t += 60 * 86400000;
+  const recent = (await s.report({ anon: A, message: 'recent', log: ['a'], engine: 'v1' }, null)).key;
+  await s.setState(recent, 'nofix', 'boss@example.com');
+  t += 31 * 86400000;
+  await s.flush();
+  assert.equal(store.m.has(old), false, 'the old report file went');
+  const left = JSON.parse(store.m.get('reports/states.json'));
+  assert.equal(left[old], undefined, 'its state, who set it and when, too');
+  assert.equal(left[recent].state, 'nofix', 'a newer report keeps its state');
+});
