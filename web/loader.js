@@ -77,6 +77,9 @@ let progress = null;                                   // the game's long jobs i
 const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })() });
 addEventListener('pagehide', (e) => visit.end({ hide: e.persisted }));
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
+// In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
+visit.away(document.hidden);
+document.addEventListener('visibilitychange', () => visit.away(document.hidden));
 
 function log(text) {
   progress?.line(String(text));
@@ -1667,9 +1670,13 @@ async function start() {
   // with it).
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop();
-  if (lastStop) {
-    log(`page: the last visit stopped without the page closing, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
-    stats.report(`sudden stop: the last visit stopped while ${lastStop.step}`, [], 'sudden stop');
+  // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
+  // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
+  if (lastStop?.away && !lastStop.cloudFile) {
+    log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
+  } else if (lastStop) {
+    log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
+    stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, [], 'sudden stop');
     const device = appleMobile(), name = lastStop.cloudFile;
     // A cloud save that came when the tab closed: it stays in the cloud on this device, or each start would close the
     // tab again on it (an iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred").

@@ -15,8 +15,8 @@ const DAY = 86400e3;
 // visit reads the last one (takeLastStop) only when no other tab plays (loader.js asks the game's Web Lock first).
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2) } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
-  let mark = null, base = {};
-  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, id })); } catch { /* not kept */ } };
+  let mark = null, base = {}, away = false;
+  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
@@ -37,6 +37,9 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // back-forward cache) keeps its mark in memory, and resume() writes it again.
     end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (hide && kept) mark = { ...kept, hidden: true }; },
     resume() { if (mark?.hidden) { const { hidden, ...m } = mark; mark = { ...m, at: now() }; write(); } },
+    // The page went to the background (another app, another tab) or came back. iOS closes a tab in the background to
+    // free memory without a pagehide: a mark that says away is that, not a stop the player saw.
+    away(isAway) { away = Boolean(isAway); if (mark && !mark.hidden) write(); },
     get active() { return Boolean(mark) && !mark.hidden; },
   };
 }

@@ -429,6 +429,7 @@ function attention() {
 
 function renderOverview() {
   const t = data.totals;
+  const openN = data.reports.filter(isOpen).length;
   const answers = t.allowed30 + t.declined30;
   const card = (label, value, sub = '', href = '') => `<${href ? `a href="${href}"` : 'div'} class="card"><div class="label">${label}</div><b>${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</${href ? 'a' : 'div'}>`;
   $('view-overview').innerHTML = `
@@ -447,7 +448,8 @@ function renderOverview() {
       })())}
       ${card('Saves', num(t.saves), `${mb(t.savesBytes)} · ${num(t.older)} older copies (${mb(t.olderBytes)})`)}
       ${card('Data sets', num(t.sets), mb(t.setsBytes))}
-      ${card('Error reports', `<span class="${t.reports7 ? 'bad' : ''}">${num(t.reports7)}</span>`, 'in 7 days', '#errors')}
+      ${card('Open error reports', `<span class="${openN ? 'bad' : ''}">${num(openN)}</span>`, [`${num(t.reports7)} new in 7 days`,
+        ...STATES.filter(([k]) => k !== 'open').map(([k, label]) => [data.reports.filter((r) => r.state === k).length, label]).filter(([n]) => n).map(([n, label]) => `${num(n)} ${label.toLowerCase()}`)].join(' · '), '#errors')}
       ${card('Said yes to statistics', answers ? `${Math.round(100 * t.allowed30 / answers)}%` : '–', `${num(t.allowed30)} yes · ${num(t.declined30)} no, in 30 days`)}
     </div>
     <div class="panel"><h2>Languages</h2>${(data.languages ?? []).length ? `<p class="small" style="margin:0">${(data.languages ?? []).map((l) =>
@@ -626,7 +628,10 @@ function renderPeople() {
       <td data-label="Last seen" title="${esc(when(p.last))}">${esc(ago(p.last))}</td>
       <td class="num" data-label="Played">${hours(p.seconds)}</td>
       <td class="num" data-label="Saves">${num(p.saves?.n ?? 0)}</td>
-      <td class="num" data-label="Errors">${p.reports ? `<span class="bad">${p.reports}</span>` : '0'}</td>
+      <td class="num" data-label="Errors">${(() => {               // red: the open ones (of the reports the page has); then all they sent
+        const open = data.reports.filter((r) => isOpen(r) && r.id === p.id).length;
+        return p.reports ? `${open ? `<span class="bad" title="open">${open}</span> <span class="muted">/ ` : '<span class="muted">'}${p.reports}</span>` : '0';
+      })()}</td>
       <td class="more"><button class="small" data-toggle aria-expanded="${open}" aria-label="Details" style="min-width:30px;padding:2px 6px"><span class="chev">▾</span></button></td></tr>
       ${open ? detailHtml(p, browsersOf) : ''}`;
   }).join('') : hidden ? '' : `<tr><td colspan="${COLS.length + 1}" class="empty">No one${f ? ` matches “${esc(filter)}”` : ''}.</td></tr>`);
@@ -688,9 +693,12 @@ let shownGroups = [];
 function renderErrors() {
   if (!data) return;
   const all = data.reports;
-  shownGroups = groups(all).slice(0, 6);
-  $('groups-panel').hidden = !all.length;
-  $('groups-note').textContent = all.length ? `of the last ${all.length} reports` : '';
+  // The messages that come most among the reports of the chosen state (Open at first): a fixed one leaves the list.
+  const inState = all.filter((r) => errState.state === 'all' || (r.state ?? 'open') === errState.state);
+  shownGroups = groups(inState).slice(0, 6);
+  $('groups-panel').hidden = !inState.length;
+  const stateName = (STATES.find(([k]) => k === errState.state)?.[1] ?? '').toLowerCase();
+  $('groups-note').textContent = inState.length ? `of the ${inState.length} ${stateName ? `${stateName} ` : ''}${inState.length === 1 ? 'report' : 'reports'}` : '';
   $('groups').innerHTML = shownGroups.map((g, i) => `<button class="group" data-group="${i}" aria-pressed="${errState.msg === g.message}">
     <span class="times">×${g.n}</span><span class="text"><div>${esc(g.message)}</div><div class="small muted">last ${esc(ago(g.last))} · ${g.who.size} ${g.who.size === 1 ? 'person' : 'people'}${g.sent ? ` · ${g.sent} sent by the player` : ''}</div></span></button>`).join('');
   const f = errState.text.trim().toLowerCase();

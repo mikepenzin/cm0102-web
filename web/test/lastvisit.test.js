@@ -87,3 +87,22 @@ test('the words: when, the step, the likely cause, and an iPhone\'s own advice',
   assert.match(phone, /An iPhone gives a tab less memory/);
   assert.doesNotMatch(suddenStopText({ step: 'in the game', at: now }, { device: null, now }), /iPhone/);
 });
+
+test('a visit closed while in the background says so; back on screen, it is a sudden stop again', () => {
+  const s = store();
+  let t = 0;
+  const a = mountVisitMark({ storage: s, now: () => t });
+  a.begin({ step: 'in the game', device: 'iPhone' });
+  a.away(true);                                     // the player went to another app
+  a.step('in the game');                            // a step while away keeps it
+  assert.deepEqual(mountVisitMark({ storage: s, now: () => t }).takeLastStop(), { step: 'in the game', at: 0, device: 'iPhone', away: true },
+    'iOS closed the tab in the background: told as away');
+  const b = mountVisitMark({ storage: s, now: () => t });
+  b.begin({ step: 'in the game' });
+  b.away(true);
+  b.away(false);                                    // back on screen
+  assert.deepEqual(mountVisitMark({ storage: s, now: () => t }).takeLastStop(), { step: 'in the game', at: 0 }, 'on screen when it stopped');
+  const c = mountVisitMark({ storage: s, now: () => t });
+  c.away(true);
+  assert.equal(s.m.size, 0, 'nothing marked before the game starts loading');
+});
