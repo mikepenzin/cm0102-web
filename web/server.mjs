@@ -26,7 +26,7 @@ import { createLibrary } from './library.mjs';
 import { createBackgrounds } from './backgrounds.mjs';
 import { createShares } from './shares.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
-import { MAX_SENT_SAVE, createStats, statsStore } from './stats.mjs';
+import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
@@ -190,7 +190,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
   json(res, 404, { error: 'not found' });
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, library, backgrounds, early, draw }) {
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw }) {
   const path = url.pathname;
   const user = cloud?.userOf(req) ?? null;
   if (path === '/api/stats/choice') {
@@ -275,7 +275,13 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
   }
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const admin = (adminToken && bearer === adminToken) || (user && admins.has(String(user.email).toLowerCase()));
-  if (!admin) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
+  // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
+  // developer's session, web/README.md "Support token").
+  const support = !admin && Boolean(supportToken && bearer === supportToken);
+  if (support && !((req.method === 'GET' && (path === '/api/admin/errors' || path === '/api/admin/report')) || (req.method === 'PUT' && path === '/api/admin/errors'))) {
+    req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
+  }
+  if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
     if (!draw) { req.resume(); json(res, 404, { error: 'no draw on this server (it needs the store)' }); return; }
@@ -373,8 +379,36 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
     await backgrounds.admin(req, res, url);
     return;
   }
+  if (path === '/api/admin/errors') {
+    // The error reports, newest first (the Errors tab's list): { at, id, message, browser, engine, key }; each by
+    // /api/admin/report?key=.
+    // PUT { key, state }: a report's state (open, fixed, nofix, notneeded), from the admin page or a token.
+    if (req.method === 'PUT') {
+      const from = req.headers.origin;
+      if (!bearer && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) { req.resume(); json(res, 403, { error: 'not from the admin page' }); return; }
+      const body = await readJson(req, 2048);
+      const r = await stats.setState(body?.key, body?.state, user?.email ?? (support ? 'support token' : 'admin token'));
+      json(res, r.error ? r.status ?? 400 : 200, r);
+      return;
+    }
+    if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
+    // ?state= only the reports in that state; ?limit= no more than that many (1 to 200), the newest first.
+    const want = url.searchParams.get('state'), limitArg = url.searchParams.get('limit');
+    const limit = limitArg === null ? Infinity : Number(limitArg);
+    if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
+    if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
+    await stats.ready;
+    const st = await stats.states();
+    const all = (stats.data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' }));
+    json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    return;
+  }
   if (path === '/api/admin/report' && req.method === 'GET') {
+    // ?tail= only the log's last lines (1 to 100000), with logLines the whole log's count: a smaller read.
+    const tailArg = url.searchParams.get('tail'), tail = tailArg === null ? null : Number(tailArg);
+    if (tail !== null && !(Number.isInteger(tail) && tail >= 1 && tail <= 100000)) { json(res, 400, { error: 'a tail from 1 to 100000' }); return; }
     const r = await stats.reportFile(url.searchParams.get('key') ?? '');
+    if (r && tail !== null && Array.isArray(r.log)) { r.logLines = r.log.length; r.log = r.log.slice(-tail); }
     json(res, r ? 200 : 404, r ?? { error: 'no such report' });
     return;
   }
@@ -386,7 +420,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, lib
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 // library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
 export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+  adminToken = null, supportToken = null, releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -396,6 +430,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
   let released = { at: 0, release: null };              // /version.json's answer and when it was worked out
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const token = adminToken && adminToken.length >= 16 ? adminToken : null;
+  const support = supportToken && supportToken.length >= 16 && supportToken !== token ? supportToken : null;
   return http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
@@ -412,7 +447,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, library, backgrounds, early, draw }).catch((err) => {
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
@@ -672,7 +707,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); await draw?.stop(); process.exit(0); });

@@ -19,6 +19,9 @@ import { randomBytes } from 'node:crypto';
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
 const KEEP_DAYS = 400;              // daily totals and people idle this long go (the privacy page says 13 months)
+const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
+const STATES = 'reports/states.json';             // the state of each report (states, setState)
+export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
 const KEEP_REPORTS = 200;           // reports listed in the object
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
@@ -361,12 +364,38 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 
   // A report file for the admin page; a sent save comes with a link to get it (an hour).
   async function reportFile(key) {
-    if (!/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/.test(key) || !store) return null;
+    if (!REPORT_KEY.test(key) || !store) return null;
     const buf = await store.get(key);
     if (!buf) return null;
     const { token, ...r } = JSON.parse(buf.toString());
     if (r.save?.done && store.presign) r.saveUrl = store.presign('GET', r.save.key, { expires: 3600 }).url;
     return r;
+  }
+
+  // The state of each report (the admin's: Errors tab, or the support token): reports/states.json { key: { state, by,
+  // at } }; a report with none is open. Read fresh before each change and written at once, one change at a time here
+  // (two machines at the same instant: the later write wins, a change the admin sees and can make again).
+  let statesCache = null, statesAt = 0, statesQueue = Promise.resolve();
+  async function states(fresh = false) {
+    if (!store) return statesCache ??= {};
+    if (!fresh && statesCache && now() - statesAt < 10000) return statesCache;
+    try { const buf = await store.get(STATES); statesCache = buf ? JSON.parse(buf.toString()) : {}; } catch (e) { log(`stats: states not read: ${e.message}`); statesCache ??= {}; }
+    statesAt = now();
+    return statesCache;
+  }
+  function setState(key, state, by) {
+    const run = statesQueue.then(async () => {
+      if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude' };
+      if (!REPORT_KEY.test(String(key)) || (!data.reports.some((r) => r.key === key) && !(store && await store.get(key)))) return { error: 'no such report', status: 404 };
+      const all = { ...(await states(true)) };
+      if (state === 'open') delete all[key];
+      else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
+      if (store) await store.put(STATES, Buffer.from(JSON.stringify(all)));
+      statesCache = all; statesAt = now();
+      return { key, state };
+    });
+    statesQueue = run.catch(() => {});
+    return run;
   }
 
   // An account that was deleted: its record goes, and its browsers no longer point at it.
@@ -465,7 +494,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       },
       days,
       people: people.sort((a, b) => b.last - a.last),
-      reports: data.reports.slice(0, 100),
+      reports: await (async () => { const st = await states(); return data.reports.slice(0, 100).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' })); })(),
     };
   }
 
@@ -483,7 +512,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

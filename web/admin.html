@@ -266,6 +266,7 @@
     <div class="panel">
       <div class="tools">
         <input id="err-filter" type="search" placeholder="Search a message, a note, an email" aria-label="Search error reports">
+        <div class="chips" id="err-states"></div>
         <div class="chips" id="err-kinds"></div>
       </div>
       <div class="tools" id="err-active"></div>
@@ -351,9 +352,9 @@ function renderAll() {
   $('at').textContent = `Updated ${new Date(data.at).toLocaleTimeString(undefined, { timeStyle: 'short' })} · every minute`;
   $('at').title = when(data.at);
   $('n-people').textContent = num(data.totals.people);
-  const week = data.reports.filter((r) => Date.parse(r.at) >= Date.now() - 7 * DAY_MS).length;
+  const week = data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= Date.now() - 7 * DAY_MS).length;
   $('n-errors').textContent = week || '';
-  $('n-errors').className = `count${data.reports.some((r) => Date.parse(r.at) >= Date.now() - DAY_MS) ? ' alert' : ''}`;
+  $('n-errors').className = `count${data.reports.filter(isOpen).some((r) => Date.parse(r.at) >= Date.now() - DAY_MS) ? ' alert' : ''}`;
   renderOverview();
   renderPeople();
   renderErrors();
@@ -411,18 +412,18 @@ function chartHtml(m, i) {
 
 function attention() {
   const t = Date.now(), items = [];
-  const day1 = data.reports.filter((r) => Date.parse(r.at) >= t - DAY_MS);
-  const sent7 = data.reports.filter((r) => r.sent && Date.parse(r.at) >= t - 7 * DAY_MS);
+  const day1 = data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= t - DAY_MS);
+  const sent7 = data.reports.filter(isOpen).filter((r) => r.sent && Date.parse(r.at) >= t - 7 * DAY_MS);
   if (sent7.length) items.push({ tone: 'bad', text: `<b>${sent7.length} ${sent7.length === 1 ? 'report' : 'reports'} sent by players</b> in the last 7 days`,
     sub: sent7.map((r) => r.note || r.message).slice(0, 2).join(' · '), act: 'sent', label: 'Read them' });
   if (day1.length) items.push({ tone: 'warn', text: `<b>${day1.length} error ${day1.length === 1 ? 'report' : 'reports'}</b> in the last 24 hours`,
     sub: `the last ${ago(day1[0].at)}: ${day1[0].message}`, act: 'errors', label: 'Open' });
-  const top = groups(data.reports.filter((r) => Date.parse(r.at) >= t - 7 * DAY_MS))[0];
+  const top = groups(data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= t - 7 * DAY_MS))[0];
   if (top && top.n >= 2) items.push({ tone: 'warn', text: `<b>One message came ${top.n} times</b> in 7 days, from ${top.who.size} ${top.who.size === 1 ? 'person' : 'people'}`,
     sub: top.message, act: `msg`, msg: top.message, label: 'Show' });
   const noCard = (library ?? []).filter((e) => e.card === undefined).length;
   if (noCard) items.push({ tone: 'warn', text: `<b>${noCard} ${noCard === 1 ? 'database has' : 'databases have'} no picture yet</b> in the library`, sub: 'Library, Make their pictures', act: 'library', label: 'Go' });
-  if (!items.length) items.push({ tone: 'good', text: '<b>Nothing to look at.</b> No error reports in the last 24 hours, none sent by a player in 7 days.' });
+  if (!items.length) items.push({ tone: 'good', text: '<b>Nothing to look at.</b> No open error reports in the last 24 hours, none sent by a player in 7 days.' });
   return items;
 }
 
@@ -462,7 +463,7 @@ function renderOverview() {
     b.onclick = () => {
       const a = items[Number(b.dataset.act)];
       if (a.act === 'library') { go('library'); return; }
-      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', msg: a.act === 'msg' ? a.msg : null, who: null, shown: 25 };
+      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', msg: a.act === 'msg' ? a.msg : null, who: null, shown: 25 };
       renderErrors();
       go('errors');
     };
@@ -634,7 +635,10 @@ function renderPeople() {
 }
 
 // ---- Error reports ----
-let errState = { kind: 'all', msg: null, who: null, text: '', shown: 25 };
+let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25 };
+// A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
+const isOpen = (r) => (r.state ?? 'open') === 'open';
+const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
 const groups = (reports) => {
   const by = new Map();
   for (const r of reports) {
@@ -648,7 +652,7 @@ const emailOf = (id) => peopleById.get(id)?.email;
 const whoOf = (id) => { const p = peopleById.get(id); return p?.email ?? (p?.account ? emailOf(p.account) : null) ?? `anonymous ${id.slice(2, 10)}`; };
 function showErrorsOf(id) {
   const ids = new Set([id, ...data.people.filter((p) => p.account === id).map((p) => p.id)]);
-  errState = { ...errState, kind: 'all', msg: null, who: { ids, label: whoOf(id) }, shown: 25 };
+  errState = { ...errState, kind: 'all', state: 'all', msg: null, who: { ids, label: whoOf(id) }, shown: 25 };
   renderErrors();
   go('errors');
 }
@@ -656,6 +660,20 @@ $('err-filter').oninput = (e) => { errState.text = e.target.value; errState.show
 $('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; errState.shown = 25; renderErrors(); } };
 $('err-active').onclick = (e) => { const b = e.target.closest('[data-clear]'); if (b) { errState[b.dataset.clear] = null; renderErrors(); } };
 $('groups').onclick = (e) => { const b = e.target.closest('[data-group]'); if (b) { const m = shownGroups[Number(b.dataset.group)].message; errState.msg = errState.msg === m ? null : m; errState.shown = 25; renderErrors(); } };
+$('err-states').onclick = (e) => { const b = e.target.closest('[data-es]'); if (b) { errState.state = b.dataset.es; errState.shown = 25; renderErrors(); } };
+$('reports').onchange = async (e) => {
+  const sel = e.target.closest('[data-state]');
+  if (!sel) return;
+  const r = data.reports[Number(sel.dataset.state)], was = r.state ?? 'open';
+  sel.disabled = true;
+  try {
+    const res = await fetch('/api/admin/errors', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, state: sel.value }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
+    r.state = sel.value;
+  } catch (err) { sel.value = was; alert(`The state was not saved: ${err.message}`); }
+  sel.disabled = false;
+  renderErrors();
+};
 $('errors-more').onclick = () => { errState.shown += 25; renderErrors(); };
 $('reports').onclick = (e) => {
   const open = e.target.closest('[data-report]');
@@ -678,9 +696,13 @@ function renderErrors() {
   const f = errState.text.trim().toLowerCase();
   const byText = all.filter((r) => !f || `${r.message} ${r.note ?? ''} ${whoOf(r.id)} ${r.browser ?? ''}`.toLowerCase().includes(f))
     .filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id));
+  const stateOf = (r) => r.state ?? 'open';
+  $('err-states').innerHTML = [...STATES, ['all', 'Any state']].map(([k, label]) =>
+    `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => k === 'all' || stateOf(r) === k).length}</span></button>`).join('');
+  const byState = byText.filter((r) => errState.state === 'all' || stateOf(r) === errState.state);
   $('err-kinds').innerHTML = [['all', 'All'], ['sent', 'Sent by the player']].map(([k, label]) =>
-    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byText.filter((r) => k === 'all' || r.sent).length}</span></button>`).join('');
-  const list = byText.filter((r) => errState.kind === 'all' || r.sent);
+    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byState.filter((r) => k === 'all' || r.sent).length}</span></button>`).join('');
+  const list = byState.filter((r) => errState.kind === 'all' || r.sent);
   $('err-active').innerHTML = [errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
     errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join('');
   $('err-active').hidden = !errState.msg && !errState.who;
@@ -693,7 +715,8 @@ function renderErrors() {
       <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
         r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}</td>
       <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div></td>
-      <td class="actions"><button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button></td></tr>`;
+      <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
+        <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button></td></tr>`;
   }).join('') : `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`;
   $('errors-more').innerHTML = list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '';
 }

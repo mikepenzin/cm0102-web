@@ -414,3 +414,126 @@ test('the browser\'s language: kept with the person, counted by its first part o
   const { languages } = await s.summary();
   assert.deepEqual(languages, [{ lang: 'pt', people: 2 }, { lang: '?', people: 1 }, { lang: 'de', people: 1 }, { lang: 'xxxxxxxxxxxxxxxx', people: 1 }]);
 });
+
+test('the support token: the error reports and one report to read, nothing else of the admin page', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-support-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats({ store: memoryStore() });
+  const { key } = await stats.report({ anon: A, message: 'The game stopped: RuntimeError', log: ['a', 'b'], engine: 'v1' }, null);
+  const SUPPORT = 'support-token-of-16-chars', ADMIN = 'a-token-of-16-chars-or-more';
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: ADMIN, supportToken: SUPPORT });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const as = (token, path, opts = {}) => fetch(`${base}${path}`, { ...opts, headers: { authorization: `Bearer ${token}`, ...opts.headers } });
+  try {
+    const list = await as(SUPPORT, '/api/admin/errors');
+    assert.equal(list.status, 200);
+    const { reports } = await list.json();
+    assert.deepEqual(reports.map((r) => [r.key, r.message]), [[key, 'The game stopped: RuntimeError']], 'the reports, newest first');
+    const one = await as(SUPPORT, `/api/admin/report?key=${encodeURIComponent(key)}`);
+    assert.equal(one.status, 200);
+    assert.deepEqual((await one.json()).log, ['a', 'b']);
+    for (const [path, opts] of [['/api/admin/stats'], ['/api/admin/members'], ['/api/admin/early'], ['/api/admin/backgrounds'],
+      ['/api/admin/cloud', { method: 'POST', body: '{}' }], ['/api/admin/errors', { method: 'POST', body: '{}' }]]) {
+      assert.equal((await as(SUPPORT, path, opts)).status, 403, `${opts?.method ?? 'GET'} ${path}: not with the support token`);
+    }
+    assert.equal((await as('another-token-of-16-chars', '/api/admin/errors')).status, 403, 'a wrong token');
+    assert.equal((await fetch(`${base}/api/admin/errors`)).status, 401, 'no token');
+    assert.equal((await as(ADMIN, '/api/admin/errors')).status, 200, 'the admin token reads them too');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a report\'s state: open until set; fixed, no fix or no need to fix; kept in the store; in the admin page\'s summary', async () => {
+  const store = memoryStore();
+  const s = createStats({ store });
+  const { key } = await s.report({ anon: A, message: 'The game stopped: RuntimeError', log: ['a'], engine: 'v1' }, null);
+  assert.deepEqual(await s.states(), {}, 'every report is open at first');
+  assert.equal((await s.setState(key, 'fixed', 'boss@example.com')).state, 'fixed');
+  assert.equal((await s.setState(key, 'maybe', 'x')).error, 'a state: open, fixed, nofix, notneeded, feature or claude');
+  assert.equal((await s.setState(key, 'feature', 'x')).state, 'feature', 'a report that is really a feature request');
+  assert.equal((await s.setState(key, 'fixed', 'boss@example.com')).state, 'fixed');
+  assert.equal((await s.setState('reports/../x.json', 'fixed', 'x')).error, 'no such report');
+  await s.flush();
+  const again = createStats({ store });                    // another machine, or after a restart: read from the store
+  assert.equal((await again.states())[key].state, 'fixed');
+  assert.equal((await again.states())[key].by, 'boss@example.com');
+  await again.setState(key, 'open', 'boss@example.com');
+  assert.deepEqual(await again.states(), {}, 'open again: no entry');
+  await again.setState(key, 'notneeded', 'boss@example.com');
+  assert.equal((await again.summary()).reports[0].state, 'notneeded', 'the summary\'s reports carry it');
+});
+
+test('a report\'s state by route: the admin page or the token; the support token too, and still nothing else', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-state-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats({ store: memoryStore() });
+  const { key } = await stats.report({ anon: A, message: 'boom', log: ['a'], engine: 'v1' }, null);
+  const SUPPORT = 'support-token-of-16-chars', ADMIN = 'a-token-of-16-chars-or-more';
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: ADMIN, supportToken: SUPPORT });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const put = (token, body) => fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await put(SUPPORT, { key, state: 'fixed' })).status, 200, 'the support token marks a report it fixed');
+    const { reports } = await (await fetch(`${base}/api/admin/errors`, { headers: { authorization: `Bearer ${SUPPORT}` } })).json();
+    assert.equal(reports[0].state, 'fixed', 'the list carries the state');
+    assert.equal((await put(ADMIN, { key, state: 'nofix' })).status, 200);
+    assert.equal((await put(ADMIN, { key, state: 'maybe' })).status, 400);
+    assert.equal((await put(ADMIN, { key: 'reports/2026-01-01/1-zzzzzz.json', state: 'fixed' })).status, 404, 'no such report');
+    assert.equal((await fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { authorization: `Bearer ${SUPPORT}` } })).status, 403, 'still nothing else');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the support token\'s small reads: the list by state and a number, a report\'s last log lines; Ask Claude', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-small-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const stats = createStats({ store: memoryStore() });
+  const log = Array.from({ length: 50 }, (_, i) => `line ${i}`);
+  const keys = [];
+  for (const m of ['one', 'two', 'three']) keys.push((await stats.report({ anon: A, message: m, log, engine: 'v1' }, null)).key);
+  const SUPPORT = 'support-token-of-16-chars';
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, supportToken: SUPPORT });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const auth = { authorization: `Bearer ${SUPPORT}` };
+  const get = (q) => fetch(`${base}${q}`, { headers: auth });
+  try {
+    const put = await fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ key: keys[0], state: 'claude' }) });
+    assert.equal(put.status, 200, 'Ask Claude is a state');
+    let { reports } = await (await get('/api/admin/errors?state=claude')).json();
+    assert.deepEqual(reports.map((r) => r.message), ['one'], 'only the reports in that state');
+    ({ reports } = await (await get('/api/admin/errors?state=open&limit=1')).json());
+    assert.equal(reports.length, 1, 'no more than the limit');
+    assert.equal(reports[0].message, 'three', 'the newest first');
+    assert.equal((await get('/api/admin/errors?state=maybe')).status, 400);
+    assert.equal((await get('/api/admin/errors?limit=0')).status, 400);
+    const full = await (await get(`/api/admin/report?key=${encodeURIComponent(keys[1])}`)).json();
+    assert.equal(full.log.length, 50, 'the whole log without tail');
+    const tail = await (await get(`/api/admin/report?key=${encodeURIComponent(keys[1])}&tail=5`)).json();
+    assert.deepEqual(tail.log, ['line 45', 'line 46', 'line 47', 'line 48', 'line 49'], 'its last lines');
+    assert.equal(tail.logLines, 50, 'and how many there are');
+    assert.equal((await get(`/api/admin/report?key=${encodeURIComponent(keys[1])}&tail=x`)).status, 400);
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
