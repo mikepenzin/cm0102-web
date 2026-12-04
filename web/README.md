@@ -933,7 +933,10 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
   localStorage with its step ("downloading the game files", "Loading game data", "in the game") and takes it off when
   it closes or stops on its own. A mark that the next visit finds (and no other tab plays) puts a line in the start box,
   "The game stopped suddenly on your last visit … most likely … too much memory", with an iPhone's own advice; the log
-  and the statistics (a report "sudden stop") have it too.
+  and the statistics (a report "sudden stop") have it too. The mark also says when the page is in the background
+  (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
+  saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
+  report and no line in the start box. One with a cloud save coming still is both (its report ends "(in the background)").
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.
