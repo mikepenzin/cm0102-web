@@ -365,6 +365,39 @@ static uint32_t list_alloc(uint32_t size, uint32_t want)
     return a;
 }
 
+/* The last frees of 64-byte blocks (room 64, the class of the 54-byte copy of the training screen's Coaches panel),
+ * newest last, with the game code that freed each: the caller of the CRT free 0x9452ca at [ebp + 4] and the first
+ * words of the stack that look like return addresses of the game's code. A fix that finds a block freed under it
+ * names its freer from here (rt_heap_freed_by; win/coaches_panel.c). It changes no block. */
+#define FREED_KEEP 256
+#define FREED_CALLERS 6
+static struct { uint32_t addr, callers[FREED_CALLERS]; } freed[FREED_KEEP];
+static uint32_t freed_next;
+
+static void freed_note(uint32_t a)
+{
+    uint32_t k = freed_next++ % FREED_KEEP, n = 0;
+    freed[k].addr = a;
+    freed[k].callers[n++] = cpu.ebp ? rd32(g_mem, cpu.ebp + 4) : 0;
+    for (uint32_t i = 0; i < 64 && n < FREED_CALLERS; i++) {
+        uint32_t v = rd32(g_mem, cpu.esp + 4 * i);
+        if (v >= 0x401000u && v < 0x960000u) freed[k].callers[n++] = v;
+    }
+    while (n < FREED_CALLERS) freed[k].callers[n++] = 0;
+}
+
+int rt_heap_freed_by(uint32_t addr, uint32_t *callers, int max)
+{
+    for (uint32_t j = 0; j < FREED_KEEP && j < freed_next; j++) {
+        uint32_t k = (freed_next - 1 - j) % FREED_KEEP;
+        if (freed[k].addr != addr) continue;
+        int n = max < FREED_CALLERS ? max : FREED_CALLERS;
+        for (int i = 0; i < n; i++) callers[i] = freed[k].callers[i];
+        return n;
+    }
+    return 0;
+}
+
 static void list_free(uint32_t a)
 {
     if (a < RT_HEAP_BASE + HDR || a >= heap_top || h_state(a) != MAGIC_USED) {
@@ -380,6 +413,7 @@ static void list_free(uint32_t a)
         rt_fatal("free of %#x, which is not a heap block (from %#x)", a, rd32(g_mem, cpu.esp));
     }
     uint32_t room = h_room(a);
+    if (room == 64) freed_note(a);
     if (room <= SMALL_MAX) {
         h_set(a, 0, room, MAGIC_FREE);
         wr32(g_mem, a, small_free[room / 16]);
