@@ -1233,6 +1233,8 @@ export default {
   "Add a picture": "Ajouter une image",
   "Your own background pictures are for Club Legends.": "Les images de fond personnelles sont réservées aux Club Legends.",
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Au prochain lancement du jeu. Activez Background Changes dans les Game Settings du jeu pour voir une nouvelle image à chaque écran.",
+  "Apply": "Appliquer",
+  "Applied: the game shows these pictures from its next start.": "Appliqué : le jeu affiche ces images dès son prochain démarrage.",
   "Champions!": "Champions !",
   "Runners-up!": "Vice-champions !",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Champions ! {club} a remporté la {league} {season} avec {pts} points.",

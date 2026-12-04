@@ -1233,6 +1233,8 @@ export default {
   "Add a picture": "Legg til et bilde",
   "Your own background pictures are for Club Legends.": "Egne bakgrunnsbilder er for Club Legends.",
   "From the next start of the game. Turn on Background Changes in the game's Game Settings to see a new picture on each screen.": "Fra neste start av spillet. Slå på Background Changes i spillets Game Settings for å se et nytt bilde på hver skjerm.",
+  "Apply": "Bruk",
+  "Applied: the game shows these pictures from its next start.": "Brukt: spillet viser disse bildene fra neste oppstart.",
   "Champions!": "Seriemestere!",
   "Runners-up!": "Nummer to!",
   "🏆 Champions! {club} won the {league} {season} with {pts} points.": "🏆 Seriemestere! {club} vant {league} {season} med {pts} poeng.",

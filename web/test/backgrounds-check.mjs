@@ -49,9 +49,16 @@ try {
     check('Pictures: the game\'s, then the admin\'s published sets', opts.join() === "The game's pictures,Example grounds", opts.join());
     check('own pictures: the Club Legends line for a free player, no Add', /for Club Legends/.test(await p.textContent('#settings-backgrounds'))
       && await p.locator('#bg-file').count() === 0);
+    const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-backgrounds') ?? '{}').pick ?? null);
+    check('Apply beside Pictures, off while nothing is changed', await p.locator('#bg-apply').isDisabled());
     await p.selectOption('#bg-pick', `set:${SET}`);
     await p.waitForSelector('#settings-backgrounds .bg-strip img');
     check('the chosen set shows its pictures', await p.locator('#settings-backgrounds .bg-strip img').count() === 2);
+    check('a choice not applied yet: nothing kept, Apply on', await kept() === null && await p.locator('#bg-apply').isEnabled(), String(await kept()));
+    await p.click('#bg-apply');
+    await p.waitForSelector('#bg-applied');
+    check('Apply keeps it, says from the next start, and is off again', await kept() === 'set' && await p.locator('#bg-apply').isDisabled()
+      && /next start/.test(await p.textContent('#bg-applied')), String(await kept()));
     await shot(p, 'set');
     await p.click('#account-close');
     await p.reload();
@@ -139,18 +146,23 @@ try {
     check('Use my own pictures: a choice beside the game\'s pictures, not ticked', await tick() === 'off', await tick());
     await p.selectOption('#bg-pick', 'mine');
     await p.waitForTimeout(400);                          // the tab draws again
+    await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('with My pictures: ticked, and cannot be unticked', await tick() === 'on fixed' && await stored() === 'mine', `${await tick()} ${await stored()}`);
     await p.selectOption('#bg-pick', `set:${SET}`);
     await p.waitForTimeout(400);                          // the tab draws again
+    await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('a set after My pictures: the set alone, Use my own pictures unticked to choose', await tick() === 'off' && await stored() === 'set', `${await tick()} ${await stored()}`);
     await p.check('#bg-mine');
     await p.waitForTimeout(400);                          // the tab draws again
+    await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('ticked with a set: mine and the set', await tick() === 'on' && await stored() === 'mine+set', `${await tick()} ${await stored()}`);
     await p.selectOption('#bg-pick', 'game');
     await p.waitForTimeout(400);                          // the tab draws again
+    await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('the game\'s pictures, still ticked: mine and the game\'s', await tick() === 'on' && await stored() === 'mine+game', `${await tick()} ${await stored()}`);
     await p.uncheck('#bg-mine');
     await p.waitForTimeout(400);                          // the tab draws again
+    await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('unticked: the game\'s pictures alone', await stored() === 'game');
     await shot(p, 'choice');
     const jpeg = await p.evaluate(async (u) => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), `/api/backgrounds/sets/${SET}/00000000000000c0.jpg`);
@@ -202,6 +214,7 @@ try {
     await p.click('#bg-ok');
     await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 1, null, { timeout: 10000 }).catch(() => {});
     await p.selectOption('#bg-pick', `set:${SET}`);
+    await p.click('#bg-apply');
     await p.click('#account-close');
     await p.reload();
     await start(p);

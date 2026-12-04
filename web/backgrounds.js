@@ -72,6 +72,8 @@ const jpegOf = (canvas, q) => new Promise((resolve) => canvas.toBlob(resolve, 'i
 export function mountBackgrounds({ me, access, signIn = () => {}, joining = () => {}, log = () => {} }) {
   const box = $('settings-backgrounds');
   let sets = null, pending = null;                // the admin's sets (null: not asked yet); a picture to add, cropped
+  // The choice in the tab, not applied yet ({ pick, set }, null: the one kept); applied: Apply was just pressed.
+  let draft = null, applied = false;
   const legend = () => { const u = me()?.user; return Boolean(u && (u.level === 'legend' || u.admin)); };
   const owner = () => (legend() ? String(me().user.email ?? '').toLowerCase() || null : null);
   const gone = (o) => read(GONE + o, []), setGone = (o, ids) => write(GONE + o, ids);
@@ -149,7 +151,8 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     const a = access();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
     const list = sets ?? await loadSets();
-    const c = choice(), own = await ownPictures(owner());
+    const kept = choice(), c = draft ?? kept, own = await ownPictures(owner());
+    const changed = Boolean(draft) && (draft.pick !== kept.pick || (draft.set ?? null) !== (kept.set ?? null));
     // The choice: the game's pictures, a set or (a Club Legend) My pictures only; and Use my own pictures, to add a Club
     // Legend's to the game's or the set's (ticked, and not to be changed, with My pictures).
     const opts = [['game', null, t("The game's pictures")], ...list.map((s) => ['set', s.id, s.name])];
@@ -159,7 +162,9 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     const now = value(base, base === 'set' ? c.set : null);
     const shown = c.pick.endsWith('set') ? list.find((s) => s.id === c.set) : null;
     box.innerHTML = `<p class="row lang-row"><label for="bg-pick">${esc(t('Pictures'))}</label> <select id="bg-pick">${opts.map(([p, s, label]) =>
-        `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select>${a.badge ?? ''}</p>
+        `<option value="${esc(value(p, s))}"${value(p, s) === now ? ' selected' : ''}${s ? ' data-raw' : ''}>${esc(label)}</option>`).join('')}</select>
+        <button id="bg-apply" class="small${changed ? ' primary' : ''}"${changed ? '' : ' disabled'}>${esc(t('Apply'))}</button>${a.badge ?? ''}</p>
+      ${applied && !changed ? `<p class="small" id="bg-applied" role="status">${esc(t('Applied: the game shows these pictures from its next start.'))}</p>` : ''}
       ${legend() ? `<label class="small check bg-mine"><input type="checkbox" id="bg-mine"${c.pick.startsWith('mine') ? ' checked' : ''}${c.pick === 'mine' ? ' disabled' : ''}> <span>${esc(t('Use my own pictures'))}</span></label>` : ''}
       ${shown ? `<div class="bg-strip">${shown.pictures.map((p) => `<img src="${picUrl(shown.id, p.id, true)}" alt="" loading="lazy">`).join('')}</div>` : ''}
       ${legend() ? `<div id="bg-own"><p class="small"><b>${esc(t('Your own pictures'))}</b> (${own.length}/${MAX_OWN})</p>
@@ -179,11 +184,12 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     if (e.target.id === 'bg-pick' || e.target.id === 'bg-mine') {
       const [base, set = null] = $('bg-pick').value.split(':');
       // Use my own pictures adds them to the game's or the set's; coming from My pictures it starts unticked.
-      const was = choice().pick, tick = $('bg-mine');
+      // Kept only with Apply.
+      const was = (draft ?? choice()).pick, tick = $('bg-mine');
       const mine = Boolean(tick?.checked) && !(e.target.id === 'bg-pick' && was === 'mine');
       const pick = base === 'mine' ? 'mine' : mine ? `mine+${base}` : base;
-      write(CHOICE, { pick, set });
-      log(`page: backgrounds: ${pick}${set ? `:${set}` : ''}`);
+      draft = { pick, set };
+      applied = false;
       draw();
     } else if (e.target.id === 'bg-file' && e.target.files?.[0]) {
       const f = e.target.files[0];
@@ -197,6 +203,14 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     if (e.target.closest('[data-bg-signin], [data-early-signin]')) { signIn(); return; }
     if (e.target.closest('.early-join')) { joining(); return; }
     if (e.target.id === 'bg-cancel') { pending = null; draw(); return; }
+    if (e.target.id === 'bg-apply' && draft) {
+      write(CHOICE, draft);
+      log(`page: backgrounds: ${draft.pick}${draft.set ? `:${draft.set}` : ''}`);
+      draft = null;
+      applied = true;
+      draw();
+      return;
+    }
     if (e.target.id === 'bg-ok' && pending) {
       const o = owner();
       if (o && (await ownPictures(o)).length < MAX_OWN) await putOwn({ id: hexId(), blob: pending, added: Date.now(), owner: o });
@@ -219,7 +233,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
 
   return {
     // Settings, Backgrounds is shown: the section, and the own pictures of the cloud.
-    show() { draw(); sync().then(() => draw()); },
+    show() { draft = null; applied = false; draw(); sync().then(() => draw()); },
     sync,
     // Before the game starts (loader.js): the chosen pictures into /game/Pictures as RGN of the screen's size, and the
     // pool of pics.cfg. Nothing for the game's own pictures (and nothing asked of the network). The start does not wait
