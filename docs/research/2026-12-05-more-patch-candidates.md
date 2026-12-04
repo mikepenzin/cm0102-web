@@ -7,6 +7,8 @@ a screen shows or how a screen is used, never a decision of the game. Nothing of
 each candidate needs its own note that reads the game's code at the patch's offsets and cites the functions.
 
 The names and one-line descriptions below are the patcher's (its .txt files); none is checked against the code yet.
+Every patch of the zip and of the main window now has a feature folder in `docs/features/patcher/` (README.md there:
+the list): what it does, how it would come in, and the addresses and functions it touches.
 
 ## Already in the Bosman Edition
 
