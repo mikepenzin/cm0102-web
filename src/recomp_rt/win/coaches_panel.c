@@ -15,7 +15,12 @@
  * did, and runs none of the original: nothing is copied from the freed block and nothing is freed twice. With the
  * copy in use the handler runs as before. RECOMP_TEST_COACHES_FREED=1 frees the copy before the first call of the
  * handler, as the first of two clicks would, and RECOMP_COACHES_PANEL=keep turns the fix off, for the test that
- * the original then stops (tests/smoke/coaches_panel_run.py). */
+ * the original then stops (tests/smoke/coaches_panel_run.py).
+ *
+ * Two reports of 2 and 3 December 2026 had the line of this fix and then stopped in the heap (list_alloc, "memory
+ * access out of bounds"), so the copy may be freed by other code while the panel is open, whose later use breaks the
+ * heap. The line says which code freed the copy last (rt_heap_freed_by: the caller of free and return addresses of
+ * the stack), for the next report. */
 #include "win.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,7 +58,12 @@ RT_WRAP(008baea0, coaches_panel_event)
         fprintf(stderr, "recomp: coaches panel: test: the copy %#x freed before the handler\n", copy);
     }
     if (copy && !rt_heap_live(copy) && !(getenv("RECOMP_COACHES_PANEL") && !strcmp(getenv("RECOMP_COACHES_PANEL"), "keep"))) {
-        fprintf(stderr, "recomp: coaches panel: its copy %#x is freed already: the panel closes\n", copy);
+        uint32_t by[6];
+        int n = rt_heap_freed_by(copy, by, 6);
+        fprintf(stderr, "recomp: coaches panel: its copy %#x is freed already: the panel closes; freed by", copy);
+        if (!n) fprintf(stderr, " (not among the last frees)");
+        for (int i = 0; i < n; i++) if (by[i]) fprintf(stderr, " %#x", by[i]);
+        fprintf(stderr, "\n");
         rt_ret_stdcall(PANEL_CLOSE, 0);
         return;
     }

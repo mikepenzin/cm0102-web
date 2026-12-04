@@ -53,6 +53,9 @@ void wrf80(uint8_t *m, uint32_t a, double v);
  * vtable, and the old test (below 0xfff00000) let a debt of a few million through. */
 uint32_t rt_heap_top(void);
 int rt_heap_live(uint32_t addr);   /* a heap block in use (heap.c) */
+/* The game code that last freed the 64-byte block addr (callers[0] the caller of free, then return addresses of the
+ * stack), as many as max; 0 when none of the last 256 such frees was of addr (heap.c). */
+int rt_heap_freed_by(uint32_t addr, uint32_t *callers, int max);
 /* Also not 0x21000000 to 0x60000000: no block of the game lies there (the native RECOMP_GUARD protects the range),
  * but in the browser it holds the engine's own data, C stack and heap (host/web.c), so a sum of money in that range
  * taken for a pointer would read, or let the runtime write, the engine's memory. */
