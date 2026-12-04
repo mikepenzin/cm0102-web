@@ -179,7 +179,9 @@ def readme(f, rows, misc_root, main, text_end):
            'copied; the Bosman Edition makes the same change in its own code. ' + f.get('source', '') + '\n',
            '## What it does\n', f['what'].strip() + '\n',
            '## How it would work in the Bosman Edition\n', f['how'].strip() + '\n']
-    if f['category'] in ('progress', 'screen', 'borderline'):
+    if f['category'] == 'done':
+        pass
+    elif f['category'] in ('progress', 'screen', 'borderline'):
         out.append(COMMON_OPTION)
     elif f['category'] == 'tech':
         out.append(COMMON_TECH)

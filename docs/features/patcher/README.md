@@ -14,12 +14,12 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 - Show hidden attributes (main window `addadditionalcolumns`): option `hidden_attributes`
 - Show star players (main window `showstarplayers`): star players, 0.8.0, on by default
 
-## Asked for by a player, in progress
+## Asked for by a player, done (off by default; Club Legends first)
 
 | Folder | What it does |
 |---|---|
-| [all-jobs-in-one-place](all-jobs-in-one-place/README.md) | Job Centre lists every open job of the chosen nation; International lists every national team job (asked by a player as "AllJobsTogether") |
-| [chairman-attributes](chairman-attributes/README.md) | a chairman's attributes on his profile (a forum patch, not in the patcher's repository) |
+| [all-jobs-in-one-place](all-jobs-in-one-place/README.md) | option `all_jobs_together`: Job Information lists the open and insecure jobs of every chosen nation on each nation's page, and on International with the national sides (asked for as "AllJobsTogether") |
+| [chairman-attributes](chairman-attributes/README.md) | option `chairman_attributes`: a chairman's Profile tab shows his seven chairman lines (a forum patch, not in the patcher's repository) |
 
 ## A screen only (the kind of the earlier options)
 

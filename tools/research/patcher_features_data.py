@@ -6,6 +6,7 @@ H = 'hodgy Patches'
 F = 'fairedinkum Patches'
 
 CATEGORIES = {
+    'done': 'Asked for by a player, done (off by default; Club Legends first)',
     'progress': 'Asked for by a player, in progress',
     'screen': 'A screen only (the kind of the earlier options)',
     'borderline': 'Close, but it changes what happens',
@@ -25,50 +26,45 @@ ALREADY_IN = [
 
 FEATURES = [
     # ---------------------------------------------------------------- asked for, in progress
-    dict(slug='all-jobs-in-one-place', category='progress', title='All open jobs on one list',
-         short='Job Centre lists every open job of the chosen nation; International lists every national team job '
-               '(asked by a player as "AllJobsTogether")',
+    dict(slug='all-jobs-in-one-place', category='done', title='All open jobs on one list',
+         short='option `all_jobs_together`: Job Information lists the open and insecure jobs of every chosen nation '
+               'on each nation\'s page, and on International with the national sides (asked for as "AllJobsTogether")',
          source='Patch AllAvailableJobsInOnePlace (by John Locke; champman0102.net viewtopic.php?p=77352).',
          patches=[(M, 'AllAvailableJobsInOnePlace')],
          what="""
-The original's list of open jobs is split by division. With the patch, choosing a nation lists every open club job of
-that nation on one list, and choosing International lists every open national team job.
+Job Information (the manager's menu) lists the clubs whose manager's job is open or insecure, for one nation at a
+time, and the national sides on International. With the patch every nation's page lists the clubs of every nation
+chosen at the start, and International lists them as well as the national sides.
 """,
          how="""
-An option, off by default, say `all_jobs_list` ("All open jobs on one list"). With it on, the jobs screen gathers the
-jobs of every division of the chosen nation (and every national team for International) into one list. Only what the
-screen lists changes: the jobs, the board's choice and the applications are the original's.
-""",
-         start="""
-Read the function(s) below: find where the jobs screen picks the division's jobs and what the patch's jump or limit
-change does; check that applying from the merged list calls the same code as from the original list. A new session
-already has a prompt for this one (with ChairmanAttributes).
+Done: the option `all_jobs_together`, off by default (Squads tab of the Options box; Settings, Patches on the page,
+features.js `all-jobs-together`). The jump 0x6b1030 of Job Information's build 0x6b0b10 always jumps with it on
+(src/recomp_rt/win/all_jobs.c, tools/recomp/all_jobs.py). Research, what the screen shows off and on, and the checks:
+docs/research/2026-12-04-jobs-and-chairman-options.md.
 """,
          questions="""
-- Does the merged list keep the original's order (by reputation, by division)? Mike decides the order if not.
-- A very long list: does the screen scroll (the original's list widget) or cut it?
+- None open. The list keeps the original's order (by job security) and pages above 100 rows, as the original.
 """),
-    dict(slug='chairman-attributes', category='progress', title="A chairman's attributes on his profile",
-         short="a chairman's attributes on his profile (a forum patch, not in the patcher's repository)",
-         source='Not in the patcher: a patch posted on champman0102.net (ChairmanAttributes); find the post first.',
+    dict(slug='chairman-attributes', category='done', title="A chairman's attributes on his profile",
+         short="option `chairman_attributes`: a chairman's Profile tab shows his seven chairman lines (a forum patch, "
+               "not in the patcher's repository)",
+         source='Not in the patcher: ChairmanAttributes of the CM0102 Starter Kit\'s Misc Patches (a forum patch). '
+                'Its bytes were not reached; the change is read from the game\'s code.',
          patches=[],
          what="""
-A chairman's profile shows his attributes (the original keeps them hidden). The Squad Hub of the page already shows
-them (Managers tab, "As a chairman"); this would show them in the game's own profile screen.
+A chairman's Profile tab shows his Business Acumen, Discipline, Interference, Man Handling, Patience, Resources and
+Ambition, each a number and words; the original draws them only with a developers' bit that no normal game sets.
+Other non-players such as Managing Directors show nothing new. The Squad Hub of the page shows them too (Managers
+tab, "As a chairman").
 """,
          how="""
-An option, off by default (a hidden value: the same exception as `manager_attributes`, Mike's call), say
-`chairman_attributes`. Likely the same kind of change as `manager_attributes`: the staff profile builder 0x870650 and
-the Profile tab 0x87a510 decide which staff get a Profile tab; a chairman is a staff record of another type.
-""",
-         start="""
-Read `src/recomp_rt/win/manager_attributes.c` and the note docs/research/2026-12-03-patch-options.md (section
-manager_attributes); in 0x870650 and 0x87a510 find the test that leaves a chairman without the Profile tab. Ask the
-player for the forum post if one exists, to compare the places it changes.
+Done: the option `chairman_attributes`, off by default (Squads tab of the Options box; Settings, Patches on the page,
+features.js `chairman-attributes`). The je 0x87b11c of the Profile tab 0x87a510 does not jump with it on
+(src/recomp_rt/win/chairman_attributes.c, tools/recomp/chairman_attributes.py). Research, what the profile shows off
+and on, and the checks: docs/research/2026-12-04-jobs-and-chairman-options.md.
 """,
          questions="""
-- Which attributes does a chairman have in the data (the Squad Hub reads them: web/editor.js)?
-- Does the profile screen have room for them, or do they need their own tab?
+- The patch's own lines, if a player has them: compare them with the one jump the option changes.
 """),
     # ---------------------------------------------------------------- screen only
     dict(slug='combined-appearances', category='screen', title='Appearances as one number',

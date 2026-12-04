@@ -16,12 +16,11 @@ the list): what it does, how it would come in, and the addresses and functions i
   `uncapped_attributes`. FindAllPlayers: `full_player_search`. Coloured attributes: `attribute_colours`. Show hidden
   attributes: `hidden_attributes`. Show star players: star players (0.8.0, on by default).
 
-## Asked for, in progress
+## Asked for, done
 
-- AllAvailableJobsInOnePlace (Misc; the player's "AllJobsTogether"): all open jobs on one list; International shows
-  the national jobs.
-- ChairmanAttributes: not in the patcher's repository (a forum patch, champman0102.net); a chairman's attributes on his
-  profile. The Squad Hub already shows them (Managers tab, "As a chairman").
+- AllAvailableJobsInOnePlace (Misc; the player's "AllJobsTogether"): option `all_jobs_together`.
+- ChairmanAttributes (not in the patcher's repository; a forum patch): option `chairman_attributes`.
+- Both: docs/research/2026-12-04-jobs-and-chairman-options.md.
 
 ## Candidates: a screen only (the same kind)
 
