@@ -151,7 +151,7 @@ export function drawPicture(canvas, r) {
 // button (dimmed when the save has no finished season).
 export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, signIn = () => {}, joining = () => {} }) {
   const dialog = $('review'), body = $('review-body'), title = $('review-title');
-  let career = null, file = null, manager = null, view = 'seasons', review = null, busy = false;
+  let career = null, file = null, version = '', manager = null, view = 'seasons', review = null, busy = false;
 
   const close = () => dialog.close();
   $('review-close').onclick = close;
@@ -244,7 +244,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', shareText(r));
     body.querySelector('.rv-picture').append(picture);
-    links.get(linkKey())?.then(showText, () => {});            // a link made before: its text
+    links.get(linkKey())?.then((url) => showText(r, url), () => {});   // a link made before: its text
   }
 
   async function savePicture() {
@@ -255,10 +255,11 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   }
   // Share, as a song from Spotify: the season's text with a link (shares.mjs) whose preview in the app is the picture.
   // On a phone the share sheet takes them; on a computer they go to the clipboard, to paste into a post. The link is
-  // made once for a season and a language. Without one (signed out, or the server did not take it), a phone shares the
+  // made once for a season of a save's version and a language; one that comes after the player left that review is not
+  // used (the next press of Share there takes it). Without one (signed out, or the server did not take it), a phone shares the
   // picture file with the text, and a computer saves the picture and copies the text.
   const links = new Map();
-  const linkKey = () => `${file}|${manager}|${review.year}|${language()}`;
+  const linkKey = () => `${file}|${version}|${manager}|${review.year}|${language()}`;
   function shareLink() {
     const key = linkKey();
     if (!links.has(key)) {
@@ -277,7 +278,9 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     }
     return links.get(key);
   }
-  const showText = (url) => { const p = $('review-text'); if (p) p.textContent = shareText(review, url); };
+  // Whether r is still the review in the picture view (the dialog open, the same season).
+  const current = (r) => dialog.open && review === r && view === 'picture';
+  const showText = (r, url) => { const p = $('review-text'); if (p && current(r)) p.textContent = shareText(r, url); };
   const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
 
   async function sharePicture() {
@@ -285,8 +288,9 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     if (phone()) {
       let url = null;
       try { url = await link; } catch { /* no link: the picture itself */ }
+      if (!current(r)) { log(`page: share of ${r.year} left before its link came`); return; }
       if (url) {
-        showText(url);
+        showText(r, url);
         try { await navigator.share({ title: shareTitle(r), text: shareText(r, url) }); log(`page: season review link shared (${r.year})`); }
         catch (err) {
           // The upload took the press's moment: the browser wants a press of its own for the share sheet.
@@ -307,13 +311,15 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((v) => new Blob([v ?? shareText(r)], { type: 'text/plain' })) })]);
       const url = await link.catch(() => null);
+      if (!current(r)) { log(`page: share of ${r.year} left before its link came`); return; }
       if (url) {
-        showText(url);
+        showText(r, url);
         toast(t('Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.'), { ms: 7000 });
         log(`page: season review link copied (${r.year})`);
         return;
       }
     } catch (err) { log(`page: share: the clipboard took nothing: ${err?.message}`); }
+    if (!current(r)) return;
     await savePicture();
     try { await navigator.clipboard.writeText(shareText(r)); } catch { /* the text is on the page */ }
     toast(t('Picture saved and text copied: add both to your post.'), { ms: 6000 });
@@ -351,6 +357,8 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   async function open(name) {
     const mine = ++request;
     file = name; career = null; review = null; view = 'seasons'; manager = null;
+    // The save's version (its size and time): a save replaced under the same name gets links of its own.
+    try { const st = FS.stat(`${dir}/${name}`); version = `${st.size}|${+new Date(st.mtime)}`; } catch { version = ''; }
     if (!dialog.open) dialog.showModal();
     draw();
     if (access().state === 'locked') return;

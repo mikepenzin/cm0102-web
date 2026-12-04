@@ -176,6 +176,41 @@ try {
     await p.click('#review [data-review-share]');                  // again: the same link, not a second upload
     await p.waitForTimeout(300);
     check(`${label}: a second Share uses the same link`, posted.length === 1, `${posted.length} uploads`);
+    // The save replaced under the same name (a newer save of the game): its season gets a link of its own.
+    const reopen = async () => {
+      await p.click('#review-close');
+      await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+      if (!(await p.isVisible('#saves[open]'))) await p.click('#saves-open');
+      await p.waitForSelector(`${JUVE_ROW} button[data-review]:not(.dim)`, { timeout: 15000 });
+      await p.click(`${JUVE_ROW} button[data-review]`);
+      await p.waitForSelector('#review[open] [data-review-year="2001"]', { timeout: 15000 });
+      await p.click('#review [data-review-year="2001"]');
+      await p.click('#review [data-review-picture]');
+      await p.waitForSelector('#review .rv-picture canvas');
+    };
+    if (touch) await p.evaluate(() => { window.__shared = []; });
+    await reopen();
+    await p.click('#review [data-review-share]');
+    await p.waitForFunction(() => /\/s\//.test(document.getElementById('review-text')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+    check(`${label}: a save replaced under the same name: a new link, not the old one`, posted.length === 2, `${posted.length} uploads`);
+    // A slow link, and the player goes back before it comes: nothing is shared or said for a review left.
+    await reopen();
+    if (touch) await p.evaluate(() => { window.__shared = []; });
+    await p.evaluate(() => document.querySelectorAll('.toast, #toast').forEach((e) => e.remove()));
+    await ctx.unroute('**/api/shares?*');
+    await ctx.route('**/api/shares?*', async (r) => {
+      posted.push({});
+      await new Promise((ok) => setTimeout(ok, 1500));
+      await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'ffffffffffff0001', url: 'https://cm0102.app/s/ffffffffffff0001' }) });
+    });
+    const toastsBefore = await p.evaluate(() => (document.body.innerText.match(/Text and link copied/g) ?? []).length);
+    await p.click('#review [data-review-share]');
+    await p.click('#review [data-review-back="review"]');
+    await p.waitForTimeout(2500);
+    const after = await p.evaluate(() => ({ copied: (document.body.innerText.match(/Text and link copied/g) ?? []).length, shared: window.__shared?.length ?? 0,
+      view: Boolean(document.querySelector('#review .rv-facts')) }));
+    check(`${label}: a link that comes after the player left is not used`, posted.length === 3 && after.view && after.shared === 0 && after.copied <= toastsBefore,
+      JSON.stringify({ ...after, toastsBefore, posted: posted.length }));
     await ctx.unroute('**/api/shares?*');
     const overflow = await p.evaluate(() => document.getElementById('review').scrollWidth - document.getElementById('review').clientWidth);
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);

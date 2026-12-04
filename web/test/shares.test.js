@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createShares, MAX_A_DAY, MAX_PICTURE, sharePage } from '../shares.mjs';
+import { createShares, MAX_A_DAY, MAX_KEPT, MAX_PICTURE, sharePage } from '../shares.mjs';
 import { createCloud } from '../cloud.mjs';
 import { createEarly } from '../early.mjs';
 import { createS3 } from '../s3.mjs';
@@ -98,7 +98,7 @@ test('a link: signed in, while early a Club Legend; the page and the picture for
   assert.match(html, /Alessandro Del Piero scored 20 goals/);
   const pic = await fetch(`${base}/s/${id}.jpg`);
   assert.equal(pic.headers.get('content-type'), 'image/jpeg');
-  assert.match(pic.headers.get('cache-control'), /immutable/);
+  assert.equal(pic.headers.get('cache-control'), 'public, max-age=300');    // a deleted share is not kept for long
   assert.deepEqual(new Uint8Array(await pic.arrayBuffer()), jpeg());
   assert.equal((await fetch(`${base}/s/ffffffffffffffff`)).status, 404);
   assert.equal((await fetch(`${base}/s/ffffffffffffffff.jpg`)).status, 404);
@@ -135,4 +135,38 @@ test('at most MAX_A_DAY links a day; an account deleted takes its links with it'
   assert.equal((await fetch(`${base}/s/${ids[0]}`)).status, 404);
   assert.equal((await fetch(`${base}/s/${ids.at(-1)}.jpg`)).status, 404);
   assert.equal(await s3.getBuffer('shares/users/3000004.json'), null);
+});
+
+test('shares made at the same time each keep their owner: the account\'s deletion takes them all', async () => {
+  await early.set('season-review', null);
+  const b = browser();
+  await b.signIn({ sub: '3000005', email: 'quick@example.com' });
+  const made = await Promise.all(Array.from({ length: 6 }, () => share(b)));
+  const ids = await Promise.all(made.map(async (r) => (await r.json()).id));
+  assert.equal(new Set(ids).size, 6);
+  assert.equal((await s3.list('shares/users/3000005/')).length, 6);
+  // A share of the first days, in the old index: found too.
+  const old = 'abcdefabcdefabcd';
+  await s3.put(`shares/${old}.jpg`, Buffer.from(jpeg()), { type: 'image/jpeg' });
+  await s3.put(`shares/${old}.json`, Buffer.from(JSON.stringify({ title: 'T', text: 'x', lang: 'en', at: new Date().toISOString(), sub: '3000005' })));
+  await s3.put('shares/users/3000005.json', Buffer.from(JSON.stringify({ ids: [{ id: old, at: new Date().toISOString() }] })));
+  assert.equal((await b.send('DELETE', '/api/account')).status, 204);
+  for (const id of [...ids, old]) assert.equal((await fetch(`${base}/s/${id}.jpg`)).status, 404, id);
+  assert.equal((await s3.list('shares/users/3000005')).length, 0);
+});
+
+test('an account keeps its last MAX_KEPT shares: a newer one removes the oldest', async () => {
+  let clock = Date.parse('2026-12-01T00:00:00Z');
+  const sh = createShares({ s3, userOf: () => ({ sub: '3000006' }), now: () => clock, site: () => SITE });
+  const make = () => new Promise((resolve) => {
+    const res = { writeHead() {}, end: (b) => resolve(JSON.parse(b)) };
+    const req = Object.assign((async function* () { yield Buffer.from(jpeg()); })(), { headers: { 'x-cm': '1', host: 'x' }, method: 'POST', resume() {} });
+    sh.handle(req, res, new URL('http://x/api/shares?title=T&text=x&lang=en'));
+  });
+  const ids = [];
+  for (let i = 0; i < MAX_KEPT + 1; i++) { ids.push((await make()).id); clock += 3600e3; }
+  assert.equal((await s3.list('shares/users/3000006/')).length, MAX_KEPT);
+  assert.equal(await s3.getBuffer(`shares/${ids[0]}.jpg`), null);
+  assert.ok(await s3.getBuffer(`shares/${ids[1]}.jpg`));
+  await sh.forget('3000006');
 });

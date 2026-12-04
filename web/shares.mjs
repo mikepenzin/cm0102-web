@@ -6,12 +6,15 @@
 // The store holds:
 //   shares/<id>.jpg              the picture (1200x675, as review.js draws it)
 //   shares/<id>.json             { title, text, lang, at, sub }
-//   shares/users/<sub>.json      { ids: [{ id, at }] } an account's shares, oldest first (at most MAX_KEPT: the oldest go)
+//   shares/users/<sub>/<ms>-<id> an account's share (empty; ms: its time, 13 digits, so a list is oldest first). One
+//                                object per share, never a shared index: two shares at once cannot lose each other, and
+//                                the account's deletion finds them all. At most MAX_KEPT: the oldest go.
+//   shares/users/<sub>.json      { ids: [{ id, at }] } the first days' index (read, never written; gone with the account)
 // POST /api/shares?title=&text=&lang=  the JPEG as the body, a signed-in account (a Club Legend while Season review is
 //                                      early) → { id, url }
 // GET  /s/<id>                         the page of the link: the picture, the text, a button to the game, and the tags
 //                                      (Open Graph, Twitter) the apps read for the preview
-// GET  /s/<id>.jpg                     the picture
+// GET  /s/<id>.jpg                     the picture (cached 5 minutes, as the page: a deleted share is gone soon after)
 // The shares are an account's: they go with it (forget, cloud.mjs onAccountDeleted).
 import { randomBytes } from 'node:crypto';
 import { isEarly } from './early.mjs';
@@ -22,7 +25,9 @@ export const MAX_A_DAY = 30;                      // an account's new shares in 
 const FEATURE = 'season-review';
 const validId = (id) => typeof id === 'string' && /^[0-9a-f]{16}$/.test(id);
 const isJpeg = (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-const userKey = (sub) => `shares/users/${sub}.json`;
+const legacyKey = (sub) => `shares/users/${sub}.json`;
+const ownerPrefix = (sub) => `shares/users/${sub}/`;
+const ownerKey = (sub, ms, id) => `${ownerPrefix(sub)}${String(ms).padStart(13, '0')}-${id}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // A line of text as the page gives it: control characters out (a line break stays in the text), at most max letters.
 const clean = (v, max, lines = false) => {
@@ -94,9 +99,21 @@ export function sharePage({ id, title, text, lang }, site) {
 export function createShares({ s3, userOf = () => null, levelOf = async () => 'free', early = null, site = () => '', log = () => {},
   now = () => Date.now() }) {
   const siteOf = (req) => (site() || `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`).replace(/\/+$/, '');
+  // An account's shares, oldest first: [{ id, ms, key }] (key: its own object; null for one of the first days' index).
   async function listOf(sub) {
-    const buf = await s3.getBuffer(userKey(sub));
-    try { return buf ? JSON.parse(buf.toString()).ids ?? [] : []; } catch { return []; }
+    const out = [];
+    for (const o of await s3.list(ownerPrefix(sub))) {
+      const m = /\/(\d{13})-([0-9a-f]{16})$/.exec(o.key);
+      if (m) out.push({ id: m[2], ms: Number(m[1]), key: o.key });
+    }
+    const buf = await s3.getBuffer(legacyKey(sub));
+    try { for (const x of buf ? JSON.parse(buf.toString()).ids ?? [] : []) if (validId(x.id)) out.push({ id: x.id, ms: Date.parse(x.at) || 0, key: null }); } catch { /* none */ }
+    return out.sort((a, b) => a.ms - b.ms);
+  }
+  async function drop(share) {
+    await s3.delete(`shares/${share.id}.jpg`);
+    await s3.delete(`shares/${share.id}.json`);
+    if (share.key) await s3.delete(share.key);
   }
   async function allowed(user) {
     if (!user) return { status: 401, error: 'sign in to share a link' };
@@ -125,20 +142,17 @@ export function createShares({ s3, userOf = () => null, levelOf = async () => 'f
       throw e;
     }
     if (!isJpeg(body)) { send(res, 400, { error: 'the picture must be a JPEG' }); return; }
-    const ids = await listOf(user.sub);
-    if (ids.filter((s) => now() - Date.parse(s.at) < 86400e3).length >= MAX_A_DAY) {
+    const mine = await listOf(user.sub);
+    if (mine.filter((x) => now() - x.ms < 86400e3).length >= MAX_A_DAY) {
       send(res, 429, { error: `at most ${MAX_A_DAY} shares a day: try again tomorrow` });
       return;
     }
-    const id = randomBytes(8).toString('hex'), at = new Date(now()).toISOString();
+    const id = randomBytes(8).toString('hex'), ms = now(), at = new Date(ms).toISOString();
+    // The owner's object first: a share is never in the store without it, so the account's deletion always finds it.
+    await s3.put(ownerKey(user.sub, ms, id), Buffer.alloc(0), { type: 'application/octet-stream' });
     await s3.put(`shares/${id}.jpg`, body, { type: 'image/jpeg' });
     await s3.put(`shares/${id}.json`, Buffer.from(JSON.stringify({ title, text, lang, at, sub: user.sub })), { type: 'application/json' });
-    ids.push({ id, at });
-    for (const old of ids.splice(0, Math.max(0, ids.length - MAX_KEPT))) {
-      await s3.delete(`shares/${old.id}.jpg`);
-      await s3.delete(`shares/${old.id}.json`);
-    }
-    await s3.put(userKey(user.sub), Buffer.from(JSON.stringify({ ids })), { type: 'application/json' });
+    for (const old of mine.slice(0, Math.max(0, mine.length + 1 - MAX_KEPT))) await drop(old);
     log(`shares: ${id} by ${user.sub}`);
     send(res, 200, { id, url: `${siteOf(req)}/s/${id}` });
   }
@@ -157,7 +171,7 @@ export function createShares({ s3, userOf = () => null, levelOf = async () => 'f
       if (m[2]) {
         const pic = await s3.getBuffer(`shares/${m[1]}.jpg`);
         if (!pic) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('no such picture'); return true; }
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': pic.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': pic.length, 'Cache-Control': 'public, max-age=300' });   // short: a deleted share goes soon
         res.end(req.method === 'HEAD' ? undefined : pic);
         return true;
       }
@@ -174,11 +188,8 @@ export function createShares({ s3, userOf = () => null, levelOf = async () => 'f
     },
     // An account deleted (cloud.mjs onAccountDeleted): its shares go with it.
     async forget(sub) {
-      for (const s of await listOf(sub)) {
-        await s3.delete(`shares/${s.id}.jpg`);
-        await s3.delete(`shares/${s.id}.json`);
-      }
-      await s3.delete(userKey(sub));
+      for (const x of await listOf(sub)) await drop(x);
+      await s3.delete(legacyKey(sub));
     },
   };
 }
