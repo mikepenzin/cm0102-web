@@ -778,7 +778,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
       const url = fileUrl(f);
       const kept = cache ? await cache.match(url) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
-      let buf;
+      let buf, refused = false;
       if (kept && leave) { onBytes(f.size, true); buf = lazyFile(f); }
       else if (kept) buf = await readAll(kept, f, true);
       else if (leave) {
@@ -790,7 +790,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
-            const storing = cache.put(url, r.clone());
+            const storing = cache.put(url, r.clone()).catch((e) => { throw Object.assign(e, { fromCache: true }); });
             const reader = r.body.getReader();
             for (;;) {
               const { done, value } = await reader.read();
@@ -807,19 +807,29 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
             break;
           } catch (e) {
             if (got) onBytes(-got, false);
+            // The cache refuses the file (a Chromebook, 4 December 2026: "Cache.put() encountered a network error" on
+            // the 204 MB language.ldb, four tries): it is read into memory for this visit below, and the log says how
+            // full the browser's storage is.
+            if (e?.fromCache && !signal?.aborted) {
+              refused = true;
+              const est = await navigator.storage?.estimate?.().catch(() => null);
+              log(`page: ${f.path}: the browser's cache did not keep it (${e.message}); read into memory for this visit${est ? ` (storage: ${Math.round((est.usage ?? 0) / 1e6)} MB used of ${Math.round((est.quota ?? 0) / 1e6)} MB)` : ''}`);
+              break;
+            }
             const again = retryable(e);
             if (!again || i >= FILE_TRIES.length || signal?.aborted) throw e;
             log(`page: ${f.path}: ${e.message}; asked for again in ${FILE_TRIES[i] / 1000} s`);
             await new Promise((ok) => setTimeout(ok, FILE_TRIES[i]));
           }
         }
-      } else {
+      }
+      if (!buf) {
         for (let i = 0; ; i++) {
           let got = 0;
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
-            const storing = cache ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
+            const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });
             if (storing) await storing;
             break;
