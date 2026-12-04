@@ -399,6 +399,7 @@ export default {
   "{path}: more than {size} bytes": "{path}: mer enn {size} byte",
   "{path}: {got} of {size} bytes": "{path}: {got} av {size} byte",
   "the browser's cache no longer has the game file {path}: load the page again": "nettleserens hurtigbuffer har ikke lenger spillfilen {path}: last inn siden på nytt",
+  "the game was updated since this page loaded ({path}): load the page again": "spillet er oppdatert siden denne siden ble lastet inn ({path}): last inn siden på nytt",
   "the browser's cache no longer has the game file {path}": "nettleserens hurtigbuffer har ikke lenger spillfilen {path}",
   "A game file did not load": "En spillfil ble ikke lastet",
   "{error}.": "{error}.",

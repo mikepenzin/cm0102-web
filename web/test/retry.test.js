@@ -26,11 +26,11 @@ const cacheOf = (files, fail = null) => ({
   async match(url) { if (fail) throw new Error(fail); return files.has(url) ? new Response(files.get(url)) : undefined; },
   async put(url, r) { this.puts.push(url); files.set(url, await r.text()); },
 });
-const ioOf = ({ cache, reopened = cache, server = null }) => {
+const ioOf = ({ cache, reopened = cache, server = null, version = null }) => {
   const io = { logs: [], gets: 0, reopens: 0, now: cache };
   io.cache = () => io.now;
   io.reopen = async () => { io.reopens++; io.now = reopened; return reopened; };
-  io.get = async () => { io.gets++; if (!server) throw new TypeError('Failed to fetch'); return new Response(server); };
+  io.get = async () => { io.gets++; if (!server) throw new TypeError('Failed to fetch'); return new Response(server, { headers: version ? { 'x-cm-version': version } : {} }); };
   io.log = (t) => io.logs.push(t);
   return io;
 };
@@ -64,4 +64,25 @@ test('no cache and no server: the error of a file the cache lost, with its key',
   const io = ioOf({ cache: cacheOf(new Map()) });
   await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'a'), (e) => e.key === 'the browser\'s cache no longer has the game file {path}: load the page again'
     && e.vars.path === 'a');
+});
+
+test('after a deploy: a file of another version is not taken, nor kept under this version\'s address', async () => {
+  const kept = new Map(), io = ioOf({ cache: cacheOf(kept), server: 'new data', version: '2' });
+  await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'Data/a.dat', 8), (e) =>
+    e.key === 'the game was updated since this page loaded ({path}): load the page again' && e.vars.path === 'Data/a.dat');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.has('/game/a?v=1'), false, 'nothing cached');
+  assert.match(io.logs.at(-1), /version 2, not 1/);
+});
+
+test('a file of the wrong size is not taken or kept; the right version and size are', async () => {
+  const kept = new Map(), io = ioOf({ cache: cacheOf(kept), server: 'short', version: '1' });
+  await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'Data/a.dat', 8), (e) => e.key === 'the game was updated since this page loaded ({path}): load the page again');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.has('/game/a?v=1'), false);
+  assert.match(io.logs.at(-1), /5 bytes, not 8/);
+  const io2 = ioOf({ cache: cacheOf(kept), server: '8 bytes!', version: '1' });
+  assert.equal(await (await gameFileBlob(io2, '/game/a?v=1', 'Data/a.dat', 8)).text(), '8 bytes!');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.get('/game/a?v=1'), '8 bytes!');
 });

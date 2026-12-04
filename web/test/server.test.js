@@ -159,6 +159,8 @@ test('hosting: a .br copy goes to a browser that takes br, and a versioned reque
   assert.equal(plain.headers['cache-control'], 'no-cache', 'no version, no keeping');
   const stale = await get('/game/cm0102.exe?v=old', {});
   assert.equal(stale.headers['cache-control'], 'no-cache', 'another version is never kept for good');
+  assert.equal(stale.headers['x-cm-version'], 'x', 'it says which version it sent, so a page of an older one can tell');
+  assert.equal(br.headers['x-cm-version'], 'x');
   rmSync(join(gameDir, 'cm0102.exe.br'));
 });
 

@@ -399,6 +399,7 @@ export default {
   "{path}: more than {size} bytes": "{path}: mere end {size} byte",
   "{path}: {got} of {size} bytes": "{path}: {got} af {size} byte",
   "the browser's cache no longer has the game file {path}: load the page again": "browserens cache har ikke længere spilfilen {path}: indlæs siden igen",
+  "the game was updated since this page loaded ({path}): load the page again": "spillet er blevet opdateret, siden denne side blev indlæst ({path}): indlæs siden igen",
   "the browser's cache no longer has the game file {path}": "browserens cache har ikke længere spilfilen {path}",
   "A game file did not load": "En spilfil blev ikke indlæst",
   "{error}.": "{error}.",

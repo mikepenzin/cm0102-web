@@ -113,7 +113,8 @@ function releaseOf(inv) {
   return h.digest('hex').slice(0, 12);
 }
 
-function sendFile(req, res, disk, type, immutable = false) {
+// version: the version of the file sent (X-CM-Version), so a page that asked for another one can tell (retry.js).
+function sendFile(req, res, disk, type, immutable = false, version = null) {
   const br = /\bbr\b/.test(req.headers['accept-encoding'] ?? '') && existsSync(`${disk}.br`);
   const file = br ? `${disk}.br` : disk;
   const st = statSync(file);
@@ -121,6 +122,7 @@ function sendFile(req, res, disk, type, immutable = false) {
   const headers = { 'Content-Type': type, ETag: etag, Vary: 'Accept-Encoding',
     'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' };
   if (br) headers['Content-Encoding'] = 'br';
+  if (version) headers['X-CM-Version'] = version;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return; }
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
   if (req.method === 'HEAD') { res.end(); return; }
@@ -545,12 +547,12 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       const asked = /^(\/engine\/(?:asyncify\/)?)cm0102_recomp\.(js|wasm)$/.exec(path);
       const build = asked && inv.engines.find((e) => e.base === asked[1]);
       if (build) {
-        sendFile(req, res, build[asked[2]].disk, TYPES[`.${asked[2]}`], v !== null && v === build.version);
+        sendFile(req, res, build[asked[2]].disk, TYPES[`.${asked[2]}`], v !== null && v === build.version, build.version);
         return;
       }
       if (path.startsWith('/game/')) {
         const f = inv.files.find((x) => x.path === path.slice(6));    // only listed files: no path leaves the list
-        if (f) { sendFile(req, res, f.disk, 'application/octet-stream', v !== null && v === f.v); return; }
+        if (f) { sendFile(req, res, f.disk, 'application/octet-stream', v !== null && v === f.v, f.v); return; }
       }
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       res.end('not found');

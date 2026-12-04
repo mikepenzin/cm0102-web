@@ -360,6 +360,7 @@ export default {
   "{path}: more than {size} bytes": "{path}: más de {size} bytes",
   "{path}: {got} of {size} bytes": "{path}: {got} de {size} bytes",
   "the browser's cache no longer has the game file {path}: load the page again": "la caché del navegador ya no tiene el archivo del juego {path}: vuelve a cargar la página",
+  "the game was updated since this page loaded ({path}): load the page again": "el juego se actualizó desde que se cargó esta página ({path}): vuelve a cargar la página",
   "the browser's cache no longer has the game file {path}": "la caché del navegador ya no tiene el archivo del juego {path}",
   "A game file did not load": "Un archivo del juego no se cargó",
   "{error}.": "{error}.",
