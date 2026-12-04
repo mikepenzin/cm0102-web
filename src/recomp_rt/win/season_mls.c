@@ -599,11 +599,16 @@ RT_WRAP(009086e0, mls_season_fixtures)
     rt_ret_stdcall((uint32_t)ok, 0);
 }
 
-/* UsaMls::get_club_array 0x909a40, thiscall (Club ***out, short *count), ret 8. */
+/* UsaMls::get_club_array 0x909a40, thiscall (Club ***out, short *count), ret 8. In the new form also with no
+ * conference tables (stage +0x30 below 1, see mls_all_star_squads): the original allocates 12 pointers (0x909a53),
+ * copies the +0x3e clubs of the main table into them and then reads stages 0 and 1 of +0xc (0x909ae6..0x909b92). A new
+ * game of 2026/27 (30 MLS clubs, changing rules on) stopped so on 25 November in the awards of the run to the start
+ * date (UsaAwards::daily_update 0x906e10, nation_awards_award_manager_of_year 0x768940): "memory access out of
+ * bounds" in 0x909a40 (a report of 2 December 2026). The clubs of the main table are all the clubs of the season. */
 RT_WRAP(00909a40, mls_club_array)
 {
     uint32_t obj = cpu.ecx, out = rt_arg(0), cnt = rt_arg(1);
-    if (!new_form(obj) || (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) < 1) {
+    if (!new_form(obj)) {
         o_00909a40();
         return;
     }
@@ -617,11 +622,12 @@ RT_WRAP(00909a40, mls_club_array)
     rt_ret_stdcall(arr, 2);
 }
 
-/* UsaMls::set_predicted_positions 0x909bb0, thiscall: the clubs by reputation (compare 0x4b07d0), places 1 to N. */
+/* UsaMls::set_predicted_positions 0x909bb0, thiscall: the clubs by reputation (compare 0x4b07d0), places 1 to N; in
+ * the new form also with no conference tables, as get_club_array. */
 RT_WRAP(00909bb0, mls_predicted)
 {
     uint32_t obj = cpu.ecx;
-    if (!new_form(obj) || (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) < 1) {
+    if (!new_form(obj)) {
         o_00909bb0();
         return;
     }
