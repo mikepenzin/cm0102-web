@@ -384,7 +384,8 @@ those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count) and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
-others it leaves alone), in `reports/states.json` with who set it and when; the Errors tab has a
+others it leaves alone), in `reports/states.json` with who set it and when (a change is refused, 503, when that file cannot be read, rather than
+write over it; a state goes with its report after 90 days); the Errors tab has a
 State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Feature request, Ask Claude, Any state), and the
 tab's count and the Overview count open reports only. Set it with
 `fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
