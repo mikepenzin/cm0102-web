@@ -56,4 +56,4 @@ System improvements: `../system/`. Patches of the CM0102Patcher community: `../p
 | [whats-new](whats-new/README.md) | after a new version, a short card of what changed, in the player's language | S |
 | [notifications](notifications/README.md) | phone notifications the player turned on: Cloud Save in, a new database, a new feature | M |
 | [give-a-membership](give-a-membership/README.md) | buy a Squad Player month for a friend | M |
-| [magnifier-on-phones](magnifier-on-phones/README.md) | a gesture shows small text larger under the finger | M |
+| [pinch-zoom-on-phones](pinch-zoom-on-phones/README.md) | a pinch zooms the game in and out; two fingers pan while zoomed | M |
