@@ -348,6 +348,8 @@ uint32_t rt_squad_screen_list_bottom(void);
 uint32_t rt_discipline_ban_entry(uint32_t discipline, uint32_t staff);
 int rt_school_skip(uint32_t person, int adult);   /* the search code School (win/school_search.c) */
 int rt_manager_attributes(void);                  /* a human manager's own attributes (win/manager_attributes.c) */
+int rt_all_jobs(void);                            /* Job Information lists every nation's jobs (win/all_jobs.c) */
+int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
 int rt_hidden_active(void);                      /* the player profile in four columns (win/groups.c) */
 void rt_hidden_columns(uint32_t esp);            /* its 4th column's pair of area bytes (win/groups.c) */
 /* 1 when the fix of group 0 (captain), 1 (players), 2 (daily), 3 (stats), 4 (loans), 5 (squads), 6 (officials), 7

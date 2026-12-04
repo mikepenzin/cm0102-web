@@ -44,6 +44,8 @@ typedef enum {
     OPT_ANY_CLUB_FINANCES,     /* switch, off: the finances of any club on its club screen (club_finances.c) */
     OPT_MANAGER_ATTRIBUTES,    /* switch, off: a human manager's own attributes on his profile (manager_attributes.c) */
     OPT_HIDDEN_ATTRIBUTES,     /* switch, off: a 4th column of hidden attributes on the player profile (groups.c) */
+    OPT_ALL_JOBS_TOGETHER,     /* switch, off: Job Information lists the jobs of every nation together (all_jobs.c) */
+    OPT_CHAIRMAN_ATTRIBUTES,   /* switch, off: a chairman's attributes on his profile (chairman_attributes.c) */
     OPT_COUNT
 } OptionId;
 

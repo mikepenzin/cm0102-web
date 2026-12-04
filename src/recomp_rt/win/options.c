@@ -88,6 +88,12 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each player profile (groups.c, hidden_attributes.py): only the profile changes, never the game. */
     [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_SWITCH, "off", NULL,
         "hidden_attributes = on adds a 4th column to a player's profile with his hidden attributes (Adaptability, Consistency, Corners, Dirtiness, Big Matches, Injury Prone, Loyalty, Natural Fitness, One On Ones, Penalties, Versatility), as the Show Hidden Attributes patch of Nick's CM0102 Patcher did. These are values the original hides; the game itself plays the same."},
+    /* Read at each build of the Job Information list (all_jobs.c, all_jobs.py): only the list changes, never the game. */
+    [OPT_ALL_JOBS_TOGETHER] = {"all_jobs_together", KIND_SWITCH, "off", NULL,
+        "all_jobs_together = on makes Job Information list the jobs of every nation together: each nation's page lists the vacancies and insecure jobs of the clubs of every nation you chose, and International lists them with the national sides, as the All Available Jobs In One Place patch (John Locke) did. off lists one nation's clubs, as the original. The game itself plays the same."},
+    /* Read at each staff profile (chairman_attributes.c, chairman_attributes.py): only the profile changes, never the game. */
+    [OPT_CHAIRMAN_ATTRIBUTES] = {"chairman_attributes", KIND_SWITCH, "off", NULL,
+        "chairman_attributes = on shows a chairman's attributes on his profile (Business Acumen, Discipline, Interference, Man Handling, Patience, Resources, Ambition), as the Chairman Attributes patch of the CM0102 Patcher community did; other non-players such as Managing Directors show nothing new. These are values the original hides; the game itself plays the same."},
 };
 
 #define TEXT_MAX 1100

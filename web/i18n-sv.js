@@ -1247,4 +1247,7 @@ export default {
   "Signed in, Share makes a link to this picture that anyone with the link can open.": "När du är inloggad skapar Dela en länk till den här bilden som alla med länken kan öppna.",
   "Your link is ready: press Share again.": "Din länk är klar: tryck på Dela igen.",
   "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Text och länk kopierade: klistra in dem i ditt inlägg på Discord, Reddit eller X, så visas bilden med länken.",
+  "All jobs together": "Alla jobb tillsammans",
+  "When Job Information opens next": "Nästa gång Job Information öppnas",
+  "Chairmen's attributes": "Ordförandes egenskaper",
 };

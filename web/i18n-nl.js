@@ -1247,4 +1247,7 @@ export default {
   "Signed in, Share makes a link to this picture that anyone with the link can open.": "Ingelogd maakt Delen een link naar deze afbeelding die iedereen met de link kan openen.",
   "Your link is ready: press Share again.": "Je link is klaar: druk nog een keer op Delen.",
   "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Tekst en link gekopieerd: plak ze in je bericht op Discord, Reddit of X, en de afbeelding verschijnt bij de link.",
+  "All jobs together": "Alle banen samen",
+  "When Job Information opens next": "Als Job Information weer opent",
+  "Chairmen's attributes": "Attributen van voorzitters",
 };

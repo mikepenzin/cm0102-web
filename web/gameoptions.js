@@ -9,7 +9,8 @@
 export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'condition_colours', 'foreign_colours',
   'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views',
   'full_player_search', 'faster_days', 'save_backups', 'changing_rules', 'squad_numbers_99', 'uncapped_attributes',
-  'school_wonderkids', 'any_club_finances', 'manager_attributes', 'hidden_attributes'];
+  'school_wonderkids', 'any_club_finances', 'manager_attributes', 'hidden_attributes',
+  'all_jobs_together', 'chairman_attributes'];
 const VALUE = /^[a-z0-9_.]{1,20}$/;
 
 // Only kept options, with values of the engine's words (on, off, …); anything else is dropped.

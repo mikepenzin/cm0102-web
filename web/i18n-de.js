@@ -1247,4 +1247,7 @@ export default {
   "Signed in, Share makes a link to this picture that anyone with the link can open.": "Angemeldet erstellt Teilen einen Link zu diesem Bild, den jeder mit dem Link öffnen kann.",
   "Your link is ready: press Share again.": "Dein Link ist bereit: tippe noch einmal auf Teilen.",
   "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Text und Link kopiert: füge sie in deinen Beitrag auf Discord, Reddit oder X ein, und das Bild erscheint mit dem Link.",
+  "All jobs together": "Alle Jobs zusammen",
+  "When Job Information opens next": "Wenn Job Information das nächste Mal öffnet",
+  "Chairmen's attributes": "Attribute der Vereinspräsidenten",
 };

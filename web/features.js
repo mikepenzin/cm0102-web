@@ -21,6 +21,8 @@ export const FEATURES = [
   { key: 'any-club-finances', name: "Option: any club's finances" },
   { key: 'manager-attributes-own', name: "Option: your manager's attributes" },
   { key: 'hidden-attributes', name: 'Option: hidden attributes column' },
+  { key: 'all-jobs-together', name: 'Option: all jobs together' },
+  { key: 'chairman-attributes', name: "Option: chairmen's attributes" },
   { key: 'backgrounds', name: 'Backgrounds' },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
   { key: 'pinch-zoom', name: 'Pinch to zoom' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
 ];

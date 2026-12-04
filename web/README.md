@@ -1009,8 +1009,8 @@ Options has two groups:
   `RECOMP_TEST_WEB_OPTION=name=value` holds one change at the start, for a native run.
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
-finances, Your manager's attributes, Hidden attributes column: each with its own key in features.js, the fifth field of
-`GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
+attributes (`chairman-attributes`): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change

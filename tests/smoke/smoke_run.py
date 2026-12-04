@@ -243,7 +243,8 @@ def with_set_keep(env):
 
 # The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
-PATCH_OPTIONS = "uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes"
+PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
+                 "all_jobs_together,chairman_attributes")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -255,7 +256,8 @@ SAME_SAVE_RUNS = [
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
              "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
-             "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off"}),
+             "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
+             "all_jobs_together": "off", "chairman_attributes": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("search-on", {"faster_days": "off", "full_player_search": "on"}),
@@ -290,6 +292,12 @@ SAME_SAVE_RUNS = [
     # The hidden attributes column (groups.c): only the player profile changes, a screen these runs never open.
     ("hidden-on", {"faster_days": "off", "hidden_attributes": "on"}),
     ("hidden-off", {"faster_days": "off", "hidden_attributes": "off"}),
+    # All jobs together (all_jobs.c) and a chairman's attributes (chairman_attributes.c): only the Job Information list
+    # and the staff profile change, screens these runs never open (tests/smoke/patch_options_run.py).
+    ("jobs-on", {"faster_days": "off", "all_jobs_together": "on"}),
+    ("jobs-off", {"faster_days": "off", "all_jobs_together": "off"}),
+    ("chairman-on", {"faster_days": "off", "chairman_attributes": "on"}),
+    ("chairman-off", {"faster_days": "off", "chairman_attributes": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -461,6 +469,10 @@ MATCH_RUNS = [
     ("manager-attr-off", {"manager_attributes": "off"}),
     ("hidden-on", {"hidden_attributes": "on"}),
     ("hidden-off", {"hidden_attributes": "off"}),
+    ("jobs-on", {"all_jobs_together": "on"}),
+    ("jobs-off", {"all_jobs_together": "off"}),
+    ("chairman-on", {"chairman_attributes": "on"}),
+    ("chairman-off", {"chairman_attributes": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

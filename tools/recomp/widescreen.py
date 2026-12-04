@@ -297,6 +297,16 @@ from manager_attributes import INSNS as MANAGER_ATTRIBUTE_INSNS  # noqa: E402
 
 assert not set(MANAGER_ATTRIBUTE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(MANAGER_ATTRIBUTE_INSNS)
+# Job Information lists every nation's jobs with the option all_jobs_together (all_jobs.py).
+from all_jobs import INSNS as ALL_JOBS_INSNS  # noqa: E402
+
+assert not set(ALL_JOBS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(ALL_JOBS_INSNS)
+# A chairman's attributes on his profile with the option chairman_attributes (chairman_attributes.py).
+from chairman_attributes import INSNS as CHAIRMAN_ATTRIBUTE_INSNS  # noqa: E402
+
+assert not set(CHAIRMAN_ATTRIBUTE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(CHAIRMAN_ATTRIBUTE_INSNS)
 # A 4th column of hidden attributes on the player profile with the option hidden_attributes (hidden_attributes.py).
 from hidden_attributes import INSNS as HIDDEN_INSNS, PATCHES as HIDDEN_PATCHES  # noqa: E402
 
