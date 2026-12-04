@@ -766,6 +766,7 @@ int season_comps_records_stale(void)
 }
 
 void o_00528540(void);
+void prefs_check(const char *when);
 void o_005315a0(void);
 void o_00528080(void);
 void o_00601a40(void);
@@ -780,6 +781,7 @@ RT_WRAP(00528540, database_load)
     grown = 0;
     o_00528540();
     loading_files = was;
+    if (!rt_unwinding && cpu.eax) prefs_check("after the load");   /* prefs_check.c */
     /* The .lng files that the load copied, in the rows of the new game's data (season_lng.c). The names are still
      * English here: the language names read the files after the load (Config::apply_and_save 0x5d8480). */
     if (!rt_unwinding && files && cpu.eax) season_lng_fit_temp();
