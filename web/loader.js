@@ -1411,10 +1411,24 @@ function runEngine(files, info) {
       fail({ key: 'The game stopped' }, told ? String(what) : { key: 'the engine stopped itself (abort) without a message. Send to the developer: the log says where.' });
     },
   };
-  const s = document.createElement('script');
-  s.src = engineUrl(info.chosen, 'cm0102_recomp.js');
-  s.onerror = () => fail({ key: 'The engine did not load' }, { key: 'The server did not give {file}.', vars: { file: `${info.chosen.base}cm0102_recomp.js` } });
-  document.body.appendChild(s);
+  // The engine's script is asked for twice before the page gives up: a player's Firefox, its game files all in the
+  // browser, lost this one request alone (a report of 4 December 2026), as a dropped connection or a server that
+  // restarts for a deploy does. A script's error says nothing of why, so the second try comes 2 s later.
+  const load = (tries) => {
+    const s = document.createElement('script');
+    s.src = engineUrl(info.chosen, 'cm0102_recomp.js');
+    s.onerror = () => {
+      s.remove();
+      if (tries > 1) {
+        log('page: the engine\'s script did not load: asking the server again in 2 s');
+        setTimeout(() => load(tries - 1), 2000);
+        return;
+      }
+      fail({ key: 'The engine did not load' }, { key: 'The server did not give {file}.', vars: { file: `${info.chosen.base}cm0102_recomp.js` } });
+    };
+    document.body.appendChild(s);
+  };
+  load(2);
 }
 
 // What the engine needs of the browser. Each hard requirement that fails is a reason the game cannot run, and the page
