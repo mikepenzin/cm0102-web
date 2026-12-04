@@ -1249,9 +1249,11 @@ export default {
   "Best night: {match}.": "Beste kveld: {match}.",
   "Can you do better? Play Championship Manager 01/02 in your browser: {url}": "Klarer du det bedre? Spill Championship Manager 01/02 i nettleseren: {url}",
   "My season in Championship Manager 01/02": "Min sesong i Championship Manager 01/02",
-  "Picture and text copied: paste them into your post on Discord, Reddit or X.": "Bilde og tekst kopiert: lim dem inn i innlegget ditt på Discord, Reddit eller X.",
   "Picture saved and text copied: add both to your post.": "Bilde lagret og tekst kopiert: legg begge til i innlegget ditt.",
   "Trophy winners!": "Trofévinnere!",
   "{n} trophies!": "{n} troféer!",
   "⚽ {name} scored {n} goal.": {"one":"⚽ {name} scoret {n} mål.","other":"⚽ {name} scoret {n} mål."},
+  "Signed in, Share makes a link to this picture that anyone with the link can open.": "Når du er logget inn, lager Del en lenke til dette bildet som alle med lenken kan åpne.",
+  "Your link is ready: press Share again.": "Lenken din er klar: trykk på Del igjen.",
+  "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Tekst og lenke kopiert: lim dem inn i innlegget ditt på Discord, Reddit eller X, så vises bildet med lenken.",
 };

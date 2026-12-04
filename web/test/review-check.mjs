@@ -70,7 +70,7 @@ const JUVE_ROW = '#saves-list tr:has-text("Juventus 2002-05-30.sav")', NEW_ROW =
 
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
-    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1,
+    const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true,
       permissions: ['clipboard-read', 'clipboard-write'] });
     const { p, errors } = await pageWith(ctx, null);
     // Eight more saves with no career (ten with New game and Harbour City), newest, so the first look at Saved games
@@ -134,20 +134,49 @@ try {
     check(`${label}: the text with the picture: the story, the top scorer, a challenge and the site's address`,
       ['🏆 Champions! Juventus won the Serie A 2001/02 with 78 points.', '⚽ Alessandro Del Piero scored 20 goals.', 'Can you do better?', 'https://cm0102.app']
         .every((w) => said.includes(w)), said);
-    // Share on a computer (no share sheet for files here): the picture and its text on the clipboard, to paste.
+    // Share, as a song from Spotify: the text with the season's link (shares.mjs; played here), whose preview is the
+    // picture. First without a link (the server has no accounts here): a computer saves the picture and copies the text.
     if (!touch) {
+      const download = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
       await p.click('#review [data-review-share]');
-      await p.waitForFunction(() => /Picture and text copied/.test(document.body.textContent), null, { timeout: 5000 }).catch(() => {});
+      const file = await download;
+      await p.waitForFunction(() => /Picture saved and text copied/.test(document.body.textContent), null, { timeout: 5000 }).catch(() => {});
+      const copied = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+      check(`${label}: without a link, Share saves the picture and copies the text`, file?.suggestedFilename() === 'Juventus 2001-02.png'
+        && copied.includes('https://cm0102.app') && /Picture saved and text copied/.test(await p.textContent('body')), `${file?.suggestedFilename()} ${copied.slice(0, 40)}`);
+    }
+    // With a link: the page sends the picture (a JPEG) with its title and text, and shares the text with the link.
+    const posted = [];
+    await ctx.route('**/api/shares?*', async (r) => {
+      const q = new URL(r.request().url()).searchParams, body = r.request().postDataBuffer();
+      posted.push({ title: q.get('title'), text: q.get('text'), lang: q.get('lang'), jpeg: body?.[0] === 0xff && body?.[1] === 0xd8, size: body?.length ?? 0 });
+      await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'a1b2c3d4e5f60718', url: 'https://cm0102.app/s/a1b2c3d4e5f60718' }) });
+    });
+    const LINK = 'https://cm0102.app/s/a1b2c3d4e5f60718';
+    if (touch) await p.evaluate(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d); }; });
+    await p.click('#review [data-review-share]');
+    await p.waitForFunction((l) => document.getElementById('review-text')?.textContent.includes(l), LINK, { timeout: 8000 }).catch(() => {});
+    check(`${label}: Share sends the picture as a JPEG with the title and the text`, posted.length === 1 && posted[0].jpeg && posted[0].size > 20000
+      && posted[0].title === 'Champions! Juventus 2001/02' && posted[0].text.startsWith('🏆 Champions! Juventus') && posted[0].lang === 'en',
+      JSON.stringify(posted.map((x) => ({ ...x, text: x.text?.slice(0, 30) }))));
+    if (touch) {
+      const shared = await p.evaluate(() => window.__shared);
+      check(`${label}: the share sheet gets the text with the link, no file`, shared.length === 1 && shared[0].text.endsWith(LINK) && !shared[0].files
+        && shared[0].text.includes('⚽ Alessandro Del Piero scored 20 goals.'), JSON.stringify(shared).slice(0, 200));
+    } else {
+      await p.waitForFunction(() => /Text and link copied/.test(document.body.textContent), null, { timeout: 5000 }).catch(() => {});
       const clip = await p.evaluate(async () => {
         const items = await navigator.clipboard.read();
-        const types = items.flatMap((i) => i.types);
-        const text = types.includes('text/plain') ? await (await items[0].getType('text/plain')).text() : '';
-        const png = types.includes('image/png') ? (await items[0].getType('image/png')).size : 0;
-        return { types, text, png };
+        return { types: items.flatMap((i) => i.types), text: await (await items[0].getType('text/plain')).text() };
       });
-      check(`${label}: Share puts the picture and its text on the clipboard, and says so`, clip.png > 10000 && clip.text.includes('https://cm0102.app')
-        && /Picture and text copied/.test(await p.textContent('body')), JSON.stringify({ ...clip, text: clip.text.slice(0, 60) }));
+      check(`${label}: Share copies the text with the link (no picture: the link brings it), and says so`, clip.types.join() === 'text/plain'
+        && clip.text.endsWith(LINK) && clip.text.startsWith('🏆 Champions!') && /Text and link copied/.test(await p.textContent('body')), JSON.stringify(clip).slice(0, 200));
     }
+    check(`${label}: the text on the page has the link, and Copy text copies it`, (await p.textContent('#review-text')).endsWith(LINK));
+    await p.click('#review [data-review-share]');                  // again: the same link, not a second upload
+    await p.waitForTimeout(300);
+    check(`${label}: a second Share uses the same link`, posted.length === 1, `${posted.length} uploads`);
+    await ctx.unroute('**/api/shares?*');
     const overflow = await p.evaluate(() => document.getElementById('review').scrollWidth - document.getElementById('review').clientWidth);
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);
     await shot(p, `${label}-picture`);

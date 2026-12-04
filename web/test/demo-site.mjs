@@ -13,6 +13,7 @@ import { levelsFromEnv } from '../levels.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createLibrary } from '../library.mjs';
 import { createBackgrounds } from '../backgrounds.mjs';
+import { createShares } from '../shares.mjs';
 import { createEarly } from '../early.mjs';
 import { writeZip } from '../zip.js';
 import { fakeDataSet, fakeGoogle, fakeS3 } from './fakes.mjs';
@@ -80,6 +81,7 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     }
     await s3.put('backgrounds/index.json', Buffer.from(JSON.stringify({ sets: [set] })), { type: 'application/json' });
   }
+  const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
   const mails = [];
   const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
     first: withDraw.first ?? '2026-11', site: 'https://cm0102.app' }) : null;
@@ -90,7 +92,7 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     port = probe.address().port;
     await new Promise((r) => probe.close(r));
   }
-  const server = createApp({ draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds,
+  const server = createApp({ draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
     stats: createStats({ store: statsStore(null) }), statsMode: statsMode ?? 'optout', adminToken, early,
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

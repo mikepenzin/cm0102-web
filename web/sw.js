@@ -46,7 +46,7 @@ async function serverFirst(request, onCopy = () => {}) {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin || /^\/(game|api|auth)\//.test(url.pathname)) return;
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || /^\/(game|api|auth|s)\//.test(url.pathname)) return;   // s: share links (shares.mjs)
   if (e.request.mode === 'navigate') {
     const tab = e.resultingClientId;
     if (tab) fromCopy.delete(tab);

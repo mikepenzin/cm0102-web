@@ -24,8 +24,8 @@ picture made to be shared, gives them that, and each shared picture names the si
 ## Non-goals
 
 - Achievements and badges (the next feature, on the same reader).
-- A public page or a link to a review on the site; the picture is the only thing shared (later, with the community
-  features).
+- A public page of a whole review on the site (the share link's page has the picture and its text only: Decisions,
+  "Share as a link").
 - Seasons the save no longer holds (the game trims its history: docs/research/2026-10-19-club-records.md and
   history_trim.c); a season whose data is gone is left out, never guessed.
 - Network games with several human managers: the review takes one manager, the one chosen (as the Scout's Manager).
@@ -70,3 +70,11 @@ picture made to be shared, gives them that, and each shared picture names the si
   runs at breaks of more than 60 days, and the row goes to the season that holds the last match of the run that ended in
   that year (a league title in May, a Club World Cup in December, a Community Shield in August). Leeds: the League Cup
   final lost in 2001/02, the league and FA Cup in 2005/06, six trophies in 2006/07.
+
+### Share as a link (4 December 2026)
+
+The owner's call: Share works as a song shared from Spotify, the text with a link whose preview in the app is the season's
+picture. A file and a text shared together lose one of them in many apps, and a picture pasted from the clipboard comes
+without its text. The server keeps each shared picture (shares.mjs: `shares/<id>.jpg` and `.json` in the bucket) and
+serves `/s/<id>` with the Open Graph and Twitter tags. Signed in only, so the link is not a free picture host: at most
+30 a day and 100 kept for an account, deleted with it. The privacy page names it.

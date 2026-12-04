@@ -723,8 +723,18 @@ the club and its neighbours, the bottom three), the top scorer, the player of th
 rating, ten league games at least), the biggest signing and sale (by fee), the biggest win and the worst defeat, the
 record in all competitions and the league finish. Every season the save holds is listed, newest first, with the
 running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's language with the site's address
-(Save picture; Share where the browser has the Web Share API; Copy text for a forum post). Read only: the save never
-changes. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
+and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
+text). Read only: the save never changes.
+
+**Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
+iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its
+title and text once for a season and a language (`POST /api/shares`); the link `/s/<id>` is a small page with the
+picture, the text and a button to the game, and the tags (Open Graph, Twitter) the apps read; `/s/<id>.jpg` is the
+picture. A phone gives the text with the link to its share sheet; a computer copies it, to paste into a post. Signed in
+only (a Club Legend while `season-review` is early), at most 30 links a day and 100 kept for an account (a newer one
+removes the oldest), deleted with the account; the links name `CM_PUBLIC_URL`. Without a link (signed out, or the
+server did not take it) a phone shares the picture file with the text, and a computer saves the picture and copies
+the text. Where each fact is in the save: docs/research/2026-12-03-season-review-in-save.md; the design:
 docs/superpowers/specs/2026-12-03-season-review-design.md.
 
 A save with no finished season shows the button dimmed (aria-disabled): a press says why. To know it, the page reads a

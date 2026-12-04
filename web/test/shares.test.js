@@ -1,0 +1,138 @@
+// Tests of the Season review's share links (shares.mjs and its routes in server.mjs) against the stand-ins of Google and
+// the store: a link made by a signed-in account (a Club Legend while Season review is early), the page of the link with
+// the tags the apps read for the preview, the picture, the checks (a JPEG, its size, the title and text, this site), the
+// cap of a day, and the shares gone with the account. Run: cd web && npm test
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createShares, MAX_A_DAY, MAX_PICTURE, sharePage } from '../shares.mjs';
+import { createCloud } from '../cloud.mjs';
+import { createEarly } from '../early.mjs';
+import { createS3 } from '../s3.mjs';
+import { createStats } from '../stats.mjs';
+import { createApp } from '../server.mjs';
+import { fakeGoogle, fakeS3 } from './fakes.mjs';
+
+let tmp, s3fake, google, s3, server, base, cloudApi, early;
+const SITE = 'https://cm0102.app';
+
+before(async () => {
+  tmp = mkdtempSync(join(tmpdir(), 'cm0102-shares-test-'));
+  mkdirSync(join(tmp, 'game'));
+  writeFileSync(join(tmp, 'manifest.tsv'), '');
+  s3fake = await fakeS3();
+  google = await fakeGoogle();
+  s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  early = createEarly({ s3, features: [{ key: 'season-review', name: 'Season review' }] });
+  let shares = null;
+  const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40), google: google.google,
+    log: () => {}, early, onAccountDeleted: (sub) => shares.forget(sub) });
+  cloudApi = cloud;
+  shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early, site: () => SITE });
+  server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
+    stats: createStats({ store: null }), cloud, shares, early });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => { server.close(); s3fake.close(); google.close(); rmSync(tmp, { recursive: true, force: true }); });
+
+const jpeg = (n = 2000) => { const b = Buffer.alloc(n, 7); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return new Uint8Array(b); };
+function browser() {
+  const jar = new Map();
+  const keep = (r) => {
+    for (const c of r.headers.getSetCookie()) {
+      const [pair, ...attrs] = c.split('; ');
+      const [k, v] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
+      if (attrs.includes('Max-Age=0') || v === '') jar.delete(k); else jar.set(k, v);
+    }
+    return r;
+  };
+  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  return {
+    get: (path, headers = {}) => fetch(path.startsWith('http') ? path : `${base}${path}`, { redirect: 'manual', headers: { cookie: cookie(), ...headers } }).then(keep),
+    send: (method, path, body, headers = {}) => fetch(`${base}${path}`, { method, body, redirect: 'manual', headers: { cookie: cookie(), 'x-cm': '1', ...headers } }).then(keep),
+    async signIn(user) {
+      google.user = { email_verified: true, name: 'A Player', ...user };
+      const start = await this.get('/auth/google/start?mode=page');
+      const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
+      return this.get(atGoogle.headers.get('location'));
+    },
+  };
+}
+const TEXT = '🏆 Champions! Juventus won the Serie A 2001/02 with 78 points.\n⚽ Alessandro Del Piero scored 20 goals.\nCan you do better? Play Championship Manager 01/02 in your browser: https://cm0102.app';
+const share = (b, { title = 'Champions! Juventus 2001/02', text = TEXT, body = jpeg(), headers = {} } = {}) =>
+  b.send('POST', `/api/shares?${new URLSearchParams({ title, text, lang: 'en' })}`, body, { 'content-type': 'image/jpeg', ...headers });
+
+test('the page of a link: the tags the apps read, the picture, the text, the way to the game, all escaped', () => {
+  const html = sharePage({ id: 'a1b2c3d4e5f60718', title: 'Champions! <Juve> 2001/02', text: TEXT, lang: 'en' }, SITE);
+  assert.match(html, /<meta property="og:image" content="https:\/\/cm0102\.app\/s\/a1b2c3d4e5f60718\.jpg">/);
+  assert.match(html, /<meta property="og:title" content="Champions! &lt;Juve&gt; 2001\/02">/);
+  assert.match(html, /<meta property="og:description" content="🏆 Champions! Juventus won the Serie A 2001\/02 with 78 points\.">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/cm0102\.app\/s\/a1b2c3d4e5f60718">/);
+  assert.match(html, /<a class="play" href="\/">/);
+  assert.ok(!html.includes('<Juve>'));
+});
+
+test('a link: signed in, while early a Club Legend; the page and the picture for anyone', async () => {
+  // Season review early (its day later): a Club Legend only.
+  await early.set('season-review', new Date(Date.now() + 10 * 86400e3).toISOString().slice(0, 10));
+  const nobody = browser();
+  assert.equal((await share(nobody)).status, 401);
+  const b = browser();
+  await b.signIn({ sub: '3000001', email: 'free@example.com' });
+  assert.equal((await share(b)).status, 403);
+  await cloudApi.give('3000001', 'legend', 'test');
+  const made = await share(b);
+  assert.equal(made.status, 200);
+  const { id, url } = await made.json();
+  assert.match(id, /^[0-9a-f]{16}$/);
+  assert.equal(url, `${SITE}/s/${id}`);
+  // Anyone (no cookie): the page with its preview, and the picture.
+  const page = await fetch(`${base}/s/${id}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, new RegExp(`og:image" content="${SITE}/s/${id}\\.jpg"`));
+  assert.match(html, /Alessandro Del Piero scored 20 goals/);
+  const pic = await fetch(`${base}/s/${id}.jpg`);
+  assert.equal(pic.headers.get('content-type'), 'image/jpeg');
+  assert.match(pic.headers.get('cache-control'), /immutable/);
+  assert.deepEqual(new Uint8Array(await pic.arrayBuffer()), jpeg());
+  assert.equal((await fetch(`${base}/s/ffffffffffffffff`)).status, 404);
+  assert.equal((await fetch(`${base}/s/ffffffffffffffff.jpg`)).status, 404);
+  assert.equal((await fetch(`${base}/s/nope`)).status, 404);
+  // Season review open to everyone: any signed-in account.
+  await early.set('season-review', null);
+  const c = browser();
+  await c.signIn({ sub: '3000002', email: 'other@example.com' });
+  assert.equal((await share(c)).status, 200);
+});
+
+test('a link takes a JPEG of its size with a title and a text, from this site only', async () => {
+  await early.set('season-review', null);
+  const b = browser();
+  await b.signIn({ sub: '3000003', email: 'checks@example.com' });
+  assert.equal((await share(b, { body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]) })).status, 400);
+  assert.equal((await share(b, { body: jpeg(MAX_PICTURE + 1) })).status, 413);
+  assert.equal((await share(b, { title: '' })).status, 400);
+  assert.equal((await share(b, { text: 'x'.repeat(601) })).status, 400);
+  assert.equal((await share(b, { headers: { 'x-cm': '0' } })).status, 403);
+  assert.equal((await share(b, { headers: { origin: 'https://elsewhere.example' } })).status, 403);
+  assert.equal((await b.get('/api/shares')).status, 405);
+});
+
+test('at most MAX_A_DAY links a day; an account deleted takes its links with it', async () => {
+  await early.set('season-review', null);
+  const b = browser();
+  await b.signIn({ sub: '3000004', email: 'many@example.com' });
+  const ids = [];
+  for (let i = 0; i < MAX_A_DAY; i++) ids.push((await (await share(b)).json()).id);
+  assert.equal((await share(b)).status, 429);
+  assert.equal((await fetch(`${base}/s/${ids[0]}`)).status, 200);
+  assert.equal((await b.send('DELETE', '/api/account')).status, 204);
+  assert.equal((await fetch(`${base}/s/${ids[0]}`)).status, 404);
+  assert.equal((await fetch(`${base}/s/${ids.at(-1)}.jpg`)).status, 404);
+  assert.equal(await s3.getBuffer('shares/users/3000004.json'), null);
+});

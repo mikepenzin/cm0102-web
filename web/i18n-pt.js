@@ -1249,9 +1249,11 @@ export default {
   "Best night: {match}.": "A melhor noite: {match}.",
   "Can you do better? Play Championship Manager 01/02 in your browser: {url}": "Consegue fazer melhor? Jogue Championship Manager 01/02 no seu navegador: {url}",
   "My season in Championship Manager 01/02": "Minha temporada no Championship Manager 01/02",
-  "Picture and text copied: paste them into your post on Discord, Reddit or X.": "Imagem e texto copiados: cole no seu post no Discord, Reddit ou X.",
   "Picture saved and text copied: add both to your post.": "Imagem salva e texto copiado: adicione os dois ao seu post.",
   "Trophy winners!": "Campeões de um título!",
   "{n} trophies!": "{n} títulos!",
   "⚽ {name} scored {n} goal.": {"one":"⚽ {name} marcou {n} gol.","many":"⚽ {name} marcou {n} gols.","other":"⚽ {name} marcou {n} gols."},
+  "Signed in, Share makes a link to this picture that anyone with the link can open.": "Com a sessão iniciada, Compartilhar cria um link para esta imagem que qualquer pessoa com o link pode abrir.",
+  "Your link is ready: press Share again.": "Seu link está pronto: toque em Compartilhar de novo.",
+  "Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.": "Texto e link copiados: cole no seu post no Discord, Reddit ou X, e a imagem aparece com o link.",
 };

@@ -67,8 +67,9 @@ export function headline(r) {
 }
 
 // The text that goes with the picture (a post on Discord, Reddit or X), in the page's language: the season's story in
-// a few lines, the top scorer, the best night, and a challenge with the site's address.
-export function shareText(r) {
+// a few lines, the top scorer, the best night, and a challenge with a link: the season's share link (shares.mjs), whose
+// preview in the app is the picture, or the site's address.
+export function shareText(r, url = SITE_URL) {
   const won = r.trophies.filter((x) => x.won), others = won.filter((x) => x.comp !== r.comp).map((x) => x.compName);
   const season = seasonText(r.year), pts = r.row?.pts ?? 0;
   const leagueWon = won.some((x) => x.comp === r.comp);
@@ -81,8 +82,11 @@ export function shareText(r) {
     leagueWon && others.length ? t('And the {list} too!', { list: others.join(', ') }) : '',
     r.topScorer ? tn(r.topScorer.goals, { one: '⚽ {name} scored {n} goal.', other: '⚽ {name} scored {n} goals.' }, { name: r.topScorer.name }) : '',
     r.biggestWin?.opponent ? t('Best night: {match}.', { match: matchText(r.biggestWin) }) : '',
-    t('Can you do better? Play Championship Manager 01/02 in your browser: {url}', { url: SITE_URL })].filter(Boolean).join('\n');
+    t('Can you do better? Play Championship Manager 01/02 in your browser: {url}', { url })].filter(Boolean).join('\n');
 }
+
+// The title of a season's link (its preview in the app): the shout, the club and the season.
+export const shareTitle = (r) => [headline(r), `${r.clubName} ${seasonText(r.year)}`].filter(Boolean).join(' ');
 
 // The picture of a season, drawn on canvas (1200 x 675).
 export function drawPicture(canvas, r) {
@@ -235,10 +239,12 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       <button type="button" class="link" data-review-back="review">${esc(t('← Review'))}</button></div>
       <div class="rv-picture"></div>
       <div class="row"><button type="button" class="primary" data-review-share>${esc(t('Share'))}</button><button type="button" data-review-save>${esc(t('Save picture'))}</button><button type="button" data-review-copy>${esc(t('Copy text'))}</button></div>
-      <p class="small rv-text" id="review-text" data-raw>${esc(shareText(r))}</p>`;
+      <p class="small rv-text" id="review-text" data-raw>${esc(shareText(r))}</p>
+      <p class="small">${esc(t('Signed in, Share makes a link to this picture that anyone with the link can open.'))}</p>`;
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', shareText(r));
     body.querySelector('.rv-picture').append(picture);
+    links.get(linkKey())?.then(showText, () => {});            // a link made before: its text
   }
 
   async function savePicture() {
@@ -247,25 +253,69 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  // Share: the picture itself with its text. A phone's share sheet takes both (WhatsApp, Instagram, X, Discord). A
-  // computer has none for files: the picture and the text go to the clipboard together, to paste into a post; where
-  // the browser cannot hold a picture there, the picture is saved and the text copied.
-  async function sharePicture() {
-    const text = shareText(review), blob = pictureBlob();     // a promise: the clipboard must be written at the press (Safari)
-    const data = { files: [new File([await blob], pictureName(), { type: 'image/png' })], text, title: t('My season in Championship Manager 01/02') };
-    if (navigator.canShare?.(data)) {
-      try { await navigator.share(data); log(`page: season review shared (${review.year})`); }
-      catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
-      return;
+  // Share, as a song from Spotify: the season's text with a link (shares.mjs) whose preview in the app is the picture.
+  // On a phone the share sheet takes them; on a computer they go to the clipboard, to paste into a post. The link is
+  // made once for a season and a language. Without one (signed out, or the server did not take it), a phone shares the
+  // picture file with the text, and a computer saves the picture and copies the text.
+  const links = new Map();
+  const linkKey = () => `${file}|${manager}|${review.year}|${language()}`;
+  function shareLink() {
+    const key = linkKey();
+    if (!links.has(key)) {
+      const r = review;
+      const made = (async () => {
+        const jpeg = await new Promise((res, rej) => picture.toBlob((b) => (b ? res(b) : rej(new Error('no picture'))), 'image/jpeg', 0.9));
+        const q = new URLSearchParams({ title: shareTitle(r), text: shareText(r), lang: language() });
+        const answer = await fetch(`/api/shares?${q}`, { method: 'POST', body: jpeg, headers: { 'Content-Type': 'image/jpeg', 'x-cm': '1' } });
+        const got = await answer.json().catch(() => ({}));
+        if (!answer.ok || !got.url) throw new Error(got.error ?? `HTTP ${answer.status}`);
+        log(`page: season review link ${got.url} (${r.year})`);
+        return got.url;
+      })();
+      made.catch((err) => { links.delete(key); log(`page: share link: ${err.message}`); });
+      links.set(key, made);
     }
+    return links.get(key);
+  }
+  const showText = (url) => { const p = $('review-text'); if (p) p.textContent = shareText(review, url); };
+  const phone = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
+
+  async function sharePicture() {
+    const r = review, link = shareLink();
+    if (phone()) {
+      let url = null;
+      try { url = await link; } catch { /* no link: the picture itself */ }
+      if (url) {
+        showText(url);
+        try { await navigator.share({ title: shareTitle(r), text: shareText(r, url) }); log(`page: season review link shared (${r.year})`); }
+        catch (err) {
+          // The upload took the press's moment: the browser wants a press of its own for the share sheet.
+          if (err?.name === 'NotAllowedError') toast(t('Your link is ready: press Share again.'));
+          else if (err?.name !== 'AbortError') log(`page: share: ${err.message}`);
+        }
+        return;
+      }
+      const data = { files: [new File([await pictureBlob()], pictureName(), { type: 'image/png' })], text: shareText(r), title: t('My season in Championship Manager 01/02') };
+      if (navigator.canShare?.(data)) {
+        try { await navigator.share(data); log(`page: season review shared (${r.year})`); }
+        catch (err) { if (err?.name !== 'AbortError') log(`page: share: ${err.message}`); }
+        return;
+      }
+    }
+    // A computer: the text with its link to the clipboard at the press (Safari wants that), the link as it comes.
+    const text = link.then((url) => shareText(r, url), () => null);
     try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob, 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
-      toast(t('Picture and text copied: paste them into your post on Discord, Reddit or X.'), { ms: 6000 });
-      log(`page: season review copied to the clipboard (${review.year})`);
-      return;
-    } catch (err) { log(`page: share: the clipboard took no picture: ${err?.message}`); }
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((v) => new Blob([v ?? shareText(r)], { type: 'text/plain' })) })]);
+      const url = await link.catch(() => null);
+      if (url) {
+        showText(url);
+        toast(t('Text and link copied: paste them into your post on Discord, Reddit or X, and the picture shows with the link.'), { ms: 7000 });
+        log(`page: season review link copied (${r.year})`);
+        return;
+      }
+    } catch (err) { log(`page: share: the clipboard took nothing: ${err?.message}`); }
     await savePicture();
-    try { await navigator.clipboard.writeText(text); } catch { /* the text is on the page */ }
+    try { await navigator.clipboard.writeText(shareText(r)); } catch { /* the text is on the page */ }
     toast(t('Picture saved and text copied: add both to your post.'), { ms: 6000 });
   }
 
@@ -290,7 +340,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     if (e.target.closest('[data-review-save]')) { await savePicture(); return; }
     if (e.target.closest('[data-review-share]')) { await sharePicture(); return; }
     if (e.target.closest('[data-review-copy]')) {
-      try { await navigator.clipboard.writeText(shareText(review)); toast(t('Copied')); }
+      try { await navigator.clipboard.writeText($('review-text').textContent); toast(t('Copied')); }
       catch { const r = document.createRange(); r.selectNodeContents($('review-text')); getSelection().removeAllRanges(); getSelection().addRange(r); }
     }
   });
