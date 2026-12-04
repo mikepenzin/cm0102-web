@@ -639,8 +639,8 @@ try {
     await k2.goto(`${BASE}/`);
     await k2.waitForSelector('#go', { timeout: 30000 });
     const box = (await k2.textContent('#overlay')).replace(/\s+/g, ' ');
-    check('the tab closed while a cloud save came: the next start says which, and that it stays in the cloud here',
-      waiting && didCrash && mark?.cloudFile === held && /stopped suddenly on your last visit/.test(box)
+    check('the tab closed while a cloud save came: the next start says only which, and that it stays in the cloud here',
+      waiting && didCrash && mark?.cloudFile === held && !/stopped suddenly/.test(box)
         && box.includes(`${held} stays in the cloud on this device for now, so the game can start`), `${JSON.stringify(mark)} | ${box.slice(0, 300)}`);
     await k2.click('#go');
     await k2.waitForFunction(() => window.__fake, null, { timeout: 30000 });

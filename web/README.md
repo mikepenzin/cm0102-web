@@ -931,12 +931,13 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
 - A tab that the system closes while the game loads or runs (iOS for its memory, then "A problem repeatedly occurred
   on …", an iPhone, 17 November 2026) is found at the next visit (`lastvisit.js`): the page keeps a mark in
   localStorage with its step ("downloading the game files", "Loading game data", "in the game") and takes it off when
-  it closes or stops on its own. A mark that the next visit finds (and no other tab plays) puts a line in the start box,
-  "The game stopped suddenly on your last visit … most likely … too much memory", with an iPhone's own advice; the log
-  and the statistics (a report "sudden stop") have it too. The mark also says when the page is in the background
+  it closes or stops on its own. A mark that the next visit finds (and no other tab plays) goes to the log and the
+  statistics (a report "sudden stop"); the player is told nothing of it (Mike, 5 December 2026), except the one line of
+  a cloud save that came when the tab closed: it stays in the cloud on that device ("… Account has it, with Get it
+  here"). The mark also says when the page is in the background
   (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
   saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
-  report and no line in the start box. One with a cloud save coming still is both (its report ends "(in the background)").
+  report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
   Every 10 s the mark also takes the log's last 30 lines, how long the visit has run and the device's memory (Chrome
   tells it), so the report's log says what the page did last ("the last visit was last alive … its last log lines:").
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with

@@ -28,7 +28,7 @@ import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
-import { mountVisitMark, suddenStopText } from './lastvisit.js';
+import { mountVisitMark } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -1700,16 +1700,16 @@ async function start() {
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
-    const device = appleMobile(), name = lastStop.cloudFile;
-    // A cloud save that came when the tab closed: it stays in the cloud on this device, or each start would close the
-    // tab again on it (an iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred").
+    // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
+    // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
+    // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
+    // save looks lost.
+    const name = lastStop.cloudFile;
     if (name) {
       keepInCloud(name);
       log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
+      warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
     }
-    warnings.unshift(() => (name
-      ? `${suddenStopText(lastStop, { device })} ${t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name })}`
-      : suddenStopText(lastStop, { device })));
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');

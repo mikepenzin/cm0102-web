@@ -1191,8 +1191,8 @@ const PORT = 8097;
       await pg.waitForSelector('#go', { timeout: 30000 }).catch(() => {});
       const box = (await pg.textContent('#overlay').catch(() => '')).replace(/\s+/g, ' ');
       const logText = await pg.textContent('#log');
-      check('a tab the system closed while the game ran: the next visit says so before its start, and the log has it',
-        didCrash && marked?.step === 'in the game' && /The game stopped suddenly on your last visit \(\d+ min ago, while in the game\): the browser most likely closed the tab because it used too much memory/.test(box)
+      check('a tab the system closed while the game ran: the next visit tells the player nothing, the log has it',
+        didCrash && marked?.step === 'in the game' && !/stopped suddenly/.test(box)
           && /the last visit stopped without the page closing, while in the game/.test(logText), `crashed ${didCrash} | ${JSON.stringify(marked)} | ${box.slice(0, 220)}`);
       if (await pg.locator('#go').count()) await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 60000 }).catch(() => {});

@@ -1,7 +1,7 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountVisitMark, suddenStopText } from '../lastvisit.js';
+import { mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -79,15 +79,6 @@ test('a step\'s own details go with it: the cloud save that came when the tab cl
   assert.deepEqual([last.step, last.cloudFile, last.device], ['getting Big.sav from the cloud', 'Big.sav', 'iPhone']);
 });
 
-test('the words: when, the step, the likely cause, and an iPhone\'s own advice', () => {
-  const now = 10 * 60000;
-  const phone = suddenStopText({ step: 'Loading game data', at: now - 3 * 60000 }, { device: 'iPhone', now });
-  assert.match(phone, /stopped suddenly on your last visit \(3 min ago, while Loading game data\)/);
-  assert.match(phone, /too much memory/);
-  assert.match(phone, /An iPhone gives a tab less memory/);
-  assert.doesNotMatch(suddenStopText({ step: 'in the game', at: now }, { device: null, now }), /iPhone/);
-});
-
 test('a visit closed while in the background says so; back on screen, it is a sudden stop again', () => {
   const s = store();
   let t = 0;
@@ -142,7 +133,6 @@ test('a mark is as old as its last sign of life: a day on one step, alive a seco
   const last = mountVisitMark({ storage: s, now: () => t }).takeLastStop();
   assert.ok(last, 'not dropped as a day old');
   assert.deepEqual(last.tail, ['the last line'], 'with its log');
-  assert.match(suddenStopText(last, { now: t }), /\b1 min\b/, 'the player hears when it stopped, not when the step began');
   const b = mountVisitMark({ storage: s, now: () => t });
   b.begin({ step: 'in the game' });
   b.alive(['x']);
