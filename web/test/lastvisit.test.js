@@ -106,3 +106,27 @@ test('a visit closed while in the background says so; back on screen, it is a su
   c.away(true);
   assert.equal(s.m.size, 0, 'nothing marked before the game starts loading');
 });
+
+test('a visit alive while marked leaves its last log lines, and what goes with them, for the next one', () => {
+  const s = store();
+  let t = 1000;
+  const first = mountVisitMark({ storage: s, now: () => t });
+  first.alive(['before the start']);
+  assert.equal(s.m.size, 0, 'nothing marked before the game starts loading');
+  first.begin({ step: 'in the game' });
+  t = 11_000;
+  const lines = Array.from({ length: 50 }, (_, i) => `line ${i}`);
+  first.alive(lines, { ran: 10, memory: 4 });
+  t = 20_000;
+  first.step('Processing, Please Wait ...');
+  t = 90_000;
+  const last = mountVisitMark({ storage: s, now: () => t }).takeLastStop();
+  assert.equal(last.step, 'Processing, Please Wait ...');
+  assert.equal(last.seenAt, 11_000);
+  assert.equal(last.ran, 10);
+  assert.equal(last.memory, 4);
+  assert.deepEqual(last.tail, lines.slice(-30));
+  const again = mountVisitMark({ storage: s, now: () => t });
+  again.begin({ step: 'in the game' });
+  assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop().tail, undefined, 'a new visit starts without the old lines');
+});

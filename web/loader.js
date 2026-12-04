@@ -80,6 +80,12 @@ addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
 visit.away(document.hidden);
 document.addEventListener('visibilitychange', () => visit.away(document.hidden));
+// Every 10 s while marked, the mark takes the log's last lines, how long the visit has run and the device's memory
+// (Chrome tells it), so the report of a sudden stop says what the page did last (lastvisit.js, alive).
+let visitBegan = 0;
+setInterval(() => {
+  if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined });
+}, 10000);
 
 function log(text) {
   progress?.line(String(text));
@@ -1690,7 +1696,10 @@ async function start() {
     log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
   } else if (lastStop) {
     log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
-    stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, [], 'sudden stop');
+    // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
+    // memory, and its log's last lines.
+    const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
+    stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     const device = appleMobile(), name = lastStop.cloudFile;
     // A cloud save that came when the tab closed: it stays in the cloud on this device, or each start would close the
     // tab again on it (an iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred").
@@ -1736,6 +1745,7 @@ async function start() {
     });
   }
   if (!await myTurn()) return;
+  visitBegan = Date.now();
   visit.begin({ step: toGet > 0 ? 'downloading the game files' : 'reading the game files', device: appleMobile() ?? undefined, engine: info.chosen.suspend ?? undefined });
   overlay(() => `<h1>${toGet > 0 ? t('Loading the game files') : t('Starting')}</h1><div class="bar"><i id="bar-fill"></i></div><div class="small" id="bytes"></div>`);
   status(() => t('Loading the game files…'));

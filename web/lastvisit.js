@@ -9,14 +9,15 @@ import { t } from './i18n.js';
 
 const KEY = 'cm0102-visit';
 const DAY = 86400e3;
+const TAIL = 30;                                       // log lines kept with the mark
 
 // storage: localStorage, or a stand-in; it may be missing or throw (a private window), and then nothing is marked.
 // The storage is the site's, shared by its tabs: each mark names its tab (id), a tab takes off only its own, and a
 // visit reads the last one (takeLastStop) only when no other tab plays (loader.js asks the game's Web Lock first).
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2) } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
-  let mark = null, base = {}, away = false;
-  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
+  let mark = null, base = {}, away = false, seen = null;
+  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
@@ -30,7 +31,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       return last;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
-    begin(info = {}) { base = { ...info }; delete base.step; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
+    begin(info = {}) { base = { ...info }; delete base.step; seen = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
     step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
@@ -40,6 +41,14 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The page went to the background (another app, another tab) or came back. iOS closes a tab in the background to
     // free memory without a pagehide: a mark that says away is that, not a stop the player saw.
     away(isAway) { away = Boolean(isAway); if (mark && !mark.hidden) write(); },
+    // The page is alive (every few seconds while marked): the last lines of its log and what goes with them ({ ran,
+    // memory }) go with the mark, so the report of a sudden stop says what the page did last (reports of 4 December
+    // 2026: three stops in the game with an empty log). seenAt: when it was last alive.
+    alive(lines = [], extra = {}) {
+      if (!mark || mark.hidden) return;
+      seen = { ...extra, seenAt: now(), tail: Array.from(lines).slice(-TAIL).map((l) => String(l).slice(0, 300)) };
+      write();
+    },
     get active() { return Boolean(mark) && !mark.hidden; },
   };
 }
