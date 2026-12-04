@@ -340,11 +340,13 @@ static int current_index(const Row *r)
     return 0;
 }
 
-/* Column weights: the label, three values and the note, as wide as the original's columns allow (Game
- * Settings: 3, 1, 1, 1, 1 at 0x8239ad). A switch row has two values, so its note starts in the third value
- * column. */
-static const uint8_t weights_two[] = {38, 17, 17, 48};
-static const uint8_t weights_path[] = {38, 17, 22, 43};
+/* Column weights: the label, two values and the note. The label column is wide enough for the longest label in
+ * font 3 ("Your manager's attributes", about 225 pixels): a cell label wider than its cell drops the words that do
+ * not fit. The value columns fit "Widescreen" (about 67 pixels) and the note column the longest note line in the
+ * small font (about 185 pixels: "When Job Information opens next"). The Save folder row keeps its Change button
+ * under the first value column. */
+static const uint8_t weights_two[] = {48, 15, 15, 42};
+static const uint8_t weights_path[] = {48, 15, 21, 36};
 #define ROW_X1 160
 #define ROW_X2 729
 
