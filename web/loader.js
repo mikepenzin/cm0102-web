@@ -445,8 +445,19 @@ const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), ca
 // The Right click button (touch devices): the next tap on the game is a click of the right button. A long press does
 // the same, but a finger that wanders turns it into a drag, and on the tactics board a drag moves the player.
 const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', String(on));
+// A pinch zooms the picture (touch.js): a feature in early access (features.js 'pinch-zoom'); featureAccess is defined
+// with the account below, before any touch can come.
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
-  onRightUsed: () => setRightButton(false) });
+  onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' });
+// A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
+// Only a real change of size: a browser may send a resize with the same size (a bar shown again).
+let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
+const sizeChanged = () => {
+  const now = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
+  if (now !== pageSize) { pageSize = now; touch.resetZoom(); }
+};
+addEventListener('resize', sizeChanged);
+window.visualViewport?.addEventListener('resize', sizeChanged);
 $('right-click').onclick = () => {
   const on = !touch.rightArmed;
   touch.armRight(on);
@@ -512,6 +523,24 @@ const settings = mountSettings({ module: () => window.Module, running: () => run
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
   onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
+// Help's row of the pinch (index.html #help-pinch): the gesture, its badge, or the locked line in its place.
+function drawPinchHelp() {
+  const a = featureAccess('pinch-zoom'), locked = a.state === 'locked';
+  $('help-pinch-text').hidden = locked;
+  $('help-pinch-badge').innerHTML = locked ? '' : a.badge;
+  $('help-pinch-locked').hidden = !locked;
+  $('help-pinch-locked').innerHTML = a.locked;
+  if (locked) touch.resetZoom();
+}
+$('help-pinch-locked').addEventListener('click', (e) => {
+  if (e.target.closest('[data-early-signin]')) { $('help').close(); account.open(); }
+  else if (e.target.closest('.early-join')) account.waitForLegend();
+});
+drawPinchHelp();
+account.ready.then(drawPinchHelp);                       // the first answer of /api/me (its early days)
+account.onAccountChange(drawPinchHelp);
+$('help').addEventListener('toggle', () => { if ($('help').open) drawPinchHelp(); });
+onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-settings').onclick = () => { $('help').close(); settings.open('options'); };
 $('help-colours-go').onclick = () => { $('help').close(); settings.openColours(); };

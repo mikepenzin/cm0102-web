@@ -617,6 +617,8 @@ export default {
   "A click of the right button": "Un clic del botón derecho",
   "Drag with two fingers": "Arrastrar con dos dedos",
   "The mouse wheel: lists scroll with your fingers": "La rueda del ratón: las listas se desplazan con los dedos",
+  "Pinch with two fingers": "Pellizcar con dos dedos",
+  "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Acerca y aleja el juego; mantén los dos dedos en la pantalla y muévelos para mirar alrededor. Pellizca del todo para volver a la pantalla completa.",
   "Tap a text box, or Tap to type": "Toca un cuadro de texto, o Toca para escribir",
   "The keyboard opens; it closes when the text is entered": "Se abre el teclado; se cierra al introducir el texto",
   "› in full screen": "› en pantalla completa",

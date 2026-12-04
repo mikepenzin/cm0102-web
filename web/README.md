@@ -979,7 +979,8 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   height while the room beside the game stayed empty (21 November 2026); on a phone of 814 by 380 the game is now 608
   by 380 instead of 528 by 330. Full screen keeps its own place for the buttons (`layout.js`, barPlace).
 - **Zoom stays off** (`user-scalable=no`), against the usual rule, on purpose: two fingers on the game are its mouse
-  wheel and its right click, and a page zoomed by a pinch would leave the game half out of view. Every field is 16px,
+  wheel and its right click, and a page zoomed by a pinch would leave the game half out of view. A pinch on the game
+  zooms the game's picture only (Pinch to zoom, "On an iPad or another touch device"). Every field is 16px,
   so no browser zooms into one either.
 
 ## Settings
@@ -1138,6 +1139,7 @@ the people of the last 30 days by their browser's language (Statistics and the a
 | Long press (a ring fills under the finger), then lift or drag | The right button, down when the ring fills and up when the finger lifts: a right click, or a right-button drag |
 | Tap with two fingers | A click of the right button |
 | Drag with two fingers | The mouse wheel: lists scroll with your fingers |
+| Pinch with two fingers | Nothing: the page zooms the game's picture (Club Legends first, below) |
 
 The game needs the right button for much of its tactics: a right click on a player, in the list or on the board,
 opens his instructions (Passing, Tackling, Forward Runs, Marking and the rest). A long press is that click, but a
@@ -1167,6 +1169,18 @@ right-button drag easily), but the browser reports the left button with Control,
 click: on the game, the page turns it into the right button from the press to the release (`mountMacRightButton`,
 `touch.js`). The game reads no Control with a click, so nothing is lost. With a mouse the right-button drag worked
 already (a run of the real engine in Chromium: the dashed target while held, the run after the release).
+
+**Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
+game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
+moving them moves the zoomed picture. A pinch that ends under 1.1x is the whole picture again, and so is a new size of
+the page (the on-screen keyboard, turning the phone, full screen). The two fingers' distance changing by 24 px before
+their centre has moved 36 px (one step of the wheel) makes the gesture a pinch; the other way round it is the wheel,
+zoomed or not, and a short two-finger tap is still the right click. One finger taps, drags and long-presses on the
+zoomed picture as before. The zoom is a CSS transform of the canvas (index.html: `--zx`, `--zy`, `--zs`); SDL places
+the mouse by the canvas's box, which the transform moves and scales too, so a tap lands on the picture under the
+finger (sdl-check.mjs, with the real SDL backend). The page itself still never zooms (below). Until its day the
+gesture is locked for players below Club Legend: a pinch does what it did before, and Help's touch table shows the
+locked line in the row of the pinch.
 
 The game draws its text entries (a name, a search) on the canvas, so the device does not open its keyboard by
 itself. When a text entry of the game takes keys, a "Tap to type" chip shows on the game's red title bar, at its

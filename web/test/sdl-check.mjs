@@ -258,6 +258,49 @@ try {
   check('a tap with two fingers is one click of the right button', ev.length === 2 && ev[0].button === 3 && ev[1].button === 3, JSON.stringify(ev));
   check('SDL saw no finger at all', !(await events(p)).some((e) => e.probe === 'finger'));
 
+  // A pinch (touch.js; features.js 'pinch-zoom', open here: this server has no early days). It zooms the picture about
+  // the fingers' centre and sends the game nothing; a tap then lands on the picture under the finger.
+  const zoomOf = (q) => q.evaluate(() => Number(document.getElementById('canvas').style.getPropertyValue('--zs') || 1));
+  const pinch = async (q, tq, c, d0, d1, steps = 8) => {
+    const two = (d) => [{ x: c.x - d / 2, y: c.y, id: 0 }, { x: c.x + d / 2, y: c.y, id: 1 }];
+    await tq('touchStart', [two(d0)[0]]); await tq('touchStart', two(d0));
+    for (let i = 1; i <= steps; i++) { await tq('touchMove', two(d0 + (d1 - d0) * i / steps)); await q.waitForTimeout(20); }
+    await tq('touchEnd', [two(d1)[0]]); await tq('touchEnd', []);
+    await settle(q);
+  };
+  n = await count(p);
+  const w0 = (await box(p)).w, mid = await at(p, 600, 400);
+  await pinch(p, touch, mid, 80, 320);
+  ev = (await since(p, n)).filter((e) => e.probe !== 'move');
+  b = await box(p);
+  const z = await zoomOf(p), under = { x: (mid.x - b.x) / b.w * 1280, y: (mid.y - b.y) / b.h * 800 };
+  // From where the gesture became a pinch (24 px wider): 320 / 104 of the picture, and the point under the fingers stays.
+  check('a pinch out zooms the picture about the fingers and sends the game nothing',
+    ev.length === 0 && z > 2.5 && z <= 3 && near(b.w, z * w0, 2) && near(under.x, 600, 3) && near(under.y, 400, 3), `zoom ${z}, ${JSON.stringify(ev)}, under ${JSON.stringify(under)}`);
+  n = await count(p); pt = { x: mid.x + 90, y: mid.y + 30 };
+  await touch('touchStart', [pt]); await p.waitForTimeout(50); await touch('touchEnd', []);
+  await settle(p);
+  ev = (await since(p, n)).filter((e) => e.probe === 'button');
+  const want = { x: 600 + 90 / (z * w0) * 1280, y: 400 + 30 / (z * w0) * 1280 };
+  check('zoomed, a tap lands on the picture under the finger', ev.length === 2 && near(ev[0].x, want.x, 3) && near(ev[0].y, want.y, 3), `${JSON.stringify(ev)} want ${JSON.stringify(want)}`);
+  n = await count(p);
+  const g1 = { x: mid.x - 50, y: mid.y }, g2 = { x: mid.x + 50, y: mid.y };
+  await touch('touchStart', [g1]); await touch('touchStart', [g1, g2]);
+  for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: g1.x, y: g1.y + 20 * i }, { x: g2.x, y: g2.y + 20 * i }]); await p.waitForTimeout(20); }
+  await touch('touchEnd', [{ ...g1, y: g1.y + 120 }]); await touch('touchEnd', []);
+  await settle(p);
+  ev = (await since(p, n)).filter((e) => e.probe !== 'move');
+  check('zoomed, two fingers dragged together still turn the wheel', ev.length === 3 && ev.every((e) => e.probe === 'wheel') && await zoomOf(p) === z, JSON.stringify(ev));
+  await pinch(p, touch, mid, 320, 90);
+  b = await box(p);
+  check('a pinch in, under 1.1x: the whole picture again, in its place', await zoomOf(p) === 1 && near(b.w, w0, 1), `zoom ${await zoomOf(p)}, ${b.w} vs ${w0}`);
+  await pinch(p, touch, mid, 100, 300);
+  await p.evaluate(() => window.__keyboard(300)); await settle(p);
+  check('a new size of the page (the keyboard) takes the zoom away', await zoomOf(p) === 1);
+  await p.evaluate(() => window.__keyboard(0)); await settle(p);
+  check('Help\'s touch table names the pinch, with no badge or locked line while it is open',
+    await p.evaluate(() => !document.getElementById('help-pinch-text').hidden && document.getElementById('help-pinch-locked').hidden && !document.getElementById('help-pinch-badge').textContent));
+
   // The on-screen keyboard and a text entry of the game.
   await p.evaluate(() => window.Module._probe_set_typing(640));
   await p.waitForSelector('#type-chip:not([hidden])', { timeout: 3000 }).catch(() => {});
@@ -325,6 +368,28 @@ try {
   check('Hide keyboard: the picture is at its full size again', b.w === before.w && (await p.textContent('#kbd-open span')) === 'Keyboard', `${b.w}x${b.h}`);
   check('no page errors on the touch device', p.errors.length === 0, p.errors.join('; '));
   await pad.close();
+
+  // Early access of the pinch: a player below Club Legend before its day, then a Club Legend.
+  for (const legend of [false, true]) {
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true });
+    await ctx.route('**/api/me', async (r) => {
+      const res = await r.fetch(), j = await res.json();
+      await r.fulfill({ response: res, json: { ...j, early: { legend, features: { 'pinch-zoom': '2099-01-01' } } } });
+    });
+    const q = await open(ctx, { expectStart: false }).catch(() => open(ctx));
+    const cq = await ctx.newCDPSession(q);
+    const tq = (type, points) => cq.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((v, i) => ({ x: v.x, y: v.y, id: v.id ?? i })) });
+    await q.waitForFunction((l) => (l ? !!document.getElementById('help-pinch-badge').textContent : !document.getElementById('help-pinch-locked').hidden), legend, { timeout: 10000 }).catch(() => {});
+    const c = await at(q, 600, 400);
+    await pinch(q, tq, c, 80, 320);
+    const zq = await zoomOf(q);
+    const row = await q.evaluate(() => ({ text: !document.getElementById('help-pinch-text').hidden, badge: document.getElementById('help-pinch-badge').textContent,
+      locked: document.getElementById('help-pinch-locked').hidden ? '' : document.getElementById('help-pinch-locked').textContent }));
+    if (legend) check('a Club Legend before the day: the pinch zooms, Help\'s row has the Early access badge', zq > 2.5 && row.text && /Early access/.test(row.badge), `${zq} ${JSON.stringify(row)}`);
+    else check('below Club Legend before the day: a pinch zooms nothing, Help\'s row has the locked line in place of the gesture', zq === 1 && !row.text && /everyone from/.test(row.locked), `${zq} ${JSON.stringify(row)}`);
+    check(`no page errors (${legend ? 'Club Legend' : 'locked'})`, q.errors.length === 0, q.errors.join('; '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   server.close();

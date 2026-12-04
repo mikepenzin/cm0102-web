@@ -12,6 +12,13 @@
 //                              player's marker on the tactics board cannot become a drag; right-clicking a player
 //                              there opens his instructions), a drag is a drag with the right button (his run)
 //   a drag with two fingers    the mouse wheel (lists scroll with the fingers)
+//   a pinch                    no event: the page zooms the game's picture (1x to ZOOM_MAX), and while the fingers stay
+//                              down their move pans it; pinched back under ZOOM_SNAP it is the whole picture again.
+//                              The fingers' distance changing by PINCH_PX before their centre moves WHEEL_PX makes the
+//                              gesture a pinch; the other way round it is the wheel, as before. Early access
+//                              (features.js 'pinch-zoom'): zoom() false, a pinch is the wheel or nothing, as before.
+//                              The zoom is a CSS transform of the canvas; SDL places the mouse by the canvas's box,
+//                              which the transform moves and scales too, so a tap lands on the picture under the finger.
 //
 // SDL's browser backend has its own touch handling: it turns every touch into the left button at once, so it has no
 // right button and no wheel. This file takes the touches of the canvas before SDL sees them (a capture listener on
@@ -33,14 +40,21 @@ export const SLOP_GAME = 10;     // ... the slop there is this many of the pictu
 export const LONG_MS = 450;      // a press this long without a move puts the right button down
 export const CLICK_MS = 80;      // from a made button down to its up: the game sees them in different input polls
 export const WHEEL_PX = 36;      // finger travel for one step of the wheel
+export const PINCH_PX = 24;      // the fingers' distance changes this much (before WHEEL_PX of travel): a pinch
+export const ZOOM_MAX = 3;       // the most the picture is zoomed
+export const ZOOM_SNAP = 1.1;    // a pinch that ends under this is the whole picture again
 
 // onRightUsed(): the armed right click was used (or disarmed); the page's button shows it.
 // pictureWidth(): the width of the game's picture in its own pixels (1280, or 800 in classic mode).
-export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {} }) {
-  let mode = 'idle';              // idle | pending | drag | right | scroll | done (right: the long press's button is down)
+// zoom(): a pinch may zoom the picture (the feature is open to this player).
+export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {},
+  zoom = () => false }) {
+  let mode = 'idle';              // idle | pending | drag | right | scroll | pinch | done (right: the long press's button is down)
   let first = null;               // the first finger: {id, x0, y0, x, y, t0, button}
   let longTimer = 0, upTimer = 0, pendingUp = null, started = false;
-  let scroll = null;              // {y, acc, moved, t0}
+  let scroll = null;              // {y, acc, moved, t0, d0}: d0, the fingers' distance at the start
+  let view = { s: 1, x: 0, y: 0 }; // the picture's zoom: scale, and the translation of its top left corner (CSS px)
+  let pinch = null;               // {d0, s0, b, u}: the pinch's start, the canvas's box unzoomed, the point under its centre
   let rightArmed = false;         // the page's Right click button: the next tap is a click of the right button
   let hold = null;                // the ring that grows under a held finger
   let gate = null;                // a made press's CLICK_MS: {move, up, timer}, what waits for its end
@@ -120,6 +134,45 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     for (const t of touches) { x += t.clientX; y += t.clientY; }
     return { x: x / touches.length, y: y / touches.length };
   };
+  const spread = (touches) => (touches.length < 2 ? 0 : Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY));
+
+  // The zoom: the canvas's transform (index.html: translate by --zx, --zy, then scale by --zs, about its top left).
+  // The box of the canvas without the zoom: its box now, less the zoom's translation and scale.
+  function homeBox() {
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left - view.x, y: r.top - view.y, w: r.width / view.s, h: r.height / view.s };
+  }
+  function setView(s, x, y, b = homeBox()) {
+    s = Math.min(ZOOM_MAX, Math.max(1, s));
+    x = Math.min(0, Math.max(b.w - b.w * s, x));     // the picture always covers the canvas's box: no black beside it
+    y = Math.min(0, Math.max(b.h - b.h * s, y));
+    if (s === view.s && x === view.x && y === view.y) return;
+    view = { s, x, y };
+    canvas.style.setProperty('--zs', String(s));
+    canvas.style.setProperty('--zx', `${x}px`);
+    canvas.style.setProperty('--zy', `${y}px`);
+  }
+  function resetZoom() {
+    pinch = null;
+    canvas.classList.remove('pinching');
+    if (view.s !== 1 || view.x || view.y) setView(1, 0, 0);
+  }
+  function pinchStart(touches) {
+    const b = homeBox(), c = centre(touches);
+    // The point of the unzoomed canvas under the centre: it stays under the centre while the fingers move.
+    pinch = { d0: Math.max(1, spread(touches)), s0: view.s, b, u: { x: (c.x - b.x - view.x) / view.s, y: (c.y - b.y - view.y) / view.s } };
+    canvas.classList.add('pinching');                   // no transition: the picture follows the fingers
+    mode = 'pinch';
+  }
+  function pinchMove(touches) {
+    const c = centre(touches), s = Math.min(ZOOM_MAX, Math.max(1, pinch.s0 * spread(touches) / pinch.d0));
+    setView(s, c.x - pinch.b.x - pinch.u.x * s, c.y - pinch.b.y - pinch.u.y * s, pinch.b);
+  }
+  function pinchEnd() {
+    pinch = null;
+    canvas.classList.remove('pinching');
+    if (view.s < ZOOM_SNAP) setView(1, 0, 0);
+  }
 
   function onStart(e) {
     if (e.target !== canvas) return;
@@ -146,7 +199,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       clearTimeout(longTimer);
       holdEnd();
       const c = centre(e.touches);
-      scroll = { y: c.y, acc: 0, moved: false, t0: first.t0 };
+      scroll = { y: c.y, acc: 0, moved: false, t0: first.t0, d0: spread(e.touches) };
       mode = 'scroll';
       send('mousemove', c.x, c.y, 0, 0);
     }
@@ -170,8 +223,17 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       }
       if (mode === 'drag') moveTo(t.clientX, t.clientY, first.button === 2 ? 2 : 1);
       else if (mode === 'right') moveTo(t.clientX, t.clientY, 2);
+    } else if (mode === 'pinch' && e.touches.length >= 2) {
+      pinchMove(e.touches);
     } else if (mode === 'scroll' && e.touches.length >= 2) {
       const c = centre(e.touches);
+      // A pinch: the fingers' distance changed by PINCH_PX before the wheel turned once. From its start, so the picture
+      // does not jump.
+      if (!scroll.moved && zoom() && Math.abs(spread(e.touches) - scroll.d0) >= PINCH_PX) {
+        pinchStart(e.touches);
+        pinchMove(e.touches);
+        return;
+      }
       scroll.acc += c.y - scroll.y;
       scroll.y = c.y;
       while (Math.abs(scroll.acc) >= WHEEL_PX) {
@@ -211,7 +273,13 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       click(c.x, c.y, 2);
       scroll.moved = true;                                      // once: the second finger's lift is not another click
     }
-    mode = e.touches.length === 0 ? 'idle' : mode === 'scroll' ? 'scroll' : 'done';
+    if (mode === 'pinch') {
+      if (e.touches.length < 2) pinchEnd();             // one finger left: the pinch is over; it taps nothing
+      mode = e.touches.length === 0 ? 'idle' : e.touches.length >= 2 ? 'pinch' : 'done';
+      if (mode === 'pinch') pinchStart(e.touches);       // three fingers, one lifted: go on from the two left
+    } else {
+      mode = e.touches.length === 0 ? 'idle' : mode === 'scroll' ? 'scroll' : 'done';
+    }
     if (mode === 'idle') { first = null; scroll = null; }
   }
 
@@ -226,6 +294,9 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     // The page's Right click button: on, the next touch on the game is the right button's (a tap, a drag, a long press).
     armRight(on) { rightArmed = Boolean(on); },
     get rightArmed() { return rightArmed; },
+    // The whole picture again (a new size of the page, the keyboard, the feature locked).
+    resetZoom,
+    get zoomScale() { return view.s; },
   };
 }
 

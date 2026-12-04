@@ -668,6 +668,8 @@ export default {
   "A click of the right button": "Een klik met de rechterknop",
   "Drag with two fingers": "Slepen met twee vingers",
   "The mouse wheel: lists scroll with your fingers": "Het muiswiel: lijsten scroll je met je vingers",
+  "Pinch with two fingers": "Knijpen met twee vingers",
+  "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Zoomt het spel in en uit; houd beide vingers op het scherm en beweeg ze om rond te kijken. Knijp helemaal dicht voor het hele scherm.",
   "Tap a text box, or Tap to type": "Tik op een tekstvak, of op Tik om te typen",
   "The keyboard opens; it closes when the text is entered": "Het toetsenbord gaat open; het sluit als de tekst is ingevoerd",
   "› in full screen": "› in volledig scherm",

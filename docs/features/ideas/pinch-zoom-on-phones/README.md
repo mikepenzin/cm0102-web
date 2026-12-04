@@ -4,6 +4,9 @@ Feature · The account and the app · size M (a week or two) · folder `pinch-zo
 
 ## What it gives
 
+Built (5 December 2026): `web/touch.js`, features.js `pinch-zoom`, web/README.md "On an iPad or another touch
+device". What follows is the plan it was built from.
+
 On a phone or tablet, two fingers moving apart zoom into the game's picture, moving together zoom out (back to the
 whole screen at 1x). While zoomed, two fingers pan the picture; one finger still taps, drags and long-presses as
 today, on the zoomed picture.

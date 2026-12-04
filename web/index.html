@@ -88,7 +88,9 @@
   #canvas { position: absolute; display: block; background: #000; outline: none; touch-action: none;
     left: var(--cl, 0px) !important; top: var(--ct, 0px) !important;
     width: var(--cw, 100%) !important; height: var(--ch, 100%) !important;
-    transform: translateY(var(--shift, 0px)); transition: transform .18s ease; }
+    transform: translate(var(--zx, 0px), calc(var(--zy, 0px) + var(--shift, 0px))) scale(var(--zs, 1)); transform-origin: 0 0;
+    transition: transform .18s ease; }
+  #canvas.pinching { transition: none; }   /* a pinch (touch.js): the picture follows the fingers */
   #fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .ping { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
     border: 2px solid rgba(255, 255, 255, .9); animation: ping .32s ease-out forwards; }
@@ -903,6 +905,7 @@
       <tr><td data-t>Long press (a ring fills), then lift or drag</td><td data-t>The right button: lift for a right click, or keep the finger down and drag for a right-button drag (a player's run)</td></tr>
       <tr><td data-t>A tap with two fingers</td><td data-t>A click of the right button</td></tr>
       <tr><td data-t>Drag with two fingers</td><td data-t>The mouse wheel: lists scroll with your fingers</td></tr>
+      <tr id="help-pinch"><td data-t>Pinch with two fingers</td><td><span id="help-pinch-text" data-t>Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.</span><span id="help-pinch-badge"></span><span id="help-pinch-locked" hidden></span></td></tr>
       <tr><td data-t>Tap a text box, or Tap to type</td><td data-t>The keyboard opens; it closes when the text is entered</td></tr>
       <tr><td data-t>› in full screen</td><td data-t>Folds the page's buttons into a tab at the right edge, so they cover none of the game; tap the tab to open them. When the screen is wider than the game they sit beside it.</td></tr>
     </table>

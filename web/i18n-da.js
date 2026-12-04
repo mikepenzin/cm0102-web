@@ -668,6 +668,8 @@ export default {
   "A click of the right button": "Et klik med højre knap",
   "Drag with two fingers": "Træk med to fingre",
   "The mouse wheel: lists scroll with your fingers": "Musehjulet: lister ruller med fingrene",
+  "Pinch with two fingers": "Knib med to fingre",
+  "Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.": "Zoomer ind og ud på spillet; hold begge fingre nede og bevæg dem for at se dig omkring. Knib helt sammen for hele skærmen.",
   "Tap a text box, or Tap to type": "Tryk på et tekstfelt, eller Tryk for at skrive",
   "The keyboard opens; it closes when the text is entered": "Tastaturet åbner; det lukker, når teksten er skrevet",
   "› in full screen": "› i fuld skærm",
