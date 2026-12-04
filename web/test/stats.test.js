@@ -456,7 +456,9 @@ test('a report\'s state: open until set; fixed, no fix or no need to fix; kept i
   const { key } = await s.report({ anon: A, message: 'The game stopped: RuntimeError', log: ['a'], engine: 'v1' }, null);
   assert.deepEqual(await s.states(), {}, 'every report is open at first');
   assert.equal((await s.setState(key, 'fixed', 'boss@example.com')).state, 'fixed');
-  assert.equal((await s.setState(key, 'maybe', 'x')).error, 'a state: open, fixed, nofix or notneeded');
+  assert.equal((await s.setState(key, 'maybe', 'x')).error, 'a state: open, fixed, nofix, notneeded or feature');
+  assert.equal((await s.setState(key, 'feature', 'x')).state, 'feature', 'a report that is really a feature request');
+  assert.equal((await s.setState(key, 'fixed', 'boss@example.com')).state, 'fixed');
   assert.equal((await s.setState('reports/../x.json', 'fixed', 'x')).error, 'no such report');
   await s.flush();
   const again = createStats({ store });                    // another machine, or after a restart: read from the store

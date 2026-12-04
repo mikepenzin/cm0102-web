@@ -382,8 +382,8 @@ token) reads the error reports and sets their state, nothing else, for a develop
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state), `GET
 /api/admin/report?key=` (one report: its log, note and a link to a sent save for an hour) and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
-nofix (no fix) or notneeded (no need to fix), in `reports/states.json` with who set it and when; the Errors tab has a
-State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Any state), and the
+nofix (no fix), notneeded (no need to fix) or feature (a feature request, not an error), in `reports/states.json` with who set it and when; the Errors tab has a
+State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Feature request, Any state), and the
 tab's count and the Overview count open reports only. Set it with
 `fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
 its Account dialog (`/api/me` says `admin`), which opens `/admin` in a tab of its own, so the game goes on. The people

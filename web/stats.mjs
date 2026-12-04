@@ -21,7 +21,7 @@ const FLUSH = 120000;
 const KEEP_DAYS = 400;              // daily totals and people idle this long go (the privacy page says 13 months)
 const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
-export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded'];
+export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature'];
 const KEEP_REPORTS = 200;           // reports listed in the object
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
@@ -385,7 +385,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   }
   function setState(key, state, by) {
     const run = statesQueue.then(async () => {
-      if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix or notneeded' };
+      if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded or feature' };
       if (!REPORT_KEY.test(String(key)) || (!data.reports.some((r) => r.key === key) && !(store && await store.get(key)))) return { error: 'no such report', status: 404 };
       const all = { ...(await states(true)) };
       if (state === 'open') delete all[key];
