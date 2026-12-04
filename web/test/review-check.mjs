@@ -96,7 +96,7 @@ try {
       `${JSON.stringify(kept)}, dimmed when it opened: ${dimAtOpen} of 10`);
     await p.keyboard.press('Escape');
     await p.waitForSelector(`${NEW_ROW} button[data-review].dim`, { timeout: 15000 });
-    const row = await p.$$eval(`${JUVE_ROW} td.acts .btns > button, ${JUVE_ROW} td.acts .btns > .more > button`, (bs) => bs.map((b) => b.textContent.trim()));
+    const row = await p.$$eval(`${JUVE_ROW} td.acts .btns > button, ${JUVE_ROW} td.acts .btns > .more > button`, (bs) => bs.map((b) => (b.matches('[data-more]') ? b.textContent.trim() : b.getAttribute('aria-label') ?? b.textContent.trim())));
     check(`${label}: a save's row is Play, Season review, Download and ⋯`, row.join('|') === 'Play|Season review|Download|⋯', row.join('|'));
     const heights = await p.$$eval(`${JUVE_ROW} td.acts .btns button:not(.menu button)`, (bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height)));
     const tops = await p.$$eval(`${JUVE_ROW} td.acts .btns button:not(.menu button)`, (bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
@@ -272,16 +272,19 @@ try {
   await p2.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
   check('a Club Legend: the review, with the Early access badge', Boolean(await p2.$('#review-title .early-badge')));
   await ctx2.close();
-  // German, Dutch and French on a phone (the longest labels): the row's buttons one height, the review and its picture
-  // inside the window's width.
-  for (const code of ['de', 'nl', 'fr']) {
-    const c = await browser.newContext({ viewport: { width: 400, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+  // German, Dutch, French and Spanish (the longest labels) on a small phone (360 px; CI's fonts are wider than a
+  // desktop's): the row's buttons one height on one line, ⋯ with them, the review and its picture inside the width.
+  for (const code of ['de', 'nl', 'fr', 'es']) {
+    const c = await browser.newContext({ viewport: { width: 360, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1 });
     await c.addInitScript((l) => { try { localStorage.setItem('cm0102-lang', l); } catch { /* none */ } }, code);
     const { p: lp, errors } = await pageWith(c, null);
     await lp.click('#saves-open');
     await lp.waitForSelector(`${JUVE_ROW} button[data-review]`);
     const hs = await lp.$$eval(`${JUVE_ROW} td.acts .btns button:not(.menu button)`, (bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height)));
-    check(`${code}: the row's buttons are one height`, new Set(hs).size === 1, `${hs}`);
+    const ts = await lp.$$eval(`${JUVE_ROW} td.acts .btns button:not(.menu button)`, (bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+    const inside = await lp.$eval(`${JUVE_ROW} td.acts`, (td) => [...td.querySelectorAll('.btns button:not(.menu button)')]
+      .every((b) => b.getBoundingClientRect().right <= td.getBoundingClientRect().right + 0.5));
+    check(`${code}: the row's buttons are one height on one line, inside the row`, new Set(hs).size === 1 && new Set(ts).size === 1 && hs.length === 4 && inside, `${hs} ${ts} inside: ${inside}`);
     await shot(lp, `${code}-saves`);
     await lp.click(`${JUVE_ROW} button[data-review]`);
     await lp.waitForSelector('#review [data-review-year="2001"]', { timeout: 15000 });

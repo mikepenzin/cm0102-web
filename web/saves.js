@@ -425,6 +425,12 @@ export function storageWarning(cloudOn, t = englishT) {
 // from the page.
 // t, tn, onLanguage: the page's translation (i18n.js; this module does not import it, the server imports this one).
 // Without them the panel is English. The report and the log get the English.
+// A row's button on a phone (index.html, max-width 640px) shows its short label: the four buttons stay on one line
+// under the name in every language (Spanish "Resumen de temporada" and German "Herunterladen" took a second line).
+// Its aria-label keeps the whole words.
+const twoLabels = (long, short) => `<span class="lbl-long">${long}</span><span class="lbl-short" aria-hidden="true">${short}</span>`;
+const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>';
+
 // review: the Season review (review.js), or null: { known(f) true, false or undefined, check(files, onLearn), open(name) };
 // a save with no finished season shows its button dimmed.
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
@@ -463,12 +469,13 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       return `<td class="cloud ${st}">${esc(tx(CLOUD[st]))}${st === 'cloud' ? ` <button class="link" data-remove="${esc(f.name)}" title="${esc(tx({ key: 'Remove from the cloud; it stays here' }))}">${esc(tx({ key: 'Remove' }))}</button>` : ''}</td>`;
     };
     const row = (f, i, kind) => `<tr><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
-      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}">${esc(tx({ key: 'Download' }))}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
+      ${c ? (kind === 'save' ? state(f) : '<td></td>') : ''}<td class="acts"><div class="btns">${play?.can() && kind === 'save' ? `<button class="primary" data-play="${i}" title="${esc(tx({ key: 'Load this save in the game' }))}">${esc(tx({ key: 'Play' }))}</button>` : ''}${review && kind === 'save' ? reviewButton(f, i) : ''}<button data-kind="${kind}" data-i="${i}" aria-label="${esc(tx({ key: 'Download' }))}">${twoLabels(esc(tx({ key: 'Download' })), DOWN_ICON)}</button>${moreHtml(tx({ key: 'More for {name}', vars: { name: f.name } }),
         `${edit && kind === 'save' ? `<button type="button" role="menuitem" data-edit="${i}">${esc(tx({ key: 'Edit in Squad Hub' }))}</button>` : ''}<button type="button" role="menuitem" class="danger" data-delete="${kind}" data-i="${i}">${esc(tx({ key: 'Delete' }))}</button>`)}</div></td></tr>`;
     // Season review: dimmed (aria-disabled, still focusable: a press says why) for a save with no finished season.
     const reviewButton = (f, i) => (review.known(f) === false
-      ? `<button class="dim" aria-disabled="true" data-review="${i}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${esc(tx({ key: 'Season review' }))}</button>`
-      : `<button data-review="${i}">${esc(tx({ key: 'Season review' }))}</button>`);
+      ? `<button class="dim" aria-disabled="true" data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${reviewLabel()}</button>`
+      : `<button data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}">${reviewLabel()}</button>`);
+    function reviewLabel() { return twoLabels(esc(tx({ key: 'Season review' })), esc(tx({ key: 'Review' }))); }
     list.innerHTML = shown.saves.length
       ? `<table><tr><th>${esc(tx({ key: 'Save' }))}</th><th class="num">${esc(tx({ key: 'Size' }))}</th><th>${esc(tx({ key: 'Saved' }))}</th>${c ? `<th>${esc(tx({ key: 'Cloud' }))}</th>` : ''}<th></th></tr>${shown.saves.map((f, i) => row(f, i, 'save')).join('')}</table>`
       : `<p class="small">${esc(tx({ key: 'No saved games yet. Save in the game (Game Options, Save Game), or upload one.' }))}</p>`;

@@ -388,9 +388,14 @@
   .more .menu button { background: none; border: 0; justify-content: flex-start; width: 100%; border-radius: var(--r-sm); }
   @media (hover: hover) and (pointer: fine) { .more .menu button:hover:not(:disabled) { background: var(--raised-hi); } }
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
-  @media (max-width: 640px) {       /* a phone: the row's four buttons on one line under the name, when the words allow */
-    #saves-list td.acts .btns { gap: 6px; }
-    #saves-list td.acts .btns > button { padding: 0 10px; }
+  .lbl-short { display: none; }
+  @media (max-width: 640px) {       /* a phone: the row's four buttons on one line under the name, ⋯ with them; the
+                                       short labels (saves.js, twoLabels): "Review", a download arrow */
+    #saves-list .lbl-long { display: none; }
+    #saves-list .lbl-short { display: inline; }
+    #saves-list td.acts .btns { gap: 6px; flex-wrap: nowrap; }
+    #saves-list td.acts .btns > button, #saves-list td.acts .btns > .more > button { flex: none; padding: 0 10px; }
+    #saves-list td.acts .btns > .more { flex: none; }
   }
   td.acts button.dim { opacity: .45; cursor: default; }
   @media (hover: hover) and (pointer: fine) { td.acts button.dim:hover { background-color: var(--raised); border-color: var(--line); } }
