@@ -14,6 +14,10 @@ const TAIL = 30;                                       // log lines kept with th
 // storage: localStorage, or a stand-in; it may be missing or throw (a private window), and then nothing is marked.
 // The storage is the site's, shared by its tabs: each mark names its tab (id), a tab takes off only its own, and a
 // visit reads the last one (takeLastStop) only when no other tab plays (loader.js asks the game's Web Lock first).
+// When a mark was last known alive: the newer of its step (at) and its heartbeat (seenAt). A long step ("in the game"
+// for hours) keeps its first at; only seenAt moves.
+const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
+
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2) } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null;
@@ -26,7 +30,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       const found = read();
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
-      if (typeof found.step !== 'string' || !(now() - Number(found.at) < DAY)) return null;
+      if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...last } = found;
       return last;
     },
@@ -72,7 +76,7 @@ function stepWords(step) {
 
 // The words for the player: when, what step, and what most likely happened, in the page's language.
 export function suddenStopText(last, { device = null, now = Date.now() } = {}) {
-  const min = Math.max(1, Math.round((now - Number(last.at)) / 60000));
+  const min = Math.max(1, Math.round((now - lastSeen(last)) / 60000));
   const ago = min < 60 ? t('{n} min ago', { n: min }) : t('{n} h ago', { n: Math.round(min / 60) });
   const what = t('The game stopped suddenly on your last visit ({ago}, while {step}): the browser most likely closed the tab because it used too much memory.', { ago, step: stepWords(last.step) });
   return device === 'iPhone'

@@ -130,3 +130,22 @@ test('a visit alive while marked leaves its last log lines, and what goes with t
   again.begin({ step: 'in the game' });
   assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop().tail, undefined, 'a new visit starts without the old lines');
 });
+
+test('a mark is as old as its last sign of life: a day on one step, alive a second ago, is still told', () => {
+  const s = store();
+  let t = 0;
+  const a = mountVisitMark({ storage: s, now: () => t });
+  a.begin({ step: 'in the game' });
+  t = 25 * 3600e3;                                  // 25 hours on the same step, alive all along
+  a.alive(['the last line'], { ran: 90000 });
+  t += 1000;
+  const last = mountVisitMark({ storage: s, now: () => t }).takeLastStop();
+  assert.ok(last, 'not dropped as a day old');
+  assert.deepEqual(last.tail, ['the last line'], 'with its log');
+  assert.match(suddenStopText(last, { now: t }), /\b1 min\b/, 'the player hears when it stopped, not when the step began');
+  const b = mountVisitMark({ storage: s, now: () => t });
+  b.begin({ step: 'in the game' });
+  b.alive(['x']);
+  t += 25 * 3600e3;                                  // nothing since then for 25 hours: too old
+  assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop(), null);
+});
