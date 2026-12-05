@@ -1,0 +1,69 @@
+# Code review, 5 December 2026: branch claude/nifty-mendel-llnd8p at f5696b9 (cloud-deploy.sh)
+
+Reviewed: `git diff origin/main...origin/claude/nifty-mendel-llnd8p` (origin/main 1b4057b2; commits 1826209 and
+f5696b9): `web/deploy/cloud-deploy.sh`, `web/deploy/README.md` "From a cloud session", `CLAUDE.md:12-23`. Line numbers
+are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's session title) has nothing actionable.
+
+## C6: the engine-change guard misses every engine change that arrives by a merge of commits dated before the live engine
+
+- Commit: 1826209
+- Where: `web/deploy/cloud-deploy.sh:87-90`: `git log --since="@$built" --format= --name-only origin/main`.
+- What goes wrong: `--since` filters commits by their committer date, and `--name-only` lists nothing for a merge
+  commit (no `-m`). Under the new process every change reaches main as a merge of a reviewed branch, and a branch's
+  own commits keep the dates they were made. A branch that changed `src/` before the live engine was built, but merged
+  after it, shows no file at all: the guard says "no: the live engines go out as they are" and deploys. The guard also
+  reads only `engines[0]`'s time (`:87`); an asyncify engine built earlier than the JSPI one is not looked at.
+- Failure scenario (reproduced in a scratch repository): `main` at 10:00; branch `feat` commits `src/engine.c` at
+  11:00; the engine is built on the Mac at 12:00 from main (without `feat`); `feat` is merged at 13:00. The script's
+  line `git log --since=@<12:00> --format= --name-only main | grep -v -E '<the filter>'` prints nothing; `git diff
+  --name-only <main at 12:00> main` prints `src/engine.c`. With the orchestrator deploying after each merge
+  (`CLAUDE.md`), the merge's page and server go out beside an engine built without its game code: whatever the page
+  expects of the new engine (an export, a save layout, a season table column) is missing for every player.
+- Severity: P1 (an automatic deploy after each merge; the guard is the only thing standing between a game-code change
+  and a mismatched live engine, and the common path, a merged branch, bypasses it).
+- Suggested fix: compare trees, not commit dates. Best: the engine build writes its source commit beside the wasm
+  (e.g. `build-web/engine-commit`, served in `files.json`'s `engines[]`), and the guard runs `git diff --name-only
+  <that commit> origin/main` through the filter; stop when the commit is unknown or not an ancestor of origin/main.
+  Without that, at least `git diff --name-only "$(git rev-list -1 --first-parent --before=@$built origin/main)"
+  origin/main`, with `$built` the oldest of all `engines[]`. Test: a small shell test with a scratch repository and
+  the scenario above (merge of an older-dated `src/` commit) that must make the guard stop.
+
+## C7: the path filter lets through files that feed the engine and the season tables (`docs/research/`, `web/web.cmake`)
+
+- Commit: 1826209
+- Where: `web/deploy/cloud-deploy.sh:90`: the filter drops `web/`, `docs/`, `site/`, `.claude/`, `tools/research/`
+  and top-level `.md` files. Inputs of the engine build in those folders: `web/web.cmake` (the engine's link flags,
+  `CMakeLists.txt:870` `include(web/web.cmake)`); `docs/research/rules-0.6.0/*.tsv` (rules, names and clubs tables,
+  `CMakeLists.txt:769-797`); `docs/research/club-records-0.6.0/*.tsv` (`CMakeLists.txt:804`);
+  `docs/research/function-map/names.tsv` (the competition classes compiled into the engine, `CMakeLists.txt:775`);
+  `docs/research/history-0.6.0/plan*.tsv` (the history check the engine depends on, `CMakeLists.txt:759-766`).
+- What goes wrong: a commit that only changes a rules part (`docs/research/rules-0.6.0/*.tsv`, the usual way a league
+  change lands, skill `league-research`) or `web/web.cmake` passes the guard. The deploy ships the live season tables
+  and engine, unchanged, while main says the new rules are in. Answering the brief's question: the season tables are
+  not covered.
+- Failure scenario: a reviewed branch adds a lower tier's rules to `docs/research/rules-0.6.0/xx.tsv`; it is merged;
+  the orchestrator deploys; the script says the live engines go out as they are and the site keeps the old
+  `Seasons/rules.tsv`. Nobody is told the change is not live.
+- Severity: P2.
+- Suggested fix: an allow-list of what the cloud deploy may ship instead of a deny-list: stop unless every changed
+  file is a page or server file (`web/` minus `web/web.cmake` and any other build input, `web/deploy/`, `site/`,
+  docs that no CMake rule reads). Simplest: deny `docs/research/` and `web/web.cmake` explicitly, and keep a test
+  that greps `CMakeLists.txt` and `web/web.cmake` for `${CMAKE_SOURCE_DIR}/<dir>` and fails when one of those dirs is
+  in the filter's pass list.
+
+## C8: the season tables get a new version on every fresh work folder, so every player loads them again
+
+- Commit: 1826209
+- Where: `web/deploy/cloud-deploy.sh:62-63` (season tables downloaded with `curl -o`, their time is the download's)
+  and `:79-82` (only the engines' times are set back); the server versions a season table by its size and time
+  (`web/server.mjs:80`, `v: size36-mtime36`).
+- What goes wrong: the commit keeps the engines' version on purpose ("so players do not load the engine again") but not
+  the season tables'. The first deploy from a new session (a fresh `$work`) gives `rules.tsv`, `names.tsv`,
+  `clubs.tsv` and `club_records.tsv` new versions although their bytes are the live ones, so every player's page
+  fetches them again and the old cached copies are pruned. The same happens after any change of `$work`.
+- Failure scenario: Fly version 180 (this branch's first real deploy, 14:24) already served the season tables under
+  new `v` values; the next cloud session's deploy changes them again.
+- Severity: P3 (wasted downloads; no wrong data).
+- Suggested fix: like the engines, set each season table's time from its `v` (`int(v.split('-')[1], 36) / 1000`) after
+  the download. Check: run `--dry-run` twice from two empty work folders and compare `files.json` of the staged
+  server, or assert the staged `v`s equal the live ones.
