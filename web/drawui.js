@@ -118,6 +118,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
       if (!confirm(t('Stop the news emails of CM 01/02 Web? You stay in the monthly draw.'))) return;
       const r = await post('/api/draw/news-off', { t: stopToken }).catch(() => null);
       if (r?.ok) { toast(t('Done: no more news emails. You are still in the draw.')); log('page: the draw: news stopped'); await load(); }
+      else if (!r || r.status >= 500) toast(t('Not done: the server could not do it now. Open the link again in a minute.'));
       else toast(t('That link did not work. Leave the draw in Account to stop all its emails.'));
     }, 0);
   }
