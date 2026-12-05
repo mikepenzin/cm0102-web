@@ -58,3 +58,5 @@ Not run here: the smoke runs. They need cm0102.exe and the game data, which are 
 - **Suggested fix:** "3500 click 458 278" (the middle of the field) and "6000 click 200 262" (the password row's label,
   to end the text entry). Check that the run's log has no "connection test" line from the host before Network Play.
   Then run password_run.py and see checks 2 and 3 pass.
+
+Clock note: the review time above should read 21:56 UTC (date -u at writing), not 22:02.
