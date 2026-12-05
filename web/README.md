@@ -1248,6 +1248,10 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   drawn on, how many; Leave the draw). The winner gets a card once ("You won the draw!"), and Account says "Won in the
   monthly draw: Club Legend until …". The card and the line go while the draw is paused. It is for everyone, not Club
   Legends first: it is how players come to see Club Legend.
+- **The news on the page.** In the month a draw is held, everyone sees once in a browser (signed in or out, in the
+  draw or not; not the winner, who has the prize's card) a card with who won, the next draw's day, Join the draw (or
+  "You are in the next draw"), and Become a Club Legend for one who is not one (`drawui.js`; `/api/draw` `last.you`
+  tells the winner's own page).
 - **The draw.** On the 1st of each month, from 00:05 UTC, the server holds that month's draw among everyone in it,
   named for that month (the December 2026 draw, 1 December), its record kept under the month before (an hourly check; a server
   down on the 1st draws when it starts). Who can win: an entry (its player said they do not live in Italy), no prize in the last 12 months, not paying

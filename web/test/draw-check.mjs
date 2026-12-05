@@ -88,6 +88,19 @@ try {
   await p.reload();
   await p.waitForTimeout(2000);
   check('the winner\'s card comes once', await p.isHidden('#draw-card'));
+  // The draw's news on the page, for everyone once: who won, the next draw, Join the draw and Become a Club Legend.
+  const visitor = await (await browser.newContext()).newPage();
+  visitor.on('pageerror', (e) => errors.push(e.message));
+  await visitor.goto(BASE);
+  await visitor.waitForFunction(() => /draw: .* won/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
+  const newsCard = await visitor.textContent('#draw-card').catch(() => '');
+  check('after a draw, everyone sees who won, the next draw, and how to join', new RegExp(`The ${thisMonth} draw: Lucky P\\. won`).test(newsCard)
+    && /The next draw is on/.test(newsCard) && /Sign in to join/.test(newsCard), newsCard.slice(0, 300));
+  await shot(visitor, 'winner-news');
+  await visitor.click('#draw-later');
+  await visitor.reload();
+  await visitor.waitForTimeout(2500);
+  check('the news card comes once in a browser', await visitor.isHidden('#draw-card'));
   // The news: a player who asked for it hears of the next draw (draw.mjs resultsMail); its stop link turns the news off.
   await site.draw.join({ sub: '8800002', email: 'news@example.com', name: 'News Reader' }, { notItaly: true, adult: true, showName: true, news: true, lang: 'en' });
   const tok = site.newsToken('8800002');

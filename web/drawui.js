@@ -3,7 +3,7 @@
 import { language, onLanguage, t, tn } from './i18n.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const SEEN_KEY = 'cm0102-draw-seen', PRIZE_KEY = 'cm0102-prize-seen';
+const SEEN_KEY = 'cm0102-draw-seen', PRIZE_KEY = 'cm0102-prize-seen', WINNER_KEY = 'cm0102-draw-winner-seen';
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } };
 const post = (path, body) => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(body ?? {}) });
@@ -30,6 +30,24 @@ export function mountDraw({ account, toast, log = () => {} }) {
         <div class="row"><button class="primary" id="draw-ok">${esc(t('OK'))}</button></div>`;
       card.hidden = false;
       card.querySelector('#draw-ok').onclick = () => { set(PRIZE_KEY, st.prize.month); card.hidden = true; };
+      return;
+    }
+    // The news of a draw held this month, to everyone once in this browser (not the winner: the card above): who won, the
+    // next draw, Join the draw (or that the player is in it), and Become a Club Legend for one who is not one.
+    const last = st.last;
+    if (st.on && last && !last.you && heldIn(last.month) === st.month && get(WINNER_KEY) !== last.month) {
+      const offer = account.me?.offer, legend = account.me?.user?.level === 'legend';
+      const join = st.joined ? `<span class="small">${esc(t('You are in the next draw.'))}</span>`
+        : `<button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>`;
+      card.innerHTML = `<p><b>${esc(t('The {month} draw: {name} won', { month: monthText(st.month), name: last.shown }))}</b>
+        ${esc(t('{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.', { name: last.shown, date: dayText(`${st.drawOn}T00:00:00Z`) }))}</p>
+        <div class="row">${join}${!legend && offer?.url ? `<a class="early-join" id="draw-legend" href="${esc(offer.url)}" target="_blank" rel="noopener">${esc(t('Become a Club Legend'))}</a>` : ''}
+          <button id="draw-later">${esc(t('OK'))}</button></div>`;
+      card.hidden = false;
+      const seen = () => { set(WINNER_KEY, last.month); set(SEEN_KEY, st.month); card.hidden = true; };
+      card.querySelector('#draw-go')?.addEventListener('click', () => { seen(); if (signedIn()) openJoin(); else account.open(); });
+      card.querySelector('#draw-legend')?.addEventListener('click', () => { seen(); account.waitForLegend?.(); log('page: the draw: Become a Club Legend from the winner\'s news'); });
+      card.querySelector('#draw-later').onclick = seen;
       return;
     }
     // The draw, once a month in this browser, until the player joins.
