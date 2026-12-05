@@ -111,7 +111,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     let last = null;
     for (let m = prevMonth(month), i = 0; i < 3 && m >= first; m = prevMonth(m), i++) {
       const r = await record(m).catch(() => null);
-      if (r?.winner) { last = { month: m, shown: r.winner.shown }; break; }
+      if (r?.winner) { last = { month: m, shown: r.winner.shown, ...(user && r.winner.sub === user.sub ? { you: true } : {}) }; break; }
     }
     const prize = user ? await prizeOf(user.sub) : null;
     return { on: !st.paused, month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),

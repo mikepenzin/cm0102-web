@@ -1268,4 +1268,6 @@ export default {
   "Stop the news emails of CM 01/02 Web? You stay in the monthly draw.": "Stop nyhederne fra CM 01/02 Web på e-mail? Du er stadig med i den månedlige lodtrækning.",
   "Done: no more news emails. You are still in the draw.": "Færdig: ikke flere nyhedsmails. Du er stadig med i lodtrækningen.",
   "That link did not work. Leave the draw in Account to stop all its emails.": "Linket virkede ikke. Forlad lodtrækningen under Konto for at stoppe alle dens e-mails.",
+  "You are in the next draw.": "Du er med i næste lodtrækning.",
+  "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} vandt en måned med Club Legend. Næste lodtrækning er den {date}: én spiller vinder en måned med Club Legend, og det er gratis at være med.",
 };

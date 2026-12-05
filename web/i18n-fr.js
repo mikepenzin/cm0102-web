@@ -1268,4 +1268,6 @@ export default {
   "Stop the news emails of CM 01/02 Web? You stay in the monthly draw.": "Ne plus recevoir les nouvelles de CM 01/02 Web par e-mail ? Vous restez dans le tirage mensuel.",
   "Done: no more news emails. You are still in the draw.": "C'est fait : plus d'e-mails de nouvelles. Vous restez dans le tirage.",
   "That link did not work. Leave the draw in Account to stop all its emails.": "Ce lien n'a pas fonctionné. Quittez le tirage dans Compte pour ne plus recevoir aucun de ses e-mails.",
+  "You are in the next draw.": "Vous participez au prochain tirage.",
+  "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} a gagné un mois de Club Legend. Le prochain tirage a lieu le {date} : un joueur gagne un mois de Club Legend, et la participation est gratuite.",
 };

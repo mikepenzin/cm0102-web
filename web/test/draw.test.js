@@ -96,6 +96,7 @@ test('the draw: on the 1st for the month before, once, among those who can win; 
     assert.deepEqual(await s.draw.tick(), [], 'the month is drawn: nothing more');
     const st = await s.draw.state(user('9'));
     assert.deepEqual(st.last, { month: '2026-11', shown: rec.winner.shown });
+    assert.equal((await s.draw.state(user(rec.winner.sub))).last.you, true, 'the winner\'s own state says so (no news card for them)');
     assert.equal(st.month, '2026-12', 'the entries stay for December');
     assert.equal(st.entries, 4);
     // A winner of the last 12 months is not drawn again.
