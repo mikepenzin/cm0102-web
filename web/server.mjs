@@ -570,28 +570,57 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
 // The files of the manifest whose SHA-256 differs from it (a folder that is not the clean files).
 // An account's deletion forgets it everywhere else (statistics, shares, the draw): each step on its own, so one that
 // fails leaves the others done. The first round is awaited (the deletion's answer comes after it); a failed step is
-// tried again after each of waits, in the background. Returns { failed: the first round's failures, retried: a promise
-// of the steps still failed at the end }.
-export async function forgetAccount(sub, steps, { log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3] } = {}) {
+// tried again after each of waits, in the background. With s3, the steps still to do are kept in forget/<sub>.json
+// (removed when none is left), so a restart takes them up again (forgetLeftovers). Returns { failed: the first round's
+// failures, retried: a promise of the steps still failed at the end }.
+const FORGET = 'forget/';
+export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3] } = {}) {
+  const keep = async (left) => {
+    if (!s3) return;
+    try {
+      if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, at: new Date().toISOString() }), { type: 'application/json' });
+      else await s3.delete(`${FORGET}${sub}.json`);
+    } catch (err) { log(`account deleted: the record of what is left for ${sub} not kept: ${err.message}`); }
+  };
   const round = async (names) => {
     const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
     const failed = names.filter((n, i) => got[i].status === 'rejected');
     failed.forEach((n) => log(`account deleted: the ${n} of ${sub} not forgotten yet: ${got[names.indexOf(n)].reason?.message}`));
     return failed;
   };
-  const failed = await round(Object.keys(steps));
+  const names = Object.keys(steps);
+  const failed = await round(names);
+  if (failed.length) await keep(failed);
   const retried = (async () => {
     let left = failed;
     for (const ms of waits) {
       if (!left.length) break;
       await new Promise((ok) => setTimeout(ok, ms));
-      left = await round(left);
+      const now = await round(left);
+      if (now.length !== left.length) await keep(now);
+      left = now;
     }
-    if (left.length) log(`account deleted: the ${left.join(', ')} of ${sub} not forgotten after ${waits.length + 1} tries`);
+    if (left.length) log(`account deleted: the ${left.join(', ')} of ${sub} not forgotten after ${waits.length + 1} tries${s3 ? ': kept for the next start' : ''}`);
     else if (failed.length) log(`account deleted: the ${failed.join(', ')} of ${sub} forgotten on a later try`);
     return left;
   })();
   return { failed, retried };
+}
+
+// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only. Returns the
+// forgetAccount results.
+export async function forgetLeftovers(s3, steps, opts = {}) {
+  const out = [];
+  for (const { key } of await s3.list(FORGET)) {
+    const sub = key.slice(FORGET.length).replace(/\.json$/, '');
+    let left = [];
+    try { left = JSON.parse((await s3.getBuffer(key))?.toString() ?? '{}').steps ?? []; } catch { left = Object.keys(steps); }
+    const todo = Object.fromEntries(left.filter((n) => steps[n]).map((n) => [n, steps[n]]));
+    const r = await forgetAccount(sub, todo, { ...opts, s3 });
+    if (!r.failed.length) await s3.delete(key);           // all done at once: forgetAccount wrote nothing to take it away
+    out.push(r);
+  }
+  return out;
 }
 
 export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv')) {
@@ -665,7 +694,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const store = s3FromEnv(process.env);
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]))); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
+  // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.
+  const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store }); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
@@ -713,6 +744,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
   draw?.start();
+  // A deletion's cleanup left by the last run (forgetAccount): taken up again now.
+  if (store && cloud) forgetLeftovers(store, forgetSteps()).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));
   // The welcome email to a new member (cloud.mjs onMemberStarts): in the language of the account with that email, if it
   // joined the draw (the page's language then), else English. Replies go to CM_CONTACT.
   const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';

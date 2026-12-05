@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify, forgetAccount } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount, forgetLeftovers } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -224,4 +224,37 @@ test("an account's deletion runs each cleanup on its own, and tries a failed one
   assert.equal(calls.filter((c) => c === 'statistics s1').length, 3, 'statistics: the first try and two more');
   assert.deepEqual(left, ['statistics']);
   assert.ok(logs.some((l) => /statistics of s1.*store down/.test(l)), logs.join('\n'));
+});
+
+// A store in memory, with what the record of a deletion's leftovers needs (put, getBuffer, delete, list).
+function memStore() {
+  const m = new Map();
+  return { m, async put(k, b) { m.set(k, Buffer.from(b)); }, async getBuffer(k) { return m.get(k) ?? null; },
+    async delete(k) { m.delete(k); }, async list(p) { return [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })); } };
+}
+
+test("a deletion's cleanup that still fails is kept in the store, and a restart takes it up again", async () => {
+  const s3 = memStore(), logs = [], calls = [];
+  let statsUp = false;
+  const steps = {
+    statistics: async (sub) => { calls.push(`statistics ${sub}`); if (!statsUp) throw new Error('store down'); },
+    shares: async (sub) => { calls.push(`shares ${sub}`); },
+    draw: async (sub) => { calls.push(`draw ${sub}`); },
+  };
+  const { retried } = await forgetAccount('s2', steps, { s3, log: (t) => logs.push(t), waits: [0] });
+  assert.deepEqual(JSON.parse(s3.m.get('forget/s2.json')).steps, ['statistics'], 'kept after the first round');
+  assert.deepEqual(await retried, ['statistics']);
+  assert.ok(s3.m.has('forget/s2.json'), 'still kept when the tries ran out');
+  // The server starts again (the record is all it has); the statistics answer now.
+  statsUp = true; calls.length = 0;
+  const done = await forgetLeftovers(s3, steps, { log: (t) => logs.push(t), waits: [] });
+  await Promise.all(done.map((d) => d.retried));
+  assert.deepEqual(calls, ['statistics s2'], 'only the step left, for that account');
+  assert.ok(!s3.m.has('forget/s2.json'), 'the record goes once all is done');
+});
+
+test("a deletion whose cleanup all works leaves no record", async () => {
+  const s3 = memStore();
+  const { failed, retried } = await forgetAccount('s3', { draw: async () => {} }, { s3, log: () => {}, waits: [0] });
+  assert.deepEqual([failed, await retried, [...s3.m.keys()]], [[], [], []]);
 });

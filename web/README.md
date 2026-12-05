@@ -487,6 +487,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   cookie kept on another device after the deletion is signed out at its next `/api/me`, and the routes that write for
   an account (Cloud Saves, options, share links, own pictures, the draw, reports) take it as no one. A share written
   while its account is deleted checks the account again after its writes and goes (`shares.mjs` `hasAccount`).
+  The statistics, share links and draw entry are forgotten each on its own (`server.mjs` `forgetAccount`): one that
+  fails is tried again after 5 s, 1 min and 10 min, and kept in `forget/<sub>.json` until done, so the next start of
+  the server takes it up again (`forgetLeftovers`).
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines

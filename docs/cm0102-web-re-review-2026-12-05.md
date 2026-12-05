@@ -88,6 +88,9 @@ Later (a reviewer's note): the three ran one after another, so a statistics or s
 the deletion still answered success. `server.mjs` `forgetAccount` now runs each on its own and tries a failed one again
 (after 5 s, 1 min and 10 min, in the background), logging what is still left. Test: `server.test.js` "an account's
 deletion runs each cleanup on its own, and tries a failed one again".
+What is still left is kept in the store (`forget/<sub>.json`, removed when done); the server takes it up again at its
+next start (`forgetLeftovers`), so a restart within the retries no longer loses it. Tests: "a deletion's cleanup that
+still fails is kept in the store, and a restart takes it up again", "a deletion whose cleanup all works leaves no record".
 
 Tests: `shares.test.js` (both cases), `cloud.test.js` "a deleted account's session kept on another device: signed out
 there, and it changes nothing" (and signing in again works), `cloud.test.js` "a sign-in whose account record cannot be
