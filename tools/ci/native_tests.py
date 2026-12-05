@@ -11,7 +11,6 @@ import json, os, subprocess, sys
 
 # Tests that cannot run here, and why. Keep this list short: each one is a test CI does not watch.
 SKIP = {
-    'season_names': 'reads the names table that the season build makes from cm0102.exe',
     'season_load_check': "needs cm0102.exe and the game's Data folder",
     'future_run_set': "needs Max's database fixtures (test-fixtures/databases)",
     'dmg_background': 'the macOS disk image background (needs the Mac fonts and logo)',
@@ -26,6 +25,13 @@ def main():
     build = os.path.abspath(sys.argv[1])
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     r = run(['cmake', '-S', root, '-B', build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release'])
+    if r.returncode:
+        sys.exit(r.stdout + r.stderr)
+    # The names table the season build makes (CMakeLists.txt, inside the CM0102_EXE block) needs no game: make it
+    # here, for season_names (review C11).
+    os.makedirs(os.path.join(build, 'seasons'), exist_ok=True)
+    r = run([sys.executable, '-I', os.path.join(root, 'tools/seasons/make_names.py'), '--out',
+             os.path.join(build, 'seasons', 'names.tsv')])
     if r.returncode:
         sys.exit(r.stdout + r.stderr)
     tests = json.loads(run(['ctest', '--test-dir', build, '--show-only=json-v1']).stdout)['tests']

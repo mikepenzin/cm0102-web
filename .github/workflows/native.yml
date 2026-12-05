@@ -7,10 +7,10 @@ name: Native
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "CMakeLists.txt",
+    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "site/**", "CMakeLists.txt",
             "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
   pull_request:
-    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "CMakeLists.txt",
+    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "site/**", "CMakeLists.txt",
             "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
   workflow_dispatch:
 
