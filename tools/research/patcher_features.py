@@ -19,7 +19,7 @@ OUT = os.path.join(ROOT, 'docs', 'features', 'patcher')
 TEXT_BASE = 0x400000  # a file offset of .text + 0x400000 is the address (.text at 0x401000, raw 0x1000)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from patcher_features_data import FEATURES, ALREADY_IN, CATEGORIES  # noqa: E402
+from patcher_features_data import FEATURES, ALREADY_IN, ASKED, CATEGORIES  # noqa: E402
 
 
 def load_map():
@@ -225,6 +225,12 @@ def index(features):
            '## Already in the Bosman Edition\n']
     for name, option in ALREADY_IN:
         out.append(f'- {name}: {option}')
+    out.append('')
+    out.append('## Asked for by a player, to build (inside a group\'s folder)\n')
+    out.append('| Patch | Folder | What it does |')
+    out.append('|---|---|---|')
+    for name, slug, what in ASKED:
+        out.append(f'| {name} | [{slug}]({slug}/README.md) | {what} |')
     out.append('')
     for cat, label in CATEGORIES.items():
         items = [f for f in features if f['category'] == cat]

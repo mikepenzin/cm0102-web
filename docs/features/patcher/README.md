@@ -14,6 +14,13 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 - Show hidden attributes (main window `addadditionalcolumns`): option `hidden_attributes`
 - Show star players (main window `showstarplayers`): star players, 0.8.0, on by default
 
+## Asked for by a player, to build (inside a group's folder)
+
+| Patch | Folder | What it does |
+|---|---|---|
+| No Complaining About Training New Positions | [rules-fitness-and-training](rules-fitness-and-training/README.md) | players no longer complain when trained in a new position (asked for 5 December 2026) |
+| AllowInstantSquadStatusBiddingReset | [rules-transfers-and-money](rules-transfers-and-money/README.md) | in contract talks, a squad status offer (Squad Rotation, say) can be changed at once, without the wait (asked for 5 December 2026) |
+
 ## Asked for by a player, done (off by default; Club Legends first)
 
 | Folder | What it does |

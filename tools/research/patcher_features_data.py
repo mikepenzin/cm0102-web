@@ -24,6 +24,15 @@ ALREADY_IN = [
     ('Show star players (main window `showstarplayers`)', 'star players, 0.8.0, on by default'),
 ]
 
+# Patches a player asked for that sit inside a group's folder: (patch, folder, what it does). Shown first in the index.
+ASKED = [
+    ('No Complaining About Training New Positions', 'rules-fitness-and-training',
+     'players no longer complain when trained in a new position (asked for 5 December 2026)'),
+    ('AllowInstantSquadStatusBiddingReset', 'rules-transfers-and-money',
+     'in contract talks, a squad status offer (Squad Rotation, say) can be changed at once, without the wait '
+     '(asked for 5 December 2026)'),
+]
+
 FEATURES = [
     # ---------------------------------------------------------------- asked for, in progress
     dict(slug='all-jobs-in-one-place', category='done', title='All open jobs on one list',
