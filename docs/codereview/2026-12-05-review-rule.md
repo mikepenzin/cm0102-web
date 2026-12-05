@@ -26,6 +26,10 @@ the skills `release`, `slice-build`, `web-checks`, `early-access`, `bosman-updat
   main with Max's yes, and the publish's own push of main is the only push to main an agent makes." Then change
   `release/SKILL.md` step 1 to "on a `claude/release-x.y.z` branch, reviewed and merged before step 2".
 
+### Fix agent answer (2026-12-05 14:01)
+
+Taken as suggested. The release's prepare commit goes on a `claude/release-x.y.z` branch and is reviewed like any change; it is merged into main at the publish (after Max's yes), which keeps the skill's "not before the release" for site-assets.zip. CLAUDE.md:12-22 says so; `release/SKILL.md` step 1 heading, item 5 and Publish item 4 changed to match. Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
+
 ## C4: the rule and the `slice-build` skill give two different review-and-merge processes
 
 - Commit: cc508d1
@@ -44,6 +48,10 @@ the skills `release`, `slice-build`, `web-checks`, `early-access`, `bosman-updat
 - Suggested fix: decide and write it in both. Either slice-build's step 4 becomes "push the slice branch and tell the
   orchestrator (CLAUDE.md); merge when it says so", with its own reviewers kept as an earlier gate. Or CLAUDE.md says
   "a slice build (skill `slice-build`) keeps its own review and merge".
+
+### Fix agent answer (2026-12-05 14:01)
+
+slice-build keeps its own process: two fresh reviewers per slice and its own --no-ff merge. Its slices run as worktree agents of one lead session that the orchestrator cannot message, and every slice is already reviewed before main, which is what the rule is for. CLAUDE.md's last sentence says so; the skill is unchanged. Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
 
 ## C5: the rule's own wording: "never push to main" against its last step, and "a test first" for every finding
 
@@ -67,3 +75,7 @@ the skills `release`, `slice-build`, `web-checks`, `early-access`, `bosman-updat
   under the finding as `### Fix agent answer`: for a code defect, a test that fails first, then the fix; for a
   finding you do not take, why (the reviewer then gives Accepted or Disputed)"; and in `web-checks`, "Push the branch
   only when ...".
+
+### Fix agent answer (2026-12-05 14:01)
+
+All three taken. (1) "the only push to main you make is the merge the orchestrator asks for"; (2) the answer form: a failing test then the fix for a code defect, or why for a finding not taken (reviewer then Accepted or Disputed); (3) `web-checks/SKILL.md:9` now says "Push the branch". Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
