@@ -1,0 +1,35 @@
+# The native tests (ctest) that build and run on Linux without the game files: the heap, the season tables and rules,
+# the online play's parts, the paths and the hand port's helpers (tools/ci/native_tests.py lists the few it skips and
+# why). The heap tests crashed on main for a day (88bed0f, review C9, 5 December 2026) and nothing ran them.
+name: Native
+
+# Every change reaches main through a reviewed claude/ branch (CLAUDE.md), so those branches run it too.
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "CMakeLists.txt",
+            "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
+  pull_request:
+    paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "CMakeLists.txt",
+            "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential cmake ninja-build libsdl2-dev python3
+      - name: Native tests
+        run: python3 -I tools/ci/native_tests.py build
