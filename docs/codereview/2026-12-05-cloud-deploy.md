@@ -61,8 +61,9 @@ are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's sess
   the season tables'. The first deploy from a new session (a fresh `$work`) gives `rules.tsv`, `names.tsv`,
   `clubs.tsv` and `club_records.tsv` new versions although their bytes are the live ones, so every player's page
   fetches them again and the old cached copies are pruned. The same happens after any change of `$work`.
-- Failure scenario: Fly version 180 (this branch's first real deploy, 14:24) already served the season tables under
-  new `v` values; the next cloud session's deploy changes them again.
+- Failure scenario: a deploy from a new cloud session stages the four season tables with today's times, so the live
+  `files.json` lists new `v` values for unchanged bytes, and every player's next start loads them again. (Not checked
+  against the live site: I did not compare its `v` values before and after version 180.)
 - Severity: P3 (wasted downloads; no wrong data).
 - Suggested fix: like the engines, set each season table's time from its `v` (`int(v.split('-')[1], 36) / 1000`) after
   the download. Check: run `--dry-run` twice from two empty work folders and compare `files.json` of the staged
