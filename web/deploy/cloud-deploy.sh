@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy from a Claude Code cloud session (web/deploy/README.md, "From a cloud session"): no Mac, no game folder.
 #
-#   web/deploy/cloud-deploy.sh [--dry-run] [--app cm0102-web] [--site https://cm0102.app]
+#   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--app cm0102-web] [--site https://cm0102.app]
 #
 # It takes the game files and both engines from the live site (files.json), so it deploys page and server changes
 # only. web/deploy/engine-guard.sh compares origin/main with the branch deploy/engine, the commit the live engines and
@@ -11,18 +11,23 @@
 # is built here with Docker (--local-only) and pushed to registry.fly.io. Needs the Fly token as network secrets of the
 # environment for api.fly.io, api.machines.dev and registry.fly.io (Basic, user x). CM_ENGINE_BASE=<commit> stands in
 # for deploy/engine (a dry run before that branch exists).
+# --build-engine: when the guard finds engine changes, build both engines and the season tables of origin/main here
+# (web/deploy/cloud-engine.sh, the Mac's tools in Docker) instead of stopping; a season table whose bytes did not
+# change keeps its live version, so players load only what changed.
 # --dry-run stages and builds the image but deploys nothing (and moves no branch).
 set -euo pipefail
 
 app=cm0102-web
 site=https://cm0102.app
 dry=0
+build_engine=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry=1 ;;
+    --build-engine) build_engine=1 ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -95,9 +100,19 @@ if [[ -n "${CM_ENGINE_BASE:-}" ]]; then base="$(git rev-parse "$CM_ENGINE_BASE")
 elif git fetch -q origin deploy/engine 2>/dev/null; then base="$(git rev-parse FETCH_HEAD)"
 else echo "no branch deploy/engine: the commit the live engines were built from is not known (web/deploy/README.md)" >&2; exit 1; fi
 head="$(git rev-parse origin/main)"
+build="$dl/build-web"; asyncify="$dl/build-web-asyncify"
 if ! web/deploy/engine-guard.sh "$base" "$head"; then
-  echo "build the engines on the Mac and deploy with web/deploy/release.sh" >&2
-  exit 1
+  if [[ $build_engine -eq 0 ]]; then
+    echo "build the engines here with --build-engine, or on the Mac and deploy with web/deploy/release.sh" >&2
+    exit 1
+  fi
+  echo "== build the engines of $(git rev-parse --short "$head") (--build-engine)"
+  web/deploy/cloud-engine.sh "$head" "$dl/game/cm0102.exe" "$work/built"
+  # A copy of the live folders with the new engines in it: $dl stays the live site's, for the next run.
+  rm -rf "$work/stage-in"; mkdir -p "$work/stage-in"
+  cp -a "$dl/build-web" "$dl/build-web-asyncify" "$work/stage-in/"
+  build="$work/stage-in/build-web"; asyncify="$work/stage-in/build-web-asyncify"
+  web/deploy/take-built.sh "$work/built" "$work/stage-in"
 fi
 
 echo "== stage origin/main"
@@ -106,7 +121,7 @@ git worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"
 git worktree add -q --detach "$wt" "$head"
 cd "$wt"
 echo "commit $(git log --oneline -1)"
-node web/deploy/stage.mjs --game "$dl/game" --build "$dl/build-web" --asyncify "$dl/build-web-asyncify"
+node web/deploy/stage.mjs --game "$dl/game" --build "$build" --asyncify "$asyncify"
 cd web/deploy/stage
 "$fly" config save -a "$app" -y >/dev/null      # the live app's own settings
 
@@ -132,6 +147,6 @@ print('files', len(d['files']), 'missing', len(d['missing']), 'engines', [e['sus
 sys.exit(1 if d['missing'] or len(d['engines']) < 2 else 0)" || fail=1
 "$fly" status -a "$app" | grep -E '^\s*app ' || true
 [[ $fail -eq 0 ]] || { echo "== the site check failed" >&2; exit 1; }
-# The engines and season tables now live are those of $head too (engine-guard.sh found no change to them).
+# The engines and season tables now live are those of $head (unchanged by it, or built from it with --build-engine).
 git -C "$repo" push -q origin "$head:refs/heads/deploy/engine"
 echo "== deployed $(git -C "$repo" rev-parse --short "$head")"
