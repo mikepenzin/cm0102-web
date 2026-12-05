@@ -3,10 +3,10 @@
 ## C1: a late retry round writes its forget record back after a sign-in finished the cleanup; its later retries and the next restart then forget the new account's data
 
 - Commit: d7ac08b ("Account deletion's cleanup: scoped to the deleted account, finished before it is made again")
-- Where: `web/server.mjs:593-595` (`keep` puts `forget/<sub>.json` with no check that the cleanup is still this
-  generation's), `web/server.mjs:612-617` (the retry loop: `ours()` is checked only before a round, `keep(now)` runs after
-  it), `web/server.mjs:584-588` (`ours()` trusts a record whose `gen` is its own, so the record it wrote itself
-  revives it), `web/server.mjs:653-661` (`forgetLeftovers` runs a record's first round at start without asking whether
+- Where: `web/server.mjs:590-596` (`keep` puts `forget/<sub>.json` with no check that the cleanup is still this
+  generation's), `web/server.mjs:612-622` (the retry loop: `ours()` is checked only before a round, `keep(now)` runs after
+  it), `web/server.mjs:585-589` (`ours()` trusts a record whose `gen` is its own, so the record it wrote itself
+  revives it), `web/server.mjs:651-664` (`forgetLeftovers` runs a record's first round at start without asking whether
   the account exists now).
 - What goes wrong: the commit's doc (`docs/cm0102-web-re-review-2026-12-05.md`, "Left: a round already running on the
   other machine ... a window of one round, seconds") treats the race as one round wide. It is not. When that running
