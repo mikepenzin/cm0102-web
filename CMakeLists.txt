@@ -211,6 +211,10 @@ if(NOT WIN32)
     add_executable(heap_zone_test tests/recomp/heap_guard_stub.c tests/recomp/test_heap_zone.c src/recomp_rt/heap.c)
     target_include_directories(heap_zone_test PRIVATE src/recomp_rt)
     add_test(NAME heap_zone COMMAND heap_zone_test)
+    # The heap's "freed by" note with an ebp that is no frame (review finding C9, 5 December 2026).
+    add_executable(heap_freed_test tests/recomp/heap_guard_stub.c tests/recomp/test_heap_freed.c src/recomp_rt/heap.c)
+    target_include_directories(heap_freed_test PRIVATE src/recomp_rt)
+    add_test(NAME heap_freed COMMAND heap_freed_test)
     # Item 153 (0.6.2): the same-save runs that hold for the base game only (smoke_run.py, BASE_GAME_RUNS).
     add_test(NAME same_save_base_game COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/base_game_runs_check.py")
     add_test(NAME same_save_rules_pair_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/rules_pair_table_check.py")

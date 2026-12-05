@@ -378,8 +378,11 @@ static void freed_note(uint32_t a)
 {
     uint32_t k = freed_next++ % FREED_KEEP, n = 0;
     freed[k].addr = a;
-    freed[k].callers[n++] = cpu.ebp ? rd32(g_mem, cpu.ebp + 4) : 0;
+    /* ebp is a frame only in the functions that keep one; elsewhere the game's code uses it as a plain register, and
+     * [ebp + 4] may lie past the browser's memory (review finding C9, 5 December 2026): read only what is readable. */
+    freed[k].callers[n++] = rt_readable(cpu.ebp + 4) ? rd32(g_mem, cpu.ebp + 4) : 0;
     for (uint32_t i = 0; i < 64 && n < FREED_CALLERS; i++) {
+        if (!rt_readable(cpu.esp + 4 * i)) break;      /* the unit tests free with no stack (esp 0) */
         uint32_t v = rd32(g_mem, cpu.esp + 4 * i);
         if (v >= 0x401000u && v < 0x960000u) freed[k].callers[n++] = v;
     }
@@ -404,7 +407,8 @@ static void list_free(uint32_t a)
         /* The CRT free 0x9452ca keeps its frame in ebp: its caller is at [ebp + 4]. The words of the stack that
          * look like return addresses of the game's code follow, for the search of the caller's callers. */
         fprintf(stderr, "recomp: free of %#x (block state %#x): caller %#x, stack:", a,
-                a >= RT_HEAP_BASE + HDR && a < heap_top ? h_state(a) : 0, rd32(g_mem, cpu.ebp + 4));
+                a >= RT_HEAP_BASE + HDR && a < heap_top ? h_state(a) : 0,
+                rt_readable(cpu.ebp + 4) ? rd32(g_mem, cpu.ebp + 4) : 0);
         for (uint32_t k = 0, n = 0; k < 256 && n < 16; k++) {
             uint32_t v = rd32(g_mem, cpu.esp + 4 * k);
             if (v >= 0x401000u && v < 0x960000u) fprintf(stderr, " %#x", v), n++;
