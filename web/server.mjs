@@ -568,6 +568,32 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
 }
 
 // The files of the manifest whose SHA-256 differs from it (a folder that is not the clean files).
+// An account's deletion forgets it everywhere else (statistics, shares, the draw): each step on its own, so one that
+// fails leaves the others done. The first round is awaited (the deletion's answer comes after it); a failed step is
+// tried again after each of waits, in the background. Returns { failed: the first round's failures, retried: a promise
+// of the steps still failed at the end }.
+export async function forgetAccount(sub, steps, { log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3] } = {}) {
+  const round = async (names) => {
+    const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
+    const failed = names.filter((n, i) => got[i].status === 'rejected');
+    failed.forEach((n) => log(`account deleted: the ${n} of ${sub} not forgotten yet: ${got[names.indexOf(n)].reason?.message}`));
+    return failed;
+  };
+  const failed = await round(Object.keys(steps));
+  const retried = (async () => {
+    let left = failed;
+    for (const ms of waits) {
+      if (!left.length) break;
+      await new Promise((ok) => setTimeout(ok, ms));
+      left = await round(left);
+    }
+    if (left.length) log(`account deleted: the ${left.join(', ')} of ${sub} not forgotten after ${waits.length + 1} tries`);
+    else if (failed.length) log(`account deleted: the ${failed.join(', ')} of ${sub} forgotten on a later try`);
+    return left;
+  })();
+  return { failed, retried };
+}
+
 export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv')) {
   const { createHash } = await import('node:crypto');
   const want = new Map(manifest(manifestPath).map((m) => [m.path, m.sha256]));
@@ -639,7 +665,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const store = s3FromEnv(process.env);
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await stats?.forget(sub); await shares?.forget(sub); await draw?.forget(sub); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]))); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -206,4 +206,22 @@ test('a Buy Me a Coffee link (CM_COFFEE_URL): in files.json when it is an https 
     assert.equal(info.coffee, 'https://buymeacoffee.com/someone');
     assert.equal(info.youtube, 'https://www.youtube.com/@CM0102inBrowser', 'the video guides, for the footer and Help');
   } finally { two.close(); }
+});
+
+test("an account's deletion runs each cleanup on its own, and tries a failed one again", async () => {
+  const calls = [], logs = [];
+  let sharesLeft = 1;
+  const steps = {
+    statistics: async (sub) => { calls.push(`statistics ${sub}`); throw new Error('store down'); },
+    shares: async (sub) => { calls.push(`shares ${sub}`); if (sharesLeft-- > 0) throw new Error('timeout'); },
+    draw: async (sub) => { calls.push(`draw ${sub}`); },
+  };
+  const { failed, retried } = await forgetAccount('s1', steps, { log: (t) => logs.push(t), waits: [0, 0] });
+  assert.ok(calls.includes('draw s1'), 'the draw is forgotten although the statistics and shares failed');
+  assert.deepEqual(failed, ['statistics', 'shares'], 'the first round: every step tried once');
+  const left = await retried;
+  assert.equal(calls.filter((c) => c === 'shares s1').length, 2, 'shares tried again, and kept then');
+  assert.equal(calls.filter((c) => c === 'statistics s1').length, 3, 'statistics: the first try and two more');
+  assert.deepEqual(left, ['statistics']);
+  assert.ok(logs.some((l) => /statistics of s1.*store down/.test(l)), logs.join('\n'));
 });

@@ -84,6 +84,10 @@ Fix:
 Found on the way, fixed too: **account deletion left the player's draw entry** (`draw/entries/<sub>.json`, with the
 email and the name), although `/privacy` says deleting the account removes it. `draw.mjs` `forget(sub)`, called on
 deletion with the statistics and the shares.
+Later (a reviewer's note): the three ran one after another, so a statistics or shares failure skipped the draw, and
+the deletion still answered success. `server.mjs` `forgetAccount` now runs each on its own and tries a failed one again
+(after 5 s, 1 min and 10 min, in the background), logging what is still left. Test: `server.test.js` "an account's
+deletion runs each cleanup on its own, and tries a failed one again".
 
 Tests: `shares.test.js` (both cases), `cloud.test.js` "a deleted account's session kept on another device: signed out
 there, and it changes nothing" (and signing in again works), `cloud.test.js` "a sign-in whose account record cannot be
