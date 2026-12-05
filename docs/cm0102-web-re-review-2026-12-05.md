@@ -91,6 +91,14 @@ deletion runs each cleanup on its own, and tries a failed one again".
 What is still left is kept in the store (`forget/<sub>.json`, removed when done); the server takes it up again at its
 next start (`forgetLeftovers`), so a restart within the retries no longer loses it. Tests: "a deletion's cleanup that
 still fails is kept in the store, and a restart takes it up again", "a deletion whose cleanup all works leaves no record".
+Then (a reviewer's note): a retry keyed on the Google id alone could remove the data of the same player's new account,
+made by a sign-in while the cleanup was still pending. Now a sign-in that makes the account again finishes the cleanup
+first (`finishPending`, `cloud.mjs` `beforeAccountCreated`; the sign-in fails while a step still fails), and each
+deletion's retries carry its generation (in the record), running only while it is the one pending. Tests:
+`server.test.js` (an old retry and a restart's retry stop once a sign-in finished the cleanup; a cleanup still failing
+refuses the sign-in and is kept), `cloud.test.js` "an account deleted with its cleanup unfinished is made again only
+once the cleanup is done". cloud-check all ok. Left: a round already running on the other machine when the sign-in
+comes can still end after it (a window of one round, seconds).
 
 Tests: `shares.test.js` (both cases), `cloud.test.js` "a deleted account's session kept on another device: signed out
 there, and it changes nothing" (and signing in again works), `cloud.test.js` "a sign-in whose account record cannot be

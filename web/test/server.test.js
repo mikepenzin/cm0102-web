@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify, forgetAccount, forgetLeftovers } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -257,4 +257,38 @@ test("a deletion whose cleanup all works leaves no record", async () => {
   const s3 = memStore();
   const { failed, retried } = await forgetAccount('s3', { draw: async () => {} }, { s3, log: () => {}, waits: [0] });
   assert.deepEqual([failed, await retried, [...s3.m.keys()]], [[], [], []]);
+});
+
+test("a cleanup finished at a new sign-in stops the old retries: the new account's data stays", async () => {
+  const s3 = memStore(), calls = [];
+  let sharesUp = false;
+  const steps = { shares: async (sub) => { calls.push(sub); if (!sharesUp) throw new Error('timeout'); } };
+  const { retried } = await forgetAccount('s4', steps, { s3, log: () => {}, waits: [40] });
+  sharesUp = true;
+  await finishPending('s4', steps, { s3, log: () => {} });           // the sign-in, before the account is made again
+  assert.ok(!s3.m.has('forget/s4.json'));
+  assert.equal(calls.length, 2, 'the first round and the sign-in');
+  assert.deepEqual(await retried, []);
+  assert.equal(calls.length, 2, 'the old retry did not run on the new account');
+});
+
+test("a cleanup that still fails at a new sign-in refuses it, and is kept", async () => {
+  const s3 = memStore();
+  const steps = { draw: async () => { throw new Error('store down'); } };
+  await forgetAccount('s5', steps, { s3, log: () => {}, waits: [] });
+  await assert.rejects(finishPending('s5', steps, { s3, log: () => {} }), /draw/);
+  assert.ok(s3.m.has('forget/s5.json'));
+  await finishPending('s6', steps, { s3, log: () => {} });            // nothing pending: nothing run, no error
+});
+
+test("a restart's leftovers stop when a sign-in has finished them meanwhile", async () => {
+  const s3 = memStore(), calls = [];
+  let up = false;
+  const steps = { stats: async (sub) => { calls.push(sub); if (!up) throw new Error('down'); } };
+  await forgetAccount('s7', steps, { s3, log: () => {}, waits: [] });
+  const [r] = await forgetLeftovers(s3, steps, { log: () => {}, waits: [40] });
+  up = true;
+  await finishPending('s7', steps, { s3, log: () => {} });
+  await r.retried;
+  assert.equal(calls.length, 3, 'first round, the restart, the sign-in; the restart\'s retry did not run');
 });

@@ -17,7 +17,7 @@
 // request whose ?v= names the file's version (files.json) may be kept by the browser for good: the version changes
 // when the file does.
 import http from 'node:http';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -571,35 +571,55 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
 // An account's deletion forgets it everywhere else (statistics, shares, the draw): each step on its own, so one that
 // fails leaves the others done. The first round is awaited (the deletion's answer comes after it); a failed step is
 // tried again after each of waits, in the background. With s3, the steps still to do are kept in forget/<sub>.json
-// (removed when none is left), so a restart takes them up again (forgetLeftovers). Returns { failed: the first round's
-// failures, retried: a promise of the steps still failed at the end }.
+// (removed when none is left), so a restart takes them up again (forgetLeftovers). Each deletion has a generation of its
+// own (gen, in the record): a retry runs only while its generation is the one pending, so once a sign-in has finished
+// the cleanup (finishPending) and made the account again, no older retry touches the new account's data. Returns
+// { failed: the first round's failures, retried: a promise of the steps still failed at the end }.
 const FORGET = 'forget/';
-export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3] } = {}) {
+const pending = new Map();                                 // sub -> { gen, busy }: this machine's cleanups left
+const recordOf = async (s3, sub) => {
+  const b = await s3.getBuffer(`${FORGET}${sub}.json`);
+  return b ? JSON.parse(b.toString()) : null;
+};
+export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID() } = {}) {
+  const ours = async () => {
+    if (pending.get(sub)?.gen !== gen) return false;
+    if (!s3) return true;
+    try { return (await recordOf(s3, sub))?.gen === gen; } catch { return true; }   // the store not answering: try anyway
+  };
   const keep = async (left) => {
     if (!s3) return;
     try {
-      if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, at: new Date().toISOString() }), { type: 'application/json' });
-      else await s3.delete(`${FORGET}${sub}.json`);
+      if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, gen, at: new Date().toISOString() }), { type: 'application/json' });
+      else if ((await recordOf(s3, sub).catch(() => null))?.gen === gen) await s3.delete(`${FORGET}${sub}.json`);
     } catch (err) { log(`account deleted: the record of what is left for ${sub} not kept: ${err.message}`); }
   };
-  const round = async (names) => {
-    const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
-    const failed = names.filter((n, i) => got[i].status === 'rejected');
-    failed.forEach((n) => log(`account deleted: the ${n} of ${sub} not forgotten yet: ${got[names.indexOf(n)].reason?.message}`));
-    return failed;
+  const round = (names) => {
+    const run = (async () => {
+      const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
+      const failed = names.filter((n, i) => got[i].status === 'rejected');
+      failed.forEach((n) => log(`account deleted: the ${n} of ${sub} not forgotten yet: ${got[names.indexOf(n)].reason?.message}`));
+      return failed;
+    })();
+    const p = pending.get(sub);
+    if (p?.gen === gen) p.busy = run.catch(() => {});
+    return run;
   };
-  const names = Object.keys(steps);
-  const failed = await round(names);
+  pending.set(sub, { gen, busy: null });
+  const failed = await round(Object.keys(steps));
   if (failed.length) await keep(failed);
+  else if (pending.get(sub)?.gen === gen) pending.delete(sub);
   const retried = (async () => {
     let left = failed;
     for (const ms of waits) {
       if (!left.length) break;
       await new Promise((ok) => setTimeout(ok, ms));
+      if (!(await ours())) { log(`account deleted: the cleanup of ${sub} was finished elsewhere (a sign-in, or another machine)`); return []; }
       const now = await round(left);
       if (now.length !== left.length) await keep(now);
       left = now;
     }
+    if (pending.get(sub)?.gen === gen) pending.delete(sub);
     if (left.length) log(`account deleted: the ${left.join(', ')} of ${sub} not forgotten after ${waits.length + 1} tries${s3 ? ': kept for the next start' : ''}`);
     else if (failed.length) log(`account deleted: the ${failed.join(', ')} of ${sub} forgotten on a later try`);
     return left;
@@ -607,17 +627,37 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
   return { failed, retried };
 }
 
-// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only. Returns the
-// forgetAccount results.
+// Before an account is made again (cloud.mjs beforeAccountCreated): the cleanup of its earlier deletion, if any is left,
+// is finished now, and every older retry stops. Throws when a step still fails (the sign-in fails, to be tried again).
+export async function finishPending(sub, steps, { s3 = null, log = (t) => console.log(t) } = {}) {
+  const mine = pending.get(sub);
+  pending.delete(sub);                                    // no older retry of this machine starts a round now
+  await mine?.busy;                                       // and one running ends first
+  const record = s3 ? await recordOf(s3, sub) : null;
+  if (!record && !mine) return;
+  const names = (record?.steps ?? Object.keys(steps)).filter((n) => steps[n]);
+  const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
+  const failed = names.filter((n, i) => got[i].status === 'rejected');
+  if (failed.length) {
+    if (s3) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: failed, gen: randomUUID(), at: new Date().toISOString() }), { type: 'application/json' });
+    throw new Error(`the ${failed.join(', ')} of the deleted account ${sub} not forgotten yet`);
+  }
+  if (s3) await s3.delete(`${FORGET}${sub}.json`);
+  log(`account deleted: the cleanup of ${sub} finished before its new sign-in`);
+}
+
+// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
+// record's generation. Returns the forgetAccount results.
 export async function forgetLeftovers(s3, steps, opts = {}) {
   const out = [];
   for (const { key } of await s3.list(FORGET)) {
     const sub = key.slice(FORGET.length).replace(/\.json$/, '');
-    let left = [];
-    try { left = JSON.parse((await s3.getBuffer(key))?.toString() ?? '{}').steps ?? []; } catch { left = Object.keys(steps); }
-    const todo = Object.fromEntries(left.filter((n) => steps[n]).map((n) => [n, steps[n]]));
-    const r = await forgetAccount(sub, todo, { ...opts, s3 });
-    if (!r.failed.length) await s3.delete(key);           // all done at once: forgetAccount wrote nothing to take it away
+    let record = null;
+    try { record = JSON.parse((await s3.getBuffer(key))?.toString() ?? 'null'); } catch { /* unreadable: every step */ }
+    if (!record) record = { steps: Object.keys(steps), gen: randomUUID() };
+    const todo = Object.fromEntries((record.steps ?? []).filter((n) => steps[n]).map((n) => [n, steps[n]]));
+    const r = await forgetAccount(sub, todo, { ...opts, s3, gen: record.gen ?? randomUUID() });
+    if (!r.failed.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
     out.push(r);
   }
   return out;
@@ -696,7 +736,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
   // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.
   const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store }); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
