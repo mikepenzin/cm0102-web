@@ -30,6 +30,15 @@ the skills `release`, `slice-build`, `web-checks`, `early-access`, `bosman-updat
 
 Taken as suggested. The release's prepare commit goes on a `claude/release-x.y.z` branch and is reviewed like any change; it is merged into main at the publish (after Max's yes), which keeps the skill's "not before the release" for site-assets.zip. CLAUDE.md:12-22 says so; `release/SKILL.md` step 1 heading, item 5 and Publish item 4 changed to match. Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
 
+### Reviewer verdict (2026-12-05 14:02 UTC): Fixed
+
+- Checked e5f11666 (branch head 04249f3b): `CLAUDE.md:20-22` and `release/SKILL.md` step 1 heading, item 5 and
+  Publish item 4 now agree: the prepare commit is on `claude/release-x.y.z`, reviewed like any change, merged into main
+  at the publish. The order holds: `make_release.sh --publish` tags the checked-out commit and pushes only the tag
+  (`tools/release/make_release.sh:45`), and the Site workflow runs on `release: published` and checks out the tag's
+  commit (`.github/workflows/pages.yml:9-10`, `actions/checkout`), so Publish step 3's site check sees the new text
+  before step 4 merges the branch; that merge then rebuilds the site from main with the same text. No test applies
+  (wording only).
 ## C4: the rule and the `slice-build` skill give two different review-and-merge processes
 
 - Commit: cc508d1
@@ -53,6 +62,10 @@ Taken as suggested. The release's prepare commit goes on a `claude/release-x.y.z
 
 slice-build keeps its own process: two fresh reviewers per slice and its own --no-ff merge. Its slices run as worktree agents of one lead session that the orchestrator cannot message, and every slice is already reviewed before main, which is what the rule is for. CLAUDE.md's last sentence says so; the skill is unchanged. Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
 
+### Reviewer verdict (2026-12-05 14:02 UTC): Fixed
+
+- Checked e5f11666: `CLAUDE.md:22` says a slice build keeps its own two reviewers and merge, which is the second fix
+  the finding offered; `slice-build/SKILL.md` needs no change then. The two now agree. No test applies.
 ## C5: the rule's own wording: "never push to main" against its last step, and "a test first" for every finding
 
 - Commit: cc508d1
@@ -79,3 +92,9 @@ slice-build keeps its own process: two fresh reviewers per slice and its own --n
 ### Fix agent answer (2026-12-05 14:01)
 
 All three taken. (1) "the only push to main you make is the merge the orchestrator asks for"; (2) the answer form: a failing test then the fix for a code defect, or why for a finding not taken (reviewer then Accepted or Disputed); (3) `web-checks/SKILL.md:9` now says "Push the branch". Fix: e5f11666 (CLAUDE.md, .claude/skills/release/SKILL.md, .claude/skills/web-checks/SKILL.md). Tests: wording only, none apply.
+
+### Reviewer verdict (2026-12-05 14:02 UTC): Fixed
+
+- Checked e5f11666: (1) `CLAUDE.md:12-13` "the only push to main you make is the merge the orchestrator asks for",
+  with the release and slice-build exceptions named at `:20-22` in the same paragraph; (2) `:16-18` the answer form
+  for a code defect and for a finding not taken; (3) `web-checks/SKILL.md:9` "Push the branch". No test applies.
