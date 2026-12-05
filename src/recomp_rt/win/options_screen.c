@@ -625,7 +625,7 @@ static void options_build(void)
         else choice(t, i, tab_names[i], TAB_ID, tab_of_column[i], green);
     }
 
-    int y = 176;
+    int y = 176, shown = 0;
     for (int i = 0; i < ROW_COUNT; i++) {
         if (rows[i].tab != tab) continue;
         if (options_locked(rows[i].id)) {              /* early access, not for this player yet (options_lock) */
@@ -634,6 +634,14 @@ static void options_build(void)
         }
         build_row(&rows[i], i, y, y + 32, green, light);
         y += 35;
+        shown++;
+    }
+    /* A tab whose rows are all in early access for this player (Transfers, while board_allows_any_fee is new) says so
+     * in their place rather than open empty (code review C14). Network has its own rows below. */
+    if (!shown && tab != 3) {
+        fprintf(stderr, "recomp: options box: tab %d has no row open to this player yet\n", tab);
+        box_text(ROW_X1 + 4, y, ROW_X2, y + 32, 1, 0, 1, 2, light,
+                 "Early access: Club Legends first (Settings, Patches gives the day)");
     }
 
     if (tab == 3) network_rows(y, green, light);

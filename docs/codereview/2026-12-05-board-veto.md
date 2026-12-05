@@ -65,3 +65,19 @@ works.
 - **Suggested test.** A smoke run with `RECOMP_TEST_OPTION_LOCK=board_allows_any_fee` (as the `locks` run does):
   open the box, click Transfers (x 460, y 155), then dump. It should show the log line "left out (early access)" and
   the box should show the line. It fails before the fix: no text below the tabs.
+
+### Fix agent answer
+
+Fixed, with the first suggestion (a line in place of the rows; the tab stays, so the click spans do not change).
+
+- Test first: tests/smoke/options_locked_tab_run.py runs start.sav twice, locked (`RECOMP_TEST_OPTION_LOCK=
+  board_allows_any_fee`) and open. Each run opens the box, clicks Transfers (x 460, y 155) and dumps it. Locked, it
+  needs the log line "left out (early access)", the log line "options box: tab 5 has no row open to this player yet",
+  and light text below the tabs (more than 200 light pixels in x 160..729, y 176..208). Open, it needs the row and
+  no such line. Before the fix the locked run FAILED: 0 light pixels, no log line.
+- Fix: `options_build` (src/recomp_rt/win/options_screen.c) counts the rows it draws on the tab. When it draws none on
+  a tab other than Network (which has its own rows below), it draws "Early access: Club Legends first (Settings,
+  Patches gives the day)" where the first row would be, and logs "options box: tab N has no row open to this player
+  yet". The text is the engine's own, so English, as the box's other texts.
+- After the fix: "locked tab: all ok" (853 light pixels locked, 1263 open). I looked at the dump: the line sits below
+  the tabs, in the label colour, and nothing else is in the box but Close.
