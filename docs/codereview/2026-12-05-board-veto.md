@@ -65,3 +65,43 @@ works.
 - **Suggested test.** A smoke run with `RECOMP_TEST_OPTION_LOCK=board_allows_any_fee` (as the `locks` run does):
   open the box, click Transfers (x 460, y 155), then dump. It should show the log line "left out (early access)" and
   the box should show the line. It fails before the fix: no text below the tabs.
+
+### Fix agent answer
+
+Fixed, with the first suggestion (a line in place of the rows; the tab stays, so the click spans do not change).
+
+- Test first: tests/smoke/options_locked_tab_run.py runs start.sav twice, locked (`RECOMP_TEST_OPTION_LOCK=
+  board_allows_any_fee`) and open. Each run opens the box, clicks Transfers (x 460, y 155) and dumps it. Locked, it
+  needs the log line "left out (early access)", the log line "options box: tab 5 has no row open to this player yet",
+  and light text below the tabs (more than 200 light pixels in x 160..729, y 176..208). Open, it needs the row and
+  no such line. Before the fix the locked run FAILED: 0 light pixels, no log line.
+- Fix: `options_build` (src/recomp_rt/win/options_screen.c) counts the rows it draws on the tab. When it draws none on
+  a tab other than Network (which has its own rows below), it draws "Early access: Club Legends first (Settings,
+  Patches gives the day)" where the first row would be, and logs "options box: tab N has no row open to this player
+  yet". The text is the engine's own, so English, as the box's other texts.
+- After the fix: "locked tab: all ok" (853 light pixels locked, 1263 open). I looked at the dump: the line sits below
+  the tabs, in the label colour, and nothing else is in the box but Close.
+
+### Reviewer verdict (2026-12-05 22:03 UTC): Fixed
+
+Evidence:
+
+- I read a9c97f9 on claude/board-veto.
+  - `options_build` counts the rows it draws (`shown`). When a tab other than Network draws none, it logs
+    "options box: tab N has no row open to this player yet" and draws the line with `box_text` at the first row's
+    place (x 164..729, y 176..208).
+  - The Network tab is excluded, which is right: `network_rows` draws below it. The case cannot reach Graphics, Game
+    or Squads, because each has rows with no feature gate.
+- **Fit:** the line has 66 characters in font 2. The box's own measure for font 2 is 7 px per character
+  (`chars_for`, options_screen.c:306), so the line needs about 462 px of the 565 available. The test also checks that
+  light pixels are drawn there.
+- **Translation:** the Options box in the engine has no translated texts. "Close", "Changes save at once to
+  settings.txt" and every row label are English literals in options_screen.c. The i18n tables carry only the page's
+  Settings rows. So an English line is "like the rest of the box". The page's Settings row already shows the locked
+  line (early.js) in the player's language.
+- **Same game (Q152):** the line is drawn only when a player opens the box on the Transfers tab with the option
+  locked. That is a click of the player, as the rows are, so no run that keeps the same save is affected.
+- **Tests:** tests/smoke/options_locked_tab_run.py compiles (py_compile). I could not run it here: it needs cm0102.exe
+  and the game data, which are only in CI secrets. I rely on the author's run (locked 853 light pixels with the log
+  line; open 1263) and on reading the code. options_screen.c needs SDL.h, which this container lacks, so I could not
+  compile it.

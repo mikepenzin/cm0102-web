@@ -244,7 +244,7 @@ def with_set_keep(env):
 # The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
-                 "all_jobs_together,chairman_attributes")
+                 "all_jobs_together,chairman_attributes,board_allows_any_fee")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -257,7 +257,7 @@ SAME_SAVE_RUNS = [
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
              "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
-             "all_jobs_together": "off", "chairman_attributes": "off"}),
+             "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("search-on", {"faster_days": "off", "full_player_search": "on"}),
@@ -298,6 +298,10 @@ SAME_SAVE_RUNS = [
     ("jobs-off", {"faster_days": "off", "all_jobs_together": "off"}),
     ("chairman-on", {"faster_days": "off", "chairman_attributes": "on"}),
     ("chairman-off", {"faster_days": "off", "chairman_attributes": "off"}),
+    # The board allows any fee (board_veto.c): it changes the game only when the board of the human's club would cancel
+    # a deal as unrealistic, which these runs never meet (docs/research/2026-12-05-board-veto.md, board_veto_run.py).
+    ("board-on", {"faster_days": "off", "board_allows_any_fee": "on"}),
+    ("board-off", {"faster_days": "off", "board_allows_any_fee": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -473,6 +477,8 @@ MATCH_RUNS = [
     ("jobs-off", {"all_jobs_together": "off"}),
     ("chairman-on", {"chairman_attributes": "on"}),
     ("chairman-off", {"chairman_attributes": "off"}),
+    ("board-on", {"board_allows_any_fee": "on"}),
+    ("board-off", {"board_allows_any_fee": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

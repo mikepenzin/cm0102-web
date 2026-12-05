@@ -1,8 +1,9 @@
 /* The Bosman Edition Options box (spec 2026-10-16-features-0.5.0, slice 6; #56).
  *
  * A box the size of the original's Game Settings box (build 0x823950), with every option of the settings
- * file (options.h) on four tabs, Graphics and Game with nine rows each (Graphics was Screen until 0.6.0),
- * Network (0.7.0 slice 4: Online play) and Squads (0.7.3 slice 13: both other tabs were full). Labels and notes come from the mockup docs/research/mockups/2026-10-16-options-screen.html, variant B.
+ * file (options.h) on five tabs, Graphics and Game with nine rows each (Graphics was Screen until 0.6.0),
+ * Network (0.7.0 slice 4: Online play), Squads (0.7.3 slice 13: both other tabs were full) and Transfers (December 2026:
+ * options that change the game's decisions, board_allows_any_fee first). Labels and notes come from the mockup docs/research/mockups/2026-10-16-options-screen.html, variant B.
  * The version line shows the project version (CMakeLists.txt, CM0102_VERSION).
  *
  * The box is a screen of the runtime on the game's own screen stack, as Team views (views.c). The push of
@@ -71,7 +72,7 @@
  * one's ping (nc_ping_ms of the player slot's socket). With many human managers the list rows get closer, so that
  * 15 fit above Close.
  *
- * Node slots: 0 the tab (1 Graphics, 2 Game, 3 Network, 4 Squads), 1 the place that opened the box (1 start screen, 2 game). Only
+ * Node slots: 0 the tab (1 Graphics, 2 Game, 3 Network, 4 Squads, 5 Transfers), 1 the place that opened the box (1 start screen, 2 game). Only
  * numbers, so the box needs no leave function. */
 #include "win.h"
 #include "options.h"
@@ -122,7 +123,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 
 #define VALUE_ID 0x7d3au            /* data: row index * 16 + value index. Ids that the original does not use. */
 #define TAB_ID 0x7d3bu              /* data: the tab, 1 to TABS */
-#define TABS 4
+#define TABS 5
 #define CLOSE_ID 0x7d3cu
 #define ITEM_ID 0x4b8u              /* the side bar item; the side bar input 0x7615d0 uses no such id */
 #define REBUILD 0xfffffff5u         /* -0xb: build the box again */
@@ -149,7 +150,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_SCHEME } RowKind;
 
 typedef struct {
-    int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads */
+    int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads, 5 Transfers */
     OptionId id;
     RowKind kind;
     const char *label;
@@ -184,6 +185,8 @@ static const Row rows[] = {
     {4, OPT_HIDDEN_ATTRIBUTES, ROW_SWITCH, "Hidden attributes column", "When a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
+    /* Transfers (0.8.x): options that change the game's decisions, not only a screen (board_veto.c). */
+    {5, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
     {4, OPT_ATTRIBUTE_SCHEME, ROW_SCHEME, "Best attributes", "When a screen opens next"},
@@ -611,17 +614,18 @@ static void options_build(void)
     box_text(490, 115, 724, 135, 1, 0, 1, 1, light, "Changes save at once to settings.txt");
 
     /* The tabs: the open tab as a framed label, the other as a button. */
-    /* Squads (tab 4) stands second, so the clicks at x 304, 584 and 680 still reach Graphics, Game and Network. */
-    static const uint8_t weights_tabs[TABS] = {8, 7, 7, 6};
-    static const uint8_t tab_of_column[TABS] = {1, 4, 2, 3};
+    /* Squads (tab 4) stands second and Transfers (tab 5) third, so the clicks at x 244 and 304, 394, 534 and 584, 664
+     * and 680 still reach Graphics, Squads, Game and Network: the columns start at x 165, 320, 420, 500 and 600. */
+    static const uint8_t weights_tabs[TABS] = {31, 20, 16, 20, 25};
+    static const uint8_t tab_of_column[TABS] = {1, 4, 5, 2, 3};
     int t = area(165, 142, 724, 168, TABS, weights_tabs, 1, 0);
-    static const char *const tab_names[TABS] = {"Graphics", "Squads", "Game", "Network"};
+    static const char *const tab_names[TABS] = {"Graphics", "Squads", "Transfers", "Game", "Network"};
     for (int i = 0; i < TABS; i++) {
         if (tab_of_column[i] == tab) current(t, i, tab_names[i]);
         else choice(t, i, tab_names[i], TAB_ID, tab_of_column[i], green);
     }
 
-    int y = 176;
+    int y = 176, shown = 0;
     for (int i = 0; i < ROW_COUNT; i++) {
         if (rows[i].tab != tab) continue;
         if (options_locked(rows[i].id)) {              /* early access, not for this player yet (options_lock) */
@@ -630,6 +634,14 @@ static void options_build(void)
         }
         build_row(&rows[i], i, y, y + 32, green, light);
         y += 35;
+        shown++;
+    }
+    /* A tab whose rows are all in early access for this player (Transfers, while board_allows_any_fee is new) says so
+     * in their place rather than open empty (code review C14). Network has its own rows below. */
+    if (!shown && tab != 3) {
+        fprintf(stderr, "recomp: options box: tab %d has no row open to this player yet\n", tab);
+        box_text(ROW_X1 + 4, y, ROW_X2, y + 32, 1, 0, 1, 2, light,
+                 "Early access: Club Legends first (Settings, Patches gives the day)");
     }
 
     if (tab == 3) network_rows(y, green, light);
