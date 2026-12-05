@@ -31,7 +31,7 @@
   conditional put; the account check is not). Test: the scenario above, as a `server.test.js` case with two imports
   of `../server.mjs?a` / `?b`, asserting no step runs after `finishPending` and no record is left.
 
-### Fix agent answer (2026-12-05 13:58)
+### Fix agent answer (2026-12-05 13:24)
 
 **Agreed: a real defect, reproduced, fixed.**
 
