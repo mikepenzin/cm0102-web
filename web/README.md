@@ -492,7 +492,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   the server takes it up again (`forgetLeftovers`). Each deletion's cleanup has a generation of its own (in the
   record): a sign-in that would make the account again finishes what is left first (`finishPending`, through
   `cloud.mjs` `beforeAccountCreated`; while a step still fails the sign-in fails, "try again"), and an older retry or
-  restart then stops, so it never removes the new account's data.
+  restart then stops, so it never removes the new account's data. The account's own record is checked too: once
+  `accounts/<id>.json` is there, no retry round starts, no record of what is left is written back (a round of the other
+  machine that ends after the sign-in), and a start drops such a record unrun.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines

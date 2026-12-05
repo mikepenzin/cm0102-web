@@ -573,7 +573,10 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
 // tried again after each of waits, in the background. With s3, the steps still to do are kept in forget/<sub>.json
 // (removed when none is left), so a restart takes them up again (forgetLeftovers). Each deletion has a generation of its
 // own (gen, in the record): a retry runs only while its generation is the one pending, so once a sign-in has finished
-// the cleanup (finishPending) and made the account again, no older retry touches the new account's data. Returns
+// the cleanup (finishPending) and made the account again, no older retry touches the new account's data. The account's
+// own record is the guard as well (exists: is accounts/<sub>.json there?): a round of another machine that ends after
+// the sign-in would otherwise put its record back under its own generation and revive its retries (review C1, 5
+// December 2026). With the account there, no round starts and no record is kept. Returns
 // { failed: the first round's failures, retried: a promise of the steps still failed at the end }.
 const FORGET = 'forget/';
 const pending = new Map();                                 // sub -> { gen, busy }: this machine's cleanups left
@@ -581,15 +584,24 @@ const recordOf = async (s3, sub) => {
   const b = await s3.getBuffer(`${FORGET}${sub}.json`);
   return b ? JSON.parse(b.toString()) : null;
 };
-export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID() } = {}) {
+export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID(), exists = null } = {}) {
+  // The account made again (a sign-in finished the cleanup): this deletion's record goes, and nothing more runs.
+  const madeAgain = async () => {
+    if (!exists) return false;
+    try { if (!(await exists(sub))) return false; } catch { return false; }  // the store not answering: as before
+    if (s3 && (await recordOf(s3, sub).catch(() => null))?.gen === gen) await s3.delete(`${FORGET}${sub}.json`).catch(() => {});
+    return true;
+  };
   const ours = async () => {
     if (pending.get(sub)?.gen !== gen) return false;
+    if (await madeAgain()) return false;
     if (!s3) return true;
     try { return (await recordOf(s3, sub))?.gen === gen; } catch { return true; }   // the store not answering: try anyway
   };
   const keep = async (left) => {
     if (!s3) return;
     try {
+      if (await madeAgain()) return;
       if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, gen, at: new Date().toISOString() }), { type: 'application/json' });
       else if ((await recordOf(s3, sub).catch(() => null))?.gen === gen) await s3.delete(`${FORGET}${sub}.json`);
     } catch (err) { log(`account deleted: the record of what is left for ${sub} not kept: ${err.message}`); }
@@ -655,6 +667,8 @@ export async function forgetLeftovers(s3, steps, opts = {}) {
     let record = null;
     try { record = JSON.parse((await s3.getBuffer(key))?.toString() ?? 'null'); } catch { /* unreadable: every step */ }
     if (!record) record = { steps: Object.keys(steps), gen: randomUUID() };
+    // The account made again since (a sign-in finished the cleanup, review C1): the record is stale, nothing runs.
+    if (opts.exists && await opts.exists(sub).catch(() => false)) { await s3.delete(key); continue; }
     const todo = Object.fromEntries((record.steps ?? []).filter((n) => steps[n]).map((n) => [n, steps[n]]));
     const r = await forgetAccount(sub, todo, { ...opts, s3, gen: record.gen ?? randomUUID() });
     if (!r.failed.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
@@ -735,8 +749,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
   // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.
+  // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
+  const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store, exists: accountThere }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
@@ -785,7 +801,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
   draw?.start();
   // A deletion's cleanup left by the last run (forgetAccount): taken up again now.
-  if (store && cloud) forgetLeftovers(store, forgetSteps()).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));
+  if (store && cloud) forgetLeftovers(store, forgetSteps(), { exists: accountThere }).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));
   // The welcome email to a new member (cloud.mjs onMemberStarts): in the language of the account with that email, if it
   // joined the draw (the page's language then), else English. Replies go to CM_CONTACT.
   const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';

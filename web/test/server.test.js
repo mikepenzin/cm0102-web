@@ -292,3 +292,32 @@ test("a restart's leftovers stop when a sign-in has finished them meanwhile", as
   await r.retried;
   assert.equal(calls.length, 3, 'first round, the restart, the sign-in; the restart\'s retry did not run');
 });
+
+// Review C1 (docs/codereview/2026-12-05-forget-late-round.md): two machines (two instances of the module). A's retry
+// round is still running when the player signs in on B, which finishes the cleanup and makes the account again. A's
+// round must not put its record back, and neither A's later retries nor the next start may touch the new account.
+test("a retry round that ends after a sign-in made the account again: no record comes back, nothing runs on the new account", async () => {
+  const A = await import('../server.mjs?machine=a'), B = await import('../server.mjs?machine=b'), C = await import('../server.mjs?machine=c');
+  const s3 = memStore(), calls = [];
+  const exists = async (sub) => s3.m.has(`accounts/${sub}.json`);
+  let round = 0;
+  const on = (who) => ({
+    shares: async (sub) => {
+      calls.push(`${who} shares ${sub}`);
+      if (who === 'A' && round++ === 0) throw new Error('timeout');
+      if (who === 'A') await new Promise((ok) => setTimeout(ok, 120));    // the retry: slow, then it works
+    },
+    draw: async (sub) => { calls.push(`${who} draw ${sub}`); if (who === 'A') throw new Error('store down'); },
+  });
+  const { retried } = await A.forgetAccount('x', on('A'), { s3, log: () => {}, waits: [20, 200], exists });
+  await new Promise((ok) => setTimeout(ok, 60));                      // A's first retry is running now
+  await B.finishPending('x', on('B'), { s3, log: () => {} });           // the sign-in on machine B
+  await s3.put('accounts/x.json', '{}');                                // the account made again
+  const signedIn = calls.length;
+  await retried;
+  assert.deepEqual(calls.slice(signedIn), [], 'no step of A after the sign-in');
+  assert.ok(!s3.m.has('forget/x.json'), 'A\'s round did not put its record back');
+  const done = await C.forgetLeftovers(s3, on('restart'), { log: () => {}, waits: [], exists });
+  await Promise.all(done.map((d) => d.retried));
+  assert.deepEqual(calls.slice(signedIn), [], 'the next start runs nothing on the new account');
+});
