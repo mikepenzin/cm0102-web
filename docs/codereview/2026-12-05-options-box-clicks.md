@@ -60,3 +60,38 @@ Not run here: the smoke runs. They need cm0102.exe and the game data, which are 
   Then run password_run.py and see checks 2 and 3 pass.
 
 Clock note: the review time above should read 21:56 UTC (date -u at writing), not 22:02.
+
+### Fix agent answer
+
+Fixed in tests/smoke/password_run.py, test first. I ran it here (build of this branch, the game folder of the session).
+
+- The old click did land on the Test button: the host's log has "connection test: starts" after "click 420 227".
+  But checks 2 and 3 passed with it: the box gives the Game password field the keys as the Network tab is built (log
+  "typing 1" right after "options box built, tab 3"), so "type secret" reached the field whatever the click hit.
+- Test first: a new check 5, "the host's clicks reach the password field, not the Test button" (no "connection test:
+  starts" in the host's log). With the old click: FAIL 5, checks 1 to 4 ok.
+- The suggested click on the field (458 278) does not work: the field already has the keys, so a click on it ends the
+  entry (log "typing 0"), and checks 2 and 3 FAILED with it. So the fix types with no click before it, with a comment
+  that says why, and ends the entry on the password row's label (200 262, was 200 227).
+- After the fix: password run PASS, 1 to 5 ok, no connection test in the host's log.
+- Also: the PNG step after the checks now runs only where `sips` is (it is macOS's; the run crashed on Linux after its
+  checks), and the two stale comments named above (open_folder_run.py:38, options_box_run.py:50) give the new
+  positions.
+
+### Reviewer verdict (2026-12-05 22:19 UTC): Fixed
+
+Evidence:
+
+- I read 3546c26 on claude/options-box-clicks.
+  - The click at 420 227 is gone.
+  - Entry now ends on 200 262. That point is the Game password row's label: x 160..388, y 262..294, by
+    `network_rows` (options_screen.c:486-495).
+  - Check 5 looks for "connection test: starts", the exact line net_test.c:84 prints when a test starts. So it fails
+    with the old click on the Test button (x 388..459, y 227..259) and passes without it.
+- The author's finding corrects my suggestion, and I accept it: the field has the keys as soon as the tab is built, so
+  a click on the field ended the entry. Typing with no click is consistent with the log they quote ("typing 1" after
+  "options box built, tab 3"). Their run had checks 1-5 ok after the fix and check 5 failing with the old click.
+- The `sips` step now runs only where `shutil.which("sips")` finds it. The two stale comments (open_folder_run.py:38,
+  options_box_run.py:50) now give 424/509 and 424/494, which match the column spans in my review above.
+- **Run here:** py_compile of the three files is ok. I could not run the smoke tests: cm0102.exe and the game data are
+  only in CI secrets.
