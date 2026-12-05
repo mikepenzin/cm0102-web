@@ -759,6 +759,11 @@ const LAZY_MIN = 64 << 10;
 const lazyFile = (f) => ({ lazy: true, url: fileUrl(f), size: f.size });
 const isLazy = (v) => Boolean(v?.lazy);
 
+// The programs of the game folder that the game in the browser never opens: the editor, the picture tools and the GDI
+// build (the runtime looks only for cm0102.exe, src/recomp_rt/win/main.c). A network that blocks .exe downloads (Chrome
+// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them.
+const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Editor\/.+)$/i.test(path);
+
 async function download(files, cache, onBytes, counts, signal, { lazy = false } = {}) {
   const out = new Map();
   let next = 0;
@@ -785,9 +790,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
     if (at !== f.size) throw Object.assign(new Error(`${f.path}: ${at} of ${f.size} bytes`), { again: true, key: '{path}: {got} of {size} bytes', vars: { path: f.path, got: at, size: f.size } });
     return buf;
   }
-  async function one() {
-    while (next < files.length) {
-      const f = files[next++];
+  async function oneFile(f) {
+    {
       const url = fileUrl(f);
       const kept = cache ? await cache.match(url) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
@@ -860,6 +864,20 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
       }
       counts[kept ? 'cached' : 'fetched'] += f.size;
       out.set(f.path, buf);
+    }
+  }
+  // A program of the game folder that the browser's game never opens (unusedFile) may fail: the start goes on
+  // without it.
+  async function one() {
+    while (next < files.length) {
+      const f = files[next++];
+      try {
+        await oneFile(f);
+      } catch (e) {
+        if (!unusedFile(f.path) || signal?.aborted) throw e;
+        log(`page: ${f.path} did not come (${e.message}); the game does not use it, so the start goes on without it`);
+        onBytes(f.size, true);
+      }
     }
   }
   await Promise.all(Array.from({ length: CONNECTIONS }, one));
