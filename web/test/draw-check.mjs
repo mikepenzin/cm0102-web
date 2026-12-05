@@ -88,6 +88,19 @@ try {
   await p.reload();
   await p.waitForTimeout(2000);
   check('the winner\'s card comes once', await p.isHidden('#draw-card'));
+  // The news: a player who asked for it hears of the next draw (draw.mjs resultsMail); its stop link turns the news off.
+  await site.draw.join({ sub: '8800002', email: 'news@example.com', name: 'News Reader' }, { notItaly: true, adult: true, showName: true, news: true, lang: 'en' });
+  const tok = site.newsToken('8800002');
+  const stop = await (await browser.newContext()).newPage();
+  stop.on('pageerror', (e) => errors.push(e.message));
+  let asked = '';
+  stop.on('dialog', (d) => { asked = d.message(); d.accept(); });
+  await stop.goto(`${BASE}/?news-off=${encodeURIComponent(tok)}`);
+  await stop.waitForFunction(() => /no more news emails/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
+  const entry = (await site.draw.adminView()).entries.find((e) => e.sub === '8800002');
+  check('the news stop link: asked first, then news off, the player still in the draw', /Stop the news emails/.test(asked) && entry && entry.news === false
+    && /no more news emails/.test(await stop.textContent('body')), `${asked} ${JSON.stringify(entry)}`);
+  check('the stop link leaves the address', !/news-off/.test(stop.url()), stop.url());
   // Paused: no card for anyone.
   await a.click('#view-draw [data-draw-act="pause"]');
   await a.waitForFunction(() => /Paused/.test(document.getElementById('view-draw').textContent), null, { timeout: 10000 }).catch(() => {});

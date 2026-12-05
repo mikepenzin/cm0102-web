@@ -15,7 +15,7 @@
 // said they are of age and do not live in Italy, where the draw is not open), no prize in the last 12 months, not paying
 // for Club Legend already.
 import { createHash, randomInt } from 'node:crypto';
-import { winnerMail, reminderMail } from './drawmail.js';
+import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
 
 const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
 const GRACE_DAYS = 14;                // a prize's cloud saves are deleted this long after it ends (the rules), unless kept
@@ -48,7 +48,11 @@ const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(
 // s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
 // address the emails name; pick(n): a random index (crypto's, a test's).
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
-export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n) }) {
+// newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
+// Without them no news is sent (an email with no way to stop it is not sent). pace: ms between two news emails (Resend
+// takes 10 a second).
+export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
+  newsToken = null, newsSub = null, pace = 250 }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
     const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
@@ -150,8 +154,45 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       const tr = translator(w.lang);
       const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(nextMonth(month), w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
       if (w.email) await mail?.send({ to: w.email, ...m });
+      news = announce(month, w, all).catch((err) => log(`draw: the news of ${month} stopped: ${err.message}`));
     }
     return r;
+  }
+
+  // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
+  // the winner (the prize's email), nor to one who pays for Club Legend or is an admin, nor to one whose plan was not
+  // read. One email at a time (pace), in the background.
+  let news = Promise.resolve();
+  async function announce(month, w, list) {
+    if (!mail || !newsToken) return;
+    await loaded;
+    const base = site.replace(/\/+$/, '');
+    let sent = 0;
+    for (const e of list) {
+      if (!e.news || !e.email || e.sub === w.sub) continue;
+      const plan = await cloud.planOfSub(e.sub).catch(() => null);
+      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin) continue;
+      const tok = encodeURIComponent(newsToken(e.sub));
+      const tr = translator(e.lang);
+      const m = resultsMail(tr, { name: e.shown.split(' ')[0], winner: w.shown, month: monthText(nextMonth(month), e.lang),
+        next: dayText(`${nextMonth(nextMonth(month))}-01T00:00:00Z`, e.lang), email: e.email, joinUrl: joinUrl || site, site,
+        stopUrl: `${base}/?news-off=${tok}` });
+      if (await mail.send({ to: e.email, ...m, headers: { 'List-Unsubscribe': `<${base}/api/draw/news-off?t=${tok}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })) sent++;
+      if (pace) await new Promise((ok) => setTimeout(ok, pace));
+    }
+    log(`draw: the news of ${month} sent to ${sent} player(s)`);
+  }
+  // A news email's stop link: the entry stays, with no more news.
+  async function newsOff(token) {
+    const sub = newsSub?.(token) ?? null;
+    if (!sub) return { status: 400, error: 'that link is not valid' };
+    const e = await getJson(entryKey(sub)).catch(() => null);
+    if (e?.news) {
+      await s3.put(entryKey(sub), json({ ...e, news: false }), { type: 'application/json' });
+      entriesCache = null;
+      log(`draw: ${sub} stopped the news`);
+    }
+    return { ok: true };
   }
 
   // Each hour: the month before, once it is the 1st after 00:05 UTC; the prizes' reminders.
@@ -284,7 +325,8 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
 
   let timer = null, flusher = null;
   return {
-    join, leave, forget, state, tick, admin, adminView, record, prizeOf, use, flush,
+    join, leave, forget, state, tick, admin, adminView, record, prizeOf, use, flush, newsOff,
+    newsSent: () => news,                                          // the last draw's news, once all are sent
     start() {
       const run = () => tick().catch((e) => log(`draw: the hourly check failed: ${e.message}`));
       setTimeout(run, 30000);

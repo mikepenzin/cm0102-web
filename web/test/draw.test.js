@@ -17,7 +17,8 @@ async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z', first = '2026
   const cloud = { planOfSub: async (sub) => { if (box.throwPlan) throw new Error('read failed'); return plans[sub] ?? { level: 'free', paidLevel: null }; }, accounts: async () => accounts,
     dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const mail = { on: true, fail: false, send: async (m) => { if (mail.fail) return false; mails.push(m); return true; } };
-  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick });
+  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick,
+    newsToken: (sub) => `tok-${sub}`, newsSub: (t) => (/^tok-/.test(t ?? '') ? t.slice(4) : null), pace: 0 });
   return { fake, s3, mails, mail, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close(),
     set throwPlan(v) { box.throwPlan = v; } };
 }
@@ -378,6 +379,14 @@ test('the routes: the banner for everyone, join and leave from the page only, th
     assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' } })).status, 403, 'only from the admin page');
     assert.equal((await call('POST', '/api/admin/draw', { cookie: 'boss', body: { action: 'pause' }, headers: { 'x-cm': '1' } })).status, 200);
     assert.equal((await (await call('GET', '/api/draw')).json()).on, false);
+    // A news email's stop link: the mail app's one-click POST (a form body, no header of the page), or the page's.
+    await s.draw.join(user('1'), { ...ok, news: true });
+    const oneClick = await fetch(`${base}/api/draw/news-off?t=tok-1`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
+    assert.equal(oneClick.status, 200);
+    assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).news, false, 'news off');
+    assert.equal((await call('POST', '/api/draw/news-off', { body: { t: 'tok-1' }, headers: { 'x-cm': '1' } })).status, 200, 'from the page too');
+    assert.equal((await call('POST', '/api/draw/news-off?t=nonsense')).status, 400);
+    assert.equal((await call('GET', '/api/draw/news-off?t=tok-1')).status, 405, 'a link a mail scanner opens changes nothing');
     assert.equal((await call('POST', '/api/draw/leave', { cookie: 'u1', headers: { 'x-cm': '1' } })).status, 200);
     assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, false);
   } finally {
@@ -399,5 +408,57 @@ test('a prize whose reminder was never accepted: its cloud saves are not deleted
     const p = await s.draw.prizeOf('1');
     assert.equal(p.deleteAfter, null, 'handed to cloudend.mjs');
     assert.ok(p.handedOver);
+  } finally { await s.close(); }
+});
+
+test("after the draw, those who asked for news hear who won, that they are in the next draw, and how to be a Club Legend now", async () => {
+  const s = await setUp({ plans: { 5: { level: 'legend', paidLevel: 'legend' }, 6: { level: 'legend', admin: true } } });
+  try {
+    await s.draw.join(user('1', 'Ana Silva'), { ...ok, news: true });           // the winner (pick 0: the first by id)
+    await s.draw.join(user('2', 'Bruno Costa'), { ...ok, news: true, lang: 'pt' });
+    await s.draw.join(user('3', 'Carl Berg'), ok);                               // no news asked for
+    await s.draw.join(user('4', 'Dora Lind'), { ...ok, news: true });
+    await s.draw.join(user('5', 'Eve Paid'), { ...ok, news: true });             // pays for Club Legend already
+    await s.draw.join(user('6', 'Finn Admin'), { ...ok, news: true });           // an admin
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    await s.draw.newsSent();
+    const to = s.mails.map((m) => m.to).sort();
+    assert.deepEqual(to, ['1@example.com', '2@example.com', '4@example.com'], 'the winner\'s own email, and the news to 2 and 4 only');
+    const dora = s.mails.find((m) => m.to === '4@example.com');
+    assert.match(dora.subject, /The December 2026 draw: Ana S\. won/);
+    assert.match(dora.text, /Thank you for taking part, Dora!/);
+    assert.match(dora.text, /1 January 2027/, 'the next draw\'s day');
+    assert.match(dora.text, /You are in it already/);
+    assert.match(dora.text, /4@example\.com/, 'the email to become a Club Legend with');
+    assert.match(dora.html, /href="https:\/\/buymeacoffee\.com\/cm0102\/membership"[^>]*>Become a Club Legend</);
+    assert.match(dora.html, /href="https:\/\/cm0102\.app\/\?news-off=tok-4"[^>]*>Stop these emails</);
+    assert.match(dora.text, /https:\/\/cm0102\.app\/\?news-off=tok-4/);
+    assert.deepEqual(dora.headers, { 'List-Unsubscribe': '<https://cm0102.app/api/draw/news-off?t=tok-4>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+    const bruno = s.mails.find((m) => m.to === '2@example.com');
+    assert.notEqual(bruno.subject, dora.subject, 'in the language the player joined in');
+    // Stop: news off, the entry stays; a token of no one changes nothing.
+    assert.equal((await s.draw.newsOff('nonsense')).status, 400);
+    assert.deepEqual(await s.draw.newsOff('tok-4'), { ok: true });
+    assert.equal((await s.draw.state(user('4'))).news, false);
+    assert.equal((await s.draw.state(user('4'))).joined, true, 'still in the draw');
+    s.mails.length = 0;
+    s.at('2027-01-01T00:06:00Z');
+    await s.draw.tick();
+    await s.draw.newsSent();
+    assert.ok(!s.mails.some((m) => m.to === '4@example.com'), 'no news after the stop');
+  } finally { await s.close(); }
+});
+
+test("no stop link, no news: a draw without newsToken sends only the winner's email", async () => {
+  const s = await setUp();
+  try {
+    const d = createDraw({ s3: s.s3, cloud: { planOfSub: async () => ({ level: 'free' }), accounts: async () => [] }, mail: s.mail, now: () => Date.parse('2026-12-01T00:06:00Z'),
+      first: '2026-11', site: 'https://cm0102.app', log: () => {}, pick: () => 0, pace: 0 });
+    await d.join(user('1'), { ...ok, news: true });
+    await d.join(user('2'), { ...ok, news: true });
+    await d.tick();
+    await d.newsSent();
+    assert.deepEqual(s.mails.map((m) => m.to), ['1@example.com']);
   } finally { await s.close(); }
 });

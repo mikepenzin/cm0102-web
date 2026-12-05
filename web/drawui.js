@@ -89,6 +89,20 @@ export function mountDraw({ account, toast, log = () => {} }) {
     scoutAt = Date.now();
     post('/api/draw/use', { kind: 'scout' }).catch(() => {});
   });
+  // A news email's stop link (draw.mjs resultsMail): /?news-off=<token>. Asked first (a link a mail app opens by itself
+  // changes nothing); the player stays in the draw.
+  const stopToken = new URLSearchParams(location.search).get('news-off');
+  if (stopToken) {
+    const u = new URL(location.href);
+    u.searchParams.delete('news-off');
+    history.replaceState(history.state, '', u);
+    setTimeout(async () => {
+      if (!confirm(t('Stop the news emails of CM 01/02 Web? You stay in the monthly draw.'))) return;
+      const r = await post('/api/draw/news-off', { t: stopToken }).catch(() => null);
+      if (r?.ok) { toast(t('Done: no more news emails. You are still in the draw.')); log('page: the draw: news stopped'); await load(); }
+      else toast(t('That link did not work. Leave the draw in Account to stop all its emails.'));
+    }, 0);
+  }
   onLanguage(draw);
   account.onAccountChange(() => load());
   account.ready.then(() => load());

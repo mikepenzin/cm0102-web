@@ -32,6 +32,7 @@ import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
 import { createMailer } from './mail.mjs';
+import { sealer } from './auth.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
 import { welcomeMail, signupMail } from './drawmail.js';
 import { spool, unspool } from './spool.mjs';
@@ -179,6 +180,15 @@ async function drawRoute(req, res, url, { draw, cloud }) {
   const path = url.pathname, user = await liveUser(cloud, req);
   if (path === '/api/draw' && req.method === 'GET') { json(res, 200, await draw.state(user)); return; }
   if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST only' }); return; }
+  // A news email's stop link (draw.mjs newsOff): the token is the right to it, so any POST may use it, a mail app's
+  // one-click (List-Unsubscribe-Post, a form body) as the page's.
+  if (path === '/api/draw/news-off') {
+    const body = await readJson(req, 2048).catch(() => ({}));              // a form body is no JSON: the token is in the address
+    const t = url.searchParams.get('t') ?? body.t;
+    const r = await draw.newsOff(typeof t === 'string' ? t : '');
+    json(res, r.status ?? 200, r);
+    return;
+  }
   const from = req.headers.origin;
   if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
   const body = await readJson(req, 2048).catch(() => ({}));
@@ -663,6 +673,13 @@ export async function forgetLeftovers(s3, steps, opts = {}) {
   return out;
 }
 
+// The draw's news emails: the token of a stop link and the account it names (draw.mjs newsToken, newsSub).
+export function newsLinks(secret) {
+  if (!secret) return {};
+  const seal = sealer(secret);
+  return { newsToken: (sub) => seal.seal('news', { sub }, 400 * 86400), newsSub: (t) => seal.open('news', t)?.sub ?? null };
+}
+
 export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv')) {
   const { createHash } = await import('node:crypto');
   const want = new Map(manifest(manifestPath).map((m) => [m.path, m.sha256]));
@@ -782,7 +799,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
   const draw = store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
-    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
+    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
+    // A news email's stop link: the account sealed with the session secret, good for 400 days.
+    ...newsLinks(process.env.CM_SESSION_SECRET) }) : null;
   draw?.start();
   // A deletion's cleanup left by the last run (forgetAccount): taken up again now.
   if (store && cloud) forgetLeftovers(store, forgetSteps()).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));

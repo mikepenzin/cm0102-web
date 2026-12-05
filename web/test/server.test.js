@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending, newsLinks } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -291,4 +291,14 @@ test("a restart's leftovers stop when a sign-in has finished them meanwhile", as
   await finishPending('s7', steps, { s3, log: () => {} });
   await r.retried;
   assert.equal(calls.length, 3, 'first round, the restart, the sign-in; the restart\'s retry did not run');
+});
+
+test("the draw's news stop link: a sealed token names its account, and nothing else passes", async () => {
+  const { newsToken, newsSub } = newsLinks('a session secret, long enough for the test');
+  assert.equal(newsSub(newsToken('123')), '123');
+  assert.equal(newsSub('nonsense'), null);
+  assert.equal(newsLinks('another secret of another server, long').newsSub(newsToken('123')), null);
+  const { sealer } = await import('../auth.mjs');
+  assert.equal(newsSub(sealer('a session secret, long enough for the test').seal('s', { sub: '123' }, 60)), null, 'a session cookie is no stop link');
+  assert.deepEqual(newsLinks(''), {}, 'no secret: no links (and no news)');
 });
