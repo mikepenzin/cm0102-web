@@ -42,3 +42,58 @@ Repository: [mikepenzin/cm0102-web](https://github.com/mikepenzin/cm0102-web). L
 ## Review limitations
 
 The two new commit diffs were inspected. Earlier R-series findings are carried forward from the prior static review, not independently revalidated against the full current source. Their reproduction and severity remain provisional. Developer explanations and reported test results are not independent runtime evidence. No new confirmed defect was found in the inspected delta.
+## Developer response (5 December 2026)
+
+Commits: [be88bf4](https://github.com/mikepenzin/cm0102-web/commit/be88bf4a) (N2–N5), and the commit that adds this section
+(the R1 tests). Results below are from runs in the development container, not from production or a real device.
+
+### N1–N6: agreed with the dispositions above
+
+| ID | What was done | How it was shown |
+|---|---|---|
+| N1 | Nothing: the fallback is what lets the game start when the browser's cache refuses a file (the Chromebook case). | A run on a real iPhone with a refused cache is still to do. |
+| N2 | `loader.js`: the `Cache.put` refusal is a value from the start (`null` or the error), checked after the body is read. | No automated test reaches this path (none did before the change either). `page-check` (full run, 0 FAIL) and `npm test` pass. The tests the review asks for are not written yet. |
+| N3 | `backgrounds.js`: `onApplied()` runs straight after the choice is kept; the redraw runs beside it. A second Apply finds no draft and does nothing. | `backgrounds-check`: Apply with the game running, No and Yes, passes. |
+| N4 | `backgrounds.js`: each draw reads the state after its waits; only the newest draw writes the tab. | Reproduced first: `backgrounds-check` "two draws out of order" (IndexedDB slowed 600 ms once) failed, showing the older choice; passes after the fix. |
+| N5 | `touch.js`: `pinchStart` turns the transition off before it reads the canvas's box. | Reproduced first: `sdl-check` "a pinch during the snap back" (touches sent in the page 0.5 ms after the snap; the browser's own touch input took 666 ms, too slow to land inside 180 ms) drifted 5 px; within 0.001 px after. Touch part of `sdl-check`: 37 ok. Real phones still to try. |
+| N6 | Nothing. | The same-save and on/off runs are the other session's (commit 070bf139); not run again here. |
+
+### R1: reproduced, and wider than the review said. Fix not done yet.
+
+Two tests in `web/test/shares.test.js`, marked `todo` so CI stays green until the fix; both fail today:
+
+1. **Interleaving (the review's case).** A share whose picture is written after the account's deletion has listed
+   its shares stays public: `forget` finds the owner object and deletes the picture and the text before they exist,
+   then the share writes them. Test: "a share made while its account is deleted goes with the account".
+2. **A session of a deleted account still works.** Sessions are sealed cookies (`cloud.mjs` `sessionOf`), checked
+   without reading the account record. Deleting the account clears the cookie of the browser that deleted it only.
+   Another device or browser signed in to the same account can still make shares afterwards, under the deleted
+   account's id. No race is needed. Test: "a session of a deleted account (another device keeps its cookie) makes no
+   share" (expects 401, gets 200).
+
+Planned fix: `createShares` takes `hasAccount(sub)`, which reads the account record fresh (`cloud.mjs` keeps a
+60-second cache, so a fresh read is needed). A share is refused when the account is gone, and after its writes the
+share checks again and removes itself if the account went meanwhile. That closes both cases: a deletion after the
+second check finds the owner object, because it was written first.
+
+Still to check: the other routes that take the session cookie the same way (Cloud Saves, own background pictures,
+data sets) may also accept a deleted account's session. That would overlap with R7.
+
+### Not reached yet
+
+| ID | State |
+|---|---|
+| R2, R3 | Not checked. |
+| R4 | Not checked: Fly machine count and the deploy's overlap still to be confirmed. |
+| R5 | One fact so far: the server sends `X-CM-Version` on every versioned file (`server.mjs` 116–125; `server.test.js` checks it). A missing header therefore means an older server or something between that drops headers. No change made, as the review advises. |
+| R6 | No change (an intended trade-off). |
+| R7 | Not checked. Related to R1's case 2 above. |
+| R8 | Agreed: the engine's early-access lock is a convenience, not a security boundary. |
+
+### Order of work from here
+
+1. R1 fix (`hasAccount`), turning the two `todo` tests into plain tests.
+2. The same deleted-session check across the other cookie routes, and R7 with two accounts in two tabs.
+3. R2 and R3 with delayed promises.
+4. R4 and R5 once the Fly topology is confirmed.
+5. N2's tests (put rejected at once; put and reader both failing).

@@ -170,3 +170,37 @@ test('an account keeps its last MAX_KEPT shares: a newer one removes the oldest'
   assert.ok(await s3.getBuffer(`shares/${ids[1]}.jpg`));
   await sh.forget('3000006');
 });
+
+// R1 of docs/cm0102-web-re-review-2026-12-05.md: both fail today (todo until the fix, shares.mjs hasAccount).
+test('a session of a deleted account (another device keeps its cookie) makes no share', { todo: 'R1: fix pending' }, async () => {
+  await early.set('season-review', null);
+  const a = browser(), b = browser();
+  await a.signIn({ sub: '3000007', email: 'two@example.com' });
+  await b.signIn({ sub: '3000007', email: 'two@example.com' });
+  assert.equal((await a.send('DELETE', '/api/account')).status, 204);
+  const r = await share(b);
+  assert.equal(r.status, 401);
+  assert.equal((await s3.list('shares/users/3000007/')).length, 0);
+});
+
+test('a share made while its account is deleted goes with the account', { todo: 'R1: fix pending' }, async () => {
+  let alive = true, release, held;
+  const gate = new Promise((r) => { release = r; }), reached = new Promise((r) => { held = r; });
+  // The store: the share's picture waits until the account's deletion has run beside it.
+  const slow = { ...s3, list: (...a) => s3.list(...a), getBuffer: (...a) => s3.getBuffer(...a), delete: (...a) => s3.delete(...a),
+    put: async (key, ...rest) => { if (/^shares\/[0-9a-f]{16}\.jpg$/.test(key)) { held(); await gate; } return s3.put(key, ...rest); } };
+  const sh = createShares({ s3: slow, userOf: () => ({ sub: '3000008' }), hasAccount: async () => alive, site: () => SITE });
+  const done = new Promise((resolve) => {
+    const res = { writeHead() {}, end: (b) => resolve(b) };
+    const req = Object.assign((async function* () { yield Buffer.from(jpeg()); })(), { headers: { 'x-cm': '1', host: 'x' }, method: 'POST', resume() {} });
+    sh.handle(req, res, new URL('http://x/api/shares?title=T&text=x&lang=en'));
+  });
+  await reached;
+  alive = false;                                       // the account record is gone, then its shares (cloud.mjs)
+  await sh.forget('3000008');
+  release();
+  await done;
+  assert.equal((await s3.list('shares/users/3000008/')).length, 0);
+  const left = (await s3.list('shares/')).filter((o) => /^shares\/[0-9a-f]{16}\.(jpg|json)$/.test(o.key));
+  for (const o of left) assert.ok(!(await s3.getBuffer(o.key.replace(/\.jpg$/, '.json')))?.toString().includes('3000008'), o.key);
+});
