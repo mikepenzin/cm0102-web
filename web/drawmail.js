@@ -9,7 +9,8 @@ const FONT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,H
 
 // { emblem, title, lead, paras: [text], box: { title, text }, perks: [{ title, text }], button: { label, href }, note, sign, footer }
 // button2: a second button beside the first, outlined (the first stays the main one).
-export function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, button2 = null, note, sign, footer, preheader }) {
+// stop: { label, href }, a link under the footer that ends these emails (the news).
+export function card({ emblem, title, lead, paras = [], box = null, perks = [], perksTitle = '', cta = '', button, button2 = null, note, sign, footer, preheader, stop = null }) {
   const p = (s, style = '') => `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:1.6;color:${C.muted};${style}">${esc(s)}</p>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
@@ -37,7 +38,7 @@ export function card({ emblem, title, lead, paras = [], box = null, perks = [], 
       ${note ? p(note, 'font-size:13px;') : ''}
       ${sign ? `<p style="margin:18px 0 0;${FONT}font-size:15px;color:${C.text};">${esc(sign)}</p>` : ''}
     </td></tr>
-    <tr><td style="padding:16px 8px 0;${FONT}font-size:12px;line-height:1.5;color:${C.muted};text-align:center;">${esc(footer)}</td></tr>
+    <tr><td style="padding:16px 8px 0;${FONT}font-size:12px;line-height:1.5;color:${C.muted};text-align:center;">${esc(footer)}${stop ? `<br><a href="${esc(stop.href)}" style="color:${C.muted};text-decoration:underline;">${esc(stop.label)}</a>` : ''}</td></tr>
   </table>
 </td></tr></table></body></html>`;
 }
@@ -65,6 +66,27 @@ export function winnerMail(t, { name, month, from, until, site }) {
       button: { label: t('Open CM 01/02'), href: site }, note: how, sign, footer, preheader: box.text }),
   };
 }
+// After a draw, to the players in it who asked for news (draw.mjs announce): who won, that they are in the next draw
+// already, and how to be a Club Legend now. stopUrl ends these emails (the entry stays).
+export function resultsMail(t, { name, winner, month, next, email, joinUrl, site, stopUrl }) {
+  const title = t('The {month} draw: {name} won', { month, name: winner });
+  const lead = t('Thank you for taking part, {name}!', { name });
+  const body = t('{name} won a month of Club Legend in the {month} draw on CM 01/02 Web.', { name: winner, month });
+  const box = { title: t('The next draw'), text: t('On {date}. You are in it already: nothing to do.', { date: next }),
+    sub: t('Each month one player wins a month of Club Legend.') };
+  const cta = t("Don't want to wait? Become a Club Legend on Buy Me a Coffee with this account's email, {email}: your level turns on by itself.", { email });
+  const sign = t('The CM 01/02 Web team');
+  const footer = t('You get this email because you joined the monthly draw on {site} and asked for news by email.', { site });
+  const stop = { label: t('Stop these emails'), href: stopUrl };
+  return {
+    subject: title,
+    text: [lead, body, `${box.title}: ${box.text} ${box.sub}`, `${t('What Club Legend gives')}:\n${perksText(t)}`, `${cta}\n${joinUrl}`, sign,
+      `${footer}\n${stop.label}: ${stopUrl}`].join('\n\n'),
+    html: card({ emblem: '🎉', title, lead, paras: [body], box, perks: perksOf(t), perksTitle: t('What Club Legend gives'), cta,
+      button: { label: t('Become a Club Legend'), href: joinUrl }, button2: { label: t('Open CM 01/02'), href: site }, sign, footer, stop, preheader: body }),
+  };
+}
+
 // surely: the cloud saves are deleted on keepUntil (the draw's two weeks); else they may be (the terms' 12 months).
 // own: the level the account has apart from the prize when it keeps Cloud Saves. 'squad': it goes back to Squad Player,
 // the cloud saves stay with it, only early access ends (Become a Club Legend keeps it). 'legend': a Club Legend already

@@ -1262,6 +1262,15 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   cloud saves are deleted two weeks after the prize ends unless the account has Cloud Saves by then (a winner who had
   cloud saves before the prize keeps them as the terms say: `deleteAfter` in the prize, cloud.mjs `dropCloudFiles`); Become a Club Legend on Buy Me a Coffee's
   membership page with the account's email); HTML with a plain-text copy, in the language the player joined in.
+- **The news after a draw.** Right after a draw with a winner, each player in it who ticked "news by email" when
+  joining gets one email (`drawmail.js` `resultsMail`, in the language they joined in): who won, that they are in the
+  next draw already (its day), what Club Legend gives and Become a Club Legend (Buy Me a Coffee, with the account's
+  email). Not to the winner (the prize's email), a paying Club Legend, an admin, or one whose plan was not read. One
+  email each 250 ms (Resend takes 10 a second), in the background; only the machine that wrote the draw's record sends.
+  Each has a stop link, `/?news-off=<token>` (the account sealed with `CM_SESSION_SECRET`, 400 days: server.mjs
+  `newsLinks`): the page asks first, then `/api/draw/news-off` turns news off and the player stays in the draw. The
+  same address takes a mail app's one-click stop (`List-Unsubscribe`, `List-Unsubscribe-Post`). Without
+  `CM_SESSION_SECRET` no news is sent. A test: `node web/mailtest.mjs you@example.com en results`.
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
   cloud, databases taken (`?direct=get`) and Scout searches (`/api/draw/use`, from the page, at most once a minute);
   the admin's Draw tab shows them with the winner's level now (paying or not).

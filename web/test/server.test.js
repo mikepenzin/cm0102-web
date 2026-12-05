@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending, newsLinks } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -320,4 +320,14 @@ test("a retry round that ends after a sign-in made the account again: no record 
   const done = await C.forgetLeftovers(s3, on('restart'), { log: () => {}, waits: [], exists });
   await Promise.all(done.map((d) => d.retried));
   assert.deepEqual(calls.slice(signedIn), [], 'the next start runs nothing on the new account');
+});
+
+test("the draw's news stop link: a sealed token names its account, and nothing else passes", async () => {
+  const { newsToken, newsSub } = newsLinks('a session secret, long enough for the test');
+  assert.equal(newsSub(newsToken('123')), '123');
+  assert.equal(newsSub('nonsense'), null);
+  assert.equal(newsLinks('another secret of another server, long').newsSub(newsToken('123')), null);
+  const { sealer } = await import('../auth.mjs');
+  assert.equal(newsSub(sealer('a session secret, long enough for the test').seal('s', { sub: '123' }, 60)), null, 'a session cookie is no stop link');
+  assert.deepEqual(newsLinks(''), {}, 'no secret: no links (and no news)');
 });
