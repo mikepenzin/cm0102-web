@@ -160,10 +160,12 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     if (view.s !== 1 || view.x || view.y) setView(1, 0, 0);
   }
   function pinchStart(touches) {
+    // No transition: the picture follows the fingers. First, so that the box read next is the picture at rest, not one
+    // still on its way back from a snap (180 ms).
+    canvas.classList.add('pinching');
     const b = homeBox(), c = centre(touches);
     // The point of the unzoomed canvas under the centre: it stays under the centre while the fingers move.
     pinch = { d0: Math.max(1, spread(touches)), s0: view.s, b, u: { x: (c.x - b.x - view.x) / view.s, y: (c.y - b.y - view.y) / view.s } };
-    canvas.classList.add('pinching');                   // no transition: the picture follows the fingers
     mode = 'pinch';
   }
   function pinchMove(touches) {

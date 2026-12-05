@@ -294,6 +294,34 @@ try {
   await pinch(p, touch, mid, 320, 90);
   b = await box(p);
   check('a pinch in, under 1.1x: the whole picture again, in its place', await zoomOf(p) === 1 && near(b.w, w0, 1), `zoom ${await zoomOf(p)}, ${b.w} vs ${w0}`);
+  // A pinch straight after the snap back, while the picture still shrinks (its transition, 180 ms), about another
+  // point: the pinch takes the picture's place at rest, so the point under the fingers stays.
+  const rest = await box(p), c2 = { x: mid.x + 150, y: mid.y + 80 };
+  const want2 = { x: (c2.x - rest.x) / rest.w * 1280, y: (c2.y - rest.y) / rest.h * 800 };
+  await pinch(p, touch, mid, 80, 320);
+  {
+    const two = (c, d) => [{ x: c.x - d / 2, y: c.y, id: 0 }, { x: c.x + d / 2, y: c.y, id: 1 }];
+    await touch('touchStart', [two(mid, 320)[0]]); await touch('touchStart', two(mid, 320));
+    for (let i = 1; i <= 4; i++) await touch('touchMove', two(mid, 320 - 57 * i));
+    await touch('touchEnd', [two(mid, 92)[0]]); await touch('touchEnd', []);     // under 1.1x: the snap's transition starts
+    // The next pinch at once, in the page (the test's touches through the browser take too long for 180 ms).
+    const late = await p.evaluate((c) => {
+      const cv = document.getElementById('canvas'), t0 = performance.now();
+      const pts = (d) => [new Touch({ identifier: 0, target: cv, clientX: c.x - d / 2, clientY: c.y }), new Touch({ identifier: 1, target: cv, clientX: c.x + d / 2, clientY: c.y })];
+      const send = (type, touches, changed) => cv.dispatchEvent(new TouchEvent(type, { touches, changedTouches: changed, targetTouches: touches, bubbles: true, cancelable: true }));
+      send('touchstart', [pts(80)[0]], [pts(80)[0]]); send('touchstart', pts(80), [pts(80)[1]]);
+      for (let i = 1; i <= 8; i++) send('touchmove', pts(80 + 30 * i), pts(80 + 30 * i));
+      const ms = performance.now() - t0;
+      send('touchend', [pts(320)[0]], [pts(320)[1]]); send('touchend', [], [pts(320)[0]]);
+      return ms;
+    }, c2);
+    console.log(`(the second pinch took ${late.toFixed(1)} ms after the snap)`);
+  }
+  await settle(p);
+  b = await box(p);
+  const under2 = { x: (c2.x - b.x) / b.w * 1280, y: (c2.y - b.y) / b.h * 800 };
+  check('a pinch during the snap back: the point under the fingers stays', near(under2.x, want2.x, 3) && near(under2.y, want2.y, 3), `zoom ${await zoomOf(p)}, under ${JSON.stringify(under2)}, want ${JSON.stringify(want2)}`);
+  await pinch(p, touch, mid, 320, 90);
   await pinch(p, touch, mid, 100, 300);
   await p.evaluate(() => window.__keyboard(300)); await settle(p);
   check('a new size of the page (the keyboard) takes the zoom away', await zoomOf(p) === 1);

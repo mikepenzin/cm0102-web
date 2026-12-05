@@ -179,6 +179,27 @@ try {
     await p.waitForTimeout(400);                          // the tab draws again
     await p.click('#bg-apply'); await p.waitForSelector('#bg-applied');
     check('unticked: the game\'s pictures alone', await stored() === 'game');
+    // Two draws of the tab out of order: the first waits on a slow IndexedDB, the second (a newer choice) does not.
+    // The tab shows the newer choice, not the older one when its draw ends last.
+    await p.evaluate(() => {
+      const open = indexedDB.open.bind(indexedDB);
+      let slow = true;
+      indexedDB.open = (...a) => {
+        const r = open(...a);
+        if (slow) {
+          slow = false;
+          Object.defineProperty(r, 'onsuccess', { set(fn) { r.addEventListener('success', (e) => setTimeout(() => fn.call(r, e), 600)); } });
+        }
+        return r;
+      };
+    });
+    await p.selectOption('#bg-pick', 'mine');
+    await p.selectOption('#bg-pick', `set:${SET}`);
+    await p.waitForTimeout(1000);
+    check('two draws out of order: the tab shows the newer choice', await p.inputValue('#bg-pick') === `set:${SET}` && await p.locator('#bg-apply').isEnabled(),
+      await p.inputValue('#bg-pick'));
+    await p.selectOption('#bg-pick', 'game');
+    await p.waitForTimeout(400);
     await shot(p, 'choice');
     const jpeg = await p.evaluate(async (u) => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), `/api/backgrounds/sets/${SET}/00000000000000c0.jpg`);
     const add = async () => {

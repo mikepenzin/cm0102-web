@@ -147,12 +147,18 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
   }
 
   // ---- Settings, Backgrounds: the tab ----
+  // Each draw reads the state after its waits, and only the latest one writes the tab: an older draw that ends later
+  // (a slow IndexedDB, the cloud's round) would show an older choice.
+  let draws = 0;
   async function draw() {
     if (!box) return;
+    const mine = ++draws;
     const a = access();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
     const list = sets ?? await loadSets();
-    const kept = choice(), c = draft ?? kept, own = await ownPictures(owner());
+    const own = await ownPictures(owner());
+    if (mine !== draws) return;
+    const kept = choice(), c = draft ?? kept;
     const changed = Boolean(draft) && (draft.pick !== kept.pick || (draft.set ?? null) !== (kept.set ?? null));
     // The choice: the game's pictures, a set or (a Club Legend) My pictures only; and Use my own pictures, to add a Club
     // Legend's to the game's or the set's (ticked, and not to be changed, with My pictures).
@@ -209,8 +215,8 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
       log(`page: backgrounds: ${draft.pick}${draft.set ? `:${draft.set}` : ''}`);
       draft = null;
       applied = true;
-      await draw();
-      onApplied();
+      draw();
+      onApplied();                                     // at once: no wait in between (the tab draws on beside it)
       return;
     }
     if (e.target.id === 'bg-ok' && pending) {

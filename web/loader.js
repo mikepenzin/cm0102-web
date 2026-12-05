@@ -803,7 +803,9 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
-            const storing = cache.put(url, r.clone()).catch((e) => { throw Object.assign(e, { fromCache: true }); });
+            // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
+            // an unhandled rejection, nor one left behind when the reading fails first.
+            const storing = cache.put(url, r.clone()).then(() => null, (e) => Object.assign(e ?? new Error('Cache.put failed'), { fromCache: true }));
             const reader = r.body.getReader();
             for (;;) {
               const { done, value } = await reader.read();
@@ -811,7 +813,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
               got += value.length;
               onBytes(value.length, false);
             }
-            await storing;
+            const refusal = await storing;
+            if (refusal) throw refusal;
             if (got !== f.size) {
               await cache.delete(url);
               throw Object.assign(new Error(`${f.path}: ${got} of ${f.size} bytes`), { again: true, key: '{path}: {got} of {size} bytes', vars: { path: f.path, got, size: f.size } });
