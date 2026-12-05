@@ -96,6 +96,26 @@ engine `release.sh` and `stage.mjs` stop (a deploy without it locked those playe
 a player's report of 29 November 2026). `--jspi-only`, on either, deploys without it on purpose. To see what a live site
 serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them `/engine/asyncify/`.
 
+## From a cloud session
+
+A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
+deploys nothing). It takes the game files and both engines from the live site (`files.json`), stages `origin/main`
+with them (the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
+Docker in the session and deploys it with `fly deploy --local-only --wg=false`, then checks `/healthz`, the page and
+`files.json` (no file missing, two engines). The engines go out as they are, with their versions, so players do not
+load them again. It deploys page and server changes only: when a commit since the live engine was built touches a file
+outside `web/`, `docs/`, `site/`, `.claude/`, `tools/research/` and the top-level `.md` files, it stops, because that
+may change the engine or the season tables; build the engines on the Mac and use `release.sh`.
+
+Once, in the environment's settings (the cloud environment menu, Edit, Network secrets), the token of
+`fly tokens create deploy -a cm0102-web` for three hosts: `api.fly.io` and `api.machines.dev` (a token, sent as
+Bearer), and `registry.fly.io` (username and password: `x` and the same token). Fly's remote builder talks gRPC, which
+the session's proxy does not carry ("connecting to Depot builder: ... certificate signed by unknown authority"): that
+is why the image is built in the session. The first run downloads about 570 MB and takes some minutes; the push sends
+only the layers that changed.
+
+The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
+
 ## Accounts and cloud saves (optional)
 
 Sign in with Google and cloud saves (`web/README.md`, "Cloud saves") are off until their settings are on the app. Once:
