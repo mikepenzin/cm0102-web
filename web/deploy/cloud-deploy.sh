@@ -112,12 +112,7 @@ if ! web/deploy/engine-guard.sh "$base" "$head"; then
   rm -rf "$work/stage-in"; mkdir -p "$work/stage-in"
   cp -a "$dl/build-web" "$dl/build-web-asyncify" "$work/stage-in/"
   build="$work/stage-in/build-web"; asyncify="$work/stage-in/build-web-asyncify"
-  cp -p "$work/built/build-web/cm0102_recomp."{js,wasm} "$build/"
-  cp -p "$work/built/build-web-asyncify/cm0102_recomp."{js,wasm} "$asyncify/"
-  for f in "$build"/seasons/*; do
-    n="$work/built/build-web/seasons/$(basename "$f")"
-    if [[ -f "$n" ]] && ! cmp -s "$n" "$f"; then cp -p "$n" "$f"; echo "season table changed: $(basename "$f")"; fi
-  done
+  web/deploy/take-built.sh "$work/built" "$work/stage-in"
 fi
 
 echo "== stage origin/main"
