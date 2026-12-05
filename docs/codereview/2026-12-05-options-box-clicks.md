@@ -60,3 +60,20 @@ Not run here: the smoke runs. They need cm0102.exe and the game data, which are 
   Then run password_run.py and see checks 2 and 3 pass.
 
 Clock note: the review time above should read 21:56 UTC (date -u at writing), not 22:02.
+
+### Fix agent answer
+
+Fixed in tests/smoke/password_run.py, test first. I ran it here (build of this branch, the game folder of the session).
+
+- The old click did land on the Test button: the host's log has "connection test: starts" after "click 420 227".
+  But checks 2 and 3 passed with it: the box gives the Game password field the keys as the Network tab is built (log
+  "typing 1" right after "options box built, tab 3"), so "type secret" reached the field whatever the click hit.
+- Test first: a new check 5, "the host's clicks reach the password field, not the Test button" (no "connection test:
+  starts" in the host's log). With the old click: FAIL 5, checks 1 to 4 ok.
+- The suggested click on the field (458 278) does not work: the field already has the keys, so a click on it ends the
+  entry (log "typing 0"), and checks 2 and 3 FAILED with it. So the fix types with no click before it, with a comment
+  that says why, and ends the entry on the password row's label (200 262, was 200 227).
+- After the fix: password run PASS, 1 to 5 ok, no connection test in the host's log.
+- Also: the PNG step after the checks now runs only where `sips` is (it is macOS's; the run crashed on Linux after its
+  checks), and the two stale comments named above (open_folder_run.py:38, options_box_run.py:50) give the new
+  positions.

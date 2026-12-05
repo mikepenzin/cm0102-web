@@ -47,7 +47,7 @@ import smoke_run  # noqa: E402
 
 # Positions for 800x600. The box scales as every area does. The side bar drop-down items keep their size,
 # so the item has its own widescreen position after "|". Box rows: y = 192 + 35 * row; On and the
-# first value at x 371, Off and the second value at 452; tabs Screen 304, Game 584 at y 155; Close 444, 524.
+# first value at x 424, Off and the second value at 494; tabs Screen 304, Game 584 at y 155; Close 444, 524.
 GAME_OPTIONS = "click 45 344"
 OPTIONS_ITEM = "click 175 417 | 225 525"
 SIDE_STEPS = [

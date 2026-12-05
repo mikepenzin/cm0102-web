@@ -35,7 +35,7 @@ import fixtures  # noqa: E402
 import smoke_run  # noqa: E402
 
 # Positions for 800x600; the box and Load Game scale as every area does. Box rows: y = 192 + 35 * row, and the
-# Save folder row is row 8 of the Game tab: Change at x 380, Open folder at 473. The Load Game button: 275 532.
+# Save folder row is row 8 of the Game tab: Change at x 424, Open folder at 509. The Load Game button: 275 532.
 OPEN_BOX = ["1500 click 277 425", "3500 click 584 155", "4500 dump {d}/game.bmp"]
 BOX_OPEN_FOLDER = ["5000 click 509 472", "6500 dump {d}/game-open.bmp"]
 # The picked run: Change first, then Open folder (the times of a step count from the last wait).
