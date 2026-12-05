@@ -204,13 +204,16 @@ try {
       await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'ffffffffffff0001', url: 'https://cm0102.app/s/ffffffffffff0001' }) });
     });
     const toastsBefore = await p.evaluate(() => (document.body.innerText.match(/Text and link copied/g) ?? []).length);
+    if (!touch) await p.evaluate(() => navigator.clipboard.writeText('before the share'));
     await p.click('#review [data-review-share]');
     await p.click('#review [data-review-back="review"]');
     await p.waitForTimeout(2500);
-    const after = await p.evaluate(() => ({ copied: (document.body.innerText.match(/Text and link copied/g) ?? []).length, shared: window.__shared?.length ?? 0,
-      view: Boolean(document.querySelector('#review .rv-facts')) }));
-    check(`${label}: a link that comes after the player left is not used`, posted.length === 3 && after.view && after.shared === 0 && after.copied <= toastsBefore,
-      JSON.stringify({ ...after, toastsBefore, posted: posted.length }));
+    const after = await p.evaluate(async () => ({ copied: (document.body.innerText.match(/Text and link copied/g) ?? []).length, shared: window.__shared?.length ?? 0,
+      view: Boolean(document.querySelector('#review .rv-facts')), clip: await navigator.clipboard.readText().catch(() => '') }));
+    // R3 of the review of 5 December: on a computer the clipboard is written at the press, its text as the link comes;
+    // a link that comes after the player left leaves the clipboard as it was.
+    check(`${label}: a link that comes after the player left is not used`, posted.length === 3 && after.view && after.shared === 0 && after.copied <= toastsBefore
+      && (touch || after.clip === 'before the share'), JSON.stringify({ ...after, toastsBefore, posted: posted.length }));
     await ctx.unroute('**/api/shares?*');
     const overflow = await p.evaluate(() => document.getElementById('review').scrollWidth - document.getElementById('review').clientWidth);
     check(`${label}: the review fits the window's width`, overflow <= 1, `${overflow}`);

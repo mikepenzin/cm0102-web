@@ -124,11 +124,38 @@ Not changed: Cloud Saves, tactics and data sets. Their files are the browser's, 
 signed in, by design; a sign-in from another tab does to them what a sign-in in this tab does. The page shows the new
 account at its next `/api/me`.
 
+### R2: reproduced and fixed (on one machine)
+
+Reproduced first: `shares.test.js` "shares sent all at once keep the cap of a day" sends 40 shares of one account at
+once (the cap is 30 a day). Before the change 33 were kept: each request listed the account's shares before any of the
+others had written its own.
+
+Fix: `shares.mjs` `inTurn(sub, …)`. One account's list, cap check and the share's owner record now run one after
+another on a machine (other accounts are not held). The picture and its text are written after the turn, as before.
+The test keeps exactly 30 (the other 10 get 429). `npm test` 337 pass.
+
+Left: the turn is per machine. The site runs on two Fly machines (R4), so a burst split across both could keep up to
+about twice the cap for that day. A cap that holds across machines needs a conditional write in the store (the same
+question as R4); no change made for that here.
+
+### R3: reproduced and fixed
+
+On a computer, Share writes to the clipboard at the press (Safari wants the press's moment) with the text as a promise
+that waits for the link. The text was the pressed season's, but a link that came after the player left that view
+still went into the clipboard, silently: the toast and the page's text were skipped, the clipboard was not. On a phone
+the page already dropped such a link.
+
+Reproduced first: `review-check`, the slow-link step (`/api/shares` answers after 1.5 s, the player goes back at once),
+now also reads the clipboard. Before the change it held the late link's text; after, it keeps what it had.
+
+Fix: `review.js` `sharePicture`: the clipboard's text promise fails when the review is no longer the one in the picture
+view (`current(r)`), so the write takes nothing. The link stays made: the next press of Share there uses it without a
+second upload. `review-check` all ok.
+
 ### Not reached yet
 
 | ID | State |
 |---|---|
-| R2, R3 | Not checked. |
 | R4 | Not checked. One fact: `draw.mjs` says the site runs on two Fly machines ("so the two machines of Fly draw it once"), so the review's multi-instance case applies; deploy overlap still to confirm. |
 | R5 | One fact so far: the server sends `X-CM-Version` on every versioned file (`server.mjs` 116–125; `server.test.js` checks it). A missing header therefore means an older server or something between that drops headers. No change made, as the review advises. |
 | R6 | No change (an intended trade-off). |
@@ -138,6 +165,6 @@ account at its next `/api/me`.
 
 1. ~~R1 fix~~ and ~~the deleted-session check across the other cookie routes~~: done (above).
 2. ~~R7 with two accounts in two tabs~~: done (above).
-3. R2 and R3 with delayed promises.
+3. ~~R2 and R3 with delayed promises~~: done (above; R2's cap across two machines goes with R4).
 4. R4 and R5 once the Fly topology is confirmed.
 5. N2's tests (put rejected at once; put and reader both failing).

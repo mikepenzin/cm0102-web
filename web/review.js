@@ -306,8 +306,10 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
         return;
       }
     }
-    // A computer: the text with its link to the clipboard at the press (Safari wants that), the link as it comes.
-    const text = link.then((url) => shareText(r, url), () => null);
+    // A computer: the text with its link to the clipboard at the press (Safari wants that), the link as it comes. A link
+    // that comes after the player left this review fails the write: the clipboard keeps what it had.
+    const text = link.then((url) => shareText(r, url), () => null)
+      .then((v) => { if (!current(r)) throw new Error('left before its link came'); return v; });
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((v) => new Blob([v ?? shareText(r)], { type: 'text/plain' })) })]);
       const url = await link.catch(() => null);

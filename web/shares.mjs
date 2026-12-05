@@ -112,6 +112,15 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
     try { for (const x of buf ? JSON.parse(buf.toString()).ids ?? [] : []) if (validId(x.id)) out.push({ id: x.id, ms: Date.parse(x.at) || 0, key: null }); } catch { /* none */ }
     return out.sort((a, b) => a.ms - b.ms);
   }
+  // One account's turns, one after another (R2): fn runs once the one before has ended, whatever its end.
+  const turns = new Map();
+  function inTurn(sub, fn) {
+    const run = (turns.get(sub) ?? Promise.resolve()).then(fn, fn);
+    const tail = run.catch(() => {});
+    turns.set(sub, tail);
+    tail.then(() => { if (turns.get(sub) === tail) turns.delete(sub); });
+    return run;
+  }
   async function drop(share) {
     await s3.delete(`shares/${share.id}.jpg`);
     await s3.delete(`shares/${share.id}.json`);
@@ -144,14 +153,23 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
       throw e;
     }
     if (!isJpeg(body)) { send(res, 400, { error: 'the picture must be a JPEG' }); return; }
-    const mine = await listOf(user.sub);
-    if (mine.filter((x) => now() - x.ms < 86400e3).length >= MAX_A_DAY) {
+    // The count of the day and the owner's object, one share of an account at a time on this server: the next one
+    // counts this one (docs/cm0102-web-re-review-2026-12-05.md, R2). The owner's object first: a share is never in the
+    // store without it, so the account's deletion always finds it.
+    const id = randomBytes(8).toString('hex');
+    let ms, mine;
+    const full = await inTurn(user.sub, async () => {
+      mine = await listOf(user.sub);
+      if (mine.filter((x) => now() - x.ms < 86400e3).length >= MAX_A_DAY) return true;
+      ms = now();
+      await s3.put(ownerKey(user.sub, ms, id), Buffer.alloc(0), { type: 'application/octet-stream' });
+      return false;
+    });
+    if (full) {
       send(res, 429, { error: `at most ${MAX_A_DAY} shares a day: try again tomorrow` });
       return;
     }
-    const id = randomBytes(8).toString('hex'), ms = now(), at = new Date(ms).toISOString();
-    // The owner's object first: a share is never in the store without it, so the account's deletion always finds it.
-    await s3.put(ownerKey(user.sub, ms, id), Buffer.alloc(0), { type: 'application/octet-stream' });
+    const at = new Date(ms).toISOString();
     await s3.put(`shares/${id}.jpg`, body, { type: 'image/jpeg' });
     await s3.put(`shares/${id}.json`, Buffer.from(JSON.stringify({ title, text, lang, at, sub: user.sub })), { type: 'application/json' });
     // The account deleted while these were written (its forget may have run before the picture was there): the share

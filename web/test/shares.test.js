@@ -204,3 +204,14 @@ test('a share made while its account is deleted goes with the account', async ()
   const left = (await s3.list('shares/')).filter((o) => /^shares\/[0-9a-f]{16}\.(jpg|json)$/.test(o.key));
   for (const o of left) assert.ok(!(await s3.getBuffer(o.key.replace(/\.jpg$/, '.json')))?.toString().includes('3000008'), o.key);
 });
+
+test('shares sent all at once keep the cap of a day (R2 of the review of 5 December)', async () => {
+  await early.set('season-review', null);
+  const b = browser();
+  await b.signIn({ sub: '3000009', email: 'burst@example.com' });
+  const made = await Promise.all(Array.from({ length: MAX_A_DAY + 10 }, () => share(b)));
+  const codes = made.map((r) => r.status);
+  assert.equal(codes.filter((c) => c === 200).length, MAX_A_DAY, codes.join(','));
+  assert.equal(codes.filter((c) => c === 429).length, 10);
+  assert.equal((await s3.list('shares/users/3000009/')).length, MAX_A_DAY);
+});
