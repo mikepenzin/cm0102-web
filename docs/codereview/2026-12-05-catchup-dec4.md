@@ -68,3 +68,15 @@ Fixed on `claude/heap-freed-guard` (70ed919), as suggested:
   which no check on main reported. Same-save: not run here (the fix agent's 47 ok against ef87ebd); the change only
   touches what the diagnostic note reads, no block or game state.
 - Nothing new on this branch.
+
+## Catch-up of two more (additional-dev session): 40d9b77, b328d12 — nothing actionable
+
+- 40d9b77 (engine code, `src/recomp_rt/win/options_screen.c`, in the live engines): the options box's column weights
+  change; both tables still sum to 120 as before, so the row width (`ROW_X1`..`ROW_X2`) is unchanged. A layout change
+  of the box only; no game data.
+- b328d12 (engine code, in the live engines; it is the commit `deploy/engine` will start from): with
+  `chairman_attributes` on, the jump at 0x4617c4 in `club_screen_draw_info_tab` 0x460590 takes the button path for a
+  chairman too, the same developers' bit (0x4617bf) the profile's jump 0x87b11c reads; addresses cited in
+  `tools/recomp/chairman_attributes.py` and `chairman_attributes.c`, as CLAUDE.md asks. Off, the original runs. The
+  option is already behind early access (`web/features.js` `chairman-attributes`, its row in `web/settings.js`), and
+  the commit's checks (patch_options_run.py chairman-club and chairman-club-days, same-save runs) cover on and off.
