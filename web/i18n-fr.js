@@ -1270,4 +1270,5 @@ export default {
   "That link did not work. Leave the draw in Account to stop all its emails.": "Ce lien n'a pas fonctionné. Quittez le tirage dans Compte pour ne plus recevoir aucun de ses e-mails.",
   "You are in the next draw.": "Vous participez au prochain tirage.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} a gagné un mois de Club Legend. Le prochain tirage a lieu le {date} : un joueur gagne un mois de Club Legend, et la participation est gratuite.",
+  "Not done: the server could not do it now. Open the link again in a minute.": "Pas fait : le serveur n'a pas pu le faire maintenant. Rouvrez le lien dans une minute.",
 };

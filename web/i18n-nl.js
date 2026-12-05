@@ -1270,4 +1270,5 @@ export default {
   "That link did not work. Leave the draw in Account to stop all its emails.": "Die link werkte niet. Verlaat de loting in Account om geen enkele e-mail ervan meer te krijgen.",
   "You are in the next draw.": "Je doet mee aan de volgende loting.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} heeft een maand Club Legend gewonnen. De volgende loting is op {date}: één speler wint een maand Club Legend, meedoen is gratis.",
+  "Not done: the server could not do it now. Open the link again in a minute.": "Niet gelukt: de server kon het nu niet doen. Open de link over een minuut opnieuw.",
 };

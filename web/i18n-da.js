@@ -1270,4 +1270,5 @@ export default {
   "That link did not work. Leave the draw in Account to stop all its emails.": "Linket virkede ikke. Forlad lodtrækningen under Konto for at stoppe alle dens e-mails.",
   "You are in the next draw.": "Du er med i næste lodtrækning.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} vandt en måned med Club Legend. Næste lodtrækning er den {date}: én spiller vinder en måned med Club Legend, og det er gratis at være med.",
+  "Not done: the server could not do it now. Open the link again in a minute.": "Ikke gjort: serveren kunne ikke gøre det lige nu. Åbn linket igen om et minut.",
 };
