@@ -102,10 +102,13 @@ A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh
 deploys nothing). It takes the game files and both engines from the live site (`files.json`), stages `origin/main`
 with them (the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
 Docker in the session and deploys it with `fly deploy --local-only --wg=false`, then checks `/healthz`, the page and
-`files.json` (no file missing, two engines). The engines go out as they are, with their versions, so players do not
-load them again. It deploys page and server changes only: when a commit since the live engine was built touches a file
-outside `web/`, `docs/`, `site/`, `.claude/`, `tools/research/` and the top-level `.md` files, it stops, because that
-may change the engine or the season tables; build the engines on the Mac and use `release.sh`.
+`files.json` (no file missing, two engines). The engines and the season tables go out as they are, with their
+versions, so players do not load them again. It deploys page and server changes only. `web/deploy/engine-guard.sh`
+compares main with the branch `deploy/engine`, the commit the live engines and season tables were built from, and
+stops the deploy when a file changed that may feed them (anything outside `web/`, `site/`, `.claude/`, `docs/`,
+`tools/research/` and the top-level `.md` files, and in them `docs/research/` and `web/*.cmake`): then build the
+engines on the Mac and use `release.sh`, which moves `deploy/engine` to the commit it deployed after building.
+A cloud deploy moves it too, as its engines are that commit's. `bash web/test/engine-guard-test.sh` tests the guard.
 
 Once, in the environment's settings (the cloud environment menu, Edit, Network secrets), the token of
 `fly tokens create deploy -a cm0102-web` for three hosts: `api.fly.io` and `api.machines.dev` (a token, sent as

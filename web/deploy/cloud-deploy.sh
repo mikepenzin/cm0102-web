@@ -4,12 +4,14 @@
 #   web/deploy/cloud-deploy.sh [--dry-run] [--app cm0102-web] [--site https://cm0102.app]
 #
 # It takes the game files and both engines from the live site (files.json), so it deploys page and server changes
-# only: when a commit since the live engine was built touches anything that may feed the engine or the season tables,
-# it stops (build the engines on the Mac and use release.sh). The stage still checks every game file against
-# tools/clean_files/manifest.tsv. Fly's remote builder needs gRPC, which the cloud proxy does not carry, so the image is
-# built here with Docker (--local-only) and pushed to registry.fly.io. Needs the Fly token as network secrets of the
-# environment for api.fly.io, api.machines.dev and registry.fly.io (Basic, user x).
-# --dry-run stages and builds the image but deploys nothing.
+# only. web/deploy/engine-guard.sh compares origin/main with the branch deploy/engine, the commit the live engines and
+# season tables were built from, and stops the deploy when anything that may feed them changed (build the engines on
+# the Mac and use release.sh, which moves deploy/engine). The stage still checks every game file against
+# tools/clean_files/manifest.tsv. Fly's remote builder needs gRPC, which the cloud proxy does not carry, so the image
+# is built here with Docker (--local-only) and pushed to registry.fly.io. Needs the Fly token as network secrets of the
+# environment for api.fly.io, api.machines.dev and registry.fly.io (Basic, user x). CM_ENGINE_BASE=<commit> stands in
+# for deploy/engine (a dry run before that branch exists).
+# --dry-run stages and builds the image but deploys nothing (and moves no branch).
 set -euo pipefail
 
 app=cm0102-web
@@ -20,7 +22,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run) dry=1 ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -80,26 +82,28 @@ for e in d['engines']:
     folder = os.path.join(dl, 'build-web' if e['base'] == '/engine/' else 'build-web-asyncify')
     ms = int(e['version'], 36); os.utime(os.path.join(folder, 'cm0102_recomp.wasm'), (ms / 1000, ms / 1000))
     open(os.path.join(folder, 'CMakeCache.txt'), 'w').write(f"CM0102_WEB_SUSPEND:STRING={e['suspend']}\n")
+# A season table's version is its size and time (server.mjs): keep the live time, so players do not load it again.
+for f in d['files']:
+    if f['path'].startswith('Seasons/'):
+        ms = int(f['v'].split('-')[1], 36); os.utime(os.path.join(dl, 'build-web/seasons', f['path'][8:]), (ms / 1000, ms / 1000))
 print(f"{len(d['files'])} game files, engines {', '.join(e['suspend'] + ' ' + e['version'] for e in d['engines'])}")
 EOF
 
-echo "== has the engine changed since the live one was built?"
-built="$(python3 -I -c "import json,sys; v=json.load(open(sys.argv[1]))['engines'][0]['version']; print(int(v,36)//1000)" "$work/files.json")"
+echo "== has the engine or a season table changed since the live ones were built?"
 git fetch -q origin main
-changed="$(git log --since="@$built" --format= --name-only origin/main \
-  | grep -v -E '^(web/|docs/|site/|\.claude/|tools/research/|[^/]+\.md$)' | sort -u || true)"
-if [[ -n "$changed" ]]; then
-  echo "commits since the live engine (built $(date -u -d "@$built" '+%F %R') UTC) change files that may feed the engine:" >&2
-  echo "$changed" | head -20 | sed 's/^/  /' >&2
+if [[ -n "${CM_ENGINE_BASE:-}" ]]; then base="$(git rev-parse "$CM_ENGINE_BASE")"
+elif git fetch -q origin deploy/engine 2>/dev/null; then base="$(git rev-parse FETCH_HEAD)"
+else echo "no branch deploy/engine: the commit the live engines were built from is not known (web/deploy/README.md)" >&2; exit 1; fi
+head="$(git rev-parse origin/main)"
+if ! web/deploy/engine-guard.sh "$base" "$head"; then
   echo "build the engines on the Mac and deploy with web/deploy/release.sh" >&2
   exit 1
 fi
-echo "no: the live engines go out as they are"
 
 echo "== stage origin/main"
 wt="$work/main"
 git worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"
-git worktree add -q --detach "$wt" origin/main
+git worktree add -q --detach "$wt" "$head"
 cd "$wt"
 echo "commit $(git log --oneline -1)"
 node web/deploy/stage.mjs --game "$dl/game" --build "$dl/build-web" --asyncify "$dl/build-web-asyncify"
@@ -127,4 +131,7 @@ import json,sys; d=json.load(sys.stdin)
 print('files', len(d['files']), 'missing', len(d['missing']), 'engines', [e['suspend'] for e in d['engines']], 'release', d['release'])
 sys.exit(1 if d['missing'] or len(d['engines']) < 2 else 0)" || fail=1
 "$fly" status -a "$app" | grep -E '^\s*app ' || true
-[[ $fail -eq 0 ]] && echo "== deployed $(git -C "$wt" rev-parse --short HEAD)" || { echo "== the site check failed" >&2; exit 1; }
+[[ $fail -eq 0 ]] || { echo "== the site check failed" >&2; exit 1; }
+# The engines and season tables now live are those of $head too (engine-guard.sh found no change to them).
+git -C "$repo" push -q origin "$head:refs/heads/deploy/engine"
+echo "== deployed $(git -C "$repo" rev-parse --short "$head")"

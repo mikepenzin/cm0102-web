@@ -80,5 +80,9 @@ cd web/deploy/stage
 fly deploy ${fly_args[@]+"${fly_args[@]}"}
 # Deployed: kept, so the next run without a new commit stops at once (set -e: a failed deploy never gets here).
 echo "$head" > "$last_file"
+# The live engines and season tables are this commit's now: a cloud deploy compares main with it (cloud-deploy.sh).
+if [[ $build -eq 1 ]]; then
+  git -C "$repo" push -q origin "$head:refs/heads/deploy/engine" || echo "== could not move deploy/engine to ${head:0:8}: push it by hand" >&2
+fi
 exit
 }
