@@ -27,10 +27,11 @@ ALREADY_IN = [
 # Patches a player asked for that sit inside a group's folder: (patch, folder, what it does). Shown first in the index.
 ASKED = [
     ('No Complaining About Training New Positions', 'rules-fitness-and-training',
-     'players no longer complain when trained in a new position (asked for 5 December 2026)'),
+     'players no longer complain when trained in a new position (asked for 5 December 2026; the feature: '
+     '[../ideas/no-complaints-new-position](../ideas/no-complaints-new-position/README.md))'),
     ('AllowInstantSquadStatusBiddingReset', 'rules-transfers-and-money',
      'in contract talks, a squad status offer (Squad Rotation, say) can be changed at once, without the wait '
-     '(asked for 5 December 2026)'),
+     '(asked for 5 December 2026; the feature: [../ideas/squad-status-at-once](../ideas/squad-status-at-once/README.md))'),
 ]
 
 FEATURES = [
