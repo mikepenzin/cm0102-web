@@ -168,8 +168,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     await loaded;
     const base = site.replace(/\/+$/, '');
     let sent = 0;
-    for (const e of list) {
-      if (!e.news || !e.email || e.sub === w.sub) continue;
+    for (const listed of list) {
+      if (!listed.news || !listed.email || listed.sub === w.sub) continue;
+      // The player's answer as it is now, read just before the email: a stop (or a leave) during the batch is kept. Not
+      // read: no email on a guess.
+      let e;
+      try { e = await getJson(entryKey(listed.sub)); } catch (err) { log(`draw: the news to ${listed.sub} not sent: the entry not read: ${err.message}`); continue; }
+      if (!e?.news || !e.email) continue;
       const plan = await cloud.planOfSub(e.sub).catch(() => null);
       if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin) continue;
       const tok = encodeURIComponent(newsToken(e.sub));
@@ -186,7 +191,11 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
   async function newsOff(token) {
     const sub = newsSub?.(token) ?? null;
     if (!sub) return { status: 400, error: 'that link is not valid' };
-    const e = await getJson(entryKey(sub)).catch(() => null);
+    let e;
+    try { e = await getJson(entryKey(sub)); } catch (err) {
+      log(`draw: the news stop of ${sub} not read: ${err.message}`);
+      return { status: 503, error: 'the server could not read it: try again' };
+    }
     if (e?.news) {
       await s3.put(entryKey(sub), json({ ...e, news: false }), { type: 'application/json' });
       entriesCache = null;

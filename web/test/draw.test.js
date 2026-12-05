@@ -471,3 +471,34 @@ test("no stop link, no news: a draw without newsToken sends only the winner's em
     assert.deepEqual(s.mails.map((m) => m.to), ['1@example.com']);
   } finally { await s.close(); }
 });
+
+test("the news reads each player's answer again just before their email: a stop during the batch is kept", async () => {
+  const s = await setUp();
+  try {
+    for (const [sub, name] of [['1', 'Ana Silva'], ['2', 'Bruno Costa'], ['4', 'Dora Lind'], ['5', 'Erik Moe']]) await s.draw.join(user(sub, name), { ...ok, news: true });
+    const send = s.mail.send;
+    s.mail.send = async (m) => {
+      if (m.to === '2@example.com') await s.draw.newsOff('tok-4');           // Dora stops while Bruno's email goes
+      if (m.to === '2@example.com') s.fake.faults.failGets = 3, s.fake.faults.failGetMatch = /entries\/5\.json$/;   // Erik's answer cannot be read (the store client tries 3 times)
+      return send(m);
+    };
+    s.at('2026-12-01T00:06:00Z');
+    await s.draw.tick();
+    await s.draw.newsSent();
+    assert.deepEqual(s.mails.map((m) => m.to).sort(), ['1@example.com', '2@example.com'],
+      'not to Dora (stopped meanwhile), nor to Erik (his answer not read: no email on a guess)');
+  } finally { await s.close(); }
+});
+
+test("a stop link whose entry cannot be read says so (try again), and changes nothing", async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('4'), { ...ok, news: true });
+    Object.assign(s.fake.faults, { failGets: 3, failGetMatch: /entries\/4\.json$/ });   // the store client tries 3 times
+    const r = await s.draw.newsOff('tok-4');
+    assert.equal(r.status, 503, JSON.stringify(r));
+    assert.equal((await s.draw.state(user('4'))).news, true, 'still on: nothing was done');
+    assert.deepEqual(await s.draw.newsOff('tok-4'), { ok: true }, 'the next try works');
+    assert.equal((await s.draw.state(user('4'))).news, false);
+  } finally { await s.close(); }
+});
