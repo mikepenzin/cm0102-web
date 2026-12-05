@@ -286,3 +286,16 @@ test('a deleted account\'s session kept on another device adds no own picture (R
   assert.equal((await putMine(b, hex(7))).status, 401);
   assert.ok(![...s3fake.objects.keys()].some((k) => k.startsWith('backgrounds/users/2000016/')));
 });
+
+test('a request of another account than the one signed in now (two tabs, R7 of the review of 5 December): refused, nothing kept or sent', async () => {
+  const b = browser();
+  await b.signIn({ sub: '2000017', email: 'boss@example.com' });            // the cookie: this account now
+  await b.signIn({ sub: '2000017', email: 'boss@example.com' });
+  const other = { 'x-cm-account': 'someone.else@example.com' };          // the page's round is for another account
+  assert.equal((await putMine(b, hex(8), jpeg(), other)).status, 409);
+  assert.ok(!s3fake.objects.has(`backgrounds/users/2000017/${hex(8)}.jpg`));
+  assert.equal((await b.get('/api/backgrounds/mine', other)).status, 409);
+  assert.equal((await b.send('DELETE', `/api/backgrounds/mine/${hex(8)}`, undefined, other)).status, 409);
+  // Its own name (any case): as usual.
+  assert.equal((await putMine(b, hex(8), jpeg(), { 'x-cm-account': 'Boss@Example.com' })).status, 200);
+});

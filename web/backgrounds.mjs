@@ -126,6 +126,12 @@ export function createBackgrounds({ s3, presign = (m, k, o) => s3.presign?.(m, k
     }
     const user = await userOf(req);             // cloud.mjs liveUserOf: a deleted account's session is none
     if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+    // The account the page's round is for (X-CM-Account, its email): the browser's cookie is one for all its tabs, so
+    // another tab may have signed in to another account since that round began. Then nothing is kept, sent or deleted
+    // (docs/cm0102-web-re-review-2026-12-05.md, R7). A page of before this header names none.
+    let named = req.headers['x-cm-account'];
+    try { named = named ? decodeURIComponent(named) : named; } catch { /* as sent */ }
+    if (named && named.toLowerCase() !== String(user.email ?? '').toLowerCase()) { req.resume(); send(res, 409, { error: 'another account is signed in now' }); return; }
     if (!await isAdmin(req) && await levelOf(user).catch(() => 'free') !== 'legend') { req.resume(); send(res, 403, { error: 'Club Legends only' }); return; }
     const own = async () => (await s3.list(userPrefix(user.sub))).filter((o) => /\/[0-9a-f]{16}\.jpg$/.test(o.key))
       .map((o) => ({ id: o.key.slice(-20, -4), size: o.size, added: o.modified })).sort((a, b) => String(a.added).localeCompare(String(b.added)));

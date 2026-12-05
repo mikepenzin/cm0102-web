@@ -101,6 +101,29 @@ Left as they are, for a decision:
   go is Mike's call.
 - The page view of a link (`/s/<id>`) is cached five minutes: a deleted share can show that long.
 
+### R7: reproduced and fixed
+
+The case: one browser, two tabs. Tab A is signed in to account X and runs a round of own background pictures. Tab B
+signs in to account Y; the cookie is the browser's, so A's requests now carry Y's session before A hears of the change
+(account.js's broadcast, then `/api/me`). A's round sent X's pictures into Y's cloud, and could store Y's pictures here
+as X's.
+
+Reproduced in `backgrounds-check` (the store's stand-in answers as the cookie's account): without the fix the other
+account's cloud received this tab's picture (`b PUT` in the check's call list).
+
+Fix: the page names the account of its round on each request (`X-CM-Account`, its email, URI-encoded;
+`backgrounds.js`). `backgrounds.mjs` refuses a request named for another account than the session's (409), before it
+reads, keeps or deletes anything; the page stops the round on a 409 and logs it. A page of before this change names no
+account and is served as before (it gets the new page at its next load).
+
+Tests: `backgrounds.test.js` (another account named: 409 for list, upload and delete, nothing kept; its own name in any
+case: as usual) and `backgrounds-check` ("each request names the account of its round"; "another tab signed in to
+another account: none of this one's pictures go to its cloud, none of its come here"). Both fail without the fix.
+
+Not changed: Cloud Saves, tactics and data sets. Their files are the browser's, and they go to whichever account is
+signed in, by design; a sign-in from another tab does to them what a sign-in in this tab does. The page shows the new
+account at its next `/api/me`.
+
 ### Not reached yet
 
 | ID | State |
@@ -109,13 +132,12 @@ Left as they are, for a decision:
 | R4 | Not checked. One fact: `draw.mjs` says the site runs on two Fly machines ("so the two machines of Fly draw it once"), so the review's multi-instance case applies; deploy overlap still to confirm. |
 | R5 | One fact so far: the server sends `X-CM-Version` on every versioned file (`server.mjs` 116–125; `server.test.js` checks it). A missing header therefore means an older server or something between that drops headers. No change made, as the review advises. |
 | R6 | No change (an intended trade-off). |
-| R7 | Not checked. A deleted account's session is now no one (R1), but R7's case is two live accounts in two tabs of one browser, which R1's fix does not cover. |
 | R8 | Agreed: the engine's early-access lock is a convenience, not a security boundary. |
 
 ### Order of work from here
 
 1. ~~R1 fix~~ and ~~the deleted-session check across the other cookie routes~~: done (above).
-2. R7 with two accounts in two tabs.
+2. ~~R7 with two accounts in two tabs~~: done (above).
 3. R2 and R3 with delayed promises.
 4. R4 and R5 once the Fly topology is confirmed.
 5. N2's tests (put rejected at once; put and reader both failing).

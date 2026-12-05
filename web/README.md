@@ -1062,7 +1062,10 @@ pictures kept (the set's on the server, own ones in IndexedDB and Cloud Saves) s
   pictures"; choosing a set or the game's after "My pictures" starts it unticked). A player who is no Club Legend sees
   that own pictures are a Club Legend's.
   - Each picture in IndexedDB names its account (the email); only that account's are shown, used and synced, so two
-    accounts on one browser keep their own. A sync round is for one account: another signing in cancels it.
+    accounts on one browser keep their own. A sync round is for one account: another signing in cancels it. Each
+    request names that account (`X-CM-Account`, its email): the cookie is the browser's, so another tab may have
+    signed in to another account before this tab hears of it; the server then answers 409 and the round stops, so no
+    picture goes to the other account and none of its comes here.
   - A deletion leaves a marker in the cloud (`backgrounds/users/<id>/deleted.json`, listed as `deleted` by
     `GET /api/backgrounds/mine`; a PUT of a deleted id answers 410), so another device deletes its copy instead of
     sending it up again.

@@ -100,6 +100,8 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
   // deleted). Deletions made here go first; then what the cloud lists as deleted (on another device) goes from here,
   // what the cloud lacks goes up and what this browser lacks comes down. A round is for one account: another signed
   // in stops it (its requests are cancelled, and it changes nothing after), so no picture goes to another account.
+  // Each request names that account (X-CM-Account): when another tab has signed in to another one since (the cookie
+  // is the browser's, not this tab's), the server refuses it (409) before this tab hears of the change, and the round ends.
   let run = null;                                 // { owner, ctrl, done }
   function sync() {
     const o = owner();
@@ -111,7 +113,13 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
     const call = (path, opts = {}) => {
       if (!live()) throw new Error('account changed');
       return fetch(`/api/backgrounds/mine${path}`, { credentials: 'same-origin', signal, ...opts,
-        headers: { ...(opts.method && opts.method !== 'GET' ? { 'x-cm': '1' } : {}), ...opts.headers } });
+        headers: { ...(opts.method && opts.method !== 'GET' ? { 'x-cm': '1' } : {}), 'x-cm-account': encodeURIComponent(o), ...opts.headers } })
+        .then((r) => {
+          if (r.status !== 409) return r;
+          log('page: backgrounds: cloud: another account is signed in in this browser now: this round stops');
+          ctrl.abort();
+          throw new Error('another account');
+        });
     };
     mine.done = (async () => {
       try {

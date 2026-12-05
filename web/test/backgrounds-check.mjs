@@ -138,11 +138,14 @@ try {
     const calls = [];
     const meOf = (email) => ({ auth: true, offer: { free: false, url: 'https://example.com/join' }, maxSaves: 30, early: { legend: true, features: {} },
       user: { email, level: 'legend', cloud: true, stats: 'on', options: {} } });
-    let who = 'a@example.com';
+    let who = 'a@example.com', cookieOf = null;          // cookieOf: another tab signed in to another account (the cookie's)
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }));
     await ctx.route('**/api/backgrounds/mine**', async (r) => {
-      const req = r.request(), id = new URL(req.url()).pathname.split('/').pop(), cloud = clouds[who], gone = deleted[who];
-      calls.push(`${who[0]} ${req.method()} ${id}`);
+      const req = r.request(), id = new URL(req.url()).pathname.split('/').pop(), server = cookieOf ?? who, cloud = clouds[server], gone = deleted[server];
+      // As backgrounds.mjs: a request named for another account than the cookie's is refused.
+      const named = req.headers()['x-cm-account'];
+      calls.push(`${server[0]} ${req.method()} ${id}${named ? '' : ' (no account named)'}`);
+      if (named && decodeURIComponent(named) !== server) return r.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"another account is signed in now"}' });
       if (req.method() === 'GET' && id === 'mine') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ pictures: [...cloud.keys()].map((k) => ({ id: k, size: 1, added: new Date().toISOString() })), deleted: [...gone] }) });
       if (req.method() === 'GET') return cloud.has(id) ? r.fulfill({ contentType: 'image/jpeg', body: cloud.get(id) }) : r.fulfill({ status: 404, body: '{}' });
       if (req.method() === 'PUT') {
@@ -216,6 +219,23 @@ try {
     const A = clouds['a@example.com'];
     check('it is in the list, and went to the cloud', await owned() === 1 && A.size === 1, calls.join(', '));
     await shot(p, 'own');
+    check('each request names the account of its round', calls.length > 0 && !calls.some((c) => c.includes('no account named')), calls.join(', '));
+    // Another tab signs in to another account (the cookie is the browser's): this tab, not told yet, adds a picture.
+    // Its round is refused; nothing goes to the other account's cloud, nothing of it comes here.
+    cookieOf = 'b@example.com';
+    clouds['b@example.com'].set('00000000000000bb', Buffer.from('x'));
+    await add();
+    await p.click('#bg-ok');
+    await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 2, null, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    check('another tab signed in to another account: none of this one\'s pictures go to its cloud, none of its come here',
+      clouds['b@example.com'].size === 1 && await owned() === 2 && A.size === 1
+        && /another account is signed in in this browser now/.test(await p.textContent('#log')), calls.join(', '));
+    cookieOf = null;
+    clouds['b@example.com'].clear();
+    await p.click('#bg-own .bg-own:last-child [data-del]');
+    await p.waitForFunction(() => document.querySelectorAll('#bg-own img[data-own]').length === 1, null, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(800);
     // Another account signs in on this browser: A's picture is not B's, and does not go to B's cloud.
     who = 'b@example.com';
     await p.reload();
