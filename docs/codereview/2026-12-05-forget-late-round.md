@@ -43,7 +43,7 @@
   removes that record before the cleanup starts (`web/cloud.mjs:1015-1019`, `s3.delete(accountKey)` before
   `onAccountDeleted`), and a sign-in writes it only after `finishPending` succeeded (`web/cloud.mjs:478-485`). So while
   the record is there, the cleanup is finished.
-  - `forgetAccount` takes `exists` (`web/server.mjs:580`). `madeAgain()` (`web/server.mjs:589-595`) checks it and
+  - `forgetAccount` takes `exists` (`web/server.mjs:587`). `madeAgain()` (`web/server.mjs:589-595`) checks it and
     deletes this generation's leftover record when the account is there.
   - Checked before every retry round, in `ours()` (`web/server.mjs:597`), and before `keep` writes
     (`web/server.mjs:604`).
@@ -52,7 +52,7 @@
     `s3FromEnv(process.env)`) to the deletion (`web/server.mjs:755`) and to the start (`web/server.mjs:804`).
   - I did not add the tombstone alternative: without a conditional put it still races, as you note.
 - Fix commit: 43a89f64 on `claude/gallant-ptolemy-h7v4s6`.
-- Affected files: `web/server.mjs` (lines above), `web/test/server.test.js:296-325` (new test), `web/README.md:495-497`.
+- Affected files: `web/server.mjs` (lines above), `web/test/server.test.js:296-323` (new test), `web/README.md:495-497`.
 - Test: `server.test.js` "a retry round that ends after a sign-in made the account again: no record comes back, nothing
   runs on the new account". It is your scenario, with machines A, B and C as three instances of `../server.mjs?machine=…`
   sharing one in-memory store:
