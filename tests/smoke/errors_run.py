@@ -101,7 +101,7 @@ def joined_waits(address):
     ]
 
 
-TEST_BUTTON = "click 380 227"              # the Test button of the Connection test row (options_screen.c)
+TEST_BUTTON = "click 424 227"              # the Test button of the Connection test row (options_screen.c)
 NETWORK_TAB = "click 680 155"
 
 

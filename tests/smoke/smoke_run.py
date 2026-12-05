@@ -917,8 +917,8 @@ OPTIONS_OPEN = ["1000 click 45 344", "wait popup", "1000 click 175 417 | 225 525
 OPTIONS_CLOSE = ["5500 click 444 524", "wait screen:0x7881e0"]
 OPTIONS_STEPS = OPTIONS_OPEN + [
     "1000 click 584 155",                   # the Game tab
-    "2500 click 452 367",                   # Faster holidays: Off
-    "4000 click 371 367",                   # Faster holidays: On
+    "2500 click 494 367",                   # Faster holidays: Off
+    "4000 click 424 367",                   # Faster holidays: On
 ] + OPTIONS_CLOSE
 
 
@@ -934,9 +934,9 @@ def options_runs(load, holiday):
     switch = load + OPTIONS_STEPS + holiday
     tabs = load + OPTIONS_OPEN + ["1000 click 584 155", "2500 click 304 155", "4000 click 584 155"] + OPTIONS_CLOSE + \
         holiday
-    rules = load + OPTIONS_OPEN + ["1000 click 584 155", "2500 click 452 437", "4000 click 371 437"] + \
+    rules = load + OPTIONS_OPEN + ["1000 click 584 155", "2500 click 494 437", "4000 click 424 437"] + \
         OPTIONS_CLOSE + holiday
-    backups = load + OPTIONS_OPEN + ["1000 click 584 155", "2500 click 452 402", "4000 click 371 402"] + \
+    backups = load + OPTIONS_OPEN + ["1000 click 584 155", "2500 click 494 402", "4000 click 424 402"] + \
         OPTIONS_CLOSE + holiday
     network = load + OPTIONS_OPEN + ["1000 click 680 155", "2500 click 584 155", "4000 click 680 155"] + \
         OPTIONS_CLOSE + holiday
