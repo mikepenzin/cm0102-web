@@ -241,6 +241,56 @@ const PORT = 8097;
           && logText.includes(`page: engine ${want} (${jspi ? 'jspi' : 'asyncify'} build`),
         asked.join(', '));
     }
+
+    // The cache refuses a large game file that stays in it (loader.js, download, the lazy path; review N2 of 5 December
+    // 2026): refused at once, and refused late after the first try's body broke. Either way the file is read into memory
+    // for this visit, the game starts, and no refusal is left as an unhandled rejection.
+    for (const mode of ['at once', 'both']) {
+      const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
+      await c.addInitScript((mode) => {
+        const file = '/game/Data/staff.dat?';
+        window.__unhandled = [];
+        addEventListener('unhandledrejection', (e) => window.__unhandled.push(String(e.reason?.message ?? e.reason)));
+        const put = Cache.prototype.put;
+        Cache.prototype.put = function (req, res) {
+          if (!String(req?.url ?? req).includes(file)) return put.call(this, req, res);
+          if (mode === 'at once') return Promise.reject(new Error('N2 refused at once'));
+          return new Promise((_, no) => setTimeout(() => no(new Error('N2 refused late')), 300));
+        };
+        if (mode === 'both') {
+          // The first try's body breaks after a piece, before the cache's refusal comes.
+          const get = window.fetch;
+          let first = true;
+          window.fetch = function (input, init) {
+            if (first && String(input?.url ?? input).includes(file)) {
+              first = false;
+              return Promise.resolve(new Response(new ReadableStream({ start(ctl) {
+                ctl.enqueue(new Uint8Array(1024));
+                setTimeout(() => ctl.error(new TypeError('N2 connection dropped')), 20);
+              } }), { status: 200 }));
+            }
+            return get.call(this, input, init);
+          };
+        }
+      }, mode);
+      const pg = await c.newPage();
+      const errs = [];
+      pg.on('pageerror', (e) => errs.push(e.message));
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#go');
+      const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 }).then(() => true, () => false);
+      await pg.waitForTimeout(500);                        // past the late refusal of the last try
+      const logText = await pg.textContent('#log'), unhandled = await pg.evaluate(() => window.__unhandled);
+      await c.close();
+      const kept = mode === 'at once' ? 'N2 refused at once' : 'N2 refused late';
+      check(mode === 'at once'
+        ? 'the cache refuses a large game file at once: read into memory, the game starts, no unhandled rejection'
+        : 'the first try\'s body breaks and the cache refuses it too: asked for again, read into memory, no unhandled rejection',
+        started && logText.includes(`page: Data/staff.dat: the browser's cache did not keep it (${kept}); read into memory for this visit`)
+          && (mode === 'at once' || logText.includes('page: Data/staff.dat: N2 connection dropped; asked for again in 2 s'))
+          && unhandled.length === 0 && errs.length === 0,
+        JSON.stringify({ started, unhandled, errs, log: logText.split('\n').filter((l) => /staff\.dat|N2/.test(l)) }));
+    }
     fs.rmSync(asyncDir, { recursive: true });
     fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
 

@@ -1441,8 +1441,9 @@ What to know about the Asyncify engine:
   were also checked against the examples of AWS's Signature Version 4 documentation and the AWS SDK's signer.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
-  check, the engine a browser with and without JSPI gets, the load, the Saved games panel, a second start from the
-  browser's cache. Needs Playwright.
+  check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at
+  once, or after the first try's body broke: read into memory, no unhandled rejection), the Saved games panel, a second
+  start from the browser's cache. Needs Playwright.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
