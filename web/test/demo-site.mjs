@@ -83,8 +83,9 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
   const mails = [];
+  const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
   const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
-    first: withDraw.first ?? '2026-11', site: 'https://cm0102.app' }) : null;
+    first: withDraw.first ?? '2026-11', site: 'https://cm0102.app', ...news, pace: 0 }) : null;
   let port = 0;
   if (move) {                                         // the port first: the addresses name it
     const probe = (await import('node:net')).createServer();
@@ -104,5 +105,5 @@ export async function startDemoSite({ adminToken, withLibrary = true, features =
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close, draw, mails };
+  return { BASE, NEW, tmp, s3, google, close, draw, mails, newsToken: news.newsToken };
 }
