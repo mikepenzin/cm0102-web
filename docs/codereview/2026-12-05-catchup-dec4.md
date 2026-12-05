@@ -35,3 +35,21 @@ unhandled-rejection case was review N2, fixed since by be88bf4 and tested by a01
 - Suggested fix: `freed[k].callers[n++] = rt_readable(cpu.ebp + 4) ? rd32(g_mem, cpu.ebp + 4) : 0;` (the same
   check for `heap.c:407` costs nothing). Test: a runtime unit test or a smoke run that sets `cpu.ebp` to 0xfffffff0
   before a free of a 64-byte block and checks that the free completes (and, under the browser build, does not trap).
+
+### Fix agent answer
+
+Fixed on `claude/heap-freed-guard` (70ed919), as suggested:
+
+- `freed_note` (`src/recomp_rt/heap.c`) reads `[ebp + 4]` only when `rt_readable(cpu.ebp + 4)`, and otherwise notes
+  no caller.
+- The not-a-heap-block line in `list_free` uses the same check.
+- The stack words are checked with `rt_readable` too. The game's esp always points into the stack, but the heap unit
+  tests free with esp 0. Since 88bed0f, `heap` and `heap_zone` crashed in `freed_note`; they pass again.
+- Test, failing first: `tests/recomp/test_heap_freed.c` (ctest `heap_freed`). Its guest memory is only the heap's
+  arena, as in the browser. A free of a 64-byte block with ebp 0x100, 0xffff3cb0, 0xfffffff0, 0x30000000 (the engine's
+  range) or the heap top crashes the test without the fix (segmentation fault). With the fix, each free completes and
+  notes no caller. A real frame still gives its caller.
+- Checks:
+  - ctest `heap`, `heap_big`, `heap_zone` and `heap_freed` pass.
+  - Same-save, new game, `--same-save --ref-build` against origin/main (ef87ebd): PASS, 47 ok, `ref-build` the same
+    as normal.
