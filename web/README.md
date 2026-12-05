@@ -1273,7 +1273,8 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   email each 250 ms (Resend takes 10 a second), in the background; only the machine that wrote the draw's record sends.
   Each has a stop link, `/?news-off=<token>` (the account sealed with `CM_SESSION_SECRET`, 400 days: server.mjs
   `newsLinks`): the page asks first, then `/api/draw/news-off` turns news off and the player stays in the draw. The
-  same address takes a mail app's one-click stop (`List-Unsubscribe`, `List-Unsubscribe-Post`). Without
+  same address takes a mail app's one-click stop (`List-Unsubscribe`, `List-Unsubscribe-Post`); opened in a browser
+  (a GET, a mail app without one-click) it goes to `/?news-off=<token>`, and changes nothing by itself. Without
   `CM_SESSION_SECRET` no news is sent. A test: `node web/mailtest.mjs you@example.com en results`.
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
   cloud, databases taken (`?direct=get`) and Scout searches (`/api/draw/use`, from the page, at most once a minute);

@@ -387,7 +387,15 @@ test('the routes: the banner for everyone, join and leave from the page only, th
     assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).news, false, 'news off');
     assert.equal((await call('POST', '/api/draw/news-off', { body: { t: 'tok-1' }, headers: { 'x-cm': '1' } })).status, 200, 'from the page too');
     assert.equal((await call('POST', '/api/draw/news-off?t=nonsense')).status, 400);
-    assert.equal((await call('GET', '/api/draw/news-off?t=tok-1')).status, 405, 'a link a mail scanner opens changes nothing');
+    // The header's link opened in a browser (a mail app without one-click, RFC 2369; review C2): it goes to the page,
+    // which asks and posts, as for the body's link. The GET alone changes nothing (a mail scanner opens links too).
+    await s.draw.join(user('1'), { ...ok, news: true });
+    const opened = await fetch(`${base}/api/draw/news-off?t=tok-1`, { redirect: 'manual' });
+    assert.equal(opened.status, 302);
+    assert.equal(opened.headers.get('location'), '/?news-off=tok-1');
+    assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).news, true, 'a GET alone changes nothing');
+    assert.equal((await fetch(`${base}/api/draw/news-off?t=${encodeURIComponent('a&b c')}`, { redirect: 'manual' })).headers.get('location'), '/?news-off=a%26b%20c');
+    assert.equal((await call('GET', '/api/draw/join')).status, 405, 'the other routes: still POST only');
     assert.equal((await call('POST', '/api/draw/leave', { cookie: 'u1', headers: { 'x-cm': '1' } })).status, 200);
     assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, false);
   } finally {

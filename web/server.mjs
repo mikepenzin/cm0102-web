@@ -179,6 +179,13 @@ const liveUser = async (cloud, req) => (cloud?.liveUserOf ? await cloud.liveUser
 async function drawRoute(req, res, url, { draw, cloud }) {
   const path = url.pathname, user = await liveUser(cloud, req);
   if (path === '/api/draw' && req.method === 'GET') { json(res, 200, await draw.state(user)); return; }
+  // The List-Unsubscribe link opened in a browser (a mail app without one-click, RFC 2369; review C2): to the page,
+  // which asks and posts, as for the email's own stop link. The GET alone changes nothing (mail scanners open links).
+  if (path === '/api/draw/news-off' && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(302, { Location: `/?news-off=${encodeURIComponent(url.searchParams.get('t') ?? '')}`, 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
   if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST only' }); return; }
   // A news email's stop link (draw.mjs newsOff): the token is the right to it, so any POST may use it, a mail app's
   // one-click (List-Unsubscribe-Post, a form body) as the page's.
