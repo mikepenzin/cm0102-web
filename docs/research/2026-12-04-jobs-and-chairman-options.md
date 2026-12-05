@@ -93,8 +93,9 @@ Bit 0x40 is a developers' switch, not a game state. Its only writers (every byte
 dl, 0x7f`: the creation clears it); `load_game_data` 0x82a9c0 copies it from the save (0x82b05c..0x82b069 and three
 more); and `player_setup_apply_line` 0x7a3a10, the debug file player_setup.cfg (CM3_DATA), whose keyword "ARSE"
 (type 0x20, `player_setup_type_from_name` 0x7a324f..0x7a3261) sets bit 0x40 (bl = 0x40, 0x7a3ad2) in every row
-(0x7a3be6..0x7a3c1c). The same bit opens the club screen's extra lines (0x4617bf), coach report wording (0x488207),
-scouts' trait flags (0x7bdc3a) and the obscene gesture ban's story (0x7db007): none of those changes with this option.
+(0x7a3be6..0x7a3c1c). The same bit makes a chairman's name a link on the club screen (0x4617bf, below), and is read
+for coach report wording (0x488207), scouts' trait flags (0x7bdc3a) and the obscene gesture ban's story (0x7db007):
+none of those three changes with this option.
 So in a normal game no chairman's lines show: his Profile tab (open to a chairman: the tab is shut for job 2, Managing
 Director, at 0x874a8f, and for the human managers' places) holds the lines every staff member has, and no attributes.
 
@@ -102,6 +103,18 @@ The runtime: with the option on, 0x87b11c becomes `if (!rt_chairman_attributes()
 chairman part is drawn for every chairman with a non-player record; its other two tests stay, so a Managing Director
 or any other non-player gets nothing new (as the Starter Kit says of the patch). 0x87b85f stays: with the option on a
 chairman's tab still ends after his lines, as without bit 0x40.
+
+The club screen (added 5 December 2026, after a player found he could open a chairman only through Find): the
+Finances & Info tab, General Info view (`club_screen_draw_info_tab` 0x460590), lists the Non-Playing Staff at
+0x461760..0x461934. A staff member with job 1 (0x4617a6) and without bit 0x40 (0x4617bf, `jne 0x46185e` at 0x4617c4)
+gets a plain label, `ScreenManager::add_area_text` 0x804100 (0x4617ff, or 0x46184e for a national side's staff as
+`database_is_national_team` 0x53b900 tells); every other staff member gets a button with the profile action,
+`ScreenManager::add_area_button` 0x8040a0 with id 0x7d7 (0x4618ed; 0x7dc for a national side, 0x461898) and the staff
+record as its data. So in a normal game the chairman is the one name of the list that cannot be clicked, and the patch
+must have opened this test too, as the player expected it to. With the option on, 0x4617c4 becomes `if
+(rt_chairman_attributes() || !cc_e(F)) goto L_46185e;`: the chairman's name is a button as the others are, and a click
+opens his profile through the game's own handler (0x7643d0, id 0x7d7: `2026-10-14-clickable-names-inventory.md`), as
+Find opens it. Each row has one name widget either way; the job label after it is the same.
 
 Does the game play differently? The chairman part only formats and draws: `langlib_sprintf` 0x66f4e0, sprintf
 0x944c9f, `Display::add_area` 0x55fba0, `ScreenManager::add_area_text` 0x804100, `font_get_height` 0x5e5cd0 and
@@ -123,6 +136,9 @@ the same with every league), classic mode:
   on, Business Acumen 3 "Poor Businessman, is unlikely to generate extra club income", Discipline 20, Interference 10,
   Man Handling 19, Patience 9, Resources 7, Ambition 7, each with its words. Arsène Wenger's profile (not a chairman)
   is the same on and off.
+- Arsenal Squad, Finances & Info, General Info, a click on Peter Hill-Wood (the first Non-Playing Staff row): off,
+  nothing happens (his name is no link, the club screen stays); on, his profile opens on the Profile tab with the seven
+  lines above. A player found the off behaviour on 5 December 2026 (he could open a chairman through Find only).
 
 ## The game plays the same
 
@@ -130,7 +146,8 @@ the same with every league), classic mode:
   normal (PASS): with the screens not opened, the options change nothing. --options (the box, now nine rows on Squads):
   PASS.
 - The same screens with the option on and off, two game days (patch_options_run.py jobs-days, chairman-days): England's
-  page of start.sav (the same list on and off) and Wenger's profile save the same bytes. The option's code path itself
+  page of start.sav (the same list on and off), Wenger's profile and Arsenal's General Info view (the staff list, the
+  chairman's name a label off and a button on; patch_options_run.py chairman-club-days) save the same bytes. The option's code path itself
   changes nothing.
 - A screen that draws more changes the days after it, in the parts of memory layout only: International in start.sav
   (5 rows on, 1 off) gives saves that differ in general.dat and national_teams.dat; Hill-Wood's profile (7 lines on,
@@ -146,6 +163,7 @@ the same with every league), classic mode:
 
 - tests/options: the defaults off and the lines in settings.txt.
 - tests/smoke/patch_options_run.py --cases jobs,chairman (start.sav) and jobs-nation (allleagues.sav, only when named):
-  the screens off and on; jobs-days and chairman-days, the same screens drawn the same, two game days, the same save.
+  the screens off and on; chairman-club, the click on the chairman in Arsenal's staff list opens his profile on and not
+  off; jobs-days, chairman-days and chairman-club-days, the same screens, two game days, the same save.
 - smoke_run.py: jobs-on/off and chairman-on/off in SAME_SAVE_RUNS and MATCH_RUNS; both in the "off" run and in
   PATCH_OPTIONS (the run "locks").

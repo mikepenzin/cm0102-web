@@ -17,6 +17,8 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
   other nations' clubs on.
 - chairman: Find, Non-Player, "Hill-Wood", Peter Hill-Wood's profile: his seven chairman lines on, none off
   (src/recomp_rt/win/chairman_attributes.c).
+- chairman-club: Arsenal Squad, Finances & Info, General Info: a click on Peter Hill-Wood in the Non-Playing Staff list
+  opens his profile with the option on (his seven lines); off his name is no link and the club screen stays.
 - jobs-days, chairman-days: England's page (the same list on and off) and Arsène Wenger's profile (not a chairman):
   the same screens drawn the same, two game days, the same save. International and Hill-Wood's profile draw more with
   the option on, and the saves after them differ in the parts of memory layout only
@@ -59,6 +61,7 @@ JOBS = ["1000 click 45 165", "2500 click 152 365", "5000 click 172 155", "6500 c
 # start.sav: Find, Non-Player, "Wenger": Arsène Wenger, Arsenal's manager (not a chairman), his profile.
 FIND_WENGER = ["1000 click 45 300", "2500 click 122 332", "5000 type Wenger", "7000 press return", "10000 click 180 208"]
 FIND_CHAIRMAN = ["1000 click 45 300", "2500 click 122 332", "5000 type Hill-Wood", "7000 press return", "10000 click 180 208"]
+CLUB_CHAIRMAN = ["1000 click 45 165", "2500 click 152 156", "5000 click 720 97", "7500 click 190 398"]
 FIND_MANAGER = ["1000 click 45 300", "2500 click 122 332", "5000 type Smoke", "7000 press return", "10000 click 180 208"]
 # name: (option, steps, game days or None)
 CASES = {
@@ -73,9 +76,11 @@ CASES = {
     # allleagues.sav (fixtures.py make --all): England's page. Only with --cases jobs-nation (the save is large).
     "jobs-nation": ("all_jobs_together", JOBS[:2] + ["9000 dump {d}/england.bmp", "9500 quit"], None, "allleagues.sav"),
     "chairman": ("chairman_attributes", FIND_CHAIRMAN + ["13000 dump {d}/profile.bmp", "13500 quit"], None, "start.sav"),
+    "chairman-club": ("chairman_attributes", CLUB_CHAIRMAN + ["10500 dump {d}/profile.bmp", "11000 quit"], None, "start.sav"),
     # England's page (start.sav has England's leagues only: the same list on and off) and a manager's profile (no
     # chairman lines): the same screens drawn the same, so the same save after two days.
     "jobs-days": ("all_jobs_together", JOBS[:2] + ["7000 dump {d}/england.bmp", "8000 click 360 573"] + DAYS, 2, "start.sav"),
+    "chairman-club-days": ("chairman_attributes", CLUB_CHAIRMAN[:3] + ["7500 dump {d}/staff.bmp", "8500 click 360 573"] + DAYS, 2, "start.sav"),
     "chairman-days": ("chairman_attributes", FIND_WENGER + ["13000 dump {d}/wenger.bmp", "14000 click 360 573"] + DAYS, 2, "start.sav"),
 }
 
@@ -177,6 +182,14 @@ def main(argv):
             c_off, c_on = (number_rows(bmp(os.path.join(work, f"chairman-{x}", "profile.bmp"))) for x in ("off", "on"))
             checks.append(("chairman: Peter Hill-Wood's Profile tab has his seven numbers with the option on, none off",
                            c_off == 0 and c_on >= 7 * 6, f"{c_off} and {c_on} pixel rows"))
+        if "chairman-club" in cases:
+            # Off the click does nothing: the club screen stays (its own yellow text gives number rows too), so the
+            # heading tells the screens apart: "Arsenal" off, "Peter Hill-Wood (Arsenal)" on.
+            k_off, k_on = (bmp(os.path.join(work, f"chairman-club-{x}", "profile.bmp")) for x in ("off", "on"))
+            c_on = number_rows(k_on)
+            checks.append(("chairman-club: a click on Hill-Wood in Arsenal's staff list opens his profile (his numbers) with the option on, not off",
+                           c_on >= 7 * 6 and k_off.crop((100, 15, 790, 70)).tobytes() != k_on.crop((100, 15, 790, 70)).tobytes(),
+                           f"{c_on} pixel rows on"))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil
