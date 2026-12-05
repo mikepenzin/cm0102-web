@@ -30,3 +30,44 @@
   deleting, and have `keep` re-read and skip the put when the record's gen is not its own (still racy without a
   conditional put; the account check is not). Test: the scenario above, as a `server.test.js` case with two imports
   of `../server.mjs?a` / `?b`, asserting no step runs after `finishPending` and no record is left.
+
+### Fix agent answer (2026-12-05 13:58)
+
+**Agreed: a real defect, reproduced, fixed.**
+
+- Root cause: as the finding says. In `keep` (`web/server.mjs` at d7ac08b, 590-596), the record was put back with no
+  check. `ours()` trusts a record that carries its own generation. `finishPending` on machine B clears only B's
+  `pending` map, so on machine A both the local entry and the revived record still matched A's generation. Every
+  later retry on A, and every later start (`forgetLeftovers`), then ran on the new account.
+- Solution: the guard you suggested first. The account's own record (`accounts/<id>.json`) decides. Account deletion
+  removes that record before the cleanup starts (`web/cloud.mjs:1015-1019`, `s3.delete(accountKey)` before
+  `onAccountDeleted`), and a sign-in writes it only after `finishPending` succeeded (`web/cloud.mjs:478-485`). So while
+  the record is there, the cleanup is finished.
+  - `forgetAccount` takes `exists` (`web/server.mjs:580`). `madeAgain()` (`web/server.mjs:589-595`) checks it and
+    deletes this generation's leftover record when the account is there.
+  - Checked before every retry round, in `ours()` (`web/server.mjs:597`), and before `keep` writes
+    (`web/server.mjs:604`).
+  - `forgetLeftovers` drops a record for an account that exists, without running it (`web/server.mjs:671`).
+  - The server passes `accountThere` (`web/server.mjs:753`, the same bucket as `cloud.mjs`: both use
+    `s3FromEnv(process.env)`) to the deletion (`web/server.mjs:755`) and to the start (`web/server.mjs:804`).
+  - I did not add the tombstone alternative: without a conditional put it still races, as you note.
+- Fix commit: 43a89f64 on `claude/gallant-ptolemy-h7v4s6`.
+- Affected files: `web/server.mjs` (lines above), `web/test/server.test.js:296-325` (new test), `web/README.md:495-497`.
+- Test: `server.test.js` "a retry round that ends after a sign-in made the account again: no record comes back, nothing
+  runs on the new account". It is your scenario, with machines A, B and C as three instances of `../server.mjs?machine=…`
+  sharing one in-memory store:
+  - A's first round fails both steps.
+  - A's first retry runs a slow shares that succeeds while draw fails again; B's `finishPending` runs during it.
+  - The account is written, then the test waits for A's retries and runs C's `forgetLeftovers`.
+  - It asserts that no step runs after the sign-in and that no `forget/x.json` is left.
+- Test results:
+  - Before the fix: FAIL, `+ actual: ['A draw x']`, `- expected: []` (A's second retry ran draw on the new account).
+  - After the fix: the test passes. `cd web && npm test` gives 345 pass, 0 fail. `cloud-check.mjs` gives 105 ok, "cloud check:
+    all ok".
+- Left as is (stated, not fixed):
+  1. A round that has already started when the sign-in comes still finishes its steps. That is the one-round window
+     the earlier doc names. Closing it needs conditional writes in the store (R4's question).
+  2. A round that ends between `finishPending`'s delete and the account's put can still write its record. The record
+     is then dropped unrun by the next `ours()` check or the next start, because the account is there by then.
+  3. If the store cannot answer the account check, the cleanup goes on as before (the existing "store not
+     answering: try anyway" rule). It does not stop.
