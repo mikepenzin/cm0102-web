@@ -110,6 +110,15 @@ stops the deploy when a file changed that may feed them (anything outside `web/`
 engines on the Mac and use `release.sh`, which moves `deploy/engine` to the commit it deployed after building.
 A cloud deploy moves it too, as its engines are that commit's. `bash web/test/engine-guard-test.sh` tests the guard.
 
+With `--build-engine` the cloud builds the engines too, instead of stopping at the guard: `web/deploy/cloud-engine.sh`
+builds both engines and the season tables of `origin/main` in Docker with the Mac's tools (`web/deploy/emsdk/Dockerfile`:
+Emscripten 7.0.0 as Homebrew's, capstone 5.0.7), in a folder at the Mac's path (`CM_BUILD_PATH`), because the engine
+holds the path of some source files. The same commit then gives the same engine to the byte: on 5 December 2026 a cloud
+build of 1b4057b2 matched both live engines, `.js` and `.wasm`. A season table whose bytes did not change keeps its
+live version. The first build takes about 25 minutes (four cores); later ones reuse the build folders in
+`$CM_CLOUD_WORK/engine` and compile only what changed. When the Mac's Emscripten or capstone changes, change the
+Dockerfile with it.
+
 Once, in the environment's settings (the cloud environment menu, Edit, Network secrets), the token of
 `fly tokens create deploy -a cm0102-web` for three hosts: `api.fly.io` and `api.machines.dev` (a token, sent as
 Bearer), and `registry.fly.io` (username and password: `x` and the same token). Fly's remote builder talks gRPC, which
