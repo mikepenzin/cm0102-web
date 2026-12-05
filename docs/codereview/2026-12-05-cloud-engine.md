@@ -6,7 +6,7 @@ Reviewed: `git diff origin/main...origin/claude/cloud-engine-build` (origin/main
 
 Checked and fine: `$dl` stays the live site's copy (`cloud-deploy.sh:111-113` copy it with `cp -a` to
 `$work/stage-in`, which keeps the live times, and only that copy changes); a season table whose bytes are unchanged
-keeps its live version (`cmp`, `:116-119`); `deploy/engine` moves to `$head` only after the site check, never on
+keeps its live version (`cmp`, `:117-120`); `deploy/engine` moves to `$head` only after the site check, never on
 `--dry-run`, and a failed deploy leaves it where it was, so the next run builds again (from the kept build folders);
 the engines are built from `$head`, the commit that is staged; `cm0102.exe` comes from the live download, whose bytes
 `stage.mjs` checks against `tools/clean_files/manifest.tsv` before any deploy; `.js` and `.wasm` of each engine are
@@ -15,10 +15,10 @@ copied together; the build script runs under `set -euo pipefail` (`cmake --build
 ## C12: a rebuilt engine always gets a new version, even when its bytes are the live engine's: every player loads 50 to 58 MB again
 
 - Commit: 81210bf
-- Where: `web/deploy/cloud-deploy.sh:114-115` (`cp -p "$work/built/build-web/cm0102_recomp."{js,wasm} "$build/"`, the
+- Where: `web/deploy/cloud-deploy.sh:115-116` (`cp -p "$work/built/build-web/cm0102_recomp."{js,wasm} "$build/"`, the
   same for Asyncify) copy the built engines with their build time, always. The server versions an engine by its
   `.wasm` time (`web/server.mjs`, `engineIn`: `version = Math.floor(e.wasm.mtime).toString(36)`). The season tables
-  next to it are compared first (`:116-119`); the engines are not.
+  next to it are compared first (`:117-120`); the engines are not.
 - What goes wrong: the guard stops for any change in `docs/research/` and in other build inputs (C7), many of which
   do not change the engine's bytes: a research note, a rules part that changes only `Seasons/rules.tsv`, a test, a
   tool. With `--build-engine` each such deploy rebuilds, the build gives the same bytes (the commit's claim: the same
@@ -39,7 +39,7 @@ copied together; the build script runs under `set -euo pipefail` (`cmake --build
 
 - Commit: 81210bf
 - Where: `web/deploy/cloud-engine.sh:53` (`cp -p "$src"/build-web/seasons/* ... 2>/dev/null || true`) and
-  `web/deploy/cloud-deploy.sh:116-119` (a live table whose built file is missing is kept: `[[ -f "$n" ]] && ...`; a
+  `web/deploy/cloud-deploy.sh:117-120` (a live table whose built file is missing is kept: `[[ -f "$n" ]] && ...`; a
   table the build made that the live site does not have is never copied, since the loop walks the live files).
 - What goes wrong: after an engine build the guard is satisfied for good: `deploy/engine` moves to `$head` (`:156`),
   so a season table that was not updated is never flagged again. Today the four tables are built by `seasons_rules`
@@ -55,3 +55,11 @@ copied together; the build script runs under `set -euo pipefail` (`cmake --build
   new or its bytes differ; and fail (not `|| true`) when the build made none, or fewer than the server's
   `SEASON_TABLES`. Better still, stage into a scratch folder and run `stage.mjs`'s own inventory check (no file
   missing) before `fly deploy`, so a missing table stops the deploy instead of being found after it.
+
+### Reviewer note (2026-12-05 16:05 UTC): C13 withdrawn
+
+My failure scenario is wrong: `stage.mjs` already stops when a file of the inventory is missing
+(`web/deploy/stage.mjs:89`, "files are missing or of another size"), and the inventory includes every
+`SEASON_TABLES` name, so a table the server expects but the stage folder lacks stops the deploy before `fly deploy`,
+not after it. What is left (a built table quietly not copied after a build that broke without failing) has no
+concrete path today. No answer needed.
