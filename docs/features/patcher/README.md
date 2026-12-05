@@ -18,8 +18,8 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 
 | Patch | Folder | What it does |
 |---|---|---|
-| No Complaining About Training New Positions | [rules-fitness-and-training](rules-fitness-and-training/README.md) | players no longer complain when trained in a new position (asked for 5 December 2026) |
-| AllowInstantSquadStatusBiddingReset | [rules-transfers-and-money](rules-transfers-and-money/README.md) | in contract talks, a squad status offer (Squad Rotation, say) can be changed at once, without the wait (asked for 5 December 2026) |
+| No Complaining About Training New Positions | [rules-fitness-and-training](rules-fitness-and-training/README.md) | players no longer complain when trained in a new position (asked for 5 December 2026; the feature: [../ideas/no-complaints-new-position](../ideas/no-complaints-new-position/README.md)) |
+| AllowInstantSquadStatusBiddingReset | [rules-transfers-and-money](rules-transfers-and-money/README.md) | in contract talks, a squad status offer (Squad Rotation, say) can be changed at once, without the wait (asked for 5 December 2026; the feature: [../ideas/squad-status-at-once](../ideas/squad-status-at-once/README.md)) |
 
 ## Asked for by a player, done (off by default; Club Legends first)
 

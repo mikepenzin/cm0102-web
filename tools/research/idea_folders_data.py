@@ -1,6 +1,7 @@
 """The texts of docs/features/ideas and docs/features/system (tools/research/idea_folders.py)."""
 
 FEATURE_GROUPS = {
+    'asked': 'Asked for by players (to build)',
     'game': 'In the game (options, off by default)',
     'hub': 'On the page: Squad Hub and the Scout',
     'career': 'Season review and the career',
@@ -30,6 +31,57 @@ in `src/recomp_rt/win/`, its call sites in `tools/recomp/callsites.py`, `tests/o
 """
 
 FEATURES = [
+    # ------------------------------------------------------------------ asked for by players
+    idea('no-complaints-new-position', 'asked', 'S', 'No complaints about training a new position',
+         'players no longer complain when trained in a new position (a CM0102Patcher patch; asked for 5 December 2026)',
+         """
+A player trained in a new position no longer comes to the manager to complain about it. The training goes on as
+usual.
+""", """
+Asked for by a player (5 December 2026). Retraining a player is common (a full back made a winger), and the complaints
+spoil it. The CM0102Patcher community has the patch ("No Complaining About Training New Positions").
+""", """
+- The patch's notes: `docs/features/patcher/rules-fitness-and-training/README.md` (8 bytes in 4 places; the hints
+  `STAFF_CONTRACT::apply_event_flags` 0x867700 and `TRAINING_MANAGER::update_player_training` 0x8b1750, names to be
+  checked by reading the code).
+- Nothing of the patcher is copied (no licence): the Bosman Edition makes the same change in its own code.
+""", """
+An option `no_position_complaints` = off (default) / on. On: the event that makes a player complain about his new
+position is not raised; everything else of training stays as it is.
+""", GAME_OPTION_START + """
+Read the code at the patch's addresses first: what the 4 places decide, and whether one of them is shared with other
+complaints (which must stay).
+""", """
+- Same save with the option off. On: a player set to train in a new position goes a season without the complaint;
+  other complaints (playing time, contract) still come.
+""", """
+- Max: an option (off by default), or the way for everyone?
+"""),
+    idea('squad-status-at-once', 'asked', 'S', 'Change the squad status offer at once',
+         'in contract talks, the squad status offer (Squad Rotation, say) can be changed at once, without the wait '
+         '(a CM0102Patcher patch; asked for 5 December 2026)',
+         """
+In contract talks, the manager can change the squad status he offers (to Squad Rotation, say) and offer again at once,
+instead of waiting before the player hears a new one.
+""", """
+Asked for by a player (5 December 2026). The wait makes a talk that failed on the squad status alone drag on, or the
+player go elsewhere. The CM0102Patcher community has the patch (fairedinkum's "AllowInstantSquadStatusBiddingReset").
+""", """
+- The patch's notes: `docs/features/patcher/rules-transfers-and-money/README.md` (2 bytes in 2 places; the hints
+  `contract_screens_offer_contract_to_staff` 0x4dd0f0 and near `contract_screens_build_set_role_screen` 0x4dd6c0,
+  names to be checked by reading the code).
+- Nothing of the patcher is copied (no licence): the Bosman Edition makes the same change in its own code.
+""", """
+An option `squad_status_at_once` = off (default) / on. On: the contract screen lets the squad status be set again and
+the offer made again at once; the player's answer follows the game's own rules.
+""", GAME_OPTION_START + """
+Read the code at the patch's addresses first: what the wait is (a flag, a date) and whether the AI's own offers use it.
+""", """
+- Same save with the option off. On: an offer refused for its squad status can be changed and sent again the same
+  day; the AI clubs' talks are unchanged.
+""", """
+- Max: does it change how players answer (an offer sent again and again until one is taken)? Then a limit per day.
+"""),
     # ------------------------------------------------------------------ in the game
     idea('autosave-by-date', 'game', 'M', 'Autosave by date',
          'the game saves itself every month (or week) of game time, to its own slot',
