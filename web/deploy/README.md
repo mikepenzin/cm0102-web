@@ -96,6 +96,29 @@ engine `release.sh` and `stage.mjs` stop (a deploy without it locked those playe
 a player's report of 29 November 2026). `--jspi-only`, on either, deploys without it on purpose. To see what a live site
 serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them `/engine/asyncify/`.
 
+## From a cloud session
+
+A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
+deploys nothing). It takes the game files and both engines from the live site (`files.json`), stages `origin/main`
+with them (the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
+Docker in the session and deploys it with `fly deploy --local-only --wg=false`, then checks `/healthz`, the page and
+`files.json` (no file missing, two engines). The engines and the season tables go out as they are, with their
+versions, so players do not load them again. It deploys page and server changes only. `web/deploy/engine-guard.sh`
+compares main with the branch `deploy/engine`, the commit the live engines and season tables were built from, and
+stops the deploy when a file changed that may feed them (anything outside `web/`, `site/`, `.claude/`, `docs/`,
+`tools/research/` and the top-level `.md` files, and in them `docs/research/` and `web/*.cmake`): then build the
+engines on the Mac and use `release.sh`, which moves `deploy/engine` to the commit it deployed after building.
+A cloud deploy moves it too, as its engines are that commit's. `bash web/test/engine-guard-test.sh` tests the guard.
+
+Once, in the environment's settings (the cloud environment menu, Edit, Network secrets), the token of
+`fly tokens create deploy -a cm0102-web` for three hosts: `api.fly.io` and `api.machines.dev` (a token, sent as
+Bearer), and `registry.fly.io` (username and password: `x` and the same token). Fly's remote builder talks gRPC, which
+the session's proxy does not carry ("connecting to Depot builder: ... certificate signed by unknown authority"): that
+is why the image is built in the session. The first run downloads about 570 MB and takes some minutes; the push sends
+only the layers that changed.
+
+The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
+
 ## Accounts and cloud saves (optional)
 
 Sign in with Google and cloud saves (`web/README.md`, "Cloud saves") are off until their settings are on the app. Once:
