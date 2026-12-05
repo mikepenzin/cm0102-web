@@ -71,3 +71,17 @@
      is then dropped unrun by the next `ours()` check or the next start, because the account is there by then.
   3. If the store cannot answer the account check, the cleanup goes on as before (the existing "store not
      answering: try anyway" rule). It does not stop.
+
+### Reviewer verdict (2026-12-05 14:05 UTC): Fixed
+
+- Commit checked: 43a89f64 (and the merged head 6be0fb47 of `claude/gallant-ptolemy-h7v4s6`). `madeAgain()` runs
+  before every retry round (`ours()`) and before `keep` writes; `forgetLeftovers` drops a record unrun when the account
+  is there; the server passes `accountThere` to both the deletion and the start (merged head `web/server.mjs:772`,
+  `:823`). `accountThere` reads `accounts/<sub>.json` from `s3FromEnv(process.env)`, the same store and key as
+  `cloud.mjs` (`accountKey`, `cloud.mjs:309`; `cloudFromEnv` uses `s3FromEnv(env)`), and the deletion removes that
+  key before `onAccountDeleted` while the sign-in writes it only after `beforeAccountCreated`, so the guard is sound.
+- Tests run on the merged head: my own reproduction from the finding (machines A and B as two module instances, now
+  given `exists`): after the sign-in no step ran and no `forget/x.json` was left; after the restart nothing ran (it
+  failed on d7ac08b). `cd web && npm test`: 348 pass, 0 fail.
+- The three items left as is are as described and acceptable: (1) is the stated one-round window, (2) is now dropped
+  unrun by the account check, (3) only matters while the store is not answering, when the steps fail too.
