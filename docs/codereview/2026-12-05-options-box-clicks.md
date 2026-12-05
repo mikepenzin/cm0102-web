@@ -1,0 +1,62 @@
+# Review: claude/options-box-clicks (the Options box's value clicks)
+
+Branch `claude/options-box-clicks` at 71300b2174074b08bc4749fd2d88dc88ff4b3fa7, one commit, tests only, diffed against
+origin/main. Reviewed 2026-12-05 22:02 UTC at the orchestrator's request.
+
+## The new positions, checked against the layout code
+
+The rows are laid out by `column_x`, which is `160 + 570 * before / total` (src/recomp_rt/win/options_screen.c:359).
+The x range is ROW_X1 160 to ROW_X2 729.
+
+- **Two-value rows** use `weights_two` {48, 15, 15, 42} (:348). The first value spans x 388..459 (middle 423.5) and
+  the second x 459..530 (middle 494.5).
+  - On, Change and Test at 424 fall in the first span. This includes test_row's "Test" in column 1 (:445).
+  - Off and Classic at 494 fall in the second span.
+- **The Save folder row** uses `weights_path` {48, 15, 21, 36} (:349). Change spans x 388..459, and Open folder spans
+  x 459..559 (middle 509). The new click 509 is in Open folder's span.
+- **The row heights are unchanged:** y = 192 + 35 * row. The old clicks 371, 380, 452 and 473 were in the old spans of
+  {38, 17, 17, 48} and now fall in the label or the wrong value. The change is right.
+
+Every click the commit changes lands within a few pixels of its cell's middle.
+
+## Other tests that click these columns
+
+I searched tests/, web/test and tools for clicks at x 300..559 on a row y (192 + 35k) and for the old x values.
+Beyond the files this commit changes, I found only `tests/smoke/password_run.py:44` "click 420 227". That click is
+wrong on main as well as here: see C15.
+
+Two comments still give the old positions, which misleads whoever writes the next click. It is not a finding:
+- `tests/smoke/open_folder_run.py:38`: "Change at x 380, Open folder at 473".
+- `tests/smoke/options_box_run.py:50`: "first value at x 371, Off and the second value at 452".
+
+Not run here: the smoke runs. They need cm0102.exe and the game data, which are only in CI secrets.
+
+## C15: password_run.py clicks the Connection test's Test button, not the Game password field
+
+- Commit: on origin/main (the file as imported, last changed in 3f8e312), unchanged on 71300b2. It was not introduced
+  by this branch, but the orchestrator asked about other tests that click these columns.
+- File: tests/smoke/password_run.py:44 (`"3500 click 420 227"  # Game password`) and :46 (`"6000 click 200 227"`,
+  the row's label).
+- **What goes wrong.** On the start screen's box, the Network tab draws its rows in this order:
+  1. Online play, the only tab-3 switch row (options_screen.c:178), at y 192.
+  2. Then `network_rows(y)` (:478). On the start screen no game is on, so the early return at :485 does not apply. It
+     draws `test_row` at y 227 (:486), then the invite row, which is 0 high when the game is not listed (:454-458).
+  3. Then the Game password field at y 262: its widget spans x column_x(1)+2 = 390 to column_x(3)-4 = 526, and
+     y 264..292 (:491-495).
+
+  So "click 420 227" lands on the Connection test's "Test" choice (x 388..459), not in the field. errors_run.py:104
+  clicks the same point as the Test button, on the same start-screen box. The old layout put x 420 in column 1 as
+  well (old column 1 spanned 340..421), so this was already wrong before 40d9b77.
+  "type secret" then has no field to go to, and the host's settings.txt does not get `game_password = secret`.
+- **Failure scenario.** Run `python3 tests/smoke/password_run.py <cm0102_recomp> <game folder>`:
+  - Check 2, "the host's settings.txt holds game_password = secret", fails.
+  - With no password set, join1 is never asked for one, so check 3 (the password box opens twice) fails too.
+  - The run also starts a connection test that the test did not mean to start.
+
+  I could not run it here (no exe). The positions above are read from the code.
+- **Severity:** P3 (a test, not the game).
+- **Suggested fix:** "3500 click 458 278" (the middle of the field) and "6000 click 200 262" (the password row's label,
+  to end the text entry). Check that the run's log has no "connection test" line from the host before Network Play.
+  Then run password_run.py and see checks 2 and 3 pass.
+
+Clock note: the review time above should read 21:56 UTC (date -u at writing), not 22:02.
