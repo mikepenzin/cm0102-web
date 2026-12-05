@@ -11,13 +11,13 @@ Function map names (`docs/research/function-map/`) are hints. Before a spec, res
 
 Every change is reviewed before it reaches main. Work on your own `claude/<topic>` branch; the only push to main you
 make is the merge the orchestrator asks for (below). When the branch is ready and its checks pass, push it and tell the
-orchestrator: send_message to the session titled "Orchestrator agent controlling other agents", with the branch and its
-head SHA. If that session is not there, tell the owner. The review agent writes findings in `docs/codereview/` on
-`claude/code-review`, and they come back to the agent that wrote the code (the fixer if that agent is gone). Answer each
-one under the finding as `### Fix agent answer`, and push to the same branch: for a code defect, a test that fails
-first, then the fix; for one you do not take, why (the reviewer then gives Accepted or Disputed). Once every finding is
-Fixed or Accepted, the orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks
-again, then merge into main (no force-push, no rebase). After each such merge the orchestrator deploys main
-(`web/deploy/cloud-deploy.sh`, `web/deploy/README.md`). Two skills keep their own steps: a release (`release`) prepares
-on a `claude/release-x.y.z` branch reviewed like any change and merged by the publish after Max's yes; a slice build
-(`slice-build`) keeps its own two reviewers and merge.
+orchestrator: send_message to the session titled "CM01/02 - Orchestrator", with the branch and its head SHA. If that
+session is not there, tell the owner. The review agent writes findings in `docs/codereview/` on `claude/code-review`,
+and they come back to the agent that wrote the code (the fixer if that agent is gone). Answer each one under the finding
+as `### Fix agent answer`, and push to the same branch: for a code defect, a test that fails first, then the fix; for
+one you do not take, why (the reviewer then gives Accepted or Disputed). Once every finding is Fixed or Accepted, the
+orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks again, then merge into
+main (no force-push, no rebase). After each such merge the orchestrator deploys main (`web/deploy/cloud-deploy.sh`,
+`web/deploy/README.md`). Two skills keep their own steps: a release (`release`) prepares on a `claude/release-x.y.z`
+branch reviewed like any change and merged by the publish after Max's yes; a slice build (`slice-build`) keeps its own
+two reviewers and merge.
