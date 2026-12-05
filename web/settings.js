@@ -51,6 +51,9 @@ const GROUPS = () => [
     ['all_jobs_together', t('All jobs together'), t('When Job Information opens next'), null, 'all-jobs-together'],
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
   ]],
+  [t('Transfers'), [
+    ['board_allows_any_fee', t('Board allows any fee'), t('Deals go through; board confidence still drops'), null, 'board-allows-any-fee'],
+  ]],
 ];
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.

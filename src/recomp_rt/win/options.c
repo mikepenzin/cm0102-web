@@ -94,6 +94,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each staff profile and club staff list (chairman_attributes.c, chairman_attributes.py): only those screens change, never the game. */
     [OPT_CHAIRMAN_ATTRIBUTES] = {"chairman_attributes", KIND_SWITCH, "off", NULL,
         "chairman_attributes = on shows a chairman's attributes on his profile (Business Acumen, Discipline, Interference, Man Handling, Patience, Resources, Ambition), and his name in a club's Non-Playing Staff list opens that profile, as the Chairman Attributes patch of the CM0102 Patcher community did; other non-players such as Managing Directors show nothing new. These are values the original hides; the game itself plays the same."},
+    /* Read each time the board of a human's club finds a fee unrealistic (board_veto.c, board_veto.py). */
+    [OPT_BOARD_ALLOWS_ANY_FEE] = {"board_allows_any_fee", KIND_SWITCH, "off", NULL,
+        "board_allows_any_fee = on stops your board cancelling your transfers because they think the offer is unrealistic (a fee too high or above the club's money when you buy, too low when you sell), as the Don't Reject Offers patch of the CM0102 Patcher community did. The board's confidence in you still drops; a failed medical and a squad too small still cancel a deal. This changes the game: deals the original board would cancel go through."},
 };
 
 #define TEXT_MAX 1100

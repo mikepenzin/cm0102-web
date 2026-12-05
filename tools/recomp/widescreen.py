@@ -307,6 +307,11 @@ from chairman_attributes import INSNS as CHAIRMAN_ATTRIBUTE_INSNS  # noqa: E402
 
 assert not set(CHAIRMAN_ATTRIBUTE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(CHAIRMAN_ATTRIBUTE_INSNS)
+# The board's "offer unrealistic" veto lifted with the option board_allows_any_fee (board_veto.py).
+from board_veto import INSNS as BOARD_VETO_INSNS  # noqa: E402
+
+assert not set(BOARD_VETO_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(BOARD_VETO_INSNS)
 # A 4th column of hidden attributes on the player profile with the option hidden_attributes (hidden_attributes.py).
 from hidden_attributes import INSNS as HIDDEN_INSNS, PATCHES as HIDDEN_PATCHES  # noqa: E402
 
