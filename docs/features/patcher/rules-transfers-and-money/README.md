@@ -16,8 +16,13 @@ out; a squad status offer can be changed at once in contract talks; no unprotect
 
 ## How it would work in the Bosman Edition
 
-Some are fixes of the original that Max may want for everyone (season ticket money in the first season, the cash
-reset, which the Bosman Edition may already handle with its own money code). The rest are rules: new-game settings.
+DontRejectOffersV2 is done (asked for by a player, December 2026): the option `board_allows_any_fee`, off by default
+(Transfers tab of the Options box; Settings, Patches on the page, features.js `board-allows-any-fee`), as the patch:
+TRANSFER_MANAGER::check_board_veto 0x8cdb80 returns 0 at 0x8cdc55 with it on (src/recomp_rt/win/board_veto.c,
+tools/recomp/board_veto.py; docs/research/2026-12-05-board-veto.md, tests/smoke/board_veto_run.py).
+Of the others, some are fixes of the original that Max may want for everyone (season ticket money in the first season,
+the cash reset, which the Bosman Edition may already handle with its own money code). The rest are rules: new-game
+settings.
 
 How a rules change would come in (not as a screen option; the Bosman Edition's own rules work):
 

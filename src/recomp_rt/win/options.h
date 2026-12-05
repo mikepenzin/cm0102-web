@@ -46,6 +46,7 @@ typedef enum {
     OPT_HIDDEN_ATTRIBUTES,     /* switch, off: a 4th column of hidden attributes on the player profile (groups.c) */
     OPT_ALL_JOBS_TOGETHER,     /* switch, off: Job Information lists the jobs of every nation together (all_jobs.c) */
     OPT_CHAIRMAN_ATTRIBUTES,   /* switch, off: a chairman's attributes on his profile (chairman_attributes.c) */
+    OPT_BOARD_ALLOWS_ANY_FEE,  /* switch, off: the board does not cancel a human's deal as unrealistic (board_veto.c) */
     OPT_COUNT
 } OptionId;
 

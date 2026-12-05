@@ -21,6 +21,8 @@ the list): what it does, how it would come in, and the addresses and functions i
 - AllAvailableJobsInOnePlace (Misc; the player's "AllJobsTogether"): option `all_jobs_together`.
 - ChairmanAttributes (not in the patcher's repository; a forum patch): option `chairman_attributes`.
 - Both: docs/research/2026-12-04-jobs-and-chairman-options.md.
+- DontRejectOffersV2 (Misc; "the board refusing deals", the first that changes the game): option
+  `board_allows_any_fee`, Mike's yes on 5 December 2026. docs/research/2026-12-05-board-veto.md.
 
 ## Candidates: a screen only (the same kind)
 

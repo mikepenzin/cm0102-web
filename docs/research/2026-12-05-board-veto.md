@@ -95,3 +95,36 @@ happens; with the option off the code is the original's.
   the board cancels, on and off, differs by design and needs its own check (a saved game with an over-budget bid).
 
 Mike decides whether this rule change comes in, and with which wording.
+
+## Decision and build (5 December 2026)
+
+Mike: "as in the original patch. Same thing". So the option returns 0 at 0x8cdc55, as the patch's byte does, and the
+reason 0x17 is still written (0x8cdc4f), not the cleaner jump at 0x8cdc45 suggested above.
+
+- Option `board_allows_any_fee`, a switch, off by default (options.c; settings.txt says that it changes the game).
+- tools/recomp/board_veto.py: 0x8cdc55 `mov eax, 1` becomes `eax = rt_board_veto_unrealistic();`
+  (src/recomp_rt/win/board_veto.c): 1 with the option off, 0 with it on. Each time the game reaches the branch the log
+  says "recomp: board veto, offer unrealistic: stands" or "lifted"; the log writes nothing into the game.
+- The game's Options box: a fifth tab, Transfers (the Squads tab was full), placed third so the tab clicks of the
+  checks (x 244 and 304, 394, 534 and 584, 664 and 680) still reach Graphics, Squads, Game and Network. Label "Board
+  allows any fee", note "Deals go through; board confidence still drops".
+- The page: Settings, Patches, a group Transfers with the row (key `board-allows-any-fee`, Club Legends first), the
+  three texts in the ten languages; kept with the player (gameoptions.js KEPT_OPTIONS).
+
+## Seen
+
+start.sav (Test Smoke at Arsenal, 14.7.01), tests/smoke/board_veto_run.py: a £5M bid for Lee Shearer of Margate
+(valued at 18,000; the board allows up to £3.2M). Margate accept, the contract is agreed, on 16.7.01 the deal can be
+completed and Arsenal confirm it. On completion the board checks it:
+
+- off: news "Shearer deal vetoed", the log line once with "stands";
+- on: news "Arsenal get Shearer", the log line once with "lifted".
+
+## The game plays the same with the option off
+
+- smoke_run.py --same-save, start.sav: normal, again, off (every option off), board-on, board-off and locks (the
+  options of early access locked) give the same save: PASS. In these runs the board never meets an unrealistic deal,
+  so the option on changes nothing either.
+- --options (the box, now with five tabs): PASS.
+- A run with such a deal differs on and off by design (the deal goes through): board_veto_run.py checks it by the log.
+- Not run: the match check (--match), which needs prematch.sav; board-on/off are in MATCH_RUNS for it.
