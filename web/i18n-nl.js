@@ -1268,4 +1268,6 @@ export default {
   "Stop the news emails of CM 01/02 Web? You stay in the monthly draw.": "Geen nieuws van CM 01/02 Web meer per e-mail? Je blijft in de maandelijkse loting.",
   "Done: no more news emails. You are still in the draw.": "Klaar: geen nieuwsmails meer. Je doet nog mee aan de loting.",
   "That link did not work. Leave the draw in Account to stop all its emails.": "Die link werkte niet. Verlaat de loting in Account om geen enkele e-mail ervan meer te krijgen.",
+  "You are in the next draw.": "Je doet mee aan de volgende loting.",
+  "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} heeft een maand Club Legend gewonnen. De volgende loting is op {date}: één speler wint een maand Club Legend, meedoen is gratis.",
 };
