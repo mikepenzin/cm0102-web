@@ -85,6 +85,11 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     if (!had) log(`draw: ${user.sub} joined`);
     return { ok: true };
   }
+  // An account deleted (server.mjs, cloud.mjs onAccountDeleted): its entry goes, with the email and the name in it.
+  async function forget(sub) {
+    await s3.delete(entryKey(sub));
+    entriesCache = null;
+  }
   async function leave(user) {
     if (!user) return { status: 401, error: 'not signed in' };
     await s3.delete(entryKey(user.sub));
@@ -279,7 +284,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
 
   let timer = null, flusher = null;
   return {
-    join, leave, state, tick, admin, adminView, record, prizeOf, use, flush,
+    join, leave, forget, state, tick, admin, adminView, record, prizeOf, use, flush,
     start() {
       const run = () => tick().catch((e) => log(`draw: the hourly check failed: ${e.message}`));
       setTimeout(run, 30000);

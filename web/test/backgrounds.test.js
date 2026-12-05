@@ -31,7 +31,7 @@ before(async () => {
   cloudApi = cloud;
   // As server.mjs makes it: the admin is an account of the admin emails or the token.
   const backgrounds = createBackgrounds({ s3, presign: (m, k, o) => s3.presign(m, k, o), isDirect: () => direct, log: (t) => logs.push(t),
-    userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level,
+    userOf: (req) => cloud.liveUserOf(req), levelOf: async (user) => (await cloud.planOf(user)).level,
     isAdmin: (req) => req.headers.authorization === `Bearer ${TOKEN}` || admins.has(String(cloud.userOf(req)?.email ?? '').toLowerCase()) });
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
     stats: createStats({ store: null }), adminToken: TOKEN, admins: [...admins], cloud, backgrounds });
@@ -276,4 +276,13 @@ test('a deleted account takes its own pictures with it', async () => {
   assert.equal((await b.send('DELETE', '/api/account')).status, 204);
   assert.ok(![...s3fake.objects.keys()].some((k) => k.startsWith('backgrounds/users/2000004/')), 'its pictures are gone');
   assert.ok([...s3fake.objects.keys()].some((k) => k.startsWith('backgrounds/users/2000006/')), 'another account\'s stay');
+});
+
+test('a deleted account\'s session kept on another device adds no own picture (R1 of the review of 5 December)', async () => {
+  const a = browser(), b = browser();
+  await a.signIn({ sub: '2000016', email: 'boss@example.com' });   // an admin: own pictures whatever the level
+  await b.signIn({ sub: '2000016', email: 'boss@example.com' });
+  assert.equal((await a.send('DELETE', '/api/account')).status, 204);
+  assert.equal((await putMine(b, hex(7))).status, 401);
+  assert.ok(![...s3fake.objects.keys()].some((k) => k.startsWith('backgrounds/users/2000016/')));
 });

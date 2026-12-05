@@ -58,42 +58,64 @@ Commits: [be88bf4](https://github.com/mikepenzin/cm0102-web/commit/be88bf4a) (N2
 | N5 | `touch.js`: `pinchStart` turns the transition off before it reads the canvas's box. | Reproduced first: `sdl-check` "a pinch during the snap back" (touches sent in the page 0.5 ms after the snap; the browser's own touch input took 666 ms, too slow to land inside 180 ms) drifted 5 px; within 0.001 px after. Touch part of `sdl-check`: 37 ok. Real phones still to try. |
 | N6 | Nothing. | The same-save and on/off runs are the other session's (commit 070bf139); not run again here. |
 
-### R1: reproduced, and wider than the review said. Fix not done yet.
+### R1: fixed, with the other routes that take the session cookie
 
-Two tests in `web/test/shares.test.js`, marked `todo` so CI stays green until the fix; both fail today:
+Reproduced first by two tests in `web/test/shares.test.js` (committed as `todo` in 8bba86b8, plain tests now):
 
-1. **Interleaving (the review's case).** A share whose picture is written after the account's deletion has listed
-   its shares stays public: `forget` finds the owner object and deletes the picture and the text before they exist,
-   then the share writes them. Test: "a share made while its account is deleted goes with the account".
-2. **A session of a deleted account still works.** Sessions are sealed cookies (`cloud.mjs` `sessionOf`), checked
-   without reading the account record. Deleting the account clears the cookie of the browser that deleted it only.
-   Another device or browser signed in to the same account can still make shares afterwards, under the deleted
-   account's id. No race is needed. Test: "a session of a deleted account (another device keeps its cookie) makes no
-   share" (expects 401, gets 200).
+1. **Interleaving (the review's case).** A share whose picture was written after the account's deletion had listed
+   its shares stayed public.
+2. **A session of a deleted account still worked.** Sessions are sealed cookies (`cloud.mjs` `sessionOf`), checked
+   without reading the account record; deleting the account cleared the cookie of the deleting browser only. Another
+   device signed in to the same account could go on making shares, with no race.
 
-Planned fix: `createShares` takes `hasAccount(sub)`, which reads the account record fresh (`cloud.mjs` keeps a
-60-second cache, so a fresh read is needed). A share is refused when the account is gone, and after its writes the
-share checks again and removes itself if the account went meanwhile. That closes both cases: a deletion after the
-second check finds the owner object, because it was written first.
+Fix:
 
-Still to check: the other routes that take the session cookie the same way (Cloud Saves, own background pictures,
-data sets) may also accept a deleted account's session. That would overlap with R7.
+- `cloud.mjs` `liveSession`: a session counts only while its account record is there (every sign-in writes it; the
+  deletion removes it). The record is the one `account()` keeps a minute; this server's deletion forgets it at once,
+  the other machine's copy within the minute. A store that does not answer leaves the session as it is (an outage signs
+  no one out). A sign-in whose record cannot be written now fails ("the account could not be kept: try again") rather
+  than leaving a session with no record.
+- `/api/me` with such a cookie answers signed out and clears the cookie. Every route of `cloud.mjs` behind the session
+  (Cloud Saves, data sets, tactics, options, statistics answer, billing portal, account deletion) takes it as no one.
+- Exported as `liveUserOf(req)` and `hasAccount(sub)` (a fresh read). Used by share links (`shares.mjs`: refused when
+  the account is gone; after its writes the share checks `hasAccount` again and removes itself), own background
+  pictures (`backgrounds.mjs`), the draw's routes and the statistics and report routes (`server.mjs` `liveUser`).
+
+Found on the way, fixed too: **account deletion left the player's draw entry** (`draw/entries/<sub>.json`, with the
+email and the name), although `/privacy` says deleting the account removes it. `draw.mjs` `forget(sub)`, called on
+deletion with the statistics and the shares.
+
+Tests: `shares.test.js` (both cases), `cloud.test.js` "a deleted account's session kept on another device: signed out
+there, and it changes nothing" (and signing in again works), `cloud.test.js` "a sign-in whose account record cannot be
+written fails, and can be tried again" (written after the change), `backgrounds.test.js` (an admin's stale session adds no
+own picture), `draw.test.js` (`forget`, and join with a deleted account's session: 401). `npm test` 335 pass; browser
+checks cloud, backgrounds, draw, review, early and scout pass (scout timed out once in a Squad Hub step, then passed
+twice; main passed the same step).
+
+Left as they are, for a decision:
+
+- **Uploads straight to the store** (Cloud Saves `direct`, own pictures) presigned before a deletion can land after it:
+  a private file under a deleted account's id, reachable by no one. A sweep or a check at `direct=done` would close it.
+- **The draw's records** (`draws/<YYYY-MM>.json` keeps the winner's email; `prizes/<sub>.json`) stay after a deletion,
+  as the record of a month's draw. `/privacy` says each draw keeps the winner; whether a deleted winner's email should
+  go is Mike's call.
+- The page view of a link (`/s/<id>`) is cached five minutes: a deleted share can show that long.
 
 ### Not reached yet
 
 | ID | State |
 |---|---|
 | R2, R3 | Not checked. |
-| R4 | Not checked: Fly machine count and the deploy's overlap still to be confirmed. |
+| R4 | Not checked. One fact: `draw.mjs` says the site runs on two Fly machines ("so the two machines of Fly draw it once"), so the review's multi-instance case applies; deploy overlap still to confirm. |
 | R5 | One fact so far: the server sends `X-CM-Version` on every versioned file (`server.mjs` 116–125; `server.test.js` checks it). A missing header therefore means an older server or something between that drops headers. No change made, as the review advises. |
 | R6 | No change (an intended trade-off). |
-| R7 | Not checked. Related to R1's case 2 above. |
+| R7 | Not checked. A deleted account's session is now no one (R1), but R7's case is two live accounts in two tabs of one browser, which R1's fix does not cover. |
 | R8 | Agreed: the engine's early-access lock is a convenience, not a security boundary. |
 
 ### Order of work from here
 
-1. R1 fix (`hasAccount`), turning the two `todo` tests into plain tests.
-2. The same deleted-session check across the other cookie routes, and R7 with two accounts in two tabs.
+1. ~~R1 fix~~ and ~~the deleted-session check across the other cookie routes~~: done (above).
+2. R7 with two accounts in two tabs.
 3. R2 and R3 with delayed promises.
 4. R4 and R5 once the Fly topology is confirmed.
 5. N2's tests (put rejected at once; put and reader both failing).

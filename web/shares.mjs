@@ -94,10 +94,12 @@ export function sharePage({ id, title, text, lang }, site) {
 `;
 }
 
-// userOf(req): the account signed in on the request, or null; levelOf(user): its level (levels.mjs); early: early.mjs's
-// (the day of Season review), or null; site(): the site's address for the links ('https://cm0102.app'), else the request's.
-export function createShares({ s3, userOf = () => null, levelOf = async () => 'free', early = null, site = () => '', log = () => {},
-  now = () => Date.now() }) {
+// userOf(req): the account signed in on the request, or null (cloud.mjs liveUserOf: only while the account is there; a
+// promise or not); hasAccount(sub): whether the account is there now, read fresh; levelOf(user): its level (levels.mjs);
+// early: early.mjs's (the day of Season review), or null; site(): the site's address for the links
+// ('https://cm0102.app'), else the request's.
+export function createShares({ s3, userOf = () => null, hasAccount = async () => true, levelOf = async () => 'free', early = null,
+  site = () => '', log = () => {}, now = () => Date.now() }) {
   const siteOf = (req) => (site() || `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`).replace(/\/+$/, '');
   // An account's shares, oldest first: [{ id, ms, key }] (key: its own object; null for one of the first days' index).
   async function listOf(sub) {
@@ -129,7 +131,7 @@ export function createShares({ s3, userOf = () => null, levelOf = async () => 'f
     let fromHost = null;
     try { fromHost = from ? new URL(from).host : null; } catch { fromHost = 'bad'; }
     if (req.headers['x-cm'] !== '1' || (from && fromHost !== req.headers.host)) { req.resume(); send(res, 403, { error: 'not from this site' }); return; }
-    const user = userOf(req);
+    const user = await userOf(req);
     const no = await allowed(user);
     if (no) { req.resume(); send(res, no.status, { error: no.error }); return; }
     const title = clean(url.searchParams.get('title'), 120), text = clean(url.searchParams.get('text'), 600, true);
@@ -152,6 +154,14 @@ export function createShares({ s3, userOf = () => null, levelOf = async () => 'f
     await s3.put(ownerKey(user.sub, ms, id), Buffer.alloc(0), { type: 'application/octet-stream' });
     await s3.put(`shares/${id}.jpg`, body, { type: 'image/jpeg' });
     await s3.put(`shares/${id}.json`, Buffer.from(JSON.stringify({ title, text, lang, at, sub: user.sub })), { type: 'application/json' });
+    // The account deleted while these were written (its forget may have run before the picture was there): the share
+    // goes too. A deletion after this check finds the owner's object, written first, and takes the share with it.
+    if (!(await hasAccount(user.sub).catch(() => true))) {
+      await drop({ id, key: ownerKey(user.sub, ms, id) });
+      log(`shares: ${id} dropped: its account ${user.sub} was deleted meanwhile`);
+      send(res, 401, { error: 'not signed in' });
+      return;
+    }
     for (const old of mine.slice(0, Math.max(0, mine.length + 1 - MAX_KEPT))) await drop(old);
     log(`shares: ${id} by ${user.sub}`);
     send(res, 200, { id, url: `${siteOf(req)}/s/${id}` });

@@ -171,8 +171,12 @@ const json = (res, status, body) => {
 };
 // The draw's routes of the page (draw.mjs): its state for the banner (anyone), join and leave (signed in, from the
 // page), the Scout's use (a winner's, from the page).
+// The account of a request that writes for it: only while the account is there (cloud.mjs liveUserOf; a deleted
+// account's session kept on another device is none).
+const liveUser = async (cloud, req) => (cloud?.liveUserOf ? await cloud.liveUserOf(req) : cloud?.userOf(req)) ?? null;
+
 async function drawRoute(req, res, url, { draw, cloud }) {
-  const path = url.pathname, user = cloud?.userOf(req) ?? null;
+  const path = url.pathname, user = await liveUser(cloud, req);
   if (path === '/api/draw' && req.method === 'GET') { json(res, 200, await draw.state(user)); return; }
   if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST only' }); return; }
   const from = req.headers.origin;
@@ -194,7 +198,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
 
 async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw }) {
   const path = url.pathname;
-  const user = cloud?.userOf(req) ?? null;
+  const user = await liveUser(cloud, req);
   if (path === '/api/stats/choice') {
     // The player's answer to the question about the statistics, with no id: the count of answers on the admin page.
     if (req.method !== 'POST') { json(res, 405, { error: 'POST only' }); return; }
@@ -635,7 +639,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const store = s3FromEnv(process.env);
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
-  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await stats?.forget(sub); await shares?.forget(sub); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
+  const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await stats?.forget(sub); await shares?.forget(sub); await draw?.forget(sub); }, onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
@@ -658,12 +662,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The background pictures: in the same bucket, as the library. The admin is an account of CM_ADMIN_EMAILS or the token.
   const adminToken = process.env.CM_ADMIN_TOKEN && process.env.CM_ADMIN_TOKEN.length >= 16 ? process.env.CM_ADMIN_TOKEN : null;
   const backgrounds = store ? createBackgrounds({ s3: store, presign: (m, k, o) => (cloud?.presign ?? store.presign)(m, k, o),
-    isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t), userOf: (req) => cloud?.userOf(req) ?? null,
+    isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t), userOf: (req) => cloud?.liveUserOf(req) ?? null,
     levelOf: async (user) => (await cloud.planOf(user)).level,
     isAdmin: (req) => (adminToken && /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] === adminToken)
       || adminEmails.has(String(cloud?.userOf(req)?.email ?? '').toLowerCase()) }) : null;
   // The Season review's share links (shares.mjs): in the same bucket; the links name CM_PUBLIC_URL, else the request's host.
-  const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level,
+  const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level,
     early, site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), log: (t) => console.log(t) }) : null;
   console.log(shares ? 'share links: on (Season review, Share; /s/<id>)' : 'share links: off (they need the bucket and accounts)');
   console.log(backgrounds ? 'background pictures: on (admin page, Backgrounds; players: Settings, Backgrounds)' : 'background pictures: off (they need the bucket)');

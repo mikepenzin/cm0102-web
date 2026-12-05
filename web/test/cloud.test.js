@@ -347,6 +347,37 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
 });
 
+test('a deleted account\'s session kept on another device: signed out there, and it changes nothing', async () => {
+  google.user = { sub: '2000099', email: 'twodevices@example.com', email_verified: true, name: 'Two' };
+  const a = browser(), b = browser();
+  await a.signIn();
+  await b.signIn();
+  assert.equal((await (await b.get('/api/me')).json()).user.email, 'twodevices@example.com');
+  assert.equal((await a.send('DELETE', '/api/account')).status, 204);
+  // The other device: /api/me says signed out and clears its cookie; a change is refused and writes no record.
+  const me = await b.get('/api/me');
+  assert.equal((await me.json()).user, null);
+  assert.ok(me.headers.getSetCookie().some((c) => /Max-Age=0/.test(c)), 'the session cookie is cleared');
+  const opt = await b.send('POST', '/api/account/options', JSON.stringify({ options: {} }), { 'content-type': 'application/json' });
+  assert.equal(opt.status, 401);
+  assert.equal([...s3fake.objects.keys()].some((k) => k.includes('2000099')), false, 'no record written again');
+  // Signing in again makes a new account, and that session works.
+  await b.signIn();
+  assert.equal((await (await b.get('/api/me')).json()).user.email, 'twodevices@example.com');
+});
+
+test('a sign-in whose account record cannot be written fails, and can be tried again', async () => {
+  google.user = { sub: '2000098', email: 'storedown@example.com', email_verified: true, name: 'Down' };
+  const b = browser();
+  Object.assign(s3fake.faults, { failPuts: 10, failMatch: /^accounts\/2000098\.json$/ });
+  const r = await b.signIn();
+  assert.match(r.headers.get('location') ?? '', /account=error/);
+  assert.equal((await (await b.get('/api/me')).json()).user, null);
+  Object.assign(s3fake.faults, { failPuts: 0, failMatch: /./ });
+  await b.signIn();
+  assert.equal((await (await b.get('/api/me')).json()).user.email, 'storedown@example.com');
+});
+
 test('tactics in the cloud: one record per account, changed only from its last version, its files checked', async () => {
   google.user = { sub: '2000077', email: 'listed@example.com', email_verified: true, name: 'Listed' };
   const b = browser();

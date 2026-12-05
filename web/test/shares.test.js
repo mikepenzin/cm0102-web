@@ -30,7 +30,7 @@ before(async () => {
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40), google: google.google,
     log: () => {}, early, onAccountDeleted: (sub) => shares.forget(sub) });
   cloudApi = cloud;
-  shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early, site: () => SITE });
+  shares = createShares({ s3, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level, early, site: () => SITE });
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
     stats: createStats({ store: null }), cloud, shares, early });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -171,8 +171,8 @@ test('an account keeps its last MAX_KEPT shares: a newer one removes the oldest'
   await sh.forget('3000006');
 });
 
-// R1 of docs/cm0102-web-re-review-2026-12-05.md: both fail today (todo until the fix, shares.mjs hasAccount).
-test('a session of a deleted account (another device keeps its cookie) makes no share', { todo: 'R1: fix pending' }, async () => {
+// R1 of docs/cm0102-web-re-review-2026-12-05.md.
+test('a session of a deleted account (another device keeps its cookie) makes no share', async () => {
   await early.set('season-review', null);
   const a = browser(), b = browser();
   await a.signIn({ sub: '3000007', email: 'two@example.com' });
@@ -183,7 +183,7 @@ test('a session of a deleted account (another device keeps its cookie) makes no 
   assert.equal((await s3.list('shares/users/3000007/')).length, 0);
 });
 
-test('a share made while its account is deleted goes with the account', { todo: 'R1: fix pending' }, async () => {
+test('a share made while its account is deleted goes with the account', async () => {
   let alive = true, release, held;
   const gate = new Promise((r) => { release = r; }), reached = new Promise((r) => { held = r; });
   // The store: the share's picture waits until the account's deletion has run beside it.

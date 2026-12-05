@@ -481,7 +481,12 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   (`page: cloud saves: <name>: up (changed here)`).
 - While the game runs, a save in the browser is never replaced from the cloud; only new ones come in.
 - Saved games shows where each save is, and Remove takes one out of the cloud (it stays in the browser).
-- Account has Sign out and Delete account (the account and all its cloud saves). `/privacy` says what is kept.
+- Account has Sign out and Delete account (the account and all its cloud saves, its statistics, share links, own
+  background pictures and draw entry). `/privacy` says what is kept. A session counts only while its account record is
+  there (`cloud.mjs` `liveSession`; every sign-in writes the record, so a sign-in whose record is not written fails): a
+  cookie kept on another device after the deletion is signed out at its next `/api/me`, and the routes that write for
+  an account (Cloud Saves, options, share links, own pictures, the draw, reports) take it as no one. A share written
+  while its account is deleted checks the account again after its writes and goes (`shares.mjs` `hasAccount`).
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines

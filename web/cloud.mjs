@@ -297,6 +297,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const origin = (req) => publicUrl ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim()}://${req.headers.host}`;
   const secure = (req) => origin(req).startsWith('https:');
   const sessionOf = (req) => seal.open('s', readCookies(req)[SESSION]);
+  // A session counts while its account is there. Every sign-in writes the account's record and deleting the account
+  // removes it, so a cookie kept on another device stops at its next request (docs/cm0102-web-re-review-2026-12-05.md,
+  // R1). account() keeps a record a minute; this server's deletion forgets it at once. A store that does not answer
+  // leaves the session as it is: an outage signs no one out.
+  async function liveSession(req) {
+    const user = sessionOf(req);
+    if (!user) return null;
+    try { return (await account(user.sub)) ? user : null; } catch { return user; }
+  }
   const accountKey = (sub) => `accounts/${sub}.json`;
   const grantKey = (sub) => `grants/${sub}.json`;
   const saveKey = (sub, name) => `saves/${sub}/${b64u(name)}.gz`;
@@ -481,7 +490,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         catch (err) { log(`cloud: the welcome of ${user.sub}: ${err.message}`); }
       }
     } catch (err) {
-      log(`cloud: account ${user.sub} not written: ${err.message}`);      // the sign-in still holds; the plan is read later
+      // No record, no session (liveSession): the sign-in fails and can be tried again.
+      log(`cloud: account ${user.sub} not written: ${err.message}`);
+      finishSignIn(res, mode, false, 'the account could not be kept: try again');
+      return;
     }
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     finishSignIn(res, mode, true);
@@ -557,7 +569,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
   const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {} });
   async function me(req, res) {
-    const user = sessionOf(req);
+    const user = await liveSession(req);
+    if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
     if (!user) { send(res, 200, { auth: true, user: null, offer: offer(), maxSaves, early: await earlyFor('free') }); return; }
     const p = await planOf(user, true);              // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
@@ -1019,7 +1032,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (path === '/auth/google/callback' && method === 'GET') return signInCallback(req, res, url);
     if (path === '/auth/logout' && method === 'POST') { setCookie(res, SESSION, null, { secure: secure(req) }); send(res, 204); return; }
 
-    const user = sessionOf(req);
+    const user = await liveSession(req);
     if (path === '/api/billing/portal' && method === 'POST') {
       if (!user) { send(res, 401, { error: 'not signed in' }); return; }
       return billingPortal(res, user);
@@ -1073,6 +1086,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   return {
     // The account signed in on this request ({ sub, email, name }), or null: statistics and the admin page.
     userOf: (req) => sessionOf(req),
+    // The same, only while the account is there (liveSession): for a request that writes for the account.
+    liveUserOf: (req) => liveSession(req),
+    // Whether the account's record is there now (a fresh read): a write that ran beside a deletion checks it after.
+    hasAccount: async (sub) => Boolean(await account(sub, true)),
     // Resolves once the store's CORS rules are set, or found not to be: whether the page may go to the store directly.
     directReady: directReady.then(() => direct),
     // Whether pages go straight to the store now (a later check may turn it on), and the address their links name

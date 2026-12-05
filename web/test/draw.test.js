@@ -50,6 +50,18 @@ test('joining: signed in, of age, the name shown, not living in Italy; once, unt
   } finally { await s.close(); }
 });
 
+test('a deleted account leaves the draw: its entry, with the email and the name, goes (forget)', async () => {
+  const s = await setUp();
+  try {
+    await s.draw.join(user('1'), ok);
+    await s.draw.join(user('2'), ok);
+    await s.draw.forget('1');
+    const st = await s.draw.state(user('1'));
+    assert.equal(st.joined, false);
+    assert.equal(st.entries, 1, 'the other player stays');
+  } finally { await s.close(); }
+});
+
 test('the draw: on the 1st for the month before, once, among those who can win; the prize and the winner\'s email', async () => {
   const s = await setUp({ plans: { 3: { level: 'legend', paidLevel: 'legend' }, 4: { level: 'squad', paidLevel: 'squad' } } });
   try {
@@ -334,10 +346,12 @@ test('the routes: the banner for everyone, join and leave from the page only, th
   mkdirSync(join(tmp, 'game')); mkdirSync(join(tmp, 'build'));
   writeFileSync(join(tmp, 'game', 'cm0102.exe'), 'MZ');
   writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
-  const users = { u1: user('1'), boss: user('99', 'The Boss') };
+  const users = { u1: user('1'), boss: user('99', 'The Boss'), gone: user('3') };
   const used = [];
   const draw = { ...s.draw, use: async (sub, kind) => { used.push(`${sub} ${kind}`); } };
-  const cloud = { userOf: (req) => users[req.headers.cookie] ?? null, handle: (req, res) => { res.writeHead(200); res.end('{}'); } };
+  // gone: the session of an account deleted on another device (cloud.mjs liveUserOf: none).
+  const cloud = { userOf: (req) => users[req.headers.cookie] ?? null, liveUserOf: async (req) => (req.headers.cookie === 'gone' ? null : users[req.headers.cookie] ?? null),
+    handle: (req, res) => { res.writeHead(200); res.end('{}'); } };
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), cloud, draw,
     stats: createStats(), admins: ['99@example.com'] });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -350,6 +364,7 @@ test('the routes: the banner for everyone, join and leave from the page only, th
     assert.equal(st.drawOn, '2026-12-01');
     assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: ok })).status, 403, 'only from the page (its header)');
     assert.equal((await call('POST', '/api/draw/join', { body: ok, headers: { 'x-cm': '1' } })).status, 401, 'signed in only');
+    assert.equal((await call('POST', '/api/draw/join', { cookie: 'gone', body: ok, headers: { 'x-cm': '1' } })).status, 401, 'a deleted account\'s session');
     assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: { ...ok, notItaly: false }, headers: { 'x-cm': '1' } })).status, 400);
     assert.equal((await call('POST', '/api/draw/join', { cookie: 'u1', body: ok, headers: { 'x-cm': '1' } })).status, 200);
     assert.equal((await (await call('GET', '/api/draw', { cookie: 'u1' })).json()).joined, true);

@@ -124,7 +124,7 @@ export function createBackgrounds({ s3, presign = (m, k, o) => s3.presign?.(m, k
       const from = req.headers.origin;
       if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); send(res, 403, { error: 'not from this site' }); return; }
     }
-    const user = userOf(req);
+    const user = await userOf(req);             // cloud.mjs liveUserOf: a deleted account's session is none
     if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
     if (!await isAdmin(req) && await levelOf(user).catch(() => 'free') !== 'legend') { req.resume(); send(res, 403, { error: 'Club Legends only' }); return; }
     const own = async () => (await s3.list(userPrefix(user.sub))).filter((o) => /\/[0-9a-f]{16}\.jpg$/.test(o.key))
