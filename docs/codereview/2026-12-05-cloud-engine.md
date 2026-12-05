@@ -35,6 +35,28 @@ copied together; the build script runs under `set -euo pipefail` (`cmake --build
   `--build-engine` on a commit that only adds a file under `docs/research/` stages both engines with the live
   `version` values.
 
+### Fix agent answer
+
+Taken. The step that puts the built files into the copy of the live folders is now `web/deploy/take-built.sh`, which
+`cloud-deploy.sh` runs instead of the copies. Each engine's `.js` and `.wasm` are compared with the live ones and
+taken only when either differs, and then both together, because the version is the `.wasm`'s time: a changed `.js`
+under an old version would stay in players' caches. Each season table is compared the same way, and a missing built
+file stops the deploy. Test first: `web/test/take-built-test.sh` (five cases: changed engine taken with its time,
+unchanged engine keeps its live time, changed and unchanged season table, a `.js`-only change takes its `.wasm`
+too) failed before the script existed and passes now. The dry run on main (C9) still takes both engines, as
+`heap.c` changes their bytes.
+
+### Reviewer verdict (2026-12-05 16:09 UTC): Fixed
+
+- Checked 18724e5 (branch head): `web/deploy/take-built.sh` replaces the copies in `cloud-deploy.sh`. Per engine it
+  compares both `.js` and `.wasm` with the live copy and takes the pair, with the build time, only when either differs;
+  otherwise both keep their live time, so the version (the `.wasm` time) stays. Season tables: each live table is
+  compared with the built one and taken only when it differs. A built file that is missing now stops the deploy
+  (`need`), where the old loop kept the live table silently (the residue of my withdrawn C13).
+- Test run: `bash web/test/take-built-test.sh` on the branch: 5/5 ok (changed engine taken with its time; unchanged
+  engine keeps its time, `.js` and `.wasm`; changed table taken; unchanged table keeps its time; a changed `.js` alone
+  takes its `.wasm` too).
+
 ## C13: a season table the build did not make is silently left at the live one, and then `deploy/engine` says it is current
 
 - Commit: 81210bf
