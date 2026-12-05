@@ -25,8 +25,8 @@ unhandled-rejection case was review N2, fixed since by be88bf4 and tested by a01
   Before this commit the same read was made only on the path that stops anyway (`heap.c:407`, the "not a heap block"
   fatal). The runtime already has the check for this (`rt_readable`, `rt.h:64-67`); the new code does not use it. The
   stack words it reads next (`cpu.esp + 4*i`) are safe.
-- Failure scenario: a game function that keeps, say, -50000 (0xffff3cb0) in ebp frees a 64-byte block (room 64 is
-  the most common small class after 16-48: any 49 to 64 byte object). `freed_note` reads 0xffff3cb4; the browser's
+- Failure scenario: a game function that keeps, say, -50000 (0xffff3cb0) in ebp frees a 64-byte block (room 64:
+  any object of 49 to 64 bytes). `freed_note` reads 0xffff3cb4; the browser's
   memory is about 2 GB; the engine traps. In the native build the 4 GB reservation makes the same read harmless, so
   the native and same-save runs do not show it. Not reproduced: I did not find a specific caller with such an ebp;
   the risk is in the read itself, on a hot path of every game.
