@@ -175,3 +175,31 @@ second upload. `review-check` all ok.
 3. ~~R2 and R3 with delayed promises~~: done (above; R2's cap across two machines goes with R4).
 4. R4 and R5 once the Fly topology is confirmed.
 5. N2's tests (put rejected at once; put and reader both failing).
+
+### Fix agent answer (2026-12-05 12:35)
+
+**N2: the two tests the review asked for.**
+
+- Root cause (fixed earlier in [be88bf4a](https://github.com/mikepenzin/cm0102-web/commit/be88bf4a)): in
+  `download`'s lazy path, `cache.put` was a rejecting promise awaited only after the body was read. A refusal
+  that came while the body was read was an unhandled rejection. When the reading failed first, the promise was never
+  awaited at all. The fix turns the refusal into a value from the start (`web/loader.js:808`) and throws it after
+  the read (`web/loader.js:816-817`).
+- Proposed solution: no code change. Add the two tests the review asked for.
+- Fix commit: [a01660f6](https://github.com/mikepenzin/cm0102-web/commit/a01660f6), on
+  `claude/gallant-ptolemy-h7v4s6`.
+- Affected files: `web/test/page-check.cjs:248-293` (the two tests) and `web/README.md:1442-1445` (what
+  page-check covers).
+- The tests: a JSPI start where `Cache.put` refuses `Data/staff.dat` (38 MB, a file that stays in the cache).
+  1. "the cache refuses a large game file at once": `put` rejects at once.
+  2. "the first try's body breaks and the cache refuses it too": the first try's body breaks after 1 KB (a
+     `TypeError`), and `put` rejects 300 ms later, after the reading failed.
+
+  Each test requires all of the following: the game starts; the log says the file was read into memory for this
+  visit; in test 2, the log says the file was asked for again; there is no `unhandledrejection` event; and there is no
+  page error.
+- Test results:
+  - With the fix: `page-check.cjs` full run, 147 ok, 0 FAIL. Both new tests ok.
+  - With `loader.js` lines 808 and 816-817 put back as they were before be88bf4a: both new tests FAIL, each with an
+    unhandled rejection (`"unhandled":["N2 refused at once"]` and `"unhandled":["N2 refused late"]`). No other
+    test failed. `loader.js` was restored afterwards.
