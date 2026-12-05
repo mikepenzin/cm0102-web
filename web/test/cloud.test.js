@@ -16,6 +16,7 @@ import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 
 let tmp, s3fake, google, base, server, logs, cloudApi;
 const created = [];                                     // the welcomes the server would send (onAccountCreated)
+const cleanupLeft = new Set(), cleanupAsked = [];       // accounts whose deletion's cleanup is still to finish (beforeAccountCreated)
 
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-cloud-test-'));
@@ -27,7 +28,8 @@ before(async () => {
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
     cloudUsers: ['Listed@Example.com'], upgradeUrl: 'https://example.com/support', maxSaves: 3, google: google.google, log: (t) => logs.push(t),
-    onAccountCreated: (a) => { created.push(a); } });
+    onAccountCreated: (a) => { created.push(a); },
+    beforeAccountCreated: async (sub) => { cleanupAsked.push(sub); if (cleanupLeft.has(sub)) throw new Error('cleanup still failing'); } });
   cloudApi = cloud;
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -376,6 +378,21 @@ test('a sign-in whose account record cannot be written fails, and can be tried a
   Object.assign(s3fake.faults, { failPuts: 0, failMatch: /./ });
   await b.signIn();
   assert.equal((await (await b.get('/api/me')).json()).user.email, 'storedown@example.com');
+});
+
+test("an account deleted with its cleanup unfinished is made again only once the cleanup is done", async () => {
+  google.user = { sub: '2000097', email: 'again@example.com', email_verified: true, name: 'Again' };
+  const b = browser();
+  cleanupLeft.add('2000097');
+  const r = await b.signIn();
+  assert.match(r.headers.get('location') ?? '', /account=error/, 'the sign-in fails while the cleanup cannot finish');
+  assert.equal((await (await b.get('/api/me')).json()).user, null);
+  assert.deepEqual(cleanupAsked.filter((x) => x === '2000097'), ['2000097']);
+  cleanupLeft.delete('2000097');
+  await b.signIn();
+  assert.equal((await (await b.get('/api/me')).json()).user.email, 'again@example.com');
+  await b.signIn();                                       // an account that is there: no cleanup asked
+  assert.equal(cleanupAsked.filter((x) => x === '2000097').length, 2);
 });
 
 test('tactics in the cloud: one record per account, changed only from its last version, its files checked', async () => {

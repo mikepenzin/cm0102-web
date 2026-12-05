@@ -489,7 +489,10 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   while its account is deleted checks the account again after its writes and goes (`shares.mjs` `hasAccount`).
   The statistics, share links and draw entry are forgotten each on its own (`server.mjs` `forgetAccount`): one that
   fails is tried again after 5 s, 1 min and 10 min, and kept in `forget/<sub>.json` until done, so the next start of
-  the server takes it up again (`forgetLeftovers`).
+  the server takes it up again (`forgetLeftovers`). Each deletion's cleanup has a generation of its own (in the
+  record): a sign-in that would make the account again finishes what is left first (`finishPending`, through
+  `cloud.mjs` `beforeAccountCreated`; while a step still fails the sign-in fails, "try again"), and an older retry or
+  restart then stops, so it never removes the new account's data.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
