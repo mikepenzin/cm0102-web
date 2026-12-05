@@ -35,3 +35,15 @@ unhandled-rejection case was review N2, fixed since by be88bf4 and tested by a01
 - Suggested fix: `freed[k].callers[n++] = rt_readable(cpu.ebp + 4) ? rd32(g_mem, cpu.ebp + 4) : 0;` (the same
   check for `heap.c:407` costs nothing). Test: a runtime unit test or a smoke run that sets `cpu.ebp` to 0xfffffff0
   before a free of a 64-byte block and checks that the free completes (and, under the browser build, does not trap).
+
+## Catch-up of two more (additional-dev session): 40d9b77, b328d12 — nothing actionable
+
+- 40d9b77 (engine code, `src/recomp_rt/win/options_screen.c`, in the live engines): the options box's column weights
+  change; both tables still sum to 120 as before, so the row width (`ROW_X1`..`ROW_X2`) is unchanged. A layout change
+  of the box only; no game data.
+- b328d12 (engine code, in the live engines; it is the commit `deploy/engine` will start from): with
+  `chairman_attributes` on, the jump at 0x4617c4 in `club_screen_draw_info_tab` 0x460590 takes the button path for a
+  chairman too, the same developers' bit (0x4617bf) the profile's jump 0x87b11c reads; addresses cited in
+  `tools/recomp/chairman_attributes.py` and `chairman_attributes.c`, as CLAUDE.md asks. Off, the original runs. The
+  option is already behind early access (`web/features.js` `chairman-attributes`, its row in `web/settings.js`), and
+  the commit's checks (patch_options_run.py chairman-club and chairman-club-days, same-save runs) cover on and off.
