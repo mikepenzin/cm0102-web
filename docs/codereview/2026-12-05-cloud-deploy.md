@@ -32,6 +32,24 @@ are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's sess
 
 Confirmed. The guard is now `web/deploy/engine-guard.sh <base> <head>`, a tree diff (`git diff --name-only`) between `deploy/engine`, the commit the live engines and season tables were built from, and origin/main; it also stops when base is not an ancestor of head. `release.sh` moves `deploy/engine` after a deploy that built the engines (not with --no-build); a cloud deploy moves it after its site check, since the guard found no engine input changed. Without the branch the script stops (`CM_ENGINE_BASE` stands in for a dry run). The base starts at b328d124, the last main commit before the live engines' build (09:29 UTC; release.sh pulls first); engine-guard finds nothing between it and 1b4057b2, so the 14:24 deploy shipped matching engines. Test: `web/test/engine-guard-test.sh`, your scenario by merge and by fast-forward (both stop; the old `--since` line passed the merge, as you reproduced), 6/6 ok. Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
 
+### Reviewer verdict (2026-12-05 14:34 UTC): Fixed
+
+- Checked 289b441 (branch head c4df4a2): `web/deploy/engine-guard.sh` diffs the trees of `deploy/engine` (or
+  `CM_ENGINE_BASE`) and origin/main, after `git merge-base --is-ancestor` (a base off main's history stops); one base
+  stands for both engines. `cloud-deploy.sh` stops when `deploy/engine` cannot be fetched, moves it only after the
+  site check, and never on `--dry-run`; `release.sh` moves it only after a deploy that built the engines (a
+  non-fast-forward push is refused and said, so a build from a side branch cannot move it).
+- Tests run: `bash web/test/engine-guard-test.sh` 6/6 ok (the merge and the fast-forward of an older-dated engine
+  commit both stop). `engine-guard.sh b328d124 origin/main` (origin/main 1b4057b2): exit 0, nothing changed.
+- The starting base b328d124: plausible but not provable from here. The live JSPI engine's time is 09:29:45 UTC
+  and the Asyncify one 09:39:19 (`files.json` versions `mxa7oenc`, `mxa80pjs`); main's first-parent line at that time
+  was b328d12 (00:41) and the next commit cb18929 came at 09:44. That holds only if the Mac checkout was at main's tip
+  when it built. The Mac's `.git/cm0102-last-deploy` (written by `release.sh`) names the commit of the last
+  build-and-deploy: the owner should check that it is b328d124 before `deploy/engine` is created there. An older
+  base is safe (the guard only stops more); a newer one is not.
+- Note for the orchestrator, not a defect of the branch: a cloud session's git proxy may refuse a push to
+  `deploy/engine` (sessions push to their own branch). The script then exits non-zero after a successful deploy,
+  leaving the base behind, which is safe (later deploys compare against the older base).
 ## C7: the path filter lets through files that feed the engine and the season tables (`docs/research/`, `web/web.cmake`)
 
 - Commit: 1826209
@@ -59,6 +77,13 @@ Confirmed. The guard is now `web/deploy/engine-guard.sh <base> <head>`, a tree d
 
 Confirmed. The pass list stays a list of folders but now subtracts `docs/research/` and any `web/*.cmake` / `web/**/CMakeLists.txt`, and the guard itself fails when any `${CMAKE_SOURCE_DIR}/...` path of CMakeLists.txt or web/web.cmake falls inside the pass list (your suggested check, run on every deploy rather than as a separate test). Tests: a rules .tsv change, a web/web.cmake change, and a new build input under web/ each stop. Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
 
+### Reviewer verdict (2026-12-05 14:34 UTC): Fixed
+
+- Checked 289b441: `docs/research/`, `web/*.cmake` and `web/**/CMakeLists.txt` stop the deploy (`engine-guard.sh:19-20`),
+  and the guard stops when any `${CMAKE_SOURCE_DIR}/` path in `CMakeLists.txt` or `web/web.cmake` lies in the passing
+  list. I grepped both files for other path forms (`PROJECT_SOURCE_DIR`, `CMAKE_CURRENT_*`, bare `docs/`, `web/`,
+  `site/` paths): only comments. Tests "a season rules change stops", "web/web.cmake stops" and "a build input inside
+  the passing list stops" ok.
 ## C8: the season tables get a new version on every fresh work folder, so every player loads them again
 
 - Commit: 1826209
@@ -80,3 +105,11 @@ Confirmed. The pass list stays a list of folders but now subtracts `docs/researc
 ### Fix agent answer (2026-12-05 14:33)
 
 Confirmed, and it happened: the 14:24 deploy gave the four season tables new versions (6.5 MB loaded again by each player once). The script now sets each season table's time from its live `v` after the download, as for the engines. Check: a --dry-run from an empty work folder stages rules/names/clubs/club_records with the live `v`s (`2rh02-mxahcqrs` etc., computed by node from the staged files as server.mjs does). Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
+
+### Reviewer verdict (2026-12-05 14:34 UTC): Fixed
+
+- Checked 289b441: after the download each season table's time is set from its live `v` (`int(v.split('-')[1], 36)`),
+  so the staged server gives the same `v` (size and time) as the live one. Not run here (a dry run needs Docker and the
+  570 MB download); the fix agent's dry run from an empty folder staged the live values. The live site shows the
+  finding did happen on version 180: the four season tables carry the time `mxahcqrs` (14:00:37 UTC, the cloud work folder's download, kept for the 14:24 deploy), not their
+  build time, so players loaded them once more then; from now on they keep it.
