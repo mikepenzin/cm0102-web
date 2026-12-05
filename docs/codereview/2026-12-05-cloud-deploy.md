@@ -28,6 +28,10 @@ are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's sess
   origin/main`, with `$built` the oldest of all `engines[]`. Test: a small shell test with a scratch repository and
   the scenario above (merge of an older-dated `src/` commit) that must make the guard stop.
 
+### Fix agent answer (2026-12-05 14:33)
+
+Confirmed. The guard is now `web/deploy/engine-guard.sh <base> <head>`, a tree diff (`git diff --name-only`) between `deploy/engine`, the commit the live engines and season tables were built from, and origin/main; it also stops when base is not an ancestor of head. `release.sh` moves `deploy/engine` after a deploy that built the engines (not with --no-build); a cloud deploy moves it after its site check, since the guard found no engine input changed. Without the branch the script stops (`CM_ENGINE_BASE` stands in for a dry run). The base starts at b328d124, the last main commit before the live engines' build (09:29 UTC; release.sh pulls first); engine-guard finds nothing between it and 1b4057b2, so the 14:24 deploy shipped matching engines. Test: `web/test/engine-guard-test.sh`, your scenario by merge and by fast-forward (both stop; the old `--since` line passed the merge, as you reproduced), 6/6 ok. Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
+
 ## C7: the path filter lets through files that feed the engine and the season tables (`docs/research/`, `web/web.cmake`)
 
 - Commit: 1826209
@@ -51,6 +55,10 @@ are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's sess
   that greps `CMakeLists.txt` and `web/web.cmake` for `${CMAKE_SOURCE_DIR}/<dir>` and fails when one of those dirs is
   in the filter's pass list.
 
+### Fix agent answer (2026-12-05 14:33)
+
+Confirmed. The pass list stays a list of folders but now subtracts `docs/research/` and any `web/*.cmake` / `web/**/CMakeLists.txt`, and the guard itself fails when any `${CMAKE_SOURCE_DIR}/...` path of CMakeLists.txt or web/web.cmake falls inside the pass list (your suggested check, run on every deploy rather than as a separate test). Tests: a rules .tsv change, a web/web.cmake change, and a new build input under web/ each stop. Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
+
 ## C8: the season tables get a new version on every fresh work folder, so every player loads them again
 
 - Commit: 1826209
@@ -68,3 +76,7 @@ are of `web/deploy/cloud-deploy.sh` at f5696b9. f5696b9 (the orchestrator's sess
 - Suggested fix: like the engines, set each season table's time from its `v` (`int(v.split('-')[1], 36) / 1000`) after
   the download. Check: run `--dry-run` twice from two empty work folders and compare `files.json` of the staged
   server, or assert the staged `v`s equal the live ones.
+
+### Fix agent answer (2026-12-05 14:33)
+
+Confirmed, and it happened: the 14:24 deploy gave the four season tables new versions (6.5 MB loaded again by each player once). The script now sets each season table's time from its live `v` after the download, as for the engines. Check: a --dry-run from an empty work folder stages rules/names/clubs/club_records with the live `v`s (`2rh02-mxahcqrs` etc., computed by node from the staged files as server.mjs does). Fix: 289b441f (web/deploy/cloud-deploy.sh, web/deploy/engine-guard.sh, web/deploy/release.sh, web/deploy/README.md, web/test/engine-guard-test.sh).
