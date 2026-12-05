@@ -8,3 +8,12 @@ a new release comes in with the skill `bosman-update`. Every new feature is Club
 too: its own key in `web/features.js` and on its row in `web/settings.js` (GROUPS, the fifth field).
 
 Function map names (`docs/research/function-map/`) are hints. Before a spec, research claim or code change relies on a function of the original, read that function's code and cite its address in the doc.
+
+Every change is reviewed before it reaches main. Work on your own `claude/<topic>` branch and never push to main
+yourself. When the branch is ready and its checks pass, push it and tell the orchestrator: send_message to the session
+titled "Orchestrator agent controlling other agents", with the branch and its head SHA. If that session is not there,
+tell the owner. The review agent writes findings in `docs/codereview/` on `claude/code-review`, and they come back to
+the agent that wrote the code (the fixer if that agent is gone). Answer each one with a test first, then the fix, under
+the finding as `### Fix agent answer`, and push to the same branch. Once every finding is Fixed or Accepted, the
+orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks again, then merge
+into main (no force-push, no rebase). Deploying stays the owner's, and so does a release (the skill `release`).
