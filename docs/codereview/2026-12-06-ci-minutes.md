@@ -66,3 +66,5 @@ Commit checked: 7ecf3aa.
   (function-map/*.cpp.md) read. A research note at the top level of docs/research still triggers nothing.
 - The YAML parses (python yaml), and the two path lists are identical.
 - The header comment names both readers.
+
+Correction (2026-12-06 18:18 UTC) to the verdict above: the commit checked is 58a41e7909ce32df0e0e1671591f8f6b04b97153, the head of claude/ci-minutes when it was fetched; 7ecf3aa, the SHA given to the reviewer, names no commit. The native.yml and the answer checked are those of 58a41e7. The verdict stands: Fixed.
