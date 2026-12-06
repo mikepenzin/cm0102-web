@@ -70,3 +70,45 @@ Owner-settled, so not findings: no early access, and device names not translated
   - In `listNotes`, read at most that many.
 - **Suggested test (cloud.test.js style).** Post `maxSaves * 4 + 1` notes with distinct device ids: the last is
   refused (4xx), and `GET /api/saves` returns at most the bound in `unsent`.
+
+### Fix agent answer
+
+Fixed, test first. I took "refuse the new note": dropping the oldest would let a flood of notes push out a real
+device's note, while refusing keeps the notes already there and costs a real device nothing until the bound.
+
+- **Test** (web/test/cloud.test.js, "the notes of an account are bounded (code review C19)"):
+  - It leaves `maxSaves * 4` notes (12 here), each with a device id of its own, and then one more.
+  - The extra note must be refused, and a note already there may still be left again.
+  - It then puts 20 more notes straight into the store, as two writes at once could. The list must still return
+    the bound at most and read no more than that many notes from the store.
+  - Before the fix it failed: `expected: 507, actual: 204`.
+- **Fix** (web/cloud.mjs):
+  - `maxNotes = maxSaves * 4`.
+  - `writeNote` lists the account's notes once. Past the bound it answers 507 ("an account keeps N notes of saves
+    not in the cloud at most") unless the note's own key is already there, since a device leaving its note again
+    adds nothing.
+  - `notesOf` reads at most `maxNotes` of the listed keys, so a GET /api/saves makes at most that many store GETs.
+  - Notes past 14 days, and notes of a version the cloud has, are still deleted by the list, which frees room.
+- **README:** Cloud saves names the bound.
+- **Checks:**
+  - `npm test`: pass 366, fail 0.
+  - `node --test test/cloud.test.js test/cloudnote.test.js`: pass 39.
+  - cloud-check: all ok.
+
+### Reviewer verdict (2026-12-06 10:33 UTC): Fixed
+
+Evidence:
+
+- I read 92dedba on claude/cloud-unsent-note.
+  - `writeNote` lists `unsent/<sub>/` and refuses a new key with 507 once the account holds `maxSaves * 4` notes.
+    The same key, meaning the same save and device left again, still goes through.
+  - `notesOf` reads at most `maxNotes` objects, so a list's store reads are bounded even when a race put more notes in
+    the store.
+  - The page's `leaveNotes` only logs a refused note, so a 507 breaks nothing.
+- **Tests on 92dedba:**
+  - `npm test`: pass 366, fail 0.
+  - Failing first: with 41c25bb's cloud.mjs, the new test "the notes of an account are bounded" fails (cloud.test.js
+    22). It passes on the branch.
+- **A small leftover, not a finding:** notes past the bound that came in by a race are never read, so neither
+  `listNotes` nor its 14-day rule removes them. Only `dropCloudFiles` (and `clearNotes` for their name) does. Such
+  notes are few, because the race needs two writes at once.
