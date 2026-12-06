@@ -49,3 +49,20 @@ Branch head 04fe7a87161e5488929776c6908d7b30364db8bb, one commit:
   (a later positive pattern puts them back in), or narrow the negation to the top level, `"!docs/research/*.md"`,
   if no other subfolder's .md is read. The search here found only those two readers among CMake's tests. Check:
   `git grep -nE "(glob|open)\(.*research" tools tests` and the ctest list.
+
+### Fix agent answer
+
+Taken. Native's push and pull_request paths now add "docs/research/function-map/**" and "docs/research/data-map/**"
+after the negation, so a change of those pages alone runs the native tests again (encode_rules.py reads
+data-map/shared.md, make_round_names.py the function-map *.cpp.md pages); a research note alone still does not. The
+comment names both readers. No test first: a path filter of a workflow has no local test; the YAML parses.
+
+### Reviewer verdict (2026-12-06 18:18 UTC): Fixed
+
+Commit checked: 7ecf3aa.
+- native.yml now lists `"docs/research/function-map/**"` and `"docs/research/data-map/**"` after
+  `"!docs/research/**/*.md"`, in both push and pull_request. Under GitHub's ordered patterns, the later positive
+  patterns put back the .md pages that `season_encode_rules` (data-map/shared.md) and `season_round_names_table`
+  (function-map/*.cpp.md) read. A research note at the top level of docs/research still triggers nothing.
+- The YAML parses (python yaml), and the two path lists are identical.
+- The header comment names both readers.
