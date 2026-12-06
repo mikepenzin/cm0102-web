@@ -139,3 +139,17 @@ test('a mark is as old as its last sign of life: a day on one step, alive a seco
   t += 25 * 3600e3;                                  // nothing since then for 25 hours: too old
   assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop(), null);
 });
+
+test('the kept lines fold a line repeated in a row, so the last 30 say more than one repeated line', () => {
+  const s = store();
+  const visit = mountVisitMark({ storage: s, now: () => 1000 });
+  visit.begin({ step: 'in the game' });
+  const more = 'recomp: menu rows: a menu of more than 24 competitions has a sub menu More (area 10, item 90)';
+  const lines = ['recomp: progress: Processing, Please Wait ...', ...Array.from({ length: 40 }, (_, i) => `line ${i}`),
+    'recomp: progress: Processing, Please Wait ... took 20.6 s', ...Array(26).fill(more), 'last'];
+  visit.alive(lines);
+  const tail = mountVisitMark({ storage: s, now: () => 2000 }).takeLastStop().tail;
+  assert.equal(tail.length, 30);
+  assert.deepEqual(tail.slice(-3), ['recomp: progress: Processing, Please Wait ... took 20.6 s', `${more} (26 times in a row)`, 'last']);
+  assert.equal(tail[0], 'line 13');
+});

@@ -969,8 +969,9 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
   (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
   saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
   report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
-  Every 10 s the mark also takes the log's last 30 lines, how long the visit has run and the device's memory (Chrome
-  tells it), so the report's log says what the page did last ("the last visit was last alive … its last log lines:").
+  Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
+  the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
+  last visit was last alive … its last log lines:").
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.

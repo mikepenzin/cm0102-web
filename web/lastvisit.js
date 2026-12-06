@@ -9,6 +9,22 @@ const KEY = 'cm0102-visit';
 const DAY = 86400e3;
 const TAIL = 30;                                       // log lines kept with the mark
 
+// The last n lines of the log for the mark, each cut to 300 characters, a line repeated in a row once with its count:
+// a menu built again and again logged the same line 26 times in 30 (an Android report, 5 December 2026), which left
+// nothing of what the page did before it.
+function foldTail(lines, n) {
+  const out = [];
+  for (let i = lines.length - 1; i >= 0 && out.length < n;) {
+    const line = String(lines[i]);
+    let j = i;
+    while (j > 0 && String(lines[j - 1]) === line) j--;
+    const times = i - j + 1;
+    out.push(times > 1 ? `${line.slice(0, 300)} (${times} times in a row)` : line.slice(0, 300));
+    i = j - 1;
+  }
+  return out.reverse();
+}
+
 // storage: localStorage, or a stand-in; it may be missing or throw (a private window), and then nothing is marked.
 // The storage is the site's, shared by its tabs: each mark names its tab (id), a tab takes off only its own, and a
 // visit reads the last one (takeLastStop) only when no other tab plays (loader.js asks the game's Web Lock first).
@@ -48,7 +64,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // 2026: three stops in the game with an empty log). seenAt: when it was last alive.
     alive(lines = [], extra = {}) {
       if (!mark || mark.hidden) return;
-      seen = { ...extra, seenAt: now(), tail: Array.from(lines).slice(-TAIL).map((l) => String(l).slice(0, 300)) };
+      seen = { ...extra, seenAt: now(), tail: foldTail(Array.from(lines), TAIL) };
       write();
     },
     get active() { return Boolean(mark) && !mark.hidden; },
