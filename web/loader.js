@@ -28,7 +28,7 @@ import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
-import { mountVisitMark } from './lastvisit.js';
+import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -78,7 +78,14 @@ await setLanguage(pickLanguage({ stored: langParam ?? keptLang, browser: navigat
 const lines = [];
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
-const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+// The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
+// game is made.
+const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })(),
+  onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); } });
+// The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
+// of a saved game shows Loading game data and Processing, Please Wait, none of these.
+const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialising Leagues|Creating Shortlists)( took [\d.]+ s)?$/;
 addEventListener('pagehide', (e) => visit.end({ hide: e.persisted }));
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
@@ -94,6 +101,9 @@ setInterval(() => {
 function log(text) {
   progress?.line(String(text));
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
+  const making = stage && NEW_GAME_STEP.exec(stage[1]);
+  if (making && !making[2]) visit.newGame();
+  if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
@@ -1810,6 +1820,7 @@ async function start() {
   // with it).
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop();
+  let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
   if (lastStop?.away && !lastStop.cloudFile) {
@@ -1830,6 +1841,12 @@ async function start() {
       log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
       warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
     }
+    // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
+    // one line in the start box (features.js 'iphone-newgame-hint', Club Legends first; a locked player sees nothing).
+    if (newGameCount.after(lastStop, appleMobile())) {
+      iphoneHint = true;
+      log('page: a second sudden stop in a row while a new game was made, on an iPhone');
+    }
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');
@@ -1847,7 +1864,14 @@ async function start() {
   $('help-storage').textContent = ` ${storageWarning(false, t)}`;
   onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
   const toGet = info.totalBytes - have;
-  if (toGet > 0 || warnings.length) {
+  if (iphoneHint) {
+    await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
+    iphoneHint = featureAccess('iphone-newgame-hint').state !== 'locked';
+    log(`page: the iPhone line for a new game: ${iphoneHint ? 'shown' : 'not shown (early access)'}`);
+  }
+  const hintItem = () => (iphoneHint
+    ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}${featureAccess('iphone-newgame-hint').badge}</li>` : '');
+  if (toGet > 0 || warnings.length || iphoneHint) {
     // The first visit, or part of the files: one click before a large download.
     status(() => t('Ready'));
     const me = await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
@@ -1858,7 +1882,7 @@ async function start() {
         : t('The game files are in this browser already.')} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
       <p class="small">${t('Your saved games stay in this browser too.')} ${
         t('Saved games downloads them, one by one or all at once, so you keep copies: a browser may delete a site\'s data by itself.')}</p>
-      ${warnings.length ? `<ul>${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
+      ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
       ${plansForStart(me)}`, '', { go: () => r(), 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });

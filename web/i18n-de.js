@@ -1277,4 +1277,5 @@ export default {
   "Not in the cloud yet": "Noch nicht in der Cloud",
   "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} ist noch nicht in der Cloud. Lass diese Seite offen, bis sie In der Cloud gespeichert meldet, bevor du auf einem anderen Gerät spielst.",
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} Spielstand ist noch nicht in der Cloud. Lass diese Seite offen, bis sie In der Cloud gespeichert meldet, bevor du auf einem anderen Gerät spielst.", "other": "{n} Spielstände sind noch nicht in der Cloud. Lass diese Seite offen, bis sie In der Cloud gespeichert meldet, bevor du auf einem anderen Gerät spielst."},
+  "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "Ein iPhone hat womöglich nicht genug Speicher, um ein neues Spiel zu erstellen. Ein iPad oder ein Computer schafft es.",
 };

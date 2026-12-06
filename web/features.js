@@ -25,5 +25,6 @@ export const FEATURES = [
   { key: 'chairman-attributes', name: "Option: chairmen's attributes" },
   { key: 'board-allows-any-fee', name: 'Option: board allows any fee' },
   { key: 'backgrounds', name: 'Backgrounds' },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
-  { key: 'pinch-zoom', name: 'Pinch to zoom' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
+  { key: 'pinch-zoom', name: 'Pinch to zoom' },
+  { key: 'iphone-newgame-hint', name: 'iPhone line after new-game stops' }, // The start box: after a second sudden stop in a row while a new game was made, on an iPhone (lastvisit.js newGameStops)                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
 ];

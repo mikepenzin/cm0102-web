@@ -189,6 +189,42 @@ try {
   const unlocked = await j.waitForSelector(`#sets-lib tr:has-text("${early.name}") button[data-lib-get]`, { timeout: 30000 }).then(() => true, () => false);
   check('joined from Become a Club Legend: the row unlocks without a reload', unlocked);
   await jctx.close();
+
+  // ---- The iPhone line after two sudden stops in a row while a new game is made (features.js iphone-newgame-hint):
+  // a Club Legend sees it with the badge, a player below and a signed-out one see nothing (a hint, not a feature to
+  // offer), and with the key open it shows without a badge. The last visit's mark and one stop before are seeded.
+  {
+    const day = addDays(todayUTC(), 3);
+    const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
+    const hintFor = async (me) => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: iphone, hasTouch: true, isMobile: true });
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+      await c.addInitScript(() => {
+        if (sessionStorage.getItem('seeded')) return;
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('cm0102-visit', JSON.stringify({ step: 'Loading game data', at: Date.now() - 300000, newGame: true, id: 'an-earlier-visit' }));
+        localStorage.setItem('cm0102-newgame-stops', '1');
+      });
+      const pg = await c.newPage();
+      await pg.goto(BASE);
+      await pg.waitForSelector('#go', { timeout: 30000 });
+      const r = { line: await pg.locator('#iphone-newgame-hint').count(), badge: await pg.locator('#iphone-newgame-hint .early-badge').count(),
+        box: (await pg.textContent('#overlay')).replace(/\s+/g, ' ') };
+      await c.close();
+      return r;
+    };
+    const signedIn = (legend, features) => ({ auth: true, user: { email: 'phone@example.com', cloud: true }, offer, maxSaves: 30, early: { legend, features } });
+    let r = await hintFor(signedIn(true, { 'iphone-newgame-hint': day }));
+    check('the iPhone line, a Club Legend: the line with the Early access badge', r.line === 1 && r.badge === 1
+      && /An iPhone may not have the memory to make a new game\. An iPad or a computer can\./.test(r.box), r.box.slice(0, 240));
+    r = await hintFor(signedIn(false, { 'iphone-newgame-hint': day }));
+    check('the iPhone line, signed in below Club Legend: nothing (no line, no locked line)', r.line === 0 && !/An iPhone may not/.test(r.box), r.box.slice(0, 240));
+    r = await hintFor({ auth: true, user: null, offer, maxSaves: 30, early: { legend: false, features: { 'iphone-newgame-hint': day } } });
+    check('the iPhone line, signed out: nothing', r.line === 0 && !/An iPhone may not/.test(r.box), r.box.slice(0, 240));
+    r = await hintFor(signedIn(false, {}));
+    check('the iPhone line, open to all: the line, no badge', r.line === 1 && r.badge === 0, r.box.slice(0, 240));
+  }
   // ---- An account that sends no statistics: listed in People, found with the search, given a level there ----
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });

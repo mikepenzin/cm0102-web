@@ -1277,4 +1277,5 @@ export default {
   "Not in the cloud yet": "Inte i molnet än",
   "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.",
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} sparat spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.", "other": "{n} sparade spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet."},
+  "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "En iPhone kanske inte har minne nog att skapa ett nytt spel. En iPad eller en dator klarar det.",
 };
