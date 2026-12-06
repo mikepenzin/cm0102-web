@@ -84,3 +84,12 @@ saw, the cause, and the outcome.
   and passes after.
 - Checks: npm test (359 pass) and page-check (0 FAIL).
 - It changes no game decision: it is page code, and only the report's log changes.
+
+## Later: the iPhone line after new-game stops
+
+Branch `claude/iphone-newgame-hint`, by the owner's decision: on an iPhone (any browser), a second sudden stop in a row
+while a new game is made shows one line in the start box, "An iPhone may not have the memory to make a new game. An
+iPad or a computer can." One stop shows nothing, other stops stay silent, and the report and log are unchanged. The
+count starts again once a new game is made (the page alive 2 minutes after "Creating Shortlists took"). The owner chose
+no early access for it ("since it's not a game feature I would show it to all relevant players"): every iPhone player
+with the second stop sees it, with no badge. web/README.md, "sudden stop", has the design.

@@ -153,3 +153,53 @@ test('the kept lines fold a line repeated in a row, so the last 30 say more than
   assert.deepEqual(tail.slice(-3), ['recomp: progress: Processing, Please Wait ... took 20.6 s', `${more} (26 times in a row)`, 'last']);
   assert.equal(tail[0], 'line 13');
 });
+
+// The iPhone hint (no early access, the owner's choice): a line after a second sudden stop in a row during a new game.
+test('new-game stops: one stop gives no hint, a second does, on an iPhone only', async () => {
+  const { newGameStops } = await import('../lastvisit.js');
+  const s = store();
+  const counter = newGameStops({ storage: s });
+  assert.equal(counter.after({ step: 'Initialising Leagues', newGame: true }, 'iPhone'), false, 'one stop: nothing');
+  assert.equal(counter.after({ step: 'Creating Shortlists', newGame: true }, 'iPhone'), true, 'a second in a row: the hint');
+  const other = newGameStops({ storage: store() });
+  other.after({ step: 'Initialising Leagues', newGame: true }, null);
+  assert.equal(other.after({ step: 'Initialising Leagues', newGame: true }, null), false, 'not an iPhone: nothing');
+  const ipad = newGameStops({ storage: store() });
+  ipad.after({ step: 'Initialising Leagues', newGame: true }, 'iPad');
+  assert.equal(ipad.after({ step: 'Initialising Leagues', newGame: true }, 'iPad'), false, 'an iPad: nothing');
+});
+
+test('new-game stops: a stop outside a new game neither counts nor resets; a made game resets', async () => {
+  const { newGameStops } = await import('../lastvisit.js');
+  const s = store();
+  const counter = newGameStops({ storage: s });
+  counter.after({ step: 'Player Initialisation', newGame: true }, 'iPhone');
+  assert.equal(counter.after({ step: 'in the game' }, 'iPhone'), false, 'a stop while playing a loaded game: no hint');
+  assert.equal(counter.after({ step: 'Initialising Leagues', newGame: true }, 'iPhone'), true, 'still the second new-game stop');
+  counter.made();
+  assert.equal(newGameStops({ storage: s }).after({ step: 'Initialising Leagues', newGame: true }, 'iPhone'), false,
+    'after a new game that was made, the count starts again');
+});
+
+test('the mark says a new game: newGame() marks it, alive() 2 minutes after its last step calls made', () => {
+  const s = store();
+  let t = 0, made = 0;
+  const visit = mountVisitMark({ storage: s, now: () => t, onNewGameMade: () => { made++; } });
+  visit.begin({ step: 'reading the game files' });
+  visit.newGame();
+  visit.step('Initialising Leagues');
+  t = 30_000;
+  const found = mountVisitMark({ storage: s, now: () => t }).takeLastStop();
+  assert.equal(found.newGame, true, 'a stop during a new game says so');
+  visit.begin({ step: 'reading the game files' });
+  visit.newGame();
+  visit.newGameDone();
+  t = 100_000; visit.alive([]);
+  assert.equal(made, 0, 'not yet: 70 s after the last step');
+  t = 150_000; visit.alive([]);
+  assert.equal(made, 1, '2 minutes after the last step: made');
+  t = 160_000; visit.alive([]);
+  assert.equal(made, 1, 'once');
+  t = 170_000;
+  assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop().newGame, undefined, 'a made game is no longer a new game');
+});

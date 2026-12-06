@@ -1279,4 +1279,5 @@ export default {
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} salvataggio non è ancora nel cloud. Tieni aperta questa pagina finché non compare Salvato nel cloud prima di giocare su un altro dispositivo.", "many": "{n} salvataggi non sono ancora nel cloud. Tieni aperta questa pagina finché non compare Salvato nel cloud prima di giocare su un altro dispositivo.", "other": "{n} salvataggi non sono ancora nel cloud. Tieni aperta questa pagina finché non compare Salvato nel cloud prima di giocare su un altro dispositivo."},
   "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} su {device} non è ancora nel cloud. Apri il gioco lì per finire di caricarlo.",
   "On another device": "Su un altro dispositivo",
+  "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "Un iPhone potrebbe non avere la memoria per creare una nuova partita. Un iPad o un computer sì.",
 };

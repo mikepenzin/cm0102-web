@@ -986,13 +986,22 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
   it closes or stops on its own. A mark that the next visit finds (and no other tab plays) goes to the log and the
   statistics (a report "sudden stop"); the player is told nothing of it (Mike, 5 December 2026), except the one line of
   a cloud save that came when the tab closed: it stays in the cloud on that device ("… Account has it, with Get it
-  here"). The mark also says when the page is in the background
-  (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
-  saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
-  report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
-  Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
-  the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
-  last visit was last alive … its last log lines:").
+  here").
+  - One more line, on an iPhone only (any browser): a second sudden stop in a row while a new game is made shows "An
+    iPhone may not have the memory to make a new game. An iPad or a computer can." in the start box, no modal. One
+    stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
+    data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
+    `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
+    Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
+    Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
+    that only helps).
+  - The mark also says when the page is in the background
+    (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
+    saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
+    report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
+    the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
+    last visit was last alive … its last log lines:").
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.

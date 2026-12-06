@@ -1279,4 +1279,5 @@ export default {
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} lagret spill er ikke i skyen ennå. Hold denne siden åpen til det står Lagret i skyen før du spiller på en annen enhet.", "other": "{n} lagrede spill er ikke i skyen ennå. Hold denne siden åpen til det står Lagret i skyen før du spiller på en annen enhet."},
   "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} på {device} er ikke i skyen ennå. Åpne spillet der for å fullføre opplastingen.",
   "On another device": "På en annen enhet",
+  "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "En iPhone har kanskje ikke nok minne til å lage et nytt spill. En iPad eller en datamaskin kan.",
 };

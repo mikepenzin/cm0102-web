@@ -7,6 +7,7 @@
 
 const KEY = 'cm0102-visit';
 const DAY = 86400e3;
+const MADE_AFTER = 120e3;                              // a new game alive this long after its last creation step is made
 const TAIL = 30;                                       // log lines kept with the mark
 
 // The last n lines of the log for the mark, each cut to 300 characters, a line repeated in a row once with its count:
@@ -32,9 +33,9 @@ function foldTail(lines, n) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2) } = {}) {
+export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {} } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
-  let mark = null, base = {}, away = false, seen = null;
+  let mark = null, base = {}, away = false, seen = null, doneAt = null;
   const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
@@ -49,7 +50,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       return last;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
-    begin(info = {}) { base = { ...info }; delete base.step; seen = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
+    begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
     step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
@@ -65,8 +66,38 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     alive(lines = [], extra = {}) {
       if (!mark || mark.hidden) return;
       seen = { ...extra, seenAt: now(), tail: foldTail(Array.from(lines), TAIL) };
+      if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
+        doneAt = null;
+        delete base.newGame;
+        delete mark.newGame;
+        onNewGameMade();
+      }
       write();
     },
+    // A new game is being made (its first creation step): a stop from now on is a stop during a new game.
+    newGame() { if (!mark || mark.hidden) return; base.newGame = true; mark = { ...mark, newGame: true }; write(); },
+    // Its last creation step is done: still alive MADE_AFTER later (alive), the new game counts as made.
+    newGameDone() { if (mark?.newGame) doneAt = now(); },
     get active() { return Boolean(mark) && !mark.hidden; },
+  };
+}
+
+// The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
+// less memory than making a new game can need: players tried again and again, each time stopping at the same step
+// (reports of 4 and 5 December 2026: one iPhone six times in ten minutes). After the second such stop on an iPhone,
+// the start box says so once. A stop that is not during a new game neither counts nor resets; a new game that is made
+// (mountVisitMark, onNewGameMade) starts the count again. storage: localStorage, or a stand-in; it may throw.
+const STOPS_KEY = 'cm0102-newgame-stops';
+export function newGameStops({ storage = null } = {}) {
+  const read = () => { try { return Number(JSON.parse(storage?.getItem(STOPS_KEY) ?? '0')) || 0; } catch { return 0; } };
+  return {
+    // The last visit's stop (takeLastStop): true when the start box should give the hint.
+    after(lastStop, device) {
+      if (!lastStop?.newGame) return false;
+      const n = read() + 1;
+      try { storage?.setItem(STOPS_KEY, String(n)); } catch { /* not kept */ }
+      return device === 'iPhone' && n >= 2;
+    },
+    made() { try { storage?.removeItem(STOPS_KEY); } catch { /* nothing kept */ } },
   };
 }
