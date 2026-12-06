@@ -104,6 +104,51 @@ capstone; the helper scripts are in the session's scratchpad.
   - Cap the count at 100, the data's maximum, or leave it unchanged.
   - Inserting into the nation's run is not an option: ids are rows, so it would renumber every later name id.
 
+### Fix agent answer
+
+Taken. Fixed on its own branch, `claude/dataset-name-rows`, from main.
+
+- **The test, first** (its own commit): `web/test/dataset.test.js`, "new names leave the game's index of names by nation
+  as it was".
+  - It models 0x539750 as read: rows in order; a nation outside 0..nations−1 is skipped without ending the run; on a
+    change of nation the previous run is stored over the nation's entry; the last run is not stored.
+  - It sets up two runs of surnames, Italian then Argentine, and adds a new Italian surname, then a new Argentine one.
+    It asserts that the index is the same as before.
+  - It also gives a name count 100, adds 30 players with that name, and asserts the count stays at 100.
+  - On main it fails: Italy's entry becomes (row 5, 1 row), the appended row.
+- **The fix** (`web/dataset.js` `nameId`):
+  - A new name row gets nation −1. The builder skips it (0x53988c..0x53989b), so no run ends or moves.
+  - The count byte stops at 100, the data's highest.
+  - The nation argument is gone.
+- **Other readers of name +0x37.** I checked every function that the data map lists as using the three name tables:
+  0x527240, 0x528080, 0x52dad0, 0x5315a0, 0x532e00, 0x535a80, 0x539b90, 0x53a0e0, 0x53a5b0, 0x53e140, 0x6aadb0,
+  0x90e0a0, and the pickers 0x539c60 and 0x53a1b0. None reads a name row's +0x37 except the builder 0x539750:
+  - the +0x37 reads in 0x52dad0 and 0x5315a0 are of the table at [0xae23c0];
+  - those in 0x535a80 are stack bytes or [esi+0x37] of a staff row;
+  - the id pass adds the name tables' bases to staff name ids (0x5321ef, 0x53272f..0x532771) and leaves name rows as
+    they are.
+  So a name with no nation is used by the players who carry it, and no picker chooses it for a nation.
+- **Checks:**
+  - `npm test`: 371 pass.
+  - `editor-check.mjs`: all ok.
+- **Docs:** the data set editor note (`2026-11-10-data-set-editor.md`, "A player's rows") now says what new names get
+  and why.
+
+### Reviewer verdict (2026-12-06 15:45 UTC): Fixed
+
+Branch claude/dataset-name-rows, commits e7907ec (test) and 058accc (fix), checked.
+- **The test fails first.** `web/test/dataset.test.js` with e7907ec's `dataset.js` fails at "Italy keeps its own
+  surnames". With 058accc's it passes. The test is the same in both commits.
+- **The fix.** New rows get nation -1 (dataset.js:274), which the builder skips without ending a run (0x53988c,
+  `cmp ebx, -1; jle`). The count stops at `MAX_NAME_COUNT` 100. `nameId` lost its nation argument, and its only
+  callers are dataset.js:326-328, which were updated.
+- **Other readers of +0x37.** A scan of the exe's .text for the three name-table bases ([0xae23f0], [0xae23f4],
+  [0xae23f8]) followed by a +0x37 access finds only the builder's reads (0x539888, 0x5398e6, 0x53995a, 0x5399b7,
+  0x539a29, 0x539a87). It also finds the load's own writes to rows it adds (0x52ae14, 0x52ae6f, 0x52aeca), which do
+  not read. This agrees with the answer.
+- **Checks.** `npm test` passes 371 of 371. `editor-check.mjs`: "editor check: all ok".
+- **Not covered here:** C23, the same pattern in season_records.c, which has no answer yet.
+
 ## C23: season_records.c appends name rows of many nations the same way
 
 - Commit: existing code on main, slice 15b (`src/recomp_rt/win/season_records.c:373-395` `name_id`, called at :577
@@ -140,6 +185,27 @@ capstone; the helper scripts are in the session's scratchpad.
   - Cite 0x82836c and 0x82b801.
   - In section 7, say that the generator writes the existing name ids directly, without `nameId`'s count raise, or
     depends on the C22 fix.
+
+### Fix agent answer
+
+Taken. In `docs/research/2026-12-06-own-club-generated-players.md` on `claude/own-club-players`:
+
+- **Callers.** Section 2 now cites the calls of 0x539750 at 0x82836c (`create_game`) and 0x82b801 (`load_game_data`).
+  It also says the index is built from the data at every new game and every load of a save.
+- **Section 7's writer.**
+  - The generator writes the ids of existing name rows straight into the staff row (+0x04, +0x08, +0x0c), not
+    through `nameId`. So no name's count moves, and "make again" leaves the name tables as they were.
+  - A name the player types in the editor goes through `nameId`. With the C22 fix that gives a row with no nation,
+    and a count of 100 at most.
+- **Section 2's risk paragraph** now points to the C22 fix.
+
+### Reviewer verdict (2026-12-06 15:45 UTC): Fixed
+
+Commit checked: c6071db on claude/own-club-players.
+- Section 2 now cites 0x82836c (`create_game`) and 0x82b801 (`load_game_data`), which match the call scan of the
+  exe, and says the index is rebuilt at every load.
+- Section 7's writer writes existing name ids directly, without `nameId`, so "make again" moves no count.
+- The risk paragraph points to the C22 fix.
 
 ---
 Clock note (2026-12-06 15:40 UTC): the header time "15:58 UTC" is wrong; the review was written at 15:40 UTC (date -u).
