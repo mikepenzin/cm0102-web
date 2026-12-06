@@ -67,15 +67,38 @@ on the data for Liverpool (row 6635): stadium +0x69 = 68 "Anfield", capacity (st
 ### Names the game looks for: key clubs
 
 `set_key_ids` 0x601a40 passes each club's name (+0x04) to `match_club_key_id` 0x6146b0 (loop 0x604385..0x6043a7). That
-function compares it with a fixed list of names and stores the club's row in a key (for example "Arsenal" in
+function compares it with a fixed list of names and stores the club's row in a key id (for example "Arsenal" in
 [0x9d0110], "Brighton and Hove Albion" in [0x9d025c], "Swansea City" [0x9d0430], "Wrexham" [0x9d043c], "Elgin City"
-[0x9d029c]). The game's rules then reach those clubs through their keys. 211 names (listed by reading the
-function's compares). Two rules follow:
-- **Do not take over a key club**: renamed, its key finds nothing, and the rule that needs it loses its club. In
-  England the key clubs of the lower leagues are Brighton, Cardiff City, Swansea City and Wrexham, and in Scotland
-  Elgin City and Peterhead; none in the Conference.
-- **Do not give a club a key club's name**: the key then names the made club (each match overwrites the key).
-The page needs that list (the names of 0x6146b0's compares), to refuse both.
+[0x9d029c]). The game's rules then reach those clubs through their key ids.
+
+The port's table generated from `cm0102.exe` holds the whole list: `src/cm3/key_ids_table.c` `g_key_club_chain`
+(`tools/research/gen_key_ids.py`), 372 entries in 4 chains, 366 distinct names, 313 key ids. (An earlier count of 211
+in this note came from a reading that kept only one form of the store and is wrong.) For each key id,
+`g_key_id_globals` gives a flag: 1 when `set_key_ids` shows the box "index.cpp 5809" if no row set the id; after the
+chains it checks each id (0x6043ac..0x60ba80, `season_load_check.c`) and the load goes on with the id at -1. 308 of
+the 313 club key ids carry the flag.
+
+The key clubs of the 3.9.68 data in the English and Scottish leagues (names of the chain matched to club.dat rows):
+
+| League (2001/02) | Key clubs | Box when missing |
+|---|---|---|
+| English Premier Division | Arsenal, Aston Villa, Chelsea, Everton, Liverpool, Manchester United, Middlesbrough, Newcastle United, Southampton, Sunderland, Tottenham Hotspur | yes |
+| English First Division | Brighton and Hove Albion, Crystal Palace | yes |
+| English Second Division | Cardiff City | yes |
+| English Third Division | Swansea City, Wrexham | yes |
+| English Conference | none | |
+| Scottish Premier Division | Glasgow Celtic, Glasgow Rangers | yes |
+| Scottish Third Division | Elgin City, Peterhead | no |
+
+Two rules follow:
+- **Do not take over a key club and rename it.** Its key id finds nothing: the rule that needs it loses its club,
+  and for an id with the flag (every English one above) the player sees the box "index.cpp 5809" at every new game
+  and every load of a save. The smoke runs set `RECOMP_NO_BOX=1`, so a run like section 6's would not show it.
+- **Do not give a club a key club's name**: the key id then names the made club (`_stricmp`, the first equal name of
+  a chain wins).
+
+The tool takes its list from `g_key_club_chain` (the names at its addresses in the player's own `cm0102.exe`, as the
+port reads them, `exe_image.h`), not from a list made by hand, and compares names as the game does (ASCII case only).
 
 ### The league's count
 
@@ -165,18 +188,44 @@ come from `Seasons/club_records.tsv`; slice 15's club moves then put each in its
 
 ## 4. Seasons and the Library's data sets
 
-- A copy of the game's own data is a Custom data set that starts in 2001/02 (run 1's log: "data loaded from a database
-  folder (Custom) in 2001"). Its club.dat and staff.dat no longer match a known database's fingerprint
-  (`seasons_db_identify`, data set editor), so any edited copy is Custom; an edited Library data set then starts in
-  the season its dates give (`measure_folder`, data set editor), not by its fingerprint.
-- **In a season game a renamed club leaves its league.** Slice 15's club moves (`season_clubs.c` `move_clubs`, only
-  when `season_game_changes()`) find each club of a season's list by its record id **and** its name (`same_name`), or
-  by its name alone in the nation. A renamed club matches neither, so it is "a club in a target that no list keeps
-  there" and leaves the division (`c->div = 0`), and another club fills the place. In England every league from the
-  Premier Division down has lists. So a takeover in a Library data set, or in any game that does not start in
-  2001/02 with changing rules off, loses its league. The takeover must either keep to the base game, or the club
-  moves must learn the made club (for example the data set names the record and its old name, and the moves match
-  the old name). Not tried in a run.
+- An edited copy of the game's own data is a Custom data set: its club.dat and staff.dat no longer match a known
+  database's fingerprint (`seasons_db_identify`). A Custom data set starts in the season the player names
+  (`season_screen_year`, season_screen.c: `if (!k) return opt`; the `season` option, 2001/02 by default). Run 1's log:
+  "data loaded from a database folder (Custom) in 2001".
+- **In a season game a renamed club usually keeps its league; it can lose it only where its division has a list
+  for the season.** Slice 15's club moves (`season_clubs.c` `move_clubs`) run in a season game
+  (`season_game_changes()`: a start year other than 2001, or `changing_rules` on, which is the default,
+  options.c:58). They find each club of a season's list by its record id **and** its name (`same_name`), or by its
+  name alone in the nation. A renamed club matches no row of a list, so:
+  - in a division **with a list** for the season, the Leave step takes it out (`c->div = 0`, season_clubs.c:877-886)
+    and its row counts as missing. The refill then gives the division's open places first to "the clubs that the
+    database had there and that no list keeps" (season_clubs.c:958-967), **in the order of the club table**. The
+    renamed club is one of them, but any other club of that kind that comes earlier in the table takes the place
+    first, and the renamed club is then placed lower;
+  - in a division **with no list**, nothing moves it: it keeps its place.
+- Which English divisions have lists (the game's `Seasons/clubs.tsv`): the Conference from 2006/07 to 2025/26, and the
+  Second Division of 2019/20. The Premier Division and the Football League have none in the other seasons.
+- Runs (6 December 2026, native engine, data as in section 6, `RECOMP_CLUB_LOG=1` and `RECOMP_CLUB_DUMP`):
+
+  | Data | Start, changing rules | The renamed club after the club moves |
+  |---|---|---|
+  | Exeter City renamed (Third Division) | 2001/02, on (the default; run 1 of section 6 was this case) | English Third Division |
+  | the same | 2001/02, off (no club moves) | English Third Division |
+  | the same | 2003/04, on | English Third Division |
+  | the same | 2005/06, on | English Third Division (shown as League Two) |
+  | the same | 2006/07, on | English Third Division. The 2006/07 Conference list holds Exeter City: its row is missing ("missing: 2006/07 English Conference tier 5 Exeter City") and the place went to another club |
+  | Woking renamed (Conference) | 2001/02, on | English Conference |
+  | the same | 2006/07, on | **English Southern League Premier Division**: Woking's row is missing, and Kettering Town (row 5923, before Woking's 12888 in the table, a Conference club of the data that no list keeps) took the open place |
+
+  All runs played to October of their first season. One of the four 2006/07 runs with Exeter renamed stopped in
+  August with "free of 0x110a0a70, which is not a heap block" (caller 0x944c9d, from 0x4ae6b2), code 70; three more
+  with the same data and the same steps and three with an unedited copy passed. Not explained; not seen again.
+- So for the tool: a takeover keeps its league in the base game (2001/02) with or without changing rules, and in any
+  season where its division has no list. In a season game it can lose its league when its division has a list for
+  that season (in England, the Conference from 2006/07), and a club the season's list moves into another division
+  (Exeter into the 2006/07 Conference) stays where it was, under its new name. To make the club moves learn the made
+  club, the data set would name its record and its old name, and the moves would match the old name. Or the tool
+  refuses those cases, or says that the club may leave its league.
 - A data set made from a Library data set travels as a data set of its own (Download, Upload, Cloud Saves); it is not
   in the Library unless the admin adds it.
 
@@ -242,8 +291,10 @@ players) or new players made by `dataset.js`; and keeping the made club in its l
 ## Open questions for Mike
 
 1. Take over first, a new record later: agreed?
-2. Which data sets: only copies of the game's own data (2001/02, where the made club keeps its league), or Library
-   data sets too, which needs the season code to learn the made club (section 4)?
+2. Which data sets and seasons: a copy of the game's own data keeps the made club in its league in 2001/02 and in
+   every later start where its division has no list; a club of a division with a list (in England the Conference
+   from 2006/07) can lose its league (section 4). Accept that with a warning, refuse it, or teach the club moves the
+   made club? And Library data sets too?
 3. What the player may set: names, colours, stadium name and capacity, money, reputation, professional status? Can
    the money be any amount (the game ties it to the reputation), and may the player raise the reputation, which also
    raises the wages the club may pay and the board's view?
