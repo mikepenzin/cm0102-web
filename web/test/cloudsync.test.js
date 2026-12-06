@@ -79,3 +79,42 @@ test('kept twice with a newer version fetched: the "(other device)" copy goes up
   assert.notEqual(state.prints?.['Career (other device).sav']?.sha, S1);
   assert.notEqual(state.saves['Career (other device).sav']?.sha, S1);
 });
+
+// The store, when another device sends version 2 between the link (which names version 1) and the download. honours:
+// whether the store answers If-Match (S3 does: 412); a store that does not still gives the ETag of what it sends.
+function racingStore({ honours = true } = {}) {
+  const v2 = fakeSaveBytes(53), links = [], gets = [];
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url, 'http://page'), method = opts.method ?? 'GET';
+    if (u.pathname === '/api/saves' && method === 'GET') return json({ saves: [{ name: 'Raced.sav', etag: '"E1"', rawSize: 4, saved: 4000, sha: S1 }], maxSaves: 30, store: 's1' });
+    if (u.searchParams.get('direct') === 'get') {
+      links.push(links.length ? 'E2' : 'E1');                     // the first link was made while version 1 was there
+      return json(links.length === 1 ? { direct: true, url: 'https://store/get', etag: '"E1"', saved: 4000, sha: S1 }
+        : { direct: true, url: 'https://store/get', etag: '"E2"', saved: 5000, sha: S2 });
+    }
+    if (u.href === 'https://store/get') {
+      const ifMatch = new Headers(opts.headers).get('if-match');
+      gets.push(ifMatch);
+      if (honours && ifMatch && ifMatch !== '"E2"') return new Response('<Error><Code>PreconditionFailed</Code></Error>', { status: 412 });
+      return new Response(gzipSync(v2), { headers: { etag: '"E2"' } });   // version 2 is what the store has now
+    }
+    return json({ error: `not in the stand-in: ${method} ${u.href}` }, 404);
+  };
+  return { v2, links, gets };
+}
+
+for (const honours of [true, false]) {
+  test(`a download is pinned to the version its link names: changed between the link and the GET, a new link is asked for (${honours ? 'the store answers If-Match' : 'the store ignores If-Match, its ETag tells'})`, async () => {
+    const race = racingStore({ honours });
+    const FS = memFS();
+    const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+    const jobs = await sync.run({ replace: true });
+    assert.deepEqual(jobs.map((j) => `${j.do} ${j.name}`), ['down Raced.sav']);
+    const state = JSON.parse(FS.readFile('/user/.cloud-sync.json', { encoding: 'utf8' }));
+    assert.ok(Buffer.from(FS.readFile('/user/Raced.sav')).equals(race.v2), 'version 2\'s bytes');
+    assert.deepEqual([state.saves['Raced.sav'].etag, state.saves['Raced.sav'].sha], ['"E2"', S2], 'recorded with version 2\'s etag and fingerprint');
+    assert.deepEqual(race.links, ['E1', 'E2'], 'a second link, for the version there now');
+    assert.equal(race.gets[0], '"E1"', 'the GET names the link\'s version (If-Match)');
+  });
+}
