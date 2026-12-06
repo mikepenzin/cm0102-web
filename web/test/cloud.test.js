@@ -641,6 +641,32 @@ test('a note of a save not in the cloud yet (left by a closing tab): listed for 
   assert.equal((await fetch(`${base}/api/saves/Two.sav?unsent`, { method: 'POST', body: '{}', headers: { 'x-cm': '1' } })).status, 401);
 });
 
+test('the notes of an account are bounded (code review C19): past maxSaves * 4 a new note is refused, and a list reads that many at most', async () => {
+  google.user = { sub: '2000095', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const note = (name, device) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?unsent`,
+    JSON.stringify({ device, deviceName: 'x', saved: 5000 }), { 'content-type': 'application/json' });
+  const cap = 3 * 4;                                             // maxSaves is 3 here
+  for (let i = 0; i < cap; i++) assert.equal((await note(`N${i}.sav`, `device-${String(i).padStart(8, '0')}`)).status, 204);
+  const over = await note('Over.sav', 'device-overflow1');
+  assert.equal(over.status, 507, 'one more than the bound is refused');
+  assert.match((await over.json()).error, /notes/);
+  assert.equal((await note('N0.sav', 'device-00000000')).status, 204, 'a note already there may be left again (its device, its save)');
+  assert.equal((await (await b.get('/api/saves')).json()).unsent.length, cap);
+  // Notes past the bound in the store all the same (two writes at once): a list still reads the bound at most.
+  for (let i = 0; i < 20; i++) {
+    const key = `unsent/2000095/${Buffer.from(`X${i}.sav`).toString('base64url')}.device-extra${String(i).padStart(4, '0')}.json`;
+    await s3fake.objects.set(key, { body: Buffer.from(JSON.stringify({ name: `X${i}.sav`, device: `device-extra${i}`, deviceName: 'x', saved: 5000, at: Date.now() })),
+      etag: `"x${i}"`, type: 'application/json', meta: {}, modified: new Date().toISOString() });
+  }
+  const before = s3fake.requests.length;
+  const listed = (await (await b.get('/api/saves')).json()).unsent;
+  const reads = s3fake.requests.slice(before).filter((r) => r.startsWith('GET ') && r.includes('/unsent/')).length;
+  assert.ok(listed.length <= cap, `${listed.length} listed`);
+  assert.ok(reads <= cap, `${reads} notes read`);
+});
+
 test('direct: the server tries the way a page would go (a signed upload link, the browser\'s preflight from the site), and goes through itself when it fails', async () => {
   // On the live site the pages' uploads to the store failed ("the connection to the store failed") where the server had
   // set the rules (15 November 2026); the page cannot tell why. The server now finds out at its start, and says.

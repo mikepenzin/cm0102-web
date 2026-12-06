@@ -476,7 +476,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   opens Saved games) and at the head of Saved games: "<save> on <device> isn't in the cloud yet. Open the game there to
   finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
   version or a newer one reaches the cloud (an upload through the server or straight clears it; the list drops one the
-  cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). A device's name is its kind and
+  cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). An account keeps `maxSaves * 4`
+  notes at most: one more is refused (507), and a list reads no more than that. A device's name is its kind and
   browser from the user agent ("iPhone (Safari)", `deviceName`); its id is kept in the browser's storage
   (`cm-device`), so a device never sees its own notes. Notes are left, and the warning shown, for every account with
   Cloud Saves: not early access (the owner's choice, 6 December 2026). Tests: `test/cloudnote.test.js` (two devices against the server), `cloud.test.js`

@@ -731,6 +731,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // in the list. A note goes once the cloud has that version or a newer one (an upload clears it, and the list drops one
   // the cloud has caught up with), and NOTE_DAYS after it was left.
   const NOTE_DAYS = 14;
+  // At most this many notes per account (a few devices for each save it may keep; code review C19): a note past it is
+  // refused (507), one already there may be left again, and a list reads no more than this many.
+  const maxNotes = maxSaves * 4;
   const noteOf = (body) => {
     const device = typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null;
     const deviceName = typeof body?.deviceName === 'string' ? body.deviceName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '';
@@ -742,12 +745,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (!note) { send(res, 400, { error: 'a note names its device ({ device, deviceName }) and the time of the save (saved)' }); return; }
     const h = await s3.head(saveKey(user.sub, name));
     if (!(Number(h?.metadata.saved) >= note.saved)) {
-      await s3.put(noteKey(user.sub, name, note.device), Buffer.from(JSON.stringify({ name, ...note, at: Date.now() })), { type: 'application/json' });
+      const key = noteKey(user.sub, name, note.device), there = await s3.list(`unsent/${user.sub}/`);
+      if (there.length >= maxNotes && !there.some((o) => o.key === key)) {
+        send(res, 507, { error: `an account keeps ${maxNotes} notes of saves not in the cloud at most` });
+        return;
+      }
+      await s3.put(key, Buffer.from(JSON.stringify({ name, ...note, at: Date.now() })), { type: 'application/json' });
     }
     send(res, 204);
   }
   async function notesOf(sub, prefix = `unsent/${sub}/`) {
-    const notes = await Promise.all((await s3.list(prefix)).map(async (o) => {
+    const notes = await Promise.all((await s3.list(prefix)).slice(0, maxNotes).map(async (o) => {
       try { return { key: o.key, ...JSON.parse((await s3.getBuffer(o.key)).toString()) }; } catch { return null; }
     }));
     return notes.filter(Boolean);
