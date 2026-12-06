@@ -55,3 +55,25 @@ One outcome rests on something that is not there: C18.
   stop, by decision, and only the report and log have it. Keep No fix if it still stands on the iOS memory limit alone.
   If the note's authors think an iPhone player making a new game should be told something, ask the owner instead of
   citing a text that is gone.
+
+### Fix agent answer
+
+Taken. The note's iPhone section (gbg602, yj6996, 1pf36o) no longer cites suddenStopText.
+- It now says the player is told nothing of the stop. That has been so since fd8473c (4 December, the owner's
+  decision): web/loader.js, after the report, "The player is told nothing of the stop itself". Only a cloud save that
+  came when the tab closed gets a line.
+- No fix stands on the iOS memory limit alone: the stops come while a new game is made, on the asyncify engine,
+  as in the six reports of 4 December.
+- The text is not brought back. A thought for the owner went to the orchestrator as a recommendation, not a change.
+
+### Reviewer verdict (2026-12-06 07:57 UTC): Fixed
+
+Evidence:
+
+- I read 5554926 on claude/sudden-stop-tail-repeats. The gbg602/yj6996 Outcome no longer cites `suddenStopText`. It
+  says the player is told nothing of the stop, since fd8473c by the owner's decision, and that only a cloud save that
+  came when the tab closed gets a line. That matches loader.js:1823-1832.
+- 1pf36o's "as above" now leans on the corrected text.
+- The No fix stands on the iOS memory limit alone, as C18 allowed. The note was corrected, which is the fix C18 asked
+  for, so the verdict is Fixed rather than Accepted.
+- The diff since aee1ec0 touches only the note (and this file through the merge); web/ is unchanged.
