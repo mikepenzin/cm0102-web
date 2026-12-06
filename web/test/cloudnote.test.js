@@ -104,3 +104,41 @@ test('the name of a device: its kind and its browser, from the user agent', () =
   ];
   for (const [ua, touch, want] of cases) assert.equal(deviceName(ua, touch), want, ua);
 });
+
+test('a note the server did not take is sent again at the next hide or close; while one is on its way, a second event sends nothing more', async () => {
+  const FS = memFS(), laptopFS = memFS();
+  FS.writeFile('/user/Retry.sav', fakeSaveBytes(62));
+  FS.utime('/user/Retry.sav', 1765000100000, 1765000100000);
+  const phone = deviceOf(FS, 'retryphone-0123456789', 'iPhone (Safari)');
+  const laptop = deviceOf(laptopFS, 'retrylaptop-0123456789', 'Windows (Chrome)');
+  const pageFetch = globalThis.fetch, posts = [];
+  let answer = 503, open = null;
+  globalThis.fetch = (url, opts = {}) => {
+    if (!String(url).includes('Retry.sav?unsent')) return pageFetch(url, opts);
+    posts.push(answer);
+    if (answer === 'held') return new Promise((done) => { open = () => done(new Response(null, { status: 503 })); });
+    if (answer === 503) return Promise.resolve(new Response('{"error":"busy"}', { status: 503 }));
+    return pageFetch(url, opts);
+  };
+  try {
+    await phone.leaveNotes();                                    // the tab hidden: the server is busy (503)
+    answer = 204;
+    await phone.leaveNotes();                                    // the tab closed: sent again, and taken
+    assert.deepEqual(posts, [503, 204], 'the note is sent again after a 503');
+    await laptop.run({ replace: true });
+    assert.deepEqual(laptop.elsewhere().map((n) => n.name), ['Retry.sav'], 'the other device sees the warning');
+    await phone.leaveNotes();
+    assert.equal(posts.length, 2, 'taken: not sent again');
+    // Two events at once, the first request still on its way: one POST. When it fails, the next event tries again.
+    FS.utime('/user/Retry.sav', 1765000200000, 1765000200000);   // a newer version, not sent
+    answer = 'held';
+    const first = phone.leaveNotes();
+    await phone.leaveNotes();
+    assert.equal(posts.length, 3, 'one POST while one is on its way');
+    open();
+    await first;
+    answer = 204;
+    await phone.leaveNotes();
+    assert.equal(posts.length, 4, 'after the failure, the next event sends it again');
+  } finally { globalThis.fetch = pageFetch; }
+});

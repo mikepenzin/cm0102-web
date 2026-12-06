@@ -181,7 +181,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
-  const noted = new Set();                        // the notes this page left: '<name> <time>'
+  const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
@@ -477,18 +477,24 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     },
     // The tab closes (pagehide, or hidden) with saves not in the cloud yet: a note of each to the server, a keepalive
     // request that outlives the page (no save bytes: its name, the time of the version, this device). The account's
-    // other devices see it (elsewhere) until that version or a newer one is in the cloud. Each version's note once.
+    // other devices see it (elsewhere) until that version or a newer one is in the cloud. Each version's note once: one
+    // on its way is not sent again, and one the server did not take (an error, 503, 507, no connection) goes at the next
+    // hide or close.
     leaveNotes() {
       if (stopped || !device.id) return Promise.resolve();
       const files = new Map(listSaves(FS).saves.map((f) => [f.name, f]));
       return Promise.all(this.behind().map((name) => {
         const saved = +files.get(name).mtime, id = `${name} ${saved}`;
-        if (noted.has(id)) return null;
-        noted.add(id);
+        if (noted.has(id) || noting.has(id)) return null;
+        noting.add(id);
         return fetch(`${at(name)}?unsent`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' },
           body: JSON.stringify({ device: device.id, deviceName: device.name, saved }) })
-          .then((r) => log(`page: cloud saves: ${name} is not in the cloud yet: ${r.ok ? 'a note of it left for the other devices' : `the note was not taken (HTTP ${r.status})`}`))
-          .catch(() => {});
+          .then((r) => {
+            if (r.ok) noted.add(id);
+            log(`page: cloud saves: ${name} is not in the cloud yet: ${r.ok ? 'a note of it left for the other devices' : `the note was not taken (HTTP ${r.status}); again at the next hide`}`);
+          })
+          .catch(() => {})
+          .finally(() => noting.delete(id));
       }).filter(Boolean)).then(() => {});
     },
     // The notes of the account's other devices (the last list's): a save there that is not in the cloud yet,
