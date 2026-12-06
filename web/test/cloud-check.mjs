@@ -199,8 +199,8 @@ try {
     !(await localNames(a)).some((n) => n.startsWith('Twin 2001-09-03 (other')) && !cloudBytes('Twin 2001-09-03 (other device).sav')
       && s3fake.objects.get(keyOf(twin)).etag === twinEtag, (await localNames(a)).filter((n) => n.startsWith('Twin')).join(', '));
   // A save another device closed with, not in the cloud yet (its tab left a note, account.js leaveNotes): this device
-  // is told in the bar and in Saved games, a warning only; it goes once that version is in the cloud. Early access
-  // (features.js 'cloud-unsent-note'): a Club Legend has it with the badge, a player below sees the locked line.
+  // is told in the bar and in Saved games, a warning only; it goes once that version is in the cloud. Not early access
+  // (the owner's choice): every player with Cloud Saves, no badge.
   const away = 'Away 2001-09-04.sav', awaySaved = Date.now() + 120000;
   const noteLeft = await a.evaluate(([n, saved]) => fetch(`/api/saves/${encodeURIComponent(n)}?unsent`, { method: 'POST', keepalive: true,
     headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ device: 'otherphone-0123456789', deviceName: 'iPhone (Safari)', saved }) }).then((r) => r.status), [away, awaySaved]);
@@ -212,36 +212,10 @@ try {
     await a.isVisible('#cloud-elsewhere') && (await a.getAttribute('#cloud-elsewhere', 'title')) === awayText, await a.getAttribute('#cloud-elsewhere', 'title'));
   await a.click('#cloud-elsewhere');
   await a.waitForSelector('#saves[open]');
-  check('Saved games shows the same warning, and asks nothing', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
-    && !(await a.$('#saves-elsewhere button')), await a.textContent('#saves-elsewhere'));
+  check('Saved games shows the same warning, asks nothing, and has no Early access badge', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
+    && !(await a.$('#saves-elsewhere button')) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
   await shot(a, 'unsent-note');
   await a.click('#saves-close');
-  // Early access, with /api/me's early as the server gives it while the feature is early.
-  const earlyMe = async (legend) => {
-    await a.context().unroute('**/api/me').catch(() => {});
-    if (legend !== null) {
-      await a.context().route('**/api/me', async (route) => {
-        const me = await (await route.fetch()).json();
-        route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...me, early: { legend, features: { 'cloud-unsent-note': new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 10) } } }) });
-      });
-    }
-    await a.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
-  };
-  await earlyMe(false);
-  await waitFor('the warning locked', async () => !(await a.isVisible('#cloud-elsewhere')), 20000);
-  await a.click('#saves-open');
-  const lockedText = (await a.textContent('#saves-elsewhere')) ?? '';
-  check('below Club Legend, while early: no warning in the bar; Saved games has the locked line in its place',
-    !(await a.isVisible('#cloud-elsewhere')) && /Club Legends have it now/.test(lockedText) && !lockedText.includes('Away 2001'), lockedText);
-  await a.click('#saves-close');
-  await earlyMe(true);
-  await waitFor('the warning for a Club Legend', () => a.isVisible('#cloud-elsewhere'), 20000);
-  await a.click('#saves-open');
-  check('a Club Legend, while early: the warning with the Early access badge',
-    (await a.isVisible('#cloud-elsewhere')) && (await a.textContent('#saves-elsewhere')).includes(awayText) && Boolean(await a.$('#saves-elsewhere .early-badge')),
-    await a.textContent('#saves-elsewhere'));
-  await a.click('#saves-close');
-  await earlyMe(null);
   // The other device's upload lands (that version, as its page would send it): the next sync's list has no note.
   await putFromElsewhere(away, fakeSaveBytes(67), awaySaved);
   await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(68));

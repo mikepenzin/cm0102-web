@@ -1279,5 +1279,4 @@ export default {
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} opgeslagen spel staat nog niet in de cloud. Laat deze pagina open tot er Opgeslagen in de cloud staat voordat je op een ander apparaat speelt.", "other": "{n} opgeslagen spellen staan nog niet in de cloud. Laat deze pagina open tot er Opgeslagen in de cloud staat voordat je op een ander apparaat speelt."},
   "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} op {device} staat nog niet in de cloud. Open het spel daar om het uploaden af te maken.",
   "On another device": "Op een ander apparaat",
-  "Saves not in the cloud yet on your other devices": "Opslagen op je andere apparaten die nog niet in de cloud staan",
 };

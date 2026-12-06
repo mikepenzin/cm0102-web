@@ -670,19 +670,16 @@ $('cloud-behind').addEventListener('click', () => $('saves-open').click());
 onLanguage(drawBehind);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
 // elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
-// cloud. Early access (features.js 'cloud-unsent-note'): the notes are left for everyone; the warning shows to the
-// players who have the feature, and Saved games shows the others the locked line.
+// cloud. Not early access (the owner's choice): every player with Cloud Saves sees it.
 const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
 function drawElsewhere() {
-  const a = featureAccess('cloud-unsent-note'), on = Boolean(cloud && !cloud.stopped);
-  const notes = on && a.state !== 'locked' ? cloud.elsewhere() : [];
+  const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
   const bar = $('cloud-elsewhere'), box = $('saves-elsewhere');
   bar.hidden = !notes.length;
   bar.title = notes.map(elsewhereText).join('\n');
   bar.setAttribute('aria-label', bar.title || t('On another device'));
-  box.hidden = !(notes.length || (on && a.state === 'locked'));
-  box.innerHTML = a.state === 'locked' ? (on ? `<span>${esc(t('Saves not in the cloud yet on your other devices'))}</span>${a.locked}` : '')
-    : notes.map((n, i) => `<p>${esc(elsewhereText(n))}${i === 0 ? a.badge : ''}</p>`).join('');
+  box.hidden = !notes.length;
+  box.innerHTML = notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`).join('');
 }
 $('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
 $('saves-open').addEventListener('click', drawElsewhere);

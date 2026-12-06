@@ -123,6 +123,6 @@ Safari has no Background Fetch either.
   claude/cloud-unsent-note): a `keepalive` note to the server on `pagehide` (the save's name, the time of its version,
   the device; no save bytes), and the account's other devices show "<save> on <device> isn't in the cloud yet. Open the
   game there to finish uploading it." until that version or a newer one is in the cloud, or for 14 days at most
-  (web/README.md, Cloud saves; early access `cloud-unsent-note`). "Newer replaces older" stays as it is.
+  (web/README.md, Cloud saves; for every player with Cloud Saves, no early access). "Newer replaces older" stays as it is.
 - The copies already in players' clouds stay; Saved games' Remove takes them out. A later sync finds a copy whose
   fingerprint or length and time match the save's cloud version, and does not make another.
