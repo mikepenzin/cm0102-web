@@ -370,8 +370,12 @@ static void hash_names(Db *db, int t, NameHash *h)
     }
 }
 
-/* The id of the name row with this text, a new row of the table when it has none. */
-static int name_id(Db *db, int t, NameHash *h, const char *text, int nation_id)
+/* The id of the name row with this text, a new row of the table when it has none. A new row has nation -1: the
+ * game's name index (0x539750) keeps one run of consecutive rows per nation and writes it again when a nation comes
+ * back, so new rows with the nations of their players, one after another, left those nations a run of one added row
+ * (review finding C23). The index skips a row of nation -1 (0x53988c) without ending a run, so the new names are
+ * only the names of their players and the nations keep their own runs. */
+static int name_id(Db *db, int t, NameHash *h, const char *text)
 {
     if (!*text) return -1;
     uint32_t k = hash_text(text) & h->mask;
@@ -389,7 +393,7 @@ static int name_id(Db *db, int t, NameHash *h, const char *text, int nation_id)
     uint8_t *r = add_row(db, t);
     memcpy(r, text, strlen(text) < 50 ? strlen(text) : 50);
     put32(r + 0x33, (uint32_t)id);
-    put32(r + 0x37, (uint32_t)nation_id);
+    put32(r + 0x37, 0xffffffffu);              /* no nation: see above */
     r[0x3b] = 1;
     h->slot[k] = used;
     return id;
@@ -574,7 +578,7 @@ static void add_squad(Db *t, uint8_t *club, int club_id, Db *src, int src_club, 
             int id = gets32(s + 4 + 4 * k);
             char nm[64] = "";
             if (id >= 0 && id < count(src, T_FIRST + k)) field(row(src, T_FIRST + k, id) + 0, 51, nm);
-            int nid = *nm ? name_id(t, T_FIRST + k, &names[k], nm, nat[0]) : id;
+            int nid = *nm ? name_id(t, T_FIRST + k, &names[k], nm) : id;
             put32(n + 4 + 4 * k, (uint32_t)nid);
             if (*nm && nid >= count(t, T_FIRST + k)) res->names++;
         }
