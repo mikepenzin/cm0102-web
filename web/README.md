@@ -979,8 +979,8 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
     data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
     `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
     Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
-    features.js `iphone-newgame-hint`, Club Legends first: a locked player sees nothing (a hint, not a feature to
-    offer).
+    Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
+    that only helps).
   - The mark also says when the page is in the background
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no

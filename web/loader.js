@@ -1842,7 +1842,7 @@ async function start() {
       warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
     }
     // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
-    // one line in the start box (features.js 'iphone-newgame-hint', Club Legends first; a locked player sees nothing).
+    // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).
     if (newGameCount.after(lastStop, appleMobile())) {
       iphoneHint = true;
       log('page: a second sudden stop in a row while a new game was made, on an iPhone');
@@ -1864,13 +1864,8 @@ async function start() {
   $('help-storage').textContent = ` ${storageWarning(false, t)}`;
   onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
   const toGet = info.totalBytes - have;
-  if (iphoneHint) {
-    await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
-    iphoneHint = featureAccess('iphone-newgame-hint').state !== 'locked';
-    log(`page: the iPhone line for a new game: ${iphoneHint ? 'shown' : 'not shown (early access)'}`);
-  }
   const hintItem = () => (iphoneHint
-    ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}${featureAccess('iphone-newgame-hint').badge}</li>` : '');
+    ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
   if (toGet > 0 || warnings.length || iphoneHint) {
     // The first visit, or part of the files: one click before a large download.
     status(() => t('Ready'));
