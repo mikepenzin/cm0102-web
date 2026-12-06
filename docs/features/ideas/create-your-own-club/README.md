@@ -1,60 +1,73 @@
 # Create your own club
 
-Feature · Asked for by players (to build) · size M (a week or two) · folder `create-your-own-club`
+Feature · Asked for by players (to build) · size L (more) · folder `create-your-own-club`
 
 ## What it gives
 
-A player makes a club of their own in a data set: a name, a stadium, the money to start with and, if they want, an
-empty or a fresh squad, in a low league of their choice. Then they start a new game with that data set and manage the
-club up the leagues.
+In the style of FIFA's "create a club": the player picks a league, then the club whose place the new club takes. They
+make the new club from zero (name, short name, colours, stadium) and choose a club style. The page generates a whole
+squad of new, made-up players to fit that style, the league and the country. The player can edit any generated player
+(the Squad Hub's player editor), make one player or the whole squad again as often as they like, and then save. The
+result is a data set; a new game on it starts with the new club in the league.
 
 ## Why
 
 Asked for by a supporter on Buy Me a Coffee (6 December 2026): "a way in the editor to add an entirely new team ...
-throw a team in a low league with some funds and try and get them to the top". Mike made it high priority. A
-"build your own club" career is a classic way to play CM 01/02, and the editors of the time could not do it either:
-players renamed an existing club by hand.
+throw a team in a low league with some funds and try and get them to the top". Mike made it a big, high-priority
+feature and chose the FIFA way: a new club and new players, not a renamed club. Building a club from nothing is a
+classic way to play CM 01/02, and no editor of the time could do it.
 
 ## What it builds on
 
-- The Squad Hub and data sets on the page: `web/dataset.js` (reads and writes a data set; `GAME_START` already names
-  "a new club"), `web/savedit.js`, Club finances (a club's balance, wages, stadium and crowds).
-- The Library's data sets (a made club travels as a data set of its own).
-- The club and competition data of the original: `club.dat` and its references (competitions, stadiums, staff, the
-  nation), and the season code that renames clubs and moves them between leagues
-  (`docs/research/2026-10-17-club-moves-and-names.md`, `src/recomp_rt/win/season_clubs.c`, `season_names.c`).
+Research (both reviewed, the addresses of the original read and cited):
+- `docs/research/2026-12-06-create-your-own-club.md`: a club's place can be taken over in a data set with no engine
+  change (Exeter renamed, money set, played on both engines); the money is used only below 1.5 x reputation squared;
+  372 key-club entries (`g_key_club_chain`, `key_ids_table.c`) must never be replaced; in a season game a renamed
+  club keeps its division unless that division has a club list for the season (England: the Conference from 2006/07).
+- `docs/research/2026-12-06-own-club-generated-players.md` (with the CA/PA tables of every league): 25 made-up
+  players added by the page's own writer (`web/dataset.js`) played a season natively and 150 days in the browser, with
+  no engine change. The game sets 18 attributes from CA at a new game (0x535a80) and fills zero attributes from a
+  donor, so a generated player needs CA, PA, positions, age, nation and name; names reuse the nation's own name rows
+  (0x539750, pickers 0x539c60 and 0x53a1b0); the replaced club's players are released, never deleted (ids are rows).
+- The name-row fix of `web/dataset.js` (C22, live) that this feature depends on.
 
 ## How it would work
 
-Two ways, which the research decides between:
+Settled with Mike on 6 December 2026 (to confirm at the start of the build):
 
-1. Take over a club (smaller): the player picks a club in a low league and the page makes it theirs: a new name
-   (long and short), colours if the data has them, the stadium's name and size, the bank balance, and the squad
-   kept, cleared (with free agents released) or filled with generated youngsters. The record and its place in the
-   league stay, so every reference the game holds stays valid.
-2. A new club record (larger): a club added to `club.dat`, with every reference the game needs (nation, competition
-   entry, stadium, staff, kits) and a place in a league whose club count stays right (one club out, or a league that
-   allows it).
-
-Either way the result is a data set (a copy of the original or of a Library data set), never a change to a save.
+1. Club styles, each relative to the chosen league's own CA percentiles (the research's tables): Amateur (weak, older),
+   Semi-professional (below the league's level), Professional (about the league's level), Youth-driven (17 to 21, low
+   CA, high PA). More later (for example "Galacticos": the top of the league).
+2. Players: mostly of the club's nation, foreigners at about the league's usual share; names from each nation's own
+   name rows; positions covering the whole team. Squad of 22 by default, 16 to 30.
+3. Attributes written by the generator, so the editor shows them and edits stay; the editor says that for a data set
+   CA sets the level and the attributes the shape.
+4. Make again: the whole squad, or one player, as often as wanted before saving.
+5. The new club: name, short name, colours, stadium name and capacity; money and reputation from the style, changeable
+   within the game's limit (the money needs the reputation to count).
+6. The replaced club's players are released as free agents.
+7. Never replace a key club (the game's own table); warn (or refuse) where a season's club list would move the club.
+8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later.
+9. A data set, never a change to a save. Club Legends first (skill `early-access`).
 
 ## Where to start
 
-Research first (`docs/research/<date>-create-your-own-club.md`, addresses of the original cited as CLAUDE.md asks):
-- Which fields of a club record the page can change safely (names, stadium, balance, reputation), and which the game
-  derives or checks at a new game (the club-count checks of the competitions, `docs/research/2026-10-16-sweep-rulebooks.md`).
-- What clearing or replacing a squad needs (contracts, the staff's club, the minimum squad for the league).
-- Whether a new club record is possible: what refers to a club by index, what a new index breaks.
-- A plan for each way with its size, and a recommendation.
+The build, in parts (sizes from the research): the club takeover in the data-set writer (M), the squad generator (M),
+the writer of new player rows (S), the Squad Hub screens (pick a league and a club, make the club, choose a style,
+generate and make again, edit) (M), editor wording (S), the checks (M). Overall L, no engine change.
+
+Start from the two research notes and `web/dataset.js`, `web/savedit.js`, the Squad Hub (`web/README.md`). Every text a
+player reads in ten languages (skill `web-languages`); before pushing, skill `web-checks`.
 
 ## Checks
 
-- A new game on the made data set starts, plays a season and saves and loads, on both engines.
-- The original data set and every other club are unchanged (a byte compare outside the made club).
-- Same save: a new game on the original data set is the same game as before.
+- A new game on a made data set starts, plays a season, saves and loads, on both engines (native and the browser).
+- Every byte outside the made club, its new players and the released players is unchanged.
+- Same save: a new game on the original data is the same game as before.
+- A key club cannot be picked; each style's squad lands in its CA band for the league.
 
-Every feature goes to Club Legends first: skill `early-access`. Every text a player reads in ten languages: skill
-`web-languages`. Before pushing: skill `web-checks`. GLOSSARY words; `GLOSSARY.md` gets a new term if one is needed.
+Every feature goes to Club Legends first: skill `early-access`. GLOSSARY words; `GLOSSARY.md` gets a new term if one
+is needed.
 
 Every feature goes to Club Legends first: skill `early-access` (its line in `web/features.js`, the gate with
 `earlyState` at its entry point, the 14 days). A game option is a feature too: skill `add-option`, its own key in
@@ -64,6 +77,5 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 
 ## Open questions
 
-- Take over a club first, and a new club record later or never? Mike, after the research.
-- How much can the player set (reputation, facilities, a generated squad)? Mike.
-- A generated squad touches how players are made: Max, if it changes the game's own rules.
+- Mike to confirm the nine points above at the start of the build (7 December 2026).
+- Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
