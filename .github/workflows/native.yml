@@ -4,16 +4,19 @@
 name: Native
 
 # A push runs it on main only, and a research note alone (docs/research/**/*.md) does not: the account's Actions
-# minutes (6 December 2026). The tests read the data tables under docs/research, so those still count. A claude/ branch
+# minutes (6 December 2026). The tests read the data tables under docs/research and the .md pages of its function-map
+# and data-map (encode_rules.py, make_round_names.py), so those still count. A claude/ branch
 # runs the checks locally before its handoff, or here by hand (workflow_dispatch).
 on:
   push:
     branches: [main]
     paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "!docs/research/**/*.md",
+            "docs/research/function-map/**", "docs/research/data-map/**",
             "site/**", "CMakeLists.txt",
             "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
   pull_request:
     paths: ["src/**", "include/**", "tests/**", "tools/**", "docs/research/**", "!docs/research/**/*.md",
+            "docs/research/function-map/**", "docs/research/data-map/**",
             "site/**", "CMakeLists.txt",
             "*.cmake", "web/web.cmake", ".github/workflows/native.yml"]
   workflow_dispatch:
