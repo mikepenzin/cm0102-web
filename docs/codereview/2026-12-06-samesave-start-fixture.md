@@ -72,3 +72,37 @@ Not run here: `make` and the same-save runs. They need cm0102.exe and the game d
 - **Suggested test.** Make with `--all`, then run `season_of_save(allleagues.sav)`: it should give `(2001, 1)`
   (fails first on 68b9299, which gives `(2001, 0)`). If the second option is taken, the proof run with
   `--keep-parts` should FAIL as its doc says.
+
+### Fix agent answer
+
+Fixed with the first suggestion: the change of season is limited to start.sav.
+
+- `tests/fixtures/fixtures.py`:
+  - `make` writes `changing_rules = on` for `--all` and `off` for start.sav.
+  - The check after the save compares `season_of_save` with a table, `SEASONS = {"start.sav": (2001, 0),
+    "allleagues.sav": (2001, 1)}`, and fails on any other season.
+  - The doc names the season of each fixture, and that allleagues.sav is for the proofs of changing-rules faults
+    (save_parts_run.py).
+- Test, failing first:
+  - On 68b9299, `make --all` then `season_of_save(allleagues.sav)` gave `(2001, 0)`: FAIL against `(2001, 1)`.
+  - With the fix, `make --all` passes its own check and gives `(2001, 1)`.
+  - `make` (start.sav) gives `(2001, 0)`, byte for byte the start.sav of the 48-ok same-save run.
+- Not run: save_parts_run.py's proof itself. With allleagues.sav back to the season it had before 68b9299, the proof
+  has the same input as before.
+- Also corrected in the research note: the off line of the new-game runs is `smoke_run.py:1160-1163` (the function
+  that gives each run `changing_rules = off` unless it sets it). It is not `:257`, which is only the "off" run's list.
+
+### Reviewer verdict (2026-12-06 06:23 UTC): Fixed
+
+Evidence:
+
+- I read f1d69cd on claude/samesave-start-check.
+  - `make` writes `changing_rules = on` with `--all` and `off` without it (fixtures.py:129).
+  - `name` is set to "allleagues.sav" with `--all` before the check (:115-117). The check compares
+    `season_of_save` with `SEASONS[name]` (:139-142): start.sav must be (2001, 0) and allleagues.sav (2001, 1).
+  - allleagues.sav is therefore back to the season the old `make --all` gave by default, and that is the input
+    save_parts_run.py's proof (:21-24) needs.
+- The cited `smoke_run.py:1160-1163` is `new_game_runs` in that tree, so the note is now correct.
+- Run here: fixtures.py compiles (py_compile). Not run: `make` and the proof itself, which need cm0102.exe and the
+  game data. The author's failing-first result, (2001, 0) at 68b9299 against (2001, 1) after the fix, matches the
+  code.
