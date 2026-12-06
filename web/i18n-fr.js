@@ -1274,4 +1274,7 @@ export default {
   "You are in the next draw.": "Vous participez au prochain tirage.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} a gagné un mois de Club Legend. Le prochain tirage a lieu le {date} : un joueur gagne un mois de Club Legend, et la participation est gratuite.",
   "Not done: the server could not do it now. Open the link again in a minute.": "Pas fait : le serveur n'a pas pu le faire maintenant. Rouvrez le lien dans une minute.",
+  "Not in the cloud yet": "Pas encore dans le cloud",
+  "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} n'est pas encore dans le cloud. Gardez cette page ouverte jusqu'à ce qu'elle affiche Sauvegardé dans le cloud avant de jouer sur un autre appareil.",
+  "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} sauvegarde n'est pas encore dans le cloud. Gardez cette page ouverte jusqu'à ce qu'elle affiche Sauvegardé dans le cloud avant de jouer sur un autre appareil.", "many": "{n} sauvegardes ne sont pas encore dans le cloud. Gardez cette page ouverte jusqu'à ce qu'elle affiche Sauvegardé dans le cloud avant de jouer sur un autre appareil.", "other": "{n} sauvegardes ne sont pas encore dans le cloud. Gardez cette page ouverte jusqu'à ce qu'elle affiche Sauvegardé dans le cloud avant de jouer sur un autre appareil."},
 };

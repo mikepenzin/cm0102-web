@@ -600,8 +600,11 @@ async function startCloud(FS, { replace, onStep }) {
   account.setCloud(null);
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
-  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase() });
+  // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
+  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)) });
   account.setCloud(cloud);
+  cloud.onChange(drawBehind);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -626,6 +629,7 @@ const notYet = (names) => (names.length === 1
 let heldSaid = false;
 function cloudAfterSave(quiet = false, force = false) {
   if (!cloud || cloud.stopped) return;
+  drawBehind();
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
@@ -638,6 +642,31 @@ function cloudAfterSave(quiet = false, force = false) {
   });
 }
 setInterval(() => { if (cloudBehind && running) cloudAfterSave(true); }, 60000);   // the try again says nothing till it works
+// Back on the page: what is behind goes at once, not at the next minute. Where leaving stopped the page and its upload
+// (an iPhone, an iPad, an Android phone), the player is also told it is not in the cloud yet; a computer kept sending.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !running || !cloud || cloud.stopped) return;
+  const names = cloud.behind();
+  if (names.length && (appleMobile() || /Android/.test(navigator.userAgent))) toast(behindText(names), { kind: 'bad', ms: 9000 });
+  if (cloudBehind || names.length) cloudAfterSave(true);
+});
+
+// The bar's "Not in the cloud yet" (docs/research/2026-12-06-cloud-save-copies.md): while the last version of a save
+// is only in this browser, so the player does not go on with an older copy on another device. It shows after a few
+// seconds (a small save is in the cloud by then) and goes as soon as all are up; its click opens Saved games.
+const behindText = (names) => (names.length === 1
+  ? t('{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.', { name: names[0] })
+  : tn(names.length, { one: '{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.',
+    other: '{n} saves are not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.' }));
+let behindTimer = null;
+function drawBehind() {
+  const el = $('cloud-behind'), names = cloud && !cloud.stopped ? cloud.behind() : [];
+  if (!names.length) { clearTimeout(behindTimer); behindTimer = null; el.hidden = true; return; }
+  el.title = behindText(names);
+  if (el.hidden && !behindTimer) behindTimer = setTimeout(() => { behindTimer = null; if (cloud?.behind().length) el.hidden = false; }, 4000);
+}
+$('cloud-behind').addEventListener('click', () => $('saves-open').click());
+onLanguage(drawBehind);
 setInterval(() => { if (running) tacticSync?.runIfChanged(); }, 60000);            // a tactic the game saved goes up
 account.onAccountChange((me) => {
   const FS = window.Module?.FS;
