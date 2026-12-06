@@ -1,0 +1,81 @@
+// The page's sync with the cloud (account.js createCloudSync) as a whole, against a stand-in of the server and the
+// store (a fetch of its own) and of the engine's file system: what it records and sends, not only what it plans.
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+import { fakeSaveBytes } from './fakes.mjs';
+import { createCloudSync } from '../account.js';
+
+// The engine's file system, as far as the sync reads and writes it.
+function memFS() {
+  const files = new Map();
+  const node = (path) => { const f = files.get(path); if (!f) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return f; };
+  return {
+    files,
+    readFile(path, opts) { const b = node(path).bytes; return opts?.encoding === 'utf8' ? Buffer.from(b).toString('utf8') : b; },
+    writeFile(path, data) { files.set(path, { bytes: typeof data === 'string' ? new TextEncoder().encode(data) : data, mtime: Date.now() }); },
+    stat(path) { const f = node(path); return { size: f.bytes.length, mtime: new Date(f.mtime), mode: 1 }; },
+    isFile: () => true,
+    lookupPath(path) { const f = node(path); return { node: { contents: f.bytes, usedBytes: f.bytes.length } }; },
+    readdir(dir) { return [...files.keys()].filter((p) => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes('/')).map((p) => p.slice(dir.length + 1)); },
+    utime(path, a, m) { node(path).mtime = m; },
+    unlink(path) { files.delete(path); },
+  };
+}
+
+const S1 = '1'.repeat(64), S2 = '2'.repeat(64);
+let realFetch, puts;
+beforeEach(() => { realFetch = globalThis.fetch; puts = []; });
+afterEach(() => { globalThis.fetch = realFetch; });
+
+// The server and the store: the list gives version 1 (E1, S1); by the time the save is fetched, another device has sent
+// version 2 (E2, S2), so the link to get it (direct=get, which heads the object then) gives version 2.
+function standIn(list, v2) {
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url, 'http://page'), method = opts.method ?? 'GET';
+    if (u.pathname === '/api/saves' && method === 'GET') return json({ saves: list, maxSaves: 30, store: 's1' });
+    if (u.searchParams.get('direct') === 'get') return json({ direct: true, url: 'https://store/get', etag: '"E2"', saved: v2.saved, rawSize: v2.bytes.length, sha: S2 });
+    if (u.href === 'https://store/get') return new Response(gzipSync(v2.bytes));
+    if (u.searchParams.get('direct') === 'put') {
+      const name = decodeURIComponent(u.pathname.split('/').pop());
+      puts.push({ name, ...JSON.parse(opts.body) });
+      return json({ direct: true, url: `https://store/put/${encodeURIComponent(name)}`, headers: {}, key: 'incoming/1-aaaaaaaaaaaa.gz' });
+    }
+    if (u.href.startsWith('https://store/put/')) return new Response('', { status: 200 });
+    if (u.searchParams.get('direct') === 'done') return json({ etag: `"E${puts.length + 2}"`, size: 10, rawSize: 10, saved: 1 });
+    return json({ error: `not in the stand-in: ${method} ${u.href}` }, 404);
+  };
+}
+
+test('a save fetched after the list changed is recorded with the fingerprint of the version it got, never the list\'s (code review C17)', async () => {
+  const v2 = { bytes: fakeSaveBytes(52), saved: 5000 };
+  standIn([{ name: 'New.sav', etag: '"E1"', rawSize: 4, saved: 4000, sha: S1 }], v2);
+  const FS = memFS();
+  const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+  const jobs = await sync.run({ replace: true });
+  assert.deepEqual(jobs.map((j) => `${j.do} ${j.name}`), ['down New.sav']);
+  const state = JSON.parse(FS.readFile('/user/.cloud-sync.json', { encoding: 'utf8' }));
+  assert.equal(state.saves['New.sav'].etag, '"E2"');
+  assert.equal(state.saves['New.sav'].sha, S2, 'the fetched version\'s fingerprint');
+  assert.equal(state.prints?.['New.sav']?.sha ?? S2, S2);
+});
+
+test('kept twice with a newer version fetched: the "(other device)" copy goes up with its own fingerprint, not the list\'s (code review C17)', async () => {
+  const v0 = fakeSaveBytes(50), here = fakeSaveBytes(51), v2 = { bytes: fakeSaveBytes(52), saved: 9000 };
+  standIn([{ name: 'Career.sav', etag: '"E1"', rawSize: v0.length, saved: 8000, sha: S1 }], v2);
+  const FS = memFS();
+  FS.writeFile('/user/Career.sav', here);
+  FS.utime('/user/Career.sav', 7000, 7000);                       // changed here, older than the cloud's: kept twice
+  FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Career.sav': { etag: '"E0"', size: v0.length, mtime: 1000 } } }));
+  const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+  const jobs = await sync.run({ replace: true });
+  assert.deepEqual(jobs.map((j) => `${j.do} ${j.name}`), ['both Career.sav']);
+  const copy = puts.find((p) => p.name === 'Career (other device).sav');
+  assert.ok(copy, `the copy went up: ${JSON.stringify(puts)}`);
+  assert.notEqual(copy.sha256, S1, 'never the fingerprint of the version the list named');
+  assert.ok(copy.sha256 === undefined || copy.sha256 === S2);
+  const state = JSON.parse(FS.readFile('/user/.cloud-sync.json', { encoding: 'utf8' }));
+  assert.notEqual(state.prints?.['Career (other device).sav']?.sha, S1);
+  assert.notEqual(state.saves['Career (other device).sav']?.sha, S1);
+});

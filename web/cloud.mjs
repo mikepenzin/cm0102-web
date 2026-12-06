@@ -14,7 +14,8 @@
 //                                        legend; one kept before levels (no level) is squad
 //   members/<sha256 of the email>.json   { email, on, until, cancelAt, id, status, level, levelId, eventAt, event, at }:
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
-//   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size and saved (ms)
+//   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
+//   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { randomBytes } from 'node:crypto';
 import { cleanOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
@@ -66,6 +67,9 @@ export function inspectSetZip(zip) {
 }
 
 // A save's name as the store takes it: a .sav file name of the save folder, without a folder part.
+// A save's fingerprint as the page sends it (64 hex digits, lower case), or null: anything else is left out.
+export const shaOf = (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : null);
+
 export function validSaveName(name) {
   return typeof name === 'string' && name.length >= 5 && name.length <= 120 && /\.sav$/i.test(name)
     && !/[\u0000-\u001f\\/:*?"<>|]/.test(name) && name.trim() === name && name.toLowerCase() !== 'temp_save_file.sav';
@@ -714,7 +718,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const h = await s3.head(o.key);
       if (!h || !validSaveName(name)) return null;
       return { name, etag: h.etag, size: h.size, rawSize: Number(h.metadata['raw-size']) || null,
-        saved: Number(h.metadata.saved) || Date.parse(o.modified) || null };
+        saved: Number(h.metadata.saved) || Date.parse(o.modified) || null, sha: shaOf(h.metadata.sha256) };
     }));
     return saves.filter(Boolean).sort((a, b) => (b.saved ?? 0) - (a.saved ?? 0));
   }
@@ -748,7 +752,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const base = req.headers['x-base-etag'];
     if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
       send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
-        saved: Number(current.metadata.saved) || null } });
+        saved: Number(current.metadata.saved) || null, sha: shaOf(current.metadata.sha256) } });
       return;
     }
     if (!current && (await s3.list(`saves/${user.sub}/`)).length >= maxSaves) {
@@ -757,8 +761,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
-    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved } });
-    send(res, 200, { name, etag, size: file.size, rawSize: total, saved });
+    const sha = shaOf(req.headers['x-save-sha256']);
+    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}) } });
+    send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
   }
 
   // The direct steps of a save (direct above). ?direct=put (POST { size, rawSize, saved, base }): the checks of an
@@ -772,7 +777,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const h = await s3.head(key);
       if (!h) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
       send(res, 200, { direct: true, url: links.presign('GET', key).url, etag: h.etag, size: h.size,
-        rawSize: Number(h.metadata['raw-size']) || null, saved: Number(h.metadata.saved) || null });
+        rawSize: Number(h.metadata['raw-size']) || null, saved: Number(h.metadata.saved) || null, sha: shaOf(h.metadata.sha256) });
       return;
     }
     if (method !== 'POST' || !body) { send(res, 400, { error: 'POST a JSON body' }); return; }
@@ -780,7 +785,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const current = await s3.head(key);
       if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
         send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
-          saved: Number(current.metadata.saved) || null } });
+          saved: Number(current.metadata.saved) || null, sha: shaOf(current.metadata.sha256) } });
         return true;
       }
       if (!current && (await s3.list(`saves/${user.sub}/`)).length >= maxSaves) {
@@ -796,8 +801,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!(rawSize > 0) || rawSize > maxRaw) { send(res, 422, { error: `${name} was not stored: it is larger than ${maxRaw >> 20} MB` }); return; }
       if (await conflict(body.base ?? undefined)) return;
       const upload = incomingKey(user.sub, 'gz');
+      const sha = shaOf(body.sha256);
       const link = links.presign('PUT', upload, { headers: { 'content-type': 'application/gzip', 'content-length': size,
-        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved } });
+        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved, ...(sha ? { 'x-amz-meta-sha256': sha } : {}) } });
       const { 'content-length': _, ...headers } = link.headers;    // the browser sets the length of the body itself
       send(res, 200, { direct: true, url: link.url, headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])), key: upload });
       return;
@@ -816,7 +822,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       await s3.copy(upload, key);
       await s3.delete(upload);
       const now = await s3.head(key);
-      send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved });
+      send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256) });
       return;
     }
     send(res, 400, { error: 'direct=put, done or get' });
@@ -892,7 +898,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const r = await s3.get(saveKey(user.sub, name));
     if (!r) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': r.headers['content-length'], ETag: r.headers.etag,
-      'X-Raw-Size': r.headers['x-amz-meta-raw-size'] ?? '', 'X-Saved': r.headers['x-amz-meta-saved'] ?? '', 'Cache-Control': 'no-store' });
+      'X-Raw-Size': r.headers['x-amz-meta-raw-size'] ?? '', 'X-Saved': r.headers['x-amz-meta-saved'] ?? '',
+      'X-Save-SHA256': shaOf(r.headers['x-amz-meta-sha256']) ?? '', 'Cache-Control': 'no-store' });
     r.pipe(res);
   }
 

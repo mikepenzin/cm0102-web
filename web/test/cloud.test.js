@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { randomFillSync } from 'node:crypto';
+import { createHash, randomFillSync } from 'node:crypto';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -547,6 +547,40 @@ test('direct: a save goes to the store with a link, is checked, and takes its pl
   assert.equal((await ask('Big.sav', 'put', { size: (400 << 20) + 1, rawSize: 1000, base: 'none' })).status, 413, 'past the limit (400 MB packed)');
 });
 
+test('the fingerprint of a save (SHA-256 of its bytes) is kept with it: through the server or straight, in the list, a conflict and the link', async () => {
+  google.user = { sub: '2000098', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const hex = (raw) => createHash('sha256').update(raw).digest('hex');
+  const raw = fakeSaveBytes(21), gz = gzipSync(raw);
+  // Through the server: X-Save-SHA256.
+  let r = await b.send('PUT', '/api/saves/Through.sav', gz, { 'x-base-etag': 'none', 'x-save-time': '1762770000000', 'x-save-sha256': hex(raw) });
+  assert.equal(r.status, 200, await r.clone().text());
+  const put = await r.json();
+  assert.equal(put.sha, hex(raw));
+  // Not a fingerprint: left out, the save is still kept.
+  r = await b.send('PUT', '/api/saves/Odd.sav', gz, { 'x-base-etag': 'none', 'x-save-sha256': 'not hex' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).sha, null);
+  // Straight: sha256 in the put's body, signed into the link as metadata.
+  const ask = (name, how, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?direct=${how}`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const raw2 = fakeSaveBytes(22), gz2 = gzipSync(raw2);
+  const link = await (await ask('Straight.sav', 'put', { size: gz2.length, rawSize: raw2.length, saved: 1762770001000, base: 'none', sha256: hex(raw2) })).json();
+  assert.equal(link.headers['x-amz-meta-sha256'], hex(raw2));
+  assert.equal((await fetch(link.url, { method: 'PUT', body: gz2, headers: link.headers })).status, 200);
+  r = await ask('Straight.sav', 'done', { key: link.key, base: 'none' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).sha, hex(raw2));
+  const list = Object.fromEntries((await (await b.get('/api/saves')).json()).saves.map((s) => [s.name, s.sha]));
+  assert.deepEqual(list, { 'Through.sav': hex(raw), 'Odd.sav': null, 'Straight.sav': hex(raw2) });
+  // A conflict names the cloud's fingerprint; so does the link to get it.
+  r = await b.send('PUT', '/api/saves/Through.sav', gz2, { 'x-base-etag': '"old"', 'x-save-sha256': hex(raw2) });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).cloud.sha, hex(raw));
+  assert.equal((await (await b.get('/api/saves/Straight.sav?direct=get')).json()).sha, hex(raw2));
+  assert.equal((await b.get('/api/saves/Through.sav')).headers.get('x-save-sha256'), hex(raw), 'through the server too');
+});
+
 test('direct: the server tries the way a page would go (a signed upload link, the browser\'s preflight from the site), and goes through itself when it fails', async () => {
   // On the live site the pages' uploads to the store failed ("the connection to the store failed") where the server had
   // set the rules (15 November 2026); the page cannot tell why. The server now finds out at its start, and says.
@@ -715,6 +749,94 @@ test('a large save that went up less than 10 minutes ago waits; it goes when tha
   p = planSync(local, cloud, state, { replace: false, now, force: true });
   assert.deepEqual(names(p), ['Big.sav', 'New big.sav', 'Old big.sav', 'Small.sav'], 'the tab is left: everything goes');
   assert.deepEqual(p.held, []);
+  // An iPhone, an iPad or an Android phone stops a page soon after it is left, too soon for a large upload (docs/research/
+  // 2026-12-06-cloud-save-copies.md): there a large save does not wait, it goes after each save.
+  p = planSync(local, cloud, state, { replace: false, now, hold: false });
+  assert.deepEqual(names(p), ['Big.sav', 'New big.sav', 'Old big.sav', 'Small.sav'], 'no waiting where leaving the tab stops the page');
+  assert.deepEqual(p.held, []);
+});
+
+// Copies "(other device)" that kept coming (docs/research/2026-12-06-cloud-save-copies.md): a player had
+// "Matt (other device) (2)", "Matt (other device)", "Matt part 1 (other device)" beside "Matt part 1" and "Matt".
+test('the cloud\'s version already kept here as "(other device)" is not kept a second time (a cut sync made "(2)")', async () => {
+  // keepBoth brings the cloud's version down as "X (other device).sav" (its time: the cloud's saved), then sends both up.
+  // When an upload of the two was cut (iOS leaves no time once the tab is left), the save's state still had the old
+  // etag, and the next sync found X changed on both sides again: the same version came down as "(other device) (2)".
+  const { planSync } = await import('../account.js');
+  const state = { 'X.sav': { etag: '"1"', size: 10, mtime: 100 } };
+  const local = new Map([['X.sav', { size: 30, mtime: 900 }], ['X (other device).sav', { size: 25, mtime: 1000 }]]);
+  const cloud = new Map([['X.sav', { etag: '"3"', rawSize: 25, saved: 1000 }]]);
+  for (const replace of [true, false]) {
+    const p = planSync(local, cloud, state, { replace });
+    const x = p.jobs.find((j) => j.name === 'X.sav');
+    assert.ok(x && x.do === 'up' && x.base === '"3"', `the save here goes up over the cloud's, kept already: ${JSON.stringify(p.jobs)}`);
+    assert.ok(!p.jobs.some((j) => j.do === 'both'), 'no second copy');
+  }
+  // With fingerprints the kept copy is found by its bytes, whatever its time.
+  const local2 = new Map([['X.sav', { size: 30, mtime: 900, sha: 'a'.repeat(64) }], ['X (other device).sav', { size: 25, mtime: 4321, sha: 'c'.repeat(64) }]]);
+  const cloud2 = new Map([['X.sav', { etag: '"3"', rawSize: 25, saved: 1000, sha: 'c'.repeat(64) }]]);
+  const p2 = planSync(local2, cloud2, state);
+  assert.deepEqual(p2.jobs.map((j) => `${j.do} ${j.name} ${j.base}`).sort(), ['up X (other device).sav none', 'up X.sav "3"'],
+    'the kept copy, never synced here, goes up under its own name');
+});
+
+test('a kept copy whose first upload was cut goes up at the next sync: it is not taken for one removed from the cloud', async () => {
+  // keepBoth wrote { etag: null, size, mtime } for "X (other device).sav" before sending it; a cut upload left that, and the
+  // next sync read "the same file, not in the cloud" as removed from the cloud: the other device's game stayed here only.
+  const { planSync } = await import('../account.js');
+  const state = {
+    'X (other device).sav': { etag: null, size: 25, mtime: 1000 },
+    'Removed.sav': { etag: null, size: 5, mtime: 50, removed: true },                     // removed in Saved games
+    'Gone.sav': { etag: '"7"', size: 6, mtime: 60 },                                         // removed on another device
+    'Big.sav': { etag: null, size: 9, mtime: 90, tooBig: true },                             // too large for the cloud
+  };
+  const local = new Map([['X (other device).sav', { size: 25, mtime: 1000 }], ['Removed.sav', { size: 5, mtime: 50 }],
+    ['Gone.sav', { size: 6, mtime: 60 }], ['Big.sav', { size: 9, mtime: 90 }]]);
+  const p = planSync(local, new Map(), state);
+  assert.deepEqual(p.jobs.map((j) => `${j.do} ${j.name} ${j.base}`), ['up X (other device).sav none']);
+  assert.ok(!p.settle['X (other device).sav'], 'not marked removed');
+  assert.ok(p.settle['Gone.sav']?.removed, 'one the cloud had and lost is still removed');
+});
+
+test('fingerprints (SHA-256 of the save\'s bytes): the same bytes are the same save whatever the times; other bytes never are', async () => {
+  const { planSync } = await import('../account.js');
+  const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
+  const state = {
+    bothSame: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    reSent: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    reSentChangedHere: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    sameSizeAndTime: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    noPrint: { etag: '"1"', size: 10, mtime: 100 },
+  };
+  const local = new Map([
+    ['bothSame', { size: 20, mtime: 500, sha: B }],             // changed here; the cloud has these very bytes, saved at another time
+    ['reSent', { size: 10, mtime: 100, sha: A }],               // unchanged here; the cloud's etag changed, its bytes did not
+    ['reSentChangedHere', { size: 30, mtime: 700, sha: C }],
+    ['sameSizeAndTime', { size: 20, mtime: 500, sha: B }],      // the cloud's has the same length and time, but other bytes
+    ['firstSame', { size: 40, mtime: 100, sha: C }],            // never synced here: the same bytes, an hour apart
+    ['noPrint', { size: 20, mtime: 500 }],                       // cloud saves sent before fingerprints: size and time
+  ]);
+  const cloud = new Map([
+    ['bothSame', { etag: '"2"', rawSize: 20, saved: 999, sha: B }],
+    ['reSent', { etag: '"9"', rawSize: 10, saved: 100, sha: A }],
+    ['reSentChangedHere', { etag: '"9"', rawSize: 10, saved: 100, sha: A }],
+    ['sameSizeAndTime', { etag: '"2"', rawSize: 20, saved: 500, sha: C }],
+    ['firstSame', { etag: '"5"', rawSize: 40, saved: 3600100, sha: C }],
+    ['noPrint', { etag: '"2"', rawSize: 20, saved: 500 }],
+  ]);
+  for (const replace of [true, false]) {
+    const p = planSync(local, cloud, state, { replace });
+    const jobs = Object.fromEntries(p.jobs.map((j) => [j.name, `${j.do}${j.base ? ` ${j.base}` : ''}`]));
+    assert.equal(jobs.bothSame, undefined, 'the same bytes changed on both sides: no copy, nothing moves');
+    assert.deepEqual(p.settle.bothSame, { etag: '"2"', size: 20, mtime: 500, sha: B });
+    assert.equal(jobs.reSent, undefined, 'the same bytes sent again: not a change in the cloud');
+    assert.equal(p.settle.reSent?.etag, '"9"');
+    assert.equal(jobs.reSentChangedHere, 'up "9"', 'only this device changed it: it goes up, no copy');
+    assert.equal(jobs.sameSizeAndTime, 'both', 'other bytes: both are kept, though the length and time agree');
+    assert.equal(jobs.firstSame, undefined, 'never synced, the same bytes: the same save');
+    assert.deepEqual(p.settle.firstSame, { etag: '"5"', size: 40, mtime: 100, sha: C });
+    assert.equal(jobs.noPrint, undefined, 'no fingerprint in the cloud: today\'s length and time check');
+  }
 });
 
 test('saves through the server go to its disk, two of the largest at once: a third waits for the next sync (503)', async () => {

@@ -1274,4 +1274,7 @@ export default {
   "You are in the next draw.": "Du er med i næste lodtrækning.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} vandt en måned med Club Legend. Næste lodtrækning er den {date}: én spiller vinder en måned med Club Legend, og det er gratis at være med.",
   "Not done: the server could not do it now. Open the link again in a minute.": "Ikke gjort: serveren kunne ikke gøre det lige nu. Åbn linket igen om et minut.",
+  "Not in the cloud yet": "Ikke i skyen endnu",
+  "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed.",
+  "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} gemt spil er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed.", "other": "{n} gemte spil er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed."},
 };

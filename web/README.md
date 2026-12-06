@@ -460,7 +460,14 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   large save (100 MB and more) that went up less than 10 minutes ago waits ("Goes up soon" in Saved games) and goes at
   the next minute's try once that time is past, or at once when the tab is left (hidden): a player who saves a game of
   690 MB every few game days would otherwise send about 300 MB packed at each save, and the other saves would wait
-  behind it (`BIG_SAVE`, `BIG_EVERY_MS` in `account.js`). Its first upload goes at once.
+  behind it (`BIG_SAVE`, `BIG_EVERY_MS` in `account.js`). Its first upload goes at once. On an iPhone, an iPad or an
+  Android phone a large save does not wait (`holdBig: false`): they stop a page seconds after it is left, too soon for
+  a large upload, so the save stayed here and the other device played the older copy.
+- While the last version of a save is only in this browser (on its way, waiting its time, or not taken), the bar shows
+  "Not in the cloud yet" (after 4 seconds; its title names the saves, its click opens Saved games; with the cloud full,
+  only new versions of saves it holds), so a player does not go on with an older copy on another device (`loader.js`
+  `drawBehind`). A page that comes back into view sends what is behind at once, not at the next minute; on an iPhone,
+  an iPad or an Android phone (leaving stopped its upload) a message also says it is not in the cloud yet.
 - The tactics of the folder tactics go too (`tacticsync.js`, `/api/tactics`): the cloud keeps one record per account
   (at most 200 tactics, 1.5 KB each), and a sync at the start, after an upload or a delete in Saved games, and each
   minute when the folder changed merges it with the folder, per name the newest wins (a file's time, or the time it was
@@ -479,6 +486,17 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   length and save time, to the millisecond, are those of the file here or of that version is this device's own
   (`planSync`): nothing moves, or the newer save here goes up over it. The engine log says why each save moves
   (`page: cloud saves: <name>: up (changed here)`).
+- Each save goes up with its fingerprint, the SHA-256 of its bytes (metadata `sha256` beside `raw-size` and `saved`;
+  `X-Save-SHA256` through the server, `sha256` in a direct put), worked out in a worker while the save is packed
+  (`sha256.js`: `crypto.subtle` wants the whole file in memory). Two versions with fingerprints are the same save
+  exactly when the fingerprints agree, whatever their times: a save sent again, or the same bytes saved on two devices,
+  is never kept twice, and other bytes with the same length and time are never taken for the same. A local version's
+  fingerprint is worked out only when a decision needs it (the cloud's changed and has the same length) and kept in the
+  sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
+- A sync cut while it keeps a save twice (the other device's version came down, an upload did not finish) makes no
+  second copy at the next sync: the cloud's version, kept here already as "(other device)", is no longer a change to
+  bring in, and the save here goes up over it; the kept copy goes up at the next sync if its own upload was cut. Each
+  cut sync used to make one more "(other device) (2)" (`docs/research/2026-12-06-cloud-save-copies.md`).
 - While the game runs, a save in the browser is never replaced from the cloud; only new ones come in.
 - Saved games shows where each save is, and Remove takes one out of the cloud (it stays in the browser).
 - Account has Sign out and Delete account (the account and all its cloud saves, its statistics, share links, own

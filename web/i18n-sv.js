@@ -1274,4 +1274,7 @@ export default {
   "You are in the next draw.": "Du är med i nästa utlottning.",
   "{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.": "{name} vann en månad med Club Legend. Nästa utlottning är den {date}: en spelare vinner en månad med Club Legend, och det är gratis att vara med.",
   "Not done: the server could not do it now. Open the link again in a minute.": "Inte klart: servern kunde inte göra det just nu. Öppna länken igen om en minut.",
+  "Not in the cloud yet": "Inte i molnet än",
+  "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.",
+  "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} sparat spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.", "other": "{n} sparade spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet."},
 };
