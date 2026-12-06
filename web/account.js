@@ -151,7 +151,28 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
   return { jobs, settle, forget, held };
 }
 
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true }) {
+// This device, as the account's other devices name it in a note of a save not in the cloud yet (leaveNotes): its kind and
+// its browser from the user agent ("iPhone (Safari)", "Windows (Chrome)"). Proper names: not translated. touch: the
+// screen's touch points (an iPad asks for the Mac's pages and says Macintosh).
+export function deviceName(ua = '', touch = 0) {
+  const kind = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone'
+    : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'Chromebook' : /Windows/.test(ua) ? 'Windows'
+      : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = /Edg(A|iOS)?\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return kind && browser ? `${kind} (${browser})` : kind || browser || 'Browser';
+}
+// This browser's id among the account's devices (kept in its storage), and its name.
+function thisDevice() {
+  let id = null;
+  try {
+    id = localStorage.getItem('cm-device');
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(id ?? '')) { id = crypto.randomUUID().replace(/-/g, ''); localStorage.setItem('cm-device', id); }
+  } catch { id ??= crypto.randomUUID?.().replace(/-/g, '') ?? null; }
+  return { id, name: deviceName(globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints ?? 0) };
+}
+
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice() }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -159,6 +180,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   } catch { /* the first sync on this browser */ }
   let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
+  let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
+  const noted = new Set();                        // the notes this page left: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
@@ -340,7 +363,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const r = await fetch('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
-    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0 } = await r.json();
+    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
+    notes = Array.isArray(unsent) ? unsent : [];
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").
@@ -451,6 +475,25 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       return listSaves(FS).saves.filter((f) => ['up', 'later', 'waiting'].includes(this.status(f.name, f))
         && !(full && !state.saves[f.name]?.etag)).map((f) => f.name);
     },
+    // The tab closes (pagehide, or hidden) with saves not in the cloud yet: a note of each to the server, a keepalive
+    // request that outlives the page (no save bytes: its name, the time of the version, this device). The account's
+    // other devices see it (elsewhere) until that version or a newer one is in the cloud. Each version's note once.
+    leaveNotes() {
+      if (stopped || !device.id) return Promise.resolve();
+      const files = new Map(listSaves(FS).saves.map((f) => [f.name, f]));
+      return Promise.all(this.behind().map((name) => {
+        const saved = +files.get(name).mtime, id = `${name} ${saved}`;
+        if (noted.has(id)) return null;
+        noted.add(id);
+        return fetch(`${at(name)}?unsent`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' },
+          body: JSON.stringify({ device: device.id, deviceName: device.name, saved }) })
+          .then((r) => log(`page: cloud saves: ${name} is not in the cloud yet: ${r.ok ? 'a note of it left for the other devices' : `the note was not taken (HTTP ${r.status})`}`))
+          .catch(() => {});
+      }).filter(Boolean)).then(() => {});
+    },
+    // The notes of the account's other devices (the last list's): a save there that is not in the cloud yet,
+    // { name, deviceName, saved }. A warning only (loader.js); the note goes once the cloud has that version.
+    elsewhere() { return stopped ? [] : notes.filter((n) => n.device !== device.id && n.name && n.deviceName); },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.
     keeps(name) { return heldInCloud(state.saves[name]); },
     async remove(name) {

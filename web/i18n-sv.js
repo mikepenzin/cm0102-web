@@ -1277,4 +1277,7 @@ export default {
   "Not in the cloud yet": "Inte i molnet än",
   "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.",
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} sparat spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet.", "other": "{n} sparade spel är inte i molnet än. Håll den här sidan öppen tills det står Sparad i molnet innan du spelar på en annan enhet."},
+  "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} på {device} är inte i molnet än. Öppna spelet där för att slutföra uppladdningen.",
+  "On another device": "På en annan enhet",
+  "Saves not in the cloud yet on your other devices": "Sparade spel på dina andra enheter som inte är i molnet än",
 };

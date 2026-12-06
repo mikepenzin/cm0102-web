@@ -468,6 +468,20 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   only new versions of saves it holds), so a player does not go on with an older copy on another device (`loader.js`
   `drawBehind`). A page that comes back into view sends what is behind at once, not at the next minute; on an iPhone,
   an iPad or an Android phone (leaving stopped its upload) a message also says it is not in the cloud yet.
+- When a tab is left or closed (`pagehide`, or hidden) while a save is not in the cloud yet, the page leaves a note
+  of it on the server with a keepalive request (`account.js` `leaveNotes`, `POST /api/saves/<name>?unsent`: the save's
+  name, the time of its version, this device's id and name, no save bytes; once per version). The store keeps one per
+  save and device (`unsent/<account>/<name>.<device>.json`). The account's other devices get the notes in the saves
+  list (`unsent`) and show one quiet warning, in the bar ("On another device", its title the whole sentence, its click
+  opens Saved games) and at the head of Saved games: "<save> on <device> isn't in the cloud yet. Open the game there to
+  finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
+  version or a newer one reaches the cloud (an upload through the server or straight clears it; the list drops one the
+  cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). A device's name is its kind and
+  browser from the user agent ("iPhone (Safari)", `deviceName`); its id is kept in the browser's storage
+  (`cm-device`), so a device never sees its own notes. Notes are left for every account with Cloud Saves; the warning
+  is a feature in early access (features.js `cloud-unsent-note`, Club Legends first): a player below sees the locked
+  line in Saved games in its place. Tests: `test/cloudnote.test.js` (two devices against the server), `cloud.test.js`
+  (the notes on the server), cloud-check.mjs (the bar, Saved games, the gate).
 - The tactics of the folder tactics go too (`tacticsync.js`, `/api/tactics`): the cloud keeps one record per account
   (at most 200 tactics, 1.5 KB each), and a sync at the start, after an upload or a delete in Saved games, and each
   minute when the folder changed merges it with the folder, per name the newest wins (a file's time, or the time it was

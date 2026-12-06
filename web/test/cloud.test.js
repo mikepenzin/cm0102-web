@@ -292,7 +292,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   assert.equal(me.user.admin, false, 'not an admin: no Admin panel button');
   assert.equal(me.user.cloudFrom, 'given');
   const empty = await (await b.get('/api/saves')).json();
-  assert.deepEqual({ ...empty, store: undefined }, { saves: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
+  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
     'the list tells the page what one save may be, so it sends none larger');
   assert.match(empty.store, /^[0-9a-f]{18}$/, 'the store\'s id (meta/store.json), the same in each list');
   assert.equal(JSON.parse(s3fake.objects.get('meta/store.json').body).id, empty.store);
@@ -586,6 +586,59 @@ test('the fingerprint of a save (SHA-256 of its bytes) is kept with it: through 
   assert.equal(streamed.headers.get('x-save-sha256'), hex(raw), 'through the server too');
   assert.equal(streamed.headers.get('etag'), list2.find((s) => s.name === 'Through.sav').etag, 'the ETag of the object it streams (one GET)');
   assert.ok(gunzipSync(Buffer.from(await streamed.arrayBuffer())).equals(raw));
+});
+
+test('a note of a save not in the cloud yet (left by a closing tab): listed for the account, cleared by a newer cloud version, gone after 14 days', async () => {
+  google.user = { sub: '2000097', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const note = (name, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?unsent`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const list = async () => (await (await b.get('/api/saves')).json()).unsent;
+  assert.deepEqual(await list(), [], 'none yet');
+  // Device A closes with Career.sav saved at 2000 and not sent.
+  let r = await note('Career.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 2000 });
+  assert.equal(r.status, 204, await r.clone().text());
+  assert.deepEqual((await list()).map(({ at, ...n }) => n), [{ name: 'Career.sav', device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 2000 }]);
+  // Bad notes are refused: no device, a name that is not a save's, a time that is not one.
+  assert.equal((await note('Career.sav', { deviceName: 'x', saved: 1 })).status, 400);
+  assert.equal((await note('Career.sav', { device: 'devA-1234567890', deviceName: 'x', saved: 'soon' })).status, 400);
+  assert.equal((await b.send('POST', '/api/saves/x.txt?unsent', '{}', { 'content-type': 'application/json' })).status, 400);
+  // An older version reaching the cloud leaves it; the version itself (or a newer one) clears it, through the server or straight.
+  const gz = gzipSync(fakeSaveBytes(23));
+  r = await b.send('PUT', '/api/saves/Career.sav', gz, { 'x-base-etag': 'none', 'x-save-time': '1500' });
+  assert.equal(r.status, 200);
+  assert.equal((await list()).length, 1, 'an older version in the cloud: the note stays');
+  r = await b.send('PUT', '/api/saves/Career.sav', gz, { 'x-save-time': '2000' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await list(), [], 'the version of the note is in the cloud: it goes');
+  // A note for a version the cloud already has is not kept.
+  assert.equal((await note('Career.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 1999 })).status, 204);
+  assert.deepEqual(await list(), []);
+  // Straight to the store: done clears it too.
+  await note('Straight2.sav', { device: 'devB-1234567890', deviceName: 'Windows (Chrome)', saved: 3000 });
+  assert.equal((await list()).length, 1);
+  const raw2 = fakeSaveBytes(24), gz2 = gzipSync(raw2);
+  const ask = (name, how, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?direct=${how}`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const link = await (await ask('Straight2.sav', 'put', { size: gz2.length, rawSize: raw2.length, saved: 3000, base: 'none' })).json();
+  assert.equal((await fetch(link.url, { method: 'PUT', body: gz2, headers: link.headers })).status, 200);
+  assert.equal((await ask('Straight2.sav', 'done', { key: link.key, base: 'none' })).status, 200);
+  assert.deepEqual(await list(), [], 'done: the note goes');
+  // Two devices, two notes of one save; another account sees neither.
+  await note('Two.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 4000 });
+  await note('Two.sav', { device: 'devB-1234567890', deviceName: 'Windows (Chrome)', saved: 4100 });
+  assert.equal((await list()).length, 2);
+  google.user = { sub: '2000096', email: 'listed@example.com', email_verified: true, name: 'Other' };
+  const other = browser();
+  await other.signIn();
+  assert.deepEqual((await (await other.get('/api/saves')).json()).unsent, [], 'another account\'s notes are not listed');
+  // 14 days after it was left, a note goes.
+  const key = [...s3fake.objects.keys()].find((k) => k.startsWith('unsent/2000097/') && JSON.parse(s3fake.objects.get(k).body).device === 'devA-1234567890');
+  const o = s3fake.objects.get(key);
+  o.body = Buffer.from(JSON.stringify({ ...JSON.parse(o.body), at: Date.now() - 14 * 86400e3 - 1000 }));
+  assert.deepEqual((await list()).map((n) => n.device), ['devB-1234567890'], 'the note of 14 days ago is gone');
+  assert.ok(!s3fake.objects.has(key), 'and deleted from the store');
+  // The notes need Cloud Saves to be written, as an upload does.
+  assert.equal((await fetch(`${base}/api/saves/Two.sav?unsent`, { method: 'POST', body: '{}', headers: { 'x-cm': '1' } })).status, 401);
 });
 
 test('direct: the server tries the way a page would go (a signed upload link, the browser\'s preflight from the site), and goes through itself when it fails', async () => {

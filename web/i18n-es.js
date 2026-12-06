@@ -1277,4 +1277,7 @@ export default {
   "Not in the cloud yet": "Aún no está en la nube",
   "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} aún no está en la nube. Deja esta página abierta hasta que diga Guardada en la nube antes de jugar en otro dispositivo.",
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} partida aún no está en la nube. Deja esta página abierta hasta que diga Guardada en la nube antes de jugar en otro dispositivo.", "many": "{n} partidas aún no están en la nube. Deja esta página abierta hasta que diga Guardada en la nube antes de jugar en otro dispositivo.", "other": "{n} partidas aún no están en la nube. Deja esta página abierta hasta que diga Guardada en la nube antes de jugar en otro dispositivo."},
+  "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} en {device} aún no está en la nube. Abre el juego allí para terminar de subirlo.",
+  "On another device": "En otro dispositivo",
+  "Saves not in the cloud yet on your other devices": "Partidas que aún no están en la nube en tus otros dispositivos",
 };

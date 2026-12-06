@@ -605,6 +605,7 @@ async function startCloud(FS, { replace, onStep }) {
     holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)) });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
+  cloud.onChange(drawElsewhere);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -667,6 +668,26 @@ function drawBehind() {
 }
 $('cloud-behind').addEventListener('click', () => $('saves-open').click());
 onLanguage(drawBehind);
+// A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
+// elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
+// cloud. Early access (features.js 'cloud-unsent-note'): the notes are left for everyone; the warning shows to the
+// players who have the feature, and Saved games shows the others the locked line.
+const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
+function drawElsewhere() {
+  const a = featureAccess('cloud-unsent-note'), on = Boolean(cloud && !cloud.stopped);
+  const notes = on && a.state !== 'locked' ? cloud.elsewhere() : [];
+  const bar = $('cloud-elsewhere'), box = $('saves-elsewhere');
+  bar.hidden = !notes.length;
+  bar.title = notes.map(elsewhereText).join('\n');
+  bar.setAttribute('aria-label', bar.title || t('On another device'));
+  box.hidden = !(notes.length || (on && a.state === 'locked'));
+  box.innerHTML = a.state === 'locked' ? (on ? `<span>${esc(t('Saves not in the cloud yet on your other devices'))}</span>${a.locked}` : '')
+    : notes.map((n, i) => `<p>${esc(elsewhereText(n))}${i === 0 ? a.badge : ''}</p>`).join('');
+}
+$('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
+$('saves-open').addEventListener('click', drawElsewhere);
+onLanguage(drawElsewhere);
+account.onAccountChange(drawElsewhere);
 setInterval(() => { if (running) tacticSync?.runIfChanged(); }, 60000);            // a tactic the game saved goes up
 account.onAccountChange((me) => {
   const FS = window.Module?.FS;
@@ -1468,6 +1489,7 @@ function runEngine(files, info) {
         if (vault?.active) vaultRound({ force: true });
         sync();
         if (cloudBehind && running) cloudAfterSave(true, true);         // a large save held back goes now
+        cloud?.leaveNotes();                // a save not in the cloud yet: a note for the other devices (keepalive)
       };
       addEventListener('pagehide', onHide);
       document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });

@@ -119,8 +119,10 @@ Safari has no Background Fetch either.
 
 - An upload of 100 to 690 MB cannot finish after iOS stops the page. This branch avoids the 10-minute wait there, sends
   again as soon as the page is back, and says when a save is not in the cloud. The other device still cannot know
-  about a newer save that never left the first one. A small `keepalive` note to the server on `pagehide` ("a newer
-  <name> is on another device, not up yet", with its fingerprint) would let the other device warn at its start. Not
-  built; it needs Mike's decision.
+  about a newer save that never left the first one. Built since, with the owner's yes (branch
+  claude/cloud-unsent-note): a `keepalive` note to the server on `pagehide` (the save's name, the time of its version,
+  the device; no save bytes), and the account's other devices show "<save> on <device> isn't in the cloud yet. Open the
+  game there to finish uploading it." until that version or a newer one is in the cloud, or for 14 days at most
+  (web/README.md, Cloud saves; early access `cloud-unsent-note`). "Newer replaces older" stays as it is.
 - The copies already in players' clouds stay; Saved games' Remove takes them out. A later sync finds a copy whose
   fingerprint or length and time match the save's cloud version, and does not make another.

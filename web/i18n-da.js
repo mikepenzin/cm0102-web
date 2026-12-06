@@ -1277,4 +1277,7 @@ export default {
   "Not in the cloud yet": "Ikke i skyen endnu",
   "{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": "{name} er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed.",
   "{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.": {"one": "{n} gemt spil er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed.", "other": "{n} gemte spil er ikke i skyen endnu. Hold denne side åben, til der står Gemt i skyen, før du spiller på en anden enhed."},
+  "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} på {device} er ikke i skyen endnu. Åbn spillet der for at gøre uploadet færdigt.",
+  "On another device": "På en anden enhed",
+  "Saves not in the cloud yet on your other devices": "Gemte spil på dine andre enheder, som ikke er i skyen endnu",
 };

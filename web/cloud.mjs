@@ -313,6 +313,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const accountKey = (sub) => `accounts/${sub}.json`;
   const grantKey = (sub) => `grants/${sub}.json`;
   const saveKey = (sub, name) => `saves/${sub}/${b64u(name)}.gz`;
+  // A note that a tab closed while a save of it was not in the cloud yet (notes below): one per save and device.
+  const noteKey = (sub, name, device) => `unsent/${sub}/${b64u(name)}.${device}.json`;
   const setKey = (sub, name) => `sets/${sub}/${b64u(name)}.zip`;
 
   async function account(sub, fresh = false) {
@@ -723,6 +725,48 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return saves.filter(Boolean).sort((a, b) => (b.saved ?? 0) - (a.saved ?? 0));
   }
 
+  // The notes of saves not in the cloud yet (docs/research/2026-12-06-cloud-save-copies.md, "Left open"). A page whose
+  // tab closes while a save is only in that browser leaves one (?unsent, a keepalive request: no save bytes): the save's
+  // name, the time of its version, and the device ({ device: its id, deviceName }). The account's other devices see them
+  // in the list. A note goes once the cloud has that version or a newer one (an upload clears it, and the list drops one
+  // the cloud has caught up with), and NOTE_DAYS after it was left.
+  const NOTE_DAYS = 14;
+  const noteOf = (body) => {
+    const device = typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null;
+    const deviceName = typeof body?.deviceName === 'string' ? body.deviceName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '';
+    const saved = Number(body?.saved);
+    return device && deviceName && Number.isFinite(saved) && saved > 0 ? { device, deviceName, saved: Math.floor(saved) } : null;
+  };
+  async function writeNote(req, res, user, name) {
+    const note = noteOf(await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null));
+    if (!note) { send(res, 400, { error: 'a note names its device ({ device, deviceName }) and the time of the save (saved)' }); return; }
+    const h = await s3.head(saveKey(user.sub, name));
+    if (!(Number(h?.metadata.saved) >= note.saved)) {
+      await s3.put(noteKey(user.sub, name, note.device), Buffer.from(JSON.stringify({ name, ...note, at: Date.now() })), { type: 'application/json' });
+    }
+    send(res, 204);
+  }
+  async function notesOf(sub, prefix = `unsent/${sub}/`) {
+    const notes = await Promise.all((await s3.list(prefix)).map(async (o) => {
+      try { return { key: o.key, ...JSON.parse((await s3.getBuffer(o.key)).toString()) }; } catch { return null; }
+    }));
+    return notes.filter(Boolean);
+  }
+  // The account's notes for the list: one of NOTE_DAYS ago, or of a version the cloud has (saves: the list), is deleted.
+  async function listNotes(user, saves) {
+    const saved = new Map(saves.map((s) => [s.name, s.saved ?? 0]));
+    const out = [];
+    for (const n of await notesOf(user.sub)) {
+      if (!(n.at > Date.now() - NOTE_DAYS * 86400e3) || saved.get(n.name) >= n.saved) await s3.delete(n.key).catch(() => {});
+      else out.push({ name: n.name, device: n.device, deviceName: n.deviceName, saved: n.saved, at: n.at });
+    }
+    return out;
+  }
+  // A version of a save reached the cloud: the notes of that version, or of an older one, go.
+  async function clearNotes(sub, name, saved) {
+    for (const n of await notesOf(sub, `unsent/${sub}/${b64u(name)}.`)) if (!(n.saved > saved)) await s3.delete(n.key).catch(() => {});
+  }
+
   // A save through this server goes to a file on its disk, is checked from there and streamed to the store: the
   // machine's memory holds none of it. At most two of the largest on disk at once; past that, 503 and the next sync.
   let spooled = 0;
@@ -763,6 +807,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
     const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}) } });
+    await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
   }
 
@@ -822,6 +867,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       await s3.copy(upload, key);
       await s3.delete(upload);
       const now = await s3.head(key);
+      await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
       send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256) });
       return;
     }
@@ -992,13 +1038,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
-  // An account's files in the cloud: its saves, data sets, tactics, background pictures (backgrounds.mjs) and unfinished
+  // An account's files in the cloud: its saves (and their notes), data sets, tactics, background pictures (backgrounds.mjs) and unfinished
   // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   async function dropCloudFiles(sub) {
     for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`backgrounds/users/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
+    for (const o of await s3.list(`unsent/${sub}/`)) await s3.delete(o.key);
     await s3.delete(tacticsKey(sub));
     log(`cloud: account ${sub}: its cloud files deleted`);
   }
@@ -1077,12 +1124,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!readOnly && !(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       if (path === '/api/saves') {
         if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
-        send(res, 200, { saves: await listSaves(user), maxSaves, maxPacked, maxRaw, store: await theStore() });
+        const saves = await listSaves(user);
+        send(res, 200, { saves, unsent: await listNotes(user, saves), maxSaves, maxPacked, maxRaw, store: await theStore() });
         return;
       }
       let name;
       try { name = decodeURIComponent(path.slice('/api/saves/'.length)); } catch { name = null; }
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
+      if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
       if (url.searchParams.has('direct')) return directSave(req, res, user, name, url.searchParams.get('direct'), method);
       if (method === 'GET') return getSave(res, user, name);
       if (method === 'PUT') return putSave(req, res, user, name);

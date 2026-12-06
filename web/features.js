@@ -15,6 +15,7 @@ export const FEATURES = [
   { key: 'game-colours', name: 'Game colours' },            // Help: the game's attribute numbers with Squad Hub's choice (gamecolours.js)
   { key: 'game-options', name: 'Game options' },            // Settings, Options: the game's options from the page (settings.js)
   { key: 'season-review', name: 'Season review' },         // Saved games and Squad Hub: a finished season of a save, and a picture to share (review.js)
+  { key: 'cloud-unsent-note', name: 'Unsent save on another device' }, // The bar and Saved games: a save another device of the account closed with, not in the cloud yet (loader.js)
   // Each new game option is a feature (settings.js GROUPS, its fifth field): its row in Settings, Options.
   { key: 'uncapped-attributes', name: 'Option: attributes above 20' },
   { key: 'school-wonderkids', name: 'Option: School wonderkids only' },
