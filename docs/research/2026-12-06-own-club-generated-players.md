@@ -62,8 +62,8 @@ the data do not touch it.
   editor, "Checks of an edited copy") loaded the result through the loader port with no error.
 - `season_records.c` (slice 15b, club records) appends staff, player, name and history rows to the files it merges
   for a season game: `add_squad` writes staff rows in both formats (0x9d and 0x6e bytes, with a preference row for
-  the second), new name rows, and careers (season_records.c `add_squad`). Those games run in every season test. So
-  appended people load on the base load path, in both formats.
+  the second), new name rows, and careers (season_records.c `add_squad`). Season games with club records load them, so
+  appended people go through the game's own load path, in both formats.
 - Neither makes players from nothing: the editor takes the fields from the player, `season_records.c` copies people
   of another database.
 
@@ -75,7 +75,7 @@ ran both (section 6).
 - Three tables: `first_names.dat` (44,281 rows), `second_names.dat` (104,395), `common_names.dat` (13,256), 60 bytes
   a row: the text (51), the row as id +0x33, a nation +0x37, a count byte +0x3b (data set editor).
 - **The game's index.** `database_build_nation_name_index` 0x539750 (called from 0x82ff40) makes a table of 0x24
-  bytes per nation at [0xae2338] (0x539750..0x539766). For each name table it walks the rows in order
+  bytes per nation at [0xae2338] (0x539750..0x539766; its caller 0x82ff40 is from the data map, not read). For each name table it walks the rows in order
   (0x539862..0x53992a second names, 0x539932..0x5399fb first names, 0x539a03..0x539acb common names), skips a row
   whose nation is not 0..nations-1 (0x53988c..0x53989b), and groups **consecutive** rows of one nation: when the
   nation changes it stores the previous run's first row, row count and the sum of its count bytes for that nation
@@ -245,8 +245,8 @@ a side.
   changes: a data set is a copy in the user folder (`Databases/<name>`). The game code is not touched.
 - **Port code that reads people of a data set:**
   - `measure_folder` (season_dates.c) matches people of a Custom data set with the game's data by first name, surname
-    and day of birth to find the data's season; made-up people match nobody, and 25 against about 5,000 matches of a
-    copy of the game's data change nothing. A made-up name and birthday equal to a real person's would count once;
+    and day of birth to find the data's season (at least 2,000 matches, 80% of them agreeing); made-up people match
+    nobody, and a copy of the game's data still shares nearly all of its people, so 25 more change nothing. A made-up name and birthday equal to a real person's would count once;
     the generator avoids real pairs (section 2).
   - `season_records.c` `add_squad` skips a person that the start data holds (`person_key`), only for its own records.
   - The club moves of a season game (the club note, section 4) concern the club, not the players.
