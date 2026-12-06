@@ -43,8 +43,9 @@ saw, the cause, and the outcome.
   after the start of loading, twice in two minutes.
 - **Cause:** iOS closing the tab for its memory. This iPhone runs the asyncify engine, and making a new game reaches
   the memory limit of an iPhone tab. These are the same steps as the six reports of 4 December that were set to No fix.
-- **Outcome:** No fix. The page already tells the player that an iPhone may not have the memory and that an iPad or a
-  computer is the surer way (lastvisit.js, suddenStopText).
+- **Outcome:** No fix. The player is told nothing of the stop. That has been so since fd8473c (4 December), which took
+  the sudden-stop message out by the owner's decision: web/loader.js, after the report, "The player is told nothing of
+  the stop itself". Only a cloud save that came when the tab closed gets a line.
 
 ## 1796498708188-1pf36o: iPhone, another browser
 

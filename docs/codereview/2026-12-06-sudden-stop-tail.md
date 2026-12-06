@@ -55,3 +55,13 @@ One outcome rests on something that is not there: C18.
   stop, by decision, and only the report and log have it. Keep No fix if it still stands on the iOS memory limit alone.
   If the note's authors think an iPhone player making a new game should be told something, ask the owner instead of
   citing a text that is gone.
+
+### Fix agent answer
+
+Taken. The note's iPhone section (gbg602, yj6996, 1pf36o) no longer cites suddenStopText.
+- It now says the player is told nothing of the stop. That has been so since fd8473c (4 December, the owner's
+  decision): web/loader.js, after the report, "The player is told nothing of the stop itself". Only a cloud save that
+  came when the tab closed gets a line.
+- No fix stands on the iOS memory limit alone: the stops come while a new game is made, on the asyncify engine,
+  as in the six reports of 4 December.
+- The text is not brought back. A thought for the owner went to the orchestrator as a recommendation, not a change.
