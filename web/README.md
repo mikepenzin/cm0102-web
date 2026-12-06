@@ -470,7 +470,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   an iPad or an Android phone (leaving stopped its upload) a message also says it is not in the cloud yet.
 - When a tab is left or closed (`pagehide`, or hidden) while a save is not in the cloud yet, the page leaves a note
   of it on the server with a keepalive request (`account.js` `leaveNotes`, `POST /api/saves/<name>?unsent`: the save's
-  name, the time of its version, this device's id and name, no save bytes; once per version). The store keeps one per
+  name, the time of its version, this device's id and name, no save bytes; once per version, and again at the next hide when the server did not take it). The store keeps one per
   save and device (`unsent/<account>/<name>.<device>.json`). The account's other devices get the notes in the saves
   list (`unsent`) and show one quiet warning, in the bar ("On another device", its title the whole sentence, its click
   opens Saved games) and at the head of Saved games: "<save> on <device> isn't in the cloud yet. Open the game there to
