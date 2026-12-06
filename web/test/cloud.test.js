@@ -527,6 +527,9 @@ test('direct: a save goes to the store with a link, is checked, and takes its pl
   const got = await r.json();
   assert.deepEqual([got.etag, got.rawSize, got.saved], [done.etag, raw.length, 1762770000000]);
   assert.ok(gunzipSync(Buffer.from(await (await fetch(got.url)).arrayBuffer())).equals(raw));
+  // The link's GET can be pinned to the version it names (If-Match is not signed: the page adds it, the store checks it).
+  assert.equal((await fetch(got.url, { headers: { 'If-Match': got.etag } })).status, 200, 'the version the link names');
+  assert.equal((await fetch(got.url, { headers: { 'If-Match': '"another"' } })).status, 412, 'another version: refused');
   // Not a save: refused at done, and the save in its place stays as it was.
   const bad = gzipSync(Buffer.from('not a save at all, but long enough to read a header from it '.repeat(40)));
   const l2 = await (await ask('Direct.sav', 'put', { size: bad.length, rawSize: 2400, base: done.etag })).json();
@@ -571,14 +574,18 @@ test('the fingerprint of a save (SHA-256 of its bytes) is kept with it: through 
   r = await ask('Straight.sav', 'done', { key: link.key, base: 'none' });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).sha, hex(raw2));
-  const list = Object.fromEntries((await (await b.get('/api/saves')).json()).saves.map((s) => [s.name, s.sha]));
+  const list2 = (await (await b.get('/api/saves')).json()).saves;
+  const list = Object.fromEntries(list2.map((s) => [s.name, s.sha]));
   assert.deepEqual(list, { 'Through.sav': hex(raw), 'Odd.sav': null, 'Straight.sav': hex(raw2) });
   // A conflict names the cloud's fingerprint; so does the link to get it.
   r = await b.send('PUT', '/api/saves/Through.sav', gz2, { 'x-base-etag': '"old"', 'x-save-sha256': hex(raw2) });
   assert.equal(r.status, 409);
   assert.equal((await r.json()).cloud.sha, hex(raw));
   assert.equal((await (await b.get('/api/saves/Straight.sav?direct=get')).json()).sha, hex(raw2));
-  assert.equal((await b.get('/api/saves/Through.sav')).headers.get('x-save-sha256'), hex(raw), 'through the server too');
+  const streamed = await b.get('/api/saves/Through.sav');
+  assert.equal(streamed.headers.get('x-save-sha256'), hex(raw), 'through the server too');
+  assert.equal(streamed.headers.get('etag'), list2.find((s) => s.name === 'Through.sav').etag, 'the ETag of the object it streams (one GET)');
+  assert.ok(gunzipSync(Buffer.from(await streamed.arrayBuffer())).equals(raw));
 });
 
 test('direct: the server tries the way a page would go (a signed upload link, the browser\'s preflight from the site), and goes through itself when it fails', async () => {
