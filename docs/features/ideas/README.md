@@ -43,6 +43,7 @@ System improvements: `../system/`. Patches of the CM0102Patcher community: `../p
 
 | Folder | What it gives | Size |
 |---|---|---|
+| [career-diary](career-diary/README.md) | BIG FEATURE CANDIDATE (Mike, 6 December 2026; to discuss): every career kept as a diary built from the save itself, season by season, club by club and trophy by trophy, with player pages, rankings and a hall of fame | L |
 | [career-review](career-review/README.md) | every season of a save on one page, and one picture for the whole career | M |
 | [hall-of-fame](hall-of-fame/README.md) | the players who played, scored and won most for the player's club across the career | M |
 | [milestones](milestones/README.md) | a line when the career passes a mark: 100th win, first title, ten seasons at one club | S |
