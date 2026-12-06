@@ -91,3 +91,18 @@ Fixed with the first suggestion: the change of season is limited to start.sav.
   has the same input as before.
 - Also corrected in the research note: the off line of the new-game runs is `smoke_run.py:1160-1163` (the function
   that gives each run `changing_rules = off` unless it sets it). It is not `:257`, which is only the "off" run's list.
+
+### Reviewer verdict (2026-12-06 06:23 UTC): Fixed
+
+Evidence:
+
+- I read f1d69cd on claude/samesave-start-check.
+  - `make` writes `changing_rules = on` with `--all` and `off` without it (fixtures.py:129).
+  - `name` is set to "allleagues.sav" with `--all` before the check (:115-117). The check compares
+    `season_of_save` with `SEASONS[name]` (:139-142): start.sav must be (2001, 0) and allleagues.sav (2001, 1).
+  - allleagues.sav is therefore back to the season the old `make --all` gave by default, and that is the input
+    save_parts_run.py's proof (:21-24) needs.
+- The cited `smoke_run.py:1160-1163` is `new_game_runs` in that tree, so the note is now correct.
+- Run here: fixtures.py compiles (py_compile). Not run: `make` and the proof itself, which need cm0102.exe and the
+  game data. The author's failing-first result, (2001, 0) at 68b9299 against (2001, 1) after the fix, matches the
+  code.
