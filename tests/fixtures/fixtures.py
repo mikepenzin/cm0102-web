@@ -11,7 +11,8 @@ The saves stay outside git, because they hold the original's data. The default f
 
 make: plays a new game with the steps of the smoke run (tests/smoke/smoke_run.py), -seed 1 and the
 test clock, to the first news screen, and saves it there as start.sav: Test Smoke, Arsenal, Saturday
-14.7.01. The steps wait for the screens, so the make takes about a minute after the database load.
+14.7.01, the base game (changing_rules = off; make stops if the save is any other season). The steps
+wait for the screens, so the make takes about a minute after the database load.
 With --all the new game loads every league (Select All on Select League(s), England 01/02 on Select Start
 Season) and is saved as allleagues.sav: Test Smoke, Arsenal, 14.7.01. The load takes about six minutes.
 
@@ -117,13 +118,22 @@ def make(program, game, folder, all_leagues=False):
     with tempfile.TemporaryDirectory(prefix="cm0102-fixture-") as work:
         user = os.path.join(work, "user")
         os.makedirs(user)
-        write_settings(user, "classic", [])
+        # changing_rules is on by default (options.c): the saves are base games, as the same-save runs' new game
+        # (smoke_run.py, SAME_SAVE_RUNS' "normal").
+        write_settings(user, "classic", [("changing_rules", "off")])
         r, took = run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
                       {"RECOMP_SAVE_AFTER_DAYS": "0"}, 2400 if all_leagues else 900)
         save = os.path.join(user, smoke_run.SAVE_NAME)
         if r.returncode != 0 or not os.path.exists(save):
             print(r.stderr[-2000:])
             print(f"FAIL: no saved game (code {r.returncode})")
+            return 1
+        # The checks that start from these saves hold for the base game (smoke_run.BASE_GAME_RUNS, kinds-base and
+        # season-code-off; original-faults-keep keeps callup_counts, which acts only in a season game).
+        season = smoke_run.season_of_save(save)
+        if season != smoke_run.BASE_GAME:
+            print(f"FAIL: the saved game is {smoke_run.season_text(season)}, not the base game "
+                  f"{smoke_run.season_text(smoke_run.BASE_GAME)}")
             return 1
         shutil.copyfile(save, os.path.join(folder, name))
     print(f"saved {os.path.join(folder, name)} in {took:.0f} s")
