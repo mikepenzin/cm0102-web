@@ -76,7 +76,8 @@ int main(void)
     /* 3. A free of a pointer that is no heap block names the return addresses on the stack (list_free). The callers
      *    sit deeper than 256 words when a frame is large: the offer news 0x8d3520 keeps 0x7f4 bytes, so the line of
      *    a 2006/07 run (6 December 2026, "free of 0x110a0a70") named only 0x8d50e0 and no caller of it. A return
-     *    address 1200 words up the stack is in the line. */
+     *    address 1200 words up the stack is in the line, with its offset from esp (review suggestion, 6 December 2026):
+     *    a word far above the frames of the stop may be a stale word, not a caller. */
     {
         uint32_t big = rt_alloc(8192);
         memset(g_mem + big, 0, 8192);
@@ -98,7 +99,7 @@ int main(void)
         text[got] = 0;
         fclose(log);
         CHECK(fatal, "the free of no heap block did not stop");
-        CHECK(strstr(text, "0x77bcff") != NULL, "the line does not name the deep return address: %s", text);
+        CHECK(strstr(text, "0x77bcff@esp+0x12c0") != NULL, "the line does not name the deep return address with its offset from esp (0x77bcff@esp+0x12c0): %s", text);
     }
 
     if (failures) return 1;

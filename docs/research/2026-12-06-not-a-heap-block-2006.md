@@ -22,9 +22,13 @@ One of seven native 2006/07 new games of the "create your own club" research sto
 
 ## What the stack says (the code read in the build's generated C)
 
-- **Not a block the heap ever gave.** 0x110a0a70 is below the stack (RT_STACK_BASE 0x20000000) and far from the heap
-  (RT_HEAP_BASE 0x70000000, rt_host.h). No heap block or freed block ever had that address. A Text object held a
-  string pointer that was never set (garbage), or the Text pointer itself pointed at something that is not a Text.
+- **Not a block the heap ever gave.** 0x110a0a70 is 0xa0a70 bytes (about 643 KB) above the top of the game's stack
+  (GAME_STACK_BASE 0x10000000 to 0x11000000, src/recomp_rt/win/main.c:36-38) and below the heap (RT_HEAP_BASE
+  0x70000000, rt_host.h), in memory that no allocator gives out. No heap block or freed block ever had that address.
+  A Text object held a string pointer that was never set (garbage), or the Text pointer itself pointed at something
+  that is not a Text. An address just past the stack also fits a stack address plus an offset, which goes with the
+  "Text on the stack used before it is set" reading below. (Corrected after review finding C25: the note first set it
+  against RT_STACK_BASE 0x20000000, which the game does not use.)
 - **Text::set_string 0x4ae660** (comp_text.cpp):
   - At 0x4ae6a6 it reads the old string `[this]` and frees it (call at 0x4ae6ad, return 0x4ae6b2).
   - Then it copies the new one.
@@ -68,7 +72,8 @@ other developer's six other runs (three with the edit, three on unedited data, S
 `src/recomp_rt/heap.c`, `list_free`:
 
 - The scan of the stack reads 4096 words (16 KB) in place of 256.
-- It stops at the first word that is not readable, and names up to 32 words in the code's range.
+- It stops at the first word that is not readable, and names up to 32 words in the code's range, each with its
+  offset from esp ("0x8d50e0@esp+0x10"), so a stale word far above the frames can be told from a caller.
 - So the next such stop names the callers above 0x8d3520, and the call of write_text that passed the Text.
 - The test came first: `tests/recomp/test_heap_freed.c`, case 3, puts a return address 1200 words up the stack. It
   failed before the change ("the line does not name the deep return address") and passes after.
