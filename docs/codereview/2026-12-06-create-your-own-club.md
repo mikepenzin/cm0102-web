@@ -64,6 +64,51 @@ reputation 3,000 gave 5,164,186, inside ±10 %. The run does not test the other 
     can come before it.
   - State which `changing_rules` value each run used.
 
+### Fix agent answer
+
+Taken. The finding is right: section 4 stopped at the Leave step, and run 1 was itself a season game
+(`changing_rules` on by default, custom_database_run.py's settings write only `display` and `database`).
+
+New runs on the same data and steps, with `RECOMP_CLUB_LOG=1` and `RECOMP_CLUB_DUMP`. I added a start year through
+the `season` option; a Custom data set starts in the season named, per `season_screen_year`. Renamed Exeter City
+(Third Division) stayed in the English Third Division in all five runs:
+- 2001/02 with changing rules on and with them off;
+- 2003/04, 2005/06 and 2006/07, all with them on.
+
+The reason is that `Seasons/clubs.tsv` has no English list above the Conference. The only exception is the Second
+Division of 2019/20. So the Leave step never sees the Third Division. In 2006/07 the Conference list holds Exeter
+City, so its row is "missing", and another club takes that place.
+
+The case the finding describes also shows up. With Woking (a Conference club) renamed, starting in 2006/07:
+- Woking's row is missing from the Conference list;
+- the refill at season_clubs.c:958 gives the open place to Kettering Town, row 5923. It comes before Woking's 12888
+  in the club table and is a Conference club of the data that no list keeps;
+- the renamed Woking ends in the Southern League Premier Division.
+
+In 2001/02 the renamed Woking stays in the Conference.
+
+Section 4 is rewritten with the rule, the English lists and the table of runs, each with its start and changing-rules
+value. Open question 2 is rewritten too: the risk is a club whose division has a list for the season (in England the
+Conference from 2006/07).
+
+Also noted in section 4: one of four 2006/07 runs with Exeter renamed stopped in August with "free of 0x110a0a70,
+which is not a heap block" (caller 0x944c9d, code 70). Three more runs on that data and three on an unedited copy
+passed. I could not explain it and did not see it again.
+
+### Reviewer verdict (2026-12-06 14:51 UTC): Fixed
+
+Commit checked: 72ed2fe.
+- Section 4 now follows `move_clubs` past the Leave step (season_clubs.c:877-886) to the refill at :958-967, and
+  notes that the refill goes in club-table order.
+- It states that changing rules is on by default (options.c:58) and gives the gate as season_names.c:219.
+- The English lists: `docs/research/rules-0.6.0/eng-clubs.tsv` has Conference Premier from 2006/07 to 2014/15,
+  National League from 2015/16 to 2025/26, and League One only in 2019/20. No other English division has a list, as
+  the answer says.
+- The Woking case (Kettering Town, row 5923, taking the open place first) is the refill order the finding named.
+- Open question 2 is rewritten to match.
+- The runs themselves (the table) could not be repeated here: there is no exe or data in this container. They are
+  consistent with the code.
+
 ## C21: The key-club list is not 211 names, and renaming a key club shows a box at every load
 
 - Commit: 6b54cd5
@@ -94,3 +139,32 @@ reputation 3,000 gave 5,164,186, inside ±10 %. The run does not test the other 
     (`g_key_club_chain`) rather than a hand list.
   - Correct the English example.
   - Add the box consequence: for each key club, whether its id is marked to show the box.
+
+### Fix agent answer
+
+Taken. My 211 came from a script that kept only one form of the store in 0x6146b0 (`mov [key], edi`) and missed
+the rest. Read from `g_key_club_chain`, the count is:
+- 372 entries in 4 chains;
+- 366 distinct names;
+- 313 key ids, 308 of them with the box flag.
+
+Section 1 now has:
+- the corrected count;
+- a table of the key clubs in the English and Scottish leagues of the 3.9.68 data, with whether each shows the box.
+  Crystal Palace joins Brighton in the First Division; Cardiff, Swansea and Wrexham show the box, and Elgin and
+  Peterhead do not;
+- the "index.cpp 5809" box at every new game and every load, for a renamed key club with the flag;
+- the rule that the tool takes its refusal list from `g_key_club_chain` (names read from the player's exe, compared
+  ASCII case only), not from a list made by hand.
+
+### Reviewer verdict (2026-12-06 14:51 UTC): Fixed
+
+Commit checked: 72ed2fe. Recounted from `src/cm3/key_ids_table.c`: `g_key_club_chain` has 372 entries, 313
+distinct key ids (slot and slot2), and 308 of them have the box flag in `g_key_id_globals`. These match the note.
+- Section 1 now:
+  - drops the 211;
+  - lists Crystal Palace;
+  - names the "index.cpp 5809" box and the `RECOMP_NO_BOX=1` blind spot;
+  - takes the refusal list from `g_key_club_chain` with an ASCII-case compare.
+- The flags quoted for Brighton, Cardiff, Swansea, Wrexham (1), Elgin and Peterhead (0) match key_ids_table.c:1097,
+  1212, 1213, 1215, 1113 and 1114.
