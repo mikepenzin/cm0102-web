@@ -26,3 +26,11 @@ Web team". English.
 
 | Date | Player |
 |---|---|
+| 2026-12-08 | Taribo West |
+| 2026-12-15 | Kennedy Bakircioglü |
+| 2026-12-22 | Mark Kerr |
+| 2026-12-29 | Andrés D'Alessandro |
+| 2027-01-05 | Kim Källström |
+| 2027-01-12 | Tonton Zola Moukoko |
+| 2027-01-19 | Cherno Samba |
+| 2027-01-26 | Maxim Tsigalko |
