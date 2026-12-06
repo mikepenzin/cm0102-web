@@ -14,7 +14,7 @@ System improvements: `../system/`. Patches of the CM0102Patcher community: `../p
 |---|---|---|
 | [no-complaints-new-position](no-complaints-new-position/README.md) | players no longer complain when trained in a new position (a CM0102Patcher patch; asked for 5 December 2026) | S |
 | [squad-status-at-once](squad-status-at-once/README.md) | in contract talks, the squad status offer (Squad Rotation, say) can be changed at once, without the wait (a CM0102Patcher patch; asked for 5 December 2026) | S |
-| [create-your-own-club](create-your-own-club/README.md) | BIG FEATURE, HIGH PRIORITY (Mike, 6 December 2026; build starts 7 December): a new club of your own in the place of a club you pick, with a generated squad of new players by club style (asked for by a supporter) | L |
+| [create-your-own-club](create-your-own-club/README.md) | BIG FEATURE, HIGH PRIORITY (Mike, 6 December 2026; build starts 7 December): a new club of your own in the place of a club you pick, with a generated squad of new players by club style, and new players made by hand (asked for by a supporter) | L |
 
 ## In the game (options, off by default)
 

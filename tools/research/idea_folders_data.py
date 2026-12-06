@@ -84,13 +84,15 @@ Read the code at the patch's addresses first: what the wait is (a flag, a date) 
 """),
     idea('create-your-own-club', 'asked', 'L', 'Create your own club',
          'BIG FEATURE, HIGH PRIORITY (Mike, 6 December 2026; build starts 7 December): a new club of your own in the '
-         'place of a club you pick, with a generated squad of new players by club style (asked for by a supporter)',
+         'place of a club you pick, with a generated squad of new players by club style, and new players made by hand '
+         '(asked for by a supporter)',
          """
 In the style of FIFA's "create a club": the player picks a league, then the club whose place the new club takes. They
 make the new club from zero (name, short name, colours, stadium) and choose a club style. The page generates a whole
 squad of new, made-up players to fit that style, the league and the country. The player can edit any generated player
 (the Squad Hub's player editor), make one player or the whole squad again as often as they like, and then save. The
-result is a data set; a new game on it starts with the new club in the league.
+result is a data set; a new game on it starts with the new club in the league. The player can also create a new
+player by hand (themselves as a 16-year-old wonderkid, say) and put him in the new club or any club.
 """, """
 Asked for by a supporter on Buy Me a Coffee (6 December 2026): "a way in the editor to add an entirely new team ...
 throw a team in a low league with some funds and try and get them to the top". Mike made it a big, high-priority
@@ -125,10 +127,15 @@ Settled with Mike on 6 December 2026 (to confirm at the start of the build):
 7. Never replace a key club (the game's own table); warn (or refuse) where a season's club list would move the club.
 8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later.
 9. A data set, never a change to a save. Club Legends first (skill `early-access`).
+10. Create a new player (added 6 December 2026, from the same supporter: "I could add myself as a 16 year old with
+    200 potential into the new club just created"): a player made by hand, not generated: name, date of birth,
+    nation, positions, CA and PA (up to the game's 200), attributes, and the club (the new club or any club), written
+    with the same new-player writer as the generated squad. To discuss on 7 December: limits (a PA of 200 for
+    anyone?), whether it is open for every club or only the made club, and how it shows in the Squad Hub.
 """, """
 The build, in parts (sizes from the research): the club takeover in the data-set writer (M), the squad generator (M),
 the writer of new player rows (S), the Squad Hub screens (pick a league and a club, make the club, choose a style,
-generate and make again, edit) (M), editor wording (S), the checks (M). Overall L, no engine change.
+generate and make again, edit; create a player by hand) (M), editor wording (S), the checks (M). Overall L, no engine change.
 
 Start from the two research notes and `web/dataset.js`, `web/savedit.js`, the Squad Hub (`web/README.md`). Every text a
 player reads in ten languages (skill `web-languages`); before pushing, skill `web-checks`.
