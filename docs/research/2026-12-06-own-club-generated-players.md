@@ -25,8 +25,8 @@ reputation, CA, PA, age, players 19 or under) and `2026-12-06-own-club-ca-pa-by-
   generated player can leave the attributes at 0 and the game makes them as for its own data, or the page can write
   a shape the player then edits.
 - **Names: take them from the nation's own names in the name tables, as the game does; add no new name rows.** The
-  game's name index keeps one run of rows per nation, and new rows can replace a nation's run (section 2). This also
-  affects the existing editor.
+  game's name index keeps one run of rows per nation, and new rows can replace a nation's run (section 2). The existing
+  editor's new name rows did that; fixed in code review C22.
 - **Old squad: release, do not delete** (section 4).
 - **Size: M for the generator and its screen, on top of the takeover (M) of the club note.**
 
@@ -74,8 +74,9 @@ ran both (section 6).
 
 - Three tables: `first_names.dat` (44,281 rows), `second_names.dat` (104,395), `common_names.dat` (13,256), 60 bytes
   a row: the text (51), the row as id +0x33, a nation +0x37, a count byte +0x3b (data set editor).
-- **The game's index.** `database_build_nation_name_index` 0x539750 (called from 0x82ff40) makes a table of 0x24
-  bytes per nation at [0xae2338] (0x539750..0x539766; its caller 0x82ff40 is from the data map, not read). For each name table it walks the rows in order
+- **The game's index.** `database_build_nation_name_index` 0x539750 makes a table of 0x24 bytes per nation at
+  [0xae2338] (0x539750..0x539766). It is called at 0x82836c in `create_game` 0x828110 and at 0x82b801 in
+  `load_game_data` 0x82a9c0, so it is built from the data at every new game and every load of a save. For each name table it walks the rows in order
   (0x539862..0x53992a second names, 0x539932..0x5399fb first names, 0x539a03..0x539acb common names), skips a row
   whose nation is not 0..nations-1 (0x53988c..0x53989b), and groups **consecutive** rows of one nation: when the
   nation changes it stores the previous run's first row, row count and the sum of its count bytes for that nation
@@ -103,15 +104,14 @@ ran both (section 6).
   (more than 100 rows: best of 20 by count byte; else the run of the key nation for its group), and reuse those rows.
   No new name rows, so the index is the same as the game's own. Avoid a first name and surname pair that a real
   person of the data already has.
-- **A risk in the existing writer.** `DataSet.nameId` appends a row for a name the tables lack, with the player's
-  nation, after the last row. Appended rows of one nation form a run that is not stored (harmless). Rows of two
-  nations appended in turn (for example a new Italian name, then a new English name) make the first a stored run,
-  which **replaces that nation's own run**: the Italian index then points at the appended rows (one or a few), so its
-  count is at most 100 and every Italian name the game makes takes the fallback of another nation's names. Inferred
-  from the code above; not run. Also `nameId` raises the count byte to 255, but the picker compares it signed: a count
-  above 127 is negative and that name never wins. The data's highest count is 100.
-  Both are worth a fix in the editor (keep the count at 100 or less; put a new name in its nation's run, or not add
-  names in more than one nation per data set). The made-up players avoid both by reusing names.
+- **A defect in the existing writer, now fixed** (code review C22, branch `claude/dataset-name-rows`).
+  `DataSet.nameId` appended a row for a name the tables lacked with the player's nation, after the last row. Rows of
+  two nations appended in turn (a new Italian name, then a new English name) made the first a stored run, which
+  **replaced that nation's own run**: Italy's index then pointed at the appended rows, so every Italian name the game
+  made took the fallback of another nation. It also raised a name's count byte to 255, which the signed compare never
+  picks above 127. The fix writes new name rows with no nation (-1), which the builder skips without ending a run
+  (0x53988c..0x53989b), and stops the count at 100, the data's highest. The made-up players reuse names and do not
+  go through `nameId` at all (section 7).
 
 ## 3. Strength: how the game sets a player's level
 
@@ -294,9 +294,9 @@ The whole feature, on the takeover of the club note:
 |---|---|---|
 | Takeover (club note) | pick a nation, a league, a club (refusing key clubs, `g_key_club_chain`); names, colours, stadium, money and reputation; release the squad | M |
 | Generator (`web/clubgen.js`, no DOM, tested in Node) | per style: count, positions, ages, CA/PA from the league's own distribution read from the data set (the percentiles computed in the page, not a fixed table); names from the nation's runs (section 2), no real pairs; birth dates; contracts; attribute shapes by the donor rule; a seed, so "make again" gives a new squad and the same seed the same one | M |
-| Writer | `DataSet.add` for each, with `nameId` given existing rows only; "make again" takes the previous made-up players out: they are the last rows, so they are cut from the ends of the tables (no renumbering), or released if the data set had other changes after them | S |
+| Writer | `DataSet.add` for each, with the ids of existing name rows written straight into the staff row (+0x04, +0x08, +0x0c), not through `nameId`, so no name's count moves and "make again" leaves the name tables as they were (a name the player types in the editor goes through `nameId`: no nation, count at most 100); "make again" takes the previous made-up players out: they are the last rows, so they are cut from the ends of the tables (no renumbering), or released if the data set had other changes after them | S |
 | Screen (Squad Hub, data sets) | a "Create your club" form: nation, league, club, name, colours, stadium, money, style; a squad list with Make again; each player opens the existing player editor (`editor.js`, the data set form) | M |
-| Editor fixes (section 2) | count byte at most 100; new names only within one nation, or in the nation's run | S |
+| Editor fixes (section 2) | done in code review C22 (new name rows with no nation, count at most 100) | - |
 | Checks | Node tests of the generator (counts, ranges by style and league, names of the nation, no real pairs, same seed same squad) and of the writer (bytes, index.dat, a cut of the made-up rows); editor-check with the form; a native run as section 6 for each style; early access (`features.js`), texts in ten languages | M |
 
 Overall L (two M parts and the checks), with the takeover. No engine change; the same-save checks are not touched.
