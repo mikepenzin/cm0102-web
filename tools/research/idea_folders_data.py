@@ -466,8 +466,12 @@ writes. A player page has his career stats by season, his awards and his transfe
 points, a manager of the month, themed rankings (one-club man, journeyman, zero to hero) and a hall of fame of careers
 the player has closed. Pictures to share for a career and a season.
 """, """
-A community member showed a site of this kind for CM 01/02 in the CM 01/02 World Facebook group (29 November 2026),
-where players upload a save and get the diary; Mike sent the screenshots as a feature candidate. Here the saves are
+A community member showed a site of this kind for CM 01/02 in the CM 01/02 World Facebook group (29 November 2026):
+"a social platform that works as a proper career diary for our favorite game, so your best saves stop disappearing on
+your hard drive every time you hit New Game ... you upload your save file, and the system automatically pulls the data
+and lays out your entire history season by season, club by club, and trophy by trophy. Rankings, challenges, and
+competitive features are on the way too". He was looking for two or three testers. Mike sent the post and its
+screenshots as a feature candidate. Here the saves are
 already on the page and in Cloud Saves, so the diary can fill itself after every save, with no upload. Long careers are
 what players are proudest of, and a diary keeps them after a new game.
 """, """
