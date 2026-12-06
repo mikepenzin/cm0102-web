@@ -81,3 +81,23 @@ origin/main. Reviewed 2026-12-06 07:01 UTC at the orchestrator's request.
   3. On a planned 'both', the "(other device)" upload must send S2 or no sha.
 
   It fails first on b7a91e2: S1 is recorded and sent.
+
+### Fix agent answer
+
+Fixed, test first.
+
+- **Test:** web/test/cloudsync.test.js runs a whole sync (`createCloudSync`) against a stand-in of the server and
+  the store (its own `fetch`) and of the engine's file system. The list gives E1 with S1. By the time the save is
+  fetched, direct=get gives E2 with S2 and other bytes. Two cases:
+  - A plain download: `state.saves['New.sav'].sha` must be S2.
+  - A planned 'both': the "(other device)" upload must send S2 or no sha, never S1, and its `prints` and state must
+    not hold S1.
+
+  On b7a91e2 both failed (S1 recorded, and S1 sent with the copy).
+- **Fix:**
+  - `downDirect` returns `sha: link.sha ?? null`, the fingerprint of the version the link was made for.
+  - `down` takes the fingerprint only from the answer that brought the bytes: `link.sha` on the direct way, or the
+    `X-Save-SHA256` header through the server (empty means none). The caller's argument is gone, so a version fetched
+    without a fingerprint is recorded without one, and the size and time check applies to it.
+  - `keepBoth` records only `theirs.sha`, not the list's `cloudNow.sha`.
+- **After:** both tests pass; npm test 358/0; cloud-check all ok.

@@ -288,7 +288,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   }
 
   // The cloud's save into the user folder as file (its own name, or another one).
-  async function down(name, file, signal, sha = null) {
+  async function down(name, file, signal) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
       link = await downDirect({ url: at(name), signal, log });
@@ -296,7 +296,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }, signal);
     if (!r.ok) throw fail(`${name} down`, r);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
-    const print = link?.sha ?? (r.headers.get('x-save-sha256') || sha);    // the cloud's fingerprint of these bytes
+    // The fingerprint of the version fetched, as the answer that brought it says (none when it has none), never the list's:
+    // another device may have sent a newer version since the list (code review C17).
+    const print = link?.response === r ? link.sha ?? null : r.headers.get('x-save-sha256') || null;
     // Unpacked as it comes and stored in parts (storeSaveStream, vault.adoptStream): never whole in the page's memory. An
     // iPhone kept the whole save in memory, and iOS closed the tab at each start (18 November 2026).
     const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved });
@@ -313,14 +315,14 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   async function keepBoth(name, cloudNow, cloudNames, signal) {
     const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNames].map((n) => n.toLowerCase()));
     const other = otherDeviceName(name, taken);
-    const theirs = await down(name, other, signal, cloudNow?.sha);
+    const theirs = await down(name, other, signal);
     if (!theirs) return;
     // The cloud's version is kept here now (as other): for this save it is no longer a change to bring in, so a sync cut
     // before both uploads are done does not bring it down again as "(other device) (2)" (each cut made one more:
     // docs/research/2026-12-06-cloud-save-copies.md). Its own size and time stay, so the save here still goes up. other
     // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
     const e = state.saves[name];
-    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha ?? cloudNow?.sha };
+    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha };
     if (!e) state.saves[name].size = -1;                        // never synced here: the save here counts as changed
     if (!state.saves[name].sha) delete state.saves[name].sha;
     keep();
@@ -382,7 +384,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       onStep(job.do === 'down' ? t('Getting {name} ({i} of {n})', step) : t('Saving {name} ({i} of {n})', step), job);
       try {
         if (job.do === 'down') {
-          const got = await down(job.name, job.name, signal, cloud.get(job.name)?.sha);
+          const got = await down(job.name, job.name, signal);
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'up') {
           const u = await up(job.name, job.base, signal);

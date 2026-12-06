@@ -37,7 +37,7 @@ export async function upDirect({ url, body, fields = {}, base, signal, log = () 
   return send(`${url}?direct=done`, { method: 'POST', signal, headers: JSON_CHANGE, body: JSON.stringify({ key: link.key, base }) });
 }
 
-// Resolves to null (get it through the server instead), or { response, etag, saved }: response is the store's answer
+// Resolves to null (get it through the server instead), or { response, etag, saved, sha }: response is the store's answer
 // with the file, or the server's when it refused (404, 401...) or the store failed (500 and up: try again).
 export async function downDirect({ url, signal, log = () => {}, send = fetch }) {
   if (off) return null;
@@ -53,7 +53,7 @@ export async function downDirect({ url, signal, log = () => {}, send = fetch }) 
   }
   if (r.status >= 500) return { response: r };
   if (!r.ok) { turnOff(log, `HTTP ${r.status}`); return null; }
-  return { response: r, etag: link.etag, saved: link.saved };
+  return { response: r, etag: link.etag, saved: link.saved, sha: link.sha ?? null };   // of the version the link is for
 }
 
 export const directOff = () => off;
