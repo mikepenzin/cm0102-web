@@ -14,7 +14,8 @@ test clock, to the first news screen, and saves it there as start.sav: Test Smok
 14.7.01, the base game (changing_rules = off; make stops if the save is any other season). The steps
 wait for the screens, so the make takes about a minute after the database load.
 With --all the new game loads every league (Select All on Select League(s), England 01/02 on Select Start
-Season) and is saved as allleagues.sav: Test Smoke, Arsenal, 14.7.01. The load takes about six minutes.
+Season) and is saved as allleagues.sav: Test Smoke, Arsenal, 14.7.01, with changing rules on (2001/02; the
+proofs of changing-rules faults load it, tests/seasons/save_parts_run.py). The load takes about six minutes.
 
 Saves in the folder:
     start.sav     made by "make"
@@ -103,6 +104,10 @@ ALL_TEAM = [
 ]
 
 
+# The season of each made save: (start year, changing rules), as smoke_run.season_of_save reads it.
+SEASONS = {"start.sav": (2001, 0), "allleagues.sav": (2001, 1)}
+
+
 def make(program, game, folder, all_leagues=False):
     os.makedirs(folder, exist_ok=True)
     steps = [s for s in smoke_run.STEPS if "dump" not in s]
@@ -118,9 +123,10 @@ def make(program, game, folder, all_leagues=False):
     with tempfile.TemporaryDirectory(prefix="cm0102-fixture-") as work:
         user = os.path.join(work, "user")
         os.makedirs(user)
-        # changing_rules is on by default (options.c): the saves are base games, as the same-save runs' new game
-        # (smoke_run.py, SAME_SAVE_RUNS' "normal").
-        write_settings(user, "classic", [("changing_rules", "off")])
+        # Each save's season is fixed, not the option's default (options.c: on): start.sav is the base game, as
+        # the same-save runs' new game (smoke_run.py, where every run writes changing_rules = off); allleagues.sav
+        # has changing rules on, for the proofs of changing-rules faults (tests/seasons/save_parts_run.py).
+        write_settings(user, "classic", [("changing_rules", "on" if all_leagues else "off")])
         r, took = run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
                       {"RECOMP_SAVE_AFTER_DAYS": "0"}, 2400 if all_leagues else 900)
         save = os.path.join(user, smoke_run.SAVE_NAME)
@@ -128,12 +134,11 @@ def make(program, game, folder, all_leagues=False):
             print(r.stderr[-2000:])
             print(f"FAIL: no saved game (code {r.returncode})")
             return 1
-        # The checks that start from these saves hold for the base game (smoke_run.BASE_GAME_RUNS, kinds-base and
+        # The same-save checks from start.sav hold for the base game (smoke_run.BASE_GAME_RUNS, kinds-base and
         # season-code-off; original-faults-keep keeps callup_counts, which acts only in a season game).
-        season = smoke_run.season_of_save(save)
-        if season != smoke_run.BASE_GAME:
-            print(f"FAIL: the saved game is {smoke_run.season_text(season)}, not the base game "
-                  f"{smoke_run.season_text(smoke_run.BASE_GAME)}")
+        season, want = smoke_run.season_of_save(save), SEASONS[name]
+        if season != want:
+            print(f"FAIL: the saved game is {smoke_run.season_text(season)}, not {smoke_run.season_text(want)}")
             return 1
         shutil.copyfile(save, os.path.join(folder, name))
     print(f"saved {os.path.join(folder, name)} in {took:.0f} s")

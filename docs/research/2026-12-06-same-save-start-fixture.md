@@ -13,7 +13,8 @@ the base game.
   takes the option's default.
 - That default is `on` (`src/recomp_rt/win/options.c:58`). It has been `on` since the start of this repository's history
   (1a20978c, 29 November 2026), so no commit in this repository started the failure.
-- The same-save runs of a new game write `changing_rules = off` for every run (`smoke_run.py:257`), and so they pass.
+- The same-save runs of a new game write `changing_rules = off` for every run that does not set it
+  (`smoke_run.py:1160-1163`), and so they pass.
 - A start.sav from the owner's fixture folder passes if it was made when the game started as the base game.
 
 The three runs and why a season game fails them by design:
@@ -41,13 +42,17 @@ no commit in this history changed.
 
 ## Fix
 
-`tests/fixtures/fixtures.py`, `make` (start.sav and, with `--all`, allleagues.sav):
+`tests/fixtures/fixtures.py`, `make`:
 
-- It writes `changing_rules = off`, as the new-game runs do.
-- After the save, it checks `smoke_run.season_of_save(save) == smoke_run.BASE_GAME` and stops with "FAIL: the saved
-  game is … not the base game" otherwise.
-- Without the first line, the check fails ("2001/02 with changing rules on"). With it, make passes, and the save is
-  byte for byte the start.sav that passed above.
+- Each save's season is set, not left to the option's default:
+  - start.sav is the base game (`changing_rules = off`), as the new-game runs are.
+  - allleagues.sav (`--all`) keeps changing rules on, as the old `make --all` gave by default, for the proofs of
+    changing-rules faults that load it (`tests/seasons/save_parts_run.py`; review finding C16).
+- After the save, `make` checks `smoke_run.season_of_save(save)` against `SEASONS[name]` and stops with "FAIL: the
+  saved game is … not …" otherwise.
+- start.sav: without the settings line, the check fails ("2001/02 with changing rules on"). With it, make passes, and
+  the save is byte for byte the start.sav that passed above.
+- allleagues.sav: (2001, 1) again (it was (2001, 0) at 68b9299).
 
 A start.sav already made in a container by the old `make` must be made again. A fixture folder whose start.sav passes
 needs nothing.
