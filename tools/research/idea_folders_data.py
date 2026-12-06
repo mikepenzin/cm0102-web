@@ -130,8 +130,8 @@ Settled with Mike on 6 December 2026 (to confirm at the start of the build):
 10. Create a new player (added 6 December 2026, from the same supporter: "I could add myself as a 16 year old with
     200 potential into the new club just created"): a player made by hand, not generated: name, date of birth,
     nation, positions, CA and PA (up to the game's 200), attributes, and the club (the new club or any club), written
-    with the same new-player writer as the generated squad. To discuss on 7 December: limits (a PA of 200 for
-    anyone?), whether it is open for every club or only the made club, and how it shows in the Squad Hub.
+    with the same new-player writer as the generated squad. Mike (6 December): a PA up to 200 for anyone, yes;
+    any club, yes; in the Squad Hub maybe a tab of its own ("Create player"). Details on 7 December.
 """, """
 The build, in parts (sizes from the research): the club takeover in the data-set writer (M), the squad generator (M),
 the writer of new player rows (S), the Squad Hub screens (pick a league and a club, make the club, choose a style,
