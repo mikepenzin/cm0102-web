@@ -85,4 +85,5 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 ## Open questions
 
 - Mike to confirm the nine points above at the start of the build (7 December 2026).
+- The supporter who asked (Ant, Buy Me a Coffee) offered to test it: Mike promised to tell him when it is ready to try.
 - Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
