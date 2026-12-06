@@ -162,3 +162,45 @@ test('nationality: the nations of the players, and a search of one nation (with 
   assert.deepEqual(ds.search('buffon', 60, 'Argentina'), []);
   assert.equal(ds.search('', 60, '').length, 3, 'no nation: every player');
 });
+
+// The game's index of names by nation, as database_build_nation_name_index 0x539750 builds it at every new game
+// (create_game, 0x82836c) and every load of a save (load_game_data, 0x82b801): the rows in order, a row whose nation is
+// not 0..nations-1 skipped without ending the run (0x53988c..0x53989b), and on a change of nation the run before it
+// stored for its nation, over any earlier entry (0x5398b6..0x5398dc); the run in progress at the end is not stored.
+// { nation: [first row, rows, sum of the count bytes] }
+function nameIndex(bytes, nations) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), out = {};
+  let run = null;
+  for (let i = 0; i < bytes.length / 60; i++) {
+    const nation = dv.getInt32(i * 60 + 0x37, true), count = dv.getInt8(i * 60 + 0x3b);
+    if (nation < 0 || nation >= nations) continue;
+    if (run && run.nation === nation) { run.rows++; run.weight += count; continue; }
+    if (run) out[run.nation] = [run.first, run.rows, run.weight];
+    run = { nation, first: i, rows: 1, weight: count };
+  }
+  return out;
+}
+
+test('new names leave the game\'s index of names by nation as it was, and a count stays where the game reads it', () => {
+  const files = fakeDataSet();
+  // Two runs as in the game's data: the Italian surnames, then the Argentine ones (the last run, which the game does
+  // not store).
+  const second = files['second_names.dat'];
+  for (let i = 0; i < second.length / 60; i++) new DataView(second.buffer, second.byteOffset).setInt32(i * 60 + 0x37, i < 3 ? 0 : 1, true);
+  const before = nameIndex(second, 2);
+  assert.deepEqual(before, { 0: [0, 3, 3] });
+  const ds = new DataSet(files);
+  ds.add(fields({ second: 'Nuovo', nation: 0 }));            // a new Italian surname,
+  ds.add(fields({ second: 'Nuevo', nation: 1 }));            // then a new Argentine one
+  const g = reopen(ds, files);
+  assert.equal(g.count(14), 7, 'two new surnames');
+  assert.deepEqual(nameIndex(g.files.get('second_names.dat').bytes, 2), before, 'Italy keeps its own surnames');
+  assert.deepEqual([g.read(4).second, g.read(5).second], ['Nuovo', 'Nuevo']);
+  // A name as common as the game's most common (count 100): more players with it do not take the count past 100. The
+  // game compares the count as a signed byte (0x539cf3), so a count above 127 would never be picked.
+  const first = files['first_names.dat'];
+  first[1 * 60 + 0x3b] = 100;                                // Alessandro
+  const h = new DataSet(files);
+  for (let k = 0; k < 30; k++) h.add(fields({ first: 'Alessandro', second: `Uno${k}`, club: -1 }));
+  assert.equal(reopen(h, files).row(13, 1)[0x3b], 100);
+});
