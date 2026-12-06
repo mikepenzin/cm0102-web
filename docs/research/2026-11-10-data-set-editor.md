@@ -67,8 +67,12 @@ The player row (70 bytes): id, CA +0x05 (0..190, 0 for 36,218), PA +0x07 (-2..19
 (goalkeeper attributes note). A new player row is zeros, with the id and the fields given.
 
 Name rows: the name, the row as id +0x33, a nation +0x37, a count byte +0x3b (1 for 30,855 of the first names, more
-for shared names). A new name gets the player's nation and count 1; a name that exists is shared and its count goes up
-(to 255 at most).
+for shared names). A new name gets no nation (-1) and count 1; a name that exists is shared and its count goes up, to
+100 at most (the data's highest). The game keeps one run of name rows per nation and finds a nation's names through it
+(`database_build_nation_name_index` 0x539750): a new row with a nation would end the run before it, and new rows of two
+nations would put the first nation's names on the new rows alone; a row with no nation is skipped without ending a run
+(0x53988c..0x53989b). The name pickers compare the count as a signed byte (0x539cf3). Code review C22,
+`docs/research/2026-12-06-own-club-generated-players.md` section 2.
 
 ## Clubs
 

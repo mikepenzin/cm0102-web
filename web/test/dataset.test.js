@@ -195,7 +195,7 @@ test('new names leave the game\'s index of names by nation as it was, and a coun
   const g = reopen(ds, files);
   assert.equal(g.count(14), 7, 'two new surnames');
   assert.deepEqual(nameIndex(g.files.get('second_names.dat').bytes, 2), before, 'Italy keeps its own surnames');
-  assert.deepEqual([g.read(5).second, g.read(6).second], ['Nuovo', 'Nuevo']);
+  assert.deepEqual([g.read(4).second, g.read(5).second], ['Nuovo', 'Nuevo']);
   // A name as common as the game's most common (count 100): more players with it do not take the count past 100. The
   // game compares the count as a signed byte (0x539cf3), so a count above 127 would never be picked.
   const first = files['first_names.dat'];
