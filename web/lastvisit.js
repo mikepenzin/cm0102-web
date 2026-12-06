@@ -82,7 +82,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   };
 }
 
-// The sudden stops in a row while a new game was being made (features.js 'iphone-newgame-hint'). An iPhone's tab has
+// The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
 // less memory than making a new game can need: players tried again and again, each time stopping at the same step
 // (reports of 4 and 5 December 2026: one iPhone six times in ten minutes). After the second such stop on an iPhone,
 // the start box says so once. A stop that is not during a new game neither counts nor resets; a new game that is made

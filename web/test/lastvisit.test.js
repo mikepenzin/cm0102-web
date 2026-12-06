@@ -154,7 +154,7 @@ test('the kept lines fold a line repeated in a row, so the last 30 say more than
   assert.equal(tail[0], 'line 13');
 });
 
-// The iPhone hint (features.js 'iphone-newgame-hint'): a line after a second sudden stop in a row during a new game.
+// The iPhone hint (no early access, the owner's choice): a line after a second sudden stop in a row during a new game.
 test('new-game stops: one stop gives no hint, a second does, on an iPhone only', async () => {
   const { newGameStops } = await import('../lastvisit.js');
   const s = store();

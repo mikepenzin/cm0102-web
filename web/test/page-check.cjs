@@ -1257,14 +1257,14 @@ const PORT = 8097;
     // it. On an iPhone every player sees the line, with no badge (no early access: the owner's choice, 6 December
     // 2026); a computer with the same stops sees nothing.
     {
-      const hintFor = async (ctxOpts) => {
+      const hintFor = async (ctxOpts, before = 1) => {
         const ctx = await b.newContext({ serviceWorkers: 'block', ...ctxOpts });
-        await ctx.addInitScript(() => {
+        await ctx.addInitScript((n) => {
           if (sessionStorage.getItem('seeded')) return;
           sessionStorage.setItem('seeded', '1');
           localStorage.setItem('cm0102-visit', JSON.stringify({ step: 'Loading game data', at: Date.now() - 300000, newGame: true, id: 'an-earlier-visit' }));
-          localStorage.setItem('cm0102-newgame-stops', '1');
-        });
+          if (n) localStorage.setItem('cm0102-newgame-stops', String(n));
+        }, before);
         const pg = await ctx.newPage();
         await pg.goto(`http://127.0.0.1:${PORT}/`);
         await pg.waitForSelector('#go', { timeout: 30000 });
@@ -1273,8 +1273,11 @@ const PORT = 8097;
         await ctx.close();
         return r;
       };
-      let r = await hintFor({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
-        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1' });
+      const iphone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1' };
+      let r = await hintFor(iphone, 0);
+      check('one new-game stop on an iPhone: no line', r.line === 0 && !/An iPhone may not/.test(r.box), r.box.slice(0, 240));
+      r = await hintFor(iphone);
       check('a second new-game stop on an iPhone: the start box has the line, with no early-access badge', r.line === 1 && r.badge === 0
         && /An iPhone may not have the memory to make a new game\. An iPad or a computer can\./.test(r.box), r.box.slice(0, 240));
       r = await hintFor({ viewport: { width: 1100, height: 760 } });
