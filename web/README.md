@@ -493,6 +493,13 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   is never kept twice, and other bytes with the same length and time are never taken for the same. A local version's
   fingerprint is worked out only when a decision needs it (the cloud's changed and has the same length) and kept in the
   sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
+- A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
+  link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
+  for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
+  with. The bytes kept are always those of the ETag and fingerprint recorded. Through the server, one GET gives the
+  bytes, the ETag and the fingerprint together (`cloud.mjs` `getSave`). `If-Match` makes the browser ask the store
+  first (a CORS preflight): the bucket's rule allows every header (`*`, set by the server or in the console); a rule
+  that did not would send the downloads through the server for that visit.
 - A sync cut while it keeps a save twice (the other device's version came down, an upload did not finish) makes no
   second copy at the next sync: the cloud's version, kept here already as "(other device)", is no longer a change to
   bring in, and the save here goes up over it; the kept copy goes up at the next sync if its own upload was cut. Each

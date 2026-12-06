@@ -108,6 +108,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     }
     if (req.method === 'DELETE') { objects.delete(key); return reply(204); }
     if (!o) return error(404, 'NoSuchKey');
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
     res.end(req.method === 'HEAD' ? undefined : o.body);
   }
