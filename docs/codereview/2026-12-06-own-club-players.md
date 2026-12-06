@@ -140,3 +140,6 @@ capstone; the helper scripts are in the session's scratchpad.
   - Cite 0x82836c and 0x82b801.
   - In section 7, say that the generator writes the existing name ids directly, without `nameId`'s count raise, or
     depends on the C22 fix.
+
+---
+Clock note (2026-12-06 15:40 UTC): the header time "15:58 UTC" is wrong; the review was written at 15:40 UTC (date -u).
