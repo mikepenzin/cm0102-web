@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 Cpu cpu;
 uint8_t *g_mem;
@@ -71,6 +72,35 @@ int main(void)
     uint32_t callers[5] = { 0 };
     rt_heap_freed_by(a, callers, 5);
     CHECK(callers[0] == 0x52dad5u, "a real frame: caller %#x, not 0x52dad5", callers[0]);
+
+    /* 3. A free of a pointer that is no heap block names the return addresses on the stack (list_free). The callers
+     *    sit deeper than 256 words when a frame is large: the offer news 0x8d3520 keeps 0x7f4 bytes, so the line of
+     *    a 2006/07 run (6 December 2026, "free of 0x110a0a70") named only 0x8d50e0 and no caller of it. A return
+     *    address 1200 words up the stack is in the line, with its offset from esp (review suggestion, 6 December 2026):
+     *    a word far above the frames of the stop may be a stale word, not a caller. */
+    {
+        uint32_t big = rt_alloc(8192);
+        memset(g_mem + big, 0, 8192);
+        cpu.esp = big;
+        wr32(g_mem, big + 4 * 1200, 0x77bcffu);         /* a return address in the code's range, far up */
+        fflush(stderr);
+        FILE *log = tmpfile();
+        int saved = dup(2);
+        dup2(fileno(log), 2);
+        volatile int fatal = 0;
+        if (setjmp(fatal_jump)) fatal = 1;
+        else rt_free(0x110a0a70u);
+        fflush(stderr);
+        dup2(saved, 2);
+        close(saved);
+        char text[2048] = {0};
+        rewind(log);
+        size_t got = fread(text, 1, sizeof text - 1, log);
+        text[got] = 0;
+        fclose(log);
+        CHECK(fatal, "the free of no heap block did not stop");
+        CHECK(strstr(text, "0x77bcff@esp+0x12c0") != NULL, "the line does not name the deep return address with its offset from esp (0x77bcff@esp+0x12c0): %s", text);
+    }
 
     if (failures) return 1;
     printf("heap freed-by: all ok\n");
