@@ -38,6 +38,8 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)) || 
 
 export class DataSetError extends Error {}
 
+const MAX_NAME_COUNT = 100;                    // the highest count byte of a name in the game's data (nameId)
+
 // A text for a name field: Latin-1 (the game's code page for names is 1252; these are its Latin-1 part), at most 50.
 export function nameBytes(text) {
   const t = String(text ?? '').trim();
@@ -245,8 +247,14 @@ export class DataSet {
 
   // ---- Writing ----
 
-  // The id of a name in a name table: the row with that text, else a new row (nation, count 1).
-  nameId(table, text, nation) {
+  // The id of a name in a name table: the row with that text, else a new row (count 1, no nation).
+  // The game keeps one run of rows for each nation and finds a nation's names through it
+  // (database_build_nation_name_index 0x539750, at every new game and every load of a save): it stores a run when the
+  // nation of the rows changes, over the nation's own. A new row with a nation would end the run before it, so new rows
+  // of two nations in turn would put the first nation's names on the new rows alone. The builder skips a row with no
+  // nation and does not end a run there (0x53988c..0x53989b), so a new row has none (-1). Its count stays at 100, the
+  // highest of the game's data: the pickers compare it as a signed byte (0x539cf3), so above 127 it would never win.
+  nameId(table, text) {
     const t = nameBytes(text);
     if (!t && table === 15) return 0;                            // row 0 of the common names is empty: no common name
     if (!this.nameIndex[table]) {
@@ -257,13 +265,13 @@ export class DataSet {
     const m = this.nameIndex[table];
     if (m.has(t)) {
       const r = this.row(table, m.get(t));
-      if (r[0x3b] < 255) { r[0x3b]++; this.touch(table); }
+      if (r[0x3b] < MAX_NAME_COUNT) { r[0x3b]++; this.touch(table); }
       return m.get(t);
     }
     const id = this.count(table), r = new Uint8Array(60);
     for (let k = 0; k < t.length; k++) r[k] = t.charCodeAt(k);
     set32(r, 0x33, id);
-    set32(r, 0x37, nation);
+    set32(r, 0x37, -1);
     r[0x3b] = 1;
     this.append(table, r);
     m.set(t, id);
@@ -315,9 +323,9 @@ export class DataSet {
       writeDate(s, 0x3e, GAME_START);
     }
     const nation = clamp(f.nation, 0, this.count(4) - 1);
-    set32(s, 0x04, this.nameId(13, f.first, nation));
-    set32(s, 0x08, this.nameId(14, f.second, nation));
-    set32(s, 0x0c, this.nameId(15, f.common, nation));
+    set32(s, 0x04, this.nameId(13, f.first));
+    set32(s, 0x08, this.nameId(14, f.second));
+    set32(s, 0x0c, this.nameId(15, f.common));
     if (f.born) { const b = this.bornIn(f.born); writeDate(s, 0x10, b); set16(s, 0x18, b.year); }
     set32(s, 0x1a, nation);
     set32(s, 0x1e, f.nation2 >= 0 ? clamp(f.nation2, 0, this.count(4) - 1) : -2);
