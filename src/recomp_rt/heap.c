@@ -405,11 +405,14 @@ static void list_free(uint32_t a)
 {
     if (a < RT_HEAP_BASE + HDR || a >= heap_top || h_state(a) != MAGIC_USED) {
         /* The CRT free 0x9452ca keeps its frame in ebp: its caller is at [ebp + 4]. The words of the stack that
-         * look like return addresses of the game's code follow, for the search of the caller's callers. */
+         * look like return addresses of the game's code follow, for the search of the caller's callers. The scan
+         * reads 16 KB: one frame can be larger than 1 KB (the offer news 0x8d3520 keeps 0x7f4 bytes), and the 256
+         * words read before missed every caller above it (a 2006/07 run, 6 December 2026). */
         fprintf(stderr, "recomp: free of %#x (block state %#x): caller %#x, stack:", a,
                 a >= RT_HEAP_BASE + HDR && a < heap_top ? h_state(a) : 0,
                 rt_readable(cpu.ebp + 4) ? rd32(g_mem, cpu.ebp + 4) : 0);
-        for (uint32_t k = 0, n = 0; k < 256 && n < 16; k++) {
+        for (uint32_t k = 0, n = 0; k < 4096 && n < 32; k++) {
+            if (!rt_readable(cpu.esp + 4 * k)) break;
             uint32_t v = rd32(g_mem, cpu.esp + 4 * k);
             if (v >= 0x401000u && v < 0x960000u) fprintf(stderr, " %#x", v), n++;
         }
