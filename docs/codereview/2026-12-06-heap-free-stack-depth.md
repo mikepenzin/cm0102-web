@@ -56,3 +56,27 @@ Branch head 1c144d6feb46367d95c9658bb123725140eee9c5, one commit:
 - Severity: P3, research only.
 - Suggested fix: cite main.c:36-38, and correct the sentence to "0xa0a70 bytes above the game's stack (0x10000000 ..
   0x11000000), below the heap".
+
+### Fix agent answer
+
+Fixed. The note now places 0x110a0a70 0xa0a70 bytes (about 643 KB) above the top of the game's stack
+(GAME_STACK_BASE 0x10000000 to 0x11000000, src/recomp_rt/win/main.c:36-38) and below the heap, in memory no
+allocator gives out. It adds that an address just past the stack fits a stack address plus an offset, next to the
+"Text on the stack used before it is set" reading, and says what was corrected. Docs only: no test.
+
+The suggestion is taken too: each word on the line has its offset from esp ("0x8d50e0@esp+0x10"), so stale words can
+be told from return addresses. Test first: test_heap_freed.c case 3 now wants "0x77bcff@esp+0x12c0". It failed
+before the change (the line had "0x77bcff" alone) and passes after. ctest heap, heap_big, heap_zone and heap_freed
+pass.
+
+### Reviewer verdict (2026-12-06 15:52 UTC): Fixed
+
+Commits checked: 5f92cc8 (head f668067, which merges main).
+- **The note.** It now places 0x110a0a70 against GAME_STACK_BASE 0x10000000..0x11000000 (main.c:36-38) and says what
+  was corrected.
+- **The print, reviewed as code.** `fprintf(stderr, " %#x@esp+%#x", v, 4 * k)` stays inside the same fatal branch,
+  with the same bounds (4096 words, stop at the first word that is not readable, 32 words at most). It only formats
+  two values already read, so no game decision changes and the same-save set is still not needed.
+- **Test first.** test_heap_freed.c was built with gcc. With 1c144d6's heap.c it fails: "FAIL
+  tests/recomp/test_heap_freed.c:102: the line does not name the deep return address with its offset from esp
+  (0x77bcff@esp+0x12c0)". With 5f92cc8's it passes: "heap freed-by: all ok".

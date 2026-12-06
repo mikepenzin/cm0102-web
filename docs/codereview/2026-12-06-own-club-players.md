@@ -170,6 +170,41 @@ Branch claude/dataset-name-rows, commits e7907ec (test) and 058accc (fix), check
   - Fix: the same as C22 (nation −1 on appended rows), or sort the appended rows by nation and append each run once,
     which still replaces those nations' entries and so is worse. Nation −1 is the safe choice.
 
+### Reviewer verdict (2026-12-06 15:52 UTC): Fixed
+
+The answer came through the orchestrator, with no "Fix agent answer" written in this file: branch
+claude/season-name-rows, head cce82ce (one commit, from main).
+- **The code.** `name_id` (season_records.c:373-402) writes nation 0xffffffff on a new row and lost its nation
+  argument. Its one caller, `add_squad` (:581), was updated. Ids, texts and counts are unchanged.
+- **The test fails first.**
+  - `tests/recomp/test_season_name_rows.c` includes season_records.c and calls the real `name_id`. Built with gcc on
+    the branch: "season name rows: all ok".
+  - Built with origin/main's season_records.c, with the calls given the old nation argument (1, 0, 1): it fails on
+    all three added rows ("nation 1 … not -1"), and both nations' runs are replaced ("nation 0: the run is rows 7+1
+    … not 0+3").
+- **Other readers of a name row's +0x37.**
+  - In 0x524f50's range, the reads at 0x525cc2 and 0x525cd3 are of the table at [0xae23c0], not a name table.
+  - In 0x535a80, 0x53789e and 0x537ae7 read stack bytes, and 0x53885e writes a staff row.
+  - season_dates.c:437-445 (`people_key`) reads staff +4 and +8 as name ids, and then the name text. It never reads
+    +0x37.
+  - The exe-wide scan of the C22 verdict found only the builder 0x539750 reading name +0x37.
+- **Can names alone change other decisions? Yes, in season games with club records.** This is not a defect of the
+  change, but the change is wider than "only which names regens and staff draw":
+  - The pickers use a different number of `utils_random` calls by run size: 20 draws for a run of more than 100 rows
+    (0x539ca0..0x539d4b), against the group fallback with its own draws (0x539df0..0x539f9c). A nation whose run is
+    restored therefore moves the random sequence at the first regen or extra staff of that nation, and every later
+    random decision of the game differs.
+  - The texts differ too (news, screens), and the same-save skill warns that changed drawn text changes later days.
+  - So a season game with club records is a different game after this change, from its first name pick on. Base
+    games (no records) write no new rows and stay the same. Existing saves keep the name tables they were saved with,
+    so their careers do not change either.
+  - Whether that is acceptable for season games is the owner's call under Q152. It restores the game's own
+    behaviour.
+- **Not run here:** a season game with club records (no Update Team sources).
+- **Note on the test's model, not a defect:** `build_index` also stores the run in progress at the end. The game does
+  not (0x539930). Both before and after go through the same model, so the assertion still holds, but the comment
+  "the index of 0x539750" overstates it.
+
 ## C24: The note's caller of 0x539750 is wrong, and its plan relies on nameId as it is
 
 - Commit: 487815e, `docs/research/2026-12-06-own-club-generated-players.md`, section 2 ("called from 0x82ff40") and
