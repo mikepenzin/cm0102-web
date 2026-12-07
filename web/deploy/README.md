@@ -183,17 +183,25 @@ unsure.
 1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
    app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
    preview first"); for a beta the orchestrator deploys the preview instead of the main site.
-2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds the engines of `origin/main`, stages, deploys the
-   preview's app with the image label `preview-<commit>`, pushes the same image to the main app's registry as
-   `registry.fly.io/cm0102-web:preview-<commit>`, checks the preview (`/healthz`, the page, `files.json` 403 to a
-   signed-out visitor) and moves the branch `deploy/preview`.
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
+   the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
+   its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
+   app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out
+   visitor) and moves the branch `deploy/preview`. Nothing goes to the main app's registry yet. Not `fly deploy
+   --local-only --image-label`: that pushes but leaves no local image under the label, and the first real preview
+   deploy (7 December 2026) stopped at `docker tag` with "No such image" (`bash web/test/preview-image-test.sh`).
 3. `web/deploy/cloud-deploy.sh --promote`, at least a day later for a Bosman update, or when the owner says go for a
    beta: reads the preview's latest release (`fly releases`), refuses unless it is that image and, for a Bosman update,
    has run 24 hours (`web/deploy/promote-wait.sh`; `--now`: the owner's call; a beta waits for nothing), and unless the
    preview's commit
    holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
    otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
-   app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
+   app by digest, no rebuild (review C49). `preview-image.sh running` reads the digest the preview's machines run
+   (`fly image show`; one digest, of a build of deploy/preview's commit). Its release in `fly releases` gives since
+   when it runs. `preview-image.sh copy` pulls that digest from the preview's registry, pushes it under the main app,
+   and checks that the main app's registry holds that very digest. Then `fly deploy --image
+   registry.fly.io/cm0102-web@sha256:…`. A tag is never trusted: a redeploy of the same commit whose `fly deploy`
+   failed would have moved it to a build nobody played. It then checks the main site and moves `deploy/engine` and `deploy/main` to the
    preview's commit. Then What's new gets the update's item. A tab still open on the old engine is not synced from
    then on: the server answers its sync 409 `reload`, and the page asks the player to reload (`web/README.md`, "The
    preview of an update"); its saves stay in that browser and go up after the reload. A page from before the release header
@@ -252,8 +260,17 @@ guards (the second also the wait).
    three hosts as before: `api.fly.io` and `api.machines.dev` (Bearer), `registry.fly.io` (username `x`, password the
    token). Never in the chat.
 7. The first preview deploy (step 2 above) makes the machine. Then `fly scale count 1 -a cm0102-web-preview` if Fly
-   made two, and `fly logs -a cm0102-web-preview` should say `the preview: <release>, for Club Legends and admins` and
-   `preview: https://preview.cm0102.app runs <release> for Club Legends since …`.
+   made two, and `fly logs -a cm0102-web-preview` (in your own terminal, signed in with `fly auth login`) should say
+   `the preview: <release>, …` and `preview: https://preview.cm0102.app runs <release> for … since …`.
+
+**Logs and the token.** The cloud session's org token reads and deploys both apps (`fly status`, `fly releases`,
+`fly deploy`, the registry), but not their logs: `fly logs` answers `401 Unauthorized` for both apps. Seen on 7
+December 2026 with flyctl v0.5.27: `GET https://api.fly.io/api/v1/apps/<app>/logs` gives 401 while `fly status` and
+`fly releases` work with the same token. Fly's help names no token kind for logs (`fly tokens create`: deploy,
+machine-exec, org, readonly, ssh, wireguard). So the logs are read by the owner, in a terminal signed in with
+`fly auth login`, or on the app's Monitoring page in the Fly dashboard. A session reports what the site answers
+instead (`/healthz`, `files.json`). `fly tokens create readonly` may read them; it is untested, and it would be a second
+token, which the proxy cannot send beside the first for the same host.
 
 Cost: one shared-cpu-1x 512 MB machine that stops when nobody visits (a few Club Legends a day: well under US$1 a
 month), the certificate of one more name, and the image stored once more (about 700 MB).

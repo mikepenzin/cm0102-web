@@ -1332,6 +1332,10 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Ricarica la pagina per eliminare {name}: è nel cloud, e la sincronizzazione con il cloud aspetta che ricarichi (Ricarica, sopra).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Ricarica la pagina per togliere {name} dal cloud: la sincronizzazione con il cloud aspetta che ricarichi (Ricarica, sopra).",
   "Hidden attributes": "Attributi nascosti",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Questo browser non riesce più a leggere {name}. Carica una copia o rimuovilo.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Questo browser non riesce più a leggere {n} salvataggio: Partite salvate dice quale.", "many": "Questo browser non riesce più a leggere {n} salvataggi: Partite salvate dice quali.", "other": "Questo browser non riesce più a leggere {n} salvataggi: Partite salvate dice quali."},
+  "Remove {name} from this browser": "Rimuovi {name} da questo browser",
+  "{name} is removed from this browser.": "{name} è stato rimosso da questo browser.",
   "This is a test version of the site, for admins only.": "Questa è una versione di prova del sito, solo per gli amministratori.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Il tuo account non è un amministratore. Tutti riceveranno queste modifiche sul sito principale quando saranno pronte.",
   "Sign in with an admin account.": "Accedi con un account amministratore.",
@@ -1341,4 +1345,7 @@ export default {
   "Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.": "Beta, per gli amministratori: la prossima visita a questo sito inizia come quella di un giocatore. I tuoi salvataggi, i file del gioco e le impostazioni restano come sono, e il tuo account conserva ciò che ha già visto.",
   "As a returning player": "Come giocatore di ritorno",
   "As a new player": "Come nuovo giocatore",
+  "{name} can be read again. It is back in the list.": "{name} si può leggere di nuovo. È di nuovo nell'elenco.",
+  "{name} can be read again: reload the page to see it.": "{name} si può leggere di nuovo: ricarica la pagina per vederlo.",
+  "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Rimuovere {name} per sempre? Questo browser non riesce a leggerlo, e non si può annullare.",
 };
