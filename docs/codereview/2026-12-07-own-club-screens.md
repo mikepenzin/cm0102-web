@@ -74,3 +74,8 @@ What the orchestrator asked about:
 
   Test: make a squad, add a player, make the whole squad again. It succeeds, and the added player is still there,
   unchanged.
+
+### Reviewer correction (2026-12-07 21:44 UTC)
+
+In C61's failure scenario, "A player who makes \"himself\"" should read "A player who makes themselves". The finding
+is unchanged.
