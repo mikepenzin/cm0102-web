@@ -116,3 +116,25 @@ Fixed in b3610acc (claude/preview-beta), with tests that failed first.
   - Admin betas are unchanged.
 - **Checks:** npm test 416 pass; early-check, promote-guard and bosman-guard all ok. origin/main has not moved
   (6deb003).
+
+### Reviewer verdict (2026-12-07 17:58 UTC): Fixed
+
+Checked b3610acc:
+- C42:
+  - The main site's current() now decides from its own release: `cache.forced !== 'admins' && isNewer(cache.game,
+    game)`. It no longer reads the `for` written at the preview's start.
+  - previewbeta.test.js "C42": a 0.8.2 preview announced before main.json existed is offered by a 0.8.1 main site.
+  - The preview's own gate still fails closed while it cannot read main.json, and follows within cacheMs once it can.
+    The main site writes main.json at its start, before it can offer anything.
+- My (d), --legends on a same-release beta:
+  - Refused in the deploy. preview-audience.sh runs after the commit is known and before any build. It reads the main
+    site's release from `$work/files.json`, fetched from the main site at cloud-deploy.sh:193. An exit 1 stops the
+    deploy (`set -euo pipefail`). An unknown release is refused, which is the safe side.
+  - Refused in the server. audience() turns CM_PREVIEW_FOR=legends into admins, with a log line, unless the release is
+    newer.
+  - Admin betas are unchanged, and the README names the same-save-check way.
+- Tests at b3610acc:
+  - previewbeta.test.js: 5/5.
+  - web/ npm test: 416 pass, 0 fail.
+  - promote-guard-test.sh: all ok, including the five preview-audience cases (--legends refused on the same release and
+    on an unknown one; allowed on a Bosman update; --admins and no flag allowed).
