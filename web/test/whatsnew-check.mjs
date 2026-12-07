@@ -192,11 +192,14 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'off'); });
     await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
-    const store = { alice: null, bob: null, carol: null };
-    let who = 'alice';
+    const store = { alice: null, bob: null, carol: null, dave: null };
+    let who = 'alice', slow = 0;
     const meOf = (name) => (name ? { ...SIGNED_IN(store[name]), user: { ...SIGNED_IN(store[name]).user, email: `${name}@example.com`, name } }
       : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } });
-    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }));
+    await ctx.route('**/api/me', async (r) => {
+      if (slow) await new Promise((w) => setTimeout(w, slow));
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }).catch(() => {});
+    });
     await ctx.route('**/api/account/shown', (r) => {
       const body = JSON.parse(r.request().postData());
       if (who && body.news) store[who] = body.news;
@@ -235,6 +238,28 @@ try {
     await switchTo('carol');
     check('accounts: Carol, new to this browser, signs in after the guest dismissed: Carol\'s account is not marked', store.carol === null, JSON.stringify(store));
     check('accounts: and Carol gets the panel', await visit());
+    await p.locator('#whatsnew-ok').click();
+    await p.waitForTimeout(500);
+    // A server slower than What's new waits (/api/me in 4 s): the guest's marker is neither read nor written for an
+    // account. Alice saw the latest on her account and the guest's marker is older: no panel again for her. Dave has
+    // seen nothing and the guest's marker is the latest: no write to the guest's marker, and his panel on the next visit
+    // the server answers in time.
+    const guestKey = () => p.evaluate(() => localStorage.getItem('cm0102-news-seen'));
+    await p.evaluate(() => localStorage.setItem('cm0102-news-seen', '2026-01-01'));
+    who = 'alice'; slow = 4000;
+    const aliceSlow = await visit();
+    await p.waitForTimeout(4000);
+    check('slow server: Alice, who saw it on her account, gets no panel from the guest\'s older marker, and the guest\'s marker stays',
+      !aliceSlow && (await guestKey()) === '2026-01-01', JSON.stringify({ panel: aliceSlow, guest: await guestKey() }));
+    await p.evaluate((l) => localStorage.setItem('cm0102-news-seen', l), LATEST);
+    who = 'dave';
+    const daveSlow = await visit();
+    if (daveSlow) await p.locator('#whatsnew-ok').click();
+    await p.waitForTimeout(4000);
+    check('slow server: Dave\'s visit leaves the guest\'s marker and his account alone',
+      (await guestKey()) === LATEST && store.dave === null, JSON.stringify({ panel: daveSlow, guest: await guestKey(), store }));
+    slow = 0;
+    check('slow server: and Dave gets the panel on the next visit the server answers in time', await visit());
     await ctx.close();
   }
 
