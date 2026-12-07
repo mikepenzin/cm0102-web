@@ -47,9 +47,10 @@ test('the preview says it runs (preview/state.json), and the main site offers it
   const s3 = { getBuffer: async (k) => objects.get(k) ?? null, put: async (k, b) => { objects.set(k, b); } };
   let clock = Date.parse('2026-12-08T10:00:00Z');
   const now = () => clock;
+  await createPreview({ s3, game: '0.8.1', now }).mainRuns();          // the main site, at its start
   const preview = createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app/', game: '0.8.2', now });
   const state = await preview.announce();
-  assert.deepEqual(state, { url: 'https://preview.cm0102.app', game: '0.8.2', since: '2026-12-08T10:00:00.000Z' });
+  assert.deepEqual(state, { url: 'https://preview.cm0102.app', game: '0.8.2', since: '2026-12-08T10:00:00.000Z', for: 'legends' });
   clock += 3600e3;
   assert.equal((await preview.announce()).since, '2026-12-08T10:00:00.000Z', 'a restart of the same release keeps its start');
   assert.equal(await preview.current(), null, 'the preview offers nothing itself');
@@ -113,6 +114,7 @@ before(async () => {
   };
   const m = site('0.8.1', null), p = site('0.8.2', 'preview');
   sites = { m, p, site };
+  await m.preview.mainRuns();                                          // the main site, at its start
   await p.preview.announce();
   main = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'main'), manifestPath: join(tmp, 'manifest.tsv'), cloud: m.cloud });
   prev = createApp({ channel: 'preview', gameDir: join(tmp, 'game'), buildDir: join(tmp, 'prev'), manifestPath: join(tmp, 'manifest.tsv'), cloud: p.cloud });
@@ -152,7 +154,7 @@ test('the preview\'s game is for a Club Legend or an admin; the page and the sig
   for (const path of ['/files.json', '/engine/cm0102_recomp.wasm', '/game/Data/index.dat']) {
     const r = await fetch(`${prevBase}${path}`);
     assert.equal(r.status, 403, path);
-    assert.deepEqual(await r.json(), { error: 'the preview is for Club Legends', preview: true, signedIn: false, main: 'https://cm0102.app' });
+    assert.deepEqual(await r.json(), { error: 'the preview is for Club Legends', preview: true, for: 'legends', signedIn: false, main: 'https://cm0102.app' });
   }
   assert.equal((await fetch(`${prevBase}/`)).status, 200, 'the page');
   assert.equal((await fetch(`${prevBase}/preview.js`)).status, 200);

@@ -297,6 +297,16 @@ try {
       await shot(pg, 'preview-held');
       await c.close();
     }
+    // The owner's beta (a preview of the main site's release, admins only): a Club Legend gets its own box, no game.
+    {
+      const { c, pg } = await accountTab(mes.legend, { error: 'the preview is for admins now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
+      await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });
+      const gate = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+      check('the preview for admins only (the owner\'s beta): a Club Legend is told so, with the way back, and no game',
+        /a test version of the site, for admins only/.test(gate) && !/for Club Legends/.test(gate)
+        && await pg.locator('a#preview-main').count() === 1 && !await pg.evaluate(() => Boolean(window.__fake)), gate.slice(0, 200));
+      await c.close();
+    }
     for (const signedIn of [false, true]) {
       const { c, pg } = await accountTab(mes.out, { error: 'the preview is for Club Legends', preview: true, signedIn, main: 'https://cm0102.app' });
       await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });

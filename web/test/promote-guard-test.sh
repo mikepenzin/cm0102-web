@@ -20,4 +20,17 @@ git checkout -q -b fix "$main0" && echo fix > fix.js && git add -A && git commit
 expect 1 'a main-site fix the preview lacks stops the promote' "$fix" "$preview"
 git checkout -q main && git merge -q --no-ff fix -m merge && again="$(git rev-parse HEAD)"
 expect 0 'the preview deployed again with the fix merged: promote' "$fix" "$again"
+# The wait (promote-wait.sh): 24 hours for a Bosman update (a newer release than the main site's), none for the owner's
+# beta (the main site's own release), --now waives it.
+wait="$(cd "$(dirname "$guard")" && pwd)/promote-wait.sh"
+cp "$wait" web/deploy/ 2>/dev/null
+expect_wait() { # expect_wait <0|1> <name> <preview game> <main game> <hours> <now>
+  web/deploy/promote-wait.sh "$3" "$4" "$5" "$6" >/dev/null 2>&1; local got=$?
+  if [[ $got -eq $1 ]]; then echo "ok $2"; else echo "FAIL $2 (exit $got, expected $1)"; fails=1; fi
+}
+expect_wait 1 'a Bosman update after 3 hours: wait' 0.8.2 0.8.1 3 0
+expect_wait 0 'a Bosman update after 25 hours: promote' 0.8.2 0.8.1 25 0
+expect_wait 0 'a Bosman update with --now: promote' 0.8.2 0.8.1 3 1
+expect_wait 0 'the beta of the owner (the same release) after 10 minutes, no --now: promote' 0.8.1 0.8.1 0.2 0
+expect_wait 1 'a release not known: wait, the safe side' "" 0.8.1 3 0
 [[ $fails -eq 0 ]] && echo "promote-guard test: all ok" || { echo "promote-guard test: FAILED"; exit 1; }

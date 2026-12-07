@@ -471,8 +471,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
 // channel: 'preview' on the Club Legends preview (preview.mjs, CM_CHANNEL): the game's files only for a Club Legend or
 // an admin; mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
-// (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site.
-export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+// (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site. previewAudience(): who the
+// preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
+export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
@@ -567,9 +568,10 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
       // The preview: the game (its list, engines and files) for a Club Legend or an admin only; the page itself, the
       // sign-in and the account are for everyone, so a Club Legend can sign in here.
       if (channel === 'preview' && (path === '/files.json' || path.startsWith('/engine/') || path.startsWith('/game/'))) {
-        previewLevel(req).then((level) => {
-          if (level === 'legend') { serveFiles(req, res, path, v); return; }
-          json(res, 403, { error: 'the preview is for Club Legends', preview: true, signedIn: level !== null, main: mainUrl });
+        Promise.all([previewLevel(req), previewAudience().catch(() => 'admins')]).then(([who, audience]) => {
+          if (audience === 'admins' ? who?.admin : who?.level === 'legend') { serveFiles(req, res, path, v); return; }
+          json(res, 403, { error: audience === 'admins' ? 'the preview is for admins now' : 'the preview is for Club Legends', preview: true,
+            for: audience, signedIn: who !== null, main: mainUrl });
         }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
         return;
       }
@@ -579,10 +581,11 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
       res.end(err.message);
     }
   });
-  // The level of the visitor (levels.mjs), or null when signed out; an admin is a Club Legend.
+  // The visitor: { level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS) }, or null when
+  // signed out.
   async function previewLevel(req) {
     const u = cloud?.userOf(req);
-    return u ? (await cloud.planOf(u)).level : null;
+    return u ? { level: (await cloud.planOf(u)).level, admin: adminSet.has(String(u.email ?? '').toLowerCase()) } : null;
   }
   function serveFiles(req, res, path, v) {
     try {
@@ -835,8 +838,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The Club Legends preview (preview.mjs): CM_CHANNEL=preview on its app. It runs no scheduled work of the site (the
   // draw, the end of Cloud Saves, the move), so nothing is sent twice; the main site offers it while it runs.
   const channel = process.env.CM_CHANNEL === 'preview' ? 'preview' : null;
-  const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t) });
-  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins (CM_CHANNEL=preview)`
+  const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
+    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
+  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins only (a beta: preview.mjs audience; CM_CHANNEL=preview)`
     : `release ${inv.game ?? 'not known'}; the preview, when one runs, is offered to Club Legends`);
   // cloud-deploy.sh --stop-preview sets CM_PREVIEW_STOPPED=1: the preview is withdrawn without a promote (review C29).
   const stopped = Boolean(channel) && process.env.CM_PREVIEW_STOPPED === '1';
@@ -927,7 +931,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ channel, stopped, mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.

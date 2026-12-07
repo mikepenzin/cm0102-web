@@ -1332,4 +1332,7 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att radera {name}: den finns i molnet, och synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att ta bort {name} från molnet: synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
   "Hidden attributes": "Dolda egenskaper",
+  "This is a test version of the site, for admins only.": "Det här är en testversion av webbplatsen, bara för administratörer.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Ditt konto är inte administratör. Alla får de här ändringarna på huvudsidan när de är klara.",
+  "Sign in with an admin account.": "Logga in med ett administratörskonto.",
 };

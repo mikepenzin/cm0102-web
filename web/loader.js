@@ -694,13 +694,15 @@ function drawBehind() {
 }
 $('cloud-behind').addEventListener('click', () => $('saves-open').click());
 onLanguage(drawBehind);
-// The preview site for a player who is no Club Legend (files.json 403, preview.js): its box in place of the game, with
-// Sign in; once the account is a Club Legend's, the page starts again.
+// The preview site for a player it is not for (files.json 403, preview.js): its box in place of the game, with Sign in;
+// once the account is one it is for (a Club Legend, or an admin while the preview is the owner's beta), the page starts
+// again. Only then: a Club Legend on an admins-only preview stays at the box, with no reload.
 function showPreviewGate(answer) {
-  log(`page: the preview is for Club Legends (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
-  status(() => t('This is the preview of the next update, for Club Legends.'));
+  const admins = answer.for === 'admins';
+  log(`page: the preview is for ${admins ? 'admins' : 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
+  status(() => (admins ? t('This is a test version of the site, for admins only.') : t('This is the preview of the next update, for Club Legends.')));
   overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
-  account.onAccountChange((me) => { if (me?.early?.legend) location.reload(); });
+  account.onAccountChange((me) => { if (admins ? me?.user?.admin : me?.early?.legend) location.reload(); });
 }
 // Settings, Account: the preview of the next update while one runs (preview.js, features.js 'preview').
 function drawPreviewOffer() {

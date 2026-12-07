@@ -1332,4 +1332,7 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Rechargez la page pour supprimer {name} : il est dans le cloud, et la synchronisation avec le cloud attend un rechargement (Recharger, plus haut).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Rechargez la page pour retirer {name} du cloud : la synchronisation avec le cloud attend un rechargement (Recharger, plus haut).",
   "Hidden attributes": "Attributs cach\u00e9s",
+  "This is a test version of the site, for admins only.": "Ceci est une version de test du site, réservée aux administrateurs.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Votre compte n'est pas administrateur. Tout le monde aura ces changements sur le site principal quand ils seront prêts.",
+  "Sign in with an admin account.": "Connectez-vous avec un compte administrateur.",
 };

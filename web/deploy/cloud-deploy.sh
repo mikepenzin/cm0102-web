@@ -2,7 +2,8 @@
 # Deploy from a Claude Code cloud session (web/deploy/README.md, "From a cloud session"): no Mac, no game folder.
 #
 #   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--from <commit>] [--app cm0102-web] [--site https://cm0102.app]
-#   web/deploy/cloud-deploy.sh --preview [--build-engine] [--dry-run]     the Club Legends preview (README.md, Preview)
+#   web/deploy/cloud-deploy.sh --preview [--legends|--admins] [--build-engine] [--dry-run]
+#                                                         the preview: Club Legends' (an update) or the owner's beta
 #   web/deploy/cloud-deploy.sh --promote [--now] [--dry-run]              the preview's image to everyone, no rebuild
 #   web/deploy/cloud-deploy.sh --stop-preview                             withdraw the preview without a promote
 #
@@ -25,6 +26,9 @@
 # deploy/main. --from <commit>: stage that commit instead of origin/main (a fix of the main site while a preview runs,
 # on a branch from deploy/main). Every main deploy moves deploy/main, the commit the main site runs. --promote also
 # refuses unless the preview's commit holds deploy/main (promote-guard.sh: a --from fix is not taken away, review C28).
+# The preview is for Club Legends and admins when it runs a newer release than the main site (a Bosman update), and for
+# admins only when it runs the main site's own release (the owner's beta); --legends or --admins says otherwise
+# (CM_PREVIEW_FOR). --promote waits 24 hours for a Bosman update only (promote-wait.sh).
 # --stop-preview withdraws a preview with no promote (review C29): CM_PREVIEW_STOPPED=1 on its app, whose server then
 # marks its release withdrawn in the bucket (the main site stops offering it; its saves stay held there, to download)
 # and sends every visitor to the main site; the branch deploy/preview goes, so nothing can promote it.
@@ -41,6 +45,7 @@ build_engine=0
 preview=0
 promote=0
 stop=0
+audience=""
 now_ok=0
 from=""
 while [[ $# -gt 0 ]]; do
@@ -51,10 +56,12 @@ while [[ $# -gt 0 ]]; do
     --promote) promote=1 ;;
     --now) now_ok=1 ;;
     --stop-preview) stop=1 ;;
+    --legends) audience=legends ;;
+    --admins) audience=admins ;;
     --from) from="${2:?}"; shift ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -62,6 +69,7 @@ done
 
 [[ $preview -eq 1 && $promote -eq 1 ]] && { echo "cloud-deploy: --preview or --promote, not both" >&2; exit 2; }
 [[ $preview -eq 1 && -n "$from" ]] && { echo "cloud-deploy: the preview deploys origin/main" >&2; exit 2; }
+[[ -n "$audience" && $preview -eq 0 ]] && { echo "cloud-deploy: --legends and --admins go with --preview" >&2; exit 2; }
 if [[ $preview -eq 1 ]]; then app="${app:-$preview_app}"; site="${site:-$preview_site}"; else app="${app:-$main_app}"; site="${site:-$main_site}"; fi
 # The game files and engines come from the main site, which answers everyone (the preview answers Club Legends only).
 src="$site"; [[ $preview -eq 1 ]] && src="$main_site"
@@ -163,8 +171,12 @@ print(f'the preview runs {image or "an image"} since {at}')
 if label not in image: sys.exit(f'the preview runs another image than {label}: deploy the preview again, or promote what it runs')
 ran = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(at.replace('Z', '+00:00'))
 print(f'for {ran.total_seconds() / 3600:.1f} hours')
-if ran < datetime.timedelta(hours=24) and not now_ok: sys.exit('Club Legends play it at least a day first (--now to promote anyway, the owner\'s call)')
+open(sys.argv[1] + '.hours', 'w').write(f'{ran.total_seconds() / 3600:.2f}')
 PY
+  # The wait: 24 hours for a Bosman update, none for the owner's beta (the main site's own release): promote-wait.sh.
+  pgame="$(git show "$psha:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  mgame="$(curl -fsS -m 30 "$main_site/files.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("game") or "")' || true)"
+  web/deploy/promote-wait.sh "$pgame" "$mgame" "$(cat "$work/preview-releases.json.hours")" "$now_ok"
   if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $image to $main_app"; exit 0; fi
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
@@ -267,6 +279,10 @@ echo "== deploy"
 if [[ $preview -eq 1 ]]; then
   # A preview withdrawn before (--stop-preview) runs again with this deploy.
   "$fly" secrets unset -a "$app" CM_PREVIEW_STOPPED --stage >/dev/null 2>&1 || true
+  # Who it is for (preview.mjs audience): by itself, Club Legends for a Bosman update, admins only for the owner's beta
+  # (the main site's release); --legends or --admins says otherwise for this deploy.
+  if [[ -n "$audience" ]]; then "$fly" secrets set -a "$app" "CM_PREVIEW_FOR=$audience" --stage >/dev/null
+  else "$fly" secrets unset -a "$app" CM_PREVIEW_FOR --stage >/dev/null 2>&1 || true; fi
   "$fly" deploy --local-only --wg=false -a "$app" --image-label "preview-$short"
   # The same image in the main app's registry, so --promote deploys exactly what Club Legends played, without a rebuild.
   docker tag "registry.fly.io/$app:preview-$short" "registry.fly.io/$main_app:preview-$short"

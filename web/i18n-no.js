@@ -1332,4 +1332,7 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å slette {name}: det er i skyen, og synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å fjerne {name} fra skyen: synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
   "Hidden attributes": "Skjulte egenskaper",
+  "This is a test version of the site, for admins only.": "Dette er en testversjon av nettstedet, bare for administratorer.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Kontoen din er ikke administrator. Alle får disse endringene på hovedsiden når de er klare.",
+  "Sign in with an admin account.": "Logg inn med en administratorkonto.",
 };

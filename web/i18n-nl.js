@@ -1332,4 +1332,7 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} te verwijderen: het staat in de cloud, en synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} uit de cloud te halen: synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
   "Hidden attributes": "Verborgen attributen",
+  "This is a test version of the site, for admins only.": "Dit is een testversie van de site, alleen voor beheerders.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Je account is geen beheerder. Iedereen krijgt deze wijzigingen op de hoofdsite zodra ze klaar zijn.",
+  "Sign in with an admin account.": "Log in met een beheerdersaccount.",
 };
