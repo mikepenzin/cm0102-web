@@ -112,7 +112,9 @@ export const BIG_EVERY_MS = 10 * 60000;
 // sent over: the engine here would read it wrong. A save here of the same name that changed (the game played here) is
 // set aside before the game starts (replace): renamed "<name> (main site).sav" and sent under that name ('aside'), so
 // both games stay. While the game runs it waits. Once this site runs that release, the cloud's save is like any other.
-export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true } = {}) {
+// unreadable: the saves here that the browser can no longer read (vault.js, unreadable: name -> { size, mtime }). Not in
+// local, but their records stay, and the failure may pass (review C45).
+export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true, unreadable = new Map() } = {}) {
   const jobs = [], settle = {}, forget = [], held = [];
   const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
@@ -138,6 +140,14 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       // for it. A save never sent (a kept copy whose first upload was cut: etag null) goes up.
       if (e && !localChanged && (e.removed || e.tooBig || e.etag)) { if (!e.removed) settle[name] = { ...e, removed: true }; continue; }
       jobs.push({ do: 'up', name, base: 'none', why: 'only here' });
+      continue;
+    }
+    // A save here that the browser cannot read now: the cloud's replaces it only when the record is the version the cloud
+    // has (the state's size and time); else the cloud's comes in beside it as "… (other device)" (copy), once, and the
+    // record stays: it may read again, with play that did not go up.
+    const u = !l ? unreadable.get(name) : null;
+    if (u && !(e && e.size === u.size && e.mtime === u.mtime)) {
+      if (!keptAs()) jobs.push({ do: 'copy', name, why: 'cannot be read here, and the one here may be newer than the cloud\'s: the cloud\'s comes in beside it' });
       continue;
     }
     if (!l) { jobs.push({ do: 'down', name, why: 'only in the cloud' }); continue; }        // a new save from elsewhere
@@ -203,7 +213,8 @@ function thisDevice() {
 // (x-cm-game); a server of another release (a promote of the preview while this tab stayed open) answers 409 reload,
 // and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
 // Download go on; what is not in the cloud goes after the reload.
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null }) {
+// unreadable(): the saves here the browser can no longer read, name -> { size, mtime } (vault.js, unreadable).
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null, unreadable = () => new Map() }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -467,7 +478,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       const sha = await printFile(n).catch(() => null);
       if (sha) l.sha = sha;
     }
-    const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig });
+    const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig, unreadable: unreadable() });
     for (const job of plan.jobs) log(`page: cloud saves: ${job.name}: ${job.do === 'both' ? 'kept twice' : job.do} (${job.why})`);
     for (const n of Object.keys(plan.settle)) if (state.saves[n]?.etag !== plan.settle[n].etag && !plan.settle[n].removed) log(`page: cloud saves: ${n}: the cloud has this very file (sent from here), nothing to move`);
     held = new Set(plan.held);
@@ -489,6 +500,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
+        } else if (job.do === 'copy') {
+          const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloud.keys(), ...unreadable().keys()].map((n) => n.toLowerCase()));
+          const other = otherDeviceName(job.name, taken);
+          if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
           const u = await up(job.name, job.base, signal);
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
@@ -873,8 +888,26 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     say(t('Signed out. Your saves stay in this browser.'));
   }
 
-  async function deleteAccount() {
-    if (!confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) return;
+  // Delete account. A member (Squad Player or Club Legend: paid, given or won) is told first what it ends, in the Account
+  // tab, with Sign out as the main choice and Delete account the last one: a member deleted the account twice to switch
+  // or start over, and lost what was given to it (7 December 2026). A paid membership that runs stays with its email
+  // (cloud.mjs deleteAccount). Everyone else: the question as before.
+  function deleteAccount() {
+    const level = { squad: 'Squad Player', legend: 'Club Legend' }[me?.user?.level];
+    if (!level) { if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); return; }
+    body.innerHTML = `<div class="delete-member" data-delete-member>
+      <p><b>${esc(t('You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.', { level }))}</b></p>
+      <p class="small">${esc(t('A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.'))}</p>
+      <p>${esc(t('To use another Google account, choose Sign out.'))}</p>
+      <div class="row"><button class="primary" id="delete-signout">${esc(t('Sign out'))}</button><button id="delete-cancel">${esc(t('Cancel'))}</button>
+        <span class="spacer"></span><button class="danger" id="delete-confirm">${esc(t('Delete account'))}</button></div></div>`;
+    $('delete-signout').onclick = signOut;
+    $('delete-cancel').onclick = render;
+    $('delete-confirm').onclick = () => {
+      if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); else render();
+    };
+  }
+  async function reallyDelete() {
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();

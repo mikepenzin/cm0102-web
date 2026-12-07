@@ -88,6 +88,19 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const managed = new Set();                    // the nodes with a record in the vault (placeholders and loaded files)
   const mine = new Set();                       // the records this page mounted or stored: the only ones it removes
   const loading = new Map();
+  // The records the browser can no longer read (key -> { key, size, mtime, why }): Chromium kept some by reference to a
+  // file on the disk (an upload before 18 November 2026, disk.js), and once that file changed or went every read fails
+  // (NotReadableError, NotFoundError). The game then met a save it could not read ("Disk Space Error", Setup..cpp 1044,
+  // 7 December 2026). Such a record gets no placeholder, the rounds keep it (nothing is deleted by itself), and the page
+  // names it in Saved games: the player uploads a copy (adopt) or removes it (forget).
+  const unreadable = new Map();
+  const cannotRead = (e) => e?.name === 'NotReadableError' || e?.name === 'NotFoundError' || e?.key === 'the browser\'s storage has {have} of the {parts} parts of this file';
+  // Reads the first byte of a record: null when it reads, else the error.
+  const probe = async (rec) => { try { await (await blobOf(rec)).slice(0, 1).arrayBuffer(); return null; } catch (e) { return e; } };
+  const markUnreadable = (key, size, mtime, e) => {
+    unreadable.set(key, { key, size, mtime, why: e?.message ?? String(e) });
+    log(`page: the vault: the browser can no longer read ${key} (${e?.name ?? 'Error'}: ${e?.message ?? e}); it stays in the browser's storage until the player removes it or uploads a copy`);
+  };
   let chain = Promise.resolve();
   const serial = (fn) => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
 
@@ -216,13 +229,31 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (node.vaultBlob) { lazy(node); return null; }
     const take = async () => {
       if (node.vault !== 'out') return;
-      const blob = await sourceOf(node);
+      let blob = await sourceOf(node);
+      if (!node.vaultSource) {
+        const e = await (async () => { try { await blob.slice(0, 1).arrayBuffer(); return null; } catch (x) { return x; } })();
+        if (e) { blob = null; gone(node, e); }
+      }
       if (node.vault !== 'out') return;
       readInPieces(node, blob);
       lazy(node);
     };
     // A game file needs nothing of the vault's store, so it does not wait behind a round of it.
     return node.vaultSource ? take() : serial(take);
+  }
+  // A placeholder whose record can no longer be read: the record is marked and kept, the placeholder goes (the game no
+  // longer lists it), and the game's open fails as for a missing file.
+  function gone(node, e) {
+    const key = node.vaultKey;
+    if (cannotRead(e) && key) {
+      markUnreadable(key, node.vaultSize ?? node.usedBytes, node.vaultMtime ?? node.mtime, e);
+      managed.delete(node);
+      mine.delete(key);
+      const p = alive(node);
+      if (p) { try { FS.unlink(p); } catch { /* gone already */ } }
+      throw FS.ErrnoError ? new FS.ErrnoError(ENOENT) : Object.assign(new Error(`${key}: ${e.message}`), { errno: ENOENT });
+    }
+    throw e;
   }
   // Before a read of the game at position, of length bytes: the pieces it needs. null when they are all there.
   function readForGame(node, position, length) {
@@ -318,8 +349,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
     for (const r of all) {
+      if (lookup(r.key)) { mine.add(r.key); continue; }   // a file there already (an older page put it in IDBFS): it wins
+      const rec = await get(r.key);
+      const e = rec ? await probe(rec) : null;
+      if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       mine.add(r.key);
-      if (lookup(r.key)) continue;              // a file there already (an older page put it in IDBFS): it wins
       placeholder(r.key, r.size, r.mtime);
       n++; bytes += r.size;
     }
@@ -336,6 +370,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
       await put(path, { size: blob.size, mtime, blob });
       mine.add(path);
+      unreadable.delete(path);
       const old = lookup(path);
       if (old) managed.delete(old);
       placeholder(path, blob.size, mtime);
@@ -386,6 +421,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         for (const other of [...managed]) if (other.vaultKey === path) { const q = alive(other); if (q && q !== path) await rekey(other, q); }
         await put(path, { size, mtime, partsId: id, parts: n });
         mine.add(path);
+        unreadable.delete(path);
         const old = lookup(path);
         if (old) managed.delete(old);
         placeholder(path, size, mtime);
@@ -409,6 +445,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const other of [...managed]) if (other.vaultKey === to) { const q = alive(other); if (q && q !== to) await rekey(other, q); }
       await put(to, { ...rec });
       mine.add(to);
+      unreadable.delete(to);
       const old = lookup(to);
       if (old) managed.delete(old);
       placeholder(to, rec.size, rec.mtime);
@@ -422,8 +459,14 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     for (const r of await records()) {
       if (lookup(r.key)) continue;
       const rec = await get(r.key);
+      let data;
+      try { data = new Uint8Array(await (await blobOf(rec)).arrayBuffer()); } catch (e) {
+        if (!cannotRead(e)) throw e;
+        markUnreadable(r.key, r.size, r.mtime, e);
+        continue;
+      }
       FS.mkdirTree(r.key.slice(0, r.key.lastIndexOf('/')));
-      FS.writeFile(r.key, new Uint8Array(await (await blobOf(rec)).arrayBuffer()));
+      FS.writeFile(r.key, data);
       const node = lookup(r.key);
       node.mtime = node.atime = node.ctime = r.mtime;
       n++;
@@ -437,7 +480,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (loading.has(node)) return loading.get(node);
     const p = serial(async () => {
       if (!isAway(node)) return;
-      const bytes = new Uint8Array(await (await sourceOf(node)).arrayBuffer());
+      let bytes;
+      try { bytes = new Uint8Array(await (await sourceOf(node)).arrayBuffer()); } catch (e) { if (node.vaultSource) throw e; gone(node, e); }
       if (!isAway(node)) return;
       node.contents = bytes;
       node.usedBytes = bytes.length;
@@ -637,7 +681,13 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // The records into the user folder's IDBFS store took place (materialize, then a sync): the vault empties, so that
   // a later page with the vault on does not bring back files that were deleted meanwhile.
-  const clear = () => serial(() => request('readwrite', (s) => done(s.clear())));
+  // A record the browser cannot read stays (nothing is deleted by itself; review C47: the vault once kept every save
+  // while one such record was there, each twice in the browser's storage).
+  const clear = () => serial(async () => {
+    if (!unreadable.size) return request('readwrite', (s) => done(s.clear()));
+    for (const r of await records()) if (!unreadable.has(r.key)) await del(r.key);
+    await dropUnnamedParts(new Set((await records()).map((r) => r.partsId).filter(Boolean)));
+  });
 
   // IDBFS leaves the vault's files alone once they moved to the vault (migrateFrom), placeholders above all: their
   // contents are not in memory.
@@ -648,6 +698,32 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     return Boolean(node?.vault);
   };
 
+  // The records the browser can no longer read: { key, size, mtime, why } each.
+  const unreadableList = () => [...unreadable.values()];
+  // Such a record read again (Saved games, Remove, before it asks; review C46: a failure can pass, a busy disk). True when
+  // it reads now: the mark goes, and with the vault on the user folder gets its placeholder again (without it the next
+  // start brings the file back). False when it still cannot be read.
+  const retry = (key) => serial(async () => {
+    const rec = await get(key);
+    if (!rec) { unreadable.delete(key); return false; }
+    if (await probe(rec)) return false;
+    unreadable.delete(key);
+    log(`page: the vault: ${key} reads again`);
+    if (active && !lookup(key)) { mine.add(key); placeholder(key, rec.size, rec.mtime); }
+    return true;
+  });
+  // The player removes such a record (Saved games, Remove): it and its parts leave the browser's storage. A record that
+  // reads is not removed (false); else true.
+  const forget = (key) => serial(async () => {
+    const rec = await get(key);
+    if (rec && !(await probe(rec))) { unreadable.delete(key); return false; }
+    await del(key);
+    if (rec?.partsId && !(await records()).some((r) => r.partsId === rec.partsId)) await dropParts(rec.partsId);
+    unreadable.delete(key);
+    mine.delete(key);
+    return true;
+  });
+
   // The vault off again (a step of the start failed): IDBFS takes all files, the page reads them from memory.
   const stop = () => { active = false; filtering = false; };
 
@@ -657,7 +733,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     stop,
     set active(on) { active = Boolean(on); },
     open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, bytes, view, blob, owns, records,
-    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile,
+    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
+    unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,
   };

@@ -223,6 +223,22 @@ the browser takes a Suspending import only inside `WebAssembly.promising`. The A
 vault; files that an earlier visit put in it come back into the user folder. `?vault=0` or localStorage `cm0102-vault` = `off` turns it
 off (the files in it then come back into the user folder).
 
+**A save the browser can no longer read (`vault.js` unreadable, forget).** Chromium kept some records as a reference
+to a file on the disk (an upload before 18 November 2026, `disk.js`). Once that file changed or went, every read failed
+(NotReadableError, NotFoundError), and the game met a save it could not read: "Disk Space Error", then Setup..cpp
+1044 (a player's report, 7 December 2026). The vault reads the first byte of each record when it mounts it (and when the
+game opens a placeholder): a record that fails gets no placeholder, so the game never lists or loads it, and the game's
+open of one that fails later gets ENOENT and loses its placeholder. Nothing is deleted by itself: the rounds keep such
+a record, and so does the restore without JSPI (its `clear` removes every record but those). The page says once at the
+start "This browser can no longer read {name}. Upload a copy of it, or remove it."; Saved games marks it with the
+same words and Remove. A failure can pass (a busy disk), so Remove reads the save again first (`vault.retry`): one
+that reads is back in the list; else the player confirms, and `vault.forget` removes it (it refuses a record that
+reads). An upload under the name replaces it and clears the mark. The cloud sync (`planSync`, unreadable) replaces it
+with the cloud's copy only when the record is the version the cloud has (the sync state's size and time); else the
+cloud's comes in beside it as "… (other device)" and the record stays, with any play that had not gone up (review
+C45). Download reads the first byte before it makes the link, so an unreadable file says "{name} could not be read"
+rather than giving an empty file.
+
 **Room for a save while the game writes it (`room.js`).** The game writes a save as `temp_save_file.sav`, opening it
 about once per member to read its header, add the member at the end and write the header again (138 opens for a save
 of 46 MB, under strace), then renames it. Emscripten's memory file system grows a file by 1.125 times whenever a write
@@ -591,7 +607,10 @@ player without Cloud Saves gets one message about them.
 (`/api/coffee/webhook`, signed: `x-signature-sha256` is the hex HMAC-SHA256 of the body with the webhook's signing
 secret, `billing.mjs`) names the supporter's email; the server keeps the membership by that email
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
-name, no amount), so a player may join before signing in. The account whose Google email is that email has Cloud
+name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
+cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
+over goes with the account. A record that is over and whose email no account has is deleted by a sweep, each 6 hours
+(`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
 one canceled for the period's end until then, a paused or canceled one none. Its level counts as a site level
 (`CM_LEVELS`, "Levels and early access" below): Squad Player and up have Cloud Saves. An older event of the same membership than the last one (a retry) changes nothing; a test
@@ -1306,6 +1325,22 @@ marker is read or written (the guest's is not an account's). A Club Legends' "fo
 without its `title`, `line` and `where` are not on the list (`listed` in `whatsnew.js`).
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
 latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
+
+The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
+this tab loaded (no build id), so a player can tell support which version they are on; with no release known, nothing.
+On the preview site (`CM_CHANNEL=preview`, files.json `channel`, or its box for a player it is not for) the bar shows
+Beta beside the name; never on the main site. Information, not a feature: no key in `features.js`, so every player
+sees it at once. `test/early-check.mjs` checks both.
+
+**Replay the start** (the owner's beta): on the preview, Help shows an admin (and no one else) two buttons, As a
+returning player and As a new player. Each sets `cm0102-replay` in sessionStorage and loads the page again, for one
+visit. As a returning player is exactly a returning player who reloads: only What's new's markers go
+(`cm0102-news-seen` and its accounts' keys), the account reads as having seen only the release before the latest, and
+the tour stays seen, so the visit gives What's new, the start box and the cards, and no tour. As a new player clears
+every marker of the start (also `cm0102-tour-seen`, `cm0102-draw-seen`, `cm0102-home-hint-seen`, and the account's
+tour reads as not seen): no panel, and the tour once the game runs. `whatsnew.js` and the tour send nothing to the
+server meanwhile, so it can be repeated; saves, game files and settings are left alone. The main site drops it.
+Checked by `test/early-check.mjs`.
 
 ## Cards and toasts
 
