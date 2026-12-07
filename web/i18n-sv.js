@@ -1280,4 +1280,13 @@ export default {
   "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} på {device} är inte i molnet än. Öppna spelet där för att slutföra uppladdningen.",
   "On another device": "På en annan enhet",
   "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "En iPhone kanske inte har minne nog att skapa ett nytt spel. En iPad eller en dator klarar det.",
+  "{name} in the cloud was made on the preview ({release}). The game you played here is kept as {other}.": "{name} i molnet gjordes i förhandsversionen ({release}). Spelet du spelade här sparas som {other}.",
+  "This is the preview of the next update, for Club Legends.": "Det här är förhandsversionen av nästa uppdatering, för Club Legends.",
+  "{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.": "{name} gjordes i förhandsversionen ({release}). Det stannar i molnet och kommer hit när den här sidan får den uppdateringen.",
+  "Club Legends play the next update first: {release}, on the preview. Your saves made there come back here when everyone gets it.": "Club Legends spelar nästa uppdatering först: {release}, i förhandsversionen. Dina sparade spel därifrån kommer tillbaka hit när alla får den.",
+  "Open the preview": "Öppna förhandsversionen",
+  "Club Legends play the next update ({release}) first, on the preview.": "Club Legends spelar nästa uppdatering ({release}) först, i förhandsversionen.",
+  "Your account is not a Club Legend. Everyone gets the update on the main site soon.": "Ditt konto är inte Club Legend. Alla får snart uppdateringen på huvudsidan.",
+  "Sign in with the Google account of your Club Legend membership.": "Logga in med Google-kontot för ditt Club Legend-medlemskap.",
+  "Back to the main site": "Tillbaka till huvudsidan",
 };

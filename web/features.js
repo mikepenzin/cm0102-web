@@ -26,4 +26,6 @@ export const FEATURES = [
   { key: 'board-allows-any-fee', name: 'Option: board allows any fee' },
   { key: 'backgrounds', name: 'Backgrounds' },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
   { key: 'pinch-zoom', name: 'Pinch to zoom' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
+  // The Club Legends' for good (legends: true): no day, never opens to everyone (the owner, 7 December 2026).
+  { key: 'preview', name: 'Preview of the next update', legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
 ];

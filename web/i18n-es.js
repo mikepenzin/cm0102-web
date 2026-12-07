@@ -1280,4 +1280,13 @@ export default {
   "{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.": "{name} en {device} aún no está en la nube. Abre el juego allí para terminar de subirlo.",
   "On another device": "En otro dispositivo",
   "An iPhone may not have the memory to make a new game. An iPad or a computer can.": "Puede que un iPhone no tenga memoria para crear una partida nueva. Un iPad o un ordenador sí pueden.",
+  "{name} in the cloud was made on the preview ({release}). The game you played here is kept as {other}.": "{name} en la nube se hizo en la versión de prueba ({release}). La partida que jugaste aquí se guarda como {other}.",
+  "This is the preview of the next update, for Club Legends.": "Esta es la versión de prueba de la próxima actualización, para los Club Legends.",
+  "{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.": "{name} se hizo en la versión de prueba ({release}). Se queda en la nube y llega aquí cuando este sitio reciba esa actualización.",
+  "Club Legends play the next update first: {release}, on the preview. Your saves made there come back here when everyone gets it.": "Los Club Legends juegan primero la próxima actualización: {release}, en la versión de prueba. Tus partidas guardadas allí vuelven aquí cuando todos la reciban.",
+  "Open the preview": "Abrir la versión de prueba",
+  "Club Legends play the next update ({release}) first, on the preview.": "Los Club Legends juegan primero la próxima actualización ({release}), en la versión de prueba.",
+  "Your account is not a Club Legend. Everyone gets the update on the main site soon.": "Tu cuenta no es Club Legend. Todos recibirán la actualización pronto en el sitio principal.",
+  "Sign in with the Google account of your Club Legend membership.": "Entra con la cuenta de Google de tu membresía Club Legend.",
+  "Back to the main site": "Volver al sitio principal",
 };

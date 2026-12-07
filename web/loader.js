@@ -39,6 +39,7 @@ import { mountDraw } from './drawui.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
+import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -678,18 +679,43 @@ function drawBehind() {
 }
 $('cloud-behind').addEventListener('click', () => $('saves-open').click());
 onLanguage(drawBehind);
+// The preview site for a player who is no Club Legend (files.json 403, preview.js): its box in place of the game, with
+// Sign in; once the account is a Club Legend's, the page starts again.
+function showPreviewGate(answer) {
+  log(`page: the preview is for Club Legends (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
+  status(() => t('This is the preview of the next update, for Club Legends.'));
+  overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
+  account.onAccountChange((me) => { if (me?.early?.legend) location.reload(); });
+}
+// Settings, Account: the preview of the next update while one runs (preview.js, features.js 'preview').
+function drawPreviewOffer() {
+  const box = $('account-preview');
+  box.innerHTML = previewOfferHtml(account.me);
+  box.hidden = !box.innerHTML;
+}
+$('account-preview').addEventListener('click', (e) => {
+  if (e.target.closest('[data-early-signin]')) account.open();
+  else if (e.target.closest('.early-join')) account.waitForLegend();
+});
+account.ready.then(drawPreviewOffer);
+account.onAccountChange(drawPreviewOffer);
+onLanguage(drawPreviewOffer);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
 // elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
 // cloud. Not early access (the owner's choice): every player with Cloud Saves sees it.
 const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
+// A cloud save of a newer release, made on the preview (account.js newer): it stays in the cloud until this site gets
+// that release, and the game here never opens it.
+const newerText = (n) => t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game });
 function drawElsewhere() {
+  const newer = cloud && !cloud.stopped ? cloud.newer() : [];
   const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
   const bar = $('cloud-elsewhere'), box = $('saves-elsewhere');
   bar.hidden = !notes.length;
   bar.title = notes.map(elsewhereText).join('\n');
   bar.setAttribute('aria-label', bar.title || t('On another device'));
-  box.hidden = !notes.length;
-  box.innerHTML = notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`).join('');
+  box.hidden = !notes.length && !newer.length;
+  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n) => `<p data-newer>${esc(newerText(n))}</p>`)].join('');
 }
 $('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
 $('saves-open').addEventListener('click', drawElsewhere);
@@ -1790,7 +1816,12 @@ async function start() {
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
   status(() => t('Checking the files…'));
   let info;
-  try { info = await (await fetch('/files.json')).json(); }
+  try {
+    const r = await fetch('/files.json');
+    info = await r.json();
+    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
+    if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
+  }
   catch (e) { fail({ key: 'The server does not answer' }, String(e)); return; }
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }

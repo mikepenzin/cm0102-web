@@ -217,6 +217,91 @@ try {
     check('Give Club Legend on its row: the account has the gift', /Club Legend · gift/.test(await quietRow.textContent()), (await quietRow.textContent()).slice(0, 160));
     await c.close();
   }
+  // ---- The preview (preview.js, features.js 'preview', the Club Legends' for good): Settings, Account offers it while one
+  // runs; the preview site's box for a player who is no Club Legend. /api/me and files.json are played by routes. ----
+  {
+    const preview = { url: 'https://preview.cm0102.app', game: '9.9.9', since: '2026-12-08T10:00:00.000Z' };
+    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership', paddle: null };
+    const user = (level) => ({ email: `${level}@example.com`, name: level, level, cloud: false, admin: false });
+    const mes = {
+      legend: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, preview, user: user('legend') },
+      squad: { auth: true, offer, maxSaves: 3, early: { legend: false, features: {} }, preview, user: user('squad') },
+      out: { auth: true, user: null, offer, maxSaves: 3, early: { legend: false, features: {} }, preview },
+      none: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, user: user('legend') },
+    };
+    const accountTab = async (me, files = null) => {
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+      if (files) await c.route('**/files.json', (r) => r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify(files) }));
+      const pg = await c.newPage();
+      pg.on('pageerror', (e) => check('no page error (preview)', false, e.message));
+      await pg.goto(BASE);
+      return { c, pg };
+    };
+    for (const [who, me] of Object.entries(mes)) {
+      const { c, pg } = await accountTab(me);
+      await pg.waitForSelector('#account-open:not([hidden])');
+      await pg.click('#account-open');
+      await pg.waitForTimeout(300);
+      const box = pg.locator('#account-preview');
+      const text = (await box.textContent()).replace(/\s+/g, ' ').trim(), hidden = await box.isHidden();
+      if (who === 'legend') {
+        check('the preview, a Club Legend: Open the preview with its address, the release and the Early access badge',
+          !hidden && await box.locator('a#preview-open[href="https://preview.cm0102.app"]').count() === 1 && /9\.9\.9/.test(text) && /Early access/.test(text), text);
+        await shot(pg, 'preview-legend');
+      } else if (who === 'squad') {
+        check('the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview',
+          !hidden && /Club Legends play the next update \(9\.9\.9\) first/.test(text) && /Become a Club Legend/.test(text)
+          && await box.locator('#preview-open').count() === 0 && await box.locator('[data-early-signin]').count() === 0, text);
+      } else if (who === 'out') {
+        check('the preview, signed out: the locked line with Sign in', !hidden && await box.locator('[data-early-signin]').count() === 1
+          && await box.locator('#preview-open').count() === 0, text);
+      } else {
+        check('no preview runs: nothing in its place', hidden && text === '', text);
+      }
+      await c.close();
+    }
+    // A cloud save made on the preview (a newer release): Saved games says it stays in the cloud; it is not brought here.
+    {
+      const me = { ...mes.legend, user: { ...user('legend'), cloud: true, cloudFrom: 'given' } };
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+      let fetched = 0;
+      await c.route('**/api/saves**', (r) => {
+        const u = new URL(r.request().url());
+        if (u.pathname === '/api/saves') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Career.sav', etag: '"P1"', size: 10, rawSize: 9000, saved: Date.now(), game: '9.9.9', newer: true }], unsent: [], maxSaves: 30, store: 's1' }) });
+        if (u.pathname.startsWith('/api/saves/')) fetched++;
+        return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      });
+      await c.route('**/api/tactics**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ tactics: [], etag: null }) }));
+      const pg = await c.newPage();
+      await pg.goto(BASE);
+      await pg.waitForSelector('#go');
+      await pg.click('#go');
+      await pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+      await pg.click('#saves-open');
+      await pg.waitForTimeout(500);
+      const line = (await pg.locator('#saves-elsewhere [data-newer]').textContent().catch(() => '')) ?? '';
+      check('Saved games: a cloud save made on the preview stays in the cloud, said so, and never comes here',
+        /Career\.sav was made on the preview \(9\.9\.9\)/.test(line) && fetched === 0, `${line} (fetched ${fetched})`);
+      await shot(pg, 'preview-held');
+      await c.close();
+    }
+    for (const signedIn of [false, true]) {
+      const { c, pg } = await accountTab(mes.out, { error: 'the preview is for Club Legends', preview: true, signedIn, main: 'https://cm0102.app' });
+      await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });
+      const gate = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+      check(`the preview site, ${signedIn ? 'signed in, no Club Legend' : 'signed out'}: its box, the way back${signedIn ? '' : ' and Sign in'}`,
+        /for Club Legends/.test(gate) && await pg.locator('a#preview-main[href="https://cm0102.app"]').count() === 1
+        && await pg.locator('#preview-signin').count() === (signedIn ? 0 : 1) && !await pg.evaluate(() => Boolean(window.__fake)), gate.slice(0, 200));
+      if (!signedIn) {
+        await pg.click('#preview-signin');
+        check('the preview site: Sign in opens the account', await pg.locator('#account').evaluate((d) => d.open));
+        await shot(pg, 'preview-gate');
+      }
+      await c.close();
+    }
+  }
 } finally {
   await browser.close();
   await site.close();

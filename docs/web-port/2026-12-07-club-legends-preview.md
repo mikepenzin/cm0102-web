@@ -1,5 +1,11 @@
 # Club Legends preview of a Bosman Edition update (design, 7 December 2026)
 
+The owner chose (a), and that the `preview` key stays the Club Legends' for good (7 December 2026). Built on
+`claude/club-legends-preview`: web/deploy/README.md, "Preview", and web/README.md, "The preview of an update".
+Differences from this design, as built: the preview's statistics are not counted apart (only its reports are marked);
+the Errors tab marks Preview reports but has no filter; the main site's save of the same name is renamed before the
+game starts (while the game runs it waits, not sent); the preview takes the repository's `fly.toml` under its app name.
+
 The rule (commit 765f133a, skill `bosman-update` step 7): a new release of the Bosman Edition goes to Club Legends on
 the preview for at least a day before everyone gets it. Today there is one site, `cm0102.app` (Fly app `cm0102-web`),
 deployed from `main` by `web/deploy/cloud-deploy.sh`. This picks how the preview is made. Step 2 (the build) waits for

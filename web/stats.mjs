@@ -102,7 +102,10 @@ export function browserOf(ua = '') {
 // notify: the notice to the developer of a sent report (notify.mjs), or null. noticeMs: how long it waits for the save.
 // site: this site's address for the notice's link to the admin page (CM_SITE_URL; never a request's Host, which a
 // sender could set to any address), or '' for none.
-export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '' } = {}) {
+export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '', tag = null } = {}) {
+  // tag: { channel: 'preview', game } on the Club Legends preview (preview.mjs): each report says so, and the admin
+  // page's Errors tab marks it Preview.
+  const tagged = tag?.channel ? { channel: tag.channel, ...(tag.game ? { game: tag.game } : {}) } : {};
   let data = { version: 1, people: {}, days: {}, today: { day: day(now()), ids: [] }, reports: [] };
   let dirty = false, timer = null, prunedReports = 0;
   let sentToday = { day: '', reports: 0, saves: 0, bytes: 0 };
@@ -224,13 +227,13 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const id = user ? `g:${user.sub}` : `a:${anon}`;
     const r = {
       at: new Date(t).toISOString(), id, message: text(body.message, 500), engine: text(body.engine, 40), browser: browserOf(ua),
-      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)),
+      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)), ...tagged,
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {
       try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) { log(`stats: report not written: ${e.message}`); }
     }
-    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key });
+    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...tagged });
     data.reports.length = Math.min(data.reports.length, KEEP_REPORTS);
     dayOf(day(t)).reports++;
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;
@@ -255,13 +258,13 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       at: new Date(t).toISOString(), id, sent: true, message: text(body?.message, 500) || NO_BOX, note,
       engine: text(body?.engine, 40), browser: browserOf(ua), where: text(body?.where, 400),
       log: (Array.isArray(body?.log) ? body.log : []).slice(-MAX_SENT_LOG).map((l) => text(l, 400)),
-      ...(token ? { token } : {}), save: null,
+      ...(token ? { token } : {}), save: null, ...tagged,
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {
       try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) { log(`stats: report not written: ${e.message}`); return { error: 'the report was not stored: try again later' }; }
     }
-    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, sent: true, note: note.slice(0, 200) });
+    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, sent: true, note: note.slice(0, 200), ...tagged });
     data.reports.length = Math.min(data.reports.length, KEEP_REPORTS);
     dayOf(day(t)).reports++;
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;

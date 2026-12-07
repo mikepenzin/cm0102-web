@@ -778,6 +778,27 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
 
+## The preview of an update
+
+A Bosman Edition update goes to Club Legends first, on a second site (`https://preview.cm0102.app`, Fly app
+`cm0102-web-preview`, `CM_CHANNEL=preview`), for at least a day; the deploy, the promote and the owner's setup are in
+`web/deploy/README.md`, "Preview". The server's part is `preview.mjs` (the release of a site, `preview/state.json`), the
+page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.js` `legendState`).
+
+- The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
+  `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
+- On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,
+  Account offers a Club Legend Open the preview with the Early access badge; everyone else sees the locked line.
+- Each cloud save keeps the release that made it (metadata `game`; `files.json` `game`). The main site's list marks a
+  save of a newer release `newer`; the page never brings it into the user folder (Saved games says it stays in the
+  cloud), the server never takes a save over it (409 `newer`), and a save of the same name played here is renamed
+  "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`).
+- The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no
+  end-of-Cloud-Saves emails and no move.
+- Tests: `test/preview.test.js` (both sites on one bucket, the gate, the stamp, the plan and the sync), early-check.mjs
+  (the Account line for a Club Legend, a Squad Player, signed out and with no preview; the preview site's box; Saved
+  games' line), `test/bosman-guard-test.sh` (the deploy's guard).
+
 ## Season review
 
 A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
