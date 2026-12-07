@@ -1290,4 +1290,8 @@ export default {
   "Sign in with the Google account of your Club Legend membership.": "Logga in med Google-kontot för ditt Club Legend-medlemskap.",
   "Back to the main site": "Tillbaka till huvudsidan",
   "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} gjordes i förhandsversionen ({release}), som har avslutats. Spelet här kan inte öppna det: ladda ner det för att behålla det som fil.",
+  "The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.": "Webbplatsen kör nu en annan version av spelet ({release}) än den här sidan. Synkroniseringen med molnet är pausad tills du laddar om sidan. Dina sparfiler här är säkra och fungerar fortfarande, och de går till molnet efter omladdningen.",
+  "Reload": "Ladda om",
+  "Reload the page now? The game in play closes: what you did since your last save is lost.": "Ladda om sidan nu? Spelet som pågår stängs: det du gjort sedan du senast sparade går förlorat.",
+  "Reload to sync": "Ladda om för att synka",
 };

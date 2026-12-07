@@ -959,6 +959,46 @@ try {
     await sctx.close();
   }
 
+  // ---- A tab left open across a promote (web/deploy/README.md, Preview): the server answers 409 reload to its sync.
+  // The sync pauses, the bar and Saved games say so with Reload, and the game and its saves here go on. ----
+  {
+    const rctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const games = [];
+    await rctx.route('**/api/saves**', (r) => {
+      games.push(r.request().headers()['x-cm-game'] ?? null);
+      if (new URL(r.request().url()).searchParams.get('file') === '1') return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await rctx.newPage();
+    p.on('pageerror', (e) => errors.push(`reload: ${e.message}`));
+    p.on('dialog', (d) => d.accept());           // Reload with the game running asks first
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const tabGame = await p.evaluate(async () => (await (await fetch('/files.json')).json()).game);
+    await waitFor('the pause', async () => p.isVisible('#cloud-reload'));
+    check('a tab of another release: the sync names the tab\'s release on each call', games.length > 0 && games.every((g) => g === tabGame), `${games.join(', ')} (tab ${tabGame})`);
+    check('the bar shows Reload to sync, its title the whole sentence', await p.isVisible('#cloud-reload')
+      && /Cloud sync is paused until you reload the page/.test(await p.getAttribute('#cloud-reload', 'title') ?? ''));
+    const asked = games.length;
+    // The saves here go on: the game writes a save, the page keeps it, and the sync asks nothing more.
+    await p.evaluate(() => window.Module.FS.writeFile('/user/Paused.sav', new Uint8Array([1, 2, 3])));
+    await p.evaluate(() => window.__cmCloudSave?.('Paused.sav'));
+    await p.waitForTimeout(1500);
+    check('while paused, a save made here stays here, and the sync asks nothing more', (await localNames(p)).includes('Paused.sav') && games.length === asked, `${games.length - asked} more`);
+    await p.click('#saves-open');
+    const line = (await p.textContent('#saves-reload').catch(() => '')) ?? '';
+    check('Saved games: the sentence and its Reload button; the saves are listed as before', /Your saves here are safe and still work/.test(line)
+      && await p.locator('#saves-reload button[data-reload]').count() === 1 && await p.locator('#saves-list').count() === 1, line.slice(0, 200));
+    await shot(p, 'reload-to-sync');
+    await p.locator('#saves-reload button[data-reload]').click();
+    await p.waitForTimeout(800);
+    check('Reload reloads the page', await p.evaluate(() => !window.__fake || performance.getEntriesByType('navigation')[0]?.type === 'reload'));
+    await rctx.close();
+  }
+
   check('no page errors', errors.length === 0, errors.join('; '));
   check('the server logged no failure', !logs.some((l) => /fail|not written|not read/.test(l)), logs.join('; '));
 } finally {

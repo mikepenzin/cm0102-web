@@ -1290,4 +1290,8 @@ export default {
   "Sign in with the Google account of your Club Legend membership.": "Log in met het Google-account van je Club Legend-lidmaatschap.",
   "Back to the main site": "Terug naar de hoofdsite",
   "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} is gemaakt in de preview ({release}), die is afgelopen. Het spel hier kan het niet openen: download het om het als bestand te bewaren.",
+  "The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.": "De site draait nu een andere versie van het spel ({release}) dan deze pagina. Synchroniseren met de cloud is gepauzeerd tot je de pagina herlaadt. Je saves hier zijn veilig en werken nog, en ze gaan na het herladen naar de cloud.",
+  "Reload": "Herladen",
+  "Reload the page now? The game in play closes: what you did since your last save is lost.": "De pagina nu herladen? Het lopende spel sluit: wat je sinds je laatste save deed, gaat verloren.",
+  "Reload to sync": "Herlaad om te synchroniseren",
 };

@@ -596,6 +596,10 @@ const keepMember = (me) => { const k = keptAccess(me); if (k) try { localStorage
 account.ready.then(keepMember);
 account.onAccountChange(keepMember);
 let cloud = null, cloudBehind = false, watcher = null, setSync = null, tacticSync = null;
+// The release of the engine this page loaded (files.json game, at the start): fixed for the tab's life. The cloud sync
+// names it on each call, and a server of another release (a promote while this tab stayed open) pauses it (account.js).
+let tabGameSet = () => {};
+const tabGame = new Promise((resolve) => { tabGameSet = resolve; });
 
 // The sync of the account's saves, when it has cloud saves. replace: the saves of the cloud may replace the ones here
 // (before the game runs). Resolves to the jobs done, or null.
@@ -613,10 +617,11 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)) });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
+  cloud.onChange(drawPaused);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -700,6 +705,32 @@ $('account-preview').addEventListener('click', (e) => {
 account.ready.then(drawPreviewOffer);
 account.onAccountChange(drawPreviewOffer);
 onLanguage(drawPreviewOffer);
+// The cloud sync paused for a reload (account.js paused): the site runs another release than the one this page loaded.
+// The bar's button and a line in Saved games, each with Reload; the saves here go on as they are (play, save, load,
+// Download), and what is not in the cloud goes after the reload. A toast once.
+const pausedText = (p) => t('The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.', { release: p.game ?? '?' });
+let pausedToast = false;
+function drawPaused() {
+  const p = cloud && !cloud.stopped ? cloud.paused : null;
+  const bar = $('cloud-reload'), box = $('saves-reload');
+  bar.hidden = !p;
+  box.hidden = !p;
+  if (!p) return;
+  bar.title = pausedText(p);
+  bar.setAttribute('aria-label', bar.title);
+  box.innerHTML = `<p>${esc(pausedText(p))}</p><div class="row"><button class="primary" data-reload>${esc(t('Reload'))}</button></div>`;
+  if (!pausedToast) { pausedToast = true; toast(pausedText(p), { kind: 'bad', ms: 12000 }); }
+}
+function reloadForSync() {
+  if (running && !confirm(t('Reload the page now? The game in play closes: what you did since your last save is lost.'))) return;
+  log('page: reloaded for the cloud sync (the site runs another release)');
+  leaving = true;
+  location.reload();
+}
+$('cloud-reload').addEventListener('click', reloadForSync);
+$('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
+onLanguage(drawPaused);
+account.onAccountChange(drawPaused);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
 // elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
 // cloud. Not early access (the owner's choice): every player with Cloud Saves sees it.
@@ -1833,10 +1864,11 @@ async function start() {
   try {
     const r = await fetch('/files.json');
     info = await r.json();
+    tabGameSet(r.ok ? info?.game ?? null : null);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
-  catch (e) { fail({ key: 'The server does not answer' }, String(e)); return; }
+  catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${hasJspi() ? '' : '; this browser has no JSPI'}`);

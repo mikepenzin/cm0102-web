@@ -123,8 +123,10 @@ before(async () => {
 });
 after(() => { main.close(); prev.close(); s3fake.close(); google.close(); rmSync(tmp, { recursive: true, force: true }); });
 
-function browser(at) {
+// game: the release the page loaded, as account.js names it on each sync call (x-cm-game).
+function browser(at, game = null) {
   const jar = new Map();
+  const tab = game ? { 'x-cm-game': game } : {};
   const keep = (r) => {
     for (const c of r.headers.getSetCookie()) {
       const [pair, ...attrs] = c.split('; ');
@@ -135,8 +137,8 @@ function browser(at) {
   };
   const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
   return {
-    get: (path) => fetch(path.startsWith('http') ? path : `${at}${path}`, { redirect: 'manual', headers: { cookie: cookie() } }).then(keep),
-    send: (method, path, body, headers = {}) => fetch(`${at}${path}`, { method, body, redirect: 'manual', headers: { cookie: cookie(), 'x-cm': '1', ...headers } }).then(keep),
+    get: (path) => fetch(path.startsWith('http') ? path : `${at}${path}`, { redirect: 'manual', headers: { cookie: cookie(), ...tab } }).then(keep),
+    send: (method, path, body, headers = {}) => fetch(`${at}${path}`, { method, body, redirect: 'manual', headers: { cookie: cookie(), 'x-cm': '1', ...tab, ...headers } }).then(keep),
     async signIn(user) {
       google.user = user;
       const start = await this.get('/auth/google/start?mode=page');
@@ -154,12 +156,12 @@ test('the preview\'s game is for a Club Legend or an admin; the page and the sig
   }
   assert.equal((await fetch(`${prevBase}/`)).status, 200, 'the page');
   assert.equal((await fetch(`${prevBase}/preview.js`)).status, 200);
-  const squad = browser(prevBase);
+  const squad = browser(prevBase, '0.8.2');
   await squad.signIn({ sub: '3000001', email: SQUAD, email_verified: true, name: 'Squad' });
   const r = await squad.get('/files.json');
   assert.equal(r.status, 403, 'a Squad Player');
   assert.equal((await r.json()).signedIn, true);
-  const legend = browser(prevBase);
+  const legend = browser(prevBase, '0.8.2');
   await legend.signIn({ sub: '3000002', email: LEGEND, email_verified: true, name: 'Legend' });
   const files = await legend.get('/files.json');
   assert.equal(files.status, 200, 'a Club Legend (an admin is one)');
@@ -181,7 +183,7 @@ test('the main site offers the preview while it runs: in /api/me, with its relea
 
 test('each save keeps its release; the main site never sends over a save of the preview\'s, and lists it as newer', async () => {
   const user = { sub: '3000010', email: LEGEND, email_verified: true, name: 'Legend' };
-  const p = browser(prevBase), m = browser(mainBase);
+  const p = browser(prevBase, '0.8.2'), m = browser(mainBase);
   await p.signIn(user);
   await m.signIn(user);
   const raw = fakeSaveBytes(31), gz = gzipSync(raw);
@@ -262,7 +264,7 @@ test('the sync sets the game played here aside as "<name> (main site).sav" and s
 
 test('C30: a save the preview sent after the list is not fetched into the main site: the server refuses it, the page writes nothing', async () => {
   const user = { sub: '3000020', email: LEGEND, email_verified: true, name: 'Legend' };
-  const p = browser(prevBase), m = browser(mainBase);
+  const p = browser(prevBase, '0.8.2'), m = browser(mainBase);
   await p.signIn(user);
   await m.signIn(user);
   let r = await p.send('PUT', '/api/saves/Race.sav', gzipSync(fakeSaveBytes(41)), { 'x-base-etag': 'none', 'x-save-time': '1765000400000' });

@@ -135,6 +135,16 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 // coffee: { secret, url, levels } to sell Cloud Saves as a Buy Me a Coffee membership, or null: the webhook's signing
 // secret, the membership page, and the names or ids of the levels that give Cloud Saves (none named: every level).
 // price: how the page names the price ("$5 a month").
+// The release of the engine a page loaded, which it names on each sync call (x-cm-game, account.js): a page of another
+// release than this server's (a tab left open across a promote of the preview, web/deploy/README.md "Preview") gets
+// 409 reload and no work is done, so it never brings a save of the new engine into the old one's folder nor sends its
+// saves as the new release's. A page with no header loaded before the header was sent, when the live release was this.
+export const PAGES_BEFORE_RELEASE_HEADER = '0.8.1';
+const tabGameOf = (req) => {
+  const h = req.headers['x-cm-game'];
+  return typeof h === 'string' && /^\d+\.\d+\.\d+$/.test(h) ? h : PAGES_BEFORE_RELEASE_HEADER;
+};
+
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, paddle = null, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
@@ -142,7 +152,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
   // release (made on the preview) is never sent over and never brought into this site's user folder (account.js).
   // preview: preview.mjs, whose current() /api/me offers.
-  const stamp = game ? { game } : {};
+  // The upload's release: the tab's, which the release check below has made the same as this server's.
+  const stampOf = (req) => (game ? { game: tabGameOf(req) } : {});
   // A save held on this site: of a newer release, or of a withdrawn preview (preview.mjs held). Its release, or null.
   const newerOf = async (h) => {
     const of = h?.metadata?.game;
@@ -838,7 +849,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
-    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stamp } });
+    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) } });
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
   }
@@ -882,7 +893,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const upload = incomingKey(user.sub, 'gz');
       const sha = shaOf(body.sha256);
       const link = links.presign('PUT', upload, { headers: { 'content-type': 'application/gzip', 'content-length': size,
-        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved, ...(sha ? { 'x-amz-meta-sha256': sha } : {}), ...(game ? { 'x-amz-meta-game': game } : {}) } });
+        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved, ...(sha ? { 'x-amz-meta-sha256': sha } : {}), ...(game ? { 'x-amz-meta-game': tabGameOf(req) } : {}) } });
       const { 'content-length': _, ...headers } = link.headers;    // the browser sets the length of the body itself
       send(res, 200, { direct: true, url: link.url, headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])), key: upload });
       return;
@@ -1161,6 +1172,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       // downloaded until they go (cloudend.mjs), read only: no upload, no deletion, no sync.
       const readOnly = method === 'GET' && (!url.searchParams.has('direct') || url.searchParams.get('direct') === 'get');
       if (!readOnly && !(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      // A sync call of a page of another release (PAGES_BEFORE_RELEASE_HEADER): 409 reload, before any work. Not the
+      // player's own download to a file (?file=1), nor the note of a save not in the cloud yet (?unsent): no sync.
+      const noSync = url.searchParams.get('file') === '1' || (url.searchParams.has('unsent') && method === 'POST');
+      // An account without Cloud Saves only reads what is left (its own downloads): nothing to pause.
+      if (game && !noSync && tabGameOf(req) !== game && (!readOnly || await hasCloud(user))) {
+        req.resume();
+        send(res, 409, { error: 'reload', game, tab: tabGameOf(req) });
+        return;
+      }
       if (path === '/api/saves') {
         if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
         const saves = await listSaves(user);
