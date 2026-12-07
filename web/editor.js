@@ -12,6 +12,7 @@ import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js'
 import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
+import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -72,6 +73,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
   joining = () => {} }) {
   const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
@@ -211,9 +213,16 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     saveButton.hidden = !model || edited.size === 0;       // shown once there is a change to save
     saveButton.disabled = edited.size === 0;
     const n = edited.size;
-    if (kind === 'set') saveButton.textContent = n ? tn(n, { one: 'Save the data set ({n} changed)', other: 'Save the data set ({n} changed)' }) : t('Save the data set');
-    else saveButton.textContent = n ? tn(n, { one: 'Save the game file ({n} changed)', other: 'Save the game file ({n} changed)' }) : t('Save the game file');
+    const full = kind === 'set' ? (n ? tn(n, { one: 'Save the data set ({n} changed)', other: 'Save the data set ({n} changed)' }) : t('Save the data set'))
+      : (n ? tn(n, { one: 'Save the game file ({n} changed)', other: 'Save the game file ({n} changed)' }) : t('Save the game file'));
+    // A phone's head has room for a short label only: "Save (23)", so Close stays in view (the owner, 7 December 2026).
+    saveButton.textContent = narrow.matches && n ? tn(n, { one: 'Save ({n})', other: 'Save ({n})' }) : full;
+    saveButton.title = full;
+    saveButton.setAttribute('aria-label', full);
   };
+  // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
+  const narrow = window.matchMedia('(max-width: 760px)');
+  narrow.addEventListener?.('change', () => dirty());
   // The clubs for the club field of a data set (13,000 names), once it is open.
   const fillClubs = () => { $('editor-clubs').innerHTML = clubs ? clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
   const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work
@@ -314,7 +323,9 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     leaguesOf = null; leagueBox.innerHTML = ''; clubBox.innerHTML = ''; leagueBox.hidden = clubBox.hidden = true; leagueLocked.hidden = true;
     $('editor-add').hidden = kind !== 'set';
     index = null;
-    tabs.hidden = kind !== 'save';                  // the Scout is a saved game's only
+    // A saved game's tabs: Players, Scout, Staff, Clubs; a data set's: Players and Create club (ownclub.js).
+    for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = ['ownclub', 'ownplayer'].includes(b.dataset.pane) !== (kind === 'set') && b.dataset.pane !== 'players';
+    tabs.hidden = false;
     setPane('players', false);
     dirty();
   }
@@ -354,6 +365,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
 
   async function openSet(n) {
     kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
+    ownClub.reset(); ownPlayer.reset();
     if (!dialog.open) dialog.showModal();
     showEditing(n);
     list.innerHTML = `<p class="small">${esc(t('Opening the data set…'))}</p>`;
@@ -393,11 +405,22 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   // ---- The players ----
 
   // The list of the pane shown: the players (search) or the Scout's matches.
-  const redrawList = () => (pane === 'clubs' && model ? drawClubs() : pane === 'managers' && model ? drawManagers() : pane === 'scout' && model ? runScout() : results());
+  const redrawList = () => (pane === 'ownplayer' && model ? ownPlayer.drawList() : pane === 'ownclub' && model ? ownClub.drawList() : pane === 'clubs' && model ? drawClubs() : pane === 'managers' && model ? drawManagers() : pane === 'scout' && model ? runScout() : results());
 
   // ---- Clubs (savedit.js clubFinances; docs/research/2026-11-26-club-finances.md): a club's finances, which the game
   // shows for the player's own club only: a member's, as the Scout's potential; features.js 'club-finances'. Read only. ----
   const clubsBox = $('editor-clubs');
+  // Create club (ownclub.js; features.js 'own-club'): a data set's tab.
+  const ownBox = $('editor-ownclub');
+  const ownClub = mountOwnClub({ box: ownBox, form, body, model: () => (kind === 'set' ? model : null), access: ownClubAccess,
+    exe: () => readBytes(FS, `${gameData.replace(/\/[^/]*$/, '')}/cm0102.exe`), say, log, invite, joining,
+    changed: (key) => { edited.add(key); dirty(); },
+    clubsChanged: () => { clubs = model.clubs(); fillClubs(); },
+    showPlayer: (row) => show(row) });
+  // Create player (ownclub.js; the same key): a data set's tab, the new-player form.
+  const playerBox = $('editor-ownplayer');
+  const ownPlayer = mountOwnPlayer({ box: playerBox, form, body, model: () => (kind === 'set' ? model : null), access: ownClubAccess,
+    showNew: () => show(null), showPlayer: (row) => show(row), invite, joining });
   let clubShown = null, typedClubs = '', typedStaff = '', staffJob = '';
   const money = (n) => amountText(n, language());
   // A box's number; a money box's as parseAmount reads it (a Swedish or Norwegian minus sign stays a sign).
@@ -714,14 +737,19 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     pane = which;
     clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
-    const scouting = pane === 'scout', managing = pane === 'managers', clubbing = pane === 'clubs';
-    dialog.querySelector('.ed-search').hidden = scouting || managing || clubbing;
-    dialog.querySelector('.ed-filters').hidden = scouting || managing || clubbing;
-    if (scouting || managing || clubbing) leagueLocked.hidden = true;
-    list.hidden = scouting || managing || clubbing;
+    const scouting = pane === 'scout', managing = pane === 'managers', clubbing = pane === 'clubs', owning = pane === 'ownclub', creating = pane === 'ownplayer';
+    const other = scouting || managing || clubbing || owning || creating;
+    dialog.querySelector('.ed-search').hidden = other;
+    dialog.querySelector('.ed-filters').hidden = other;
+    if (other) leagueLocked.hidden = true;
+    list.hidden = other;
     scoutBox.hidden = !scouting;
     managersBox.hidden = !managing;
     clubsBox.hidden = !clubbing;
+    ownBox.hidden = !owning;
+    playerBox.hidden = !creating;
+    if (creating) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) ownPlayer.draw(); return; }
+    if (owning) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) ownClub.draw(); return; }
     if (managing) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) drawManagers(); return; }
     if (clubbing) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) drawClubs(); return; }
     if (scouting) { list.innerHTML = ''; drawFilters(); }      // no list of players in the page while the Scout shows
@@ -993,7 +1021,8 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
           ${num('ca', f.ca, set ? 0 : 1, 200, t('Current ability'))}${num('pa', f.pa, set ? -2 : 1, 200, t('Potential ability'))}
           ${date('born', isoDate(f.born), t('Born'))}
         </div><p class="small">${esc(set ? t('Ability is 1 to 200; 0, and for potential -1 and -2, are values the data has for players the game sets up itself.')
-          : t('Ability is 1 to 200. Attributes keep the numbers you see when you change it.'))}</p></section>`;
+          : t('Ability is 1 to 200. Attributes keep the numbers you see when you change it.'))}</p>
+        ${set ? `<p class="small">${esc(t('When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.'))}</p>` : ''}</section>`;
         const attributes = `${coloursHtml()}<section><h4>${esc(t('Positions'))} <span class="small">${esc(t('0 to 20; 20 is natural'))}</span></h4><div class="ed-grid pos">
           ${f.positions.map((v, i) => num(`pos${i}`, v, 0, 20, SHORT_POS[i]).replace('<span>', `<span title="${esc(posName[POSITIONS[i]] ?? POSITIONS[i])}">`)).join('')}
         </div></section>
@@ -1123,10 +1152,13 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
         }
         f.club = c ? c.id : -1;
         f.contractEnd = fromIso(get('contractEnd'));
-        const r = row === null ? model.add(f) : (model.write(row, f), row);
+        // Create player writes as the made squad does (addMade: no name count moves, code review C61).
+        const r = row === null ? (pane === 'ownplayer' ? model.addMade({ ...f, names: { first: f.first, second: f.second, common: f.common } }) : model.add(f))
+          : (model.write(row, f), row);
         edited.add(r);
         dirty();
         if (row === null) show(r); else refresh(r);
+        if (row === null && pane === 'ownplayer') ownPlayer.added(r);   // Create player lists him
         say(row === null ? () => t('Added. Save the data set to keep the changes.') : () => t('Applied. Save the data set to keep the changes.'));
         return;
       }
@@ -1310,7 +1342,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     openSave,
     openSet,
     // The account changed (account.js): the Scout's matches for the account as it is now.
-    redraw() { if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); else if (dialog.open && model && pane === 'players') results(); },
+    redraw() { if (dialog.open && model && pane === 'ownplayer') ownPlayer.draw(); else if (dialog.open && model && pane === 'ownclub') ownClub.draw(); else if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); else if (dialog.open && model && pane === 'players') results(); },
     open() { if (!dialog.open) dialog.showModal(); say(''); showHome(); },
   };
 }

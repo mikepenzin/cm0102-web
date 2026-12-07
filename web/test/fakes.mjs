@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { signV4, signatureV4 } from '../s3.mjs';
+import { KEY_CLUB_NAME_ADDRESSES } from '../keyclubs.js';
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -409,7 +410,10 @@ export async function fakeSaveGame(players = [
 // entries, staff.dat with the staff (format 1, 157 bytes), table 8 (empty), the non-players and the players one after
 // another, two clubs, two nations, the name tables with row 0 empty. Two players at Juventus, one coach at Milan, one
 // free player. { files: { name: Uint8Array } }
-export function fakeDataSet() {
+// grounds: 'own' gives stadium.dat two rows (Stadio delle Alpi for Juventus, San Siro for Milan), 'shared' one row that
+// both name, and colour.dat its two colours; each club then has a reputation (Juventus 8000, Milan 7000), cash 0 and
+// status 1, and its kit White on Black.
+export function fakeDataSet({ grounds = null } = {}) {
   const NAMES = (list, nation = 0) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(nation, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', 'Alessandro', 'Gianluigi', 'Carlo', 'Mario'], second = ['', 'Del Piero', 'Buffon', 'Ancelotti', 'Rossi'];
   const people = [
@@ -454,10 +458,27 @@ export function fakeDataSet() {
   for (const f of ['city.dat', 'club_comp_history.dat', 'colour.dat', 'continent.dat', 'nation_comp.dat',
     'nation_comp_history.dat', 'officials.dat', 'stadium.dat', 'staff_comp.dat', 'staff_comp_history.dat', 'staff_history.dat']) files[f] = Buffer.alloc(0);
   files['club_comp.dat'] = comps;
-  const entries = [['club.dat', 0, 2, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, 0, 0, 1], ['continent.dat', 3, 0, 0, 1],
-    ['nation.dat', 4, 2, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, 0, 0, 1], ['staff.dat', 6, people.length, 0, 1],
+  let nStadiums = 0, nColours = 0;
+  if (grounds) {
+    const names = grounds === 'own' ? ['Stadio delle Alpi', 'San Siro'] : ['Stadio delle Alpi'];
+    const st = Buffer.alloc(names.length * 78);
+    names.forEach((n, k) => { const o = k * 78; st.writeInt32LE(k, o); st.write(n, o + 4, 'latin1'); st.writeInt32LE(0, o + 0x38);
+      st.writeInt32LE(69000 + k, o + 0x3c); st.writeInt32LE(67000, o + 0x40); st.writeInt32LE(71000, o + 0x44); });
+    files['stadium.dat'] = st; nStadiums = names.length;
+    files['city.dat'] = cityDat();
+    files['colour.dat'] = colourDat(); nColours = 2;
+    natClub.writeInt32LE(-1, 0x69);                                // Italy names no ground
+    [0, 1].forEach((c) => {
+      const o = c * 581;
+      clubs[o + 0x64] = 1; clubs.writeInt32LE(0, o + 0x65); clubs.writeInt32LE(grounds === 'own' ? c : 0, o + 0x69);
+      clubs.writeInt16LE(8000 - 1000 * c, o + 0x80);
+      for (let k = 0; k < 6; k++) clubs.writeInt32LE(k % 2, o + 0x83 + 4 * k);
+    });
+  }
+  const entries = [['club.dat', 0, 2, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, nColours, 0, 1], ['continent.dat', 3, 0, 0, 1],
+    ['nation.dat', 4, 2, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, nStadiums, 0, 1], ['staff.dat', 6, people.length, 0, 1],
     ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
-    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, 0, 0, 1], ['club_comp.dat', 12, 2, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
+    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, grounds ? 1 : 0, 0, 1], ['club_comp.dat', 12, 2, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
     ['first_names.dat', 13, first.length, 0, 1], ['second_names.dat', 14, second.length, 0, 1], ['common_names.dat', 15, 1, 0, 1],
     ['staff_history.dat', 17, 0, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
     ['nation_comp_history.dat', 20, 0, 0, 1]];
@@ -499,4 +520,19 @@ export function fakeRgn(w, h, pixel, { green = 0x07e0 } = {}) {
   [w, h, w * h * 2, 0, 32, 64, 0, 16, 0xf800, green, 0x001f, 0].forEach((v, i) => dv.setInt32(i * 4, v, true));
   for (let i = 0; i < w * h; i++) dv.setUint16(48 + i * 2, pixel(i % w, Math.floor(i / w)), true);
   return b;
+}
+
+// A cm0102.exe as keyclubs.js reads it: a PE image (base 0x400000) with one section that holds the key clubs' names,
+// "K<n>" at the n-th address of KEY_CLUB_NAME_ADDRESSES unless `names` ({ name: address }) puts another there.
+export function fakeExe(names = {}) {
+  const BASE = 0x400000, VA = 0x58a000, RAW = 0x400, SIZE = 0x58000, pe = 0x80;
+  const b = Buffer.alloc(RAW + SIZE);
+  b.write('MZ', 0, 'latin1'); b.writeUInt32LE(pe, 0x3c); b.writeUInt32LE(0x4550, pe);
+  b.writeUInt16LE(1, pe + 6); b.writeUInt16LE(0xe0, pe + 20); b.writeUInt32LE(BASE, pe + 24 + 28);
+  const s = pe + 24 + 0xe0;
+  b.write('.rdata', s, 'latin1'); b.writeUInt32LE(SIZE, s + 8); b.writeUInt32LE(VA, s + 12); b.writeUInt32LE(SIZE, s + 16); b.writeUInt32LE(RAW, s + 20);
+  const at = (address) => RAW + address - BASE - VA;
+  KEY_CLUB_NAME_ADDRESSES.forEach((a, n) => b.write(`K${n}\0`, at(a), 'latin1'));
+  for (const [name, a] of Object.entries(names)) b.write(`${name}\0`, at(a), 'latin1');
+  return new Uint8Array(b);
 }

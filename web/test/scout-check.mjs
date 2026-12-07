@@ -103,7 +103,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const p = await editorOn(ctx, ME.free);
-    check('a saved game in the Editor: tabs Players, Scout, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,managers,clubs');
+    check('a saved game in the Editor: tabs Players, Scout, Managers and Clubs', (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,scout,managers,clubs');
     await scoutTab(p);
     const shown = await rowNames(p), html = await pageHtml(p);
     check('free: the first 3 by potential, in full', shown.join() === NAMES.slice(0, 3).join(), shown.join());
@@ -237,7 +237,8 @@ try {
     await p.fill('#editor-new-name', 'Scout set');
     await p.click('#editor-new');
     await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
-    check('a data set: no Scout tab', !(await p.isVisible('#editor-tabs')));
+    check('a data set: no Scout tab (its tabs: Players, Create club and Create player)', !(await p.isVisible('#editor-tab-scout'))
+      && (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,ownclub,ownplayer');
     await ctx.close();
   }
   {

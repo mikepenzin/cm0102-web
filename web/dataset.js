@@ -15,6 +15,7 @@
 // - A club (581 bytes) lists its squad in 50 slots at +0xd7, -1 when empty, used slots first.
 // - A name row (60 bytes): the name (51), its id +0x33, a nation +0x37, a count byte +0x3b.
 import { ATTRIBUTES as SAVE_ATTRIBUTES, POSITIONS, clubsOfPlayers, filterPlayers, leagueNamesOf, positionText, readDate, writeDate } from './savedit.js';
+import { keyFold } from './keyclubs.js';
 
 const INDEX_ENTRIES = 22, INDEX_ENTRY = 0x43;
 const ROW = { 0: 581, 1: 581, 2: 58, 3: 198, 4: 290, 5: 78, 7: 43, 8: 157, 9: 68, 10: 70, 11: 101, 12: 107, 13: 60, 14: 60,
@@ -26,6 +27,19 @@ const NO_DATE = { day: 31, year: 1900, leap: 1 };               // the data's "n
 const GAME_START = { year: 2001, month: 7, day: 1 };            // joined, for a new player or a new club
 const SQUAD = 0xd7, SQUAD_SLOTS = 50, TEAM = 0x1e0, TEAM_SLOTS = 20, CLUB_NATION = 0x53;
 const PLAYER_JOB = 11;
+const KIT = ['homeText', 'homeBack', 'awayText', 'awayBack', 'thirdText', 'thirdBack'];   // club +0x83.. (0x53b6ec)
+const STADIUM = 5, COLOUR = 2;
+
+// Throws a DataSetError with its English text (key, vars filled in) and the key and vars for the page's tables.
+function refuse({ key, vars = {} }) {
+  throw Object.assign(new DataSetError(key.replace(/\{(\w+)\}/g, (_, k) => vars[k])), { key, vars });
+}
+
+// The highest cash of a data set's club that the game uses at a reputation: Finance::init_for_club 0x5961d0 takes club
+// +0x65 as the bank balance only when it is below 1.5 x reputation squared (0x5962c9..0x5962f1, the double at
+// 0x968940); above, the balance comes from the reputation and the nation, and the cash is not used
+// (docs/research/2026-12-06-create-your-own-club.md, section 1).
+export const cashLimit = (reputation) => Math.ceil(1.5 * reputation * reputation) - 1;
 
 // The attributes of the data: the same bytes as in a saved game, but each the rating itself (0 random).
 export const ATTRIBUTES = SAVE_ATTRIBUTES.map((a) => ({ ...a, kind: 'raw' }));
@@ -121,6 +135,7 @@ export class DataSet {
     this.changedFiles = new Set();
     this.nameIndex = {};
     this.list = null;
+    this.made = new Set();              // the staff rows that addMade wrote in this session
   }
 
   entry(table) {
@@ -161,6 +176,39 @@ export class DataSet {
     const comps = this.entries.find((e) => e.file === 'club_comp.dat');
     const div = i32(this.row(0, club), 0x57);
     return comps && div >= 0 && div < this.count(comps.table) ? latin1(this.row(comps.table, div), 4, 51) : '';
+  }
+
+  // A club of club.dat as Create your own club shows it, or null (a national team, or no such row): its names, nation,
+  // division (club +0x57) and league, reputation (+0x80), cash (+0x65), professional status (+0x64), kit (+0x83, six
+  // colour ids), squad (+0xd7) and ground (+0x69 into stadium.dat: name +0x04, capacity +0x3c; shared when another club
+  // or national team names it too).
+  club(id) {
+    if (!(id >= 0 && id < this.count(0))) return null;
+    const r = this.row(0, id), st = i32(r, 0x69);
+    const squad = [];
+    for (let k = 0; k < SQUAD_SLOTS; k++) { const v = i32(r, SQUAD + 4 * k); if (v >= 0) squad.push(v); }
+    let stadium = null;
+    if (st >= 0 && st < this.count(STADIUM)) {
+      const g = this.row(STADIUM, st);
+      stadium = { id: st, name: latin1(g, 4, 51), capacity: i32(g, 0x3c), shared: this.groundUsers(st).some((c) => c !== id) };
+    }
+    return { id, name: latin1(r, 4, 51), short: latin1(r, 0x38, 26), nation: i32(r, CLUB_NATION), division: i32(r, 0x57),
+      league: this.leagueOf(id), reputation: i16(r, 0x80), cash: i32(r, 0x65), status: r[0x64],
+      kit: Object.fromEntries(KIT.map((k, n) => [k, i32(r, 0x83 + 4 * n)])), squad, stadium };
+  }
+
+  // The clubs and national teams (by id: the national teams' ids follow the clubs') whose ground is stadium row st.
+  groundUsers(st) {
+    const out = [], own = this.entry(0).count;
+    for (const [table, first] of [[0, 0], [1, own]]) {
+      for (let i = 0; i < this.count(table); i++) if (i32(this.row(table, i), 0x69) === st) out.push(first + i);
+    }
+    return out;
+  }
+
+  // colour.dat's colours, { id, name }, in the order of their ids.
+  colours() {
+    return Array.from({ length: this.count(COLOUR) }, (_, id) => ({ id, name: latin1(this.row(COLOUR, id), 4, 51) }));
   }
 
   // The clubs a player can join (club.dat, not the national teams), by name.
@@ -254,7 +302,9 @@ export class DataSet {
   // of two nations in turn would put the first nation's names on the new rows alone. The builder skips a row with no
   // nation and does not end a run there (0x53988c..0x53989b), so a new row has none (-1). Its count stays at 100, the
   // highest of the game's data: the pickers compare it as a signed byte (0x539cf3), so above 127 it would never win.
-  nameId(table, text) {
+  // count: false (addMade, Create player and the made squad; code review C61): an existing row as it is, its count
+  // unchanged, so only a name the tables lack adds a row (no nation, count 1).
+  nameId(table, text, { count = true } = {}) {
     const t = nameBytes(text);
     if (!t && table === 15) return 0;                            // row 0 of the common names is empty: no common name
     if (!this.nameIndex[table]) {
@@ -265,7 +315,7 @@ export class DataSet {
     const m = this.nameIndex[table];
     if (m.has(t)) {
       const r = this.row(table, m.get(t));
-      if (r[0x3b] < MAX_NAME_COUNT) { r[0x3b]++; this.touch(table); }
+      if (count && r[0x3b] < MAX_NAME_COUNT) { r[0x3b]++; this.touch(table); }
       return m.get(t);
     }
     const id = this.count(table), r = new Uint8Array(60);
@@ -312,7 +362,9 @@ export class DataSet {
   // Writes the fields of a player (as read gives them, changed).
   write(row, f) {
     const s = this.row(6, row), p = this.row(10, i32(s, this.link.player));
-    if (!nameBytes(f.common) && !(nameBytes(f.first) && nameBytes(f.second))) throw Object.assign(new DataSetError('a player needs a first name and a surname, or a common name'), { key: 'a player needs a first name and a surname, or a common name' });
+    const ids = f.names;                       // addMade: name rows by id
+    if (ids ? !this.name(15, ids.common) && !(this.name(13, ids.first) && this.name(14, ids.second))
+      : !nameBytes(f.common) && !(nameBytes(f.first) && nameBytes(f.second))) throw Object.assign(new DataSetError('a player needs a first name and a surname, or a common name'), { key: 'a player needs a first name and a surname, or a common name' });
     // The club first: a full club stops the change before anything else moves.
     const club = Number(f.club), old = i32(s, 0x39);
     if (club !== old) {
@@ -323,9 +375,15 @@ export class DataSet {
       writeDate(s, 0x3e, GAME_START);
     }
     const nation = clamp(f.nation, 0, this.count(4) - 1);
-    set32(s, 0x04, this.nameId(13, f.first));
-    set32(s, 0x08, this.nameId(14, f.second));
-    set32(s, 0x0c, this.nameId(15, f.common));
+    // A name as it is keeps its row and its count: only a changed name goes through nameId (an edit of a made player
+    // or of any player moves no name count then, code review C61).
+    const named = (table, off, text) => {
+      const now = i32(s, off);
+      return now >= 0 && this.name(table, now) === nameBytes(text) ? now : this.nameId(table, text);
+    };
+    set32(s, 0x04, ids ? ids.first : named(13, 0x04, f.first));
+    set32(s, 0x08, ids ? ids.second : named(14, 0x08, f.second));
+    set32(s, 0x0c, ids ? ids.common : named(15, 0x0c, f.common));
     if (f.born) { const b = this.bornIn(f.born); writeDate(s, 0x10, b); set16(s, 0x18, b.year); }
     set32(s, 0x1a, nation);
     set32(s, 0x1e, f.nation2 >= 0 ? clamp(f.nation2, 0, this.count(4) - 1) : -2);
@@ -370,6 +428,133 @@ export class DataSet {
       throw err;
     }
     return id;
+  }
+
+  // ---- Create your own club (docs/features/ideas/create-your-own-club/README.md) ----
+
+  // Why a club cannot be taken over, or null. keys: the folded names of the key clubs (keyclubs.js, keyClubNames).
+  // A key club keeps its name (the game looks for it by name at every new game and load: set_key_ids 0x601a40,
+  // match_club_key_id 0x6146b0); a club with no division plays in no league; made players need staff rows of the
+  // game's own format (add).
+  takeOverProblem(id, keys) {
+    if (!(keys instanceof Set)) refuse({ key: 'the list of key clubs is needed' });
+    const c = this.club(id);
+    if (!c) return { key: 'no such club', vars: {} };
+    if (this.entry(6).format !== 1) return { key: 'clubs can be made in data sets in the format of the game\'s own data only', vars: {} };
+    if (keys.has(keyFold(c.name))) return { key: '{club} is a club the game itself looks for: it cannot be replaced', vars: { club: c.name } };
+    if (!c.league) return { key: '{club} plays in no league', vars: { club: c.name } };
+    return null;
+  }
+
+  // Makes club `id` the player's new club: f = { name, short, reputation (1..10,000), cash (0..cashLimit), status (1
+  // professional, 2 semi-professional, 3 amateur), kit ({ homeText, homeBack, awayText, awayBack, thirdText,
+  // thirdBack }: colour ids, -2 or -1 none), stadium (its name), capacity (1..250,000) }. Every check comes first, so a
+  // refused take over writes nothing. The club keeps its row, nation and division; its players are released (out of
+  // the squad and the 20 selected, no club, no job: free agents at a new game, CONTRACT_MANAGER 0x4c7832..0x4c7837).
+  // A ground that another club or national team names too is left to them: the club gets a copy of its own. Returns
+  // { released: [staff ids], stadium: its stadium row }.
+  takeOver(id, f, keys) {
+    const p = this.takeOverProblem(id, keys);
+    if (p) refuse(p);
+    const c = this.club(id);
+    const name = nameBytes(f.name), short = nameBytes(f.short), ground = nameBytes(f.stadium);
+    if (!name || !short || !ground) refuse({ key: 'the club needs a name, a short name and a ground\'s name' });
+    if (short.length > 25) refuse({ key: '"{name}" is longer than 25 letters', vars: { name: short } });
+    if (keys.has(keyFold(name))) refuse({ key: '{name} is a name the game itself looks for: choose another', vars: { name } });
+    const lower = name.toLowerCase();
+    for (let i = 0; i < this.count(0); i++) {
+      const r = this.row(0, i);
+      if (i !== id && i32(r, CLUB_NATION) === c.nation && latin1(r, 4, 51).toLowerCase() === lower) {
+        refuse({ key: '{name} is the name of another club of {nation}', vars: { name, nation: this.nationName(c.nation) } });
+      }
+    }
+    const reputation = Math.round(Number(f.reputation));
+    if (!(reputation >= 1 && reputation <= 10000)) refuse({ key: 'a reputation is 1 to 10,000' });
+    const cash = Math.max(0, Math.round(Number(f.cash) || 0)), limit = cashLimit(reputation);
+    if (cash > limit) refuse({ key: 'at a reputation of {reputation} the game uses a cash of at most {limit}', vars: { reputation, limit: limit.toLocaleString('en-GB') } });
+    if (![1, 2, 3].includes(Number(f.status))) refuse({ key: 'no such professional status' });
+    const colours = this.count(COLOUR);
+    if (!f.kit || KIT.some((k) => { const v = Number(f.kit[k]); return !(v === -2 || v === -1 || (Number.isInteger(v) && v >= 0 && v < colours)); })) refuse({ key: 'no such colour' });
+    const capacity = Math.round(Number(f.capacity));
+    if (!(capacity >= 1 && capacity <= 250000)) refuse({ key: 'a capacity is 1 to 250,000' });
+
+    const r = this.row(0, id);
+    const text = (o, n, t) => { r.fill(0, o, o + n); for (let k = 0; k < t.length; k++) r[o + k] = t.charCodeAt(k); };
+    text(4, 51, name);
+    text(0x38, 26, short);
+    r[0x64] = Number(f.status);
+    set32(r, 0x65, cash);
+    set16(r, 0x80, reputation);
+    KIT.forEach((k, n) => set32(r, 0x83 + 4 * n, Number(f.kit[k])));
+    // The ground: its own, or a copy (same city, seats, expansion and the rest) when it is shared or there is none.
+    let st = c.stadium?.id ?? -1;
+    if (st < 0 || c.stadium.shared) {
+      const g = st >= 0 ? this.row(STADIUM, st).slice() : new Uint8Array(ROW[STADIUM]);
+      if (st < 0) set32(g, 0x38, -1);
+      st = this.count(STADIUM);
+      set32(g, 0, st);
+      this.append(STADIUM, g);
+      set32(r, 0x69, st);
+    }
+    const g = this.row(STADIUM, st);
+    g.fill(0, 4, 4 + 51);
+    for (let k = 0; k < ground.length; k++) g[4 + k] = ground.charCodeAt(k);
+    set32(g, 0x3c, capacity);
+    set32(g, 0x40, Math.min(i32(g, 0x40), capacity));
+    set32(g, 0x44, Math.max(i32(g, 0x44), capacity));
+    this.touch(STADIUM);
+    // The old squad: released.
+    for (const sid of c.squad) {
+      if (sid >= this.count(6)) continue;
+      const s = this.row(6, sid);
+      if (i32(s, 0x39) === id) { set32(s, 0x39, -1); s[0x3d] = 0; }
+    }
+    for (let k = 0; k < SQUAD_SLOTS; k++) set32(r, SQUAD + 4 * k, -1);
+    for (let k = 0; k < TEAM_SLOTS; k++) set32(r, TEAM + 4 * k, -1);
+    if (c.squad.length) this.touch(6);
+    this.touch(0);
+    return { released: c.squad, stadium: st };
+  }
+
+  // A made player (the squad of a made club, or Create player): a new player as add writes him, with names as ids of
+  // rows the name tables have already (f.names = { first, second, common }), so no name row is added and no count
+  // moves (docs/research/2026-12-06-own-club-generated-players.md, section 7). Returns his staff row.
+  // A name may also be given as its text (Create player): the row of that text, its count unchanged, or a new row
+  // when the tables lack it (nameId with count false).
+  addMade(f) {
+    const given = f.names ?? {}, n = {};
+    for (const [k, table] of [['first', 13], ['second', 14], ['common', 15]]) {
+      if (typeof given[k] === 'string') { nameBytes(given[k]); continue; }
+      if (!(Number.isInteger(given[k]) && given[k] >= 0 && given[k] < this.count(table))) refuse({ key: 'no such name' });
+      n[k] = given[k];
+    }
+    if (!(typeof given.common === 'string' ? nameBytes(given.common) : this.name(15, given.common))
+      && !((typeof given.first === 'string' ? nameBytes(given.first) : this.name(13, given.first))
+        && (typeof given.second === 'string' ? nameBytes(given.second) : this.name(14, given.second)))) {
+      refuse({ key: 'a player needs a first name and a surname, or a common name' });
+    }
+    for (const [k, table] of [['first', 13], ['second', 14], ['common', 15]]) if (typeof given[k] === 'string') n[k] = this.nameId(table, given[k], { count: false });
+    const id = this.add({ ...f, names: n });
+    this.made.add(id);
+    return id;
+  }
+
+  // Make again: takes made players out again. They must be the last rows of the staff and player tables (rows added in
+  // this session, so no id moves); each leaves his club first.
+  dropMade(rows) {
+    const list = [...rows].sort((a, b) => b - a);
+    if (list.some((r) => !this.made.has(r))) refuse({ key: 'only players made in this session can be taken out' });
+    list.forEach((r, k) => { if (r !== this.count(6) - 1 - k) refuse({ key: 'only the last made players can be taken out' }); });
+    for (const r of list) {
+      const s = this.row(6, r);
+      if (i32(s, this.link.player) !== this.count(10) - 1) refuse({ key: 'only the last made players can be taken out' });
+      this.leaveClub(i32(s, 0x39), r);
+      this.added.get(6).pop();
+      this.added.get(10).pop();
+      this.made.delete(r);
+    }
+    for (const t of [6, 10]) if (this.added.get(t)?.length === 0) this.added.delete(t);
+    this.touch(6);
   }
 
   // The files to write: each changed file rebuilt with its tables' new rows, and index.dat with the new counts and

@@ -869,6 +869,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) and the Create player tab | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again", "Create player: the form") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
@@ -1022,13 +1023,17 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   sets. The game's own data stays as it is.
 - Search a player, then change his names, nationality, club, contract end, ability, positions, attributes and
   Determination. The numbers are those of the database: 0 to 20, where 0 means the game sets the attribute when a new
-  game starts (most players of the data have 0s).
+  game starts (most players of the data have 0s). The form says how the game uses them: at a new game it sets the
+  level of a player's attributes from his current ability (CA), so the attributes give his shape (the spec of Create
+  your own club, point 3).
 - Dates as the game uses them: an Update Team database keeps them years early (a player born in 2007 is in the data
   as born in 1982), and the game moves them when a game starts. The editor measures that shift as the runtime does and
   shows the real dates (born 2007), with a note; it writes the data's own dates back
   (`docs/research/2026-11-10-data-set-editor.md`, "Dates of an Update Team database").
 - **Add a player** to any club, or as a free player. A club takes 50 players at most.
 - **Save the data set** writes the changed files; the data set's other files stay.
+- On a phone the head's Save button reads "Save (23)" (the full label is its title), so Close stays in view (the owner,
+  7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
@@ -1078,6 +1083,54 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 
 Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
 code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
+
+**Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** A data set's tab in Squad Hub, beside
+Players (`docs/features/ideas/create-your-own-club/README.md`; the owner approved the screens on 7 December 2026). Four
+steps, each with its button in the same place (the panel's title row): **Club** (a nation, a league, the club whose
+place the new club takes; key clubs greyed with "The game itself looks for this club"), **Style** (Professional,
+Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 16 to 30 players), **Details** (name,
+short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
+status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
+makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
+CA and Make him again. Back to Details after the squad: the details are applied again and the squad stays. Save the
+data set (the bar's button) writes it all; the tab then starts again. The key clubs come from the player's own
+`cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
+`test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access); shots on the game's own
+data: `test/ownclub-shots.mjs <game folder> <out>`.
+
+**Create player (`ownclub.js` `mountOwnPlayer`; the same key `own-club`).** A data set's tab beside Create club (the
+spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
+the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
+any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
+made there since the data set was opened, each opening in the player editor. Check: `test/ownclub-check.mjs`
+("Create player: the form", "the player is made").
+
+**Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `takeOver` makes a club of
+club.dat the player's new club in its place: names, reputation, cash, professional status, kit and its ground's name
+and capacity (a ground that another club or national team names too is copied first, so theirs stays); its players
+are released (no club, no job: free agents at a new game). It keeps the club's row, nation and division, so every
+league keeps its count. `takeOverProblem` refuses a **key club** (below), a national team, a club with no league
+and an Update Team data set. The cash counts only below 1.5 x reputation squared (`cashLimit`). `addMade` writes a
+made player with name rows the tables already have (no name row added, no count moved); `dropMade` takes the last
+made players out again (Make again). Key clubs: `keyClubNames` reads the 366 names of the game's key club chain from
+the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key_ids_table.c`; a test keeps them
+equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
+`CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
+unchanged).
+**Create your own club: the squad generator (`clubgen.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `makeSquad(ds, club, { style,
+size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in
+22) for the club's league, read from the data set itself (`leagueProfile`: the CA and PA of the league's players, its
+foreign share and nations, its clubs' reputations). Styles, by percentile of the league's CA: Professional (best 11 at
+about P75, the rest P40), Semi-professional (P50, P20), Amateur (P25, P10, ages 18 to 36), Youth-driven (5 or 6 older
+players at P50 to P75, the rest 17 to 21 with the league's PA at P60 to P95 and CA by the game's youth rule, below the
+league's median). PA from CA by age as in the data; attributes from a donor of similar CA and position, as the game
+fills an attribute of 0; names from the rows of the player's nation, picked as the game picks them, never a pair a
+real person has. The same seed gives the same squad; `makePlayer` makes one slot again. `clubDefaults` gives the made
+club's reputation (from its league's clubs), cash (below what the game uses) and status by style. Tests:
+`test/clubgen.test.js`; on the game's own data `CM_GAME_DIR=… node --test test/clubgen-real.test.js` (every style in its
+band in six leagues, three seeds each).
 
 ## The page around the game
 
