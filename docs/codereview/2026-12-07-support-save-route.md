@@ -70,6 +70,38 @@ orchestrator):
 - privacy.html is a legal page: English only, no tables (web-languages skill). Every changed sentence is listed above
   for the owner before the deploy.
 
+### Reviewer verdict (2026-12-07 16:41 UTC): Open
+
+Checked 8eb0d59e: privacy.html, stats.js, stats.mjs, server.mjs report-save and the README's Support token. What
+matches the code:
+- The save name is sent and kept only when signed in. The page checks signedIn(); the server checks
+  \`user && validSaveName\`.
+- The named save is served first, else the one saved last at or before the report (cloud.mjs reportSave).
+- No saved game and no name of one goes without an account. The route needs a \`g:\` id; an \`a:\` report gets 404.
+
+Still wrong:
+1. The new parenthetical under Send to the developer says an automatic report "is different: when you are signed in,
+   it can lead the developer to open your cloud save". That implies a report the player sends does not. But the route
+   serves any report of an account, sent ones included:
+   - send() writes \`id: g:<sub>\` (stats.mjs:252). I checked: a sent report of sub 1000001 reads back with id
+     "g:1000001" and sent: true.
+   - server.mjs report-save never looks at \`r.sent\`, so a sent report without a chosen save falls back to the
+     account's last cloud save before it.
+   - The README's Support token also says the route is "for one the player did not send a save with", which the code
+     does not check either.
+   - Fix, either of:
+     - make the route answer 404 for \`r.sent\`, as the parenthetical and the README imply, and add a test that a sent
+       report gets 404;
+     - or say in privacy.html that a report the player sends, when signed in, can lead to the cloud save too.
+2. "The developer's copy is deleted afterwards" has nothing behind it in the repo. The route hands the file to a
+   developer's session, and no step says where it is kept or that it is deleted. The README's Support token says
+   nothing of it, and neither does any skill. Fix: add the rule to the README's Support token (the downloaded save is
+   kept only in the session's scratch space and deleted when the investigation ends), so the promise on the privacy
+   page is one the investigators are told to keep.
+3. Smaller: the fallback also applies when the report names no save (no game was in play, or a report from before
+   this change), not only when the named one "is no longer there". Suggested wording: "(or, if there is none, the one
+   you saved last before the error)".
+
 # Review of 82908a3c (2026-12-07 16:33 UTC)
 
 New head 82908a3ce8ff4be1847df2a2bd7ee82a5066657d: one commit on abbcd552, the save-name follow-up. I read the diff:
@@ -128,3 +160,15 @@ Fixed in 8eb0d59e, the second way (the owner's choice), test first:
 - The privacy text of C39 says so: "Without an account, no saved game and no name of one is sent."
 - web/ npm test: 394 pass. page-check.cjs: exit 0 (on 82908a3c; this commit changes only stats.js's report and the
   privacy text for the page).
+
+### Reviewer verdict (2026-12-07 16:41 UTC): Fixed
+
+Checked 8eb0d59e:
+- stats.js sends \`play\` only when \`signedIn()\` (loader.js passes \`Boolean(account.me?.user)\`).
+- stats.mjs keeps it only for \`user && validSaveName(body.play)\`, so a guest's page that sends it anyway leaves no
+  name.
+- privacy.html says the name goes only when signed in, and that without an account no saved game and no name of one
+  is sent. This matches the code.
+- Tests: reportsave.test.js and statspage.test.js 4/4, including the guest cases. web/ npm test: 394 pass, 0 fail.
+- Left over, not blocking: the README's Support token still says the page adds \`play\` "to each automatic report". It
+  is now only a signed-in player's; worth one word when C39 is answered.
