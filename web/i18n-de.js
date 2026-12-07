@@ -1342,4 +1342,8 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kann wieder gelesen werden. Der Spielstand ist wieder in der Liste.",
   "{name} can be read again: reload the page to see it.": "{name} kann wieder gelesen werden: Lade die Seite neu, um den Spielstand zu sehen.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} endgültig entfernen? Dieser Browser kann den Spielstand nicht lesen, und das lässt sich nicht rückgängig machen.",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Du bist {level}. Wenn du dein Konto löschst, werden seine Cloud-Spielstände und die ihm hier gegebene Stufe gelöscht; meldest du dich später wieder an, beginnt ein neues Konto.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Eine auf Buy Me a Coffee bezahlte Mitgliedschaft bleibt bei deiner E-Mail und kommt wieder, wenn du dich erneut anmeldest.",
+  "To use another Google account, choose Sign out.": "Um ein anderes Google-Konto zu nutzen, wähle Abmelden.",
+  "Delete account": "Konto löschen",
 };

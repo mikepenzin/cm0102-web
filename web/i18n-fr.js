@@ -1342,4 +1342,8 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} peut de nouveau être lu. Il est de retour dans la liste.",
   "{name} can be read again: reload the page to see it.": "{name} peut de nouveau être lu : rechargez la page pour le voir.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Retirer {name} définitivement ? Ce navigateur ne peut pas le lire, et c'est irréversible.",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Vous êtes {level}. Supprimer votre compte supprime ses sauvegardes dans le cloud et le niveau qui lui a été donné ici ; vous reconnecter plus tard crée un nouveau compte.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Un abonnement payé sur Buy Me a Coffee reste lié à votre e-mail et revient quand vous vous reconnectez.",
+  "To use another Google account, choose Sign out.": "Pour utiliser un autre compte Google, choisissez Déconnexion.",
+  "Delete account": "Supprimer le compte",
 };

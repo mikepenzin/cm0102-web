@@ -1342,4 +1342,8 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan leses igjen. Det er tilbake i listen.",
   "{name} can be read again: reload the page to see it.": "{name} kan leses igjen: last inn siden på nytt for å se det.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Fjerne {name} for godt? Denne nettleseren kan ikke lese det, og dette kan ikke angres.",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Du er {level}. Sletter du kontoen, slettes lagringene i skyen og nivået den har fått her; logger du inn igjen senere, begynner en ny konto.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Et medlemskap betalt på Buy Me a Coffee blir værende hos e-posten din og kommer tilbake når du logger inn igjen.",
+  "To use another Google account, choose Sign out.": "Velg Logg ut for å bruke en annen Google-konto.",
+  "Delete account": "Slett konto",
 };
