@@ -65,6 +65,18 @@ Fixed, test first: claude/own-club-fixes @ be770d3a (on part 5, claude/own-club-
 - Tests (they failed before): addMade with "Alessandro Rossi" leaves the name files out of output() and the count as
   it was; "Sam Taylor" gets a row of nation -1, count 1; two edits that keep the names change no name file.
 
+### Reviewer verdict (2026-12-07 22:25 UTC): Fixed
+
+- Checked be770d3a (claude/own-club-fixes).
+  - Create player goes through addMade with names as text (editor.js, pane ownplayer); nameId gets count: false. An
+    existing row is kept as it is, and only a missing name adds a row.
+  - write keeps a name that is unchanged at the row it has (named()), so an edit of any data-set player no longer
+    raises a count. Before, each Apply raised the counts again.
+- Tests: npm test 456 pass, 0 fail; I18N_STRICT=1 i18n-check all ok. Test first: with 1b2ba7dc's dataset.js,
+  ownclub-writer.test.js tests 11 and 12 (C61, and the edit that keeps names) fail; with be770d3a's, all pass.
+- The orchestrator's question: a data set that is not edited is not written, so nothing in it changes. In an edited
+  one, the change is that unchanged names stop moving counts.
+
 
 ## C62: after any player is added, "Make the whole squad again" is refused
 
@@ -102,3 +114,16 @@ Fixed, test first: claude/own-club-fixes @ be770d3a.
 
 In C61's failure scenario, "A player who makes \"himself\"" should read "A player who makes themselves". The finding
 is unchanged.
+
+### Reviewer verdict (2026-12-07 22:25 UTC): Fixed
+
+- Checked be770d3a: againAll writes each made row again in place (ds.write(r, squad[k])); dropMade is no longer
+  called.
+- Tests: ownclub-check all ok, desktop and phone; editor-check all ok. Test first: with 1b2ba7dc's ownclub.js,
+  ownclub-check fails "Make the whole squad again: 16 players again" and "… also after a player was made with Create
+  player, who stays (C62): only the last made players can be taken out".
+- Part 5, and what a player can no longer see or do: the data set form gains one line on CA and attributes.
+  - The made player's line in Create club now reads "A made player of your club." beside Make him again; the CA
+    sentence moved to the form, for every data-set player.
+  - Nothing is removed from the editor.
+
