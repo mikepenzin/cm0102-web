@@ -10,9 +10,11 @@
 // - While the game runs, a save of the user folder is never replaced from the cloud: only new ones come in.
 //
 // What was last the same is kept in the user folder itself (.cloud-sync.json): per save, the cloud's ETag and the size
-// and time of the local file at that moment.
+// and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
+// fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
 import { SAVE_DIR, heldInCloud, listSaves, readBlobNow, saveName, storeSaveStream, storedFirst } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
+import { fingerprint } from './sha256.js';
 import { toDisk } from './disk.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
 
@@ -39,7 +41,7 @@ export async function fetchMe(timeoutMs = 8000) {
 const PAUSES = [3000, 10000];   // the pauses before a request of the cloud saves is tried again
 // A save packed for the cloud, and a cloud save unpacked: through a file on the browser's disk (disk.js), not whole in the
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
-const gzip = (bytes) => toDisk(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')));
+const gzip = (blob) => toDisk(blob.stream().pipeThrough(new CompressionStream('gzip')));
 
 // Cloud saves that this device does not bring down by itself: the last try closed the tab (an iPhone, 18 November 2026:
 // iOS closed it while a 446 MB save came at the start, and again at each start after). The next start leaves such a
@@ -60,44 +62,73 @@ export function otherDeviceName(name, taken) {
 
 // A large save goes up at most every BIG_EVERY_MS, and when the tab is left (force): a player who saves a game of
 // 690 MB every few game days would otherwise send it again at each save (about 300 MB packed, minutes on a home
-// connection), and the sync of the others would wait behind it. Its first upload goes at once.
+// connection), and the sync of the others would wait behind it. Its first upload goes at once. Not on an iPhone, an
+// iPad or an Android phone (hold: false): they stop a page seconds after it is left, before a large upload is done, so
+// the save waited and the other device played the older copy (docs/research/2026-12-06-cloud-save-copies.md).
 export const BIG_SAVE = 100 << 20;
 export const BIG_EVERY_MS = 10 * 60000;
 
 // The plan of one sync: what to do with each save, from the local files, the cloud's list and the state. A save changed
 // both here and in the cloud: the one here goes up over the cloud's when it is the newer (its time against the cloud's
 // saved); else both are kept, the cloud's as "… (other device)".
-// local: Map name -> { size, mtime }, cloud: Map name -> { etag, rawSize, saved }, state: name -> { etag, size, mtime,
-// removed, upAt, sending }. held: the large saves that wait (BIG_EVERY_MS). Each job has why, for the log.
+// local: Map name -> { size, mtime, sha }, cloud: Map name -> { etag, rawSize, saved, sha }, state: name -> { etag, size,
+// mtime, sha, removed, upAt, sending }. held: the large saves that wait (BIG_EVERY_MS). Each job has why, for the log.
+//
+// sha: the fingerprint of a save, the SHA-256 of its bytes (hex). The cloud keeps it with each save sent since
+// December 2026 (metadata, beside raw-size and saved); here it is known for a version once worked out (fingerprints).
+// Two versions with fingerprints are the same save exactly when the fingerprints are equal, whatever their times: a
+// save sent again, or brought down and saved at another time, is never kept twice. Without a fingerprint on either side,
+// the length and the save time decide, as before.
 //
 // A cloud copy that this device sent itself is not a change made elsewhere: an upload can go through after its tab
 // closed (a save sent when the tab is left), and the page then never records its etag. The next start took the cloud's
 // new etag for another device's save and brought it down as "… (other device)", at every reload (an iPhone, 21 November
-// 2026). The copy is this device's when its length and save time are those of the file here, or of the version this
-// device was sending (state.sending, written before an upload starts).
-export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false } = {}) {
+// 2026). The copy is this device's when it is the file here, or the version this device was sending (state.sending,
+// written before an upload starts).
+//
+// The cloud's version that is already here under another name (the "… (other device)" copy of an earlier sync that was
+// cut before both versions went up) is not brought down again: the save here goes up over it (docs/research/
+// 2026-12-06-cloud-save-copies.md: each cut sync made one more "(other device) (2)").
+export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true } = {}) {
   const jobs = [], settle = {}, forget = [], held = [];
+  const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
     const l = local.get(name), c = cloud.get(name), e = state[name];
     const localChanged = Boolean(l) && (!e || e.size !== l.size || e.mtime !== l.mtime);
-    // The same length and the same save time to the millisecond (the upload names the file's own mtime as saved).
-    const isCopyOf = (v) => Boolean(v && c) && c.rawSize === v.size && c.saved === v.mtime;
+    // v is the cloud's version: by fingerprints when both have one, else the same length and the same save time to the
+    // millisecond (the upload names the file's own mtime as saved).
+    const isCopyOf = (v) => {
+      if (!v || !c) return false;
+      if (v.sha && c.sha) return v.sha === c.sha;
+      return c.rawSize === v.size && c.saved === v.mtime;
+    };
+    // The cloud's version already kept here as one of this save's "… (other device)" copies.
+    const copies = `${name.slice(0, -4)} (other device)`.toLowerCase();
+    const keptAs = () => [...local].find(([n, v]) => n.toLowerCase().startsWith(copies) && isCopyOf(v))?.[0] ?? null;
     if (!l && !c) { forget.push(name); continue; }
     if (!c) {                                                     // only here
-      if (e && !localChanged) { if (!e.removed) settle[name] = { ...e, removed: true }; continue; }   // removed from the cloud
+      // removed from the cloud: in Saved games (removed), on another device (it had a cloud copy: etag), or too large
+      // for it. A save never sent (a kept copy whose first upload was cut: etag null) goes up.
+      if (e && !localChanged && (e.removed || e.tooBig || e.etag)) { if (!e.removed) settle[name] = { ...e, removed: true }; continue; }
       jobs.push({ do: 'up', name, base: 'none', why: 'only here' });
       continue;
     }
     if (!l) { jobs.push({ do: 'down', name, why: 'only in the cloud' }); continue; }        // a new save from elsewhere
     if (!e) {
-      // Both, never synced here (the first sign-in on a device with a copy): the same save when its length and time agree.
-      if (c.rawSize === l.size && Math.abs((c.saved ?? 0) - l.mtime) < 2000) settle[name] = { etag: c.etag, size: l.size, mtime: l.mtime };
+      // Both, never synced here (the first sign-in on a device with a copy): the same save by fingerprints, else when its
+      // length and time agree.
+      const same = l.sha && c.sha ? l.sha === c.sha : c.rawSize === l.size && Math.abs((c.saved ?? 0) - l.mtime) < 2000;
+      if (same) settle[name] = record(c.etag, l, l.sha ?? c.sha);
       else if (l.mtime > (c.saved ?? 0)) jobs.push({ do: 'up', name, base: c.etag, why: 'here and in the cloud, never synced on this device; the save here is the newer' });
+      else if (keptAs()) jobs.push({ do: 'up', name, base: c.etag, why: `here and in the cloud, never synced on this device; the cloud's is kept here already as ${keptAs()}` });
       else jobs.push({ do: 'both', name, cloud: c, why: 'here and in the cloud, never synced on this device; the cloud\'s is the newer' });
       continue;
     }
-    const cloudChanged = c.etag !== e.etag;
-    if (cloudChanged && isCopyOf(l)) { settle[name] = { etag: c.etag, size: l.size, mtime: l.mtime }; continue; }
+    // The cloud's etag changed but not its bytes (the same save sent again): not a change made elsewhere.
+    const resent = c.etag !== e.etag && Boolean(c.sha && e.sha) && c.sha === e.sha;
+    if (resent) settle[name] = { ...e, etag: c.etag };
+    const cloudChanged = c.etag !== e.etag && !resent;
+    if (cloudChanged && isCopyOf(l)) { settle[name] = record(c.etag, l, l.sha ?? c.sha); continue; }
     if (cloudChanged && isCopyOf(e.sending)) {                    // this device's upload; the save here changed since
       jobs.push({ do: 'up', name, base: c.etag, why: 'changed here since this device sent the cloud\'s copy' });
       continue;
@@ -105,19 +136,43 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     if (!localChanged && !cloudChanged) continue;
     if (!localChanged) { if (replace) jobs.push({ do: 'down', name, why: 'changed in the cloud, not here' }); continue; }
     if (!cloudChanged) {
-      if (!force && l.size >= BIG_SAVE && e.upAt && now >= e.upAt && now - e.upAt < BIG_EVERY_MS) { held.push(name); continue; }
-      jobs.push({ do: 'up', name, base: e.etag, why: 'changed here' });
+      if (!force && hold && l.size >= BIG_SAVE && e.upAt && now >= e.upAt && now - e.upAt < BIG_EVERY_MS) { held.push(name); continue; }
+      jobs.push({ do: 'up', name, base: c.etag, why: resent ? 'changed here (the cloud has the same bytes under a new etag)' : 'changed here' });
       continue;
     }
     // Changed on both sides: the newer save wins when it is the one here (it goes up over the cloud's; the store keeps
-    // the cloud's earlier versions). When the cloud's is the newer, both are kept, so the game played here is not lost.
+    // the cloud's earlier versions). When the cloud's is the newer, both are kept, so the game played here is not lost;
+    // unless the cloud's is here already as a kept copy.
     if (l.mtime > (c.saved ?? 0)) { jobs.push({ do: 'up', name, base: c.etag, why: 'changed here and in the cloud; the save here is the newer' }); continue; }
+    const kept = keptAs();
+    if (kept) { jobs.push({ do: 'up', name, base: c.etag, why: `changed here and in the cloud; the cloud's is kept here already as ${kept}` }); continue; }
     jobs.push({ do: 'both', name, cloud: c, why: 'changed here and in the cloud; the cloud\'s is the newer' });
   }
   return { jobs, settle, forget, held };
 }
 
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {} }) {
+// This device, as the account's other devices name it in a note of a save not in the cloud yet (leaveNotes): its kind and
+// its browser from the user agent ("iPhone (Safari)", "Windows (Chrome)"). Proper names: not translated. touch: the
+// screen's touch points (an iPad asks for the Mac's pages and says Macintosh).
+export function deviceName(ua = '', touch = 0) {
+  const kind = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone'
+    : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'Chromebook' : /Windows/.test(ua) ? 'Windows'
+      : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = /Edg(A|iOS)?\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return kind && browser ? `${kind} (${browser})` : kind || browser || 'Browser';
+}
+// This browser's id among the account's devices (kept in its storage), and its name.
+function thisDevice() {
+  let id = null;
+  try {
+    id = localStorage.getItem('cm-device');
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(id ?? '')) { id = crypto.randomUUID().replace(/-/g, ''); localStorage.setItem('cm-device', id); }
+  } catch { id ??= crypto.randomUUID?.().replace(/-/g, '') ?? null; }
+  return { id, name: deviceName(globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints ?? 0) };
+}
+
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice() }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -125,6 +180,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   } catch { /* the first sync on this browser */ }
   let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
+  let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
+  const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
@@ -133,6 +190,27 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const st = FS.stat(`${SAVE_DIR}/${name}`);
     return { size: st.size, mtime: +new Date(st.mtime) };
   };
+  // The fingerprint of a local file's version, when worked out before (prints), or of the version last the same in both
+  // places (its state).
+  const printOf = (name, v) => {
+    const p = state.prints?.[name], e = state.saves[name];
+    if (p && p.size === v.size && p.mtime === v.mtime) return p.sha;
+    return e?.sha && e.size === v.size && e.mtime === v.mtime ? e.sha : undefined;
+  };
+  const remember = (name, v, sha) => { if (sha) (state.prints ??= {})[name] = { size: v.size, mtime: v.mtime, sha }; };
+  // A local file's fingerprint, read from its stored copy in a worker (sha256.js); null when the file changed meanwhile.
+  async function printFile(name) {
+    await storedFirst(FS, `${SAVE_DIR}/${name}`);
+    const before = stat(name);
+    let bytes = readBlobNow(FS, `${SAVE_DIR}/${name}`);
+    if (bytes instanceof Promise) bytes = await bytes;
+    const sha = await fingerprint(new Blob([bytes]));
+    bytes = null;
+    const now = stat(name);
+    if (!sha || now.size !== before.size || now.mtime !== before.mtime) return null;
+    remember(name, before, sha);
+    return sha;
+  }
   // An answer of 500 and up (the server, or the cloud store behind it, did not take it) can be tried again.
   const fail = (what, r) => Object.assign(new Error(`${what}: HTTP ${r.status}`), { again: r.status >= 500 });
 
@@ -174,6 +252,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   async function up(name, base, signal) {
     await storedFirst(FS, `${SAVE_DIR}/${name}`);              // a save just written: read the stored copy, not memory
     const before = stat(name);
+    const known = printOf(name, before);                        // its fingerprint, when this version's is known
     let bytes = readBlobNow(FS, `${SAVE_DIR}/${name}`);       // with the stat above: the same version of the file
     if (bytes instanceof Promise) bytes = await bytes;          // a placeholder: from the browser's storage
     const rawSize = bytes.size ?? bytes.length;
@@ -185,11 +264,22 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // next start knows the cloud's copy for this device's own (planSync), not another device's.
     state.saves[name] = { ...(state.saves[name] ?? {}), sending: { size: rawSize, mtime: before.mtime } };
     keep();
-    const packed = await gzip(bytes), body = packed.blob;       // a Blob: the same body for each try
+    // Its fingerprint in a worker while it is packed (the game does not wait for either); it goes with it as metadata.
+    const blob = new Blob([bytes]);
     bytes = null;
-    try { return await send(name, base, signal, before, body, rawSize); } finally { await packed.done(); }
+    const printing = known ?? fingerprint(blob);
+    const packed = await gzip(blob), body = packed.blob;        // a Blob: the same body for each try
+    try {
+      const sha = (await printing) ?? null;
+      if (sha) {
+        remember(name, before, sha);
+        state.saves[name] = { ...state.saves[name], sending: { size: rawSize, mtime: before.mtime, sha } };
+        keep();
+      }
+      return await send(name, base, signal, before, body, rawSize, sha);
+    } finally { await packed.done(); }
   }
-  async function send(name, base, signal, before, body, rawSize) {
+  async function send(name, base, signal, before, body, rawSize, sha) {
     const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
     if (limits.packed && body.size > limits.packed) {
       return tooBig(name, before, `${mb(body.size)} packed; the cloud takes ${mb(limits.packed)}`, t('{size} packed; the cloud takes {most}', { size: mb(body.size), most: mb(limits.packed) }));
@@ -197,9 +287,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, signal, log, fields: { rawSize, saved: before.mtime } });
+      const d = await upDirect({ url: at(name), body, base, signal, log, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
-      return d ?? fetch(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime) } });
+      return d ?? fetch(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
+        ...(sha ? { 'x-save-sha256': sha } : {}) } });
     }, signal);
     if (r.status === 409) return { conflict: (await r.json()).cloud };
     if (r.status === 413 || r.status === 422) {                 // the server's own word on its size (an older page's limit)
@@ -214,7 +305,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw fail(`${name} up`, r);
     const j = await r.json();
-    state.saves[name] = { etag: j.etag, size: rawSize, mtime: before.mtime, upAt: Date.now() };
+    state.saves[name] = { etag: j.etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}) };
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
     return { up: true };
   }
@@ -228,13 +319,18 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }, signal);
     if (!r.ok) throw fail(`${name} down`, r);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
+    // The fingerprint of the version fetched, as the answer that brought it says (none when it has none), never the list's:
+    // another device may have sent a newer version since the list (code review C17).
+    const print = link?.response === r ? link.sha ?? null : r.headers.get('x-save-sha256') || null;
     // Unpacked as it comes and stored in parts (storeSaveStream, vault.adoptStream): never whole in the page's memory. An
     // iPhone kept the whole save in memory, and iOS closed the tab at each start (18 November 2026).
     const why = await storeSaveStream(FS, file, r.body.pipeThrough(new DecompressionStream('gzip')), { mtime: saved });
     if (why) { log(`page: ${name} from the cloud was not taken: ${why}`); return null; }
     log(`page: ${name} came from the cloud (${(stat(file).size / 1048576).toFixed(1)} MB, ${link?.response === r ? 'straight from the store' : 'through the server'}, ${inVault(file) ? 'into the browser\'s storage in parts' : 'unpacked whole'})`);
     onWrote();
-    return { etag, saved, ...stat(file) };
+    const got = stat(file);
+    remember(file, got, print);
+    return { etag, saved, ...got, ...(print ? { sha: print } : {}) };
   }
 
   // Changed on both sides: the cloud's version comes in under another name and goes up under it, then this device's
@@ -244,7 +340,15 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const other = otherDeviceName(name, taken);
     const theirs = await down(name, other, signal);
     if (!theirs) return;
-    state.saves[other] = { etag: null, size: theirs.size, mtime: theirs.mtime };
+    // The cloud's version is kept here now (as other): for this save it is no longer a change to bring in, so a sync cut
+    // before both uploads are done does not bring it down again as "(other device) (2)" (each cut made one more:
+    // docs/research/2026-12-06-cloud-save-copies.md). Its own size and time stay, so the save here still goes up. other
+    // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
+    const e = state.saves[name];
+    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha };
+    if (!e) state.saves[name].size = -1;                        // never synced here: the save here counts as changed
+    if (!state.saves[name].sha) delete state.saves[name].sha;
+    keep();
     const o = await up(other, 'none', signal);
     if (o.conflict) return;                       // that name came up elsewhere meanwhile: the next sync sorts it out
     const mine = await up(name, theirs.etag ?? cloudNow?.etag ?? 'none', signal);
@@ -259,7 +363,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const r = await fetch('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
-    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0 } = await r.json();
+    const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
+    notes = Array.isArray(unsent) ? unsent : [];
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").
@@ -270,9 +375,22 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     }
     count = saves.length;
     max = maxSaves;
-    const local = new Map(listSaves(FS).saves.map((f) => [f.name, { size: f.size, mtime: +f.mtime }]));
+    const local = new Map(listSaves(FS).saves.map((f) => {
+      const v = { size: f.size, mtime: +f.mtime }, sha = printOf(f.name, v);
+      return [f.name, sha ? { ...v, sha } : v];
+    }));
     const cloud = new Map(saves.map((s) => [s.name, s]));
-    const plan = planSync(local, cloud, state.saves, { replace, force });
+    // Fingerprints of the local versions that a decision needs (the cloud's changed and has one, of the same length:
+    // the same save, or another?), worked out now in a worker; most syncs need none.
+    for (const [n, l] of local) {
+      if (l.sha || signal?.aborted) continue;
+      const needs = (cn, c) => c?.sha && c.rawSize === l.size && state.saves[cn]?.etag !== c.etag;
+      const of = [...cloud].find(([cn, c]) => (cn === n || n.toLowerCase().startsWith(`${cn.slice(0, -4)} (other device)`.toLowerCase())) && needs(cn, c));
+      if (!of) continue;
+      const sha = await printFile(n).catch(() => null);
+      if (sha) l.sha = sha;
+    }
+    const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig });
     for (const job of plan.jobs) log(`page: cloud saves: ${job.name}: ${job.do === 'both' ? 'kept twice' : job.do} (${job.why})`);
     for (const n of Object.keys(plan.settle)) if (state.saves[n]?.etag !== plan.settle[n].etag && !plan.settle[n].removed) log(`page: cloud saves: ${n}: the cloud has this very file (sent from here), nothing to move`);
     held = new Set(plan.held);
@@ -291,7 +409,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       try {
         if (job.do === 'down') {
           const got = await down(job.name, job.name, signal);
-          if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime };
+          if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'up') {
           const u = await up(job.name, job.base, signal);
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
@@ -349,6 +467,39 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (e.removed) return 'here';
       return e.size === file.size && e.mtime === +file.mtime ? 'cloud' : 'waiting';
     },
+    // The saves of the user folder whose last version is not in the cloud yet (on its way, waiting its time, or waiting
+    // for the next sync): the bar says so (loader.js), so a player does not go on with an older copy elsewhere.
+    // With the cloud full, a save never in it cannot go (the page said so): only new versions of saves it holds count.
+    behind() {
+      if (stopped) return [];
+      return listSaves(FS).saves.filter((f) => ['up', 'later', 'waiting'].includes(this.status(f.name, f))
+        && !(full && !state.saves[f.name]?.etag)).map((f) => f.name);
+    },
+    // The tab closes (pagehide, or hidden) with saves not in the cloud yet: a note of each to the server, a keepalive
+    // request that outlives the page (no save bytes: its name, the time of the version, this device). The account's
+    // other devices see it (elsewhere) until that version or a newer one is in the cloud. Each version's note once: one
+    // on its way is not sent again, and one the server did not take (an error, 503, 507, no connection) goes at the next
+    // hide or close.
+    leaveNotes() {
+      if (stopped || !device.id) return Promise.resolve();
+      const files = new Map(listSaves(FS).saves.map((f) => [f.name, f]));
+      return Promise.all(this.behind().map((name) => {
+        const saved = +files.get(name).mtime, id = `${name} ${saved}`;
+        if (noted.has(id) || noting.has(id)) return null;
+        noting.add(id);
+        return fetch(`${at(name)}?unsent`, { method: 'POST', keepalive: true, headers: { ...CHANGE, 'content-type': 'application/json' },
+          body: JSON.stringify({ device: device.id, deviceName: device.name, saved }) })
+          .then((r) => {
+            if (r.ok) noted.add(id);
+            log(`page: cloud saves: ${name} is not in the cloud yet: ${r.ok ? 'a note of it left for the other devices' : `the note was not taken (HTTP ${r.status}); again at the next hide`}`);
+          })
+          .catch(() => {})
+          .finally(() => noting.delete(id));
+      }).filter(Boolean)).then(() => {});
+    },
+    // The notes of the account's other devices (the last list's): a save there that is not in the cloud yet,
+    // { name, deviceName, saved }. A warning only (loader.js); the note goes once the cloud has that version.
+    elsewhere() { return stopped ? [] : notes.filter((n) => n.device !== device.id && n.name && n.deviceName); },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.
     keeps(name) { return heldInCloud(state.saves[name]); },
     async remove(name) {

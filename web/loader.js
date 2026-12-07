@@ -28,7 +28,7 @@ import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
-import { mountVisitMark } from './lastvisit.js';
+import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -78,7 +78,14 @@ await setLanguage(pickLanguage({ stored: langParam ?? keptLang, browser: navigat
 const lines = [];
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
-const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+// The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
+// game is made.
+const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })(),
+  onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); } });
+// The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
+// of a saved game shows Loading game data and Processing, Please Wait, none of these.
+const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialising Leagues|Creating Shortlists)( took [\d.]+ s)?$/;
 addEventListener('pagehide', (e) => visit.end({ hide: e.persisted }));
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
@@ -94,6 +101,9 @@ setInterval(() => {
 function log(text) {
   progress?.line(String(text));
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
+  const making = stage && NEW_GAME_STEP.exec(stage[1]);
+  if (making && !making[2]) visit.newGame();
+  if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
@@ -600,8 +610,12 @@ async function startCloud(FS, { replace, onStep }) {
   account.setCloud(null);
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
-  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase() });
+  // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
+  cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)) });
   account.setCloud(cloud);
+  cloud.onChange(drawBehind);
+  cloud.onChange(drawElsewhere);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -626,6 +640,7 @@ const notYet = (names) => (names.length === 1
 let heldSaid = false;
 function cloudAfterSave(quiet = false, force = false) {
   if (!cloud || cloud.stopped) return;
+  drawBehind();
   cloud.run({ replace: false, force }).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) { if (!quiet) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 }); }
@@ -638,6 +653,48 @@ function cloudAfterSave(quiet = false, force = false) {
   });
 }
 setInterval(() => { if (cloudBehind && running) cloudAfterSave(true); }, 60000);   // the try again says nothing till it works
+// Back on the page: what is behind goes at once, not at the next minute. Where leaving stopped the page and its upload
+// (an iPhone, an iPad, an Android phone), the player is also told it is not in the cloud yet; a computer kept sending.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !running || !cloud || cloud.stopped) return;
+  const names = cloud.behind();
+  if (names.length && (appleMobile() || /Android/.test(navigator.userAgent))) toast(behindText(names), { kind: 'bad', ms: 9000 });
+  if (cloudBehind || names.length) cloudAfterSave(true);
+});
+
+// The bar's "Not in the cloud yet" (docs/research/2026-12-06-cloud-save-copies.md): while the last version of a save
+// is only in this browser, so the player does not go on with an older copy on another device. It shows after a few
+// seconds (a small save is in the cloud by then) and goes as soon as all are up; its click opens Saved games.
+const behindText = (names) => (names.length === 1
+  ? t('{name} is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.', { name: names[0] })
+  : tn(names.length, { one: '{n} save is not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.',
+    other: '{n} saves are not in the cloud yet. Keep this page open until it says Saved to the cloud before you play on another device.' }));
+let behindTimer = null;
+function drawBehind() {
+  const el = $('cloud-behind'), names = cloud && !cloud.stopped ? cloud.behind() : [];
+  if (!names.length) { clearTimeout(behindTimer); behindTimer = null; el.hidden = true; return; }
+  el.title = behindText(names);
+  if (el.hidden && !behindTimer) behindTimer = setTimeout(() => { behindTimer = null; if (cloud?.behind().length) el.hidden = false; }, 4000);
+}
+$('cloud-behind').addEventListener('click', () => $('saves-open').click());
+onLanguage(drawBehind);
+// A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
+// elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
+// cloud. Not early access (the owner's choice): every player with Cloud Saves sees it.
+const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
+function drawElsewhere() {
+  const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
+  const bar = $('cloud-elsewhere'), box = $('saves-elsewhere');
+  bar.hidden = !notes.length;
+  bar.title = notes.map(elsewhereText).join('\n');
+  bar.setAttribute('aria-label', bar.title || t('On another device'));
+  box.hidden = !notes.length;
+  box.innerHTML = notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`).join('');
+}
+$('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
+$('saves-open').addEventListener('click', drawElsewhere);
+onLanguage(drawElsewhere);
+account.onAccountChange(drawElsewhere);
 setInterval(() => { if (running) tacticSync?.runIfChanged(); }, 60000);            // a tactic the game saved goes up
 account.onAccountChange((me) => {
   const FS = window.Module?.FS;
@@ -1439,6 +1496,7 @@ function runEngine(files, info) {
         if (vault?.active) vaultRound({ force: true });
         sync();
         if (cloudBehind && running) cloudAfterSave(true, true);         // a large save held back goes now
+        cloud?.leaveNotes();                // a save not in the cloud yet: a note for the other devices (keepalive)
       };
       addEventListener('pagehide', onHide);
       document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
@@ -1781,6 +1839,7 @@ async function start() {
   // with it).
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop();
+  let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
   if (lastStop?.away && !lastStop.cloudFile) {
@@ -1801,6 +1860,12 @@ async function start() {
       log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
       warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
     }
+    // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
+    // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).
+    if (newGameCount.after(lastStop, appleMobile())) {
+      iphoneHint = true;
+      log('page: a second sudden stop in a row while a new game was made, on an iPhone');
+    }
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');
@@ -1818,7 +1883,9 @@ async function start() {
   $('help-storage').textContent = ` ${storageWarning(false, t)}`;
   onLanguage(() => { $('help-storage').textContent = ` ${storageWarning(false, t)}`; });
   const toGet = info.totalBytes - have;
-  if (toGet > 0 || warnings.length) {
+  const hintItem = () => (iphoneHint
+    ? `<li id="iphone-newgame-hint">${esc(t('An iPhone may not have the memory to make a new game. An iPad or a computer can.'))}</li>` : '');
+  if (toGet > 0 || warnings.length || iphoneHint) {
     // The first visit, or part of the files: one click before a large download.
     status(() => t('Ready'));
     const me = await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
@@ -1829,7 +1896,7 @@ async function start() {
         : t('The game files are in this browser already.')} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
       <p class="small">${t('Your saved games stay in this browser too.')} ${
         t('Saved games downloads them, one by one or all at once, so you keep copies: a browser may delete a site\'s data by itself.')}</p>
-      ${warnings.length ? `<ul>${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
+      ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
       ${plansForStart(me)}`, '', { go: () => r(), 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });

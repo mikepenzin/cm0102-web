@@ -158,6 +158,83 @@ try {
   const removedAgain = s3fake.objects.has(keyOf('From iPad.sav'));
   check('the removed save did not go up again', !removedAgain);
 
+  // Kept twice, then the sync is cut before this device's version is up (an iPhone stops a page that is left; here the
+  // store fails it): the next sync sends this device's version and makes no second copy (docs/research/
+  // 2026-12-06-cloud-save-copies.md: each cut sync made one more "(other device) (2)"). Meanwhile the bar says it is
+  // not in the cloud yet.
+  const writeSave0 = (n, b) => a.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(bytes)), [n, Array.from(b)]);
+  const cut = 'Cut 2001-09-01.sav', cutOther = 'Cut 2001-09-01 (other device).sav', cutOther2 = 'Cut 2001-09-01 (other device) (2).sav';
+  await writeSave0(cut, fakeSaveBytes(60));
+  await waitFor('the first version up', () => cloudBytes(cut) !== null);
+  const cutTheirs = fakeSaveBytes(61), cutMine = fakeSaveBytes(62);
+  await putFromElsewhere(cut, cutTheirs, Date.now() + 60000);
+  Object.assign(s3fake.faults, { failPuts: 1000, failMatch: new RegExp(`/${Buffer.from(cut).toString('base64url')}\\.gz`) });
+  await writeSave0(cut, cutMine);
+  await waitFor('the other device\'s version kept, this one\'s refused', async () => cloudBytes(cutOther)?.equals(cutTheirs)
+    && /Cut 2001-09-01\.sav up: HTTP 502; it goes at the next sync/.test(await a.textContent('#log')), 60000);
+  await waitFor('the bar\'s note', () => a.isVisible('#cloud-behind'), 10000);
+  check('a save the cloud did not take: the bar says Not in the cloud yet, its title names it',
+    await a.isVisible('#cloud-behind') && /Cut 2001-09-01\.sav is not in the cloud yet\. Keep this page open/.test(await a.getAttribute('#cloud-behind', 'title') ?? ''),
+    await a.getAttribute('#cloud-behind', 'title'));
+  s3fake.faults.failPuts = 0;
+  await writeSave0('Nudge 2001-09-02.sav', fakeSaveBytes(63));                 // a save: the next sync
+  await waitFor('this device\'s version up', () => cloudBytes(cut)?.equals(cutMine), 40000);
+  check('the next sync sends this device\'s version over the cloud\'s, which is kept already: no "(other device) (2)"',
+    cloudBytes(cut)?.equals(cutMine) && cloudBytes(cutOther)?.equals(cutTheirs) && !cloudBytes(cutOther2) && !(await localNames(a)).includes(cutOther2),
+    (await localNames(a)).filter((n) => n.startsWith('Cut')).join(', '));
+  await waitFor('the note gone', async () => !(await a.isVisible('#cloud-behind')), 10000);
+  check('and the bar\'s note goes once all are up', !(await a.isVisible('#cloud-behind')));
+  // The fingerprint (SHA-256 of the save's bytes, worked out in a worker while the save is packed) goes up with each
+  // save. The same bytes saved on two devices at other times are the same save: no copy, nothing moves.
+  const twin = 'Twin 2001-09-03.sav', twinFirst = fakeSaveBytes(64), twinBytes = fakeSaveBytes(65);
+  await writeSave0(twin, twinFirst);
+  await waitFor('the twin up', () => cloudBytes(twin)?.equals(twinFirst));
+  check('the fingerprint went up with the save, worked out in this browser', s3fake.objects.get(keyOf(twin))?.meta?.['x-amz-meta-sha256'] === sha(twinFirst),
+    JSON.stringify(s3fake.objects.get(keyOf(twin))?.meta));
+  await s3.put(keyOf(twin), gzipSync(twinBytes), { type: 'application/gzip', metadata: { 'raw-size': twinBytes.length, saved: Date.now() + 60000, sha256: sha(twinBytes) } });
+  const twinEtag = s3fake.objects.get(keyOf(twin)).etag;
+  await writeSave0(twin, twinBytes);                                           // the same bytes here, saved a minute earlier
+  await waitFor('the sync of the twin', async () => /Twin 2001-09-03\.sav: the cloud has this very file/.test(await a.textContent('#log')), 30000);
+  check('the same bytes saved on both devices at other times: no "(other device)", nothing sent',
+    !(await localNames(a)).some((n) => n.startsWith('Twin 2001-09-03 (other')) && !cloudBytes('Twin 2001-09-03 (other device).sav')
+      && s3fake.objects.get(keyOf(twin)).etag === twinEtag, (await localNames(a)).filter((n) => n.startsWith('Twin')).join(', '));
+  // A save another device closed with, not in the cloud yet (its tab left a note, account.js leaveNotes): this device
+  // is told in the bar and in Saved games, a warning only; it goes once that version is in the cloud. Not early access
+  // (the owner's choice): every player with Cloud Saves, no badge.
+  const away = 'Away 2001-09-04.sav', awaySaved = Date.now() + 120000;
+  const noteLeft = await a.evaluate(([n, saved]) => fetch(`/api/saves/${encodeURIComponent(n)}?unsent`, { method: 'POST', keepalive: true,
+    headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ device: 'otherphone-0123456789', deviceName: 'iPhone (Safari)', saved }) }).then((r) => r.status), [away, awaySaved]);
+  check('a note of a save not in the cloud yet is taken (a keepalive request, no save bytes)', noteLeft === 204, String(noteLeft));
+  const awayText = "Away 2001-09-04.sav on iPhone (Safari) isn't in the cloud yet. Open the game there to finish uploading it.";
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(66));                 // a save: a sync, and the cloud's list
+  await waitFor('the other device\'s note in the bar', () => a.isVisible('#cloud-elsewhere'), 20000);
+  check('the bar says a save on another device is not in the cloud yet, its title the whole sentence',
+    await a.isVisible('#cloud-elsewhere') && (await a.getAttribute('#cloud-elsewhere', 'title')) === awayText, await a.getAttribute('#cloud-elsewhere', 'title'));
+  await a.click('#cloud-elsewhere');
+  await a.waitForSelector('#saves[open]');
+  check('Saved games shows the same warning, asks nothing, and has no Early access badge', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
+    && !(await a.$('#saves-elsewhere button')) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
+  await shot(a, 'unsent-note');
+  await a.click('#saves-close');
+  // The other device's upload lands (that version, as its page would send it): the next sync's list has no note.
+  await putFromElsewhere(away, fakeSaveBytes(67), awaySaved);
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(68));
+  await waitFor('the warning gone', async () => !(await a.isVisible('#cloud-elsewhere')), 20000);
+  await a.click('#saves-open');
+  check('once that version is in the cloud the warning goes, from the bar and from Saved games',
+    !(await a.isVisible('#cloud-elsewhere')) && !(await a.isVisible('#saves-elsewhere')), await a.textContent('#saves-elsewhere'));
+  await a.click('#saves-close');
+  // Out of the way of the checks below (the cloud holds 10 saves here).
+  for (const n of [away, 'Nudge 2001-09-05.sav']) {
+    await waitFor(`${n} here`, async () => (await localNames(a)).includes(n), 20000);
+    s3fake.objects.delete(keyOf(n));
+    await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
+  }
+  for (const n of [cut, cutOther, 'Nudge 2001-09-02.sav', twin]) {
+    s3fake.objects.delete(keyOf(n));
+    await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
+  }
+
   // The store has a bad moment: it fails a save 4 times. The server tries it 3 times and answers 502; the page tries
   // again after 3 s, and it goes up.
   const writeSave = (n, b) => a.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(bytes)), [n, Array.from(b)]);

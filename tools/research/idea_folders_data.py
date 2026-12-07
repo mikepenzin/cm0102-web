@@ -82,6 +82,77 @@ Read the code at the patch's addresses first: what the wait is (a flag, a date) 
 """, """
 - Max: does it change how players answer (an offer sent again and again until one is taken)? Then a limit per day.
 """),
+    idea('create-your-own-club', 'asked', 'L', 'Create your own club',
+         'BIG FEATURE, HIGH PRIORITY (Mike, 6 December 2026; build starts 7 December): a new club of your own in the '
+         'place of a club you pick, with a generated squad of new players by club style, and new players made by hand '
+         '(asked for by a supporter)',
+         """
+In the style of FIFA's "create a club": the player picks a league, then the club whose place the new club takes. They
+make the new club from zero (name, short name, colours, stadium) and choose a club style. The page generates a whole
+squad of new, made-up players to fit that style, the league and the country. The player can edit any generated player
+(the Squad Hub's player editor), make one player or the whole squad again as often as they like, and then save. The
+result is a data set; a new game on it starts with the new club in the league. The player can also create a new
+player by hand (themselves as a 16-year-old wonderkid, say) and put him in the new club or any club.
+""", """
+Asked for by a supporter on Buy Me a Coffee (6 December 2026): "a way in the editor to add an entirely new team ...
+throw a team in a low league with some funds and try and get them to the top". Mike made it a big, high-priority
+feature and chose the FIFA way: a new club and new players, not a renamed club. Building a club from nothing is a
+classic way to play CM 01/02, and no editor of the time could do it.
+""", """
+Research (both reviewed, the addresses of the original read and cited):
+- `docs/research/2026-12-06-create-your-own-club.md`: a club's place can be taken over in a data set with no engine
+  change (Exeter renamed, money set, played on both engines); the money is used only below 1.5 x reputation squared;
+  372 key-club entries (`g_key_club_chain`, `key_ids_table.c`) must never be replaced; in a season game a renamed
+  club keeps its division unless that division has a club list for the season (England: the Conference from 2006/07).
+- `docs/research/2026-12-06-own-club-generated-players.md` (with the CA/PA tables of every league): 25 made-up
+  players added by the page's own writer (`web/dataset.js`) played a season natively and 150 days in the browser, with
+  no engine change. The game sets 18 attributes from CA at a new game (0x535a80) and fills zero attributes from a
+  donor, so a generated player needs CA, PA, positions, age, nation and name; names reuse the nation's own name rows
+  (0x539750, pickers 0x539c60 and 0x53a1b0); the replaced club's players are released, never deleted (ids are rows).
+- The name-row fix of `web/dataset.js` (C22, live) that this feature depends on.
+""", """
+Settled with Mike on 6 December 2026 (to confirm at the start of the build):
+
+1. Club styles, each relative to the chosen league's own CA percentiles (the research's tables): Amateur (weak, older),
+   Semi-professional (below the league's level), Professional (about the league's level), Youth-driven (17 to 21, low
+   CA, high PA). More later (for example "Galacticos": the top of the league).
+2. Players: mostly of the club's nation, foreigners at about the league's usual share; names from each nation's own
+   name rows; positions covering the whole team. Squad of 22 by default, 16 to 30.
+3. Attributes written by the generator, so the editor shows them and edits stay; the editor says that for a data set
+   CA sets the level and the attributes the shape.
+4. Make again: the whole squad, or one player, as often as wanted before saving.
+5. The new club: name, short name, colours, stadium name and capacity; money and reputation from the style, changeable
+   within the game's limit (the money needs the reputation to count).
+6. The replaced club's players are released as free agents.
+7. Never replace a key club (the game's own table); warn (or refuse) where a season's club list would move the club.
+8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later.
+9. A data set, never a change to a save. Club Legends first (skill `early-access`).
+10. Create a new player (added 6 December 2026, from the same supporter: "I could add myself as a 16 year old with
+    200 potential into the new club just created"): a player made by hand, not generated: name, date of birth,
+    nation, positions, CA and PA (up to the game's 200), attributes, and the club (the new club or any club), written
+    with the same new-player writer as the generated squad. Mike (6 December): a PA up to 200 for anyone, yes (the
+    player editor already allows it: `web/savedit.js`, `web/dataset.js` clamp CA and PA to 200);
+    any club, yes; in the Squad Hub maybe a tab of its own ("Create player"). Details on 7 December.
+""", """
+The build, in parts (sizes from the research): the club takeover in the data-set writer (M), the squad generator (M),
+the writer of new player rows (S), the Squad Hub screens (pick a league and a club, make the club, choose a style,
+generate and make again, edit; create a player by hand) (M), editor wording (S), the checks (M). Overall L, no engine change.
+
+Start from the two research notes and `web/dataset.js`, `web/savedit.js`, the Squad Hub (`web/README.md`). Every text a
+player reads in ten languages (skill `web-languages`); before pushing, skill `web-checks`.
+""", """
+- A new game on a made data set starts, plays a season, saves and loads, on both engines (native and the browser).
+- Every byte outside the made club, its new players and the released players is unchanged.
+- Same save: a new game on the original data is the same game as before.
+- A key club cannot be picked; each style's squad lands in its CA band for the league.
+
+Every feature goes to Club Legends first: skill `early-access`. GLOSSARY words; `GLOSSARY.md` gets a new term if one
+is needed.
+""", """
+- Mike to confirm the nine points above at the start of the build (7 December 2026).
+- The supporter who asked (Ant, Buy Me a Coffee) offered to test it: Mike promised to tell him when it is ready to try.
+- Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
+"""),
     # ------------------------------------------------------------------ in the game
     idea('autosave-by-date', 'game', 'M', 'Autosave by date',
          'the game saves itself every month (or week) of game time, to its own slot',
@@ -383,6 +454,50 @@ Read `web/shortlist.js` and how it writes the save.
 - Also the game's other lists (Scouting assignments)?
 """),
     # ------------------------------------------------------------------ career
+    idea('career-diary', 'career', 'L', 'Career diary',
+         'BIG FEATURE CANDIDATE (Mike, 6 December 2026; to discuss): every career kept as a diary built from the save '
+         'itself, season by season, club by club and trophy by trophy, with player pages, rankings and a hall of fame',
+         """
+A diary of the player's careers, built by the page from the save with no typing: a manager page (name, nation,
+favourite club, motto), and for each career its clubs, its seasons and its trophies. A season page has the league
+finish with the 2nd and 3rd, each cup final and its opponent, the manager and player awards, money spent and taken in,
+the players bought and sold (the highest fee marked), the squad on a pitch (new and left marked) and a note the player
+writes. A player page has his career stats by season, his awards and his transfers. Over the careers: rankings by
+points, a manager of the month, themed rankings (one-club man, journeyman, zero to hero) and a hall of fame of careers
+the player has closed. Pictures to share for a career and a season.
+""", """
+A community member showed a site of this kind for CM 01/02 in the CM 01/02 World Facebook group (29 November 2026):
+"a social platform that works as a proper career diary for our favorite game, so your best saves stop disappearing on
+your hard drive every time you hit New Game ... you upload your save file, and the system automatically pulls the data
+and lays out your entire history season by season, club by club, and trophy by trophy. Rankings, challenges, and
+competitive features are on the way too". He was looking for two or three testers. Mike sent the post and its
+screenshots as a feature candidate. Here the saves are
+already on the page and in Cloud Saves, so the diary can fill itself after every save, with no upload. Long careers are
+what players are proudest of, and a diary keeps them after a new game.
+""", """
+- Season review and its readers (`web/review.js`, `web/career.js`: `openCareer` reads every season), share pictures
+  and links (`web/shares.mjs`), Cloud Saves (the server keeps the saves).
+- `docs/research/2026-12-03-season-review-in-save.md`: what a save keeps of past seasons.
+- This takes in three smaller ideas: Career review, Hall of fame and Milestones (below), and links to Save of the week.
+""", """
+To discuss first. A guess at the parts: what the save holds (finals and opponents, awards, transfers with fees, a
+player's stats by season: research, M); the diary's store on the server, one record per save and season (M); manager,
+career, season and player pages (L); rankings, manager of the month, themed rankings and the hall of fame (M);
+pictures (S); the checks (M). No engine change expected.
+""", """
+Discuss with Mike. Then research what the save holds for each part of the season page and the player page, reading the
+original's functions and citing their addresses (CLAUDE.md).
+""", """
+- Unit tests of the readers on saves of several seasons (a manager who changed clubs, a player who left and came back);
+  a page check of each page; the rankings from faked careers.
+""", """
+- Our own diary in the page and on the server, or work with the community member's site (an export to it)? It is
+  someone else's work: no copy of its name or look either way.
+- Public pages (anyone can open a manager's diary) or private to the player, or the player chooses?
+- Points for the rankings: how a title, a cup and a finish count.
+- Only seasons played on this site, or also a save brought in from the PC game?
+- Club Legends first (skill `early-access`), like every feature.
+"""),
     idea('career-review', 'career', 'M', 'Career review',
          'every season of a save on one page, and one picture for the whole career',
          """

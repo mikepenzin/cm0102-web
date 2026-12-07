@@ -14,6 +14,7 @@ System improvements: `../system/`. Patches of the CM0102Patcher community: `../p
 |---|---|---|
 | [no-complaints-new-position](no-complaints-new-position/README.md) | players no longer complain when trained in a new position (a CM0102Patcher patch; asked for 5 December 2026) | S |
 | [squad-status-at-once](squad-status-at-once/README.md) | in contract talks, the squad status offer (Squad Rotation, say) can be changed at once, without the wait (a CM0102Patcher patch; asked for 5 December 2026) | S |
+| [create-your-own-club](create-your-own-club/README.md) | BIG FEATURE, HIGH PRIORITY (Mike, 6 December 2026; build starts 7 December): a new club of your own in the place of a club you pick, with a generated squad of new players by club style, and new players made by hand (asked for by a supporter) | L |
 
 ## In the game (options, off by default)
 
@@ -42,6 +43,7 @@ System improvements: `../system/`. Patches of the CM0102Patcher community: `../p
 
 | Folder | What it gives | Size |
 |---|---|---|
+| [career-diary](career-diary/README.md) | BIG FEATURE CANDIDATE (Mike, 6 December 2026; to discuss): every career kept as a diary built from the save itself, season by season, club by club and trophy by trophy, with player pages, rankings and a hall of fame | L |
 | [career-review](career-review/README.md) | every season of a save on one page, and one picture for the whole career | M |
 | [hall-of-fame](hall-of-fame/README.md) | the players who played, scored and won most for the player's club across the career | M |
 | [milestones](milestones/README.md) | a line when the career passes a mark: 100th win, first title, ten seasons at one club | S |

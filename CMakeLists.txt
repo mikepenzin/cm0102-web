@@ -215,6 +215,10 @@ if(NOT WIN32)
     add_executable(heap_freed_test tests/recomp/heap_guard_stub.c tests/recomp/test_heap_freed.c src/recomp_rt/heap.c)
     target_include_directories(heap_freed_test PRIVATE src/recomp_rt)
     add_test(NAME heap_freed COMMAND heap_freed_test)
+    # The name rows of club records and the game's name index 0x539750 (review finding C23, 6 December 2026).
+    add_executable(season_name_rows_test tests/recomp/test_season_name_rows.c)
+    target_include_directories(season_name_rows_test PRIVATE src/recomp_rt src/recomp_rt/win)
+    add_test(NAME season_name_rows COMMAND season_name_rows_test)
     # Item 153 (0.6.2): the same-save runs that hold for the base game only (smoke_run.py, BASE_GAME_RUNS).
     add_test(NAME same_save_base_game COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/base_game_runs_check.py")
     add_test(NAME same_save_rules_pair_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/rules_pair_table_check.py")

@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { randomFillSync } from 'node:crypto';
+import { createHash, randomFillSync } from 'node:crypto';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -292,7 +292,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   assert.equal(me.user.admin, false, 'not an admin: no Admin panel button');
   assert.equal(me.user.cloudFrom, 'given');
   const empty = await (await b.get('/api/saves')).json();
-  assert.deepEqual({ ...empty, store: undefined }, { saves: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
+  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
     'the list tells the page what one save may be, so it sends none larger');
   assert.match(empty.store, /^[0-9a-f]{18}$/, 'the store\'s id (meta/store.json), the same in each list');
   assert.equal(JSON.parse(s3fake.objects.get('meta/store.json').body).id, empty.store);
@@ -527,6 +527,9 @@ test('direct: a save goes to the store with a link, is checked, and takes its pl
   const got = await r.json();
   assert.deepEqual([got.etag, got.rawSize, got.saved], [done.etag, raw.length, 1762770000000]);
   assert.ok(gunzipSync(Buffer.from(await (await fetch(got.url)).arrayBuffer())).equals(raw));
+  // The link's GET can be pinned to the version it names (If-Match is not signed: the page adds it, the store checks it).
+  assert.equal((await fetch(got.url, { headers: { 'If-Match': got.etag } })).status, 200, 'the version the link names');
+  assert.equal((await fetch(got.url, { headers: { 'If-Match': '"another"' } })).status, 412, 'another version: refused');
   // Not a save: refused at done, and the save in its place stays as it was.
   const bad = gzipSync(Buffer.from('not a save at all, but long enough to read a header from it '.repeat(40)));
   const l2 = await (await ask('Direct.sav', 'put', { size: bad.length, rawSize: 2400, base: done.etag })).json();
@@ -545,6 +548,123 @@ test('direct: a save goes to the store with a link, is checked, and takes its pl
   assert.ok(s3fake.objects.get(final).body.equals(other));
   // Too large, refused before the link.
   assert.equal((await ask('Big.sav', 'put', { size: (400 << 20) + 1, rawSize: 1000, base: 'none' })).status, 413, 'past the limit (400 MB packed)');
+});
+
+test('the fingerprint of a save (SHA-256 of its bytes) is kept with it: through the server or straight, in the list, a conflict and the link', async () => {
+  google.user = { sub: '2000098', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const hex = (raw) => createHash('sha256').update(raw).digest('hex');
+  const raw = fakeSaveBytes(21), gz = gzipSync(raw);
+  // Through the server: X-Save-SHA256.
+  let r = await b.send('PUT', '/api/saves/Through.sav', gz, { 'x-base-etag': 'none', 'x-save-time': '1762770000000', 'x-save-sha256': hex(raw) });
+  assert.equal(r.status, 200, await r.clone().text());
+  const put = await r.json();
+  assert.equal(put.sha, hex(raw));
+  // Not a fingerprint: left out, the save is still kept.
+  r = await b.send('PUT', '/api/saves/Odd.sav', gz, { 'x-base-etag': 'none', 'x-save-sha256': 'not hex' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).sha, null);
+  // Straight: sha256 in the put's body, signed into the link as metadata.
+  const ask = (name, how, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?direct=${how}`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const raw2 = fakeSaveBytes(22), gz2 = gzipSync(raw2);
+  const link = await (await ask('Straight.sav', 'put', { size: gz2.length, rawSize: raw2.length, saved: 1762770001000, base: 'none', sha256: hex(raw2) })).json();
+  assert.equal(link.headers['x-amz-meta-sha256'], hex(raw2));
+  assert.equal((await fetch(link.url, { method: 'PUT', body: gz2, headers: link.headers })).status, 200);
+  r = await ask('Straight.sav', 'done', { key: link.key, base: 'none' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).sha, hex(raw2));
+  const list2 = (await (await b.get('/api/saves')).json()).saves;
+  const list = Object.fromEntries(list2.map((s) => [s.name, s.sha]));
+  assert.deepEqual(list, { 'Through.sav': hex(raw), 'Odd.sav': null, 'Straight.sav': hex(raw2) });
+  // A conflict names the cloud's fingerprint; so does the link to get it.
+  r = await b.send('PUT', '/api/saves/Through.sav', gz2, { 'x-base-etag': '"old"', 'x-save-sha256': hex(raw2) });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).cloud.sha, hex(raw));
+  assert.equal((await (await b.get('/api/saves/Straight.sav?direct=get')).json()).sha, hex(raw2));
+  const streamed = await b.get('/api/saves/Through.sav');
+  assert.equal(streamed.headers.get('x-save-sha256'), hex(raw), 'through the server too');
+  assert.equal(streamed.headers.get('etag'), list2.find((s) => s.name === 'Through.sav').etag, 'the ETag of the object it streams (one GET)');
+  assert.ok(gunzipSync(Buffer.from(await streamed.arrayBuffer())).equals(raw));
+});
+
+test('a note of a save not in the cloud yet (left by a closing tab): listed for the account, cleared by a newer cloud version, gone after 14 days', async () => {
+  google.user = { sub: '2000097', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const note = (name, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?unsent`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const list = async () => (await (await b.get('/api/saves')).json()).unsent;
+  assert.deepEqual(await list(), [], 'none yet');
+  // Device A closes with Career.sav saved at 2000 and not sent.
+  let r = await note('Career.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 2000 });
+  assert.equal(r.status, 204, await r.clone().text());
+  assert.deepEqual((await list()).map(({ at, ...n }) => n), [{ name: 'Career.sav', device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 2000 }]);
+  // Bad notes are refused: no device, a name that is not a save's, a time that is not one.
+  assert.equal((await note('Career.sav', { deviceName: 'x', saved: 1 })).status, 400);
+  assert.equal((await note('Career.sav', { device: 'devA-1234567890', deviceName: 'x', saved: 'soon' })).status, 400);
+  assert.equal((await b.send('POST', '/api/saves/x.txt?unsent', '{}', { 'content-type': 'application/json' })).status, 400);
+  // An older version reaching the cloud leaves it; the version itself (or a newer one) clears it, through the server or straight.
+  const gz = gzipSync(fakeSaveBytes(23));
+  r = await b.send('PUT', '/api/saves/Career.sav', gz, { 'x-base-etag': 'none', 'x-save-time': '1500' });
+  assert.equal(r.status, 200);
+  assert.equal((await list()).length, 1, 'an older version in the cloud: the note stays');
+  r = await b.send('PUT', '/api/saves/Career.sav', gz, { 'x-save-time': '2000' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await list(), [], 'the version of the note is in the cloud: it goes');
+  // A note for a version the cloud already has is not kept.
+  assert.equal((await note('Career.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 1999 })).status, 204);
+  assert.deepEqual(await list(), []);
+  // Straight to the store: done clears it too.
+  await note('Straight2.sav', { device: 'devB-1234567890', deviceName: 'Windows (Chrome)', saved: 3000 });
+  assert.equal((await list()).length, 1);
+  const raw2 = fakeSaveBytes(24), gz2 = gzipSync(raw2);
+  const ask = (name, how, body) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?direct=${how}`, JSON.stringify(body), { 'content-type': 'application/json' });
+  const link = await (await ask('Straight2.sav', 'put', { size: gz2.length, rawSize: raw2.length, saved: 3000, base: 'none' })).json();
+  assert.equal((await fetch(link.url, { method: 'PUT', body: gz2, headers: link.headers })).status, 200);
+  assert.equal((await ask('Straight2.sav', 'done', { key: link.key, base: 'none' })).status, 200);
+  assert.deepEqual(await list(), [], 'done: the note goes');
+  // Two devices, two notes of one save; another account sees neither.
+  await note('Two.sav', { device: 'devA-1234567890', deviceName: 'iPhone (Safari)', saved: 4000 });
+  await note('Two.sav', { device: 'devB-1234567890', deviceName: 'Windows (Chrome)', saved: 4100 });
+  assert.equal((await list()).length, 2);
+  google.user = { sub: '2000096', email: 'listed@example.com', email_verified: true, name: 'Other' };
+  const other = browser();
+  await other.signIn();
+  assert.deepEqual((await (await other.get('/api/saves')).json()).unsent, [], 'another account\'s notes are not listed');
+  // 14 days after it was left, a note goes.
+  const key = [...s3fake.objects.keys()].find((k) => k.startsWith('unsent/2000097/') && JSON.parse(s3fake.objects.get(k).body).device === 'devA-1234567890');
+  const o = s3fake.objects.get(key);
+  o.body = Buffer.from(JSON.stringify({ ...JSON.parse(o.body), at: Date.now() - 14 * 86400e3 - 1000 }));
+  assert.deepEqual((await list()).map((n) => n.device), ['devB-1234567890'], 'the note of 14 days ago is gone');
+  assert.ok(!s3fake.objects.has(key), 'and deleted from the store');
+  // The notes need Cloud Saves to be written, as an upload does.
+  assert.equal((await fetch(`${base}/api/saves/Two.sav?unsent`, { method: 'POST', body: '{}', headers: { 'x-cm': '1' } })).status, 401);
+});
+
+test('the notes of an account are bounded (code review C19): past maxSaves * 4 a new note is refused, and a list reads that many at most', async () => {
+  google.user = { sub: '2000095', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const note = (name, device) => b.send('POST', `/api/saves/${encodeURIComponent(name)}?unsent`,
+    JSON.stringify({ device, deviceName: 'x', saved: 5000 }), { 'content-type': 'application/json' });
+  const cap = 3 * 4;                                             // maxSaves is 3 here
+  for (let i = 0; i < cap; i++) assert.equal((await note(`N${i}.sav`, `device-${String(i).padStart(8, '0')}`)).status, 204);
+  const over = await note('Over.sav', 'device-overflow1');
+  assert.equal(over.status, 507, 'one more than the bound is refused');
+  assert.match((await over.json()).error, /notes/);
+  assert.equal((await note('N0.sav', 'device-00000000')).status, 204, 'a note already there may be left again (its device, its save)');
+  assert.equal((await (await b.get('/api/saves')).json()).unsent.length, cap);
+  // Notes past the bound in the store all the same (two writes at once): a list still reads the bound at most.
+  for (let i = 0; i < 20; i++) {
+    const key = `unsent/2000095/${Buffer.from(`X${i}.sav`).toString('base64url')}.device-extra${String(i).padStart(4, '0')}.json`;
+    await s3fake.objects.set(key, { body: Buffer.from(JSON.stringify({ name: `X${i}.sav`, device: `device-extra${i}`, deviceName: 'x', saved: 5000, at: Date.now() })),
+      etag: `"x${i}"`, type: 'application/json', meta: {}, modified: new Date().toISOString() });
+  }
+  const before = s3fake.requests.length;
+  const listed = (await (await b.get('/api/saves')).json()).unsent;
+  const reads = s3fake.requests.slice(before).filter((r) => r.startsWith('GET ') && r.includes('/unsent/')).length;
+  assert.ok(listed.length <= cap, `${listed.length} listed`);
+  assert.ok(reads <= cap, `${reads} notes read`);
 });
 
 test('direct: the server tries the way a page would go (a signed upload link, the browser\'s preflight from the site), and goes through itself when it fails', async () => {
@@ -715,6 +835,94 @@ test('a large save that went up less than 10 minutes ago waits; it goes when tha
   p = planSync(local, cloud, state, { replace: false, now, force: true });
   assert.deepEqual(names(p), ['Big.sav', 'New big.sav', 'Old big.sav', 'Small.sav'], 'the tab is left: everything goes');
   assert.deepEqual(p.held, []);
+  // An iPhone, an iPad or an Android phone stops a page soon after it is left, too soon for a large upload (docs/research/
+  // 2026-12-06-cloud-save-copies.md): there a large save does not wait, it goes after each save.
+  p = planSync(local, cloud, state, { replace: false, now, hold: false });
+  assert.deepEqual(names(p), ['Big.sav', 'New big.sav', 'Old big.sav', 'Small.sav'], 'no waiting where leaving the tab stops the page');
+  assert.deepEqual(p.held, []);
+});
+
+// Copies "(other device)" that kept coming (docs/research/2026-12-06-cloud-save-copies.md): a player had
+// "Matt (other device) (2)", "Matt (other device)", "Matt part 1 (other device)" beside "Matt part 1" and "Matt".
+test('the cloud\'s version already kept here as "(other device)" is not kept a second time (a cut sync made "(2)")', async () => {
+  // keepBoth brings the cloud's version down as "X (other device).sav" (its time: the cloud's saved), then sends both up.
+  // When an upload of the two was cut (iOS leaves no time once the tab is left), the save's state still had the old
+  // etag, and the next sync found X changed on both sides again: the same version came down as "(other device) (2)".
+  const { planSync } = await import('../account.js');
+  const state = { 'X.sav': { etag: '"1"', size: 10, mtime: 100 } };
+  const local = new Map([['X.sav', { size: 30, mtime: 900 }], ['X (other device).sav', { size: 25, mtime: 1000 }]]);
+  const cloud = new Map([['X.sav', { etag: '"3"', rawSize: 25, saved: 1000 }]]);
+  for (const replace of [true, false]) {
+    const p = planSync(local, cloud, state, { replace });
+    const x = p.jobs.find((j) => j.name === 'X.sav');
+    assert.ok(x && x.do === 'up' && x.base === '"3"', `the save here goes up over the cloud's, kept already: ${JSON.stringify(p.jobs)}`);
+    assert.ok(!p.jobs.some((j) => j.do === 'both'), 'no second copy');
+  }
+  // With fingerprints the kept copy is found by its bytes, whatever its time.
+  const local2 = new Map([['X.sav', { size: 30, mtime: 900, sha: 'a'.repeat(64) }], ['X (other device).sav', { size: 25, mtime: 4321, sha: 'c'.repeat(64) }]]);
+  const cloud2 = new Map([['X.sav', { etag: '"3"', rawSize: 25, saved: 1000, sha: 'c'.repeat(64) }]]);
+  const p2 = planSync(local2, cloud2, state);
+  assert.deepEqual(p2.jobs.map((j) => `${j.do} ${j.name} ${j.base}`).sort(), ['up X (other device).sav none', 'up X.sav "3"'],
+    'the kept copy, never synced here, goes up under its own name');
+});
+
+test('a kept copy whose first upload was cut goes up at the next sync: it is not taken for one removed from the cloud', async () => {
+  // keepBoth wrote { etag: null, size, mtime } for "X (other device).sav" before sending it; a cut upload left that, and the
+  // next sync read "the same file, not in the cloud" as removed from the cloud: the other device's game stayed here only.
+  const { planSync } = await import('../account.js');
+  const state = {
+    'X (other device).sav': { etag: null, size: 25, mtime: 1000 },
+    'Removed.sav': { etag: null, size: 5, mtime: 50, removed: true },                     // removed in Saved games
+    'Gone.sav': { etag: '"7"', size: 6, mtime: 60 },                                         // removed on another device
+    'Big.sav': { etag: null, size: 9, mtime: 90, tooBig: true },                             // too large for the cloud
+  };
+  const local = new Map([['X (other device).sav', { size: 25, mtime: 1000 }], ['Removed.sav', { size: 5, mtime: 50 }],
+    ['Gone.sav', { size: 6, mtime: 60 }], ['Big.sav', { size: 9, mtime: 90 }]]);
+  const p = planSync(local, new Map(), state);
+  assert.deepEqual(p.jobs.map((j) => `${j.do} ${j.name} ${j.base}`), ['up X (other device).sav none']);
+  assert.ok(!p.settle['X (other device).sav'], 'not marked removed');
+  assert.ok(p.settle['Gone.sav']?.removed, 'one the cloud had and lost is still removed');
+});
+
+test('fingerprints (SHA-256 of the save\'s bytes): the same bytes are the same save whatever the times; other bytes never are', async () => {
+  const { planSync } = await import('../account.js');
+  const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
+  const state = {
+    bothSame: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    reSent: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    reSentChangedHere: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    sameSizeAndTime: { etag: '"1"', size: 10, mtime: 100, sha: A },
+    noPrint: { etag: '"1"', size: 10, mtime: 100 },
+  };
+  const local = new Map([
+    ['bothSame', { size: 20, mtime: 500, sha: B }],             // changed here; the cloud has these very bytes, saved at another time
+    ['reSent', { size: 10, mtime: 100, sha: A }],               // unchanged here; the cloud's etag changed, its bytes did not
+    ['reSentChangedHere', { size: 30, mtime: 700, sha: C }],
+    ['sameSizeAndTime', { size: 20, mtime: 500, sha: B }],      // the cloud's has the same length and time, but other bytes
+    ['firstSame', { size: 40, mtime: 100, sha: C }],            // never synced here: the same bytes, an hour apart
+    ['noPrint', { size: 20, mtime: 500 }],                       // cloud saves sent before fingerprints: size and time
+  ]);
+  const cloud = new Map([
+    ['bothSame', { etag: '"2"', rawSize: 20, saved: 999, sha: B }],
+    ['reSent', { etag: '"9"', rawSize: 10, saved: 100, sha: A }],
+    ['reSentChangedHere', { etag: '"9"', rawSize: 10, saved: 100, sha: A }],
+    ['sameSizeAndTime', { etag: '"2"', rawSize: 20, saved: 500, sha: C }],
+    ['firstSame', { etag: '"5"', rawSize: 40, saved: 3600100, sha: C }],
+    ['noPrint', { etag: '"2"', rawSize: 20, saved: 500 }],
+  ]);
+  for (const replace of [true, false]) {
+    const p = planSync(local, cloud, state, { replace });
+    const jobs = Object.fromEntries(p.jobs.map((j) => [j.name, `${j.do}${j.base ? ` ${j.base}` : ''}`]));
+    assert.equal(jobs.bothSame, undefined, 'the same bytes changed on both sides: no copy, nothing moves');
+    assert.deepEqual(p.settle.bothSame, { etag: '"2"', size: 20, mtime: 500, sha: B });
+    assert.equal(jobs.reSent, undefined, 'the same bytes sent again: not a change in the cloud');
+    assert.equal(p.settle.reSent?.etag, '"9"');
+    assert.equal(jobs.reSentChangedHere, 'up "9"', 'only this device changed it: it goes up, no copy');
+    assert.equal(jobs.sameSizeAndTime, 'both', 'other bytes: both are kept, though the length and time agree');
+    assert.equal(jobs.firstSame, undefined, 'never synced, the same bytes: the same save');
+    assert.deepEqual(p.settle.firstSame, { etag: '"5"', size: 40, mtime: 100, sha: C });
+    assert.equal(jobs.noPrint, undefined, 'no fingerprint in the cloud: today\'s length and time check');
+  }
 });
 
 test('saves through the server go to its disk, two of the largest at once: a third waits for the next sync (503)', async () => {

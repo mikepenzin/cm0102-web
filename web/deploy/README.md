@@ -260,7 +260,7 @@ may; the key that `fly storage create` makes may not, and `fly logs` then says `
 2. The bucket's Settings, CORS: a rule with
    - Allowed origins: `https://<your-app>.fly.dev` (and your own domain, when you have one)
    - Allowed methods: `GET`, `PUT`, `HEAD`
-   - Allowed headers: `*`
+   - Allowed headers: `*` (the page sends `If-Match` with a download and the metadata headers with an upload)
    - Expose headers: `ETag`
    - Max age: `3600`
 3. `fly secrets set CM_DIRECT=on`: the server then goes direct without setting the rules itself. `fly logs` says

@@ -19,8 +19,11 @@ Checks:
     2 the host's settings.txt holds game_password = secret
     3 join1's box opens, then opens again for the wrong password, and the host refused two joins for the password
     4 join1's Enter Name after the right password equals the host's own (at most 1% of pixels differ)
+    5 the host's clicks in the box reach the Game password field: no connection test starts (the Test button sits on the
+      row above the field, docs/codereview/2026-12-05-options-box-clicks.md, C15)
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,9 +44,11 @@ def host_steps():
         "wait options",
         f"1500 {dr.NETWORK_TAB}",
         "3000 dump {d}/host-0-network.bmp",
-        "3500 click 420 227",      # Game password
+        # No click before typing: the box gives the Game password field (x 390..526, y 264..292) the keys as the tab is
+        # built (log "typing 1"), and a click on the field would end the entry. The Test button is on the row above
+        # (y 227): a click there starts a connection test (code review C15).
         "4500 type secret",
-        "6000 click 200 227",      # the row's label: ends the text entry
+        "6000 click 200 262",      # the row's label: ends the text entry
         "7500 dump {d}/host-0-typed.bmp",
         "8000 click 444 524",      # Close
         "wait setup",
@@ -132,8 +137,9 @@ def main(argv):
             check(share <= 0.01, f"4 join1's Enter Name after the right password equals the host's: {share:.2%} differ")
         else:
             check(False, "4 join1's Enter Name: dump missing")
+        check("connection test: starts" not in h, "5 the host's clicks reach the password field, not the Test button")
         for f in sorted(os.listdir(shots)):
-            if f.endswith(".bmp"):
+            if f.endswith(".bmp") and shutil.which("sips"):
                 subprocess.run(["sips", "-s", "format", "png", os.path.join(shots, f), "--out",
                                 os.path.join(shots, f[:-4] + ".png")], capture_output=True)
     print("password run: " + ("PASS" if not failed else f"FAIL ({len(failed)})"))

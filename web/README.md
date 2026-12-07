@@ -460,7 +460,28 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   large save (100 MB and more) that went up less than 10 minutes ago waits ("Goes up soon" in Saved games) and goes at
   the next minute's try once that time is past, or at once when the tab is left (hidden): a player who saves a game of
   690 MB every few game days would otherwise send about 300 MB packed at each save, and the other saves would wait
-  behind it (`BIG_SAVE`, `BIG_EVERY_MS` in `account.js`). Its first upload goes at once.
+  behind it (`BIG_SAVE`, `BIG_EVERY_MS` in `account.js`). Its first upload goes at once. On an iPhone, an iPad or an
+  Android phone a large save does not wait (`holdBig: false`): they stop a page seconds after it is left, too soon for
+  a large upload, so the save stayed here and the other device played the older copy.
+- While the last version of a save is only in this browser (on its way, waiting its time, or not taken), the bar shows
+  "Not in the cloud yet" (after 4 seconds; its title names the saves, its click opens Saved games; with the cloud full,
+  only new versions of saves it holds), so a player does not go on with an older copy on another device (`loader.js`
+  `drawBehind`). A page that comes back into view sends what is behind at once, not at the next minute; on an iPhone,
+  an iPad or an Android phone (leaving stopped its upload) a message also says it is not in the cloud yet.
+- When a tab is left or closed (`pagehide`, or hidden) while a save is not in the cloud yet, the page leaves a note
+  of it on the server with a keepalive request (`account.js` `leaveNotes`, `POST /api/saves/<name>?unsent`: the save's
+  name, the time of its version, this device's id and name, no save bytes; once per version, and again at the next hide when the server did not take it). The store keeps one per
+  save and device (`unsent/<account>/<name>.<device>.json`). The account's other devices get the notes in the saves
+  list (`unsent`) and show one quiet warning, in the bar ("On another device", its title the whole sentence, its click
+  opens Saved games) and at the head of Saved games: "<save> on <device> isn't in the cloud yet. Open the game there to
+  finish uploading it." It asks nothing and blocks nothing; "newer replaces older" is unchanged. A note goes when that
+  version or a newer one reaches the cloud (an upload through the server or straight clears it; the list drops one the
+  cloud has caught up with) and 14 days after it was left (`cloud.mjs` `NOTE_DAYS`). An account keeps `maxSaves * 4`
+  notes at most: one more is refused (507), and a list reads no more than that. A device's name is its kind and
+  browser from the user agent ("iPhone (Safari)", `deviceName`); its id is kept in the browser's storage
+  (`cm-device`), so a device never sees its own notes. Notes are left, and the warning shown, for every account with
+  Cloud Saves: not early access (the owner's choice, 6 December 2026). Tests: `test/cloudnote.test.js` (two devices against the server), `cloud.test.js`
+  (the notes on the server), cloud-check.mjs (the bar, Saved games).
 - The tactics of the folder tactics go too (`tacticsync.js`, `/api/tactics`): the cloud keeps one record per account
   (at most 200 tactics, 1.5 KB each), and a sync at the start, after an upload or a delete in Saved games, and each
   minute when the folder changed merges it with the folder, per name the newest wins (a file's time, or the time it was
@@ -479,6 +500,24 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   length and save time, to the millisecond, are those of the file here or of that version is this device's own
   (`planSync`): nothing moves, or the newer save here goes up over it. The engine log says why each save moves
   (`page: cloud saves: <name>: up (changed here)`).
+- Each save goes up with its fingerprint, the SHA-256 of its bytes (metadata `sha256` beside `raw-size` and `saved`;
+  `X-Save-SHA256` through the server, `sha256` in a direct put), worked out in a worker while the save is packed
+  (`sha256.js`: `crypto.subtle` wants the whole file in memory). Two versions with fingerprints are the same save
+  exactly when the fingerprints agree, whatever their times: a save sent again, or the same bytes saved on two devices,
+  is never kept twice, and other bytes with the same length and time are never taken for the same. A local version's
+  fingerprint is worked out only when a decision needs it (the cloud's changed and has the same length) and kept in the
+  sync's state (`prints`). Cloud saves sent before December 2026 have none: the length and time decide, as before.
+- A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
+  link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
+  for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
+  with. The bytes kept are always those of the ETag and fingerprint recorded. Through the server, one GET gives the
+  bytes, the ETag and the fingerprint together (`cloud.mjs` `getSave`). `If-Match` makes the browser ask the store
+  first (a CORS preflight): the bucket's rule allows every header (`*`, set by the server or in the console); a rule
+  that did not would send the downloads through the server for that visit.
+- A sync cut while it keeps a save twice (the other device's version came down, an upload did not finish) makes no
+  second copy at the next sync: the cloud's version, kept here already as "(other device)", is no longer a change to
+  bring in, and the save here goes up over it; the kept copy goes up at the next sync if its own upload was cut. Each
+  cut sync used to make one more "(other device) (2)" (`docs/research/2026-12-06-cloud-save-copies.md`).
 - While the game runs, a save in the browser is never replaced from the cloud; only new ones come in.
 - Saved games shows where each save is, and Remove takes one out of the cloud (it stays in the browser).
 - Account has Sign out and Delete account (the account and all its cloud saves, its statistics, share links, own
@@ -947,12 +986,22 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
   it closes or stops on its own. A mark that the next visit finds (and no other tab plays) goes to the log and the
   statistics (a report "sudden stop"); the player is told nothing of it (Mike, 5 December 2026), except the one line of
   a cloud save that came when the tab closed: it stays in the cloud on that device ("… Account has it, with Get it
-  here"). The mark also says when the page is in the background
-  (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
-  saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
-  report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
-  Every 10 s the mark also takes the log's last 30 lines, how long the visit has run and the device's memory (Chrome
-  tells it), so the report's log says what the page did last ("the last visit was last alive … its last log lines:").
+  here").
+  - One more line, on an iPhone only (any browser): a second sudden stop in a row while a new game is made shows "An
+    iPhone may not have the memory to make a new game. An iPad or a computer can." in the start box, no modal. One
+    stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
+    data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
+    `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
+    Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
+    Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
+    that only helps).
+  - The mark also says when the page is in the background
+    (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
+    saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
+    report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
+    the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
+    last visit was last alive … its last log lines:").
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.
@@ -1023,7 +1072,8 @@ Options has two groups:
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
-attributes (`chairman-attributes`): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+attributes (`chairman-attributes`), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
+option that changes the game's decisions, docs/research/2026-12-05-board-veto.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
