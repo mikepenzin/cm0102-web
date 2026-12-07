@@ -102,8 +102,8 @@ setInterval(() => {
 // The memory breadcrumb (breadcrumb.js): every 5 s while marked, and at once when the phase changes (download,
 // initialising, in game, saving), the mark keeps the engine's memory, the guest heap's top, the JavaScript heap (where
 // the browser tells it) and the sizes of the save loaded and of one being written, so the report of a sudden stop says
-// how much memory the tab held. A few numbers read, no work per frame. The saves' sizes come from the engine's opens of
-// a .sav (the hook in the start, below): a read while it loads a game, a write until it closes the file.
+// how much memory the tab held. A few numbers read, no work per frame. The save being written comes from the engine's
+// opens of a .sav (the hook in the start, below), until it closes the file.
 const crumbSaves = { loaded: 0, writing: null };
 let crumbPhase = null;
 function crumbNow() {
@@ -1360,15 +1360,15 @@ function runEngine(files, info) {
       const idbfs = M.IDBFS || FS.filesystems.IDBFS;           // newer Emscripten has no FS.filesystems
       if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)))) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
       FS.mount(idbfs, {}, '/user');
-      // The breadcrumb's save sizes (crumbSaves, above): the engine's opens of a .sav. A read while the game loads one
-      // (its load dialog reads the header of every save, so only during "Loading game data"); a write until its close.
+      // The breadcrumb's save being written (crumbSaves, above): the engine's opens of a .sav for writing, until its
+      // close. The save loaded the engine tells itself (rt_web_save_loaded).
       const openFile = FS.open, closeFile = FS.close;
       FS.open = function (path, flags, ...rest) {
         const stream = openFile.call(this, path, flags, ...rest);
         try {
           if (typeof path === 'string' && /\.sav$/i.test(path)) {
             const writes = typeof flags === 'string' ? /[wa+]/.test(flags) : (flags & 3) !== 0;
-            if (writes) { crumbSaves.writing = stream.path ?? path; crumbOnPhase(); } else if (/Loading game data/.test(visit.currentStep ?? '')) crumbSaves.loaded = FS.stat(path).size;
+            if (writes) { crumbSaves.writing = stream.path ?? path; crumbOnPhase(); }
           }
         } catch { /* the hook never stops an open */ }
         return stream;

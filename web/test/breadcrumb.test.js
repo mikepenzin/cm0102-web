@@ -18,6 +18,9 @@ test('the breadcrumb holds the memory numbers, the sizes of the saves and the ph
   assert.deepEqual(memoryCrumb({ module: { HEAPU8: { buffer: { byteLength: 64 * MB } } }, perf: {}, phase: 'download', now: 1 }),
     { wasm: 64 * MB, phase: 'download', at: 1 });
   assert.deepEqual(memoryCrumb({ module: null, phase: 'download', now: 2 }), { phase: 'download', at: 2 });
+  // The engine of the site exports no HEAPU8: it tells its memory and the save it loaded itself (host/web.c).
+  assert.deepEqual(memoryCrumb({ module: { _rt_web_memory_size: () => 1920 * MB, _rt_web_save_loaded: () => 40 * MB }, perf: {}, phase: 'in game', loaded: 1, now: 3 }),
+    { wasm: 1920 * MB, loaded: 40 * MB, phase: 'in game', at: 3 });
 });
 
 test('the phases: download, initialising, in game, saving', () => {
@@ -66,7 +69,7 @@ test('the breadcrumb goes with the sudden-stop report, in plain numbers', () => 
   const lines = crumbLines(stop, 1_100_000);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^page: memory at the last breadcrumb \(saving, 100 s before this visit\): /);
-  for (const part of ['engine memory 1920 MB', 'guest heap top 1264 MB', 'JavaScript heap 80 of 4096 MB', 'save loaded 448.5 MB', 'save being written 300 MB'])
+  for (const part of ['engine memory 1920 MB', 'guest heap high-water 1264 MB', 'JavaScript heap 80 of 4096 MB', 'save loaded 448.5 MB', 'save being written 300 MB'])
     assert.ok(lines[0].includes(part), part);
   assert.deepEqual(crumbLines({ step: 'in the game' }, 1), [], 'no breadcrumb, no line');
 });

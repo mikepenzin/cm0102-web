@@ -458,6 +458,13 @@ void o_0082a9c0(void);
  * before any code of the load runs: the load builds the league table from the game year (0x82b845). */
 RT_WRAP(0082a9c0, load_game)
 {
+#ifdef __EMSCRIPTEN__
+    {   /* the page's memory breadcrumb: the size of the save being loaded (host/web.c) */
+        char loaded[2048];
+        void rt_web_note_save_loaded(const char *host_path);
+        rt_web_note_save_loaded(win_existing_file(win_str(rt_arg(0)), loaded, sizeof loaded) ? loaded : NULL);
+    }
+#endif
     season_dates_forget();                      /* slice 11b: the data comes from the save */
     caps_wide_reset();                          /* 0.6.2 slice 12: the season part below gives the caps back */
     if (!season_code_on()) {

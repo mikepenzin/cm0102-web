@@ -24,12 +24,15 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 
 export function memoryCrumb({ module = null, perf = globalThis.performance, phase, loaded, writing, now = Date.now() } = {}) {
   const out = {};
   const put = (k, v) => { const n = num(v); if (n !== undefined && (n > 0 || k === 'at')) out[k] = n; };
-  try { put('wasm', module?.HEAPU8?.buffer?.byteLength); } catch { /* no engine yet */ }
+  try { put('wasm', module?.HEAPU8?.buffer?.byteLength ?? (typeof module?._rt_web_memory_size === 'function' ? module._rt_web_memory_size() >>> 0 : undefined)); } catch { /* no engine yet */ }
   try { if (typeof module?._rt_web_heap_mark === 'function') put('heapTop', module._rt_web_heap_mark() >>> 0); } catch { /* an older engine */ }
   const m = perf?.memory;
   put('jsUsed', m?.usedJSHeapSize);
   put('jsLimit', m?.jsHeapSizeLimit);
-  put('loaded', loaded);
+  // The save loaded: the engine notes it (rt_web_save_loaded, host/web.c, from its load 0x82a9c0); else the caller's.
+  let fromEngine;
+  try { if (typeof module?._rt_web_save_loaded === 'function') fromEngine = module._rt_web_save_loaded() >>> 0; } catch { /* an older engine */ }
+  put('loaded', fromEngine || loaded);
   put('writing', writing);
   if (PHASES.includes(phase)) out.phase = phase;
   put('at', now);
@@ -54,7 +57,7 @@ export function crumbLines(stop, now = Date.now()) {
   if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
   const parts = [];
   if (c.wasm) parts.push(`engine memory ${mb(c.wasm)}`);
-  if (c.heapTop) parts.push(`guest heap top ${mb(c.heapTop)}`);
+  if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
   if (c.loaded) parts.push(`save loaded ${mb(c.loaded)}`);
   if (c.writing) parts.push(`save being written ${mb(c.writing)}`);

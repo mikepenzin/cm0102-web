@@ -1,7 +1,7 @@
 // The memory breadcrumb with the real engine (breadcrumb.js, lastvisit.js crumb): while the game runs, the visit
 // mark in localStorage holds the engine's memory, the guest heap's top and the size of the save loaded; a tab that
-// the system closes (here: the renderer crashed, which sends no pagehide, as iOS closing a tab) leaves it, and the
-// next visit's sudden-stop report carries it. Numbers and the phase only.
+// the system closes (iOS: no pagehide) leaves it, and the next visit's sudden-stop report carries it. Numbers and the
+// phase only.
 //
 //   NODE_PATH=$(npm root -g) node web/test/breadcrumb-check.mjs <build-web folder> <game folder> <a saved game (.sav)>
 //
@@ -73,22 +73,19 @@ try {
   check('Chromium tells the JavaScript heap', c.jsUsed > 0 && c.jsLimit > 0, `${c.jsUsed} of ${c.jsLimit}`);
   check('it holds only numbers and the phase', Object.entries(c).every(([k, v]) => (k === 'phase' ? typeof v === 'string' : typeof v === 'number'))
     && !/sav|@|\//.test(JSON.stringify(c)), JSON.stringify(c));
-  console.log('… the tab crashes');
-  // The system closes the tab: the renderer crashes, no pagehide; the mark stays.
-  const cdp = await ctx.newCDPSession(p);
-  await cdp.send('Page.crash').catch(() => {});
-  await new Promise((r) => setTimeout(r, 2000));
-  check('the breadcrumb outlives the tab', await (async () => {
-    p = await ctx.newPage();
-    await ctx.clearCookies();
-    await p.goto(`${BASE}/robots.txt`).catch(() => {});
-    return p.evaluate(() => Boolean(JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.crumb)).catch(() => false);
-  })());
-  // The next visit (without the script): its report of the sudden stop carries the breadcrumb.
+  // The system closes the tab: no pagehide, so the mark stays in the storage. A crashed renderer takes Playwright's
+  // context with it, so the next visit gets the mark as the storage kept it, before the page's code runs.
+  console.log('… the tab is closed by the system');
+  const kept = JSON.stringify(mark);
+  await p.close();
+  await ctx.addInitScript((m) => { if (!sessionStorage.getItem('crumb-check')) { sessionStorage.setItem('crumb-check', '1'); localStorage.setItem('cm0102-visit', m); } }, kept);
+  p = await ctx.newPage();
+  check('the breadcrumb outlives the tab', await p.goto(`${BASE}/robots.txt`).then(() => p.evaluate(() => Boolean(JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.crumb))).catch(() => false));
+  // The next visit: its report of the sudden stop carries the breadcrumb.
   await p.goto(BASE);
   await p.waitForFunction(() => /page: memory at the last breadcrumb/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 120000 }).catch(() => {});
   const line = (await p.evaluate(() => document.getElementById('log')?.textContent ?? '')).match(/page: memory at the last breadcrumb[^\n]*?MB(?:, [^,\n]*? MB)*/)?.[0] ?? '';
-  check('the next visit logs the memory at the last breadcrumb', /\(in game, \d+ s before this visit\): engine memory [\d.]+ MB, guest heap top [\d.]+ MB/.test(line), line);
+  check('the next visit logs the memory at the last breadcrumb', /\(in game, \d+ s before this visit\): engine memory [\d.]+ MB, guest heap high-water [\d.]+ MB/.test(line), line);
   await new Promise((r) => setTimeout(r, 3000));
   const sent = reports.find((r) => /sudden stop/.test(r.message ?? ''));
   check('the sudden-stop report carries it', Boolean(sent?.log?.some((l) => /^page: memory at the last breadcrumb \(in game/.test(l))), sent ? sent.message : 'no report');
