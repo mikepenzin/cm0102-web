@@ -66,3 +66,7 @@ Run. The saves differ, so this is the owner's choice. The fix stays as it is on 
     off. Large text itself already changes the game from Normal: text_size.c, rule Q152.
   - b) Drop the fix. Those players keep the scrollbar. Text size Normal, or the attribute groups on, show the whole
     table today.
+
+**The owner's decision of 7 December 2026: a) keep the fix**, although games differ slightly once a profile is
+opened with Large text and the groups off. The effect is now written where PLAIN_ROWS is defined
+(src/recomp_rt/win/groups.c, df9ac96b on claude/profile-fit).
