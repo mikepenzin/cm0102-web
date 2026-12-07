@@ -77,6 +77,8 @@
 #include "season_names.h"
 #include "season_ned_playoff.h"
 #include "season_second_teams.h"
+#include "season_shape.h"
+#include "season_sizes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -300,9 +302,17 @@ RT_WRAP(005f6720, ned_second_playoff)
      * 0x684abc (the box of line 1265 at 0x44747b). */
     if (!ours || !season_ned_playoff_build(self)) o_005f6720();
     else if (!rt_unwinding) cpu.esp += 4;
-    if (!ours || !log_on() || rt_unwinding) return;
+    if (!ours || rt_unwinding) return;
     int n;
     uint32_t table = st_table_of(self, &n);
+    /* 0.7.4 slice 1: the shape that was built, the Eerste Divisie clubs of the play-off (status 1, as the log below). */
+    if (season_shape_on()) {
+        int playoff = 0;
+        for (int i = 0; i < n; i++)
+            playoff += g_mem[table + (uint32_t)i * ST_ROW_SIZE + ST_ROW_STATUS] == ST_PLAYOFF;
+        season_shape_ladder(self, season_sizes_row_season(self, "hol_first"), playoff);
+    }
+    if (!log_on()) return;
     for (int i = 0; i < n; i++) {
         uint32_t row = table + (uint32_t)i * ST_ROW_SIZE;
         if (g_mem[row + ST_ROW_STATUS] == ST_PLAYOFF)

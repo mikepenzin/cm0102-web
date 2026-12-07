@@ -29,6 +29,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import make_rules  # noqa: E402
 RULES = os.path.join(ROOT, "docs", "research", "rules-0.6.0")
 OUT = os.path.join(ROOT, "src", "recomp_rt", "win", "season_intl_table.c")
 
@@ -94,8 +96,8 @@ def fail(text):
 
 
 def read(name):
-    with open(os.path.join(RULES, name), newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f, delimiter="\t"))
+    """The rows of a group of the rules table ("int-world.tsv": continental.tsv since 0.7.4, L18)."""
+    return make_rules.group_rows(name[:-len(".tsv")])
 
 
 def hosts(row, fmt):

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(cm0102-mac VERSION 0.7.3 LANGUAGES C)
+project(cm0102-mac VERSION 0.8.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 
@@ -132,6 +132,54 @@ if(NOT WIN32)
         src/recomp_rt/host/posix.c)
     target_include_directories(options_test PRIVATE src/recomp_rt/win)
     add_test(NAME options COMMAND options_test)
+    # 0.8.0 slice 18: the pure logic of the screen fixes (text size, rating bands, assist and GD texts, layouts).
+    add_executable(screen_text_test tests/screens/test_screen_text.c src/recomp_rt/win/screen_text.c)
+    target_include_directories(screen_text_test PRIVATE src/recomp_rt/win)
+    add_test(NAME screen_text COMMAND screen_text_test)
+    # The N key of issue 209: which button of the screen it presses (0.8.0).
+    add_executable(news_key_test tests/news_key/test_news_key.c src/recomp_rt/win/news_key.c)
+    target_include_directories(news_key_test PRIVATE src/recomp_rt/win)
+    add_test(NAME news_key COMMAND news_key_test)
+    # The rule options and their save part (0.8.0 slice 5).
+    add_executable(rules_test tests/rules/test_rules.c src/recomp_rt/win/rules.c src/recomp_rt/win/save_part.c
+        src/recomp_rt/win/options.c src/recomp_rt/host/posix.c)
+    target_include_directories(rules_test PRIVATE src/recomp_rt/win)
+    add_test(NAME rules COMMAND rules_test)
+    # The manager rule options (0.8.0 slice 8).
+    add_executable(manager_options_test tests/rules/test_manager_options.c src/recomp_rt/win/manager_options.c)
+    target_include_directories(manager_options_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME manager_options COMMAND manager_options_test)
+    # Clean sheets and the last scout ratings: the rows and their save part (0.8.0 slice 21).
+    add_executable(player_log_test tests/rules/test_player_log.c src/recomp_rt/win/player_log.c
+        src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
+    target_include_directories(player_log_test PRIVATE src/recomp_rt/win)
+    add_test(NAME player_log COMMAND player_log_test "${CMAKE_BINARY_DIR}/player-log-test.sav")
+    # The sums of the transfer, contract and loan rule options (0.8.0 slices 26 and 27).
+    add_executable(rule_transfers_test tests/rules/test_transfers_loans.c src/recomp_rt/win/rule_loan_text.c)
+    target_include_directories(rule_transfers_test PRIVATE src/recomp_rt/win)
+    add_test(NAME rule_transfers COMMAND rule_transfers_test)
+    # Load every player (0.8.0 slice 9): the copy order of the trim and the spare rows.
+    add_executable(load_all_test tests/rules/test_load_all.c src/recomp_rt/win/load_all.c)
+    target_include_directories(load_all_test PRIVATE src/recomp_rt/win src/recomp_rt src)
+    add_test(NAME load_all COMMAND load_all_test)
+    # No unprotected contracts and hidden private bids (0.8.0 slice 6).
+    add_executable(contracts_bids_test tests/rules/test_contracts_bids.c src/recomp_rt/win/no_unprotected.c
+        src/recomp_rt/win/private_bids.c)
+    target_include_directories(contracts_bids_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME contracts_bids COMMAND contracts_bids_test)
+    # The rule options of the match engine (0.8.0 slices 11 and 29).
+    add_executable(match_rules_test tests/match_rules/test_match_rules.c src/recomp_rt/win/creativity_marking.c
+        src/recomp_rt/win/fitness_keepers.c)
+    target_include_directories(match_rules_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME match_rules COMMAND match_rules_test)
+    # No foreign player limits (0.8.0 slice 7): the calls it acts on.
+    add_executable(foreign_limits_test tests/rules/test_foreign_limits.c)
+    target_include_directories(foreign_limits_test PRIVATE src/recomp_rt/win)
+    add_test(NAME foreign_limits COMMAND foreign_limits_test)
+    # No work permits (0.8.0 slice 25): the calls that keep the list of permits.
+    add_executable(work_permits_test tests/rules/test_work_permits.c)
+    target_include_directories(work_permits_test PRIVATE src/recomp_rt/win)
+    add_test(NAME work_permits COMMAND work_permits_test)
     add_executable(dbfolders_test tests/dbfolders/test_dbfolders.c src/recomp_rt/win/dbfolders.c
         src/recomp_rt/host/posix.c)
     target_include_directories(dbfolders_test PRIVATE src/recomp_rt/win)
@@ -156,6 +204,15 @@ if(NOT WIN32)
     add_test(NAME heap COMMAND heap_test)
     # Token-saving hooks and the log wrapper (docs/specs/2026-10-19-token-saving-spec.md, slice 1).
     add_test(NAME hooks COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/dev/test_hooks.py")
+    # Fork branching of test runs (RECOMP_FORK, brief H3): seeds, paths, the folder copy and the new opens.
+    # The shape notes of the format-row check across a save and its load (a leg that loads a checkpoint).
+    add_executable(season_shape_save_test tests/seasons/test_season_shape_save.c src/recomp_rt/win/season_shape.c
+        src/recomp_rt/host/posix.c)
+    target_include_directories(season_shape_save_test PRIVATE src/recomp_rt src/recomp_rt/win)
+    add_test(NAME season_shape_save COMMAND season_shape_save_test)
+    add_executable(fork_plan_test tests/fork/test_fork_plan.c src/recomp_rt/win/fork_plan.c)
+    target_include_directories(fork_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME fork_plan COMMAND fork_plan_test)
     # The game's sockets (0.7.0 slice 2): WinSock behaviour on the host's sockets over 127.0.0.1.
     add_executable(net_core_test tests/net/test_net_core.c src/recomp_rt/win/net_core.c
         src/recomp_rt/host/net_posix.c)
@@ -223,6 +280,8 @@ if(NOT WIN32)
     add_test(NAME same_save_base_game COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/base_game_runs_check.py")
     add_test(NAME same_save_rules_pair_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/rules_pair_table_check.py")
     add_test(NAME seasons_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_db_table.py" --check)
+    # The real players list (0.8.0 slice 31): the committed list alone, no private data.
+    add_test(NAME real_players_list COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/real_players/check_list.py")
     add_test(NAME season_credits COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/check_credits.py")
     # Issue 138 (0.7.3): the site roadmap shows Done only for issues closed as completed.
     add_test(NAME site_roadmap COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/site/roadmap_check.py")
@@ -249,6 +308,22 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_rules.c src/recomp_rt/win/season_intl_table.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_asian_pick_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asian_pick COMMAND season_asian_pick_test)
+    # Season ticket money in the first season (0.8.0 slice 16, GitHub issue 131).
+    add_executable(ticket_money_test tests/seasons/test_ticket_money.c src/recomp_rt/win/ticket_money.c)
+    target_include_directories(ticket_money_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME ticket_money COMMAND ticket_money_test)
+    # The action chooser of the monkey manager (speed track H5).
+    add_executable(monkey_pick_test tests/seasons/test_monkey_pick.c src/recomp_rt/win/monkey_pick.c)
+    target_include_directories(monkey_pick_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME monkey_pick COMMAND monkey_pick_test)
+    # Inflation (0.8.0 slice 13, GitHub issue 65).
+    add_executable(inflation_test tests/seasons/test_inflation.c src/recomp_rt/win/inflation.c
+        src/recomp_rt/win/inflation_frame.c src/recomp_rt/win/inflation_table.c)
+    target_include_directories(inflation_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(inflation_test PRIVATE m)
+    endif()
+    add_test(NAME inflation COMMAND inflation_test)
     add_executable(season_intl_rows_test tests/seasons/test_season_intl_rows.c src/recomp_rt/win/season_intl_rows.c)
     target_include_directories(season_intl_rows_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_intl_rows COMMAND season_intl_rows_test)
@@ -274,12 +349,30 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_nl_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_nl COMMAND season_nl_test)
-    # Domestic cups (0.6.0 slice 21): the round types, the cup table, and the C table matches cup_formats.tsv.
+    # Domestic cups (0.6.0 slice 21): the round types, the cup table, and the C table matches cup_formats/ (one file per nation).
     add_executable(season_cups_test tests/seasons/test_season_cups.c src/recomp_rt/win/season_cups.c
         src/recomp_rt/win/season_cups_table.c)
     target_include_directories(season_cups_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_cups COMMAND season_cups_test)
+    # 0.7.4, L33: the real fields of the engine's cups.
+    add_executable(season_cup_fields_test tests/seasons/test_season_cup_fields.c src/recomp_rt/win/season_cup_fields.c
+        src/recomp_rt/win/season_cup_fields_table.c)
+    target_include_directories(season_cup_fields_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_cup_fields COMMAND season_cup_fields_test)
+    add_test(NAME season_cup_fields_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_cup_fields.py" --check)
+    add_test(NAME season_cup_fields_names COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_cup_fields.py" --self-test)
+    add_test(NAME season_cup_fields_divisions COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/cup_fields_check.py")
     add_test(NAME season_cups_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_cups_table.py" --check)
+    add_test(NAME season_academy_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_academy_table.py" --check)
+    # 0.7.4 slice 23: the ties of each round of an engine row are those of the season's page (tools/seasons/cup_ties.tsv).
+    add_test(NAME season_cup_ties COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/cup_ties_check.py")
+    add_test(NAME season_cup_ties_self COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/cup_ties_check.py" --self-test)
+    # Tie rules, bench and substitutes by season (0.7.4 slice 7): the lookups and the C table matches tie_rules.tsv.
+    add_executable(season_ties_test tests/seasons/test_season_ties.c src/recomp_rt/win/season_tie_rules.c
+        src/recomp_rt/win/season_tie_table.c)
+    target_include_directories(season_ties_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_ties COMMAND season_ties_test)
+    add_test(NAME season_ties_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_tie_rules.py" --check)
     # The rules table reader (0.6.0 slice 12): make the table from the parts, then read it.
     add_executable(season_rules_test tests/seasons/test_season_rules.c src/recomp_rt/win/season_rules.c
         src/recomp_rt/host/posix.c)
@@ -297,6 +390,26 @@ if(NOT WIN32)
     target_include_directories(season_playoff_winners_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_playoff_winners COMMAND season_playoff_winners_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_playoff_winners PROPERTIES FIXTURES_REQUIRED rules_table)
+    # The play-off ladder's plan and rows (0.7.4 slice 2).
+    add_executable(season_ladder_test tests/seasons/test_season_ladder.c src/recomp_rt/win/season_ladder_plan.c
+        src/recomp_rt/win/season_ladder_table.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
+        src/recomp_rt/win/season_tie_rules.c src/recomp_rt/win/season_tie_table.c)
+    target_include_directories(season_ladder_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_ladder COMMAND season_ladder_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_ladder PROPERTIES FIXTURES_REQUIRED rules_table)
+    # Spain's third tier play-offs: the rows and the pure part (0.7.4, audit H).
+    add_executable(season_spa_po_test tests/seasons/test_season_spa_po.c src/recomp_rt/win/season_spa_po_plan.c
+        src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
+    target_include_directories(season_spa_po_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_spa_po COMMAND season_spa_po_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_spa_po PROPERTIES FIXTURES_REQUIRED rules_table)
+    # The subgroups shape's rows and match plans (0.7.4 slice 11, S14).
+    add_executable(season_subgroups_test tests/seasons/test_season_subgroups.c src/recomp_rt/win/season_subgroups_plan.c
+                   src/recomp_rt/win/season_spa_groups_table.c
+        src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
+    target_include_directories(season_subgroups_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_subgroups COMMAND season_subgroups_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_subgroups PROPERTIES FIXTURES_REQUIRED rules_table)
     # The league structure of the rules table: meetings, halves, zones, periods, splits (0.7.2 league sizes, slice 1).
     add_executable(season_league_test tests/seasons/test_season_league.c src/recomp_rt/win/season_league.c
         src/recomp_rt/win/season_rules.c src/recomp_rt/win/season_league_table.c src/recomp_rt/host/posix.c)
@@ -334,19 +447,51 @@ if(NOT WIN32)
     add_executable(season_ned_playoff_test tests/seasons/test_season_ned_playoff.c src/recomp_rt/win/season_ned_playoff_plan.c)
     target_include_directories(season_ned_playoff_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_ned_playoff COMMAND season_ned_playoff_test)
+    # The European play-off shape and the Eredivisie's forms (0.7.4 slice 3, item P26).
+    add_executable(season_europe_po_test tests/seasons/test_season_europe_po.c src/recomp_rt/win/season_europe_po_plan.c
+        src/recomp_rt/win/season_ned_europe.c)
+    target_include_directories(season_europe_po_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_europe_po COMMAND season_europe_po_test)
     add_executable(season_bel_plan_test tests/seasons/test_season_bel_plan.c src/recomp_rt/win/season_bel_plan.c)
     target_include_directories(season_bel_plan_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_bel_plan COMMAND season_bel_plan_test)
+    # The Belgian third tier by season (0.7.4 slice 13b).
+    add_executable(season_bel_third_plan_test tests/seasons/test_season_bel_third_plan.c
+        src/recomp_rt/win/season_bel_third_plan.c)
+    target_include_directories(season_bel_third_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_bel_third_plan COMMAND season_bel_third_plan_test)
     # The Irish calendar move of 2003 (gap row 2 of 0.7.2 league sizes).
     add_executable(season_calendar_test tests/seasons/test_season_calendar.c src/recomp_rt/win/season_calendar.c
         src/recomp_rt/win/season_template.c)
     target_include_directories(season_calendar_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_calendar COMMAND season_calendar_test)
+    # 0.7.4 slice 6: the calendar moves of the rules table (Russia's long season of 2011/12).
+    add_executable(season_calendar_move_test tests/seasons/test_season_calendar_move.c
+        src/recomp_rt/win/season_calendar_move.c src/recomp_rt/win/season_calendar.c src/recomp_rt/win/season_template.c)
+    target_include_directories(season_calendar_move_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_calendar_move COMMAND season_calendar_move_test)
+    # 0.7.4 slice 22: the regions and ties of the Japanese transition season of 2026.
+    add_executable(season_jap_vision_test tests/seasons/test_season_jap_vision.c
+        src/recomp_rt/win/season_jap_vision_plan.c src/recomp_rt/win/season_subgroups_plan.c
+        src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
+    target_include_directories(season_jap_vision_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_jap_vision COMMAND season_jap_vision_test)
     add_test(NAME season_rules_readers COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_readers_check.py")
+    # 0.7.4 slice 1: the format table reads every format row and item, and the format-row check passes a row played
+    # as the table gives it, fails a row edited to a wrong shape and lists an open row.
+    add_test(NAME season_format_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py" --check)
+    add_test(NAME season_format_check COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_report_check.py"
+        --formats-self-test)
+    # F135: the stall check passes a division in a season that the table does not hold, and still finds a stall.
+    add_test(NAME season_league_stalls COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/league_stalls_test.py")
     # The Italian rules of the league sizes (0.7.2 gap rows 30 and 32).
     add_executable(season_ita_rules_test tests/seasons/test_season_ita_rules.c src/recomp_rt/win/season_ita_rules.c)
     target_include_directories(season_ita_rules_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_ita_rules COMMAND season_ita_rules_test)
+    # The Serie C promotion play-offs (0.7.4 slice 10, items P13 to P15).
+    add_executable(season_ita_c_plan_test tests/seasons/test_season_ita_c_plan.c src/recomp_rt/win/season_ita_c_plan.c)
+    target_include_directories(season_ita_c_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_ita_c_plan COMMAND season_ita_c_plan_test)
     # The MLS of real life: conferences, unbalanced schedule, play-off (0.7.2 gap row 7).
     add_executable(season_mls_plan_test tests/seasons/test_season_mls_plan.c src/recomp_rt/win/season_mls_plan.c)
     target_include_directories(season_mls_plan_test PRIVATE src/recomp_rt/win)
@@ -354,7 +499,13 @@ if(NOT WIN32)
     # The Swedish third tier in two groups (issue 106).
     add_executable(season_swe_groups_test tests/seasons/test_season_swe_groups.c src/recomp_rt/win/season_swe_groups_plan.c)
     target_include_directories(season_swe_groups_test PRIVATE src/recomp_rt/win)
-    add_test(NAME season_swe_groups COMMAND season_swe_groups_test)
+    add_test(NAME season_swe_groups COMMAND season_swe_groups_test ${CMAKE_SOURCE_DIR}/tools/seasons/play_off_forms.tsv
+             ${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/swe.tsv)
+    # The Finnish leagues: the second tier in one table and the European play-off (0.7.4 slice 16).
+    add_executable(season_fin_first_test tests/seasons/test_season_fin_first.c src/recomp_rt/win/season_fin_first_plan.c
+        src/recomp_rt/win/season_europe_po_plan.c)
+    target_include_directories(season_fin_first_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_fin_first COMMAND season_fin_first_test)
     add_executable(season_closed_test tests/seasons/test_season_closed.c src/recomp_rt/win/season_closed.c
                    src/recomp_rt/win/season_mls_plan.c)
     target_include_directories(season_closed_test PRIVATE src/recomp_rt/win)
@@ -367,6 +518,60 @@ if(NOT WIN32)
                    src/recomp_rt/win/season_cro_gre_places.c)
     target_include_directories(season_cro_gre_places_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_cro_gre_places COMMAND season_cro_gre_places_test)
+    # The Superliga's play-offs after its split and Norway's play-off by season (0.7.4 slice 15).
+    add_executable(season_den_plan_test tests/seasons/test_season_den_plan.c src/recomp_rt/win/season_den_plan.c
+                   src/recomp_rt/win/season_nor_plan.c)
+    target_include_directories(season_den_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_den_plan COMMAND season_den_plan_test)
+    # The Danish 2nd Divisions: the groups, the second stage and the ties of each season (0.7.4 slice 15b).
+    add_executable(season_den_second_plan_test tests/seasons/test_season_den_second_plan.c
+                   src/recomp_rt/win/season_den_second_plan.c src/recomp_rt/win/season_den_groups_table.c)
+    target_include_directories(season_den_second_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_den_second_plan COMMAND season_den_second_plan_test)
+    add_test(NAME season_den_groups_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_den_groups.py" --check)
+    # The play-off group and the stage final (0.7.4 slice 4).
+    add_executable(season_po_plan_test tests/seasons/test_season_po_plan.c src/recomp_rt/win/season_po_plan.c)
+    target_include_directories(season_po_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_po_plan COMMAND season_po_plan_test)
+    # The Greek and Croatian play-offs (0.7.4 slice 14).
+    add_executable(season_gre_cro_po_test tests/seasons/test_season_gre_cro_po.c src/recomp_rt/win/season_gre_po_plan.c
+                   src/recomp_rt/win/season_cro_po_plan.c src/recomp_rt/win/season_po_plan.c)
+    target_include_directories(season_gre_cro_po_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_gre_cro_po COMMAND season_gre_cro_po_test ${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0
+             ${CMAKE_SOURCE_DIR}/tools/seasons/play_off_forms.tsv)
+    # The forms of the Brazilian Serie C (0.7.4 slice 21b).
+    add_executable(season_bra_third_test tests/seasons/test_season_bra_third.c src/recomp_rt/win/season_bra_third_plan.c)
+    target_include_directories(season_bra_third_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_bra_third COMMAND season_bra_third_test "${CMAKE_SOURCE_DIR}/tools/seasons/play_off_forms.tsv")
+    # Portugal's third tier after its series (0.7.4 slice 12).
+    add_test(NAME season_por_series_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_por_series.py" --check)
+    add_executable(season_por_third_plan_test tests/seasons/test_season_por_third_plan.c
+                   src/recomp_rt/win/season_por_third_plan.c src/recomp_rt/win/season_po_plan.c
+                   src/recomp_rt/win/season_template.c)
+    target_include_directories(season_por_third_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_por_third_plan COMMAND season_por_third_plan_test
+             ${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/por.tsv)
+    # The Turkish third tier by season (0.7.4 slice 17b, S11).
+    add_executable(season_tur_b_plan_test tests/seasons/test_season_tur_b_plan.c src/recomp_rt/win/season_tur_b_plan.c
+                   src/recomp_rt/win/season_tur_b_table.c)
+    target_include_directories(season_tur_b_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_tur_b_plan COMMAND season_tur_b_plan_test ${CMAKE_SOURCE_DIR}/tools/seasons/play_off_forms.tsv
+             ${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/tur.tsv)
+    # Finals series and title play-offs of Korea, Japan and Australia (0.7.4 slice 19).
+    add_executable(season_finals_plan_test tests/seasons/test_season_finals_plan.c src/recomp_rt/win/season_finals_plan.c)
+    target_include_directories(season_finals_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_finals_plan COMMAND season_finals_plan_test)
+    # The play-offs of Wales and the two Irelands (0.7.4 slice 18).
+    add_executable(season_uk_po_plan_test tests/seasons/test_season_uk_po_plan.c src/recomp_rt/win/season_uk_po_plan.c
+        src/recomp_rt/win/season_finals_plan.c)
+    target_include_directories(season_uk_po_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_uk_po_plan COMMAND season_uk_po_plan_test ${CMAKE_SOURCE_DIR}/tools/seasons/play_off_forms.tsv)
+    # The proportional split of the K League (0.7.4 slice 19b, X20).
+    add_executable(season_split_share_test tests/seasons/test_season_split_share.c src/recomp_rt/win/season_split_share.c)
+    target_include_directories(season_split_share_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_split_share COMMAND season_split_share_test)
+    add_test(NAME season_por_third_run_self COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/por_third_run.py"
+             --self-test)
     # The cups of eastern Europe and Asia follow the divisions (0.7.2 league sizes, slice 6).
     add_executable(season_cup_sizes_east_test tests/seasons/test_season_cup_sizes_east.c)
     target_include_directories(season_cup_sizes_east_test PRIVATE src/recomp_rt/win)
@@ -393,9 +598,20 @@ if(NOT WIN32)
     add_test(NAME season_cup_sizes_uk COMMAND season_cup_sizes_uk_test)
     # The rest of the domestic cups (0.6.0 slice 21c): four-club super cups, group stages and new cups.
     add_executable(season_cups_more_test tests/seasons/test_season_cups_more.c
-        src/recomp_rt/win/season_cups_more.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
+        src/recomp_rt/win/season_cups_more.c src/recomp_rt/win/season_academy_table.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
+        src/recomp_rt/win/season_cups.c src/recomp_rt/win/season_cups_table.c
+        src/recomp_rt/win/season_cup_forms.c src/recomp_rt/win/season_cup_forms_rows.c
+        src/recomp_rt/win/season_cup_forms_clubs.c)
     target_include_directories(season_cups_more_test PRIVATE src/recomp_rt/win)
-    add_test(NAME season_cups_more COMMAND season_cups_more_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    # The new league and regional cups (0.7.4 slice 26): every form parses and its matches can be planned.
+    add_executable(season_cup_forms_test tests/seasons/test_season_cup_forms.c
+        src/recomp_rt/win/season_cup_forms.c src/recomp_rt/win/season_cup_forms_rows.c
+        src/recomp_rt/win/season_cup_forms_clubs.c)
+    target_include_directories(season_cup_forms_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_cup_forms COMMAND season_cup_forms_test)
+    add_test(NAME season_cup_forms_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_new_cup_forms.py" --check)
+    add_test(NAME season_cups_more COMMAND season_cups_more_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv"
+        "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/eng-academy.tsv")
     set_tests_properties(season_cups_more PROPERTIES FIXTURES_REQUIRED rules_table)
     # Titles taken away after the season (0.6.2 item 108): the holder of a start season before the ruling.
     add_executable(season_titles_test tests/seasons/test_season_titles.c src/recomp_rt/win/season_titles.c)
@@ -419,12 +635,18 @@ if(NOT WIN32)
     add_test(NAME season_future_history_check COMMAND python3 -I
         "${CMAKE_SOURCE_DIR}/tests/seasons/future/history_check_test.py")
     add_test(NAME season_clubs_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py" --check)
+    # 0.8.0 H6a: the top-division lists of the clubs table against tests/reference, and a list for each start that
+    # the season database gets wrong.
+    add_test(NAME reference_start_lists COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/reference/start_lists_check.py")
     # The club ids of the clubs files (O151): each row names a club record of its season's database. The check reads
     # the databases of test-fixtures and skips (code 77) where they are missing.
     add_test(NAME season_club_ids COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/club_ids_check.py")
     set_tests_properties(season_club_ids PROPERTIES SKIP_RETURN_CODE 77)
+    # 0.7.4 slice j1: the Brazilian lists of each start and the clubs that its database lacks (skips as above).
+    add_test(NAME season_bra_lists COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/bra_lists_check.py")
+    set_tests_properties(season_bra_lists PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME season_club_records_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_records.py" --check)
-    # The UEFA formats by season (0.6.0 slice 22): the committed table matches uefa.tsv, and its lookups.
+    # The UEFA formats by season (0.6.0 slice 22): the committed table matches the uefa rows of continental.tsv, and its lookups.
     add_test(NAME season_uefa_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_uefa_table.py" --check)
     add_executable(season_uefa_test tests/seasons/test_season_uefa.c src/recomp_rt/win/season_uefa_table.c
         src/recomp_rt/win/season_uefa_lookup.c)
@@ -443,6 +665,10 @@ if(NOT WIN32)
     target_include_directories(season_fifa_days_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_fifa_days COMMAND season_fifa_days_test)
     # The day rule of the test switch RECOMP_TEST_MARKET_WEEKLY (open item 193).
+    # Track H4: the daily invariant checks (RECOMP_CHECKS), each on a good and a bad memory image.
+    add_executable(checks_test tests/seasons/test_checks.c src/recomp_rt/win/checks_core.c)
+    target_include_directories(checks_test PRIVATE src/recomp_rt/win)
+    add_test(NAME checks COMMAND checks_test)
     add_executable(market_weekly_test tests/seasons/test_market_weekly.c src/recomp_rt/win/market_weekly_day.c)
     target_include_directories(market_weekly_test PRIVATE src/recomp_rt/win)
     add_test(NAME market_weekly COMMAND market_weekly_test)
@@ -478,6 +704,24 @@ if(NOT WIN32)
     add_executable(youth_pool_test tests/seasons/test_youth_pool.c src/recomp_rt/win/youth_pool_rule.c)
     target_include_directories(youth_pool_test PRIVATE src/recomp_rt/win)
     add_test(NAME youth_pool COMMAND youth_pool_test)
+    # 0.8.0 slices 10 and 28: the rule options for new players.
+    add_executable(regen_rules_test tests/seasons/test_regen_rules.c src/recomp_rt/win/regen_rules_rule.c)
+    target_include_directories(regen_rules_test PRIVATE src/recomp_rt/win)
+    add_test(NAME regen_rules COMMAND regen_rules_test)
+    # 0.7.4 slice 32 (issue 202): each nation takes the longest run of its rows in the name index.
+    add_executable(name_index_test tests/seasons/test_name_index.c src/recomp_rt/win/name_index_rule.c)
+    target_include_directories(name_index_test PRIVATE src/recomp_rt/win)
+    add_test(NAME name_index COMMAND name_index_test)
+    # 0.8.0 slice 32: the reserved name rows of real new players.
+    add_executable(name_rows_test tests/seasons/test_name_rows.c src/recomp_rt/win/name_rows_rule.c
+        src/recomp_rt/win/name_index_rule.c)
+    target_include_directories(name_rows_test PRIVATE src/recomp_rt/win)
+    add_test(NAME name_rows COMMAND name_rows_test)
+    # 0.8.0 slice 33: real new players (the list as it ships, who is due, the clubs, the bytes, the save part).
+    add_executable(real_players_test tests/seasons/test_real_players.c src/recomp_rt/win/real_players_rule.c
+        src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
+    target_include_directories(real_players_test PRIVATE src/recomp_rt/win)
+    add_test(NAME real_players_entry COMMAND real_players_test "${CMAKE_SOURCE_DIR}/docs/research/real-players-0.8.0")
     # Item 198: the OFC World Cup qualifying preliminary round (who plays and the days), 2005 to 2302.
     add_executable(season_ofc_first_test tests/seasons/test_season_ofc_first.c
         src/recomp_rt/win/season_ofc_first_plan.c src/recomp_rt/win/season_uefa_days.c
@@ -489,6 +733,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_uefa_league_draw.c)
     target_include_directories(season_uefa_league_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_uefa_league COMMAND season_uefa_league_test)
+    # Country protection in the UEFA qualifying and play-off rounds (0.7.4 slice 33, issue 68).
+    add_executable(season_uefa_protect_test tests/seasons/test_season_uefa_protect.c
+        src/recomp_rt/win/season_uefa_protect.c)
+    target_include_directories(season_uefa_protect_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_uefa_protect COMMAND season_uefa_protect_test)
     # The real round names (Q370): the committed table matches round-names.tsv, and its lookup.
     add_test(NAME season_round_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_round_names.py" --check)
     add_executable(season_round_names_test tests/seasons/test_season_round_names.c
@@ -497,11 +746,28 @@ if(NOT WIN32)
     add_test(NAME season_round_names COMMAND season_round_names_test)
     # The state of a Brazilian club (0.6.0 slice 20e, Q600): the committed table matches bra-city-states.tsv, and its
     # lookup.
+    add_test(NAME season_bra_form_rows COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/check_bra_states.py")
+    add_test(NAME season_bra_form_rows_self COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/check_bra_states.py" --self-test)
+    add_test(NAME season_bra_form_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_bra_formats.py" --check)
+    add_executable(season_bra_form_test tests/seasons/test_season_bra_form.c src/recomp_rt/win/season_bra_form.c)
+    target_include_directories(season_bra_form_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_bra_form COMMAND season_bra_form_test)
+    add_executable(season_bra_form_table_test tests/seasons/test_season_bra_table.c
+        src/recomp_rt/win/season_bra_form.c src/recomp_rt/win/season_bra_form_table.c)
+    target_include_directories(season_bra_form_table_test PRIVATE src/recomp_rt/win)
+    add_executable(season_bra_pick_test tests/seasons/test_season_bra_pick.c src/recomp_rt/win/season_bra_pick.c)
+    target_include_directories(season_bra_pick_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_bra_pick COMMAND season_bra_pick_test)
+    add_test(NAME season_bra_form_table_play COMMAND season_bra_form_table_test)
     add_test(NAME season_bra_states_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_bra_states.py" --check)
     add_executable(season_bra_states_test tests/seasons/test_season_bra_states.c
         src/recomp_rt/win/season_bra_names.c src/recomp_rt/win/season_bra_states_table.c)
     target_include_directories(season_bra_states_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_bra_states COMMAND season_bra_states_test)
+    # The year rules of the date shifts (state audit H6b): history years up to 1900 move, the year of birth +0x18 moves.
+    add_executable(season_date_rules_test tests/seasons/test_season_date_rules.c src/recomp_rt/win/season_date_rules.c)
+    target_include_directories(season_date_rules_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_date_rules COMMAND season_date_rules_test)
     add_executable(season_history_start_test tests/seasons/test_season_history_start.c
         src/recomp_rt/win/season_history_start.c)
     target_include_directories(season_history_start_test PRIVATE src/recomp_rt/win)
@@ -517,10 +783,24 @@ if(NOT WIN32)
     set_tests_properties(season_arg_zones_check PROPERTIES SKIP_RETURN_CODE 77)
     # The substitute rule lookup (0.6.0 slice 17).
     add_executable(season_subs_test tests/seasons/test_season_subs.c src/recomp_rt/win/season_subs_rule.c
-        src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
+        src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
+        src/recomp_rt/win/season_tie_rules.c src/recomp_rt/win/season_tie_table.c)
     target_include_directories(season_subs_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_subs COMMAND season_subs_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_subs PROPERTIES FIXTURES_REQUIRED rules_table)
+    # The chains of the Asian and South American club cups (0.7.4 slice 27).
+    add_executable(season_club_chain_test tests/seasons/test_season_club_chain.c
+        src/recomp_rt/win/season_afc_clubs.c src/recomp_rt/win/season_club_chain.c src/recomp_rt/win/season_club_chain_rows.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
+    target_include_directories(season_club_chain_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_club_chain COMMAND season_club_chain_test)
+    add_test(NAME conmebol_places_check COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/conmebol_places_check.py" --self-test)
+    # The qualifying of the Gold Cup and the OFC Nations Cup (0.7.4 slice 28c).
+    add_executable(season_nat_qual_test tests/seasons/test_season_nat_qual.c src/recomp_rt/win/season_nat_qual_rules.c
+        src/recomp_rt/win/season_club_chain.c src/recomp_rt/win/season_club_chain_rows.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
+    target_include_directories(season_nat_qual_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_nat_qual COMMAND season_nat_qual_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
@@ -594,6 +874,18 @@ if(NOT WIN32)
     add_test(NAME future_run_set COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/future/run_set_test.py")
     # The speed benchmark (0.8.0 slice 1), without a game: tests/seasons/speed_bench_test.py.
     add_test(NAME speed_bench COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/speed_bench_test.py")
+    # The fan-out runner (speed track A), without a game: tests/seasons/fanout_run_test.py.
+    add_test(NAME fanout_run COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/fanout_run_test.py")
+    # The box report and the turbo triage (speed track H1), without a game: tests/seasons/box_report_test.py.
+    add_test(NAME box_report COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/box_report_test.py")
+    # The state audit (track H6b, layer L4) on planted faults, without a game: tests/audit/state_audit_test.py.
+    add_test(NAME state_audit COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/audit/state_audit_test.py")
+    # The cross-season audit of the players on planted faults, without a game: tests/audit/cross_season_test.py.
+    add_test(NAME cross_season COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/audit/cross_season_test.py")
+    # The test plan from a change (speed track H10), without a game: tests/seasons/test_plan_test.py.
+    add_test(NAME test_plan COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/test_plan_test.py")
+    # The sharded sweep (speed track H13), without a game: tests/seasons/sweep_test.py.
+    add_test(NAME sweep COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/sweep_test.py")
     # The network scripts watch the address their games meet on (item 216): tests/smoke/address_watch_test.py.
     add_test(NAME address_watch COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/address_watch_test.py")
     # A rules report run with --year and no --database plays the season database of its expected files (item 129).
@@ -602,6 +894,8 @@ if(NOT WIN32)
     add_test(NAME rules_report_club_list COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_report_club_list_check.py")
     # A play-off between two divisions: the rows count the direct places only (0.6.2 open item 259).
     add_test(NAME rules_report_cross_playoff COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_report_cross_playoff_check.py")
+    # The cups of 0.7.4 slice 26 find their rows; a start report alone of a Brazilian division takes its edition's row.
+    add_test(NAME rules_report_editions COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_report_editions_check.py")
     add_executable(winfit_test tests/winfit/test_winfit.c)
     target_include_directories(winfit_test PRIVATE src/recomp_rt/win)
     add_test(NAME winfit COMMAND winfit_test)
@@ -611,9 +905,17 @@ if(NOT WIN32)
     add_executable(press_hold_test tests/winscale/test_press_hold.c)
     target_include_directories(press_hold_test PRIVATE src/recomp_rt/win)
     add_test(NAME press_hold COMMAND press_hold_test)
+    add_executable(work_pump_test tests/winscale/test_work_pump.c)
+    target_include_directories(work_pump_test PRIVATE src/recomp_rt/win ${SDL2_INCLUDE_DIRS})
+    target_link_libraries(work_pump_test PRIVATE ${SDL2_LIBRARIES})
+    add_test(NAME work_pump COMMAND work_pump_test)
     add_executable(savename_test tests/savename/test_cp1252.c)
     target_include_directories(savename_test PRIVATE src/recomp_rt/win)
     add_test(NAME savename COMMAND savename_test)
+    # The order of the load list and the Restore Last Saved Game button (0.8.0 slice 19).
+    add_executable(save_order_test tests/savename/test_save_order.c)
+    target_include_directories(save_order_test PRIVATE src/recomp_rt/win)
+    add_test(NAME save_order COMMAND save_order_test)
     # File name parts that are not UTF-8 (0.6.0 slice 15): win_host_path turns them into UTF-8.
     add_executable(path_utf8_test tests/pathutf8/test_path_utf8.c)
     target_include_directories(path_utf8_test PRIVATE src/recomp_rt/win)
@@ -631,6 +933,15 @@ if(NOT WIN32)
     add_executable(pickscore_test tests/picker/test_pick_score.c)
     target_include_directories(pickscore_test PRIVATE src/recomp_rt/win)
     add_test(NAME pickscore COMMAND pickscore_test)
+    add_executable(colours_test tests/colours/test_colours.c)
+    target_include_directories(colours_test PRIVATE src/recomp_rt/win)
+    add_test(NAME colours COMMAND colours_test)
+    add_executable(extras_test tests/extras/test_extras.c)
+    target_include_directories(extras_test PRIVATE src/recomp_rt/win)
+    add_test(NAME extras COMMAND extras_test)
+    add_executable(positions_test tests/positions/test_positions.c)
+    target_include_directories(positions_test PRIVATE src/recomp_rt/win)
+    add_test(NAME positions COMMAND positions_test)
     add_executable(pdf_test tests/pdfprint/test_pdf.c src/recomp_rt/win/pdf.c)
     target_include_directories(pdf_test PRIVATE src/recomp_rt/win)
     add_test(NAME pdf COMMAND pdf_test)
@@ -670,6 +981,8 @@ set(RECOMP_PYTHON "${RECOMP_PYTHON_DEFAULT}" CACHE FILEPATH "A Python with capst
 enable_testing()
 add_test(NAME season_history_table COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_history_table.py" --check)
 add_test(NAME season_history_rows_table COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_history_rows_table.py" --check)
+# The November 2007 careers from the September 2008 rows (season_careers.h): the C table is the one of the research.
+add_test(NAME season_careers_table COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_careers_table.py" --check)
 # 0.6.2 open item 106: the C table of the real UEFA season coefficients matches its TSV and the researched values.
 add_test(NAME season_coeffs_table COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_coeff_table.py" --check)
 # The .dmg window background shows the logo art alone, with no drawn BOSMAN EDITION line under it (0.6.1
@@ -694,6 +1007,12 @@ if(EXISTS "${CM0102_EXE}")
     file(GLOB RECOMP_WIN CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/recomp_rt/win/*.c")
     file(GLOB RECOMP_TOOL CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/recomp/*.py")
     set(RECOMP_RUNTIME_ARGS "")
+    # Coverage build (speed track H10, tests/seasons/test_plan.py): marks in every function and hook, written with
+    # RECOMP_COVERAGE=<file>. Off by default: releases and normal test builds have no marks. Use a build folder of its own.
+    option(RECOMP_COVERAGE_BUILD "Coverage marks in the game (test aid, its own build folder)" OFF)
+    if(RECOMP_COVERAGE_BUILD)
+        list(APPEND RECOMP_RUNTIME_ARGS --coverage)
+    endif()
     foreach(f ${RECOMP_WIN})
         list(APPEND RECOMP_RUNTIME_ARGS --runtime "${f}")
     endforeach()
@@ -756,6 +1075,9 @@ if(EXISTS "${CM0102_EXE}")
         PASS_REGULAR_EXPRESSION "unknown group bogus"
         FAIL_REGULAR_EXPRESSION "unknown group (captain|players|daily|stats|loans|squads|officials|training|contracts|schedules|fitness)"
         ENVIRONMENT "RECOMP_LAYOUT_TEST=1;RECOMP_LAYOUT_FIXES=keep:stats,loans,squads,officials,training,contracts,schedules,fitness,bogus;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;RECOMP_NO_BOX=1;RECOMP_USER_DIR=${CMAKE_BINARY_DIR}/layout-names-user")
+    # 0.7.4: no schedule of the original writes a record past its block (RusPrm 0x7ead50, 31 match days in 30).
+    add_test(NAME schedule_records COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tests/recomp/schedule_records_check.py"
+        "${CM0102_EXE}")
     add_test(NAME layout_reads_check COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tests/recomp/layout_reads_check.py"
         --exe "${CM0102_EXE}")
     # 0.6.0 slice 11c: the build stops when the history table is not the one plan.tsv gives, or a row is not valid.
@@ -818,9 +1140,20 @@ if(EXISTS "${CM0102_EXE}")
             ${RULES_PARTS} ${CLUBS_PARTS} ${CLUB_RECORDS_PARTS}
         COMMENT "Making the club records table"
         VERBATIM)
+    # 0.8.0 slice 33: the list of real new players (Seasons/real_players.tsv and the names of clubs and nations).
+    set(REAL_PLAYERS_FILES)
+    foreach(t real_players real_player_clubs real_player_nations)
+        add_custom_command(
+            OUTPUT "${CMAKE_BINARY_DIR}/seasons/${t}.tsv"
+            COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/docs/research/real-players-0.8.0/${t}.tsv"
+                "${CMAKE_BINARY_DIR}/seasons/${t}.tsv"
+            DEPENDS "${CMAKE_SOURCE_DIR}/docs/research/real-players-0.8.0/${t}.tsv"
+            VERBATIM)
+        list(APPEND REAL_PLAYERS_FILES "${CMAKE_BINARY_DIR}/seasons/${t}.tsv")
+    endforeach()
     add_custom_target(seasons_rules ALL DEPENDS "${CMAKE_BINARY_DIR}/seasons/rules.tsv"
         "${CMAKE_BINARY_DIR}/seasons/names.tsv" "${CMAKE_BINARY_DIR}/seasons/clubs.tsv"
-        "${CMAKE_BINARY_DIR}/seasons/club_records.tsv")
+        "${CMAKE_BINARY_DIR}/seasons/club_records.tsv" ${REAL_PLAYERS_FILES})
     target_sources(cm0102_recomp PRIVATE "${CMAKE_BINARY_DIR}/seasons/comp_classes.c")
     add_dependencies(cm0102_recomp seasons_rules)
     # The season change (0.6.0 slice 16): the committed wraps of start_new_season match the class table.
@@ -840,6 +1173,18 @@ if(EXISTS "${CM0102_EXE}")
     target_include_directories(arg_prm_plan_test PRIVATE src/recomp_rt/win)
     add_test(NAME arg_prm_plan COMMAND arg_prm_plan_test)
     add_test(NAME arg_prm_zones COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_arg_prm_zones.py" --check)
+    # The calendar of the Argentine leagues (0.7.4 slice 22b).
+    add_executable(arg_cal_test tests/seasons/test_arg_cal.c src/recomp_rt/win/season_arg_cal.c
+        src/recomp_rt/win/season_arg_po_plan.c src/recomp_rt/win/season_arg_plan.c
+        src/recomp_rt/win/season_arg_second_table.c src/recomp_rt/win/season_template.c)
+    target_include_directories(arg_cal_test PRIVATE src/recomp_rt/win)
+    add_test(NAME arg_cal COMMAND arg_cal_test)
+    # The play-offs of the Argentine leagues (0.7.4 slice 20), and the zones and derbies of the second division.
+    add_executable(arg_po_plan_test tests/seasons/test_arg_po_plan.c src/recomp_rt/win/season_arg_po_plan.c
+        src/recomp_rt/win/season_arg_plan.c src/recomp_rt/win/season_arg_second_table.c)
+    target_include_directories(arg_po_plan_test PRIVATE src/recomp_rt/win)
+    add_test(NAME arg_po_plan COMMAND arg_po_plan_test)
+    add_test(NAME arg_second_zones COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_arg_second_zones.py" --check)
     # The checks of the size step runs (slice 3) and of the English exchange (slice 8, D15) on made-up logs.
     add_test(NAME size_step_run_self_test COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/size_step_run.py"
         --self-test)
@@ -856,11 +1201,16 @@ if(EXISTS "${CM0102_EXE}")
         --exe "${CM0102_EXE}")
     target_include_directories(cm0102_recomp PRIVATE src/recomp_rt src/recomp_rt/win "${RECOMP_OUT}/gen"
         ${SDL2_INCLUDE_DIRS})
+    if(RECOMP_COVERAGE_BUILD)
+        target_compile_definitions(cm0102_recomp PRIVATE RECOMP_COVERAGE_BUILD=1)
+    endif()
     target_compile_definitions(cm0102_recomp PRIVATE CM0102_DEFAULT_EXE="${CM0102_EXE}"
         CM0102_VERSION="${PROJECT_VERSION}")
     # The generated C: exact integer wrap, no strict aliasing, no warnings (it is not read by people).
-    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "-O1;-w")
-    target_compile_options(cm0102_recomp PRIVATE -fno-strict-aliasing -fwrapv -O1)
+    # RECOMP_OPT: the optimisation flags of the game code (speed tests).
+    set(RECOMP_OPT "-O1" CACHE STRING "Optimisation flags of the recompiled game")
+    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "${RECOMP_OPT};-w")
+    target_compile_options(cm0102_recomp PRIVATE -fno-strict-aliasing -fwrapv ${RECOMP_OPT})
     # ThinLTO on the Mac (0.6.2 item 110): the linker can inline small functions of the original into their
     # callers across the generated files (the CRT float to integer call, the random function, getters), which
     # made a game day about 9 % faster. The game stays the same (same-save set). The cache keeps a relink short.
@@ -870,6 +1220,25 @@ if(EXISTS "${CM0102_EXE}")
             target_compile_options(cm0102_recomp PRIVATE -flto=thin)
             target_link_options(cm0102_recomp PRIVATE -flto=thin "LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
         endif()
+    endif()
+    # Profile-guided build (speed track H11). tools/pgo/make_profile.sh makes the profile and the order file.
+    # RECOMP_PGO_GEN=ON: a counting build that writes LLVM_PROFILE_FILE at exit (for the profile runs only).
+    # RECOMP_PGO=<file.profdata>: build with that profile. RECOMP_ORDER_FILE=<file>: link the functions in that order.
+    option(RECOMP_PGO_GEN "Counting build for the profile of a profile-guided build" OFF)
+    set(RECOMP_PGO "" CACHE FILEPATH "Merged clang profile (.profdata) for a profile-guided build")
+    set(RECOMP_ORDER_FILE "" CACHE FILEPATH "Linker order file of the hot functions (Mac)")
+    if(RECOMP_PGO_GEN)
+        target_compile_options(cm0102_recomp PRIVATE -fprofile-instr-generate)
+        target_link_options(cm0102_recomp PRIVATE -fprofile-instr-generate)
+    elseif(RECOMP_PGO)
+        target_compile_options(cm0102_recomp PRIVATE "-fprofile-instr-use=${RECOMP_PGO}"
+            -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date)
+        target_link_options(cm0102_recomp PRIVATE "-fprofile-instr-use=${RECOMP_PGO}")
+        set_property(TARGET cm0102_recomp APPEND PROPERTY LINK_DEPENDS "${RECOMP_PGO}")
+    endif()
+    if(APPLE AND RECOMP_ORDER_FILE)
+        target_link_options(cm0102_recomp PRIVATE "LINKER:-order_file,${RECOMP_ORDER_FILE}")
+        set_property(TARGET cm0102_recomp APPEND PROPERTY LINK_DEPENDS "${RECOMP_ORDER_FILE}")
     endif()
     # Every call of the original is a host call: give the main thread a deep stack.
     if(WIN32)

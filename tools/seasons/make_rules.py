@@ -5,13 +5,20 @@ Usage:
     python3 -I tools/seasons/make_rules.py --out <rules.tsv>     write the table for the game
     python3 -I tools/seasons/make_rules.py --check               read every part, write nothing
 
-Input: the 20 parts docs/research/rules-0.6.0/<part>.tsv (one row per league or competition per season, the
-columns in the first line). The club moves, academy sides, signatures and the research evidence (.check,
-.reconcile, .md) are not parts.
+Input: the table files of docs/research/rules-0.6.0/ (one row per league or competition per season, the columns in
+the first line): one file per nation (eng.tsv, hol.tsv, and nir-irl.tsv for the All-Ireland cups) and continental.tsv
+for the continental and international competitions (0.7.4 slice 1, L18; FILES below). The club moves, academy sides,
+signatures and the research evidence (.check, .reconcile, .md) are not table files.
+
+The groups. Up to 0.7.3 the table had 20 parts, some with two or three nations (hol-bel.tsv). Each row keeps the id of
+its part ("hol-bel-12"): the part is the row's group, the id less its "-<number>" end. The output keeps the order of
+0.7.3, so that the table of the split files is the table of 0.7.3 byte for byte: the groups sorted by name, and in a
+group the order of GROUPS below. A new row takes the group of its file (an id "hol-bel-352" in hol.tsv) and goes
+after the rows of its file in that place.
 
 Output: one UTF-8 file with tabs, for Seasons/rules.tsv of the download. The game reads it at the start
 (src/recomp_rt/win/season_rules.c). Line 1 is "#bosman-rules<TAB>1<TAB><row count>", line 2 holds the column
-names, then one line per row in the order of the parts (sorted by name) and of their lines.
+names, then one line per row in the order of the groups (sorted by name) and in each group the order of GROUPS.
 
 The structured columns become values:
     id          as it is, unique in the table
@@ -40,6 +47,7 @@ column: a wrong column count, an empty or repeated id, a season that is not Y/(Y
 The game's reader (src/recomp_rt/win/season_rules.c) has the same limits.
 """
 import argparse
+import collections
 import csv
 import glob
 import os
@@ -169,30 +177,107 @@ def tier(text):
     raise Stop(f"tier {t!r}")
 
 
+# The table files of each group, in the order of 0.7.3. The modes: "files" puts the rows of the files one file after
+# the other; "season" puts them season by season, in each season one file after the other; "season_rules_first" as
+# "season", with the nation rules rows of all its files first in each season.
+GROUPS = {
+    "arg-usa": ("files", ["arg", "usa"]),
+    "aus-jap-kor": ("files", ["aus", "jap", "kor"]),
+    "bra": ("files", ["bra"]),
+    "den-swe": ("files", ["den", "swe"]),
+    "eng": ("files", ["eng"]),
+    "fra": ("files", ["fra"]),
+    "ger": ("files", ["ger"]),
+    "gre-pol-cro": ("files", ["gre", "pol", "cro"]),
+    "hol-bel": ("season", ["hol", "bel"]),
+    "ita": ("files", ["ita"]),
+    "nor-fin": ("season", ["nor", "fin"]),
+    "por": ("files", ["por"]),
+    "rus-tur": ("files", ["rus", "tur"]),
+    "sco": ("files", ["sco"]),
+    "spa": ("files", ["spa"]),
+    "wal-nir-irl": ("season_rules_first", ["wal", "nir", "irl", "nir-irl"]),
+}
+# continental.tsv holds the groups of the continental and international competitions, each in its file order.
+CONTINENTAL = "continental"
+CONTINENTAL_GROUPS = ("club-world", "int-continental", "int-world", "uefa")
+FILES = sorted([f for _, files in GROUPS.values() for f in files] + [CONTINENTAL])
+
+
 def parts():
+    """The paths of the table files (FILES). A .tsv of the folder that is neither a table file nor in NOT_PARTS stops
+    the tool, so a new file is never left out unseen."""
+    found = {os.path.basename(p)[:-4] for p in glob.glob(os.path.join(PARTS, "*.tsv")) if not p.endswith(NOT_PARTS)}
+    if found != set(FILES):
+        raise SystemExit(f"make_rules.py: the table files of {PARTS} are not those of FILES: "
+                         f"not found {sorted(set(FILES) - found)}, not known {sorted(found - set(FILES))}")
+    return [os.path.join(PARTS, f + ".tsv") for f in FILES]
+
+
+def group_of(row_id):
+    """The group of a row id: the id less its "-<number>" end ("wal-nir-irl-41b" is in wal-nir-irl)."""
+    m = re.match(r"^(.+)-\d+[a-z]?$", row_id)
+    return m.group(1) if m else ""
+
+
+def text_groups():
+    """[(group, [(file name, line number, cells)])] in the order of the table (the module docstring). The cells are the
+    text of a line split at its tabs. Stops on a wrong column count, or on a row whose id is not of its file's group."""
+    files = {}
+    for path in parts():
+        name = os.path.basename(path)[:-4]
+        with open(path, newline="", encoding="utf-8") as f:
+            lines = list(csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
+        if not lines or lines[0] != COLUMNS:
+            raise SystemExit(f"make_rules.py: {name}.tsv: the columns are not those of the table")
+        for n, cells in enumerate(lines[1:], start=2):
+            if len(cells) != len(COLUMNS):
+                raise SystemExit(f"make_rules.py: {name}.tsv line {n}, column row: {len(cells)} columns, "
+                                 f"{len(COLUMNS)} expected")
+        files[name] = [(name + ".tsv", n, cells) for n, cells in enumerate(lines[1:], start=2)]
+    groups = collections.defaultdict(list)
+    for group, (_, names) in GROUPS.items():
+        for rank, name in enumerate(names):
+            for where in files[name]:
+                if group_of(where[2][0]) != group:
+                    raise SystemExit(f"make_rules.py: {where[0]} line {where[1]}, column id: the id {where[2][0]!r} "
+                                     f"is not of the group {group} of its file")
+                groups[group].append((rank, where))
+    for where in files[CONTINENTAL]:
+        group = group_of(where[2][0])
+        if group not in CONTINENTAL_GROUPS:
+            raise SystemExit(f"make_rules.py: {where[0]} line {where[1]}, column id: the id {where[2][0]!r} is not of "
+                             f"a group of {', '.join(CONTINENTAL_GROUPS)}")
+        groups[group].append((0, where))
     out = []
-    for path in sorted(glob.glob(os.path.join(PARTS, "*.tsv"))):
-        if not path.endswith(NOT_PARTS):
-            out.append(path)
+    for group in sorted(groups):
+        mode = GROUPS[group][0] if group in GROUPS else "files"
+
+        def key(item):
+            rank, (_, n, cells) = item
+            if mode == "files":
+                return (rank, n)
+            first = 0 if mode == "season_rules_first" and cells[5] == "nation rules" else 1
+            return (cells[1], first, rank, n)
+        out.append((group, [where for _, where in sorted(groups[group], key=key)]))
     return out
+
+
+def group_rows(group):
+    """The rows of one group as text ({column: text}) in the order of the table: make_intl.py, make_nl.py and
+    make_uefa_table.py read int-world, int-continental and uefa this way."""
+    for g, items in text_groups():
+        if g == group:
+            return [dict(zip(COLUMNS, cells)) for _, _, cells in items]
+    raise SystemExit(f"make_rules.py: no group {group!r}")
 
 
 def read_rows():
     rows, seen = [], set()
-    found = parts()
-    if len(found) != 20:
-        raise SystemExit(f"make_rules.py: {len(found)} parts in {PARTS}, 20 expected")
-    for path in found:
-        name = os.path.basename(path)
-        with open(path, newline="", encoding="utf-8") as f:
-            lines = list(csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
-        if lines[0] != COLUMNS:
-            raise SystemExit(f"make_rules.py: {name}: the columns are not those of the table")
-        for n, cells in enumerate(lines[1:], start=2):
+    for _, items in text_groups():
+        for name, n, cells in items:
             col = "row"
             try:
-                if len(cells) != len(COLUMNS):
-                    raise Stop(f"{len(cells)} columns, {len(COLUMNS)} expected")
                 r = dict(zip(COLUMNS, cells))
                 col = "id"
                 if not r["id"] or r["id"] in seen:

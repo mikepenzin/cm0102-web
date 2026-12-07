@@ -18,13 +18,27 @@ CALLBACK_FILES = ("picker.c", "assistant.c", "commentary.c", "holiday_next.c", "
                   "season_super_cups.c", "season_new_cups.c", "season_cup_groups.c",
                   "season_club_cups.c", "season_playoffs.c", "season_ned_playoff.c", "season_nl.c", "season_nl_euro.c", "season_nl_wc.c",
                   "season_gold_cup.c", "season_divisions.c", "season_tur_groups.c", "season_pol_first.c", "screen_sweep.c",
-                  "season_national_fill.c", "news_text.c", "language_sort.c")
+                  "season_national_fill.c", "news_text.c", "manager_options.c",
+                  "rule_loans.c", "real_players.c", "season_acl_groups.c",
+                  "season_club_chain_game.c", "season_con_champ.c", "season_ofc_champ.c", "season_nat_qual.c",
+                  "language_sort.c")
                                 # in src/recomp_rt/win
 
 # address: (bytes of the first eight, name)
 CALLBACKS = {
     # language_sort.c: the compare function of the language table's qsort (0x945333), when the wrap leaves the sort to it.
     0x7C6D40: ("8b5424045685d275", "player_stats_compare_language_entries (entry, entry), cdecl"),
+    # 0.8.0 slice 33 (real_players.c): a real player takes over a new player.
+    0x538EC0: ("81ec78020000568b", "staff_normalise_player_physical_attributes (staff), cdecl"),
+    0x538BC0: ("81ec740200005356", "staff_normalise_player_attributes (staff), cdecl"),
+    0x7A6F10: ("64a1000000006aff", "player_regen_sign_for_club (staff, club), ret 8"),
+    0x7875E0: ("568b74240885f675", "news_club_has_human_manager (club), ret 4"),
+    0x7A8BA0: ("6aff680bf2950064", "player_regen_post_youth_promotion_news (staff, club), ret 8"),
+    0x7A8350: ("81ec00020000568b", "PLAYER_REGEN::add_player_data_to_pool (staff id, nation, second nation), ret 0xc"),
+    0x7ABAC0: ("83ec08568b742410", "PLAYER_REGEN::regenerate_as_youth_player (staff), ret 4: the test aid"),
+    # 0.8.0 slice 27 (rule_loans.c): the work permit of a loan.
+    0x8C7560: ("8b44240881ec1002", "TRANSFER_MANAGER::player_needs_work_permit (staff, club, flag), ret 0xc"),
+    0x8C7E20: ("64a1000000006aff", "TRANSFER_MANAGER::update_work_permit_on_move (staff, club), ret 8"),
     # season_change_late_start (season_change.c): the steps of game_season_update_pass 0x5d5ae0 for one competition.
     0x4B0700: ("8b4424048b0db0f6", "comp_util_is_league_division (record id), cdecl"),
     0x556210: ("8b4424048b10a1fc", "Discipline::start_new_season_for_comp (this, record), ret 4"),
@@ -151,7 +165,6 @@ CALLBACKS = {
     0x53EE50: ("b8a4110000e8b667", "positions text of a player (data, text, size, 1)"),
     0x543440: ("81ec000200005355", "shown value of an attribute, masked (viewer, staff, attribute)"),
     0x543540: ("8b54240481ec0402", "shown value of an attribute (staff, data, attribute)"),
-    0x5442F0: ("8b4424040fbe5424", "a relative attribute as a rating with a tenth of the ability (player data, byte)"),
     0x5E5AD0: ("b804200000e836fb", "width of a text in screen pixels (font, text)"),
     0x7F7920: ("0fbf057a7cb70081", "player of the comparison (scout manager, 1 or 2)"),
     0x8B1750: ("81ec340400005355", "training manager: train a player"),
@@ -206,8 +219,10 @@ CALLBACKS = {
     # season_bra_states.c (slice 20e): the state championships of Brazil
     0x687430: ("81ec080200005355", "League: add a club to the table row (row, club, 0, 0), thiscall"),
     0x435340: ("6aff683948950064", "BraRegNorth::BraRegNorth, thiscall (year, record), ret 8"),
+    0x68A850: ("81ec000200005355", "League::set_predicted_positions, thiscall, no argument"),
     # season_tur_groups.c (Summer 2002 slice 5): the Turkish Category B in three groups
     0x53FE50: ("81ec080200008b84", "the compare of the Turkish group deal 0x8fe580 (passed to qsort)"),
+    0x4A4850: ("6aff688867950064", "Comp_Stats: the entry of a club, thiscall (club), ret 4"),
     0x8FF7E0: ("8a44240481ec0802", "TurSecondB::create_schedule, thiscall (stage, &count, &code, &flag), ret 0x10"),
     # season_pol_first.c (GitHub issue 92): the Ekstraklasa in one table
     0x7C8DF0: ("8a44240481ec0002", "PolFirst::create_schedule, thiscall (stage, &count, &code, &flag), ret 0x10"),
@@ -215,12 +230,23 @@ CALLBACKS = {
     0x682F70: ("81ec000200005657", "League::calc_prize_fund, thiscall (share), ret 4"),
     0x683010: ("a1382aae0053568b", "League::pay_tv_rights, thiscall (amount, 0), ret 8"),
     0x7CA450: ("8b442404568b088b", "PolFirst final stage row compare (championship group first), set at stage +0xa3"),
+    0x7D2870: ("6aff680efb950064", "PorSecondB::create_zone_stage, thiscall (slot), ret 4 (the real series)"),
     0x7D2CD0: ("81ec04020000558b", "PorSecondB::set_predicted_positions (own table and slots 0, 1), thiscall"),
     0x4241B0: ("8b4424048b490856", "BelThird::set_club_progress (three groups), thiscall, ret 0x14"),
     0x684640: ("83ec0c5355568bf1", "League::record_season_honours, thiscall"),
     0x48C6D0: ("8b44241453565785", "Comp::build_fate_news_text, thiscall, ret 0x28"),
+    # 0.7.4 slice 27 (season_acl_groups.c): the Cup's staff records in a group season of the AFC Champions League.
+    0x519890: ("53568bf1578b4c24", "Cup::update_staff_records_for_status, thiscall, ret 0x18"),
+    0x519A90: ("83ec145355568bf1", "Cup::record_season_honours, thiscall"),
+    0x6847C0: ("6aff6821ca950064", "League::update_for_date, thiscall, ret 8"),
+    0x4A1C50: ("6aff680b67950064", "Comp_Stats archive, thiscall (1)"),     # season_nat_qual.c
+    0x4C11A0: ("81eca00900005355", "ConChamp::select_qualified_clubs, thiscall"),
+    0x40B950: ("b894150000e8b69c", "AsiaClubChamp::select_qualified_clubs, thiscall"),
     # Issue 161 (news_text.c, season_nl.c): the text of a match item, and the group news of the Nations League.
     0x4B0010: ("53558b6c2414568b", "comp_util_read_fixture_from_news_slots (item, fixture, &slot), cdecl"),
+    # 0.8.0 slice 20 (picker.c): a player on loan, without a fixture.
+    0x4CF5A0: ("8b44240485c07503", "CONTRACT_MANAGER, the contract of a staff record (this, staff), ret 4"),
+    0x4CF6D0: ("8b44240485c07503", "CONTRACT_MANAGER, the loan contract of a staff record (this, staff), ret 4"),
     0x4B4590: ("8a44241083ec643c", "comp_util_write_group_qualify_news (team, code, record, fate, full, text), cdecl"),
 }
 

@@ -95,12 +95,16 @@ static void game_free(uint32_t p)
 
 static int season_of(uint32_t self) { return season_sizes_row_season(self, "hol_first"); }
 
-static NedPoForm form_now(uint32_t self)
+static int knockout_on(void)
 {
     static int off = -1;
     if (off < 0) off = st_env_is("RECOMP_NED_PLAYOFF", "off");
-    if (off || !season_sizes_on() || !season_game_changes() || !season_changing_rules()) return NED_PO_GROUPS;
-    int season = season_of(self);
+    return !off && season_sizes_on() && season_game_changes() && season_changing_rules();
+}
+
+static NedPoForm form_now(uint32_t self)
+{
+    int season = knockout_on() ? season_of(self) : -1;
     return season < 0 ? NED_PO_GROUPS : ned_po_form(season);
 }
 
@@ -329,22 +333,57 @@ static void side_set(uint32_t tie, int k, const Side *v)
     wr16(g_mem, tie + 0x0eu + 2u * (uint32_t)k, (uint16_t)v->round);
 }
 
-/* A tie of the round before with no winner on the draw day. Cup::draw_round 0x51c410 waits only for a side whose
- * list slot holds no club yet (0x51c47c..0x51c4b1, then 0x51c4e9 moves the draw dates on). A side that waits for the
- * winner of a tie has slot -1, which that test skips (0x51c47f, 0x51c49b), so the round is built without the club and
- * its tie is never played. The round dates (round_table) and the bound of a moved leg (fixture_season_end.c) keep each
- * leg before the next draw, so this is only a log of the case that they cannot cover: a moved leg with no free day
- * before the draw. */
-static void log_missing(uint32_t self, int bracket, int round, uint32_t base, int ties)
+/* A round waits for the ties of the round before (item 307). Cup::draw_round 0x51c410 and Cup::set_up_round 0x51c800
+ * wait a day for a side whose list slot holds no club yet (0x51c47c..0x51c4b1 and 0x51c8a5..0x51c8de, then 0x51c4e9 and
+ * 0x51c9ab move the draw dates on). A side that waits for the winner of a tie has slot -1, which those tests skip
+ * (0x51c47f, 0x51c8a8), so with fixed pairs the round was drawn and set up without the club. Here such a round waits
+ * too. The original moves only the draw date and the later draws that it overtakes; here the match dates go on with the
+ * draws, so that every round keeps its days between draw, legs and the next draw. The
+ * round dates (round_table) and the bound of a moved leg (fixture_season_end.c) keep each leg before the next draw, so
+ * this is the case that they cannot cover: a leg with no free day before the draw. */
+static void date_on(uint32_t at, int year)
 {
-    for (int t = 0; round > 0 && t < ties; t++)
+    int day = (int16_t)rd16(g_mem, at), off = (int8_t)g_mem[at + 2];
+    ned_po_day_on(year, &day, &off);
+    wr16(g_mem, at, (uint16_t)day);
+    g_mem[at + 2] = (uint8_t)off;
+}
+
+int season_ned_playoff_round_waits(uint32_t cup, int round)
+{
+    uint32_t self = st_league_of(KEY_FIRST);
+    int bracket = self && round > 0 ? bracket_of(self, cup) : -1;
+    if (bracket < 0) return 0;
+    NedPoForm form = form_now(self);
+    NedPoRound o;
+    uint32_t ties = rd32(g_mem, cup + CUP_TIES), table = rd32(g_mem, cup + CUP_ROUNDS);
+    if (!ned_po_round(form, round, &o) || !st_readable(ties) || !st_readable(table)) return 0;
+    uint32_t base = rd32(g_mem, ties + 4u * (uint32_t)round);
+    int open = -1, year = (int16_t)rd16(g_mem, cup + COMP_YEAR);
+    if (!st_readable(base)) return 0;
+    for (int t = 0; t < o.ties; t++) {
+        uint32_t tie = base + (uint32_t)t * TIE_SIZE;
+        if (g_mem[tie + TIE_BUILT]) return 0;               /* drawn already (a save of an older build) */
         for (int k = 0; k < 2; k++) {
             Side s;
-            side_get(base + (uint32_t)t * TIE_SIZE, k, &s);
-            if (s.slot < 0 && s.tie >= 0)
-                fprintf(stderr, "recomp: ned playoff\twaits\t%d\tbracket %d\tround %d\ttie %d of the round before has no "
-                        "winner on the draw day\n", season_of(self), bracket, round, s.tie);
+            side_get(tie, k, &s);
+            if (s.slot < 0 && s.tie >= 0) open = s.tie;
         }
+    }
+    if (open < 0) return 0;
+    for (int r = round; r < ned_po_rounds(form); r++) {
+        date_on(table + (uint32_t)r * ROUND_SIZE, year);            /* the draw */
+        date_on(table + (uint32_t)r * ROUND_SIZE + 3u, year);       /* the match */
+    }
+    fprintf(stderr, "recomp: ned playoff\twaits\t%d\tbracket %d\tround %d\ttie %d of the round before is open on day %d: "
+            "the draw is a day on\n", season_of(self), bracket, round, open, (int16_t)rd16(g_mem, 0x00ae2c90u));
+    return 1;
+}
+
+int season_ned_playoff_slots(uint32_t obj)
+{
+    if (!st_readable(obj) || obj != st_league_of(KEY_FIRST)) return 0;
+    return ned_po_slots(form_now(obj), (int)rt_hol_playoff_stage(obj, 4u));
 }
 
 void season_ned_playoff_draw_round(uint32_t cup, int round)
@@ -360,7 +399,6 @@ void season_ned_playoff_draw_round(uint32_t cup, int round)
     if (!st_readable(base)) return;
     for (int t = 0; t < o.ties; t++)
         if (g_mem[base + (uint32_t)t * TIE_SIZE + TIE_BUILT]) return;     /* a round already built */
-    log_missing(self, bracket, round, base, o.ties);
     Side have[2 * NED_PO_MAX_TIES], want[2 * NED_PO_MAX_TIES];
     int index[2 * NED_PO_MAX_TIES], sides = 2 * o.ties;
     for (int t = 0; t < o.ties; t++) {
@@ -497,7 +535,17 @@ void season_ned_playoff_rules(uint32_t obj)
 {
     uint32_t first = st_league_of(KEY_FIRST);
     if (!st_readable(obj) || !first || obj != st_league_of(KEY_PREMIER)) return;
-    NedPoForm form = form_now(first);
+    /* The form of the edition that the Eredivisie sets up, by its own row (0.7.4 slice 3, item P26). The Eerste Divisie's
+     * edition is a season behind here, as HolPrm::start_new_season 0x5f8610 sets up its rules (0x5f8660) before the division
+     * below moves on: in 2020/21 it read 2019/20 (no play-off) and kept the class's two play-off places (run-logs/0.7.4-s03/
+     * f4/2016/stderr.txt, "format 2020/21 hol_prm ... playout:2"). */
+    int season = knockout_on() ? season_sizes_row_season(obj, "hol_prm") : -1;
+    NedPoForm form = season < 0 ? NED_PO_GROUPS : ned_po_form(season);
+    if (form == NED_PO_NONE) {      /* 2019/20 (item X10): no club plays off and none goes down */
+        g_mem[obj + PLACES_DOWN] = 0;
+        g_mem[obj + PLACES_DOWN_PLAYOFF] = 0;
+        return;
+    }
     if (form != NED_PO_SEVEN && form != NED_PO_LADDER) return;
     g_mem[obj + PLACES_DOWN] = 2;
     g_mem[obj + PLACES_DOWN_PLAYOFF] = 1;

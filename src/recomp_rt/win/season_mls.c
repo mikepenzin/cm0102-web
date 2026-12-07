@@ -20,6 +20,7 @@
  * The base game holds only the 12 known clubs, so it never reaches the new path. */
 #include "win.h"
 #include "season.h"
+#include "season_calendar_move.h"
 #include "season_change.h"
 #include "season_closed.h"
 #include "season_closed_step.h"
@@ -28,9 +29,11 @@
 #include "season_mls.h"
 #include "season_mls_plan.h"
 #include "season_names.h"
+#include "season_po_shapes.h"
 #include "season_rules.h"
 #include "season_sizes.h"
 #include "season_template.h"
+#include "season_shape.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -215,12 +218,17 @@ uint32_t rt_mls_round_flags(uint32_t flags)
 
 /* The conference of a club by its real name: an update database gives a retired record to a newer club
  * (season_closed.h). */
-static int club_conference(uint32_t club, int season)
+static const char *club_real_name(uint32_t club)
 {
     const char *name = win_str(club + CLUB_NAME);
     if (season_changing_rules()) name = season_closed_real_name("usa_mls", name, win_str(club + CLOSED_SHORT));
-    return season_mls_conference(name, season);
+    return name;
 }
+
+static int club_conference(uint32_t club, int season) { return season_mls_conference(club_real_name(club), season); }
+
+/* The group of a club in the plan: its division from 2027-28, else its conference. */
+static int club_group(uint32_t club, int season) { return season_mls_group(club_real_name(club), season); }
 #define ROW_SIZE 0x3bu
 #define DATE_SIZE 0x41u
 #define FIXTURE_SIZE 0x4fu
@@ -239,7 +247,8 @@ static int club_conference(uint32_t club, int season)
 #define COMP_DATES 0xa9u
 #define COMP_TABLE 0xb1u
 #define COMP_TEMPLATE 0xbau
-#define MLS_STAGES 8                  /* the stage array of the new form: 2 tables, at most 4 rounds, the final */
+#define MLS_STAGES 12                 /* the stage array of the new form: 2 tables, at most 4 rounds (a series round
+                                       * 3 stages, at most 2 of them), the final */
 #define F_DRAW_DATE 0x00521e60u       /* cup_set_round_draw_date, cdecl (table, round, day, month, year+, weekday, year) */
 #define F_MATCH_DATE 0x00521eb0u      /* cup_set_round_match_date, cdecl (+ a7, year, venue) */
 #define NO_WEEKDAY 0xffffffffu
@@ -292,13 +301,54 @@ static void game_free(uint32_t p)
  * edition's (the edition Y of the MLS is the real season Y, season_mls_plan.h). */
 static int form_season(uint32_t obj)
 {
-    if (!season_changing_rules() || season_change_is_creating()) return season_start_year();
-    return (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    int edition = !season_changing_rules() || season_change_is_creating() ? season_start_year()
+                                                                          : (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    /* 0.7.4 slice 22: from the calendar move edition Y is the season Y-Y+1, the real season after the sprint season of
+     * 2027 for Y 2027 (season_calendar_move.h), so its form is that of the year it ends in. */
+    return edition + (season_move_state_of(obj, "usa_mls") == SEASON_MOVE_AFTER);
+}
+
+/* The play-off of the edition; a save of an earlier build keeps its own (season_mls_playoff_saved). A season of
+ * 2027-28 that a build before the divisions made has two conference tables (stage 0 holds fewer clubs than the
+ * league): it plays on with the play-off of 2026, the form that the build gave it. */
+#define MLS_LAST_CONFERENCES 2026
+static const MlsPlayoff *playoff_of(uint32_t obj)
+{
+    const MlsPlayoff *p = season_mls_playoff_saved(form_season(obj), (int32_t)rd32(g_mem, obj + 0x2cu));
+    if (p && p->divisions && (int32_t)rd32(g_mem, obj + 0x30u) >= 1) {
+        uint32_t stages = rd32(g_mem, obj + 0xcu), st = readable(stages) ? rd32(g_mem, stages) : 0;
+        if (readable(st) && (int16_t)rd16(g_mem, st + 0x3eu) < (int16_t)rd16(g_mem, obj + 0x3eu))
+            p = season_mls_playoff(MLS_LAST_CONFERENCES);
+    }
+    return p;
 }
 
 static int new_form(uint32_t obj)
 {
     return mls_on() && readable(obj) && rd32(g_mem, obj) == MLS_VTABLE && form_season(obj) >= MLS_FIRST_SEASON;
+}
+
+static int regular_order(uint32_t obj, uint32_t *out);
+
+/* 1 when the edition plays the divisions and the one table of 2027-28 (its stages 0 and 1 are the Division Series
+ * table and the one table, each of every club). */
+static int divisions_on(uint32_t obj)
+{
+    const MlsPlayoff *p = new_form(obj) ? playoff_of(obj) : NULL;
+    return p && p->divisions;
+}
+
+/* 1 when stage 0 is the real Division Series table: a league of 5 divisions of 6 has the plan of the real schedule
+ * (season_mls_plan) and make_season gives stage 0 its 10 matches a club (+0xa7, fewer than stage 1's). Another league
+ * (a database that lacks a club) has unequal division matches, and a table whose clubs play different counts never
+ * completes: its stage 0 has the match count of stage 1 and takes every match, and the division winners are the best
+ * club of each division in the one table. The save keeps +0xa7, so a loaded game keeps its choice. */
+static int series_real(uint32_t obj)
+{
+    if (!divisions_on(obj)) return 0;
+    uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
+    uint32_t s0 = readable(stages) ? rd32(g_mem, stages) : 0, s1 = readable(stages) ? rd32(g_mem, stages + 4) : 0;
+    return readable(s0) && readable(s1) && (int16_t)rd16(g_mem, s0 + COMP_MATCHES) < (int16_t)rd16(g_mem, s1 + COMP_MATCHES);
 }
 
 /* The club count of the division in a season of the new form: the count of its row (row Y - 1 holds the real
@@ -361,7 +411,7 @@ static int new_conference(uint32_t club)
     uint32_t obj = mls_object();
     if (!new_form(obj)) return 0;
     uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
-    if (readable(stages) && (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) >= 1) {
+    if (!divisions_on(obj) && readable(stages) && (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) >= 1) {
         if (in_table(rd32(g_mem, stages), club)) return GROUP_A;
         if (in_table(rd32(g_mem, stages + 4), club)) return GROUP_C;
     }
@@ -406,7 +456,15 @@ RT_WRAP(00908560, mls_create_table)
     /* +0xa7, the matches of a club, before the rows: a row keeps one byte a match in a block of +0xa7 bytes (the
      * load sizes it so, League::load_from_temp_file 0x688c59..0x688c61); set_up_rules wrote 32 (0x908660). */
     const MlsSchedule *sched = season_mls_schedule(form_season(obj));
-    if (sched) wr16(g_mem, obj + COMP_MATCHES, (uint16_t)sched->games);
+    if (sched) {
+        /* sort_table writes the block at the match that a club played (0x682b0f): the most that the plan can give. */
+        int conf[MLS_MAX_CLUBS], c = 0;
+        for (int i = 0; i < count && c < n; i++) {
+            uint32_t club = table + (uint32_t)i * CLUB_SIZE;
+            if (rd32(g_mem, club + CLUB_DIVISION) == rec) conf[c++] = club_group(club, form_season(obj));
+        }
+        wr16(g_mem, obj + COMP_MATCHES, (uint16_t)season_mls_row_games(sched, n, conf));
+    }
     uint32_t rows = game_malloc((uint32_t)(n > 0 ? n : 1) * ROW_SIZE);
     wr32(g_mem, obj + COMP_TABLE, rows);
     if (!rows) {
@@ -432,8 +490,10 @@ RT_WRAP(00908560, mls_create_table)
     rt_ret_stdcall(k == n && n >= 2, 0);
 }
 
-/* One conference table: a League_Stage of the conference's clubs with no template, so no fixtures (0x68b3b5). */
-static int make_stage(uint32_t obj, int index, const uint32_t *clubs, int n, uint16_t group)
+/* One conference table: a League_Stage of the conference's clubs with no template, so no fixtures (0x68b3b5).
+ * matches: the matches of a club in it (+0xa7 of the stage). A stage is complete when every row's played byte (+0x11)
+ * is at least +0xa7 (0x689b47..0x689b64), and the play-off starts only then. */
+static int make_stage(uint32_t obj, int index, const uint32_t *clubs, int n, uint16_t group, int matches)
 {
     uint32_t list = game_malloc((uint32_t)(n > 0 ? n : 1) * 4u);
     if (!list) return 0;
@@ -463,7 +523,7 @@ static int make_stage(uint32_t obj, int index, const uint32_t *clubs, int n, uin
                       1,
                       rd16(g_mem, obj + 0xab),
                       rd16(g_mem, obj + 0xd9),
-                      rd16(g_mem, obj + COMP_MATCHES),
+                      (uint32_t)matches,
                       0,
                       2};
     call_this(F_LEAGUE_STAGE, stage, 22, a);
@@ -486,7 +546,7 @@ static int make_season(uint32_t obj)
     int conf[MLS_MAX_CLUBS];
     for (int i = 0; i < n; i++) {
         clubs[i] = row_club(obj, i);
-        conf[i] = club_conference(clubs[i], season);
+        conf[i] = club_group(clubs[i], season);
     }
     static MlsPlan plan;
     char why[160];
@@ -504,6 +564,32 @@ static int make_season(uint32_t obj)
     if (rt_unwinding) return 0;
     int have = (int16_t)rd16(g_mem, outs);
     game_free(outs);
+    /* 0.7.4 slice 22: the weeks of the sprint season or of the season from July to May (season_calendar_move.h). */
+    if (readable(old) && have > 0 && have <= SEASON_TEMPLATE_MAX) {
+        int days[SEASON_TEMPLATE_MAX], moved[SEASON_TEMPLATE_MAX], from[SEASON_TEMPLATE_MAX], count = 0;
+        static SeasonTemplateDate none[SEASON_TEMPLATE_MAX];
+        for (int i = 0; i < have; i++) {
+            uint32_t r = old + (uint32_t)i * DATE_SIZE;
+            days[i] = season_template_day(year, (int16_t)rd16(g_mem, r + 2), (int16_t)rd16(g_mem, r));
+        }
+        if (season_move_template(obj, "usa_mls", year, days, have, rounds, 0, SEASON_TEMPLATE_SEQUENTIAL, 0, 0, moved,
+                                 from, &count, none) == 1 && count > 0) {
+            /* one more record: the builder reads readable(old + have) */
+            uint32_t weeks = game_malloc((uint32_t)(count + 1) * DATE_SIZE);
+            if (rt_unwinding || !weeks) return 0;
+            for (int i = 0; i < count; i++) {
+                uint32_t to = weeks + (uint32_t)i * DATE_SIZE;
+                int yoff, doy;
+                memcpy(g_mem + to, g_mem + old + (uint32_t)from[i] * DATE_SIZE, DATE_SIZE);
+                season_template_split(year, moved[i], &yoff, &doy);
+                wr16(g_mem, to, (uint16_t)doy);
+                wr16(g_mem, to + 2, (uint16_t)yoff);
+            }
+            game_free(old);
+            old = weeks;
+            have = count;
+        }
+    }
     uint32_t tmpl = season_sizes_build_template(obj, "usa_mls", old, have, rounds, SEASON_TEMPLATE_SEQUENTIAL);
     if (rt_unwinding) return 0;
     game_free(old);
@@ -560,8 +646,10 @@ static int make_season(uint32_t obj)
      * advance_stage 0x909400 and the save, which keeps +0x2c (0x6898dc), read it). */
     int ne0 = 0;
     for (int i = 0; i < n; i++) ne0 += plan.conf[i] == MLS_EAST;
+    if (s->divisions) ne0 = n;          /* one bracket of the whole league (season_mls_playoff_rounds) */
     int bracket[2], targets[4];
-    int count = 3 + season_mls_playoff_rounds(season_mls_playoff(season), ne0, n - ne0, bracket, targets);
+    season_mls_playoff_rounds(season_mls_playoff(season), ne0, n - ne0, bracket, targets);
+    int count = season_mls_stage_count(season_mls_playoff(season), ne0, n - ne0);
     if ((int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) < count) {
         uint32_t arr = game_malloc(4u * MLS_STAGES), old_arr = rd32(g_mem, obj + COMP_STAGES);
         if (!arr) return 0;
@@ -569,6 +657,34 @@ static int make_season(uint32_t obj)
         wr32(g_mem, obj + COMP_STAGES, arr);
     }
     wr32(g_mem, obj + COMP_STAGE_COUNT, (uint32_t)count);
+    /* 0.7.4 slice 1: the shape, a title play-off of the clubs of both brackets (season_shape.h). */
+    if (season_mls_playoff(season)) {
+        char form[64];
+        season_shape_title(obj, season_sizes_row_season(obj, "usa_mls"), bracket[0] + bracket[1]);
+        season_mls_form(season_mls_playoff(season), form, sizeof form);
+        season_shape_form(obj, season_sizes_row_season(obj, "usa_mls"), form);
+    }
+    int low = 999;
+    for (int i = 0; i < n; i++)
+        if (plan.games[i] < low) low = plan.games[i];
+    if (s->divisions) {
+        /* 2027-28: stage 0 the Division Series table (every club, only the matches inside a division count, the
+         * add_result wrap below) and stage 1 the one table of the regular season (every club, every match). */
+        int series = plan.real ? plan.own * (MLS_DIVISION_CLUBS - 1) : games;
+        if (!make_stage(obj, 0, clubs, n, GROUP_A, series) || !make_stage(obj, 1, clubs, n, GROUP_C, games)) return 0;
+        int in[MLS_MAX_GROUPS] = {0};
+        for (int i = 0; i < n; i++) in[plan.conf[i]]++;
+        fprintf(stderr, "recomp: mls: %d: %d clubs in %d divisions (%s %d, %s %d, %s %d, %s %d, %s %d), %s schedule, "
+                        "%d matches, %d to %d games, %d rounds from day %d to %d\n", year, n, plan.groups,
+                season_mls_division_name(0), in[0], season_mls_division_name(1), in[1], season_mls_division_name(2),
+                in[2], season_mls_division_name(3), in[3], season_mls_division_name(4), in[4],
+                plan.real ? "the real" : "a groups", plan.matches, low, games, rounds, (int16_t)rd16(g_mem, tmpl),
+                (int16_t)rd16(g_mem, last));
+        for (int i = 0; i < n; i++)
+            fprintf(stderr, "recomp: mls: %d: division %s: %.40s\n", year, season_mls_division_name(plan.conf[i]),
+                    win_str(clubs[i] + CLUB_NAME));
+        return 1;
+    }
     /* The conference tables. */
     uint32_t east[MLS_MAX_CLUBS], west[MLS_MAX_CLUBS];
     int ne = 0, nw = 0;
@@ -576,10 +692,7 @@ static int make_season(uint32_t obj)
         if (plan.conf[i] == MLS_EAST) east[ne++] = clubs[i];
         else west[nw++] = clubs[i];
     }
-    if (!make_stage(obj, 0, east, ne, GROUP_A) || !make_stage(obj, 1, west, nw, GROUP_C)) return 0;
-    int low = 999;
-    for (int i = 0; i < n; i++)
-        if (plan.games[i] < low) low = plan.games[i];
+    if (!make_stage(obj, 0, east, ne, GROUP_A, games) || !make_stage(obj, 1, west, nw, GROUP_C, games)) return 0;
     fprintf(stderr, "recomp: mls: %d: %d clubs (East %d, West %d), %d matches, %d to %d games, %d rounds from day %d "
                     "to %d\n", year, n, ne, nw, plan.matches, low, games, rounds, (int16_t)rd16(g_mem, tmpl),
             (int16_t)rd16(g_mem, last));
@@ -688,6 +801,18 @@ RT_WRAP(0090a980, mls_all_star_squads)
     uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
     int tables = readable(stages) && (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) >= 1 && readable(rd32(g_mem, stages)) &&
                  readable(rd32(g_mem, stages + 4));
+    /* 2027-28: no conferences. The game's All-Star match stays East v West: the clubs of the one table by their
+     * conference of 2027 (season_mls_conference), the best 6 of each. */
+    uint32_t by_conf[2][6] = {{0}};
+    int divisions = tables && divisions_on(obj);
+    if (divisions) {
+        uint32_t order[MLS_MAX_CLUBS];
+        int n = regular_order(obj, order), have[2] = {0, 0};
+        for (int i = 0; i < n; i++) {
+            int c = club_conference(order[i], form_season(obj)) == MLS_WEST;
+            if (have[c] < 6) by_conf[c][have[c]++] = order[i];
+        }
+    }
     uint32_t block = game_malloc(3u * 4u * ROW_SIZE + CLUB_SIZE + (tables ? 0 : 2u * STUB_SIZE + 8u));
     if (rt_unwinding) return;
     if (!block) {
@@ -701,9 +826,9 @@ RT_WRAP(0090a980, mls_all_star_squads)
         east = rd32(g_mem, stages);
         west = rd32(g_mem, stages + 4);
         for (int i = 0; i < 4; i++) {
-            first_east[i] = row_club(east, i);
-            first_west[i] = row_club(west, i);
-            next[i] = row_club(i < 2 ? east : west, 4 + (i & 1));
+            first_east[i] = divisions ? by_conf[0][i] : row_club(east, i);
+            first_west[i] = divisions ? by_conf[1][i] : row_club(west, i);
+            next[i] = divisions ? by_conf[i < 2 ? 0 : 1][4 + (i & 1)] : row_club(i < 2 ? east : west, 4 + (i & 1));
         }
     } else {
         east = empty + CLUB_SIZE;
@@ -818,7 +943,8 @@ static int regular_order(uint32_t obj, uint32_t *out)
 {
     uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
     int n = 0, key[MLS_MAX_CLUBS][3];
-    for (int c = 0; c < 2; c++) {
+    /* 2027-28: stage 1 is the one table of every club (stage 0, the Division Series table, holds them too). */
+    for (int c = divisions_on(obj) ? 1 : 0; c < 2; c++) {
         uint32_t st = readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)c) : 0;
         uint32_t t = readable(st) ? rd32(g_mem, st + COMP_TABLE) : 0;
         int k = readable(t) ? (int16_t)rd16(g_mem, st + COMP_CLUBS) : 0;
@@ -840,17 +966,64 @@ static int regular_order(uint32_t obj, uint32_t *out)
     return n;
 }
 
+/* The clubs of one stage table in its order (points, goal difference, goals for; the table order when level). */
+static int stage_order(uint32_t st, uint32_t *out)
+{
+    uint32_t t = readable(st) ? rd32(g_mem, st + COMP_TABLE) : 0;
+    int k = readable(t) ? (int16_t)rd16(g_mem, st + COMP_CLUBS) : 0, n = 0, key[MLS_MAX_CLUBS][3];
+    for (int i = 0; i < k && n < MLS_MAX_CLUBS; i++) {
+        uint32_t row = t + (uint32_t)i * ROW_SIZE;
+        int gf = (int16_t)rd16(g_mem, row + ROW_FOR), ga = (int16_t)rd16(g_mem, row + ROW_AGAINST);
+        int k3[3] = {(int16_t)rd16(g_mem, row + ROW_POINTS), gf - ga, gf}, j = n++;
+        while (j > 0 && (k3[0] > key[j - 1][0] || (k3[0] == key[j - 1][0] && (k3[1] > key[j - 1][1] ||
+                         (k3[1] == key[j - 1][1] && k3[2] > key[j - 1][2]))))) {
+            out[j] = out[j - 1];
+            memcpy(key[j], key[j - 1], sizeof key[j]);
+            j--;
+        }
+        out[j] = rd32(g_mem, row);
+        memcpy(key[j], k3, sizeof k3);
+    }
+    return n;
+}
+
+static uint32_t stage_at(uint32_t obj, int index);
+
+/* The points of a club in a stage table, -1 when it is not in it (the log of the division winners). */
+static int table_points(uint32_t st, uint32_t club)
+{
+    uint32_t t = readable(st) ? rd32(g_mem, st + COMP_TABLE) : 0;
+    int k = readable(t) ? (int16_t)rd16(g_mem, st + COMP_CLUBS) : 0;
+    for (int i = 0; i < k && club; i++)
+        if (rd32(g_mem, t + (uint32_t)i * ROW_SIZE) == club) return (int16_t)rd16(g_mem, t + (uint32_t)i * ROW_SIZE + ROW_POINTS);
+    return -1;
+}
+
+/* 2027-28: the division winners, each the first club of its division in the Division Series table (stage 0). A
+ * division with no club in the table has none (0). */
+static void division_winners(uint32_t obj, uint32_t win[MLS_MAX_GROUPS])
+{
+    uint32_t order[MLS_MAX_CLUBS];
+    int n = stage_order(stage_at(obj, 0), order), season = form_season(obj);
+    memset(win, 0, sizeof(uint32_t) * MLS_MAX_GROUPS);
+    for (int i = 0; i < n; i++) {
+        int d = club_group(order[i], season);
+        if (d >= 0 && d < MLS_MAX_GROUPS && !win[d]) win[d] = order[i];
+    }
+}
+
 /* The brackets: the best clubs of each conference table, then the wild clubs in the order of the regular season,
  * each into its own conference's bracket while that bracket is under the size of season_mls_playoff_rounds, else
  * the other. */
 static int brackets(uint32_t obj, Brackets *b, int targets[4])
 {
-    const MlsPlayoff *p = season_mls_playoff(form_season(obj));
+    const MlsPlayoff *p = playoff_of(obj);
     uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
     uint32_t st[2] = {rd32(g_mem, stages), rd32(g_mem, stages + 4)};
     if (!p || !readable(st[0]) || !readable(st[1])) return -1;
     int nc[2] = {(int16_t)rd16(g_mem, st[0] + COMP_CLUBS), (int16_t)rd16(g_mem, st[1] + COMP_CLUBS)}, size[2];
-    int rounds = season_mls_playoff_rounds(p, nc[0], nc[1], size, targets);
+    int rounds = p->divisions ? season_mls_playoff_rounds(p, nc[1], 0, size, targets)
+                              : season_mls_playoff_rounds(p, nc[0], nc[1], size, targets);
     int want[2] = {p->east < nc[0] ? p->east : nc[0], p->west < nc[1] ? p->west : nc[1]};
     for (int c = 0; c < 2; c++) {
         b->n[c] = 0;
@@ -858,6 +1031,34 @@ static int brackets(uint32_t obj, Brackets *b, int targets[4])
     }
     uint32_t order[MLS_MAX_CLUBS];
     int n = regular_order(obj, order);
+    if (p->divisions) {
+        /* 2027-28: the division winners and the best other clubs of the one table to the bracket's size, all in the
+         * order of the one table (seeds 1 to 16). */
+        uint32_t win[MLS_MAX_GROUPS];
+        division_winners(obj, win);
+        int others = size[0];
+        for (int d = 0; d < MLS_MAX_GROUPS; d++) others -= win[d] != 0;
+        b->n[0] = b->n[1] = 0;
+        for (int i = 0; i < n && b->n[0] < size[0]; i++) {
+            int is_winner = 0;
+            for (int d = 0; d < MLS_MAX_GROUPS; d++) is_winner |= win[d] == order[i];
+            if (is_winner) b->club[0][b->n[0]++] = order[i];
+            else if (others > 0) {
+                b->club[0][b->n[0]++] = order[i];
+                others--;
+            }
+        }
+        return rounds;
+    }
+    if (p->single) {
+        /* One bracket: the conference winners, the better first, then the best of the overall order. */
+        uint32_t w[2] = {row_club(st[0], 0), row_club(st[1], 0)};
+        b->n[0] = b->n[1] = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < n && b->n[0] < size[0]; i++)
+                if ((order[i] == w[0] || order[i] == w[1]) == !pass) b->club[0][b->n[0]++] = order[i];
+        return rounds;
+    }
     for (int i = 0; i < n && (b->n[0] < size[0] || b->n[1] < size[1]); i++) {
         uint32_t club = order[i];
         if (seed_of(b, 0, club) < 999 || seed_of(b, 1, club) < 999) continue;
@@ -868,59 +1069,157 @@ static int brackets(uint32_t obj, Brackets *b, int targets[4])
     return rounds;
 }
 
-/* The clubs still in each bracket before round r (seed order): the clubs with a bye and the winners of each round
- * before it. */
-static void left_before(uint32_t obj, const Brackets *all, const int *targets, int r, Brackets *left)
+/* 1 when club is still in (entry state 1) after the Cup_Stage st: the winner of its tie in that stage. */
+static int won_stage(uint32_t st, uint32_t club)
+{
+    int k = readable(st) ? (int16_t)rd16(g_mem, st + COMP_CLUBS) : 0;
+    uint32_t entries = readable(st) ? rd32(g_mem, st + 0xa7) : 0;
+    for (int e = 0; e < k && readable(entries); e++) {
+        uint32_t at = entries + (uint32_t)e * ENTRY_SIZE;
+        if (rd32(g_mem, at) == club) return g_mem[at + 5] == 1;
+    }
+    return 0;
+}
+
+static uint32_t stage_at(uint32_t obj, int index)
+{
+    uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
+    if (!readable(stages) || index < 0 || index > (int32_t)rd32(g_mem, obj + COMP_STAGE_NOW)) return 0;
+    return rd32(g_mem, stages + 4u * (uint32_t)index);
+}
+
+/* The side (0 a, 1 b, -1 open) of a tie of a series round that goes on, from its first `games` games (0.7.4 slice 19,
+ * item P72). The first game is stage `first`. In a points series a game that marks both clubs is a draw. */
+static int series_side(uint32_t obj, const MlsPlayoff *p, int first, int games, uint32_t a, uint32_t b, int *result)
+{
+    int wins[2] = {0, 0};
+    for (int g = 0; g < games; g++) {
+        uint32_t st = stage_at(obj, first + g);
+        int wa = readable(st) && won_stage(st, a), wb = readable(st) && won_stage(st, b);
+        wins[0] += wa;
+        wins[1] += wb;
+        result[g] = wa && wb ? MLS_GAME_DRAW : wa ? MLS_GAME_A : wb ? MLS_GAME_B : MLS_GAME_NONE;
+    }
+    if (p->points) return season_mls_points_winner(result, games);
+    return season_mls_series_winner(wins[0], wins[1]);
+}
+
+/* The games that the series round to t clubs needs (its clubs `left`): two, and each more while a tie is open. */
+static int series_games(uint32_t obj, const MlsPlayoff *p, const Brackets *left, int t, int first)
+{
+    int most = season_mls_series_games(p), games = 2;
+    for (int open = 1; games < most; games++) {
+        open = 0;
+        for (int c = 0; c < 2; c++) {
+            int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left->n[c], t, pairs), r[MLS_POINTS_GAMES];
+            for (int i = 0; i < m; i++)
+                open |= series_side(obj, p, first, games, left->club[c][pairs[2 * i]], left->club[c][pairs[2 * i + 1]],
+                                    r) < 0;
+        }
+        if (!open) break;
+    }
+    return games;
+}
+
+/* The legs of the round to t clubs in this edition. A game saved by a build before the series (0.7.4 slice 19) in
+ * such a season holds the stage count of its two-leg rounds, 3 + rounds (the count of the series is at least one more:
+ * season_mls_stage_count, less one for each series with no third game), and League::load 0x688e44 gave its array that
+ * many slots: its season plays on with two legs. */
+static int round_legs(uint32_t obj, const MlsPlayoff *p, int t, int rounds)
+{
+    int legs = season_mls_round_legs(p, t);
+    if (legs == MLS_SERIES && (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) == 3 + rounds) return 2;
+    return legs;
+}
+
+static void seed_sort(const Brackets *all, int c, Brackets *b)
+{
+    uint32_t *club = b->club[c];
+    for (int i = 1; i < b->n[c]; i++)
+        for (int j = i; j > 0 && seed_of(all, c, club[j]) < seed_of(all, c, club[j - 1]); j--) {
+            uint32_t t = club[j];
+            club[j] = club[j - 1];
+            club[j - 1] = t;
+        }
+}
+
+/* The clubs of bracket c after the round to t clubs at stage `index`: the byes, then each tie's winner in the place of
+ * its better club. Returns the ties whose winner is not known. */
+static int round_winners(uint32_t obj, const MlsPlayoff *p, const Brackets *left, int c, int t, int index, int series,
+                         int games, Brackets *out, int log)
+{
+    uint32_t st = stage_at(obj, index);
+    int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left->n[c], t, pairs), keep = left->n[c] - 2 * m, n2 = 0;
+    int bad = 0;
+    uint32_t next[MLS_MAX_CLUBS];
+    for (int i = 0; i < keep; i++) next[n2++] = left->club[c][i];
+    for (int k = 0; k < m; k++) {
+        uint32_t a = left->club[c][pairs[2 * k]], b = left->club[c][pairs[2 * k + 1]];
+        int won = 0;
+        if (series) {
+            int r[MLS_POINTS_GAMES], side = series_side(obj, p, index, games, a, b, r);
+            if (side >= 0) {
+                next[n2++] = side ? b : a;
+                won = 1;
+            }
+        } else {
+            for (int s = 0; s < 2; s++)
+                if (won_stage(st, s ? b : a)) {
+                    next[n2++] = s ? b : a;
+                    won++;
+                }
+        }
+        if (won == 1) continue;
+        bad++;
+        if (log)
+            fprintf(stderr, "recomp: mls: stage %d, %s tie %d: %d clubs go on (%.30s, %.30s)\n", index,
+                    c ? "West" : "East", k, won, win_str(a + CLUB_NAME), win_str(b + CLUB_NAME));
+    }
+    out->n[c] = n2;
+    for (int i = 0; i < n2; i++) out->club[c][i] = next[i];
+    return bad;
+}
+
+/* The clubs still in each bracket before round r: the clubs with a bye and the winners of each round before it, in seed
+ * order where the round re-seeds (season_mls_reseeds), else in the order of the bracket. A round that a 0.7.3 game
+ * re-seeded and that a save holds does not fit the fixed bracket: its ties are then those of the seed order. Returns the
+ * stage index of round r's first stage: a round of one match or two legs is one stage, a series round (MLS_SERIES) as
+ * many as it needs (series_games). */
+static int left_before(uint32_t obj, const MlsPlayoff *p, const Brackets *all, const int *targets, int rounds, int r,
+                       Brackets *left)
 {
     *left = *all;
-    uint32_t stages = rd32(g_mem, obj + COMP_STAGES);
+    int index = 2;
     for (int d = 0; d < r; d++) {
-        uint32_t st = rd32(g_mem, stages + 4u * (uint32_t)(2 + d));
-        int k = readable(st) ? (int16_t)rd16(g_mem, st + COMP_CLUBS) : 0;
-        uint32_t entries = readable(st) ? rd32(g_mem, st + 0xa7) : 0;
+        int series = round_legs(obj, p, targets[d], rounds) == MLS_SERIES;
+        int games = series ? series_games(obj, p, left, targets[d], index) : 1;
         for (int c = 0; c < 2; c++) {
-            int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left->n[c], targets[d], pairs);
-            int keep = left->n[c] - 2 * m, n2 = 0;
-            uint32_t next[MLS_MAX_CLUBS];
-            for (int i = 0; i < keep; i++) next[n2++] = left->club[c][i];
-            for (int t = 0; t < m; t++) {
-                int won = 0;
-                char states[2][8] = {"none", "none"};
-                for (int side = 0; side < 2; side++) {
-                    uint32_t club = left->club[c][pairs[2 * t + side]];
-                    for (int e = 0; e < k && readable(entries); e++) {
-                        uint32_t at = entries + (uint32_t)e * ENTRY_SIZE;
-                        if (rd32(g_mem, at) != club) continue;
-                        snprintf(states[side], sizeof states[side], "%u", g_mem[at + 5]);
-                        if (g_mem[at + 5] == 1) {
-                            next[n2++] = club;
-                            won++;
-                        }
-                    }
-                }
-                if (won != 1)
-                    fprintf(stderr, "recomp: mls: stage %d, %s tie %d: %d clubs go on (%.30s state %s, %.30s state %s, "
-                                    "%d entries)\n", 2 + d, c ? "West" : "East", t, won,
-                            win_str(left->club[c][pairs[2 * t]] + CLUB_NAME), states[0],
-                            win_str(left->club[c][pairs[2 * t + 1]] + CLUB_NAME), states[1], k);
+            Brackets out, sorted = *left;
+            if (round_winners(obj, p, left, c, targets[d], index, series, games, &out, 0)) {
+                seed_sort(all, c, &sorted);
+                if (round_winners(obj, p, &sorted, c, targets[d], index, series, games, &out, 0))
+                    round_winners(obj, p, left, c, targets[d], index, series, games, &out, 1);
             }
-            /* seed order: the order of the bracket */
-            for (int i = 1; i < n2; i++)
-                for (int j = i; j > 0 && seed_of(all, c, next[j]) < seed_of(all, c, next[j - 1]); j--) {
-                    uint32_t t = next[j];
-                    next[j] = next[j - 1];
-                    next[j - 1] = t;
-                }
-            left->n[c] = n2;
-            for (int i = 0; i < n2; i++) left->club[c][i] = next[i];
+            left->n[c] = out.n[c];
+            memcpy(left->club[c], out.club[c], sizeof out.club[c]);
+            if (season_mls_reseeds(p, targets[d])) seed_sort(all, c, left);
         }
+        index += games;
     }
+    return index;
 }
 
 /* Builds one Cup_Stage at `index` of k clubs (fixed pairs: list[0] v list[1], ...) with round 0 of the template of
- * stage `tstage` (2: two legs, 3: one match), dated from today. */
+ * stage `tstage` (2: two legs, 3: one match), dated from today. level: what a level match does. LEVEL_PENS goes straight
+ * to penalties (match flags 0x1 without the extra time 0x2: CM3_MATCH_ENGINE::period_completed 0x6bd930 tests 0x2 at
+ * 0x6bdaab, then 0x1 at 0x6bdadb). LEVEL_GOLDEN has extra time with the golden goal (0x80, 0x6d4269) and then penalties,
+ * LEVEL_DRAW the same with no penalties: a level match marks both clubs (no replays, +0x20 0; 0x51a6e0..0x51a7fe). */
+#define MLS_GOLDEN_2003 2003            /* golden goals in the two-leg ties and the conference finals ("2003 Major League
+                                         * Soccer season"; the golden goal ended in 2004) */
+enum { LEVEL_TEMPLATE = 0, LEVEL_PENS = 1, LEVEL_GOLDEN = 2, LEVEL_DRAW = 3 };
+
 static int build_stage(uint32_t obj, int index, const uint32_t *clubs, int k, int legs, int tstage, uint32_t venue,
-                       uint32_t a7, uint32_t arg11, uint32_t arg12)
+                       uint32_t a7, uint32_t arg11, uint32_t arg12, int level)
 {
     uint32_t year = (uint32_t)(int16_t)rd16(g_mem, obj + COMP_YEAR);
     uint32_t outs = game_malloc(8), list = game_malloc(4u * (uint32_t)(k > 0 ? k : 1));
@@ -951,7 +1250,11 @@ static int build_stage(uint32_t obj, int index, const uint32_t *clubs, int k, in
         g_mem[table + 0x21] = 2;
         g_mem[table + 0x22] = 4;
         wr16(g_mem, table + 0x0d, rd16(g_mem, table + 0x0d) & 0x0f00u);
-        wr16(g_mem, table + 0x0f, 3);
+        wr16(g_mem, table + 0x0f, level == LEVEL_GOLDEN ? 0x83 : 3);
+    } else if (level != LEVEL_TEMPLATE) {
+        uint32_t f = level == LEVEL_PENS ? 0x1u : level == LEVEL_GOLDEN ? 0x83u : 0x82u;
+        wr16(g_mem, table + 0x0d, (uint16_t)((rd16(g_mem, table + 0x0d) & ~0xa3u) | f));
+        if (level == LEVEL_DRAW) g_mem[table + 0x20] = 0;
     }
     for (int i = 0; i < k; i++) wr32(g_mem, list + 4u * (uint32_t)i, clubs[i]);
     uint32_t sz[1] = {0xb2};
@@ -982,52 +1285,214 @@ static int overall(uint32_t obj, uint32_t club)
     return 999;
 }
 
+/* Puts a tie of bracket c in the better club's order: 1 when the second club of the pair has the better seed (a fixed
+ * bracket after an upset). */
+static void by_seed(const Brackets *all, int c, uint32_t *better, uint32_t *worse)
+{
+    if (seed_of(all, c, *worse) < seed_of(all, c, *better)) {
+        uint32_t t = *better;
+        *better = *worse;
+        *worse = t;
+    }
+}
+
+/* Builds game g (0 to 3) of the series round to t clubs at `index`: each tie still open, the odd-numbered games at the
+ * better seed, game 2 at the worse (the 2002 season page and the 2023 to 2025 pages), the fourth game of a points series
+ * at the better seed. 2002: a level game is a draw after a sudden-death period, and the third game of clubs level on
+ * points goes on to penalties (the stage has the penalties bit then, and season_mls_fixture takes it off the other
+ * ties). From 2023 a level game goes straight to penalties. */
+static int build_series_game(uint32_t obj, const MlsPlayoff *p, int index, int first, int g, const Brackets *all,
+                             const Brackets *left, int t)
+{
+    uint32_t list[2 * MLS_MAX_CLUBS];
+    int k = 0, year = (int16_t)rd16(g_mem, obj + COMP_YEAR), decides = 0;
+    for (int c = 0; c < 2; c++) {
+        int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left->n[c], t, pairs);
+        for (int i = 0; i < m; i++) {
+            uint32_t a = left->club[c][pairs[2 * i]], b = left->club[c][pairs[2 * i + 1]];
+            int r[MLS_POINTS_GAMES];
+            if (series_side(obj, p, first, g, a, b, r) >= 0) continue;
+            if (p->points) decides |= season_mls_points_decides(r, g);
+            uint32_t better = a, worse = b;
+            by_seed(all, c, &better, &worse);
+            list[k++] = g == 1 ? worse : better;
+            list[k++] = g == 1 ? better : worse;
+        }
+    }
+    if (!k) return 0;
+    int ok = build_stage(obj, index, list, k, 1, 3, 0, 1, 0x12, 1,
+                         p->points ? (decides ? LEVEL_GOLDEN : LEVEL_DRAW) : LEVEL_PENS);
+    fprintf(stderr, "recomp: mls: %d: series round to %d a conference, game %d: %d matches\n", year, t, g + 1, k / 2);
+    for (int i = 0; i + 1 < k; i += 2)
+        fprintf(stderr, "recomp: mls: %d: game %d: %.30s v %.30s\n", year, g + 1, win_str(list[i] + CLUB_NAME),
+                win_str(list[i + 1] + CLUB_NAME));
+    return ok;
+}
+
 /* Builds the stage at `index` (2 to the final). */
 static int build_playoff(uint32_t obj, int index)
 {
     int year = (int16_t)rd16(g_mem, obj + COMP_YEAR), targets[4];
-    const MlsPlayoff *p = season_mls_playoff(form_season(obj));
+    const MlsPlayoff *p = playoff_of(obj);
     Brackets all, left;
     int rounds = brackets(obj, &all, targets);
     if (rounds < 0 || !p) return 0;
-    int r = index - 2;
-    left_before(obj, &all, targets, r < rounds ? r : rounds, &left);
+    if (p->divisions && index == 2) {
+        uint32_t win[MLS_MAX_GROUPS];
+        division_winners(obj, win);
+        for (int d = 0; d < MLS_MAX_GROUPS; d++)
+            fprintf(stderr, "recomp: mls: %d: %s Division winner %.40s (Division Series %d points, one table %d)\n",
+                    year, season_mls_division_name(d), win[d] ? win_str(win[d] + CLUB_NAME) : "none",
+                    table_points(stage_at(obj, 0), win[d]), table_points(stage_at(obj, 1), win[d]));
+        for (int i = 0; i < all.n[0]; i++)
+            fprintf(stderr, "recomp: mls: %d: seed %d %.40s (one table %d)\n", year, i + 1,
+                    win_str(all.club[0][i] + CLUB_NAME), overall(obj, all.club[0][i]) + 1);
+    }
     uint32_t list[2 * MLS_MAX_CLUBS];
     int k = 0;
-    if (r >= rounds) {
-        /* The final: the two conference champions, the better club of the overall table first (its ground from 2012;
-         * venue 4 is the neutral ground of a one-match final, as season_playoffs.c). */
-        if (left.n[0] < 1 || left.n[1] < 1) return 0;
-        uint32_t a = left.club[0][0], b = left.club[1][0];
-        if (overall(obj, b) < overall(obj, a)) {
-            uint32_t t = a;
-            a = b;
-            b = t;
+    for (int r = 0; r <= rounds; r++) {
+        int first = left_before(obj, p, &all, targets, rounds, r, &left);
+        if (index < first) return 0;
+        if (r == rounds) {
+            if (index != first) return 0;
+            /* The final: the two conference champions, the better club of the overall table first (its ground from
+             * 2012; venue 4 is the neutral ground of a one-match final, as season_playoffs.c). */
+            if (p->single ? left.n[0] < 2 : left.n[0] < 1 || left.n[1] < 1) return 0;
+            uint32_t a = left.club[0][0], b = p->single ? left.club[0][1] : left.club[1][0];
+            if (overall(obj, b) < overall(obj, a)) {
+                uint32_t t = a;
+                a = b;
+                b = t;
+            }
+            list[0] = a;
+            list[1] = b;
+            int ok = build_stage(obj, index, list, 2, 1, 3, p->final_neutral ? 4 : 0, 2, 0x14, 0,
+                                 p->points || form_season(obj) == MLS_GOLDEN_2003 ? LEVEL_GOLDEN : LEVEL_TEMPLATE);
+            fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, win_str(a + CLUB_NAME),
+                    win_str(b + CLUB_NAME));
+            return ok;
         }
-        list[0] = a;
-        list[1] = b;
-        int ok = build_stage(obj, index, list, 2, 1, 3, p->final_neutral ? 4 : 0, 2, 0x14, 0);
-        fprintf(stderr, "recomp: mls: %d: final %.40s v %.40s\n", year, win_str(a + CLUB_NAME), win_str(b + CLUB_NAME));
+        int t = targets[r], legs = round_legs(obj, p, t, rounds);
+        if (legs == MLS_SERIES) {
+            int games = series_games(obj, p, &left, t, first), most = season_mls_series_games(p);
+            if (index < first + games) return build_series_game(obj, p, index, first, index - first, &all, &left, t);
+            if (index == first + games) {
+                /* Each game that is not played is a stage fewer than the count allows (season_mls_stage_count). */
+                wr32(g_mem, obj + COMP_STAGE_COUNT, rd32(g_mem, obj + COMP_STAGE_COUNT) - (uint32_t)(most - games));
+                fprintf(stderr, "recomp: mls: %d: series round to %d a conference decided in %d games\n", year, t, games);
+                for (int c = 0; c < 2; c++) {
+                    int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left.n[c], t, pairs), res[MLS_POINTS_GAMES];
+                    for (int i = 0; i < m; i++) {
+                        uint32_t x = left.club[c][pairs[2 * i]], y = left.club[c][pairs[2 * i + 1]];
+                        int side = series_side(obj, p, first, games, x, y, res);
+                        char word[MLS_POINTS_GAMES + 1] = "";
+                        for (int g = 0; g < games; g++) word[g] = "-WLD"[res[g]], word[g + 1] = 0;
+                        fprintf(stderr, "recomp: mls: %d: series %.30s v %.30s: %s, %.30s\n", year, win_str(x + CLUB_NAME),
+                                win_str(y + CLUB_NAME), word, side < 0 ? "open" : win_str((side ? y : x) + CLUB_NAME));
+                    }
+                }
+            }
+            continue;
+        }
+        if (index != first) continue;
+        for (int c = 0; c < 2; c++) {
+            int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left.n[c], t, pairs);
+            for (int i = 0; i < m; i++) {
+                uint32_t better = left.club[c][pairs[2 * i]], worse = left.club[c][pairs[2 * i + 1]];
+                by_seed(&all, c, &better, &worse);
+                fprintf(stderr, "recomp: mls: %d: %s tie to %d: seed %d %.30s v seed %d %.30s\n", year, c ? "West" : "East",
+                        t, seed_of(&all, c, better) + 1, win_str(better + CLUB_NAME), seed_of(&all, c, worse) + 1,
+                        win_str(worse + CLUB_NAME));
+                /* the first listed club plays at home in the first match: the better club in a one-match tie, the
+                 * worse club in a two-leg tie (the better hosts the second leg) */
+                list[k++] = legs == 2 ? worse : better;
+                list[k++] = legs == 2 ? better : worse;
+            }
+        }
+        if (!k) return 0;
+        /* From 2023 the wild card match (8th v 9th, the round to 8) goes straight to penalties when level (the 2023
+         * to 2025 MLS Cup Playoffs pages); the later one-match rounds have extra time first. */
+        int ok = build_stage(obj, index, list, k, legs, legs == 2 ? 2 : 3, 0, 1, 0x12, 1,
+                             legs == 1 && t == 8 && form_season(obj) >= 2023 ? LEVEL_PENS :
+                             form_season(obj) == MLS_GOLDEN_2003 ? LEVEL_GOLDEN : LEVEL_TEMPLATE);
+        fprintf(stderr, "recomp: mls: %d: play-off round to %d a conference: %d matches, %d leg%s (East %d left, "
+                        "West %d)\n", year, t, k / 2, legs, legs == 2 ? "s" : "", left.n[0], left.n[1]);
         return ok;
     }
-    int t = targets[r];
-    int legs = p->legs[t == 8 ? 0 : t == 4 ? 1 : t == 2 ? 2 : 3];
-    if (legs < 1) legs = 1;
-    for (int c = 0; c < 2; c++) {
-        int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left.n[c], t, pairs);
-        for (int i = 0; i < m; i++) {
-            uint32_t better = left.club[c][pairs[2 * i]], worse = left.club[c][pairs[2 * i + 1]];
-            /* the first listed club plays at home in the first match: the better club in a one-match tie, the
-             * worse club in a two-leg tie (the better hosts the second leg) */
-            list[k++] = legs == 2 ? worse : better;
-            list[k++] = legs == 2 ? better : worse;
+    return 0;
+}
+
+/* From the wrap of the fixture add 0x5aa680 (season_kind_cup_breaks.c), before the original: a game of a points series
+ * whose stage has the penalties bit for another tie (build_series_game) loses it when a level game of its own tie is a
+ * draw. The fixture: +0x14 the competition record, +0x1c and +0x20 the clubs, +0x38 the match flags, +0x42 the stage. */
+void season_mls_fixture(uint32_t f)
+{
+    if (!readable(f) || (rd16(g_mem, f + 0x38) & 0x83u) != 0x83u) return;
+    uint32_t obj = mls_on() ? mls_object() : 0;
+    if (!readable(obj) || rd32(g_mem, f + 0x14) != rd32(g_mem, obj + COMP_RECORD) || !new_form(obj)) return;
+    const MlsPlayoff *p = playoff_of(obj);
+    uint16_t flags = rd16(g_mem, f + 0x38);
+    if (!p || !p->points) return;
+    Brackets all, left;
+    int targets[4], rounds = brackets(obj, &all, targets), index = (int8_t)g_mem[f + 0x42];
+    uint32_t x = rd32(g_mem, f + 0x1c), y = rd32(g_mem, f + 0x20);
+    for (int r = 0; r < rounds; r++) {
+        if (round_legs(obj, p, targets[r], rounds) != MLS_SERIES) continue;
+        int first = left_before(obj, p, &all, targets, rounds, r, &left), g = index - first;
+        if (g < 2 || g >= season_mls_series_games(p)) continue;
+        for (int c = 0; c < 2; c++) {
+            int pairs[2 * MLS_MAX_CLUBS], m = season_mls_round_pairs(left.n[c], targets[r], pairs);
+            for (int i = 0; i < m; i++) {
+                uint32_t a = left.club[c][pairs[2 * i]], b = left.club[c][pairs[2 * i + 1]];
+                if (!((a == x && b == y) || (a == y && b == x))) continue;
+                int res[MLS_POINTS_GAMES];
+                series_side(obj, p, first, g, a, b, res);
+                if (!season_mls_points_decides(res, g)) wr16(g_mem, f + 0x38, (uint16_t)(flags & ~0x1u));
+            }
         }
     }
-    if (!k) return 0;
-    int ok = build_stage(obj, index, list, k, legs, legs == 2 ? 2 : 3, 0, 1, 0x12, 1);
-    fprintf(stderr, "recomp: mls: %d: play-off round to %d a conference: %d matches, %d leg%s (East %d left, West %d)\n",
-            year, t, k / 2, legs, legs == 2 ? "s" : "", left.n[0], left.n[1]);
-    return ok;
+}
+
+/* UsaMls::add_result 0x9099d0, thiscall (fixture, a2), ret 8, returns 1. It gives the result to the main table
+ * (League::add_result 0x685d30 at 0x9099eb) and, while +0x30 is 1 (0x9099f0..0x9099fa), with the stats pointer +0x8
+ * cleared (0x909a03) to stage 0 (fixture +0x42 = 0, vtable +4 at 0x909a11) and to stage 1 (+0x42 = 1, 0x909a22); then
+ * +0x8 again (0x909a25). 2027-28: stage 0 is the Division Series table, so a match of clubs of two divisions goes to
+ * the main table and stage 1 only. The fixture: +0x1c and +0x20 the clubs (make_season). */
+void o_009099d0(void);
+
+RT_WRAP(009099d0, mls_add_result)
+{
+    uint32_t obj = cpu.ecx, fixture = rt_arg(0), a2 = rt_arg(1);
+    if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) != 1 || !readable(fixture) || !series_real(obj)) {
+        o_009099d0();
+        return;
+    }
+    int season = form_season(obj);
+    int dh = club_group(rd32(g_mem, fixture + 0x1c), season), da = club_group(rd32(g_mem, fixture + 0x20), season);
+    if (dh >= 0 && dh == da) {
+        o_009099d0();
+        return;
+    }
+    uint32_t stages = rd32(g_mem, obj + COMP_STAGES), st1 = readable(stages) ? rd32(g_mem, stages + 4) : 0;
+    wr32(g_mem, obj + COMP_STAGE_NOW, 0);               /* the original gives it to the main table only */
+    o_009099d0();
+    wr32(g_mem, obj + COMP_STAGE_NOW, 1);
+    if (rt_unwinding || !readable(st1)) return;
+    uint32_t stats = rd32(g_mem, obj + COMP_STATS);
+    wr32(g_mem, obj + COMP_STATS, 0);
+    g_mem[fixture + 0x42] = 1;
+    uint32_t a[2] = {fixture, a2};
+    call_this(rd32(g_mem, rd32(g_mem, st1) + 4), st1, 2, a);
+    if (rt_unwinding) return;
+    wr32(g_mem, obj + COMP_STATS, stats);
+}
+
+/* The names of the two tables of 2027-28 (stage name ids 0x413 and 0x414, make_season) on the screens of the MLS
+ * (season_round_names_game.c): the Division Series and the one table. NULL: the original's name. */
+const char *season_mls_stage_name(uint32_t obj, int id)
+{
+    if (!readable(obj) || rd32(g_mem, obj) != MLS_VTABLE || !divisions_on(obj)) return NULL;
+    return id == (int)GROUP_A ? "Division Series" : id == (int)GROUP_C ? "Overall" : NULL;
 }
 
 void o_00909400(void);
@@ -1069,6 +1534,37 @@ RT_WRAP(009094c0, mls_playoff)
     build_playoff(obj, 2);
     if (rt_unwinding) return;
     rt_ret_stdcall(0, 0);
+}
+
+/* Slot +0x30, 0x401b90: a jump to slot +0x30 of stage 3 (the class's final, 0x909923). In the new form the final is the
+ * last stage, a Cup_Stage of two clubs with +0x51 0x14 (as the class's, 0x9098ef; the rounds and the games of a series
+ * have 0x12; constructor 0x522e74, in the save at 0x521277). When the play-off ended before its final (mls_advance), the
+ * League's honours (0x684640, which reads rows 0 to 2) in the order of the regular season: the main table holds the
+ * play-off results too. */
+int season_mls_honours(uint32_t obj)
+{
+    if (!new_form(obj)) return 0;
+    int count = (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT);
+    uint32_t st = count >= 3 ? stage_at(obj, count - 1) : 0, win, second;
+    if (season_po_knockout_winners(st, &win, &second) && (int16_t)rd16(g_mem, st + COMP_CLUBS) == 2 &&
+        g_mem[st + 0x51] == 0x14) {
+        call_this(rd32(g_mem, rd32(g_mem, st) + 0x30), st, 0, NULL);
+        return 1;
+    }
+    uint32_t order[MLS_MAX_CLUBS], kept[MLS_MAX_CLUBS], table = rd32(g_mem, obj + COMP_TABLE);
+    int n = (int16_t)rd16(g_mem, obj + COMP_CLUBS);
+    if (!readable(table) || n < 2 || n > MLS_MAX_CLUBS) return 1;
+    int swap = regular_order(obj, order) == n;
+    for (int i = 0; i < n; i++) {
+        kept[i] = rd32(g_mem, table + (uint32_t)i * ROW_SIZE);
+        if (swap) wr32(g_mem, table + (uint32_t)i * ROW_SIZE, order[i]);
+    }
+    call_this(0x00684640u, obj, 0, NULL);
+    for (int i = 0; i < n; i++) wr32(g_mem, table + (uint32_t)i * ROW_SIZE, kept[i]);
+    if (!rt_unwinding)
+        fprintf(stderr, "recomp: mls: %d: no final, the honours by the regular season\n",
+                (int16_t)rd16(g_mem, obj + COMP_YEAR));
+    return 1;
 }
 
 /* The functions that read a stage number take 2 for the play-off and 3 or more for the final (0x908206, 0x908277,

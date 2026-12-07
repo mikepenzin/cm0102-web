@@ -121,6 +121,10 @@ int season_intl_finals_busy(int conf, int y, int doy);
  * off, the first edition after the start year, again every two years (Q232). NULL for a year with none. A
  * repeated edition is a static copy with its year, valid to the next call. */
 const SeasonNlGoldCup *season_intl_gold_edition(int year);
+/* 0.7.4 slice 28c (season_gold_cup.c): the draw day after the qualifying; 1 when the quarter-finals and semi-finals have no
+ * extra time. */
+void season_gold_cup_draw_day(uint32_t self);
+int season_gold_cup_pens(uint32_t self);
 
 /* 1 when day doy of year y lies in the days of a Gold Cup after the start year, from 2 days before its first day
  * to the end of its span (as season_intl_finals_busy). 0 outside a season game. The caller asks only when the game
@@ -309,9 +313,8 @@ void season_intl_ofc_template(void (*original)(void));
  * edition of one group, home and away (2008), the stage count of the group of 6 and its final (2004), and the stage
  * count of 2 again after them. */
 void season_intl_ofc_rules(uint32_t self);
-/* A load (intl_loaded): the edition of one group that an older build set up with two stages takes the stage count 0
- * and its group's matches of each team (+0xa7), so it ends with its group. */
-void season_intl_ofc_loaded(void);
+/* A load: a class whose one group of 4 was drawn on the original's set-up becomes the edition of one group. */
+void season_intl_ofc_loaded(uint32_t self);
 /* Slot +0x30 0x595160 of the OFC Nations Cup's edition of one group: League::record_season_honours 0x684640 in place
  * of the knockout's; of the group of 6: the final's in stage[0]; then the return. 1 when it ran
  * (season_cup_groups.c). */

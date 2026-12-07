@@ -20,11 +20,14 @@
 #include "season.h"
 #include "season_change.h"
 #include "season_cups.h"
+#include "season_cup_engine.h"
 #include "season_names.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+void season_calendar_move_cup_dates(uint32_t self, uint32_t count_at);      /* season_calendar_move_game.c */
 
 #define CUP_ROUND_COUNT 0x3cu       /* s16 */
 #define CUP_YEAR 0x40u              /* s16 season year */
@@ -90,8 +93,23 @@ static void table_made_stage(uint32_t self, uint32_t stage, uint32_t count_ptr, 
     if (stage != want || !season_code_on() || cups_off() || !readable(count_ptr)) return;
     const char *file = season_change_file(self);
     int season = cup_season(self);
-    const SeasonCupRow *row = season_cups_row(file, season);
+    const SeasonCupRow *row = season_cup_engine_lookup(file, season);
+    /* 0.7.4 slice 23: a season with no phases after one with phases (a Cup class) */
+    if (want == 0xffu && count_ptr == self + CUP_ROUND_COUNT && !season_cup_engine_groups_row(row)) {
+        season_cup_phases_end(self);
+        if (rt_unwinding) return;
+    }
     if (!row) return;
+    /* 0.7.4 slice 5: an engine row holds the whole knockout of the season (season_cup_engine.c). A Cup class gets the
+     * engine's table in place of this one; the knockout of ItaCup and HolCup is built when the class would make its
+     * groups, from this table as the class makes it. */
+    if (season_cup_engine_row(row)) {
+        int built = want == 0xffu && season_cup_engine_table(self, count_ptr, row);
+        if (logging())
+            fprintf(stderr, "recomp: cups: %s (0x%x) season %d, engine row %d: %s\n", file, self, season, row->season,
+                    built ? "table built" : want == 0xffu ? "not built" : "the class's knockout table");
+        return;
+    }
     int changed = apply_row(cpu.eax, (int16_t)rd16(g_mem, count_ptr), row);
     if (logging())
         fprintf(stderr, "recomp: cups: %s (0x%x) season %d, row %d: %s %d\n", file, self, season, row->season,
@@ -103,17 +121,34 @@ static void table_made(uint32_t self, uint32_t stage, uint32_t count_ptr)
     table_made_stage(self, stage, count_ptr, 0xffu);
 }
 
+/* 0.7.4 slice 24: the same for a class whose create_round_table another file wraps (SpaSuper 0x858960, wrapped in
+ * season_super_cups.c for the four-club seasons). */
+void season_kind_cups_table(uint32_t self, uint32_t stage, uint32_t count_ptr)
+{
+    table_made(self, stage, count_ptr);
+}
+
 /* The news of a row: with changing rules on, the cup that starts the season of a row says so. A row is a change by
  * design (the table holds only seasons in which a format changes), so the sentence does not check the rounds. */
 static void cups_after(const SeasonChange *c)
 {
     if (!c->started || cups_off()) return;
-    const SeasonCupRow *row = season_cups_row(c->file, c->season);
+    const SeasonCupRow *row = season_cup_engine_lookup(c->file, c->season);
     if (!row || row->season != c->season) return;
-    /* ItaCup and HolCup are League classes: their knockout stage is made later in the season (slice 21b). */
-    int league_cup = !strcmp(c->file, "ita_cup") || !strcmp(c->file, "hol_cup");
-    if (!league_cup && (int16_t)rd16(g_mem, c->comp + CUP_ROUND_COUNT) != row->rounds) return;
-    season_change_news("%s", row->sentence);
+    /* ItaCup and HolCup are League classes: their knockout stage is made later in the season (slice 21b). With an
+     * engine row (0.7.4 slice 5) HolCup builds its knockout at its draw, after this hook, so the sentence does not
+     * wait for it; a row that cannot be built writes its own log line (season_cup_engine.c). */
+    int league_cup = !strcmp(c->file, "ita_cup") || !strcmp(c->file, "hol_cup") ||
+                     !strcmp(c->file, "wel_lge_cup") || !strcmp(c->file, "kor_league_cup");
+    if (league_cup) {
+        /* 0.7.4 slice 24: an engine row of the two classes that build at the season start, not applied: no sentence. */
+        if (season_cup_engine_row(row) && (!strcmp(c->file, "wel_lge_cup") || !strcmp(c->file, "kor_league_cup")) &&
+            (int16_t)rd16(g_mem, c->comp + 0x3eu) != 0)
+            return;
+    } else if (season_cup_engine_groups_row(row)) {
+        if (!season_cup_phases_owns(c->comp)) return;
+    } else if ((int16_t)rd16(g_mem, c->comp + CUP_ROUND_COUNT) != row->rounds) return;
+    if (*row->sentence) season_change_news("%s", row->sentence);     /* none: the row changes the dates alone */
 }
 
 const SeasonRuleKind season_kind_cups = {"cups", NULL, NULL, NULL, NULL, NULL, cups_after};
@@ -226,20 +261,86 @@ RT_WRAP(007e9530, cups_rus_cup)
     if (!rt_unwinding) season_cup_groups_table(self, stage, count);     /* slice 21c: a group stage */
 }
 
+/* 0.7.4 slice 23: the Danish Cup, the Emperor's Cup and the J.League Cup (create_round_table, slot +0x3c, stage 0xff
+ * from set_up_rounds: DenCup 0x550c70 in vtable 0x969590, JapEmpCup 0x661ff0 in 0x96c9a0, JapJCup 0x665640 in
+ * 0x96cba8; each returns no table for another stage: 0x550c81, 0x662001, 0x665651). They are Cup classes: the same Cup code plays their
+ * rounds, so the same five fields hold the format, and an engine row builds the whole table (season_cup_engine.c). */
+void o_00550c70(void);
+RT_WRAP(00550c70, cups_den_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_00550c70();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
+void o_00661ff0(void);
+RT_WRAP(00661ff0, cups_jap_emp_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_00661ff0();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
+void o_00665640(void);
+RT_WRAP(00665640, cups_jap_j_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_00665640();
+    if (!rt_unwinding) table_made(self, stage, count);
+    if (!rt_unwinding) season_calendar_move_cup_dates(self, count);    /* 0.7.4 slice 22: the short season of 2026 */
+}
+
+/* 0.7.4 slice 24: NirCup 0x78a870 (vtable 0x96dac4), PolLgeCup 0x7ca7a0 (0x96e414), FinCup 0x592510 (0x96a360) and
+ * ScoChalCup 0x7ecc40 (0x96f374). Each returns no table for a stage other than 0xff (0x78a881, 0x7ca7b2, 0x592521,
+ * 0x7ecc51), and slot 10 of each is Cup's 0x5a8f60. */
+void o_0078a870(void);
+RT_WRAP(0078a870, cups_nir_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_0078a870();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
+void o_007ca7a0(void);
+RT_WRAP(007ca7a0, cups_pol_lge_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_007ca7a0();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
+void o_00592510(void);
+RT_WRAP(00592510, cups_fin_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_00592510();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
+void o_007ecc40(void);
+RT_WRAP(007ecc40, cups_sco_chal_cup)
+{
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    o_007ecc40();
+    if (!rt_unwinding) table_made(self, stage, count);
+}
+
 void o_0063ec50(void);
 RT_WRAP(0063ec50, cups_ita_cup)
 {
-    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1), first = rt_arg(2), out = rt_arg(3);
     o_0063ec50();
     if (!rt_unwinding) table_made_stage(self, stage, count, 7u);
+    if (!rt_unwinding) season_cup_engine_schedule(self, stage, count, first, out);  /* 0.7.4 slice 5 */
 }
 
 void o_005f36e0(void);
 RT_WRAP(005f36e0, cups_hol_cup)
 {
-    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1);
+    uint32_t self = cpu.ecx, stage = rt_arg(0) & 0xffu, count = rt_arg(1), first = rt_arg(2), out = rt_arg(3);
     o_005f36e0();
     if (!rt_unwinding) table_made_stage(self, stage, count, 0x13u);
+    if (!rt_unwinding) season_cup_engine_schedule(self, stage, count, first, out);  /* 0.7.4 slice 5 */
 }
 
 /* ---- The Russian Cup's new edition after a late final (O151, gate (a) pre-run on 53fba30a, 2008 start) ----

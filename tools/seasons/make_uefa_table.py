@@ -9,7 +9,8 @@ Usage:
     python3 -I tools/seasons/make_uefa_table.py --print    print the encoded rows
 
 Input: docs/research/rules-0.6.0/uefa-access.tsv (slice 23: the access list by association rank from 2009/10,
-read_access) and docs/research/rules-0.6.0/uefa.tsv, the rows of the seasons FIRST to LAST. Each season gives one row of
+read_access) and the uefa rows of docs/research/rules-0.6.0/continental.tsv (uefa.tsv up to 0.7.3), the rows of
+the seasons FIRST to LAST. Each season gives one row of
 the C table (season_uefa.h) from four rows of the part:
     european_cup    the Champions League row (not the qualifying path rows): the "Rounds (clubs):" list of its
                     format and the club count
@@ -37,7 +38,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-PART = os.path.join(ROOT, "docs", "research", "rules-0.6.0", "uefa.tsv")
+sys.path.insert(0, HERE)
+import make_rules  # noqa: E402
 ACCESS = os.path.join(ROOT, "docs", "research", "rules-0.6.0", "uefa-access.tsv")
 ACCESS_FIRST = 2009                 # Q369: the original's place brackets to 2008/09, the access list from 2009/10
 PLACE_TOKENS = {"G", "PO", "PO-CP", "PO-LP", "Q3", "Q3-CP", "Q3-LP", "Q2", "Q2-CP", "Q2-LP", "Q1", "PR"}
@@ -213,8 +215,7 @@ def ko_po(row):
 
 
 def read_rows():
-    with open(PART, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
+    rows = make_rules.group_rows("uefa")      # the uefa rows of continental.tsv (0.7.4, L18)
     out = []
     for season in range(FIRST, LAST + 1):
         key = f"{season}/{(season + 1) % 100:02d}"
@@ -420,9 +421,9 @@ def main(argv):
     if "--check" in argv:
         have = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         if have != want:
-            print(f"make_uefa_table.py: {OUT} is not the file that uefa.tsv gives: run the tool")
+            print(f"make_uefa_table.py: {OUT} is not the file that the uefa rows of continental.tsv give: run the tool")
             return 1
-        print("make_uefa_table.py: season_uefa_table.c matches uefa.tsv")
+        print("make_uefa_table.py: season_uefa_table.c matches the uefa rows of continental.tsv")
         return 0
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(want)

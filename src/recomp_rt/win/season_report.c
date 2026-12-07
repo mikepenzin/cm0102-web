@@ -25,7 +25,8 @@
  *     fixtures (+0x45 1, Comp::Comp 0x48c5bb) while the rules table gives its season clubs, with no club in its
  *     table (+0x3e 0) or an empty row (table +0xb1, rows of 0x3b bytes, the club at +0, 0x6826d0).
  * It only reads memory.
- * RECOMP_SEASON_JUMP=<year>: the game plays on with no match engine, and the program ends with code 0 after
+ * RECOMP_SEASON_JUMP=<year>: the game plays on with no match engine (RECOMP_FULL_PLAY keeps it, fullplay.c), and
+ * the program ends with code 0 after
  * the end report of the season that starts in that year. The test steps put the manager on holiday
  * (tests/seasons/rules_report_check.py), so the days pass with no input. A value that is not a year from 2001
  * to SEASON_YEAR_MAX stops the program at the start (season_report_init).
@@ -72,11 +73,18 @@
 #include "season.h"
 #include "season_rules.h"
 #include "season_cups.h"
+#include "season_cup_engine.h"
+#include "season_bra_third.h"
+#include "season_club_chain_game.h"
 #include "season_comps.h"
 #include "season_uefa.h"
+#include "season_den_playoffs.h"
 #include "season_split.h"
+#include "season_jap_vision.h"
+#include "season_shape.h"
 #include "season_sizes_arg.h"
 #include "season_comps.h"
+#include "fullplay.h"
 #include "../host.h"
 #include "../rt_host.h"
 
@@ -233,6 +241,7 @@ static void write_comp(FILE *f, int season, const char *phase, const char *slot,
         int up = (int8_t)g_mem[obj + 0xbe], po_up = (int8_t)g_mem[obj + 0xbf], po_down = (int8_t)g_mem[obj + 0xc0];
         int down = (int8_t)g_mem[obj + 0xc1];
         season_arg_report_places(obj, &up, &po_up, &po_down, &down);
+        season_den_report_places(obj, &down);
         snprintf(rules, sizeof rules, "%d\t%d\t%d\t%d\t%d\t0x%x\t%d\t%d", (int16_t)rd16(g_mem, obj + 0xa7),
                  up, po_up, po_down, down, rd16(g_mem, obj + 0xd9),
                  (int32_t)rd32(g_mem, obj + 0x1c),
@@ -240,16 +249,35 @@ static void write_comp(FILE *f, int season, const char *phase, const char *slot,
     }
     /* Slice 23: a UEFA cup of the access list counts its clubs, not its entry slots (season_uefa_qual.c). */
     int clubs = season_uefa_report_clubs(obj);
-    if (clubs < 0) clubs = (int16_t)rd16(g_mem, obj + 0x3e);
+    /* A League cup of the cup engine keeps no club in its own group (season_cup_engine.c): the engine's clubs. */
+    if (clubs < 0) clubs = season_cup_engine_report_clubs(obj);
+    if (clubs < 0) clubs = season_bra_third_report_clubs(obj);    /* the Série C's groups (season_bra_third.c) */
+    if (clubs < 0) clubs = (int16_t)rd16(g_mem, obj + 0x3e) - season_jap_vision_joined(obj);    /* X22 */
     /* Slice 24: a new competition of an original class has the file of its def (season_comps.h). */
     const char *file = season_comps_file(obj);
     if (!file) file = c ? c->file : "?";
+    /* A League object that plays a club chain (the OFC Champions League, season_club_chain_game.c) keeps its clubs in
+     * the chain's stages and none in its own table: the places of the chain's club list. */
+    if (clubs == 0 && league) {
+        const SeasonChain *chain = season_chain_playing(obj, file);
+        if (chain) clubs = season_chain_list(chain);
+    }
     fprintf(f, "comp\t%d\t%s\t%s\t%d\t%s\t%s\t%s\t0x%x\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", season, phase, slot, id,
             file, c ? c->cls : "?",
             c ? (league ? "league" : c->kind == SEASON_KIND_CUP ? "cup" : "comp") : "?", vt,
             (int16_t)rd16(g_mem, obj + 0x40), clubs, league ? season_split_meetings(obj) : (int16_t)rd16(g_mem, obj + 0x3c),
             g_mem[obj + 0x4a], g_mem[obj + 0x49], rules, name);
     if (c && c->kind == SEASON_KIND_CUP) write_cup_rounds(f, season, phase, slot, file, obj);
+    /* 0.7.4 slice 1: the format line, the shape key that the game built (season_shape.h). The end line also goes to
+     * the game's log, one line per competition and season. */
+    if (c) {
+        char key[1000];
+        season_shape_key(obj, file, c->kind, season, key, sizeof key);
+        fprintf(f, "format\t%d\t%s\t%s\t%s\t%d\t%s\n", season, phase, slot, file, (int16_t)rd16(g_mem, obj + 0x40),
+                key);
+        if (*phase == 'e')
+            fprintf(stderr, "recomp: format %d/%02d %s (%s): %s\n", season, (season + 1) % 100, file, name, key);
+    }
     if (sweep_on) sweep_comp(f, season, phase, file, c, obj);
 }
 
@@ -290,12 +318,12 @@ static void write_clubs(int season, const char *phase)
     }
 }
 
-static void write_season(int season, const char *phase)
+/* Each competition object of the report in report order, with its slot: t<i> for the object table (0xadadfc, count
+ * 0xadadf8), then e<entry>.<k> for an object of the league table entries (0xb63d60) that the object table does not
+ * hold. A slot names the same object after a save and its load: the load builds both tables in the order of the
+ * save. The shape notes go into a file next to a save by slot (season_shape_save, season_shape_load). */
+void season_report_each_object(void (*fn)(uint32_t obj, const char *slot, void *ctx), void *ctx)
 {
-    int y = 0, m = 0, d = 0;
-    win_game_date(&y, &m, &d);
-    fprintf(report, "season\t%d\t%s\t%04d-%02d-%02d\t%d\t%s\n", season, phase, y, m, d, season_start_year(),
-            season_changing_rules() ? "on" : "off");
     static uint32_t seen[MAX_COMPS];
     int nseen = 0;
     uint32_t table = rd32(g_mem, COMP_TABLE);
@@ -306,7 +334,7 @@ static void write_season(int season, const char *phase)
         if (!readable(obj)) continue;
         if (nseen < MAX_COMPS) seen[nseen++] = obj;
         snprintf(slot, sizeof slot, "t%d", i);
-        write_comp(report, season, phase, slot, obj);
+        fn(obj, slot, ctx);
     }
     for (uint32_t e = 0; e < ENTRY_COUNT; e++) {
         uint32_t entry = ENTRIES + e * ENTRY_SIZE;
@@ -320,9 +348,29 @@ static void write_season(int season, const char *phase)
             if (dup) continue;
             if (nseen < MAX_COMPS) seen[nseen++] = obj;
             snprintf(slot, sizeof slot, "e%u.%d", e, k);
-            write_comp(report, season, phase, slot, obj);
+            fn(obj, slot, ctx);
         }
     }
+}
+
+typedef struct { int season; const char *phase; } WriteAt;
+
+static void write_one(uint32_t obj, const char *slot, void *ctx)
+{
+    const WriteAt *at = ctx;
+    write_comp(report, at->season, at->phase, slot, obj);
+}
+
+static void write_season(int season, const char *phase)
+{
+    int y = 0, m = 0, d = 0;
+    win_game_date(&y, &m, &d);
+    fprintf(report, "season\t%d\t%s\t%04d-%02d-%02d\t%d\t%s\n", season, phase, y, m, d, season_start_year(),
+            season_changing_rules() ? "on" : "off");
+    WriteAt at = {season, phase};
+    season_report_each_object(write_one, &at);
+    if (season_shape_lost())                        /* 0.7.4 slice 1: shape notes or keys lost (season_shape.h) */
+        fprintf(report, "formatlost\t%d\t%s\t%d\n", season, phase, season_shape_lost());
     season_uefa_report(report, season, phase);      /* slice 22: the stages of the Champions League */
     season_cups_more_report(report, season, phase); /* slice 21c: super cups, group stages, new cups */
     if (*phase == 's') write_clubs(season, phase);
@@ -374,6 +422,7 @@ void season_report_init(void)
             fprintf(stderr, "cm0102_recomp: RECOMP_RULES_REPORT: cannot write %s.\n", path);
             exit(2);
         }
+        season_shape_set_on(1);                     /* 0.7.4 slice 1: keep the shape notes for the format lines */
         fprintf(report, "#bosman-rules-report\t2\n"
                 "columns\tseason\tphase\tslot\trecord\tfile\tclass\tkind\tvtable\tyear\tclubs\trounds\tsubs_used"
                 "\tbench\tmatches\tup\tplayoff_up\tplayoff_down\tdown\tflags\tabove\tbelow\tname\n");
@@ -385,7 +434,10 @@ void season_report_turn(void)
     if (jump_to < 0 && !report) return;
     if (!started) {
         started = 1;
-        if (jump_to >= 0) {
+        if (jump_to >= 0 && fullplay_on()) {        /* RECOMP_FULL_PLAY (fullplay.c): the engine stays on */
+            fprintf(stderr, "recomp: season jump to the end of %d/%02d with the match engine\n", jump_to,
+                    (jump_to + 1) % 100);
+        } else if (jump_to >= 0) {
             g_mem[MATCH_ENGINE_ON] = 0;
             fprintf(stderr, "recomp: season jump to the end of %d/%02d with no match engine\n", jump_to,
                     (jump_to + 1) % 100);

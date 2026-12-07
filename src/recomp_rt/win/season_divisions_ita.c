@@ -22,6 +22,7 @@
 #include "season_divisions_ita.h"
 #include "season_cup_sizes_west.h"
 #include "season_ita_second.h"
+#include "season_ita_c_playoff.h"
 #include "season_sizes.h"
 #include "season_sizes_ita.h"
 
@@ -48,7 +49,7 @@
 #define HUMANS 0xb7431cu                /* the manager list: 0x7875e0 (club) tells a human manager (0x6426ec) */
 
 #define F_RELEGATE_TO 0x006831a0u       /* thiscall (club, record, 1) ret 0xc: the club's division becomes record */
-#define F_PROMOTE_TO 0x006830b0u        /* thiscall (club, record, 1): as 0x64230c */
+#define F_PROMOTE_TO 0x006830b0u        /* thiscall (club, record, vacancy): 1 as 0x6422f4, 0 as 0x689d68 */
 #define F_PROMOTE_RELEGATE 0x00689c80u  /* league_promote_and_relegate, thiscall (upper, lower, 1, pairwise, up, down) */
 #define F_TIER_LIMIT 0x0068a980u        /* League::limit_club_division_tier, thiscall (1, 3, -3, 1) (0x6418e0) */
 #define F_SHUFFLE 0x004afbd0u           /* cdecl (array, count, k), as 0x6422de */
@@ -661,6 +662,11 @@ int season_ita_playout_final(uint32_t self, ItaPlayout *p, int *gone, int *safe)
 static void playout_build(void (*original)(void), int group_c)
 {
     uint32_t self = cpu.ecx;
+    /* 0.7.4 slice 10: a season of the Serie C play-offs builds its own stages (season_ita_c_playoff.c). */
+    if (season_ita_c_build(self)) {
+        if (!rt_unwinding) rt_ret_stdcall(0, 0);
+        return;
+    }
     int n = (int16_t)rd16(g_mem, self + 0x3e);
     if (!season_sizes_on() || (group_c && !season_ita_serie_c(self)) || n < 6 || n > MAX_CLUBS) {
         original();
@@ -712,8 +718,13 @@ RT_WRAP(00653e90, c2a_playout) { playout_build(o_00653e90, 1); }
  * number of Serie B's relegated rows: the three winners (status 5), then the play-off winners (status 0) by points,
  * then (when Serie B relegates more) the next rows by points (item 126). The other rows of status 0 or 5 take 0xff,
  * the status of a row that does not move (0x689df4). */
+/* The clubs that choose_promoted sends up, for the check after the moves (chain). */
+static uint32_t chosen_up[16];
+static int chosen_n;
+
 static void choose_promoted(uint32_t b, const uint32_t *g, int no_c)
 {
+    chosen_n = 0;
     int nb = (int16_t)rd16(g_mem, b + 0x3e), want = 0;
     for (int k = 0; k < nb && nb <= 60; k++) {
         int st = 0;
@@ -735,6 +746,19 @@ static void choose_promoted(uint32_t b, const uint32_t *g, int no_c)
         }
     }
     if (rt_unwinding) return;
+    /* 0.7.4 slice 10: in a season of the play-off of the three groups (season_ita_c_playoff.c) only its winners have
+     * status 0, and all of them go up with the group winners: two in 2018/19, when Serie B went from 19 to 20 clubs
+     * (rows ita-292, ita-309; it.wikipedia "Serie C 2018-2019": Pisa and Trapani). The pairs with Serie B then differ
+     * and each club moves on its own (the wrap of 0x689c80 in season_sizes.c). */
+    int down_b = want;
+    if (g[0] && season_ita_c_all_up(g[0])) {
+        int need = 0;
+        for (int i = 0; i < n; i++) need += c[i].rank < 2;
+        if (need > want) {
+            fprintf(stderr, "recomp: serie c: %d winners and play-off winners go up, %d down from Serie B\n", need, want);
+            want = need;
+        }
+    }
     /* By rank (winner, play-off winner, other), then points, then place, then group order. */
     for (int i = 1; i < n; i++)
         for (int j = i; j > 0; j--) {
@@ -749,6 +773,7 @@ static void choose_promoted(uint32_t b, const uint32_t *g, int no_c)
         if (i < want) {
             if (c[i].rank == 2) set_status(g[c[i].g], c[i].k, 5);
             up[c[i].g]++;
+            if (chosen_n < 16) chosen_up[chosen_n++] = c[i].club;
             fprintf(stderr, "recomp: serie c: up to Serie B: %.51s (group %c, status %d)\n", win_str(c[i].club + 0x04),
                     "ABC"[c[i].g], c[i].st);
         } else if (c[i].rank < 2) set_status(g[c[i].g], c[i].k, 0xff);
@@ -756,7 +781,7 @@ static void choose_promoted(uint32_t b, const uint32_t *g, int no_c)
     /* A group with no row of status 5 or 0 to choose: C2/A at the change into the era with the extra division (no_c),
      * or group C made at the change into the era without it (its clubs played no season in it, their rows hold 0xff). */
     fprintf(stderr, "recomp: serie c: %d up to Serie B (groups A %d, B %d, C %d), %d down from Serie B%s%s%s\n",
-            up[0] + up[1] + up[2], up[0], up[1], up[2], want, read[0] ? "" : ", group A not read",
+            up[0] + up[1] + up[2], up[0], up[1], up[2], down_b, read[0] ? "" : ", group A not read",
             read[1] ? "" : ", group B not read", read[2] ? "" : ", group C not read");
 }
 
@@ -803,6 +828,23 @@ static void chain(uint32_t serie_a)
         call_this(F_PROMOTE_RELEGATE, serie_a, 6, bg);
     }
     if (rt_unwinding) return;
+    /* A club that choose_promoted sent up and that is not in Serie B now (club +0x57) goes there on its own
+     * (League::move_club_to_division 0x6830b0, as the second-team code does). The cause (0.7.4 slice 10, found by the
+     * check of the moves): group C is ItaSerC2a, a class outside the size table, so the wrap of 0x689c80 in
+     * season_sizes.c keeps the B and C call in pairs; when the call of B and group A moved its clubs on their own
+     * (the counts differ and the next rows fit), every relegated row of Serie B had gone, and a row of group C had no
+     * partner (0x689d26..0x689d5d). The 2016 run of slice 10: the winner of group C stayed in group C. Serie B's
+     * relegated clubs have all left it by then, into one of the groups, and the regroup shares the groups' clubs
+     * out again. */
+    uint32_t serie_b = record_of(KEY_B);
+    for (int i = 0; i < chosen_n && !rt_unwinding; i++) {
+        if (rd32(g_mem, chosen_up[i] + 0x57u) == serie_b) continue;
+        uint32_t m[3] = {chosen_up[i], serie_b, 0};     /* 0, as a promotion of 0x689c80 (0x689d68, 0x689f0a) */
+        call_this(F_PROMOTE_TO, serie_a, 3, m);
+        if (!rt_unwinding)
+            fprintf(stderr, "recomp: serie c: %.51s goes up to Serie B on its own (no partner in the pairs)\n",
+                    win_str(chosen_up[i] + 0x04));
+    }
     /* The relegated rows of each group (status 3) go to the Serie D data division, as exchange_serie_d_clubs does
      * for C2 (0x642317..0x6423e6), and as many clubs of the Serie D come up (0x6422a3..0x64230c), into group C
      * (the regroup then puts each club in its group). Q620, Q622. */
@@ -1387,6 +1429,7 @@ RT_WRAP(00653b90, c2a_set_up_rules)
     uint32_t a = cpu.eax;
     c2_link(o);
     if (!rt_unwinding && season_ita_serie_c(o)) season_sizes_ita_playout_places(o);   /* group C, open item 253 */
+    if (!rt_unwinding) season_ita_c_rules(o);      /* 0.7.4 slice 10: the Serie C play-off */
     cpu.eax = a;
 }
 RT_WRAP(00658050, c2b_set_up_rules) { uint32_t o = cpu.ecx; o_00658050(); if (!rt_unwinding) { uint32_t a = cpu.eax; c2_link(o); cpu.eax = a; } }

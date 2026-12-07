@@ -75,7 +75,7 @@ def history():
     for y in range(1990, 2035, 4):                                    # World Finals: no host in 2034, then none
         rows.append((10, y, side(y % 8), side((y + 3) % 8), side((y + 5) % 8), side(y % 7) if y < 2034 else -1))
     want |= {("no-host", "World Finals", 2034), ("missing", "World Finals", 2038),
-             ("next-edition", "World Finals", 2200)}
+             ("next-edition", "World Finals", 2200), ("draw-date", "World Finals", 2200)}     # issue 207
     for y in range(1996, 2041, 4):                                    # Euro Finals: 2028 twice
         rows.append((11, y, side(y % 3), side((y + 1) % 3), side((y + 2) % 3), side(y % 3)))
     rows.append((11, 2028, side(2), side(0), side(1), side(1)))
@@ -809,6 +809,45 @@ def duty_dates_rule():
     return []
 
 
+def draw_part(day, offset, year, b49=7, drawn=0):
+    """The bytes of a League save part from +0x24 to the year +0x40 (history_check.DRAW), after some stats bytes."""
+    return (b"\x00" * 40 + b"\xff\xff\xff\xff" + bytes([b49, 3]) + struct.pack("<hhi", day, offset, drawn)
+            + b"\x00" + struct.pack("<hh", 1, 4) + struct.pack("<h", year) + b"\x00" * 20)
+
+
+def draw_date_rule():
+    """Issue 207: the draw date of each international competition in a save, and the check of its year."""
+    import types
+    sys.path.insert(0, HERE)
+    import history_check
+    bad = []
+    for part, want in ((draw_part(91, 0, 2034), (91, 0, 0, 2034)), (draw_part(239, -1, 2067, drawn=1),
+                                                                     (239, -1, 1, 2067)),
+                       (draw_part(360, -1, 2200), (360, -1, 0, 2200)), (draw_part(91, 0, 2034, b49=6), None)):
+        found = next((m for m in history_check.DRAW.finditer(part)), None)
+        got = struct.unpack("<hhih", b"".join(found.groups())) if found else None
+        if got != want:
+            bad.append(f"draw part {part[40:63].hex()}: {got}, not {want}")
+    comps = {1: {"name": "FIFA World Cup"}, 2: {"name": "AFC Asian Cup"}, 3: {"name": "FIFA Confederations Cup"},
+             4: {"name": "FIFA World Cup qualification (AFC)"}, 5: {"name": "Copa América"}}
+    rules = history_check.Rules(os.path.join(HERE, "competitions.tsv"), os.path.join(HERE, "history_names.tsv"))
+    for save_year, draws, want in (
+            (2031, {1: (2034, 91, 0, 0), 2: (2035, 239, -1, 0), 3: (2999, 53, 0, 0), 4: (2030, 81, 2, 1)}, []),
+            (2035, {1: (2200, 360, -1, 0)}, [("FIFA World Cup", 2200)]),       # issue 207: 27 December 2199
+            (2035, {1: (2034, 91, 165, 0)}, [("FIFA World Cup", 2034)]),       # an offset out of its edition
+            (2034, {5: (2035, 62, 1, 0)}, [("Copa América", 2035)]),
+            (2031, {4: (2030, 81, 3, 0)}, [("FIFA World Cup qualification (AFC)", 2030)]),
+            (2033, {1: (2034, 400, 0, 0)}, [("FIFA World Cup", 2034)]),
+            (2041, {2: (2012, 48, 0, 0)}, [("AFC Asian Cup", 2012)]),           # a day long past, never drawn
+            (2041, {2: (2019, 236, -1, 1)}, []),            # drawn: a stalled edition is the missing check's
+            (2197, {5: (2200, 80, 0, 0)}, [])):             # 2200 is the real next Copa America (2028 + 4k)
+        game = types.SimpleNamespace(draws=draws, comps=comps, date=(save_year, 200))
+        got = [(f[1], f[2]) for f in history_check.draw_dates(game, rules)]
+        if got != want:
+            bad.append(f"draw_dates {save_year} {draws}: {got}, not {want}")
+    return bad
+
+
 def linked_u21_rule():
     """Item 299: history_known.tsv accepts the duty clash of a linked under-21 squad in the Copa Sudamericana 2003 as
     design (item 162), in a changing-rules game only, and no other duty clash."""
@@ -1229,6 +1268,7 @@ def main():
     bad += euro_holders_rule()
     bad += save_date_rule()
     bad += linked_u21_rule()
+    bad += draw_date_rule()
 
     for b in bad:
         print("FAIL  " + b)

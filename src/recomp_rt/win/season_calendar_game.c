@@ -29,6 +29,7 @@
 #include "season_change.h"
 #include "season_rules.h"
 #include "season_calendar.h"
+#include "season_calendar_move.h"
 #include "season_sizes.h"
 #include "season_template.h"
 
@@ -126,6 +127,7 @@ static void write_entry(int state, int y, const char *why)
 /* The rows of the moved files follow the move while it can happen in this game (season_rules_row_of). */
 static void set_moved(void)
 {
+    season_move_register();
     season_rules_set_moved(season_sizes_on() &&
                            (season_start_year() >= SEASON_CAL_FIRST || season_changing_rules()));
 }
@@ -137,6 +139,7 @@ RT_WRAP(00669180, create_all_comps)
     set_moved();
     o_00669180();
     if (rt_unwinding) return;
+    season_move_comps_made();       /* the calendar moves of the rules table (0.7.4 slice 6) */
     uint32_t p = ire_prm();
     if (!p) return;
     int edition = (int16_t)rd16(g_mem, p + COMP_YEAR);
@@ -167,8 +170,12 @@ RT_WRAP(00830520, set_game_start_date)
 {
     int y = season_start_year();
     set_moved();
+    /* The calendar moves of the rules table (0.7.4 slice 6): a game that starts in the long season or after it, with
+     * Russia as the main nation, starts on the start of that season. */
+    season_move_start_date_before(y);
     if (state_of(y) != SEASON_CAL_YEAR) {
         o_00830520();
+        season_move_start_date_after();
         if (!rt_unwinding) log_start();
         return;
     }
@@ -177,6 +184,7 @@ RT_WRAP(00830520, set_game_start_date)
     write_entry(SEASON_CAL_YEAR, y, "the start date");
     o_00830520();
     memcpy(g_mem + ENTRY_AT, keep, ENTRY_SIZE);
+    season_move_start_date_after();
     if (!rt_unwinding) log_start();
 }
 

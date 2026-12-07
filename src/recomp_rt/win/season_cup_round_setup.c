@@ -23,6 +23,7 @@
  * round +0xab has a tie state above 0 and nothing changes. A fault of the original that long games reach: the fix acts
  * in every game, the base game too, and RECOMP_ORIGINAL_FAULTS=keep turns it off (original_faults.c). */
 #include "win.h"
+#include "season_ned_playoff.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,6 +55,10 @@ RT_WRAP(0051c800, cup_set_up_round)
 {
     uint32_t cup = cpu.ecx;
     int arg = (int)rt_arg(0);
+    if (season_ned_playoff_round_waits(cup, (int8_t)arg)) {     /* item 307: as its own wait 0x51c9ab, which gives 1 */
+        rt_ret_stdcall(1, 1);
+        return;
+    }
     int rounds = readable(cup) ? (int16_t)rd16(g_mem, cup + ROUNDS) : 0, next = readable(cup) ? (int8_t)g_mem[cup + SET_UP] : -1;
     uint32_t all = readable(cup) ? rd32(g_mem, cup + TIE_TABLE) : 0;
     uint32_t ties = readable(all) && next >= 0 && next < rounds && rounds <= 64 ? rd32(g_mem, all + 4u * (uint32_t)next) : 0;

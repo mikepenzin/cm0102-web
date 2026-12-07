@@ -1,6 +1,7 @@
 /* The substitute rule lookup (season_subs_rule.h). Host code only. */
 #include "season_subs_rule.h"
 #include "season_rules.h"
+#include "season_tie_rules.h"
 
 #include <stddef.h>
 
@@ -27,9 +28,9 @@ int season_subs_rule(int season, const char *file, int *used, int *bench)
     return season_subs_rule_from(season, file, used, bench, NULL, NULL);
 }
 
-int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
+/* The rules table part of season_subs_rule_from. */
+static int rules_counts(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
 {
-    if (!file) return 0;
     int found = 0;
     for (int n = 0; found != (SEASON_SUBS_USED | SEASON_SUBS_BENCH); n++) {
         const SeasonRule *r = season_rules_find(season, file, n);
@@ -80,6 +81,40 @@ int season_subs_rule_from(int season, const char *file, int *used, int *bench, i
             }
         }
         want &= ~stop;
+    }
+    return found;
+}
+
+int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
+{
+    if (!file) return 0;
+    /* Slice 7 of 0.7.4 (L11): the counts of the tie rules table (tools/seasons/tie_rules.tsv, the cups and
+     * continental competitions). A count of that table wins over a count of the rules table that comes from an
+     * earlier season (a carried count, or none); the count of the season's own row of the rules table stays. No count
+     * of a season before SEASON_SUBS_ERA reaches a season from it on, as in the rules table. */
+    int found, u = 0, b = 0, uf = 0, bf = 0;
+    found = rules_counts(season, file, &u, &b, &uf, &bf);
+    int tu = 0, tb = 0, tuf = 0, tbf = 0;
+    int tie = season_rules_count() ? season_tie_counts(file, season, &tu, &tb, &tuf, &tbf) : 0;   /* no table: none */
+    if ((tie & 1) && !(season >= SEASON_SUBS_ERA && tuf < SEASON_SUBS_ERA) &&
+        (!(found & SEASON_SUBS_USED) || uf < tuf)) {
+        u = clamp(tu);
+        uf = tuf;
+        found |= SEASON_SUBS_USED;
+    }
+    if ((tie & 2) && !(season >= SEASON_SUBS_ERA && tbf < SEASON_SUBS_ERA) &&
+        (!(found & SEASON_SUBS_BENCH) || bf < tbf)) {
+        b = clamp(tb);
+        bf = tbf;
+        found |= SEASON_SUBS_BENCH;
+    }
+    if (found & SEASON_SUBS_USED) {
+        if (used) *used = u;
+        if (used_from) *used_from = uf;
+    }
+    if (found & SEASON_SUBS_BENCH) {
+        if (bench) *bench = b;
+        if (bench_from) *bench_from = bf;
     }
     return found;
 }

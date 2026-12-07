@@ -27,6 +27,11 @@
  * has no such row (also for a season outside the table). */
 int season_subs_rule(int season, const char *file, int *used, int *bench);
 
+/* 0.7.4 slice 7 (L11): the counts of the tie rules table (season_tie_rules.h, tools/seasons/tie_rules.tsv) join the
+ * rules table's. A count of that table wins over a count that the rules table carries from an earlier season, or
+ * gives none; the count of the season's own row of the rules table stays. A count of a season before SEASON_SUBS_ERA
+ * does not reach a season from it on. Both functions here give the joined counts. */
+
 /* season_subs_rule, and the season of the row that gave each count found (*used_from, *bench_from; either may be
  * NULL), written only for the counts found. */
 int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from);
