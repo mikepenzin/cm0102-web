@@ -587,9 +587,9 @@ store does not answer a page
 **Who has cloud saves.** The accounts in `CM_CLOUD_USERS`, every account with `CM_CLOUD_FOR=everyone`, and the
 Google emails with a running Buy Me a Coffee membership of a level that gives them (`members/<sha256 of the
 email>.json`, Payments, below), the accounts whose record in the store (`accounts/<id>.json`) says `"plan": "cloud"`
-until `planUntil`: an older Paddle subscription sets that, or you by hand in the Tigris console. And the accounts an admin gave Cloud
+until `planUntil`: you set that by hand in the Tigris console. And the accounts an admin gave Cloud
 Saves on the admin page (Give, in the Cloud Saves column of People): the record then holds `"given": { by, at }`, a
-field of its own that Paddle's events leave as it is, and Take back removes it. A gift is as good as a payment: the
+field of its own, and Take back removes it. A gift is as good as a payment: the
 player's Account dialog says "Given to this account", from the page's next load.
 
 **What players see.** The start box of a first visit, the Account dialog and Saved games show the two plans: Free
@@ -600,14 +600,22 @@ email to join with; the button opens the membership page of Buy Me a Coffee in a
 The page then asks the server every 5 seconds for 20 minutes, and at once when the player comes back to its tab, and
 turns Cloud Saves on by itself once Buy Me a Coffee's webhook has come; the running game's saves go up. A member has a
 Your membership button (Buy Me a Coffee: change, pause, cancel); a member of a level without Cloud Saves is told so.
-An account of an older Paddle subscription keeps Manage subscription (Paddle's portal). After the first save in a browser, a
+After the first save in a browser, a
 player without Cloud Saves gets one message about them.
 
 **Payments (Buy Me a Coffee).** Cloud Saves are sold as a membership on Buy Me a Coffee, paid by the month or by the year. Its webhook
 (`/api/coffee/webhook`, signed: `x-signature-sha256` is the hex HMAC-SHA256 of the body with the webhook's signing
 secret, `billing.mjs`) names the supporter's email; the server keeps the membership by that email
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
-name, no amount), so a player may join before signing in. The account whose Google email is that email has Cloud
+name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
+cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
+over goes with the account. A record that is over and whose email no account has is removed by a sweep, each 6 hours
+(`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The sweep removes
+only the version it read, so a renewal that Buy Me a Coffee writes meanwhile stays: a DELETE with If-Match on its ETag
+where the store honours that, else a conditional PUT that blanks the record (`{ on, swept }`, nothing of the member)
+and keeps the key. The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
+honours If-Match on DELETE" or "does not"). Tigris documents If-Match on PutObject; for a DELETE its docs say only
+that a failed condition answers 412 (`test/membersweep.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
 one canceled for the period's end until then, a paused or canceled one none. Its level counts as a site level
 (`CM_LEVELS`, "Levels and early access" below): Squad Player and up have Cloud Saves. An older event of the same membership than the last one (a retry) changes nothing; a test
@@ -621,27 +629,8 @@ the admin page. An account with a running membership cannot be deleted until it 
    Send test event: `fly logs` shows `Buy Me a Coffee test event …: the signature holds`.
 3. The settings below (`BMC_*`, `CM_COFFEE_URL`, `CM_SELLER`, `CM_CONTACT`).
 
-**Payments (Paddle, older subscriptions).** With `BMC_WEBHOOK_SECRET` set, the page sells memberships only; Paddle's
-webhook and Manage subscription keep working for the subscriptions bought through it while `PADDLE_*` stay set.
-Paddle is the merchant of record: it sells the subscription, takes the payment and the sales
-tax and VAT, and tells the server with signed webhooks (`billing.mjs`). The server keeps no payment data: the
-subscription's id, customer id and state in the account record. An active subscription gives Cloud Saves to the end
-of its billing period plus three days (for the renewal's webhook), a past-due one a week, a canceled or paused one
-none; a cancel for the end of the period keeps them until then. An account with a running subscription cannot be
-deleted until the subscription is canceled. In Paddle (start in the sandbox, `sandbox-vendors.paddle.com`):
-
-1. Catalog, Products: Cloud Saves, with a price of $5 a month (recurring). Keep the price id (`pri_...`).
-2. Developer tools, Authentication: a client-side token (`test_...` in the sandbox, `live_...` for real), and, for
-   Manage subscription, an API key with the permission `customer_portal_session.write`.
-3. Developer tools, Notifications: a destination `https://<your-app>.fly.dev/api/paddle/webhook` with the events
-   `subscription.created`, `subscription.updated`, `subscription.activated`, `subscription.canceled`,
-   `subscription.past_due`, `subscription.paused` and `subscription.resumed`. Keep its secret key.
-4. Website approval (My account, Settings, or Checkout): the domain `<your-app>.fly.dev`. Paddle checks the site: the
-   pricing, terms, refund and privacy pages are there, named in `CM_SELLER` and `CM_CONTACT`, and the terms say Paddle
-   is the merchant of record. Once it is approved, Checkout settings, Default payment link: `https://<your-app>.fly.dev/`.
-   Without both, Paddle's checkout opens with "Something went wrong".
-5. The settings below (`PADDLE_*`, `CM_SELLER`, `CM_CONTACT`). For real payments, repeat 1 to 3 in the live account
-   and leave out `PADDLE_ENV`.
+**Paddle** was the first way to pay, and was removed on 7 December 2026: no one had a subscription through it. Its
+route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way to pay.
 
 **Set it up** (once). It is off until all of these are set; the server says at the start which ones are missing.
 
@@ -672,12 +661,9 @@ deleted until the subscription is canceled. In Paddle (start in the sandbox, `sa
 | `CM_CLOUD_USERS` | emails with cloud saves, comma-separated |
 | `CM_CLOUD_FOR` | `everyone`: every signed-in account has cloud saves |
 | `CM_PRICE` | the monthly price of the Squad Player level on Buy Me a Coffee, which the page and the pricing page name (default `$5 a month`). No page names another level's price, and the terms name no amount: each level's price is its own there |
-| `PADDLE_CLIENT_TOKEN`, `PADDLE_PRICE_ID`, `PADDLE_WEBHOOK_SECRET` | Paddle's checkout: the client-side token, the price id (more than one, comma-separated, are all taken; the first is sold), the notification destination's secret |
-| `PADDLE_ENV` | `sandbox` for Paddle's sandbox; unset for real payments |
-| `PADDLE_API_KEY` | for Manage subscription; without it the button leads to paddle.net |
 | `CM_SELLER`, `CM_CONTACT` | your name and contact email, on the terms, refund, privacy and pricing pages; the name also ends the footer "Made with ♥ by …" of those pages and of the game's page (a strip under the game; not in full screen or on a short screen) |
 | `CM_YOUTUBE_URL` | the YouTube channel of the how-to videos (an `https` address of youtube.com or youtu.be): "Video guides" in the game page's footer and a line in Help |
-| `CM_UPGRADE_URL` | without Buy Me a Coffee and Paddle: where "Get Cloud Saves" leads |
+| `CM_UPGRADE_URL` | without Buy Me a Coffee: where "Get Cloud Saves" leads |
 | `BMC_WEBHOOK_SECRET` | the signing secret of the Buy Me a Coffee webhook; with it (and a membership page) Cloud Saves are sold as a membership |
 | `BMC_MEMBERSHIP_URL` | the membership page (`https://`); default `CM_COFFEE_URL` + `/membership` |
 | `CM_LEVELS` | the Buy Me a Coffee level names (or ids), lowest first, comma separated, any case: the first is Supporter, the second Squad Player, any later one Club Legend (default `Supporter,Squad Player,Club Legend`); a level not in it counts as Supporter |
@@ -779,7 +765,7 @@ game's code addresses: `docs/research/2026-11-10-save-editor.md`.
 Every account has a level (`levels.mjs`), each with everything below it: **Free** (what everyone gets), **Supporter**
 (the same, as a thank-you), **Squad Player** (Membership: Cloud Saves and the full Scout) and **Club Legend** (Squad
 Player, and early access). A player with no account is Free. The level is the highest of: the running Buy Me a Coffee
-membership of the account's email (its level through `CM_LEVELS`), a Paddle subscription (Squad Player), a gift of the
+membership of the account's email (its level through `CM_LEVELS`), a gift of the
 admin page (Squad Player or Club Legend; `grants/<id>.json`, one kept before levels is Squad Player), the server's
 lists (`CM_CLOUD_FOR`, `CM_CLOUD_USERS`, a plan set by hand: Squad Player) and being an admin (Club Legend, so the
 admin sees what Club Legends see). `/api/me` says `user.level` (`free`, `supporter`, `squad`, `legend`); `user.cloud`
@@ -1688,9 +1674,7 @@ What to know about the Asyncify engine:
   arithmetic; the sign-in (state, PKCE, a token for another app or with no verified email is refused), the cookies, the
   cloud saves API (conflicts, limits, checks, account deletion) and the sync plan; Buy Me a Coffee's signatures and
   membership events (join, by email in any case, before the sign-in, cancel for the period's end, pause, a retry, a
-  level without Cloud Saves, a test event, the account deletion); Paddle's signatures, the
-  subscription events (buy, cancel for the end of the period, a late event, the cancel), the portal link, and the
-  pricing, terms, refunds and privacy pages; the save editor's model (the run code, Date.cpp dates, the ratings of
+  level without Cloud Saves, a test event, the account deletion); the pricing, terms, refunds and privacy pages; the save editor's model (the run code, Date.cpp dates, the ratings of
   0x544380 and 0x5442f0 and the bytes for them, a saved game read and written with only its staff and player tables
   changed); the data set editor's model (names, clubs, a move that keeps the squad lists packed, a new player with the
   tables after him moved, refusals that leave nothing behind). The editors were also checked on the real 3.9.68 files:
@@ -1705,10 +1689,10 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
-  Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does), Paddle.js and the
+  Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does) and the
   engine: the plans in the start box, the sign-in from the start box and from a small window while the game runs, the
   saves of the cloud before the game starts, a save going up, Remove, a save changed on two devices, a second device,
-  sign-out, a free account that buys Cloud Saves while its game runs (checkout, webhook, the save goes up), and one
+  sign-out, a free account's plans on a server that sells nothing (no payment script loads), and one
   that joins as a Buy Me a Coffee member in another tab (webhook, Cloud Saves on by themselves, Your membership).
   Needs Playwright.
 - `CM_VIDEO_SAVE=<a .sav> NODE_PATH=$(npm root -g) node web/test/make-videos.mjs <folder> [editor|app]`: the two

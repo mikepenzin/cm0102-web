@@ -115,7 +115,7 @@ test('without its settings the server has no accounts, and says so to the page',
 
 test('sign in with Google: the account, the session cookie, and a free plan', async () => {
   const b = browser();
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
   google.user = { sub: '1000001', email: 'player@example.com', email_verified: true, name: 'A Player' };
   const back = await b.signIn();
   assert.equal(back.status, 303);
@@ -136,7 +136,7 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   assert.equal((await b.send('PUT', '/api/saves/a.sav', gzipSync(fakeSaveBytes()))).status, 403);
   // Signing out.
   assert.equal((await b.send('POST', '/auth/logout')).status, 204);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
 });
 
 test('statistics of an account: a new one is counted from its sign-in, even after a No in the browser; an older one is told once; the player turns them off and on', async () => {
@@ -363,7 +363,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   // Delete the account: its saves, its record and the session go.
   assert.equal((await b.send('DELETE', '/api/account')).status, 204);
   assert.equal([...s3fake.objects.keys()].some((k) => k.includes('2000002')), false);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
 });
 
 test('a deleted account\'s session kept on another device: signed out there, and it changes nothing', async () => {
@@ -473,7 +473,7 @@ test('a plan of "cloud" in the account record gives cloud saves', async () => {
   assert.equal(me.cloudFrom, 'given', 'the Account dialog says: given to this account');
   assert.equal(JSON.parse(s3fake.objects.get('grants/3000004.json').body).by, 'boss@example.com');
   assert.equal(JSON.parse(s3fake.objects.get('accounts/3000004.json').body).planUntil, '2020-01-01T00:00:00Z', 'the record is not touched');
-  // The record written again from an old copy (as a sign-in or Paddle's event may): the gift stays.
+  // The record written again from an old copy (as a sign-in may): the gift stays.
   await createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true })
     .put('accounts/3000004.json', Buffer.from(JSON.stringify({ sub: '3000004', email: 'lapsed@example.com', plan: 'free', planUntil: null })), { type: 'application/json' });
   await c.signIn();

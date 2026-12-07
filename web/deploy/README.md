@@ -240,7 +240,7 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secrets (`BMC_WEBHOOK_SECRET`, Paddle's): Buy Me a Coffee calls the main app.
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
    ```bash
@@ -322,14 +322,9 @@ default); it replaces `BMC_CLOUD_LEVELS`, which still works alone (`fly logs` sa
 BMC_CLOUD_LEVELS` once `CM_LEVELS` is set). Club Legends get new features and Library databases early: the admin page's
 **Early access** tab and the library form's day (`web/README.md`, "Levels and early access").
 
-Paddle, the first way (subscriptions bought through it keep working while its settings stay):
-
-```bash
-fly secrets set PADDLE_ENV=sandbox PADDLE_CLIENT_TOKEN=test_… PADDLE_PRICE_ID=pri_… PADDLE_WEBHOOK_SECRET=pdl_ntfset_… \
-  PADDLE_API_KEY=pdl_sdbx_apikey_… CM_SELLER="<your name>" CM_CONTACT=<your email>
-```
-
-For real payments: the live token, price, secret and key, and `fly secrets unset PADDLE_ENV`.
+Paddle, the first way to pay, was removed on 7 December 2026 (no one had a subscription through it). Its settings
+are unused; once: `fly secrets unset PADDLE_ENV PADDLE_CLIENT_TOKEN PADDLE_PRICE_ID PADDLE_WEBHOOK_SECRET PADDLE_API_KEY`
+(names that are not set are skipped with a warning).
 
 `fly secrets set` restarts the app with them. `fly logs` then shows `accounts and cloud saves: on`; if a setting is
 missing it names it. The secrets stay on the app: a later `fly deploy` keeps them.
@@ -490,9 +485,7 @@ vault off and lists none of the player's saves. So do not deploy a commit from b
 | `accounts and cloud saves: off, missing …` | Set the named secrets (Accounts and cloud saves) |
 | Google says `redirect_uri_mismatch` | The client's Authorized redirect URI must be exactly `https://<your-app>.fly.dev/auth/google/callback` |
 | Only some Google accounts can sign in | The Google app is still "Testing": Audience, Publish app |
-| The checkout says "Something went wrong" | Paddle has not approved the domain yet (Website approval), or there is no Default payment link (Checkout settings: `https://<your-app>.fly.dev/`), or the token and the price are of different environments (`test_` is the sandbox) |
 | Joined, but Cloud Saves stay off | the admin page's Members tab: the last notification says what came of it. `refused` means `BMC_WEBHOOK_SECRET` is not the webhook's signing secret; `not in CM_LEVELS` means `CM_LEVELS` lacks that level's name (it counts as Supporter); a Supporter has no Membership by design; a membership listed but "not seen": they joined with another email than their Google account's (Give Squad Player or Club Legend on the admin page) |
-| Paid with Paddle, but Cloud Saves stay off | `fly logs`: a `Paddle notification refused` line means `PADDLE_WEBHOOK_SECRET` is not the destination's secret; `price … is not one of PADDLE_PRICE_ID` names the price to add |
 
 The first visit after a quiet time wakes the machine, which takes a few seconds.
 

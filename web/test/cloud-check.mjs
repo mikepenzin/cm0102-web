@@ -15,7 +15,7 @@ import { createCloud } from '../cloud.mjs';
 import { createLibrary } from '../library.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createS3 } from '../s3.mjs';
-import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, paddleEvent, signCoffee, signPaddle } from './fakes.mjs';
+import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, signCoffee } from './fakes.mjs';
 import { writeZip } from '../zip.js';
 
 const require = createRequire(import.meta.url);
@@ -43,15 +43,7 @@ const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKe
 const logs = [];
 const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40),
   cloudUsers: ['player@example.com'], maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), price: '$5 a month',
-  isAdmin: (email) => email === 'player@example.com', storeTtl: 0,
-  paddle: { env: 'sandbox', clientToken: 'test_token', priceIds: ['pri_cloud_month'], webhookSecret: 'pdl_ntfset_check', apiKey: null, apiBase: null } });
-// Paddle.js, as far as the page uses it: Initialize, and a checkout that completes at once. The test then sends the
-// webhook that Paddle would send.
-const FAKE_PADDLE = `window.Paddle = {
-  Environment: { set(e) { window.__paddleEnv = e; } },
-  Initialize(o) { window.__paddleInit = o; },
-  Checkout: { open(o) { window.__paddleOpen = o; setTimeout(() => window.__paddleInit.eventCallback({ name: 'checkout.completed', data: {} }), 200); } },
-};`;
+  isAdmin: (email) => email === 'player@example.com', storeTtl: 0 });
 const library = createLibrary({ s3, presign: (m, k, o) => cloud.presign(m, k, o), isDirect: () => cloud.isDirect(), log: (t) => logs.push(t) });
 const server = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats({ store: statsStore(s3) }), statsMode: 'optout', library,
   admins: ['player@example.com'] });
@@ -414,10 +406,12 @@ try {
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
 
-  // ---- A free account buys Cloud Saves while its game runs: Paddle's checkout, the webhook, the saves go up. ----
+  // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
+  // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----
   google.user = { sub: '5000005', email: 'free@example.com', email_verified: true, name: 'Free Player' };
   const dctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  await dctx.route('https://cdn.paddle.com/paddle/v2/paddle.js', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_PADDLE }));
+  const outside = [];
+  dctx.on('request', (r) => { if (!r.url().startsWith(BASE)) outside.push(r.url()); });
   const d = await dctx.newPage();
   d.on('pageerror', (e) => errors.push(e.message));
   await d.goto(`${BASE}/auth/google/start?mode=page`);
@@ -428,32 +422,12 @@ try {
   await d.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await d.click('#account-open');
   const free = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free)
-    && (await d.textContent('#account-buy')) === 'Become a member · $5 a month', free.slice(0, 200));
-  check('and the refund and renewal terms by the button', /cancel any time\. A full refund within 14 days/.test(free));
+  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free), free.slice(0, 200));
+  check('nothing to buy on this server: said so, no buy button', /Membership is not on sale yet/.test(free) && await d.locator('#account-buy').count() === 0);
+  check('no payment provider\'s script loads', !outside.some((u) => /paddle/i.test(u)), outside.join(', '));
   await shot(d, 'free');
-  await d.click('#account-buy');
-  await d.waitForFunction(() => window.__paddleOpen, null, { timeout: 10000 });
-  const opened = await d.evaluate(() => ({ open: window.__paddleOpen, env: window.__paddleEnv, token: window.__paddleInit?.token, dialog: document.getElementById('account').open }));
-  check('the checkout opens with the price, the email and this account\'s mark; the dialog gives way to it',
-    opened.open.items[0].priceId === 'pri_cloud_month' && opened.open.customer.email === 'free@example.com' && /^5000005\./.test(opened.open.customData.account)
-      && opened.env === 'sandbox' && opened.token === 'test_token' && opened.dialog === false, JSON.stringify(opened).slice(0, 300));
-  // Paddle's webhook, a moment after the payment.
-  await new Promise((r) => setTimeout(r, 1500));
-  const raw = JSON.stringify(paddleEvent('subscription.created', { ref: opened.open.customData.account }));
-  const hooked = await fetch(`${BASE}/api/paddle/webhook`, { method: 'POST', body: raw, headers: { 'paddle-signature': signPaddle(raw, 'pdl_ntfset_check') } });
-  check('the webhook is taken', hooked.status === 200);
-  await waitFor('Membership on', async () => /You are a member: Cloud Saves are on/.test(await toasts(d)), 20000);
-  check('the page turns Membership on by itself', /Payment done/.test(await toasts(d)) && /You are a member: Cloud Saves are on/.test(await toasts(d)), await toasts(d));
-  const paidKey = `saves/5000005/${Buffer.from(harbour).toString('base64url')}.gz`;
-  await waitFor('the save to go up', () => s3fake.objects.has(paidKey));
-  check('the save of its running game goes up at once', s3fake.objects.has(paidKey));
-  await d.click('#account-open');
-  const paid = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('Account: Cloud Saves, renews, paid until, Manage subscription', /· Member\b/.test(paid) && /Renews by itself; paid until/.test(paid)
-    && await d.isVisible('#account-manage'), paid.slice(0, 220));
-  await shot(d, 'paid');
   await d.click('#account-close');
+  await dctx.close();
 
   // ---- An admin gives Cloud Saves to a free account (the admin page), and takes them back. ----
   google.user = { sub: '6000006', email: 'gift@example.com', email_verified: true, name: 'Gift Player' };
@@ -1052,6 +1026,47 @@ try {
     await p.waitForTimeout(500);
     check('C41: once paused, Delete asks the server nothing', deletes === before && (await localNames(p)).includes('C41.sav'), `${deletes - before} more`);
     await dctx2.close();
+  }
+
+  // ---- Delete account (7 December 2026: a member deleted the account twice and lost the paid level): a member is told
+  // what it ends and pointed at Sign out, Delete account the last choice; a free account gets today's confirmation. ----
+  {
+    const ectx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await ectx.newPage();
+    p.on('pageerror', (e) => errors.push(`delete: ${e.message}`));
+    const asked = [];
+    p.on('dialog', (d) => { asked.push(d.message()); d.dismiss(); });
+    let deletes = 0;
+    await ectx.route('**/api/account', (r) => { if (r.request().method() === 'DELETE') deletes++; return r.continue(); });
+    google.user = PLAYER;                                  // a Club Legend here (an admin) with Cloud Saves
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    const box = (await p.textContent('#account-body').catch(() => '')) ?? '';
+    const order = await p.evaluate(() => [...document.querySelectorAll('[data-delete-member] button')].map((b) => `${b.id}${b.classList.contains('primary') ? '*' : ''}`));
+    check('Delete account, a member: told what it ends and to use Sign out for another Google account, no native question',
+      /You are a Club Legend\. Deleting your account/.test(box) && /To use another Google account, choose Sign out\./.test(box) && asked.length === 0, box.slice(0, 300));
+    check('Delete account, a member: Sign out first and the main choice, Delete account last', order.join(',') === 'delete-signout*,delete-cancel,delete-confirm', order.join(','));
+    await p.click('#delete-cancel');
+    check('Cancel: nothing deleted, the account as it was', deletes === 0 && await p.locator('#account-delete').count() === 1);
+    await p.click('#account-delete');
+    await p.click('#delete-signout');
+    await waitFor('signed out', async () => (await p.textContent('#account-open span')) === 'Sign in');
+    check('Sign out from there: signed out, nothing deleted', deletes === 0 && (await p.textContent('#account-open span')) === 'Sign in');
+    // A free account: today's confirmation, unchanged.
+    google.user = { sub: '7400001', email: 'free-delete@example.com', email_verified: true, name: 'Free' };
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    check('Delete account, a free account: today\'s confirmation', asked.at(-1) === 'Delete your account and every save of it in the cloud? The saves in this browser stay.'
+      && await p.locator('[data-delete-member]').count() === 0, asked.at(-1));
+    await ectx.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

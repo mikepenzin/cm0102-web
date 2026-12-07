@@ -222,7 +222,7 @@ try {
   // runs; the preview site's box for a player who is no Club Legend. /api/me and files.json are played by routes. ----
   {
     const preview = { url: 'https://preview.cm0102.app', game: '9.9.9', since: '2026-12-08T10:00:00.000Z' };
-    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership', paddle: null };
+    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership' };
     const user = (level) => ({ email: `${level}@example.com`, name: level, level, cloud: false, admin: false });
     const mes = {
       legend: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, preview, user: user('legend') },
@@ -375,7 +375,7 @@ try {
     const LATEST = (await import('../news.js')).NEWS[0].id;
     const replayPage = async ({ admin, preview }) => {
       const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m', paddle: null }, maxSaves: 30,
+      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' }, maxSaves: 30,
         early: { legend: true, features: {}, opened: {} },
         user: { email: 'owner@example.com', name: 'owner', level: 'legend', cloud: false, admin, stats: false, shown: { news: LATEST, tour: true } } };
       const posted = [];

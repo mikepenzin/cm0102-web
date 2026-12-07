@@ -634,25 +634,6 @@ export const LEGAL_LINKS = ['pricing', 'terms', 'refunds', 'privacy'].map((p) =>
 export const legalLinks = () => (language() === 'en' ? LEGAL_LINKS : `${LEGAL_LINKS} <span>${esc(t('(English)'))}</span>`);
 const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
 
-// Paddle.js, loaded when a player buys, not before (no script of Paddle's on the page until then).
-let paddleLoad = null;
-function loadPaddle(cfg, onEvent) {
-  paddleLoad ??= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-    s.onload = () => {
-      try {
-        if (cfg.env === 'sandbox') window.Paddle.Environment.set('sandbox');
-        window.Paddle.Initialize({ token: cfg.token, eventCallback: onEvent });
-        resolve(window.Paddle);
-      } catch (e) { paddleLoad = null; reject(e); }
-    };
-    s.onerror = () => { paddleLoad = null; s.remove(); reject(Object.assign(new Error('the checkout did not load'), { key: 'the checkout did not load' })); };
-    document.head.appendChild(s);
-  });
-  return paddleLoad;
-}
-
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
 export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
@@ -660,7 +641,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
   let me = null, cloud = null;
   const listeners = new Set();
   const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'small bad' : 'small'; };
-  const buyable = () => Boolean(me?.offer?.coffee || me?.offer?.paddle || me?.offer?.url);
+  const buyable = () => Boolean(me?.offer?.coffee || me?.offer?.url);
 
   function render() {
     const u = me?.user, offer = me?.offer;
@@ -688,7 +669,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       ${u.admin ? `<button id="account-admin">${esc(t('Admin panel'))}</button>` : ''}</div>`;
     if (u.cloud) {
       const info = cloud?.info();
-      const term = u.cloudFrom === 'subscription' || u.cloudFrom === 'membership'
+      const term = u.cloudFrom === 'membership'
         ? (u.cancelAt ? esc(t('Canceled: your membership ends on {date}.', { date: day(u.cancelAt) }))
           : u.until ? esc(t('Renews by itself; paid until {date}.', { date: day(u.until) })) : '')
         : u.cloudFrom === 'prize' && u.prize ? esc(t('Won in the monthly draw: Club Legend until {date}.', { date: day(u.prize.until) }))
@@ -706,9 +687,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
         ? t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.', { count: info.count, max: info.max })
         : t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.'))}</p>
         <p class="small">${term} ${cloud?.stopped ? esc(t('Cloud saves stopped: sign in again.')) : info?.last ? esc(t('Last sync: {when}.', { when: when(info.last) })) : ''}</p>
-        ${u.manage ? `<div class="row"><button id="account-manage">${esc(t('Manage subscription'))}</button><span class="small">${esc(t('cancel, card, invoices'))}</span></div>` : ''}
         ${kept}${member}${own}${legal}`;
-      if (u.manage) $('account-manage').onclick = manage;
       for (const b of body.querySelectorAll('button[data-kept]')) b.onclick = () => {
         const name = keptNames[Number(b.dataset.kept)];
         if (!confirm(t('Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.', { name }))) return;
@@ -733,8 +712,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
         ${!buyable() ? `<p class="small">${esc(t('Membership is not on sale yet.'))}</p>`
           : offer.coffee ? `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>
           <p class="small">${t('You become a member on Buy Me a Coffee: join with this account\'s email, <b>{email}</b>, and Cloud Saves and the Scout turn on by themselves. Renews every month or year; cancel any time. A full refund within 14 days of any payment. Joined with another email? Send us a report (Help, Send to the developer) and we will link it.', { email: esc(u.email) })}</p>`
-          : `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>
-          <p class="small">${esc(t('Renews every month; cancel any time. A full refund within 14 days of any payment. Payment by Paddle.'))}</p>`}
+          : `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>`}
         ${own}${legal}`;
       if (buyable()) $('account-buy').onclick = buy;
       if (kept) showKept();
@@ -805,17 +783,6 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     $('account-signin-leave').onclick = () => { leave(); location.href = `/auth/google/start?mode=page`; };
   }
 
-  // After the payment: Paddle tells the server (a webhook), the page asks until Cloud Saves are on.
-  async function waitForCloud() {
-    toast(t('Payment done. Turning on your membership…'), { ms: 5000 });
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, i < 10 ? 1500 : 3000));
-      await refresh();
-      if (me?.user?.cloud) { toast(t('You are a member: Cloud Saves are on, and the Scout shows all its matches.'), { ms: 7000 }); log('page: Cloud Saves on after the payment'); return; }
-    }
-    toast(t('The payment is done. Your membership turns on within a few minutes: reload the page if it does not.'), { kind: 'bad', ms: 10000 });
-  }
-
   // While the player joins on Buy Me a Coffee (another tab): Buy Me a Coffee tells the server, and the page asks every
   // few seconds for 20 minutes, and at once when the player comes back to this tab. legend: the player joins as a Club
   // Legend (an early thing's Become a Club Legend, early.js): the wait ends at that level, not at Membership.
@@ -849,36 +816,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       waitForMember();
       return;
     }
-    if (!offer?.paddle) { if (offer?.url) window.open(offer.url, '_blank', 'noopener'); return; }
-    say(t('Opening the checkout…'));
-    try {
-      const Paddle = await loadPaddle(offer.paddle, (ev) => {
-        if (ev?.name === 'checkout.completed') waitForCloud();
-        if (ev?.name === 'checkout.error') log(`page: checkout error: ${JSON.stringify(ev.data ?? ev).slice(0, 300)}`);
-      });
-      dialog.close();                          // the dialog would cover Paddle's overlay
-      Paddle.Checkout.open({
-        items: [{ priceId: offer.paddle.priceId, quantity: 1 }],
-        customer: { email: me.user.email },
-        customData: { account: me.user.ref },
-        settings: { displayMode: 'overlay', theme: 'dark', allowLogout: false },
-      });
-      log('page: checkout opened');
-    } catch (e) {
-      say(t('The checkout did not open: {why}. Try again in a moment.', { why: t(e.key ?? e.message, e.vars) }), true);
-      log(`page: checkout: ${e.message}`);
-    }
-  }
-
-  async function manage() {
-    const w = window.open('about:blank', '_blank');            // now, while the click counts; the address follows
-    const r = await fetch('/api/billing/portal', { method: 'POST', headers: CHANGE }).catch(() => null);
-    const j = await r?.json().catch(() => ({})) ?? {};
-    const url = j.url ?? (r?.status === 501 ? 'https://paddle.net' : null);
-    if (url && w) { w.location.href = url; return; }
-    w?.close();
-    if (url) location.href = url;
-    else say(t('The subscription page did not open: {why}. paddle.net has it too.', { why: j.error ?? t('no connection') }), true);
+    if (offer?.url) window.open(offer.url, '_blank', 'noopener');
   }
 
   async function signOut() {
@@ -888,8 +826,26 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     say(t('Signed out. Your saves stay in this browser.'));
   }
 
-  async function deleteAccount() {
-    if (!confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) return;
+  // Delete account. A member (Squad Player or Club Legend: paid, given or won) is told first what it ends, in the Account
+  // tab, with Sign out as the main choice and Delete account the last one: a member deleted the account twice to switch
+  // or start over, and lost what was given to it (7 December 2026). A paid membership that runs stays with its email
+  // (cloud.mjs deleteAccount). Everyone else: the question as before.
+  function deleteAccount() {
+    const level = { squad: 'Squad Player', legend: 'Club Legend' }[me?.user?.level];
+    if (!level) { if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); return; }
+    body.innerHTML = `<div class="delete-member" data-delete-member>
+      <p><b>${esc(t('You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.', { level }))}</b></p>
+      <p class="small">${esc(t('A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.'))}</p>
+      <p>${esc(t('To use another Google account, choose Sign out.'))}</p>
+      <div class="row"><button class="primary" id="delete-signout">${esc(t('Sign out'))}</button><button id="delete-cancel">${esc(t('Cancel'))}</button>
+        <span class="spacer"></span><button class="danger" id="delete-confirm">${esc(t('Delete account'))}</button></div></div>`;
+    $('delete-signout').onclick = signOut;
+    $('delete-cancel').onclick = render;
+    $('delete-confirm').onclick = () => {
+      if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); else render();
+    };
+  }
+  async function reallyDelete() {
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();
