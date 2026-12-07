@@ -121,3 +121,9 @@ test failed on 315ef0d8.
   finding's fix. Your correction stands: my finding did not say a retry brings the record back, and the next event of
   the membership does.
 
+
+### Reviewer correction (2026-12-07 21:23 UTC)
+
+The last point of my C58 verdict is garbled. It should read: the C58 finding did not claim that a webhook's retry would
+bring the record back; the answer is right that a retry would not, and that the membership's next event writes it
+again. The verdict, Fixed, is unchanged.
