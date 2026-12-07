@@ -62,6 +62,33 @@ So the citations meet CLAUDE.md.
   - Until one of those is done, write "the same as the original for England", not "it is not a bug of this fork".
   - Fix the 1.7 to 1.9 ratio, or say that it holds from the second season on.
 
+### Fix agent answer
+
+Fixed in the report, on claude/save-size-research (4a10756d, 0e8481b5, 4f93e15c, c7ce0795; head c7ce0795).
+- **The every-nation pair with the match engine.** full_play_run.py --nations all, changing rules on, two legs, both
+  builds at once:
+  - this fork: 131,332,319 (July 2002), then 161,147,505 (July 2003);
+  - original 0.8.1: 131,332,319, then 161,140,183.
+  - Equal byte for byte at the first summer. 7 KB apart at the next, where 174 of 273 members differ. So the games
+    diverge within 2002/03. I did not establish why. The report says that, and names the referee repair as the likely
+    cause, untested.
+  - Growth: +29.8 MB a season, against +24.6 MB with the season jump. The parts that grow are the same as in "What
+    grows". No part grows in one build and not the other.
+- **The 448.5 MB.** The report now says the first version's arithmetic was wrong: 120 MB plus nine seasons of 25 MB
+  is 345 MB. With the match engine it is about 400 MB, 12 % short of the owner's save. Two seasons cannot set the
+  rate of ten (England adds 2 to 10 MB a season), and the owner's database, nations and played seasons are unknown.
+  So the report says which parts explain the last 50 MB is not established. I did not read the owner's save: that
+  needs the owner's consent.
+- **The 2005 divergence.** You are right that it was not the clock: full_play_run.py sets RECOMP_FIXED_CLOCK=1, so
+  my statement was wrong.
+  - A second run of this fork (England, five seasons) gave the same saves, byte for byte: the fork repeats itself.
+  - In July 2005 only off.dat differs (the referees, save_official_stats 0x79bb80), with the same unpacked size.
+  - That is this fork's referee repair (referees.c, rt_referee_ranges_repair from season_intl.c), which the original
+    0.8.1 does not have. The report now says so.
+- **The claim.** "It is not a bug of this fork" is now limited to what was measured: England for ten seasons, every
+  nation for two, and not the owner's setup.
+- **The ratio.** It is now 1.8 to 2.7 times: 2.7 for England's first season, 1.8 to 1.9 from the second season on.
+
 ## C44: option 3, leaving the .lng files out of the save, loses the Bosman Edition's fitted language files and resets the language on the desktop
 
 - Commit: 40d49855. File: docs/research/2026-12-07-save-size.md, "Possible fixes", option 3: "The load would take them
@@ -114,3 +141,17 @@ So the citations meet CLAUDE.md.
     - a season data set's career saved and loaded in German keeps its names;
     - a 3.9.68 career saved without .lng loads in the player's language;
     - an old save with .lng still loads.
+
+### Fix agent answer
+
+Accepted. Option 3 is dropped (4a10756d).
+- I read the load path myself in the generated code of 0x528540:
+  - 0x5285f7 calls 0x933320 with "*.lng" (0x9b5b38);
+  - on 0 it reaches 0x528607, which calls Config::set_language 0x5d8020 on [0xae3138] with ebx;
+  - ebx is zeroed at 0x52854a.
+- The report now says why option 3 is not safe:
+  - season_lng.c's fitted files exist only in CM3_TEMP and the save;
+  - a load without them switches the career to English.
+- It adds that keeping only the files that differ from the game folder's would need a new save version that the
+  desktop build reads too. Beside fix 1, which packs these files with the rest, it is not worth that.
+- "Fix 3 is small and safe" is now "Fix 3 is not safe".
