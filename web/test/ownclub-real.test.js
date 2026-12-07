@@ -79,7 +79,32 @@ test('Exeter City taken over with 22 made players: only the club, its ground, th
     assert.deepEqual(Buffer.compare(staffOld.subarray(e.offset, e.offset + e.count * rs), g.files.get('staff.dat').bytes.subarray(g.entry(t).offset, g.entry(t).offset + e.count * rs)), 0, `table ${t}`);
   }
   assert.equal(staffNew.length, staffOld.length + 22 * (157 + 70));
+  assert.equal(old.stadium.shared, false, 'Exeter City\'s ground is its own: the copy is checked with Billericay Town below');
   // stadium.dat: Exeter's ground only (or the new row when it was shared).
   const sa = files['stadium.dat'], sb = out['stadium.dat'];
   for (let i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) assert.equal(Math.floor(i / 78), stadium, `stadium.dat byte ${i}`);
+});
+
+test('Billericay Town, whose ground another club names too: a copy of its own; the old ground and every other byte unchanged', { skip }, () => {
+  const files = gameData(), keys = keyClubNames(readFileSync(join(dir, 'cm0102.exe')));
+  const ds = new DataSet(files), id = ds.clubs().find((c) => c.name === 'Billericay Town').id, old = ds.club(id);
+  assert.equal(old.stadium.shared, true);
+  const others = ds.groundUsers(old.stadium.id).filter((c) => c !== id), nStadiums = ds.count(5);
+  const { stadium } = ds.takeOver(id, { name: 'Test Rovers', short: 'Test Rovers', reputation: old.reputation, cash: 0, status: 2,
+    kit: old.kit, stadium: 'Rovers Park', capacity: 3000 }, keys);
+  assert.equal(stadium, nStadiums);
+  const out = { ...files, ...ds.output() }, g = new DataSet(out);
+  for (const o of others) assert.equal(g.club(o).stadium.id, old.stadium.id, 'the other club keeps the old ground');
+  const sa = files['stadium.dat'], sb = out['stadium.dat'];
+  assert.equal(sb.length, sa.length + 78);
+  assert.equal(Buffer.compare(sa, sb.subarray(0, sa.length)), 0, 'every old stadium row, byte for byte');
+  const copy = sb.subarray(sa.length), was = sa.subarray(old.stadium.id * 78, old.stadium.id * 78 + 78);
+  for (let o = 0; o < 78; o++) if (!(o < 0x37 || (o >= 0x3c && o < 0x48))) assert.equal(copy[o], was[o], `copy +0x${o.toString(16)}`);
+  const a = files['club.dat'], b = out['club.dat'];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    const row = Math.floor(i / 581), o = i % 581;
+    assert.ok(row === id && [[4, 0x53], [0x64, 0x6d], [0x80, 0x82], [0x83, 0x9b], [0xd7, 0xd7 + 200], [0x1e0, 0x1e0 + 80]].some(([lo, hi]) => o >= lo && o < hi), `club.dat row ${row} +0x${o.toString(16)}`);
+  }
+  for (const f of Object.keys(files)) if (!['club.dat', 'stadium.dat', 'staff.dat', 'index.dat'].includes(f)) assert.equal(out[f], files[f], f);
 });

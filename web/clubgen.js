@@ -77,9 +77,12 @@ export function positionGroup(pos) {
   return best === P.GK ? 'GK' : best === P.SW || best === P.D || best === P.WB ? 'D' : best === P.F ? 'F' : 'M';
 }
 
+// The data set as it is now (code review C54: no cache outlives a call, as DataSet changes in place): its players
+// (people) and the pairs of first name and surname its people have (pairs). makeSquad reads it once for its players.
+function readData(ds) { return { people: people(ds), pairs: realPairs(ds) }; }
+
 // The players of the data set with a player row: { row, nation, club, ca, pa, group, data } (data: the player row).
 function people(ds) {
-  if (ds.__people) return ds.__people;
   const out = [], nP = ds.count(10), link = ds.link.player;
   for (let i = 0; i < ds.count(6); i++) {
     const s = ds.row(6, i), d = i32(s, link);
@@ -87,14 +90,14 @@ function people(ds) {
     const p = ds.row(10, d);
     out.push({ row: i, nation: i32(s, 0x1a), club: i32(s, 0x39), ca: i16(p, 5), pa: i16(p, 7), group: positionGroup(p.subarray(0x0f, 0x1b)), staff: s, data: p });
   }
-  Object.defineProperty(ds, '__people', { value: out, configurable: true });
   return out;
 }
 
 // The league of club `id` as the generator reads it: the CA and PA (above 0) of the players of the clubs of its
-// division, sorted; the share of them of another nation than the club's and those nations (most first); the
+// division, sorted, leaving out the players of club `exclude` (the made club: its own players, old or made, are not
+// the league it is fitted to); the share of them of another nation than the club's and those nations (most first); the
 // reputations of its clubs. percentile(kind, q): the value at q (0..100) of 'ca' or 'pa'.
-export function leagueProfile(ds, id) {
+export function leagueProfile(ds, id, { exclude = -1, people: all = people(ds) } = {}) {
   const club = ds.row(0, id), div = i32(club, 0x57), nation = i32(club, 0x53);
   const clubs = new Set(), reputations = [];
   for (let i = 0; i < ds.count(0); i++) {
@@ -103,8 +106,8 @@ export function leagueProfile(ds, id) {
   }
   const ca = [], pa = [], away = new Map();
   let total = 0;
-  for (const x of people(ds)) {
-    if (!clubs.has(x.club)) continue;
+  for (const x of all) {
+    if (!clubs.has(x.club) || x.club === exclude) continue;
     total++;
     if (x.ca > 0) ca.push(x.ca);
     if (x.pa > 0) pa.push(x.pa);
@@ -148,10 +151,8 @@ function nameTable(ds, t) {
 
 // The pairs (first name row, surname row) of the data's people.
 function realPairs(ds) {
-  if (ds.__pairs) return ds.__pairs;
   const out = new Set();
   for (let i = 0; i < ds.count(6); i++) { const s = ds.row(6, i); out.add(`${i32(s, 0x04)},${i32(s, 0x08)}`); }
-  Object.defineProperty(ds, '__pairs', { value: out, configurable: true });
   return out;
 }
 
@@ -174,8 +175,7 @@ function bornAt(age, season, rng) {
 }
 
 // The attributes: a donor's shape (see the top), for ATTRIBUTES of dataset.js by name.
-function attributes(ds, attrs, ca, group, rng) {
-  const all = people(ds);
+function attributes(all, attrs, ca, group, rng) {
   let donor = null, score = Infinity;
   for (let n = 0; n < 250 && all.length; n++) {
     const x = all[rng.int(all.length)];
@@ -191,9 +191,11 @@ function attributes(ds, attrs, ca, group, rng) {
   return out;
 }
 
-// One made player for a slot of the squad: slot = { index, pos, side, first, veteran }. opts: { style, seed, squad
+// One made player for a slot of the squad: slot = { index, pos, side, first, veteran, from (the club whose league the
+// squad fits, code review C55) }. opts: { style, seed, squad
 // (the players made so far: their names are not used again), attrs (dataset.js ATTRIBUTES), season }.
-export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], season = ds.season ?? 2001, profile = leagueProfile(ds, id) }) {
+export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], season = ds.season ?? 2001, data = readData(ds),
+  profile = leagueProfile(ds, slot.from ?? id, { exclude: id, people: data.people }) }) {
   const st = STYLE[style];
   if (!st) throw Object.assign(new Error(`no such style: ${style}`), { key: 'no such style' });
   const rng = random(seed), prof = profile;
@@ -220,7 +222,7 @@ export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], 
   // The nation: foreign at the league's share.
   const nation = prof.foreignNations.length && rng() < prof.foreign
     ? prof.foreignNations[weighted(prof.foreignWeights, rng)] : prof.nation;
-  const used = new Set(squad.map((p) => `${p.names.first},${p.names.second}`)), real = realPairs(ds);
+  const used = new Set(squad.map((p) => `${p.names.first},${p.names.second}`)), real = data.pairs;
   const firsts = nameTable(ds, 13), seconds = nameTable(ds, 14);
   let names = null;
   for (let n = 0; n < 200 && !names; n++) {
@@ -232,7 +234,7 @@ export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], 
   const pos = positions([slot.pos, slot.side], rng);
   return { slot, names, born: bornAt(age, season, rng), nation, nation2: -2, club: id,
     contractEnd: { year: season + rng.between(1, 3), month: 6, day: 30 }, ca, pa, positions: pos,
-    attrs: attributes(ds, attrs, ca, positionGroup(pos), rng) };
+    attrs: attributes(data.people.filter((x) => x.club !== id), attrs, ca, positionGroup(pos), rng) };
 }
 
 function weighted(weights, rng) {
@@ -247,12 +249,13 @@ function weighted(weights, rng) {
 export function makeSquad(ds, id, { style, size = 22, seed = 1, attrs = [], from = id } = {}) {
   if (!STYLE[style]) throw Object.assign(new Error(`no such style: ${style}`), { key: 'no such style' });
   if (!(Number.isInteger(size) && size >= 16 && size <= 30)) throw Object.assign(new Error('a squad has 16 to 30 players'), { key: 'a squad has 16 to 30 players' });
-  const profile = leagueProfile(ds, from), seeds = random(seed), out = [];
+  const data = readData(ds), donors = { people: data.people.filter((x) => x.club !== id), pairs: data.pairs };
+  const profile = leagueProfile(ds, from, { exclude: id, people: data.people }), seeds = random(seed), out = [];
   const veterans = new Set(YOUTH_VETERANS.slice(0, size >= 22 ? 6 : 5));
   for (let k = 0; k < size; k++) {
     const [pos, side] = SLOTS[k];
-    const slot = { index: k, pos, side, first: k < 11, veteran: style === 'youth' && veterans.has(k) };
-    out.push(makePlayer(ds, id, slot, { style, seed: seeds.int(2 ** 31), squad: out, attrs, profile }));
+    const slot = { index: k, pos, side, first: k < 11, veteran: style === 'youth' && veterans.has(k), from };
+    out.push(makePlayer(ds, id, slot, { style, seed: seeds.int(2 ** 31), squad: out, attrs, profile, data: donors }));
   }
   return out;
 }
@@ -263,7 +266,7 @@ export function makeSquad(ds, id, { style, size = 22, seed = 1, attrs = [], from
 export function clubDefaults(ds, id, style) {
   const st = STYLE[style];
   if (!st) throw Object.assign(new Error(`no such style: ${style}`), { key: 'no such style' });
-  const prof = leagueProfile(ds, id);
+  const prof = leagueProfile(ds, id, { exclude: id });
   const median = prof.reputations.length ? prof.percentile('reputation', 50) : 1000;
   const reputation = clamp(Math.round(median * st.rep / 50) * 50, 50, 10000);
   const cash = Math.round(1.5 * reputation * reputation * st.cash / 1000) * 1000;
