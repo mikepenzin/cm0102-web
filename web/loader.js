@@ -34,7 +34,7 @@ import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
-import { watchRelease } from './release.js';
+import { reloadForNewer, watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
@@ -2021,6 +2021,13 @@ async function start() {
     await compiled;
     if (turnGone) return;
     if (!compileError) {
+      // A file of another size than this page's list says: a page from the service worker's kept copy, older than the
+      // server's files (release.js, reloadForNewer). It loads again, once, from the server.
+      if (/^\{path\}: (\{got\} of|more than) \{size\} bytes$/.test(e?.key ?? '')
+        && await reloadForNewer({ current: info.release })) {
+        log(`page: ${e.message}: this page (${info.release}) is older than the server's files, so it loads again`);
+        return;
+      }
       // Not a dropped connection when the browser had no memory for the file: fail() says what to do then.
       fail({ key: 'A game file did not load' }, OUT_OF_MEMORY.test(String(e?.message ?? e)) ? { key: '{error}.', vars: { error: errorMsg(e) } }
         : { key: '{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } });

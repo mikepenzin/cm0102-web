@@ -1418,6 +1418,12 @@ wait; the saves of the flight stay in the browser, and Cloud Saves send them onc
 must have room for the game files (a browser that refuses them, as one with a full disk does, has nothing to start
 from), and Safari deletes a site's files after 7 days without a visit unless the page is on the home screen.
 
+A server that does not answer in 6 seconds (a machine waking up, often right after a deploy) gets the page from the kept
+copy, with that copy's files.json, while the game files always come from the server. After a deploy their sizes then
+differ from the list ("Seasons/names.tsv: 261848 of 261854 bytes", reports of 7 December 2026), which no retry mends.
+On such a size, the page asks /version.json, and when the server has another release it loads again once, from the
+server (release.js `reloadForNewer`, at most once in 10 minutes; web/test/stalepage.test.js).
+
 ## The monthly draw
 
 Each month one signed-in player who joined wins a month of Club Legend (`draw.mjs`, `drawui.js`, `drawmail.js`,
