@@ -1366,4 +1366,8 @@ export default {
   "no such style": "questo stile non esiste",
   "a squad has 16 to 30 players": "una rosa ha da 16 a 30 giocatori",
   "no free name for a made player": "non c'è un nome libero per un giocatore creato",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Sei {level}. Eliminare l'account cancella i suoi salvataggi nel cloud e il livello che gli è stato dato qui; se accedi di nuovo più tardi, inizi un account nuovo.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Un'iscrizione pagata su Buy Me a Coffee resta legata alla tua email e torna quando accedi di nuovo.",
+  "To use another Google account, choose Sign out.": "Per usare un altro account Google, scegli Esci.",
+  "Delete account": "Elimina account",
 };

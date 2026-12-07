@@ -1366,4 +1366,8 @@ export default {
   "no such style": "diesen Stil gibt es nicht",
   "a squad has 16 to 30 players": "ein Kader hat 16 bis 30 Spieler",
   "no free name for a made player": "kein freier Name für einen erstellten Spieler",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Du bist {level}. Wenn du dein Konto löschst, werden seine Cloud-Spielstände und die ihm hier gegebene Stufe gelöscht; meldest du dich später wieder an, beginnt ein neues Konto.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Eine auf Buy Me a Coffee bezahlte Mitgliedschaft bleibt bei deiner E-Mail und kommt wieder, wenn du dich erneut anmeldest.",
+  "To use another Google account, choose Sign out.": "Um ein anderes Google-Konto zu nutzen, wähle Abmelden.",
+  "Delete account": "Konto löschen",
 };

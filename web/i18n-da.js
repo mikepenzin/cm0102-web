@@ -1366,4 +1366,8 @@ export default {
   "no such style": "den stil findes ikke",
   "a squad has 16 to 30 players": "en trup har 16 til 30 spillere",
   "no free name for a made player": "intet ledigt navn til en lavet spiller",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Du er {level}. Sletter du din konto, slettes dens gemte spil i skyen og det niveau, den har fået her; logger du ind igen senere, begynder en ny konto.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Et medlemskab betalt på Buy Me a Coffee bliver ved din e-mail og kommer tilbage, når du logger ind igen.",
+  "To use another Google account, choose Sign out.": "Vælg Log ud for at bruge en anden Google-konto.",
+  "Delete account": "Slet konto",
 };

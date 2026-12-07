@@ -1366,4 +1366,8 @@ export default {
   "no such style": "ese estilo no existe",
   "a squad has 16 to 30 players": "una plantilla tiene de 16 a 30 jugadores",
   "no free name for a made player": "no queda ningún nombre libre para un jugador creado",
+  "You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.": "Eres {level}. Borrar tu cuenta borra sus partidas en la nube y el nivel que se le dio aquí; si vuelves a entrar más tarde, empiezas una cuenta nueva.",
+  "A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.": "Una membresía pagada en Buy Me a Coffee se queda con tu email y vuelve cuando entras de nuevo.",
+  "To use another Google account, choose Sign out.": "Para usar otra cuenta de Google, elige Cerrar sesión.",
+  "Delete account": "Borrar cuenta",
 };
