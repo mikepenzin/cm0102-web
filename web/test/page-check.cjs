@@ -511,6 +511,8 @@ const PORT = 8097;
       JSON.stringify(asked.played) === '["Harbour City 2001-07-14.sav"]' && !asked.open && /Opening Harbour City 2001-07-14\.sav/.test(askedToast),
       `${JSON.stringify(asked)} | ${askedToast}`);
     await p.evaluate(() => window.Module.rtPlay(6));
+    // The messages come one at a time (ui.js): this one after "Opening…", at most 2.5 s after it began.
+    await p.waitForFunction(() => /did not open/.test(document.getElementById('toasts').textContent), null, { timeout: 6000 }).catch(() => {});
     const failedToast = await toasts();
     check('Play: an engine that could not do it says why, and where the player can open the save',
       /Harbour City 2001-07-14\.sav did not open: the game's File entry did not take its name .*Restore Saved Game on the game's start screen opens it too/.test(failedToast), failedToast);
@@ -518,6 +520,8 @@ const PORT = 8097;
     await p.evaluate(() => { window.__playAnswer = 1; document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()); });
     await p.click('#saves-open');
     await p.click('#saves-list button[data-play="0"]');
+    // One message at a time: this one follows the one above once it has had its time (ui.js).
+    await p.waitForFunction(() => /characters the game/.test(document.getElementById('toasts').textContent), null, { timeout: 8000 }).catch(() => {});
     const refusedPlay = { toast: await toasts(), open: await p.evaluate(() => document.getElementById('saves').open) };
     check('Play: a name the game cannot take is refused at once, with why, and no "Opening"',
       /did not open: its name has characters the game's File entry does not take/.test(refusedPlay.toast) && !/Opening/.test(refusedPlay.toast) && refusedPlay.open,
