@@ -179,7 +179,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define MANAGERS 15
 #define LIST_BOTTOM 505             /* the Kick list ends above Close (509) */
 
-typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_COLOURS, ROW_CHOICE } RowKind;
+typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_COLOURS, ROW_CHOICE, ROW_CHOICE3 } RowKind;
 
 typedef struct {
     int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads (5, Rules, has rule_rows) */
@@ -187,7 +187,7 @@ typedef struct {
     RowKind kind;
     const char *label;
     const char *note;
-    const char *const *texts;       /* ROW_CHOICE: the two buttons, and the words that settings.txt gets */
+    const char *const *texts;       /* ROW_CHOICE: the two buttons (ROW_CHOICE3: three), and the words that settings.txt gets */
     const char *const *words;
 } Row;
 
@@ -197,6 +197,8 @@ static const char *const scheme_text[] = {"Green", "Red"};
 static const char *const scheme_word[] = {"green", "red"};
 static const char *const cards_text[] = {"Normal", "Small"}, *const cards_word[] = {"normal", "small"};
 static const char *const squad_text[] = {"Two", "Three"}, *const squad_word[] = {"two", "three"};
+/* Player History's appearances (history_apps.c): the original's first. */
+static const char *const apps_text[] = {"Split", "Total", "League"}, *const apps_word[] = {"split", "total", "league"};
 
 /* A label is at most as wide as "Space to continue" in font 3: the label column of classic mode cuts a wider one. */
 static const Row rows[] = {
@@ -256,6 +258,7 @@ static const Row rows[] = {
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
+    {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History appearances", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
     {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
@@ -263,6 +266,7 @@ static const Row rows[] = {
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your attributes", "Your manager's profile\nWhen a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen", "A chairman's attributes\nWhen a profile opens next"},
+    {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History apps", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
 #endif
 #ifndef __EMSCRIPTEN__
@@ -427,7 +431,7 @@ static int open_save_folder(const char *dir)
 static int current_index(const Row *r)
 {
     if (r->kind == ROW_SWITCH) return options_bool(r->id) ? 0 : 1;
-    if (r->kind == ROW_DISPLAY || r->kind == ROW_COLOURS || r->kind == ROW_CHOICE) return options_enum(r->id);
+    if (r->kind == ROW_DISPLAY || r->kind == ROW_COLOURS || r->kind == ROW_CHOICE || r->kind == ROW_CHOICE3) return options_enum(r->id);
     return 0;
 }
 
@@ -512,12 +516,13 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
         return;
     }
     int cur = current_index(r);
-    if (r->kind == ROW_COLOURS) {
+    if (r->kind == ROW_COLOURS || r->kind == ROW_CHOICE3) {
+        const char *const *texts = r->kind == ROW_COLOURS ? colours_text : r->texts;
         int a = area(ROW_X1, y1, row_x2, y2, 5, weights_three, 1, 0);
         plain(a, 0, r->label, 3, light);
         for (int i = 0; i < 3; i++) {
-            if (i == cur) current(a, i + 1, colours_text[i]);
-            else choice(a, i + 1, colours_text[i], VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
+            if (i == cur) current(a, i + 1, texts[i]);
+            else choice(a, i + 1, texts[i], VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
         }
         note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : r->note, weights_three, 5, y1, y2, light);
         return;
@@ -970,6 +975,7 @@ static void apply(const Row *r, int index, int value)
     if (r->kind == ROW_DISPLAY && value < 2) word = display_word[value];
     if (r->kind == ROW_CHOICE && value < 2) word = r->words[value];
     if (r->kind == ROW_COLOURS && value < 3) word = colours_word[value];
+    if (r->kind == ROW_CHOICE3 && value < 3) word = r->words[value];
     if (!word) return;
     failed_row = options_screen_apply(r->id, word) ? -1 : index;
 }
