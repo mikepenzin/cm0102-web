@@ -34,7 +34,7 @@ Research (both reviewed, the addresses of the original read and cited):
 
 ## How it would work
 
-Settled with Mike on 6 December 2026 (to confirm at the start of the build):
+Settled with Mike on 6 December 2026, confirmed on 7 December 2026 ("All as written, Create player gets its own tab"):
 
 1. Club styles, each relative to the chosen league's own CA percentiles (the research's tables): Amateur (weak, older),
    Semi-professional (below the league's level), Professional (about the league's level), Youth-driven (17 to 21, low
@@ -55,7 +55,7 @@ Settled with Mike on 6 December 2026 (to confirm at the start of the build):
     nation, positions, CA and PA (up to the game's 200), attributes, and the club (the new club or any club), written
     with the same new-player writer as the generated squad. Mike (6 December): a PA up to 200 for anyone, yes (the
     player editor already allows it: `web/savedit.js`, `web/dataset.js` clamp CA and PA to 200);
-    any club, yes; in the Squad Hub maybe a tab of its own ("Create player"). Details on 7 December.
+    any club, yes; in the Squad Hub a tab of its own, "Create player" (Mike, 7 December 2026).
 
 ## Where to start
 
@@ -84,6 +84,5 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 
 ## Open questions
 
-- Mike to confirm the nine points above at the start of the build (7 December 2026).
 - The supporter who asked (Ant, Buy Me a Coffee) offered to test it: Mike promised to tell him when it is ready to try.
 - Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
