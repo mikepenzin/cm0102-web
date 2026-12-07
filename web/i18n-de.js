@@ -1363,4 +1363,7 @@ export default {
   "only players made in this session can be taken out": "nur in dieser Sitzung erstellte Spieler können entfernt werden",
   "only the last made players can be taken out": "nur die zuletzt erstellten Spieler können entfernt werden",
   "cm0102.exe is not the game's program": "cm0102.exe ist nicht das Programm des Spiels",
+  "no such style": "diesen Stil gibt es nicht",
+  "a squad has 16 to 30 players": "ein Kader hat 16 bis 30 Spieler",
+  "no free name for a made player": "kein freier Name für einen erstellten Spieler",
 };

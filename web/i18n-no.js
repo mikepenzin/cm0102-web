@@ -1363,4 +1363,7 @@ export default {
   "only players made in this session can be taken out": "bare spillere som er laget i denne økten, kan fjernes",
   "only the last made players can be taken out": "bare de sist lagde spillerne kan fjernes",
   "cm0102.exe is not the game's program": "cm0102.exe er ikke spillets program",
+  "no such style": "den stilen finnes ikke",
+  "a squad has 16 to 30 players": "en tropp har 16 til 30 spillere",
+  "no free name for a made player": "ingen ledig navn til en laget spiller",
 };

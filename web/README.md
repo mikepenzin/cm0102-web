@@ -1100,6 +1100,19 @@ the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key
 equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
 `CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
 unchanged).
+**Create your own club: the squad generator (`clubgen.js`).** Being built in parts
+(`docs/features/ideas/create-your-own-club/README.md`); this part has no screen yet. `makeSquad(ds, club, { style,
+size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in
+22) for the club's league, read from the data set itself (`leagueProfile`: the CA and PA of the league's players, its
+foreign share and nations, its clubs' reputations). Styles, by percentile of the league's CA: Professional (best 11 at
+about P75, the rest P40), Semi-professional (P50, P20), Amateur (P25, P10, ages 18 to 36), Youth-driven (5 or 6 older
+players at P50 to P75, the rest 17 to 21 with the league's PA at P60 to P95 and CA by the game's youth rule, below the
+league's median). PA from CA by age as in the data; attributes from a donor of similar CA and position, as the game
+fills an attribute of 0; names from the rows of the player's nation, picked as the game picks them, never a pair a
+real person has. The same seed gives the same squad; `makePlayer` makes one slot again. `clubDefaults` gives the made
+club's reputation (from its league's clubs), cash (below what the game uses) and status by style. Tests:
+`test/clubgen.test.js`; on the game's own data `CM_GAME_DIR=… node --test test/clubgen-real.test.js` (every style in its
+band in six leagues, three seeds each).
 
 ## The page around the game
 

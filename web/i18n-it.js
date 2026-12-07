@@ -1363,4 +1363,7 @@ export default {
   "only players made in this session can be taken out": "si possono togliere solo i giocatori creati in questa sessione",
   "only the last made players can be taken out": "si possono togliere solo gli ultimi giocatori creati",
   "cm0102.exe is not the game's program": "cm0102.exe non è il programma del gioco",
+  "no such style": "questo stile non esiste",
+  "a squad has 16 to 30 players": "una rosa ha da 16 a 30 giocatori",
+  "no free name for a made player": "non c'è un nome libero per un giocatore creato",
 };

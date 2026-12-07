@@ -1363,4 +1363,7 @@ export default {
   "only players made in this session can be taken out": "alleen spelers die in deze sessie zijn gemaakt kunnen worden verwijderd",
   "only the last made players can be taken out": "alleen de laatst gemaakte spelers kunnen worden verwijderd",
   "cm0102.exe is not the game's program": "cm0102.exe is niet het programma van het spel",
+  "no such style": "die stijl bestaat niet",
+  "a squad has 16 to 30 players": "een selectie heeft 16 tot 30 spelers",
+  "no free name for a made player": "geen vrije naam voor een gemaakte speler",
 };

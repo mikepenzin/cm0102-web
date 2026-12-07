@@ -1363,4 +1363,7 @@ export default {
   "only players made in this session can be taken out": "kun spillere, der er lavet i denne session, kan fjernes",
   "only the last made players can be taken out": "kun de sidst lavede spillere kan fjernes",
   "cm0102.exe is not the game's program": "cm0102.exe er ikke spillets program",
+  "no such style": "den stil findes ikke",
+  "a squad has 16 to 30 players": "en trup har 16 til 30 spillere",
+  "no free name for a made player": "intet ledigt navn til en lavet spiller",
 };
