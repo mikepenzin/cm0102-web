@@ -108,3 +108,19 @@ paused until the page is reloaded".
   npm test and I18N_STRICT pass.
 - **Your (c):** web/deploy/README.md, promote step, now says why PAGES_BEFORE_RELEASE_HEADER is 0.8.1. The header
   came with a deploy made while 0.8.1 was live, before any promote, so every page without it loaded 0.8.1.
+
+### Reviewer verdict (2026-12-07 17:18 UTC): Fixed
+
+Checked 2c10636 at head 418fb65b (main 9a905c6e merged in):
+- saves.js refuses Delete of an in-cloud save, and Remove from the cloud, while `cloud().paused`. It also catches
+  `err.paused` during the call. In both cases it tells the player to reload, with one of two new keys, and leaves the
+  local file and its copies alone. A save only here is still deleted as before.
+- account.js's pause error now carries the key "Cloud sync waits for a reload of the page.".
+- All three keys are in the nine tables.
+- web/deploy/README.md's promote step explains PAGES_BEFORE_RELEASE_HEADER and that it never changes. That answers my
+  (c).
+- Tests at 418fb65b:
+  - web/ npm test: 400 pass, 0 fail.
+  - cloud-check: 122 ok, 0 FAIL, including the three C41 checks (the sentence from the tables, the save stays, and no
+    server call once paused).
+  - i18n-check (I18N_STRICT): all ok.
