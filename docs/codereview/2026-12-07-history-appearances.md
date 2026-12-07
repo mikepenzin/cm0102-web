@@ -32,3 +32,14 @@ What the orchestrator asked about:
 - **The CLAUDE.md rules.** The option has its own features.js key (history-appearances, where: patches), is on its
   settings.js row (GROUPS, the fifth field), is in KEPT_OPTIONS, and has its texts in all nine tables. Nothing a player
   has is taken away: split, the default, is the original's.
+
+## Reviewer note (2026-12-07 21:20 UTC): the new head 5c919d09
+
+5c919d09 merges main f24c7446 into 75a6f47f. Against main f24c7446, the branch changes exactly the lines that
+75a6f47f changed against e466abc0 in src/, features.js, settings.js and gameoptions.js. The other files are the same
+28, with the conflicts only in the i18n tables. Checks on 5c919d09:
+- npm test: 422 pass, 0 fail.
+- I18N_STRICT=1 i18n-check: all ok.
+- settings-check: all ok.
+
+Still no findings.
