@@ -133,12 +133,13 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       return r.headers.etag;
     },
     // metadata: { name: ASCII value } as x-amz-meta-<name>. Resolves to the new ETag. ifAbsent: written only if no
-    // object has the key (If-None-Match: *); resolves to null when one has (another machine wrote it first).
-    async put(key, body, { type = 'application/octet-stream', metadata = {}, ifAbsent = false } = {}) {
+    // object has the key (If-None-Match: *); resolves to null when one has (another machine wrote it first). ifMatch:
+    // written only over that version (If-Match: <etag>); resolves to null when the object is another one now.
+    async put(key, body, { type = 'application/octet-stream', metadata = {}, ifAbsent = false, ifMatch = null } = {}) {
       const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
-        ...(ifAbsent ? { 'if-none-match': '*' } : {}) };
+        ...(ifAbsent ? { 'if-none-match': '*' } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}) };
       const r = await request('PUT', key, { headers, body });
-      if (ifAbsent && (r.status === 412 || r.status === 409)) return null;
+      if ((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) return null;
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },
@@ -155,6 +156,13 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       if (r.status === 404 || r.statusCode === 404) return null;
       if (r.statusCode === 200) return r;
       throw fail(r, `get ${key}`);
+    },
+    // The object's bytes with its ETag, { body, etag }, or null when there is none.
+    async getWithEtag(key) {
+      const r = await request('GET', key);
+      if (r.status === 404) return null;
+      if (r.status !== 200) throw fail(r, `get ${key}`);
+      return { body: r.body, etag: r.headers.etag };
     },
     async getBuffer(key) {
       const r = await request('GET', key);
@@ -198,9 +206,14 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       const xml = r.body.toString(), all = (name) => [...new Set([...xml.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, 'g'))].map((m) => unxml(m[1])))];
       return { origins: all('AllowedOrigin'), methods: all('AllowedMethod') };
     },
-    async delete(key) {
-      const r = await request('DELETE', key);
+    // ifMatch: only that version (If-Match: <etag>); resolves to false when the store refuses (412: another version
+    // now, 409: a conflict), true when it is deleted (or was not there). A store may ignore If-Match on a DELETE:
+    // cloud.mjs finds out at its start (deleteHonoursIfMatch) before it relies on this.
+    async delete(key, { ifMatch = null } = {}) {
+      const r = await request('DELETE', key, ifMatch ? { headers: { 'if-match': ifMatch } } : {});
+      if (ifMatch && (r.status === 412 || r.status === 409)) return false;
       if (r.status !== 204 && r.status !== 200 && r.status !== 404) throw fail(r, `delete ${key}`);
+      return true;
     },
     // Every object under prefix: [{ key, size, etag, modified }].
     async list(listPrefix) {
