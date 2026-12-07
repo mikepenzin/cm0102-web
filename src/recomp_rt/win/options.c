@@ -143,6 +143,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read each time the board of a human's club finds a fee unrealistic (board_veto.c, board_veto.py). */
     [OPT_BOARD_ALLOWS_ANY_FEE] = {"board_allows_any_fee", KIND_SWITCH, "off", NULL,
         "board_allows_any_fee = on stops your board cancelling your transfers because they think the offer is unrealistic (a fee too high or above the club's money when you buy, too low when you sell), as the Don't Reject Offers patch of the CM0102 Patcher community did. The board's confidence in you still drops; a failed medical and a squad too small still cancel a deal. This changes the game: deals the original board would cancel go through."},
+    /* Read at each row of Player History (history_apps.c, callsites.py history_apps): only that column's text changes, never the game. */
+    [OPT_HISTORY_APPEARANCES] = {"history_appearances", KIND_ENUM, "split", "split|total|league",
+        "history_appearances = total shows a player's appearances on Player History as one number (20 for 10 (10)), and league shows his league appearances only, as the CombineApps and CombineAppsLeagueOnly patches (hodgy) did; the other columns and the lower part of the screen stay as they are. split shows starts (subs), as the original. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

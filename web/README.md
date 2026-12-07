@@ -609,11 +609,16 @@ secret, `billing.mjs`) names the supporter's email; the server keeps the members
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
 name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
 cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
-over goes with the account. A record that is over and whose email no account has is removed by a sweep, each 6 hours
+over goes with the account, removed only at the version read (as the sweep below), and a record that changed
+meanwhile is read and checked again: a renewal that makes it renew again stops the deletion with "Cancel your Buy Me a
+Coffee membership first", and nothing of the account goes (`test/deleteetag.test.js`). A record that cannot be read,
+or a removal that fails, answers 503 "try again in a minute" and deletes nothing (review C57). A record that is over and whose
+email no account has is removed by a sweep, each 6 hours
 (`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The sweep removes
 only the version it read, so a renewal that Buy Me a Coffee writes meanwhile stays: a DELETE with If-Match on its ETag
 where the store honours that, else a conditional PUT that blanks the record (`{ on, swept }`, nothing of the member)
-and keeps the key. The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
+and keeps the key; a blank is removed a day later, by the sweep, only if a second read finds that very blank (review
+C58). The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
 honours If-Match on DELETE" or "does not"). Tigris documents If-Match on PutObject; for a DELETE its docs say only
 that a failed condition answers 412 (`test/membersweep.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
@@ -876,6 +881,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` ("the profile has the eleven hidden values more") |
 | `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
+| `history-appearances` | Settings, Patches row; the game: Player History's career list shows appearances as one number, or league only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases history` (start.sav after a holiday) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
@@ -1179,7 +1185,7 @@ Options has two groups:
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
-attributes (`chairman-attributes`), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
+attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out

@@ -65,6 +65,7 @@ typedef enum {
     OPT_ALL_JOBS_TOGETHER,     /* switch, off: Job Information lists the jobs of every nation together (all_jobs.c) */
     OPT_CHAIRMAN_ATTRIBUTES,   /* switch, off: a chairman's attributes on his profile (chairman_attributes.c) */
     OPT_BOARD_ALLOWS_ANY_FEE,  /* switch, off: the board does not cancel a human's deal as unrealistic (board_veto.c) */
+    OPT_HISTORY_APPEARANCES,   /* enum split|total|league, split: Player History's appearances (history_apps.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
 #define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
     RULE_LIST(X)
@@ -79,6 +80,8 @@ enum { DISPLAY_WIDESCREEN = 0, DISPLAY_CLASSIC = 1 };
 enum { TEXT_NORMAL = 0, TEXT_LARGE = 1 };
 enum { CARDS_NORMAL = 0, CARDS_SMALL = 1 };
 enum { SQUAD_TWO_COLUMNS = 0, SQUAD_THREE_COLUMNS = 1 };
+/* Values of OPT_HISTORY_APPEARANCES: 0 is the original's starts (subs). */
+enum { HISTORY_APPS_SPLIT = 0, HISTORY_APPS_TOTAL = 1, HISTORY_APPS_LEAGUE = 2 };
 /* Values of OPT_ATTRIBUTE_COLOURS for options_enum (attr_scheme.h has the same numbers). Before 0.8.0 the option
  * was a switch: on in an old settings.txt reads as Bosman, off as Off. */
 enum { ATTRIBUTE_COLOURS_OFF = 0, ATTRIBUTE_COLOURS_BOSMAN = 1, ATTRIBUTE_COLOURS_CLASSIC = 2 };
