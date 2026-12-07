@@ -148,12 +148,12 @@ int main(void)
     CHECK(strstr(get(), "uncapped_attributes = on shows a player's attributes above 20 on his profile") != NULL);
     CHECK(strstr(get(), "\nschool_wonderkids = off\n") != NULL);
     CHECK(strstr(get(), "school_wonderkids = on makes the search code School") != NULL);
-    CHECK(strstr(get(), "\nany_club_finances = off\n") != NULL);
+    CHECK(strstr(get(), "\nany_club_finances = on\n") != NULL);      /* the original's default (off in the browser build) */
     CHECK(strstr(get(), "any_club_finances = on shows the finances of any club") != NULL);
     CHECK(strstr(get(), "\nmanager_attributes = off\n") != NULL);
     CHECK(strstr(get(), "manager_attributes = on shows a human manager's own attributes") != NULL);
     CHECK(strstr(get(), "\nhidden_attributes = off\n") != NULL);
-    CHECK(strstr(get(), "hidden_attributes = on adds a 4th column") != NULL);
+    CHECK(strstr(get(), "hidden_attributes = on adds a button to the attribute table") != NULL);
     CHECK(strstr(get(), "\nall_jobs_together = off\n") != NULL);
     CHECK(strstr(get(), "all_jobs_together = on makes Job Information list the jobs of every nation together") != NULL);
     CHECK(strstr(get(), "\nchairman_attributes = off\n") != NULL);
