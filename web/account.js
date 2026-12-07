@@ -55,6 +55,19 @@ export function keepInCloud(name, on = true) {
   try { localStorage.setItem(KEPT_KEY, JSON.stringify(k)); } catch { /* not kept: it comes down as before */ }
 }
 
+// A cloud save downloaded as the .sav file the game reads, unpacked as it comes (file=1: a save this site holds, of a
+// newer release or a withdrawn preview, goes too; review C29). Resolves to its size in bytes; throws on a failure.
+export async function downloadCloudSave(name) {
+  const r = await fetch(`/api/saves/${encodeURIComponent(name)}?file=1`, { cache: 'no-store', credentials: 'same-origin' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const blob = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+  return blob.size;
+}
 // A name for the game played on the main site when the cloud holds a save of the same name from the preview (a newer
 // release), free among the names taken (lower case).
 export function mainSiteName(name, taken) {
@@ -337,6 +350,12 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       link = await downDirect({ url: at(name), signal, log });
       return link?.response ?? fetch(at(name), { cache: 'no-store', signal });
     }, signal);
+    // The cloud's save is of a release this site holds (the preview sent it after the list, or its preview was
+    // withdrawn): never into the user folder (review C30). The next list marks it, and planSync leaves it there.
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({}));
+      if (j.error === 'newer') { log(`page: cloud saves: ${name} in the cloud is now of the release ${j.game}: not brought here`); return null; }
+    }
     if (!r.ok) throw fail(`${name} down`, r);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
     // The fingerprint of the version fetched, as the answer that brought it says (none when it has none), never the list's:
@@ -400,7 +419,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (!r.ok) throw fail('the cloud list', r);
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
     notes = Array.isArray(unsent) ? unsent : [];
-    newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game }));
+    newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").

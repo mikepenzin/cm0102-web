@@ -1289,4 +1289,5 @@ export default {
   "Your account is not a Club Legend. Everyone gets the update on the main site soon.": "Dein Konto ist kein Club Legend. Alle bekommen das Update bald auf der Hauptseite.",
   "Sign in with the Google account of your Club Legend membership.": "Melde dich mit dem Google-Konto deiner Club-Legend-Mitgliedschaft an.",
   "Back to the main site": "Zurück zur Hauptseite",
+  "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} stammt aus der Vorschau ({release}), die beendet ist. Das Spiel hier kann es nicht öffnen: Lade es herunter, um es als Datei zu behalten.",
 };

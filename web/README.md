@@ -792,12 +792,17 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
 - Each cloud save keeps the release that made it (metadata `game`; `files.json` `game`). The main site's list marks a
   save of a newer release `newer`; the page never brings it into the user folder (Saved games says it stays in the
   cloud), the server never takes a save over it (409 `newer`), and a save of the same name played here is renamed
-  "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`).
+  "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`). The
+  sync's download of a held save is refused too (409 `newer`, review C30), and `down` writes nothing; Saved games has a
+  Download beside each held save (`?file=1`, `downloadCloudSave`).
+- A preview withdrawn with no promote (`cloud-deploy.sh --stop-preview`, review C29): the main site offers it no more,
+  and its saves stay held with "… which has ended", and their Download.
 - The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no
   end-of-Cloud-Saves emails and no move.
 - Tests: `test/preview.test.js` (both sites on one bucket, the gate, the stamp, the plan and the sync), early-check.mjs
   (the Account line for a Club Legend, a Squad Player, signed out and with no preview; the preview site's box; Saved
-  games' line), `test/bosman-guard-test.sh` (the deploy's guard).
+  games' line, a withdrawn preview's line and its Download), `test/bosman-guard-test.sh` and
+  `test/promote-guard-test.sh` (the deploy's guards).
 
 ## Season review
 

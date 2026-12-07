@@ -147,7 +147,9 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   `docs/web-port/bosman-base.txt`). The main site never brings a save of a newer release into its user folder and never
   sends over it (the server answers 409 `newer`): Saved games says "{name} was made on the preview (…)". A save of the
   same name played on the main site is renamed "<name> (main site).sav" before the game starts and goes up under that
-  name, so both games stay. After the promote both sites run that release and the saves come down as any other.
+  name, so both games stay. After the promote both sites run that release and the saves come down as any other. The
+  server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
+  planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
 - **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
 - **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
   move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
@@ -162,13 +164,25 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
    `registry.fly.io/cm0102-web:preview-<commit>`, checks the preview (`/healthz`, the page, `files.json` 403 to a
    signed-out visitor) and moves the branch `deploy/preview`.
 3. At least a day later, `web/deploy/cloud-deploy.sh --promote`: reads the preview's latest release (`fly releases`),
-   refuses unless it is that image and has run 24 hours (`--now`: the owner's call), deploys the very image to the main
+   refuses unless it is that image and has run 24 hours (`--now`: the owner's call), and unless the preview's commit
+   holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
+   otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
    app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
    preview's commit. Then What's new gets the update's item.
 
+**Withdrawing a preview** (the update is not going to everyone): `web/deploy/cloud-deploy.sh --stop-preview` sets
+`CM_PREVIEW_STOPPED=1` on the preview's app. Its server restarts, marks its release withdrawn in the bucket
+(`preview/withdrawn.json`, and `preview/state.json` withdrawn) and sends every visitor to the main site; the script
+waits for that and deletes `deploy/preview`, so nothing can promote it. The main site stops offering the preview at
+once (within a minute), and the saves made there stay held in the cloud: Saved games says the preview has ended and
+offers each as a Download. Give the next build of the update a new number: a withdrawn number is not offered again,
+and a site that runs that very number takes its saves as its own (its log says so). The next `--preview` deploy
+clears `CM_PREVIEW_STOPPED`.
+
 While a preview runs, a fix for the main site goes on a branch from `deploy/main` (the commit the main site runs; from
 `deploy/engine` before the first deploy that sets it), reviewed as usual, and `cloud-deploy.sh --from <that commit>`.
-`--dry-run` works with each. `bash web/test/bosman-guard-test.sh` tests the guard.
+`--dry-run` works with each. `bash web/test/bosman-guard-test.sh` and `bash web/test/promote-guard-test.sh` test the
+guards.
 
 **Once, by the owner** (in a terminal of your own: no secret passes through a session or the chat):
 

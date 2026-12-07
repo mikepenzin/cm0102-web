@@ -92,7 +92,7 @@ test('a report of the preview says so (channel, release); the main site\'s does 
 });
 
 // Two sites on one bucket: the main one (0.8.1, offers the preview) and the preview (0.8.2, CM_CHANNEL=preview).
-let tmp, s3fake, google, main, prev, mainBase, prevBase;
+let tmp, s3fake, google, main, prev, mainBase, prevBase, sites;
 const LEGEND = 'legend@example.com', SQUAD = 'squad@example.com';
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-preview-test-'));
@@ -106,12 +106,13 @@ before(async () => {
   google = await fakeGoogle();
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const site = (game, channel) => {
-    const preview = createPreview({ s3, channel, url: 'https://preview.cm0102.app', game });
+    const preview = createPreview({ s3, channel, url: 'https://preview.cm0102.app', game, cacheMs: 0 });
     const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
       cloudUsers: [LEGEND, SQUAD], google: google.google, log: () => {}, isAdmin: (email) => email === LEGEND, game, preview });
     return { preview, cloud };
   };
   const m = site('0.8.1', null), p = site('0.8.2', 'preview');
+  sites = { m, p, site };
   await p.preview.announce();
   main = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'main'), manifestPath: join(tmp, 'manifest.tsv'), cloud: m.cloud });
   prev = createApp({ channel: 'preview', gameDir: join(tmp, 'game'), buildDir: join(tmp, 'prev'), manifestPath: join(tmp, 'manifest.tsv'), cloud: p.cloud });
@@ -257,4 +258,83 @@ test('the sync sets the game played here aside as "<name> (main site).sav" and s
     const again = await sync.run({ replace: true });
     assert.deepEqual(again.map((j) => j.do), [], 'the next sync moves nothing');
   } finally { globalThis.fetch = realFetch; }
+});
+
+test('C30: a save the preview sent after the list is not fetched into the main site: the server refuses it, the page writes nothing', async () => {
+  const user = { sub: '3000020', email: LEGEND, email_verified: true, name: 'Legend' };
+  const p = browser(prevBase), m = browser(mainBase);
+  await p.signIn(user);
+  await m.signIn(user);
+  let r = await p.send('PUT', '/api/saves/Race.sav', gzipSync(fakeSaveBytes(41)), { 'x-base-etag': 'none', 'x-save-time': '1765000400000' });
+  assert.equal(r.status, 200);
+  r = await m.get('/api/saves/Race.sav');
+  assert.equal(r.status, 409, 'through the server');
+  assert.deepEqual(await r.json(), { error: 'newer', game: '0.8.2' });
+  r = await m.get('/api/saves/Race.sav?direct=get');
+  assert.ok(r.status === 409 || (await r.clone().json()).direct === false, 'no link to it either');
+  if (r.status === 409) assert.equal((await r.json()).error, 'newer');
+  r = await m.get('/api/saves/Race.sav?file=1');
+  assert.equal(r.status, 200, 'the player\'s own download (Saved games, Download) still gets it');
+});
+
+test('C30: the page\'s down() of a save that became newer after the list writes nothing; kept twice sends nothing', async () => {
+  const realFetch = globalThis.fetch, sent = [];
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url, 'http://page'), method = opts.method ?? 'GET';
+    if (u.pathname === '/api/saves' && method === 'GET') return json({ saves: [{ name: 'Race.sav', etag: '"M2"', rawSize: 9, saved: 9000, game: '0.8.1' }], maxSaves: 30, store: 's1' });
+    if (method === 'GET' && u.pathname.startsWith('/api/saves/')) return json({ error: 'newer', game: '0.8.2' }, 409);
+    if (method !== 'GET') { sent.push(u.pathname); return json({ etag: '"X"', size: 1 }); }
+    return json({ error: 'not here' }, 404);
+  };
+  try {
+    for (const local of [false, true]) {
+      const FS = memFS();
+      if (local) {
+        FS.writeFile('/user/Race.sav', fakeSaveBytes(42));
+        FS.utime('/user/Race.sav', 8000, 8000);
+        FS.writeFile('/user/.cloud-sync.json', JSON.stringify({ account: 'a@example.com', store: 's1', saves: { 'Race.sav': { etag: '"M1"', size: 1, mtime: 1000 } } }));
+      }
+      const sync = createCloudSync({ FS, sync: () => {}, log: () => {}, toast: () => {}, account: 'a@example.com' });
+      const jobs = await sync.run({ replace: true });
+      assert.deepEqual(jobs.map((j) => j.do), [local ? 'both' : 'down']);
+      const files = [...FS.files.keys()].filter((f) => f.endsWith('.sav'));
+      assert.deepEqual(files, local ? ['/user/Race.sav'] : [], 'nothing of the newer release written here');
+      assert.deepEqual(sent, [], 'and nothing sent with this site\'s stamp');
+    }
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('C29: a preview withdrawn without a promote: no offer on the main site, its saves held for good but downloadable, its address sends to the main site', async () => {
+  const { m, p, site } = sites;
+  await p.preview.withdraw();
+  assert.equal(await m.preview.current(), null, 'no offer');
+  assert.equal((await (await fetch(`${mainBase}/api/me`)).json()).preview, undefined);
+  const user = { sub: '3000010', email: LEGEND, email_verified: true, name: 'Legend' };
+  const b = browser(mainBase);
+  await b.signIn(user);
+  const career = (await (await b.get('/api/saves')).json()).saves.find((x) => x.name === 'Career.sav');
+  assert.deepEqual([career.game, career.newer, career.withdrawn], ['0.8.2', true, true], 'held, and said to be of a withdrawn preview');
+  assert.equal((await b.get('/api/saves/Career.sav?file=1')).status, 200, 'a download for the player');
+  // Held on the main site for good, whatever preview runs next; a site of that very number takes its own saves.
+  assert.equal(await m.preview.held('0.8.2'), true);
+  assert.equal(await m.preview.held('0.8.1'), false);
+  const same = site('0.8.2', null);
+  assert.equal(await same.preview.held('0.8.2'), false, 'never locked out of the saves it makes itself');
+  assert.equal(await createPreview({ s3: p.preview.s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', cacheMs: 0 }).announce(), null,
+    'a withdrawn number is not offered again');
+  // The stopped preview (CM_PREVIEW_STOPPED) sends every visitor to the main site, Fly's check aside.
+  const stopped = createApp({ channel: 'preview', stopped: true, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'prev'), manifestPath: join(tmp, 'manifest.tsv'), cloud: p.cloud });
+  await new Promise((r) => stopped.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${stopped.address().port}`;
+    const r = await fetch(`${at}/files.json`, { redirect: 'manual' });
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), 'https://cm0102.app/');
+    assert.equal((await fetch(`${at}/healthz`)).status, 200);
+  } finally { stopped.close(); }
+  // A new preview of the next release is offered again.
+  const next = createPreview({ s3: p.preview.s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.3', cacheMs: 0 });
+  await next.announce();
+  assert.equal((await m.preview.current())?.game, '0.8.3');
 });

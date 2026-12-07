@@ -9,10 +9,16 @@
 // - The preview says it runs in the bucket, preview/state.json { url, game, since }, at each start. The main site reads
 //   it (current) and offers the preview while that release is newer than its own; after the promote both run the same
 //   release and the offer goes by itself.
+// - A preview withdrawn without a promote (cloud-deploy.sh --stop-preview: CM_PREVIEW_STOPPED on its app, review C29):
+//   at its start it marks the state withdrawn and adds its release to preview/withdrawn.json. The main site then offers
+//   nothing, and the saves of a withdrawn release stay held (held): the player downloads them from Saved games. A
+//   withdrawn release's number is not used again (the next build takes a new one): a site of that very number takes
+//   its saves as its own, so it is never locked out of the saves it makes itself; its start says so in the log.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const STATE_KEY = 'preview/state.json';
+export const WITHDRAWN_KEY = 'preview/withdrawn.json';
 
 // The release named in a text: bosman-base.txt ("... Release 0.8.1 (tag v0.8.1)") or game.txt ("0.8.1").
 export function gameOf(text) {
@@ -37,18 +43,52 @@ export function gameIn(buildDir, root) {
 }
 
 // channel: 'preview' on the preview's app, else null. s3: the bucket (or null). url: this site's public address.
-export function createPreview({ s3 = null, channel = null, url = null, game = null, now = () => Date.now(), log = () => {} }) {
-  let cache = null, cachedAt = -Infinity;
-  const read = async () => {
-    const buf = await s3.getBuffer(STATE_KEY);
+export function createPreview({ s3 = null, channel = null, url = null, game = null, now = () => Date.now(), log = () => {}, cacheMs = 60000 }) {
+  let cache = null, cachedAt = -Infinity, gone = [], goneAt = -Infinity;
+  const readKey = async (key) => {
+    const buf = await s3.getBuffer(key);
     return buf ? JSON.parse(buf.toString()) : null;
+  };
+  const read = () => readKey(STATE_KEY);
+  // The releases of withdrawn previews (preview/withdrawn.json), read at most once a cacheMs.
+  const withdrawn = async () => {
+    if (!s3) return [];
+    if (now() - goneAt >= cacheMs) {
+      const list = await readKey(WITHDRAWN_KEY).catch(() => null);
+      gone = Array.isArray(list) ? list.filter((g) => typeof g === 'string') : gone;
+      goneAt = now();
+    }
+    return gone;
   };
   return {
     channel,
     game,
+    s3,
+    // Whether a save of this release is held on this site: newer than its own, or of a withdrawn preview.
+    async held(of) {
+      if (!of) return false;
+      return isNewer(of, game) || (channel !== 'preview' && of !== game && (await withdrawn()).includes(of));
+    },
+    async withdrawn() { return withdrawn(); },
+    // The preview, stopped without a promote (CM_PREVIEW_STOPPED): no longer offered, its release held for good.
+    async withdraw() {
+      if (channel !== 'preview' || !s3 || !game) return null;
+      const list = await readKey(WITHDRAWN_KEY).catch(() => null);
+      const games = [...new Set([...(Array.isArray(list) ? list : []), game])];
+      await s3.put(WITHDRAWN_KEY, Buffer.from(JSON.stringify(games)), { type: 'application/json' });
+      const before = await read().catch(() => null);
+      const state = { ...(before ?? {}), url: (url ?? before?.url ?? '').replace(/\/+$/, ''), game, withdrawn: new Date(now()).toISOString() };
+      await s3.put(STATE_KEY, Buffer.from(JSON.stringify(state)), { type: 'application/json' });
+      log(`preview: ${game} withdrawn; its saves stay held on the main site, to download`);
+      return state;
+    },
     // The preview, at its start: it runs this release since now (or since the time it began running it).
     async announce() {
       if (channel !== 'preview' || !s3 || !url || !game) return null;
+      if ((await withdrawn()).includes(game)) {
+        log(`preview: ${game} was withdrawn before, so the main site does not offer it: give the update a new number`);
+        return null;
+      }
       const before = await read().catch(() => null);
       const state = { url: url.replace(/\/+$/, ''), game, since: before?.game === game && before?.since ? before.since : new Date(now()).toISOString() };
       await s3.put(STATE_KEY, Buffer.from(JSON.stringify(state)), { type: 'application/json' });
@@ -59,11 +99,12 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
     // once a minute.
     async current() {
       if (channel === 'preview' || !s3) return null;
-      if (now() - cachedAt >= 60000) {
+      if (now() - cachedAt >= cacheMs) {
         cache = await read().catch(() => null);
         cachedAt = now();
       }
-      return cache && isNewer(cache.game, game) && /^https:\/\//.test(cache.url ?? '') ? { url: cache.url, game: cache.game, since: cache.since ?? null } : null;
+      if (!cache || cache.withdrawn || (await withdrawn()).includes(cache.game)) return null;
+      return isNewer(cache.game, game) && /^https:\/\//.test(cache.url ?? '') ? { url: cache.url, game: cache.game, since: cache.since ?? null } : null;
     },
   };
 }

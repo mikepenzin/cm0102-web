@@ -4,6 +4,7 @@
 #   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--from <commit>] [--app cm0102-web] [--site https://cm0102.app]
 #   web/deploy/cloud-deploy.sh --preview [--build-engine] [--dry-run]     the Club Legends preview (README.md, Preview)
 #   web/deploy/cloud-deploy.sh --promote [--now] [--dry-run]              the preview's image to everyone, no rebuild
+#   web/deploy/cloud-deploy.sh --stop-preview                             withdraw the preview without a promote
 #
 # It takes the game files and both engines from the live site (files.json), so it deploys page and server changes
 # only. web/deploy/engine-guard.sh compares origin/main with the branch deploy/engine, the commit the live engines and
@@ -22,7 +23,11 @@
 # pushes the same image to the main app's registry as preview-<commit>, and moves the branch deploy/preview. --promote
 # deploys that image to the main app once the preview has run it 24 hours (--now: before), and moves deploy/engine and
 # deploy/main. --from <commit>: stage that commit instead of origin/main (a fix of the main site while a preview runs,
-# on a branch from deploy/main). Every main deploy moves deploy/main, the commit the main site runs.
+# on a branch from deploy/main). Every main deploy moves deploy/main, the commit the main site runs. --promote also
+# refuses unless the preview's commit holds deploy/main (promote-guard.sh: a --from fix is not taken away, review C28).
+# --stop-preview withdraws a preview with no promote (review C29): CM_PREVIEW_STOPPED=1 on its app, whose server then
+# marks its release withdrawn in the bucket (the main site stops offering it; its saves stay held there, to download)
+# and sends every visitor to the main site; the branch deploy/preview goes, so nothing can promote it.
 set -euo pipefail
 
 main_app=cm0102-web
@@ -35,6 +40,7 @@ dry=0
 build_engine=0
 preview=0
 promote=0
+stop=0
 now_ok=0
 from=""
 while [[ $# -gt 0 ]]; do
@@ -44,10 +50,11 @@ while [[ $# -gt 0 ]]; do
     --preview) preview=1 ;;
     --promote) promote=1 ;;
     --now) now_ok=1 ;;
+    --stop-preview) stop=1 ;;
     --from) from="${2:?}"; shift ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -103,10 +110,28 @@ sys.exit(1 if d['missing'] or len(d['engines']) < 2 else 0)" || fail=1
   return $fail
 }
 
+if [[ $stop -eq 1 ]]; then
+  echo "== withdraw the preview ($preview_app) without a promote"
+  "$fly" secrets set -a "$preview_app" CM_PREVIEW_STOPPED=1      # restarts it: its server withdraws its release
+  for _ in $(seq 1 30); do
+    loc="$(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$preview_site/")"
+    [[ "$loc" == "302 $main_site/" ]] && break
+    sleep 5
+  done
+  echo "$preview_site/ $loc"
+  [[ "$loc" == "302 $main_site/" ]] || { echo "the preview does not send visitors to the main site yet: fly logs -a $preview_app" >&2; exit 1; }
+  git push -q origin ":refs/heads/deploy/preview" 2>/dev/null || true
+  echo "== the preview is withdrawn: the main site no longer offers it; its saves stay held there, with Download"
+  exit 0
+fi
+
 if [[ $promote -eq 1 ]]; then
   echo "== promote the preview to everyone ($main_app)"
   git fetch -q origin deploy/preview || { echo "no branch deploy/preview: no preview was deployed" >&2; exit 1; }
   psha="$(git rev-parse FETCH_HEAD)"; short="$(git rev-parse --short=12 "$psha")"
+  # The preview must hold what the main site runs (a fix deployed with --from meanwhile): review C28.
+  if git fetch -q origin deploy/main 2>/dev/null; then mainsha="$(git rev-parse FETCH_HEAD)"; else mainsha=""; fi
+  web/deploy/promote-guard.sh "$mainsha" "$psha"
   image="registry.fly.io/$main_app:preview-$short"
   # How long the preview has run this image: its latest release (fly releases), which must be preview-<commit>.
   "$fly" releases -a "$preview_app" --json > "$work/preview-releases.json"
@@ -227,6 +252,8 @@ fi
 
 echo "== deploy"
 if [[ $preview -eq 1 ]]; then
+  # A preview withdrawn before (--stop-preview) runs again with this deploy.
+  "$fly" secrets unset -a "$app" CM_PREVIEW_STOPPED --stage >/dev/null 2>&1 || true
   "$fly" deploy --local-only --wg=false -a "$app" --image-label "preview-$short"
   # The same image in the main app's registry, so --promote deploys exactly what Club Legends played, without a rebuild.
   docker tag "registry.fly.io/$app:preview-$short" "registry.fly.io/$main_app:preview-$short"

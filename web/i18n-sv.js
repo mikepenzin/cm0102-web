@@ -1289,4 +1289,5 @@ export default {
   "Your account is not a Club Legend. Everyone gets the update on the main site soon.": "Ditt konto är inte Club Legend. Alla får snart uppdateringen på huvudsidan.",
   "Sign in with the Google account of your Club Legend membership.": "Logga in med Google-kontot för ditt Club Legend-medlemskap.",
   "Back to the main site": "Tillbaka till huvudsidan",
+  "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} gjordes i förhandsversionen ({release}), som har avslutats. Spelet här kan inte öppna det: ladda ner det för att behålla det som fil.",
 };

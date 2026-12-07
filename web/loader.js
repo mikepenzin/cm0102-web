@@ -15,7 +15,7 @@ import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { createSetSync, listDataSets } from './datasets.js';
-import { createCloudSync, keepInCloud, legalLinks, mountAccount, plansHtml } from './account.js';
+import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
@@ -706,7 +706,11 @@ onLanguage(drawPreviewOffer);
 const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
 // A cloud save of a newer release, made on the preview (account.js newer): it stays in the cloud until this site gets
 // that release, and the game here never opens it.
-const newerText = (n) => t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game });
+// A withdrawn preview's save (review C29) never comes here: its Download is the way to keep it.
+const newerText = (n) => (n.withdrawn
+  ? t('{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.', { name: n.name, release: n.game })
+  : t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game }));
+let newerShown = [];                                 // the held saves drawn in Saved games, for their Download
 function drawElsewhere() {
   const newer = cloud && !cloud.stopped ? cloud.newer() : [];
   const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
@@ -715,10 +719,20 @@ function drawElsewhere() {
   bar.title = notes.map(elsewhereText).join('\n');
   bar.setAttribute('aria-label', bar.title || t('On another device'));
   box.hidden = !notes.length && !newer.length;
-  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n) => `<p data-newer>${esc(newerText(n))}</p>`)].join('');
+  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
+  newerShown = newer;
 }
 $('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
 $('saves-open').addEventListener('click', drawElsewhere);
+$('saves-elsewhere').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-newer-download]');
+  const n = b && newerShown[Number(b.dataset.newerDownload)];
+  if (!n) return;
+  b.disabled = true;
+  try { log(`page: a save of the preview (${n.game}) downloaded: ${n.name} (${await downloadCloudSave(n.name)} bytes)`); }
+  catch (err) { log(`page: ${n.name} not downloaded: ${err.message}`); toast(t('{name} did not download: {why}. Try again.', { name: n.name, why: err.message }), { kind: 'bad', ms: 8000 }); }
+  finally { b.disabled = false; }
+});
 onLanguage(drawElsewhere);
 account.onAccountChange(drawElsewhere);
 setInterval(() => { if (running) tacticSync?.runIfChanged(); }, 60000);            // a tactic the game saved goes up

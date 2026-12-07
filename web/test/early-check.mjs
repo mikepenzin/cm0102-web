@@ -5,7 +5,8 @@
 // without a reload when the player becomes one, and the account dialog's level.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { coffeeEvent, signCoffee } from './fakes.mjs';
@@ -269,7 +270,9 @@ try {
       let fetched = 0;
       await c.route('**/api/saves**', (r) => {
         const u = new URL(r.request().url());
-        if (u.pathname === '/api/saves') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Career.sav', etag: '"P1"', size: 10, rawSize: 9000, saved: Date.now(), game: '9.9.9', newer: true }], unsent: [], maxSaves: 30, store: 's1' }) });
+        if (u.pathname === '/api/saves') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Career.sav', etag: '"P1"', size: 10, rawSize: 9000, saved: Date.now(), game: '9.9.9', newer: true },
+          { name: 'Gone.sav', etag: '"P2"', size: 10, rawSize: 9000, saved: Date.now(), game: '9.9.8', newer: true, withdrawn: true }], unsent: [], maxSaves: 30, store: 's1' }) });
+        if (u.searchParams.get('file') === '1') return r.fulfill({ contentType: 'application/gzip', body: gzipSync(Buffer.from('a save of the preview')) });
         if (u.pathname.startsWith('/api/saves/')) fetched++;
         return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
       });
@@ -281,9 +284,16 @@ try {
       await pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
       await pg.click('#saves-open');
       await pg.waitForTimeout(500);
-      const line = (await pg.locator('#saves-elsewhere [data-newer]').textContent().catch(() => '')) ?? '';
+      const line = (await pg.locator('#saves-elsewhere [data-newer]').first().textContent().catch(() => '')) ?? '';
       check('Saved games: a cloud save made on the preview stays in the cloud, said so, and never comes here',
         /Career\.sav was made on the preview \(9\.9\.9\)/.test(line) && fetched === 0, `${line} (fetched ${fetched})`);
+      const gone = (await pg.locator('#saves-elsewhere [data-newer]').nth(1).textContent().catch(() => '')) ?? '';
+      check('Saved games: a save of a withdrawn preview says the preview has ended and to download it (review C29)',
+        /Gone\.sav was made on the preview \(9\.9\.8\), which has ended/.test(gone), gone);
+      const [download] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null),
+        pg.locator('#saves-elsewhere [data-newer-download="1"]').click()]);
+      check('Saved games: its Download gives the .sav file, unpacked', download?.suggestedFilename() === 'Gone.sav'
+        && readFileSync(await download.path(), 'utf8') === 'a save of the preview', download?.suggestedFilename() ?? 'no download');
       await shot(pg, 'preview-held');
       await c.close();
     }
