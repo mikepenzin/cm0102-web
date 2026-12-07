@@ -54,3 +54,50 @@ Access and privacy, the orchestrator's questions:
   - Do the same for the follow-up, which names the save in play.
   - Alternatively, if the owner prefers, limit the route to reports the player sent (`sent: true`), which the
     current text covers better.
+
+# Review of 82908a3c (2026-12-07 16:33 UTC)
+
+New head 82908a3ce8ff4be1847df2a2bd7ee82a5066657d: one commit on abbcd552, the save-name follow-up. I read the diff:
+stats.js report, stats.mjs report, cloud.mjs reportSave and saveBefore, server.mjs report-save, loader.js.
+
+Access, all OK:
+- `play` is kept only when validSaveName passes (cloud.mjs:74-77): it must end in .sav, be 5 to 120 characters, and
+  contain no control characters, `\\ / : * ? " < > |` or outer spaces.
+- The route reads `saveKey(sub, name)`, where sub comes from the report's server-set id and the name is base64url
+  encoded. A name that belongs to another account (the test's "Theirs.sav") reaches only the report's own account's
+  file of that name, or falls back to B.
+- reportSave checks the sub itself, as before. saveBefore lost its own check but is reached only through reportSave,
+  and it is not exported.
+- stats.mjs now imports cloud.mjs. There is no cycle: cloud.mjs does not import stats.mjs.
+- The page sends only the last path segment of the save in play (stats.js), only in automatic reports, and only when
+  statsCounted.
+- The log line adds "named" or "before" and still has no email.
+- Note, not a finding: a "named" save is served whatever its time, so it may be a version saved after the error.
+  X-Saved shows its time, and the investigator should compare it with the report's `at`.
+
+Tests at 82908a3c:
+- reportsave.test.js and statspage.test.js: 4/4.
+- web/ npm test: 394 pass, 0 fail.
+
+## C40: automatic error reports now keep the name of the save in play, also for players without an account; the privacy page does not say so
+
+- Commit: 82908a3c.
+- Files:
+  - web/stats.js:112-115: `play`, sent with every automatic report.
+  - web/stats.mjs:232: kept in the report file, for 90 days.
+  - web/privacy.html:49-50: "If the game stops on an error, its message and the last lines of the game's log go to
+    the server too."
+- What goes wrong: every automatic error report now carries the save's file name, from anonymous players too (`a:`
+  ids), and the report file keeps it. A save's name is whatever the player typed. The game offers the club and the
+  date, but players often name saves after themselves. The privacy page lists what an automatic report holds, and the
+  save name is not among it.
+- This is separate from C39, and limiting the route to sent reports would not cover it: the name is collected whether
+  or not the route ever serves it, and for people with no account the route can never use it.
+- Failure scenario: a player without an account, with the statistics allowed, saves "John Smith Leeds.sav". The game
+  stops on an error. The report kept on the server for 90 days now holds that name with the browser's random id. The
+  privacy page told them only the message and the log's last lines go.
+- Severity: P2 (privacy: data collected beyond what the published policy lists).
+- Suggested fix, either of:
+  - Add "and the name of the saved game in play" to privacy.html:49-50, with C39's sentence.
+  - Send `play` only when the player is signed in with an account (`id` g:), the only case the route can use it.
+    Test: statspage.test.js, no `play` in a report from a page without an account.
