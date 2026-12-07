@@ -1336,4 +1336,7 @@ export default {
   "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Den här webbläsaren kan inte längre läsa {n} sparat spel: Sparade spel visar vilket.", "other": "Den här webbläsaren kan inte längre läsa {n} sparade spel: Sparade spel visar vilka."},
   "Remove {name} from this browser": "Ta bort {name} från den här webbläsaren",
   "{name} is removed from this browser.": "{name} har tagits bort från den här webbläsaren.",
+  "This is a test version of the site, for admins only.": "Det här är en testversion av webbplatsen, bara för administratörer.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Ditt konto är inte administratör. Alla får de här ändringarna på huvudsidan när de är klara.",
+  "Sign in with an admin account.": "Logga in med ett administratörskonto.",
 };

@@ -27,6 +27,9 @@ one you do not take, why (the reviewer then gives Accepted or Disputed). Once ev
 orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks again, then merge into
 main (no force-push, no rebase). After each such merge the orchestrator deploys main (`web/deploy/cloud-deploy.sh`,
 `web/deploy/README.md`). A Bosman Edition update goes to Club Legends first, on the
-preview (`web/deploy/README.md`, Preview), for at least a day, before everyone (skill `bosman-update`). Two skills keep their own steps: a release (`release`) prepares on a `claude/release-x.y.z`
+preview (`web/deploy/README.md`, Preview), for at least a day, before everyone (skill `bosman-update`). The preview is
+also the owner's beta: a change players will notice (a new screen, the engine, saves and sync) goes there first, for
+admins only, and to everyone once the owner says go (`cloud-deploy.sh --preview`, then `--promote`). Small fixes and
+server-only changes go straight to main as before. The orchestrator decides which, and asks the owner when unsure. Two skills keep their own steps: a release (`release`) prepares on a `claude/release-x.y.z`
 branch reviewed like any change and merged by the publish after Max's yes; a slice build (`slice-build`) keeps its own
 two reviewers and merge.

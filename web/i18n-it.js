@@ -1336,4 +1336,7 @@ export default {
   "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Questo browser non riesce più a leggere {n} salvataggio: Partite salvate dice quale.", "many": "Questo browser non riesce più a leggere {n} salvataggi: Partite salvate dice quali.", "other": "Questo browser non riesce più a leggere {n} salvataggi: Partite salvate dice quali."},
   "Remove {name} from this browser": "Rimuovi {name} da questo browser",
   "{name} is removed from this browser.": "{name} è stato rimosso da questo browser.",
+  "This is a test version of the site, for admins only.": "Questa è una versione di prova del sito, solo per gli amministratori.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Il tuo account non è un amministratore. Tutti riceveranno queste modifiche sul sito principale quando saranno pronte.",
+  "Sign in with an admin account.": "Accedi con un account amministratore.",
 };

@@ -1336,4 +1336,7 @@ export default {
   "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Dieser Browser kann {n} Spielstand nicht mehr lesen: Spielstände nennt ihn.", "other": "Dieser Browser kann {n} Spielstände nicht mehr lesen: Spielstände nennt sie."},
   "Remove {name} from this browser": "{name} aus diesem Browser entfernen",
   "{name} is removed from this browser.": "{name} ist aus diesem Browser entfernt.",
+  "This is a test version of the site, for admins only.": "Das ist eine Testversion der Seite, nur für Admins.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Dein Konto ist kein Admin. Alle bekommen diese Änderungen auf der Hauptseite, sobald sie fertig sind.",
+  "Sign in with an admin account.": "Melde dich mit einem Admin-Konto an.",
 };

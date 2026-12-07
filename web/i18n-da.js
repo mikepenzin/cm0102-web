@@ -1336,4 +1336,7 @@ export default {
   "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Denne browser kan ikke længere læse {n} gemt spil: Gemte spil viser hvilket.", "other": "Denne browser kan ikke længere læse {n} gemte spil: Gemte spil viser hvilke."},
   "Remove {name} from this browser": "Fjern {name} fra denne browser",
   "{name} is removed from this browser.": "{name} er fjernet fra denne browser.",
+  "This is a test version of the site, for admins only.": "Dette er en testversion af siden, kun for administratorer.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Din konto er ikke administrator. Alle får disse ændringer på hovedsiden, når de er klar.",
+  "Sign in with an admin account.": "Log ind med en administratorkonto.",
 };

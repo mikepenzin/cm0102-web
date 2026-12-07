@@ -135,6 +135,29 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 `cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
 `CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
 
+**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+- **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
+  site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
+  promote.
+- **The owner's beta** (the preview runs the main site's own release: a change of the page, the server or the fork's
+  engine): for admins only. A Club Legend gets the box "This is a test version of the site, for admins only", and the
+  main site offers no link. It is promoted when the owner says go, with no wait. Its saves are the main site's: the
+  same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
+  stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
+  parts) shares its saves with the main site, so test such a change on a copy of a save.
+- Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
+- `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
+  a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
+  deploy (`web/deploy/preview-audience.sh`, before any build) and by the preview's server, so no Club Legend shares
+  saves with another build of that release (review d). Prove such a change keeps the same game (skill
+  `same-save-check`) and ship it to everyone instead.
+- The main site offers the preview from its own release: newer, and not deployed `--admins` (review C42: not from the
+  `for` the preview wrote at its start, which may have been before `preview/main.json` was there).
+
+Which changes go to the beta first (CLAUDE.md): those players will notice (new screens, the engine, saves and sync).
+Small fixes and server-only changes go straight to main, as before. The orchestrator decides, and asks the owner when
+unsure.
+
 - **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
   admin only; everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
   and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
@@ -157,14 +180,17 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 
 **The three commands** (from a cloud session, as the orchestrator deploys today):
 
-1. A Bosman update is reviewed and merged into main. From then the main app's deploy stops at
-   `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the preview first").
-2. `web/deploy/cloud-deploy.sh --preview --build-engine`: builds the engines of `origin/main`, stages, deploys the
+1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
+   app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
+   preview first"); for a beta the orchestrator deploys the preview instead of the main site.
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds the engines of `origin/main`, stages, deploys the
    preview's app with the image label `preview-<commit>`, pushes the same image to the main app's registry as
    `registry.fly.io/cm0102-web:preview-<commit>`, checks the preview (`/healthz`, the page, `files.json` 403 to a
    signed-out visitor) and moves the branch `deploy/preview`.
-3. At least a day later, `web/deploy/cloud-deploy.sh --promote`: reads the preview's latest release (`fly releases`),
-   refuses unless it is that image and has run 24 hours (`--now`: the owner's call), and unless the preview's commit
+3. `web/deploy/cloud-deploy.sh --promote`, at least a day later for a Bosman update, or when the owner says go for a
+   beta: reads the preview's latest release (`fly releases`), refuses unless it is that image and, for a Bosman update,
+   has run 24 hours (`web/deploy/promote-wait.sh`; `--now`: the owner's call; a beta waits for nothing), and unless the
+   preview's commit
    holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
    otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
    app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
@@ -189,7 +215,7 @@ clears `CM_PREVIEW_STOPPED`. A promoted preview is not withdrawn: the script sto
 While a preview runs, a fix for the main site goes on a branch from `deploy/main` (the commit the main site runs; from
 `deploy/engine` before the first deploy that sets it), reviewed as usual, and `cloud-deploy.sh --from <that commit>`.
 `--dry-run` works with each. `bash web/test/bosman-guard-test.sh` and `bash web/test/promote-guard-test.sh` test the
-guards.
+guards (the second also the wait).
 
 **Once, by the owner** (in a terminal of your own: no secret passes through a session or the chat):
 

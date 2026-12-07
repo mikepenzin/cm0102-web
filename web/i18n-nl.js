@@ -1336,4 +1336,7 @@ export default {
   "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Deze browser kan {n} savegame niet meer lezen: Savegames noemt welke.", "other": "Deze browser kan {n} savegames niet meer lezen: Savegames noemt welke."},
   "Remove {name} from this browser": "{name} uit deze browser weghalen",
   "{name} is removed from this browser.": "{name} is uit deze browser weggehaald.",
+  "This is a test version of the site, for admins only.": "Dit is een testversie van de site, alleen voor beheerders.",
+  "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Je account is geen beheerder. Iedereen krijgt deze wijzigingen op de hoofdsite zodra ze klaar zijn.",
+  "Sign in with an admin account.": "Log in met een beheerdersaccount.",
 };
