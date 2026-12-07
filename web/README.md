@@ -799,8 +799,8 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
 
 - It is also the owner's beta: a preview of the main site's own release is for admins only (preview.mjs `audience`;
   `cloud-deploy.sh --preview --legends / --admins` overrides), and a Club Legend there gets "This is a test version of
-  the site, for admins only" (files.json 403 `for: 'admins'`). The main site offers a link only to a preview for Club
-  Legends. Tests: `test/previewbeta.test.js`, early-check.mjs ("the preview for admins only …").
+  the site, for admins only" (files.json 403 `for: 'admins'`). The main site offers a link only to a newer release
+  not deployed `--admins`, decided from its own release (C42); `--legends` on the main site's release is refused. Tests: `test/previewbeta.test.js`, early-check.mjs ("the preview for admins only …").
 - The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
   `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
 - On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,

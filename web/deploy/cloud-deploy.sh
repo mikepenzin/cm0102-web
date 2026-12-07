@@ -234,6 +234,11 @@ else echo "no branch deploy/engine: the commit the live engines were built from 
 if [[ -n "$from" ]]; then git fetch -q origin "$from" 2>/dev/null || true; head="$(git rev-parse --verify "$from^{commit}")"
 else head="$(git rev-parse origin/main)"; fi
 build="$dl/build-web"; asyncify="$dl/build-web-asyncify"
+# --legends only for a newer release than the main site's (preview-audience.sh, review d), before any build.
+if [[ $preview -eq 1 ]]; then
+  pgame="$(git show "$head:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  web/deploy/preview-audience.sh "$audience" "$pgame" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("game") or "")' "$work/files.json")"
+fi
 # A Bosman Edition update goes to the preview first (web/deploy/README.md, Preview).
 if [[ $preview -eq 0 && "$app" == "$main_app" ]] && ! web/deploy/bosman-guard.sh "$base" "$head"; then
   echo "or, to put a fix on the main site meanwhile: --from <a commit on a branch from deploy/main>" >&2

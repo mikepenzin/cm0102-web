@@ -81,9 +81,16 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
     s3,
     // The preview: 'legends' (Club Legends and admins) or 'admins' (admins only). See the top.
     async audience() {
-      if (forced) return forced;
       const m = await mainRelease();
-      return m && isNewer(game, m) ? 'legends' : 'admins';
+      const newer = Boolean(m) && isNewer(game, m);
+      // --legends only for a newer release (review d): a Club Legend never shares saves with another build of the main
+      // site's own release; the deploy refuses it too (preview-audience.sh).
+      if (forced === 'legends' && !newer) {
+        log(`preview: CM_PREVIEW_FOR=legends refused: ${game} is ${m ? 'the main site\'s release' : 'not known to be newer than the main site\'s'}; admins only`);
+        return 'admins';
+      }
+      if (forced) return forced;
+      return newer ? 'legends' : 'admins';
     },
     // Whether a save of this release is held on this site: newer than its own, or of a withdrawn preview.
     async held(of) {
@@ -139,9 +146,10 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
         cachedAt = now();
       }
       if (!cache || cache.withdrawn || (await withdrawn()).includes(cache.game)) return null;
-      // For Club Legends: a newer release (not deployed --admins), or one deployed --legends. A promoted preview (the
-      // same release as this site's now) is offered no more, unless the deploy said --legends.
-      const forLegends = cache.forced === 'legends' || (cache.forced !== 'admins' && cache.for !== 'admins' && isNewer(cache.game, game));
+      // For Club Legends: a newer release than this site's, not deployed --admins. Decided here from this site's own
+      // release, not from the state's `for` (written once, at the preview's start, maybe before preview/main.json was
+      // there: review C42). A promoted preview (the same release as this site's now) is offered no more.
+      const forLegends = cache.forced !== 'admins' && isNewer(cache.game, game);
       return forLegends && /^https:\/\//.test(cache.url ?? '') ? { url: cache.url, game: cache.game, since: cache.since ?? null } : null;
     },
   };

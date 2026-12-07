@@ -146,8 +146,13 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
   parts) shares its saves with the main site, so test such a change on a copy of a save.
 - Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
-- `cloud-deploy.sh --preview --legends` or `--admins` says otherwise for that deploy (the secret `CM_PREVIEW_FOR`;
-  a deploy without either clears it). A beta given to Club Legends with `--legends` is offered on the main site too.
+- `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
+  a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
+  deploy (`web/deploy/preview-audience.sh`, before any build) and by the preview's server, so no Club Legend shares
+  saves with another build of that release (review d). Prove such a change keeps the same game (skill
+  `same-save-check`) and ship it to everyone instead.
+- The main site offers the preview from its own release: newer, and not deployed `--admins` (review C42: not from the
+  `for` the preview wrote at its start, which may have been before `preview/main.json` was there).
 
 Which changes go to the beta first (CLAUDE.md): those players will notice (new screens, the engine, saves and sync).
 Small fixes and server-only changes go straight to main, as before. The orchestrator decides, and asks the owner when

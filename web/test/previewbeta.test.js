@@ -23,7 +23,7 @@ test('who a preview is for: admins when it runs the main site\'s release, Club L
   const at = (game, audienceFor = null) => createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game, audienceFor, cacheMs: 0 });
   assert.equal(await at('0.8.1').audience(), 'admins', 'a beta of the main site\'s release');
   assert.equal(await at('0.8.2').audience(), 'legends', 'a Bosman update');
-  assert.equal(await at('0.8.1', 'legends').audience(), 'legends', '--legends');
+  assert.equal(await at('0.8.1', 'legends').audience(), 'admins', '--legends on the main site\'s release: refused, admins only (review d)');
   assert.equal(await at('0.8.2', 'admins').audience(), 'admins', '--admins');
   assert.equal(await createPreview({ s3: mem(), channel: 'preview', url: 'https://p', game: '0.8.2', cacheMs: 0 }).audience(), 'admins',
     'the main site\'s release not known: admins only, the safe side');
@@ -38,7 +38,7 @@ test('the main site offers the preview to Club Legends only when it is for them'
   await createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', audienceFor: 'admins', cacheMs: 0 }).announce();
   assert.equal(await main.current(), null, 'a Bosman update deployed --admins: no link');
   await createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.1', audienceFor: 'legends', cacheMs: 0 }).announce();
-  assert.equal((await main.current())?.game, '0.8.1', 'a beta deployed --legends: offered');
+  assert.equal(await main.current(), null, 'a beta deployed --legends: refused, so not offered (review d)');
   await createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', cacheMs: 0 }).announce();
   assert.equal((await main.current())?.game, '0.8.2', 'a Bosman update: offered, as before');
   // After the promote the main site runs 0.8.2: the same preview is offered no more.
@@ -101,4 +101,16 @@ test('an admins-only preview: a Club Legend is refused (and told it is for admin
   const admin = await signedIn({ sub: '6000001', email: ADMIN, email_verified: true, name: 'Admin' });
   r = await admin('/files.json');
   assert.equal(r.status, 200, 'the admin');
+});
+
+test('C42: a Bosman update announced while the main site\'s release was unreadable is still offered to Club Legends', async () => {
+  const s3 = mem();
+  // The preview starts first: preview/main.json is not there, so it says admins.
+  const state = await createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', cacheMs: 0 }).announce();
+  assert.equal(state.for, 'admins');
+  const main = createPreview({ s3, game: '0.8.1', cacheMs: 0 });
+  await main.mainRuns();
+  assert.equal((await main.current())?.game, '0.8.2', 'the main site decides from its own release: newer, so offered');
+  // And the preview's gate follows within a minute, as main.json is there now.
+  assert.equal(await createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', cacheMs: 0 }).audience(), 'legends');
 });
