@@ -110,3 +110,41 @@ web/test/preview-image-test.sh, failed first. Its stand-ins for docker and fly n
   - a push that comes out under another digest fails;
   - the old 7 December flow fails under the same stand-ins.
 - **Other checks:** promote-guard and bosman-guard all ok; npm test 417 pass.
+
+### Reviewer verdict (2026-12-07 18:48 UTC): Fixed
+
+Evidence:
+- I read ea954d28, which has the C49 commit and main e6f64590 merged in.
+- `preview-image.sh running` reads `fly image show --json`. It refuses more than one digest and prints "<digest> <tag>".
+- --promote:
+  - refuses when the digest is not `sha256:…`. A failed `running` inside the process substitution leaves it empty,
+    and this check catches that.
+  - refuses a tag that does not start with `preview-<short>` of deploy/preview.
+  - takes the age from the earliest completed release of that very tag.
+  - copies by `@sha256`: `docker pull` of the preview's `@digest` only, never a local tag.
+  - checks after the push that RepoDigests holds `"registry.fly.io/<main>@<digest>"`. The leading quote keeps
+    `cm0102-web-preview@` from matching.
+  - deploys `--image registry.fly.io/<main>@<digest>`.
+- `image="$(… copy … | tail -1)"` stops the promote when the copy fails, because of `set -euo pipefail` at line 35.
+- The preview-time copy is gone. The main-site path is still unchanged.
+- Tests:
+  - preview-image-test.sh: all ok, 9 checks, including "C49: after a failed redeploy, what runs is still the first
+    build" and "a push that comes out under another digest fails".
+  - With 2c1f1425's preview-image.sh put back, 4 of them fail, so the test came first.
+  - promote-guard-test and bosman-guard-test: all ok. `bash -n cloud-deploy.sh`: ok.
+- Today's preview (tag preview-e6f645909a83, no time), as far as I can check without fly here:
+  - `running` gives its Tag "preview-e6f645909a83", which starts with `preview-$short` (12 characters of
+    e6f645909a83).
+  - I fed promote's release step a sample `fly releases --json`:
+    - the 18:36 release of `…:preview-e6f645909a83` (complete), a failed later build and an older deployment-…
+      release;
+    - result: "the preview runs preview-e6f645909a83 since 2026-12-07T18:36:10Z", exit 0;
+    - the failed build's tag is refused ("no completed release").
+  - The live JSON's field names and status words are the fix agent's check, not mine. If they differ, the step
+    refuses; it never promotes the wrong image.
+- Notes, not findings:
+  - For an old tag without a time, deployed twice, the age counts from the first build, while the digest promoted is
+    the one that runs. That matters only for the 24 h wait of a Bosman update, not for today's beta. New tags carry
+    the time, so it cannot recur.
+  - The README's line in cloud-deploy.sh, "The copy to the main app's registry comes last, after the check and
+    deploy/preview", above the `deploy` call, is now stale. It is a comment only.
