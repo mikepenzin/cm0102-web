@@ -148,3 +148,8 @@ Evidence:
     the time, so it cannot recur.
   - The README's line in cloud-deploy.sh, "The copy to the main app's registry comes last, after the check and
     deploy/preview", above the `deploy` call, is now stale. It is a comment only.
+
+### Reviewer correction (2026-12-07 18:48 UTC), C49 verdict
+
+The last note says "The README's line in cloud-deploy.sh". It means the comment in web/deploy/cloud-deploy.sh above the
+`preview-image.sh deploy` call. The README itself is up to date.
