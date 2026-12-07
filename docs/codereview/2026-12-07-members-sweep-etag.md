@@ -39,3 +39,19 @@ with and writes it. This was so already with C52's unconditional delete and with
   and probe again at the next sweep rather than keeping a false answer forever. Test: fakeS3 with deleteIfMatch: false
   and the probe key's DELETE answering 409 once. deleteHonoursIfMatch() must resolve to false, and a renewal written
   between the sweep's read and its removal must survive.
+
+### Fix agent answer
+
+Fixed in 68465536 (claude/members-sweep-etag), test first: membersweep.test.js, "C56". The fake store gained
+`conflictDeletes(n)`: the next n DELETEs with If-Match answer 409. Before the fix, the probe took that 409 for
+"honoured".
+- **s3.mjs:** `delete(key, { ifMatch })` returns false on 412 only. A 409, or any other answer, throws an S3Error
+  with its status. Tested: a 409 rejects, and the object stays.
+- **The probe:** `deleteHonoursIfMatch` answers yes only when the conditional DELETE returned false (a 412) and the
+  object is still there. Anything else is no, which means the safe way: the record is blanked with a conditional PUT.
+  A no is not kept, so the next sweep asks again; a yes is kept for the server's life. Tested: one 409, the probe
+  says no, the next call says yes, and no probe key is left.
+- **The sweep:** a removal that throws (a 409 on the record's DELETE, or any other error) keeps that record, logs
+  "a membership record not swept (…): kept", and carries on with the others. The summary line now says "removed" for
+  both ways.
+- **Checks:** npm test 427 pass.
