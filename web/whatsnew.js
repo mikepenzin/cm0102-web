@@ -139,13 +139,22 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
 
   return {
     // The start of a visit, before the start box: the panel for a returning player who has not seen the latest release.
-    // returning: this browser played here before (game files kept, the tour seen); an account that saw a release counts.
+    // returning: this browser played here before (game files kept, the tour seen).
     async atStart({ returning = false } = {}) {
       if (!latest || !dialog) return false;
+      // A brand-new browser: everything out counts as seen, kept at once (a reload a moment later is not a return).
+      // Its account takes it only when it has seen nothing (a new account): one that saw an older release on another
+      // device keeps it, so that device still shows the news.
+      if (!local() && !returning) {
+        log('page: what\'s new: a new player, everything out counts as seen');
+        try { storage?.setItem(NEWS_KEY, latest); } catch { /* storage off */ }
+        mark();
+        account.ready?.then(() => { if (account.me?.user && !server()) markSeen(latest); }).catch(() => {});
+        return false;
+      }
       await Promise.race([account.ready, new Promise((r) => setTimeout(r, 3000))]).catch(() => null);
       const s = seen();
       if (s && s >= latest) { markSeen(s); return false; }
-      if (!s && !returning) { log('page: what\'s new: a new player, everything out counts as seen'); markSeen(latest); return false; }
       const c = panelContent(account.me, { news, features, seen: s });
       if (!c || (!c.game.length && !c.fresh.length && !c.fixed.length)) { markSeen(latest); return false; }
       log(`page: what's new: ${latest} (seen ${s ?? 'none'})`);

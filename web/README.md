@@ -1189,8 +1189,8 @@ out when empty:
   a Club Legend.
 
 A release is an entry at the top of `news.js` (`id`, a day YYYY-MM-DD, and `date`, `game`, `fixed`); with several
-releases not seen, the panel holds them all. A brand-new player (no game files in this browser, no tour seen, no
-account that saw a release) sees none: everything already out counts as seen, and the latest release is marked seen.
+releases not seen, the panel holds them all. A brand-new browser (no game files, no tour seen, no release seen) sees none: everything already out counts as seen,
+and the latest release is marked seen at once (its account too, when that has seen none).
 What was seen is kept in localStorage `cm0102-news-seen` and, signed in, with the account (`POST /api/account/shown`
 `{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`), so a new device shows nothing seen already.
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the

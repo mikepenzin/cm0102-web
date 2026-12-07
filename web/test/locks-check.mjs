@@ -38,7 +38,7 @@ try {
     p.on('dialog', (d) => d.accept());
     await p.goto(BASE);
     await p.evaluate((k) => {
-      localStorage.setItem('cm0102-tour-seen', '1');
+      localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31');
       localStorage.setItem('cm0102-stats', 'no');
       if (k) localStorage.setItem('cm0102-game-options', JSON.stringify(k));
     }, kept);

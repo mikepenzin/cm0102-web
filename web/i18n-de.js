@@ -1284,7 +1284,7 @@ export default {
   "Your club's scouts watch a player you pick in Squad Hub.": "Die Scouts deines Vereins beobachten einen Spieler, den du im Kader auswählst.",
   "The Players list and the Scout by a player's nation.": "Die Spielerliste und der Scout nach der Nation eines Spielers.",
   "The Players list by a club's league and by club.": "Die Spielerliste nach der Liga eines Vereins und nach Verein.",
-  "Change any manager's or coach's attributes, on the Managers tab.": "Ändere die Attribute jedes Trainers oder Co-Trainers, im Tab Personal.",
+  "Change any manager's or coach's attributes, on the Staff tab.": "Ändere die Attribute jedes Trainers oder Co-Trainers, im Tab Personal.",
   "Change any club's record, stadium and finances, on the Clubs tab.": "Ändere Erfolge, Stadion und Finanzen jedes Vereins, im Tab Vereine.",
   "Change a player's details, reputation, personality and contract.": "Ändere Angaben, Ansehen, Persönlichkeit und Vertrag eines Spielers.",
   "Green or red for the best 1-20 values in Squad Hub.": "Grün oder Rot für die besten Werte von 1 bis 20 im Kader.",

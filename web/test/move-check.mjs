@@ -39,7 +39,7 @@ const SEED = async () => {
   // A record that does not move (its Blob is shorter than its size): a partial move.
   await put(vault, 'files', '/user/Broken.sav', { size: 10, mtime: +T, blob: new Blob([new Uint8Array(5)]) });
   fs.close(); vault.close();
-  localStorage.setItem('cm0102-tour-seen', '1');
+  localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31');
   localStorage.setItem('cm0102-attribute-colours', 'red');
   localStorage.setItem('cm0102-shortlist-manager:Alpha.sav', '[1,2]');
 };

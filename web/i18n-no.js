@@ -1284,7 +1284,7 @@ export default {
   "Your club's scouts watch a player you pick in Squad Hub.": "Speiderne i klubben din følger en spiller du velger i Tropp.",
   "The Players list and the Scout by a player's nation.": "Listen Spillere og Scout etter spillerens nasjon.",
   "The Players list by a club's league and by club.": "Listen Spillere etter klubbens liga og etter klubb.",
-  "Change any manager's or coach's attributes, on the Managers tab.": "Endre egenskapene til enhver manager eller trener under fanen Stab.",
+  "Change any manager's or coach's attributes, on the Staff tab.": "Endre egenskapene til enhver manager eller trener under fanen Stab.",
   "Change any club's record, stadium and finances, on the Clubs tab.": "Endre dataene, stadionet og økonomien til enhver klubb under fanen Klubber.",
   "Change a player's details, reputation, personality and contract.": "Endre opplysningene, omdømmet, personligheten og kontrakten til en spiller.",
   "Green or red for the best 1-20 values in Squad Hub.": "Grønt eller rødt for de beste 1-20-verdiene i Tropp.",

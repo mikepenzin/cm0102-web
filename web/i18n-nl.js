@@ -1284,7 +1284,7 @@ export default {
   "Your club's scouts watch a player you pick in Squad Hub.": "De scouts van je club volgen een speler die je in de Selectie kiest.",
   "The Players list and the Scout by a player's nation.": "De lijst Spelers en de Scout op land van een speler.",
   "The Players list by a club's league and by club.": "De lijst Spelers op competitie van een club en op club.",
-  "Change any manager's or coach's attributes, on the Managers tab.": "Verander de attributen van elke manager of trainer, op het tabblad Staf.",
+  "Change any manager's or coach's attributes, on the Staff tab.": "Verander de attributen van elke manager of trainer, op het tabblad Staf.",
   "Change any club's record, stadium and finances, on the Clubs tab.": "Verander de erelijst, het stadion en de financiën van elke club, op het tabblad Clubs.",
   "Change a player's details, reputation, personality and contract.": "Verander de gegevens, reputatie, persoonlijkheid en het contract van een speler.",
   "Green or red for the best 1-20 values in Squad Hub.": "Groen of rood voor de beste waarden van 1-20 in de Selectie.",

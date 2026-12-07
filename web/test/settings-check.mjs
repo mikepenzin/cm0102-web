@@ -24,7 +24,7 @@ try {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(site.BASE);
-  await p.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+  await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
   await p.reload();
   await p.waitForSelector('#settings-open');
   // Help is help only.
@@ -93,7 +93,7 @@ try {
     const q = await c.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     // The start box shows while game files are to be fetched; a later visit of the same browser starts at once.
     await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
@@ -141,7 +141,7 @@ try {
     const q = await phone.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     await q.waitForSelector('#help-open');
     check(`${what}: before the game runs, no Colours row and no shortcut`, await q.isHidden('#help-colours-go'));
@@ -188,7 +188,7 @@ try {
     const q = await out.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     await startIn(q);
     await changeSchool(q);
@@ -215,7 +215,7 @@ try {
     const w = await inside.newPage();
     w.on('pageerror', (e) => errors.push(e.message));
     await w.goto(site.BASE);
-    await w.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await w.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await w.reload();
     await startIn(w);
     check('signed in: the game starts with the account\'s options (another device chose them)',
