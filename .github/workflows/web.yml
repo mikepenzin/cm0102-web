@@ -1,5 +1,5 @@
 # The web app's tests (web/README.md, "Tests"): the unit tests, then the browser checks in Chromium. The checks use
-# stand-ins of the engine, Google, the S3 store and Paddle, and placeholder game files of the manifest's sizes, so
+# stand-ins of the engine, Google, the S3 store and Buy Me a Coffee, and placeholder game files of the manifest's sizes, so
 # they need no game files, no engine build and no secrets.
 name: Web
 

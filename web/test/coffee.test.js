@@ -125,7 +125,7 @@ test('the settings: a signing secret and an https membership page, from BMC_MEMB
 
 test('join, cancel at the period end, pause: the webhooks of Buy Me a Coffee turn Cloud Saves on and off by email', async () => {
   const out = await (await fetch(`${base}/api/me`)).json();
-  assert.deepEqual(out.offer, { price: '$5 a month', free: false, url: 'https://buymeacoffee.com/someone/membership', coffee: true, paddle: null });
+  assert.deepEqual(out.offer, { price: '$5 a month', free: false, url: 'https://buymeacoffee.com/someone/membership', coffee: true });
   const b = await signIn({ sub: '7000001', email: 'Fan@Example.com', email_verified: true, name: 'A Fan' });
   assert.equal((await b.me()).user.cloud, false);
   // Refused: no signature, another secret.

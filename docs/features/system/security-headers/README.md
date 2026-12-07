@@ -4,7 +4,7 @@ System improvement · The server · size S (days) · folder `security-headers`
 
 ## What it gives
 
-The server sends a Content-Security-Policy (scripts from the site, Paddle and Google sign-in only) and the other usual
+The server sends a Content-Security-Policy (scripts from the site and Google sign-in only) and the other usual
 headers (X-Content-Type-Options, Referrer-Policy, frame-ancestors).
 
 ## Why
@@ -13,7 +13,7 @@ The page sends none today: an injected script would run freely.
 
 ## What it builds on
 
-- `web/server.mjs` (`sendFile`), the page's outside scripts (Paddle, Google).
+- `web/server.mjs` (`sendFile`), the page's outside scripts (Google).
 
 ## How it would work
 

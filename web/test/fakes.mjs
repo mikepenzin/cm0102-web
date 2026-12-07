@@ -188,23 +188,6 @@ export function fakeSaveBytes(fill = 7, extra = 4000) {
   return b;
 }
 
-// A Paddle notification as Paddle sends it, and its Paddle-Signature.
-export function signPaddle(raw, secret, ts = Math.floor(Date.now() / 1000)) {
-  return `ts=${ts};h1=${createHmac('sha256', secret).update(`${ts}:${raw}`).digest('hex')}`;
-}
-export function paddleEvent(type, { ref, at = new Date().toISOString(), status = 'active', price = 'pri_cloud_month', cancelAt = null } = {}) {
-  const start = new Date(), end = new Date(Date.now() + 30 * 86400e3);
-  return {
-    event_id: `evt_${randomBytes(6).toString('hex')}`, event_type: type, occurred_at: at, notification_id: `ntf_${randomBytes(6).toString('hex')}`,
-    data: {
-      id: 'sub_test_1', status, customer_id: 'ctm_test_1', custom_data: { account: ref },
-      current_billing_period: { starts_at: start.toISOString(), ends_at: end.toISOString() },
-      scheduled_change: cancelAt ? { action: 'cancel', effective_at: cancelAt, resume_at: null } : null,
-      items: [{ status: 'active', quantity: 1, price: { id: price, product_id: 'pro_cloud' } }],
-    },
-  };
-}
-
 // A small saved game in the format of the game's own (savedit.js has the facts): the container (version 4, members
 // run-coded), index.dat with the 22 entries, and the tables the editor reads. Three people: two players and one
 // coach. players: [{ first, second, common, club, ca, pa, gk, born: [y, m, d], attrs: byte of each attribute }].

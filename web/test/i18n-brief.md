@@ -46,7 +46,7 @@ round millions: the same text as other); de, nl, da, no, sv: one, other.
 - The game's own screens, menus and buttons stay English, as the game shows them (the game itself is English): "Tactics,
   Load" on the tactics screen, Restart Game, Save Game, Exit Game, Continue, Options, Load Game. The text says when it
   means the game's: "on the tactics screen", "in the game", "the game's …".
-- "CM 01/02", "Google", "Buy Me a Coffee", "Paddle", "iPad", "iPhone", "Safari", "Chrome", file names, ".sav", ".tct",
+- "CM 01/02", "Google", "Buy Me a Coffee", "iPad", "iPhone", "Safari", "Chrome", file names, ".sav", ".tct",
   "Update Team" stay as they are. Membership, member, Cloud Saves, Squad Hub and Scout keep the words the table
   already uses for them (look them up in the table before translating).
 - `{price}` is the price as a whole ("$5 a month"); in the tour it is " ($5 a month)" with its own leading space and
