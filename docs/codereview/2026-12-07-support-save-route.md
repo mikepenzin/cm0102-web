@@ -172,3 +172,8 @@ Checked 8eb0d59e:
 - Tests: reportsave.test.js and statspage.test.js 4/4, including the guest cases. web/ npm test: 394 pass, 0 fail.
 - Left over, not blocking: the README's Support token still says the page adds \`play\` "to each automatic report". It
   is now only a signed-in player's; worth one word when C39 is answered.
+
+### Reviewer correction (2026-12-07 16:41 UTC)
+
+My two verdicts above (C39 Open, C40 Fixed, cf0e9599) print a backslash before each backtick (\`). This is an escaping
+slip of mine: read each \` as a plain backtick. The content is unchanged.
