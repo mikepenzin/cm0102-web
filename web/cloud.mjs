@@ -748,6 +748,23 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return saves.filter(Boolean).sort((a, b) => (b.saved ?? 0) - (a.saved ?? 0));
   }
 
+  // The save of an error report, for the support token (server.mjs, /api/admin/report-save): the cloud save of account
+  // sub saved last at or before at (ms), as { name, saved, r } with r the store's answer (a stream), or null. Only that
+  // one save goes out: neither the list nor the other names.
+  async function saveBefore(sub, at) {
+    if (typeof sub !== 'string' || !/^[0-9A-Za-z_-]{1,64}$/.test(sub) || !Number.isFinite(at)) return null;
+    let best = null;
+    for (const o of (await s3.list(`saves/${sub}/`)).filter((x) => x.key.endsWith('.gz'))) {
+      const name = unb64u(o.key.slice(o.key.lastIndexOf('/') + 1, -3));
+      if (!validSaveName(name)) continue;
+      const h = await s3.head(o.key);
+      const saved = h ? Number(h.metadata.saved) || Date.parse(o.modified) || 0 : 0;
+      if (saved && saved <= at && (!best || saved > best.saved)) best = { name, key: o.key, saved };
+    }
+    const r = best && await s3.get(best.key);
+    return r ? { name: best.name, saved: best.saved, r } : null;
+  }
+
   // The notes of saves not in the cloud yet (docs/research/2026-12-06-cloud-save-copies.md, "Left open"). A page whose
   // tab closes while a save is only in that browser leaves one (?unsent, a keepalive request: no save bytes): the save's
   // name, the time of its version, and the device ({ device: its id, deviceName }). The account's other devices see them
@@ -1196,6 +1213,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     linkName: () => linkName,
     // A link of the store at that address (a sent report's save, stats.mjs).
     presign: (method, key, opts) => links.presign(method, key, opts),
+    saveBefore,
     planOf,
     planOfSub,
     give,

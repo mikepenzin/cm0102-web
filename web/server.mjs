@@ -215,7 +215,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
   json(res, 404, { error: 'not found' });
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw }) {
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, log = (t) => console.log(t) }) {
   const path = url.pathname;
   const user = await liveUser(cloud, req);
   if (path === '/api/stats/choice') {
@@ -303,7 +303,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
   // developer's session, web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
-  if (support && !((req.method === 'GET' && (path === '/api/admin/errors' || path === '/api/admin/report')) || (req.method === 'PUT' && path === '/api/admin/errors'))) {
+  if (support && !(((req.method === 'GET' || path === '/api/admin/report-save') && (path === '/api/admin/errors' || path === '/api/admin/report' || path === '/api/admin/report-save'))
+    || (req.method === 'PUT' && path === '/api/admin/errors'))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
   }
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
@@ -429,6 +430,25 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
     return;
   }
+  if (path === '/api/admin/report-save') {
+    // The save of an error report (web/README.md, "Support token"): the cloud save that the report's own account saved
+    // last at or before the report, as gzip, its name and time in X-Save-Name and X-Saved. Only the key counts: the
+    // account and the time are the report's (written by this server), so no other account's save is reachable. 404 for a
+    // report without an account or without such a save. Each use is logged, without email.
+    if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET' }); return; }
+    const key = url.searchParams.get('key') ?? '';
+    const r = await stats.reportFile(key);
+    const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(r?.id ?? ''))?.[1];
+    const at = Date.parse(r?.at ?? '');
+    const found = sub && Number.isFinite(at) && cloud?.saveBefore ? await cloud.saveBefore(sub, at) : null;
+    if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account from before it' : 'no such report' }); return; }
+    log(`admin: report-save ${key}: ${found.name} (saved ${new Date(found.saved).toISOString()}) to ${support ? 'the support token' : 'an admin'}`);
+    res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
+      'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved), 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
+      'Cache-Control': 'no-store' });
+    found.r.pipe(res);
+    return;
+  }
   if (path === '/api/admin/report' && req.method === 'GET') {
     // ?tail= only the log's last lines (1 to 100000), with logLines the whole log's count: a smaller read.
     const tailArg = url.searchParams.get('tail'), tail = tailArg === null ? null : Number(tailArg);
@@ -449,7 +469,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // an admin; mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
 // (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site.
 export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, supportToken = null, releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+  adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -476,7 +496,7 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw }).catch((err) => {
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
