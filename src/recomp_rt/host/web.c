@@ -113,4 +113,8 @@ void rt_web_breathe(void)
     last_yield = emscripten_get_now();
 }
 
+/* The guest heap's top (heap.c rt_heap_top: its high-water mark, the bump allocator never lowers it), for the page's
+ * memory breadcrumb (web/breadcrumb.js): the next visit's sudden-stop report says how much the game held. */
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_heap_mark(void) { return rt_heap_top(); }
+
 #endif

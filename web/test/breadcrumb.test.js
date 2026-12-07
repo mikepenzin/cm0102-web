@@ -7,7 +7,7 @@ import { memoryCrumb, crumbLines, phaseOf } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
-const engine = { HEAPU8: { buffer: { byteLength: 1920 * MB } }, _rt_web_heap_top: () => 0x4f000000 };
+const engine = { HEAPU8: { buffer: { byteLength: 1920 * MB } }, _rt_web_heap_mark: () => 0x4f000000 };
 const perf = { memory: { usedJSHeapSize: 80 * MB, totalJSHeapSize: 100 * MB, jsHeapSizeLimit: 4096 * MB } };
 
 test('the breadcrumb holds the memory numbers, the sizes of the saves and the phase', () => {
@@ -22,7 +22,10 @@ test('the breadcrumb holds the memory numbers, the sizes of the saves and the ph
 
 test('the phases: download, initialising, in game, saving', () => {
   assert.equal(phaseOf('downloading the game files'), 'download');
+  assert.equal(phaseOf('reading the game files'), 'download');
   assert.equal(phaseOf('starting'), 'initialising');
+  assert.equal(phaseOf('starting the engine'), 'initialising');
+  assert.equal(phaseOf('sending saves to the cloud'), 'in game');
   assert.equal(phaseOf('Loading game data'), 'initialising');
   assert.equal(phaseOf('Initialising game data'), 'initialising');
   assert.equal(phaseOf('in the game'), 'in game');
