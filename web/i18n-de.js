@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} zu löschen: Es ist in der Cloud, und der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} aus der Cloud zu entfernen: Der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
   "Hidden attributes": "Versteckte Attribute",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Dieser Browser kann {name} nicht mehr lesen. Lade eine Kopie davon hoch oder entferne den Spielstand.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Dieser Browser kann {n} Spielstand nicht mehr lesen: Spielstände nennt ihn.", "other": "Dieser Browser kann {n} Spielstände nicht mehr lesen: Spielstände nennt sie."},
+  "Remove {name} from this browser": "{name} aus diesem Browser entfernen",
+  "{name} is removed from this browser.": "{name} ist aus diesem Browser entfernt.",
 };

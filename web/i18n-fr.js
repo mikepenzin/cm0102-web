@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Rechargez la page pour supprimer {name} : il est dans le cloud, et la synchronisation avec le cloud attend un rechargement (Recharger, plus haut).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Rechargez la page pour retirer {name} du cloud : la synchronisation avec le cloud attend un rechargement (Recharger, plus haut).",
   "Hidden attributes": "Attributs cach\u00e9s",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Ce navigateur ne peut plus lire {name}. Importez-en une copie, ou retirez-le.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Ce navigateur ne peut plus lire {n} sauvegarde : Mes parties indique laquelle.", "many": "Ce navigateur ne peut plus lire {n} sauvegardes : Mes parties indique lesquelles.", "other": "Ce navigateur ne peut plus lire {n} sauvegardes : Mes parties indique lesquelles."},
+  "Remove {name} from this browser": "Retirer {name} de ce navigateur",
+  "{name} is removed from this browser.": "{name} est retiré de ce navigateur.",
 };

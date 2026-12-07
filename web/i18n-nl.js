@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} te verwijderen: het staat in de cloud, en synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} uit de cloud te halen: synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
   "Hidden attributes": "Verborgen attributen",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Deze browser kan {name} niet meer lezen. Upload er een kopie van, of haal hem weg.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Deze browser kan {n} savegame niet meer lezen: Savegames noemt welke.", "other": "Deze browser kan {n} savegames niet meer lezen: Savegames noemt welke."},
+  "Remove {name} from this browser": "{name} uit deze browser weghalen",
+  "{name} is removed from this browser.": "{name} is uit deze browser weggehaald.",
 };

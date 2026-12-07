@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att radera {name}: den finns i molnet, och synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att ta bort {name} från molnet: synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
   "Hidden attributes": "Dolda egenskaper",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Den här webbläsaren kan inte längre läsa {name}. Ladda upp en kopia av det, eller ta bort det.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Den här webbläsaren kan inte längre läsa {n} sparat spel: Sparade spel visar vilket.", "other": "Den här webbläsaren kan inte längre läsa {n} sparade spel: Sparade spel visar vilka."},
+  "Remove {name} from this browser": "Ta bort {name} från den här webbläsaren",
+  "{name} is removed from this browser.": "{name} har tagits bort från den här webbläsaren.",
 };

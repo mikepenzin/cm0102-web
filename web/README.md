@@ -223,6 +223,18 @@ the browser takes a Suspending import only inside `WebAssembly.promising`. The A
 vault; files that an earlier visit put in it come back into the user folder. `?vault=0` or localStorage `cm0102-vault` = `off` turns it
 off (the files in it then come back into the user folder).
 
+**A save the browser can no longer read (`vault.js` unreadable, forget).** Chromium kept some records as a reference
+to a file on the disk (an upload before 18 November 2026, `disk.js`). Once that file changed or went, every read failed
+(NotReadableError, NotFoundError), and the game met a save it could not read: "Disk Space Error", then Setup..cpp
+1044 (a player's report, 7 December 2026). The vault reads the first byte of each record when it mounts it (and when the
+game opens a placeholder): a record that fails gets no placeholder, so the game never lists or loads it, and the game's
+open of one that fails later gets ENOENT and loses its placeholder. Nothing is deleted by itself: the rounds keep such
+a record, and so does the restore without JSPI (it does not empty the vault while one is there). The page says once at
+the start "This browser can no longer read {name}. Upload a copy of it, or remove it."; Saved games marks it with the
+same words and Remove (`vault.forget`). An upload or a cloud download under the name replaces it and clears the mark (a
+save in the cloud comes back by itself: it is missing here). Download reads the first byte before it makes the link,
+so an unreadable file says "{name} could not be read" rather than giving an empty file.
+
 **Room for a save while the game writes it (`room.js`).** The game writes a save as `temp_save_file.sav`, opening it
 about once per member to read its header, add the member at the end and write the header again (138 opens for a save
 of 46 MB, under strace), then renames it. Emscripten's memory file system grows a file by 1.125 times whenever a write

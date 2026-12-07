@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at slette {name}: det er i skyen, og synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at fjerne {name} fra skyen: synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
   "Hidden attributes": "Skjulte egenskaber",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Denne browser kan ikke længere læse {name}. Upload en kopi af det, eller fjern det.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Denne browser kan ikke længere læse {n} gemt spil: Gemte spil viser hvilket.", "other": "Denne browser kan ikke længere læse {n} gemte spil: Gemte spil viser hvilke."},
+  "Remove {name} from this browser": "Fjern {name} fra denne browser",
+  "{name} is removed from this browser.": "{name} er fjernet fra denne browser.",
 };

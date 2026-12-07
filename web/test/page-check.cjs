@@ -1199,6 +1199,60 @@ const PORT = 8097;
       await ctx.close();
     }
 
+    // A save the browser can no longer read (7 December 2026: "Legia 2001-06-16.sav", NotReadableError at every read, then
+    // the game's "Disk Space Error" and Setup..cpp 1044): Chromium kept the record as a reference to a file that went.
+    // The page names it, Saved games marks it with Remove, the game never gets it, and the other saves still work.
+    {
+      const ctx = await b.newContext({ viewport: { width: 1100, height: 760 }, acceptDownloads: true });
+      const pg = await ctx.newPage();
+      const errs = [];
+      pg.on('pageerror', (e) => errs.push(e.message));
+      await pg.goto(`http://127.0.0.1:${PORT}/privacy`);
+      await pg.evaluate(async () => {
+        const dir = await navigator.storage.getDirectory();
+        const h = await dir.getFileHandle('legia', { create: true }), w = await h.createWritable();
+        await w.write(new Uint8Array(64).fill(1)); await w.close();
+        const file = await h.getFile();
+        await new Promise((ok, bad) => {
+          const r = indexedDB.open('cm0102-vault', 2);
+          r.onupgradeneeded = () => r.result.createObjectStore('files');
+          r.onsuccess = () => { const t = r.result.transaction('files', 'readwrite'); t.objectStore('files').put({ size: 64, mtime: 1000, blob: file }, '/user/Legia 2001-06-16.sav'); t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = () => bad(t.error); };
+          r.onerror = () => bad(r.error);
+        });
+        await dir.removeEntry('legia');                                                    // the file went
+      });
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.waitForSelector('#go');
+      await pg.click('#go');
+      await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
+      await pg.waitForFunction(() => /can no longer read/.test(document.getElementById('toasts')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+      const told = await pg.evaluate(() => document.getElementById('toasts')?.textContent ?? '');
+      const inGame = await pg.evaluate(() => window.Module.FS.readdir('/user'));
+      check('a save the browser can no longer read: the page names it, and the game never gets it; the other saves do',
+        /This browser can no longer read Legia 2001-06-16\.sav\. Upload a copy of it, or remove it\./.test(told)
+          && !inGame.some((n) => /Legia/.test(n)) && inGame.includes('Harbour City 2001-07-14.sav'), `${told.slice(0, 160)} | ${inGame.join(',')}`);
+      await pg.click('#saves-open');
+      const row = await pg.evaluate(() => {
+        const tr = [...document.querySelectorAll('#saves-list tr.unreadable')].find((x) => /Legia 2001-06-16\.sav/.test(x.textContent));
+        return tr ? { text: tr.textContent.replace(/\s+/g, ' ').trim(), remove: Boolean(tr.querySelector('button[data-forget]')), play: Boolean(tr.querySelector('button[data-play]')) } : null;
+      });
+      check('Saved games marks it, says what to do, and offers Remove (no Play, no Download)',
+        row && /This browser can no longer read Legia 2001-06-16\.sav/.test(row.text) && row.remove && !row.play, JSON.stringify(row));
+      const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-list tr:not(.unreadable) button[data-kind="save"]')]);
+      check('the other saves still download', Boolean(dl), dl?.suggestedFilename() ?? 'no download');
+      await pg.click('#saves-list button[data-forget]');
+      await pg.waitForFunction(() => /is removed from this browser/.test(document.getElementById('saves-note').textContent), null, { timeout: 5000 }).catch(() => {});
+      const after = await pg.evaluate(() => new Promise((ok) => {
+        const r = indexedDB.open('cm0102-vault');
+        r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result); }; };
+      }));
+      check('Remove takes it out of the browser\'s storage, and the mark goes',
+        /Legia 2001-06-16\.sav is removed from this browser\./.test(await pg.textContent('#saves-note')) && !after.includes('/user/Legia 2001-06-16.sav')
+          && await pg.locator('#saves-list tr.unreadable').count() === 0, `${await pg.textContent('#saves-note')} | ${JSON.stringify(after)}`);
+      check('no page errors with an unreadable save', errs.length === 0, errs.join('; '));
+      await ctx.close();
+    }
+
     // A start that stops on an error before the game (a page and a script of two versions): the page loads again once and
     // starts; one that stops every time says so, instead of "Checking the files…" for good, and does not loop.
     for (const times of [1, Infinity]) {

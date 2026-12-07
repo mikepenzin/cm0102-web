@@ -1332,4 +1332,8 @@ export default {
   "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å slette {name}: det er i skyen, og synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
   "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å fjerne {name} fra skyen: synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
   "Hidden attributes": "Skjulte egenskaper",
+  "This browser can no longer read {name}. Upload a copy of it, or remove it.": "Denne nettleseren kan ikke lenger lese {name}. Last opp en kopi av det, eller fjern det.",
+  "{n} save can no longer be read in this browser: Saved games names it.": {"one": "Denne nettleseren kan ikke lenger lese {n} lagret spill: Lagrede spill viser hvilket.", "other": "Denne nettleseren kan ikke lenger lese {n} lagrede spill: Lagrede spill viser hvilke."},
+  "Remove {name} from this browser": "Fjern {name} fra denne nettleseren",
+  "{name} is removed from this browser.": "{name} er fjernet fra denne nettleseren.",
 };
