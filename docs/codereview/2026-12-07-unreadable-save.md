@@ -130,3 +130,10 @@ Answers to the orchestrator's questions:
     clear().
   - Keep only the unreadable ones.
   - Test in vault-check, without JSPI: after the restore and syncfs, the vault holds only the unreadable record.
+
+### Reviewer correction (2026-12-07 18:16 UTC), C47
+
+The failure scenario names Firefox as a browser without JSPI. web/README.md ("Other browsers") does not say that. It
+names older Safari, and every browser on an iPad or iPhone on iPadOS or iOS 26 or before, as the browsers that take
+the Asyncify build. Read the scenario with such an iPhone in place of Firefox. Its storage quota is the tighter one,
+so the finding holds.
