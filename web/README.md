@@ -804,6 +804,51 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
   games' line, a withdrawn preview's line and its Download), `test/bosman-guard-test.sh` and
   `test/promote-guard-test.sh` (the deploy's guards).
 
+## Features and their checks
+
+Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
+there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
+refactor) fails its check, **where that check runs**:
+
+- **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
+  review-check, backgrounds-check and the others the web-checks skill lists.
+- **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
+  files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
+  the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
+  update runs them all (skill `bosman-update`, step 5); any other change that touches their part of the game runs its
+  own. So for `pinch-zoom`, and for the game's side of `game-colours` and of the eight Patches options, CI alone does
+  not find a loss.
+
+A new key adds its row here. `test/features.test.js` (in `npm test`) fails for a key with no row, for a row whose
+check file is not in the repository, and for a check name (in quotes) or a case (`--cases x`) that is not in its
+file. A check still on its own branch is written ``(branch `b`, until YYYY-MM-DD)``: it passes until that day, and not
+once git sees the branch merged into origin/main; then the row names the file on main.
+
+| Key | Where it shows | Runs | The check that finds it |
+|---|---|---|---|
+| `shortlist` | Squad Hub, Scout: the star of each row, + Shortlist on a player | CI | `test/scout-check.mjs` ("a star puts the player on Klaus", "the panel, for Mike: + Shortlist") |
+| `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | CI | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
+| `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | CI | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France finds only the French players") |
+| `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
+| `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
+| `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
+| `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
+| `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
+| `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
+| `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
+| `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
+| `school-wonderkids` | Settings, Patches row; the game: Find, Player, "School" lists the wonderkids only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases school` (start.sav) |
+| `any-club-finances` | Settings, Patches row; the game: a club's View menu has Finances, Income and Expenditure | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases finances` (prematch.sav) |
+| `manager-attributes-own` | Settings, Patches row; the game: your manager's profile has a Profile tab with his attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases manager` (prematch.sav) |
+| `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` (branch `claude/hidden-column`, until 2026-12-14) ("the profile has the eleven hidden values more") |
+| `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
+| `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
+| `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
+| `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
+
 ## Season review
 
 A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one

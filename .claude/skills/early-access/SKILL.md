@@ -66,6 +66,9 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
    - **Signed out:** the locked line with Sign in.
    - **No key in `early.features` (open):** the feature, no badge.
    - scout-check.mjs "colours early" is a worked example.
+   - **It is there:** the check opens the screen where the feature shows, with it on, and finds it (the column, the
+     button, the line), so that a later change that removes it (a Bosman update, a refactor) fails. Every key of
+     `web/features.js` has one; the list of keys and their checks is in `web/README.md` (Features and their checks).
 7. **README:** the feature's own section names its key ("features.js `game-colours`, Club Legends first").
 8. **Tell Mike** in the final message: the key, that it opens to everyone 14 days after the deploy, and that the admin
    page's Early access tab changes the day. It is also news for the supporters: offer a Buy Me a Coffee post or email
