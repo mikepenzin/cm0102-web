@@ -96,3 +96,7 @@ in the test:
   - Write the mark only when the phase changes and on the 5 s timer, not at every open and close.
   - Test in breadcrumb.test.js with a fake FS: 138 open/close pairs of temp_save_file.sav give one change to
     'saving', at most a few writes of the mark, and the phase stays 'saving' between the pairs.
+
+### Reviewer correction (2026-12-07 18:43 UTC), C48
+
+The commit line says "from 7cfe7fb3". The commit is 7cfe7fbe (7cfe7fbe8ca1730e75f9c1dc006152596bcbd281).
