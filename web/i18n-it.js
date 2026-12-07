@@ -1222,7 +1222,7 @@ export default {
   "Any club's finances": "Finanze di qualsiasi club",
   "When a club screen opens next": "Alla prossima apertura di una schermata di club",
   "Your manager's attributes": "Attributi del tuo allenatore",
-  "Hidden attributes": "Attributi nascosti",
+  "Hidden attributes column": "Colonna degli attributi nascosti",
   "Patches": "Patch",
   "Backgrounds": "Sfondi",
   "The game's pictures": "Le immagini del gioco",
