@@ -383,7 +383,7 @@ them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser,
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
 save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
-report names (`play`: the name of the save in play, which the page adds to each automatic report, stats.js; a plain save name
+report names (`play`: the name of the save in play, which the page adds to each automatic report of a signed-in player, stats.js; a plain save name
 or nothing, stats.mjs), else the one that account saved last at or before the report; as gzip, its name in `X-Save-Name`
 (URI-encoded), its time in `X-Saved` and which of the two in `X-Save-Chosen` (`named`, `before`); only the key counts, so
 no other account's save and no list is reachable; 404 for a report of a browser without an account or with no such save;
