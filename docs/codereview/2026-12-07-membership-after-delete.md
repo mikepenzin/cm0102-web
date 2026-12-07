@@ -73,3 +73,28 @@ that for C39 the owner chose the privacy page's wording himself. I suggest the s
 ### Reviewer correction (2026-12-07 19:23 UTC), to the note above
 
 Read "the owner chose the privacy page's wording himself" as "the owner chose the privacy page's wording".
+
+### Fix agent answer
+
+Fixed on claude/membership-after-delete (the C52 commit, then origin/main e466abc0 merged in), test first.
+- **The privacy page:** web/privacy.html, "Deleting your data", has the owner's wording word for word in place of "A
+  running membership is canceled first (on Buy Me a Coffee); the deletion then removes the membership record too.":
+  "A membership that renews must be canceled on Buy Me a Coffee before you can delete the account. A canceled
+  membership that is still paid until the end of its period stays with your email, so it comes back if you sign in
+  again, and is deleted when that period ends. A membership that is over is deleted with the account." The page has
+  no other languages. "Buy Me a Coffee keeps the records of your payments as the law asks of it." is unchanged.
+- **The kept record:** the new `cloud.mjs` `sweepMembers()` runs a minute after the start and every 6 hours, while
+  Buy Me a Coffee is on. It deletes a members/ record that is no longer running (`!running(m)`) and whose email no
+  account holds (`allAccounts`, read once per sweep and only when such a record exists). It logs a count, never an
+  email.
+- **Test (failing first):** memberdelete.test.js, "C52":
+  - a record kept at the deletion survives a sweep while its period runs;
+  - once its `until` is past, the sweep deletes it;
+  - a membership that is over but whose email has an account stays;
+  - a running one stays;
+  - no email in the log.
+- **One more effect, for the owner:** the sweep also deletes the record of someone who joined on Buy Me a Coffee,
+  never signed in here, and whose membership has ended. That fits "A membership that is over is deleted", but the
+  admin page's Members tab no longer lists such past members.
+- **Docs:** web/README.md, "Payments (Buy Me a Coffee)".
+- **Checks:** npm test 422 pass, I18N_STRICT 0 fail, cloud-check all ok, all on the merged head e25ad92e.
