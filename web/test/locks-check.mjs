@@ -25,7 +25,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 const later = new Date(Date.now() + 30 * 86400e3).toISOString().slice(0, 10);
 // A member who is not a Club Legend, the option still early (locked for them).
-const me = { auth: true, user: { email: 'member@example.com', cloud: false, level: 'member' },
+const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'member@example.com', cloud: false, level: 'member' },
   early: { legend: false, features: { 'game-options': later, 'any-club-finances': later } },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 

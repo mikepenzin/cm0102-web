@@ -10,6 +10,7 @@ import { onLanguage, t } from './i18n.js';
 import { badgeHtml, earlyDate } from './early.js';
 import { FEATURES } from './features.js';
 import { NEWS } from './news.js';
+import { createSha256 } from './sha256.js';
 
 export const NEWS_KEY = 'cm0102-news-seen';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -49,6 +50,21 @@ export function panelContent(me, { news = NEWS, features = FEATURES, seen = null
   };
 }
 
+// A signed-in account's tag in this browser's keys: a hash of its email, not the email itself.
+export function accountTag(email) {
+  const h = createSha256();
+  h.update(new TextEncoder().encode(String(email ?? '').toLowerCase()));
+  return h.hex().slice(0, 16);
+}
+// Whether this browser keeps a marker of What's new for anyone (the guest's or an account's).
+function anyMarker(storage) {
+  try {
+    if (!storage) return false;
+    for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k === NEWS_KEY || k?.startsWith(`${NEWS_KEY}:`)) return true; }
+  } catch { /* storage off */ }
+  return false;
+}
+
 // The icons of where a feature lives, as the bar's own buttons draw them (index.html).
 const ICON = {
   'squad-hub': '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/>',
@@ -70,15 +86,22 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   const helpOpen = doc.getElementById('help-open'), helpNew = doc.getElementById('help-news-new');
   const latest = news[0]?.id ?? null;
   let pending = null, closed = null, content = null;
-  const local = () => { try { return storage?.getItem(NEWS_KEY) ?? null; } catch { return null; } };
-  const server = () => account.me?.user?.shown?.news ?? null;
-  const seen = () => later(local(), server());
+  // Whose marker: a signed-in account has its own in this browser (NEWS_KEY:<a hash of its email>) beside its server's,
+  // and a guest (signed out) the plain NEWS_KEY. One never becomes another's: a dismissal by Alice, or by a guest, does
+  // not mark Bob's account when Bob signs in on the same browser (we cannot tell the guest was Bob).
+  const get = (k) => { try { return storage?.getItem(k) ?? null; } catch { return null; } };
+  const put = (k, v) => { try { storage?.setItem(k, v); } catch { /* not kept: the account's, or once more */ } };
+  const user = () => account.me?.user ?? null;
+  const key = () => (user() ? `${NEWS_KEY}:${accountTag(user().email)}` : NEWS_KEY);
+  const local = () => get(key());
+  const server = () => user()?.shown?.news ?? null;
+  const seen = () => (user() ? later(local(), server()) : local());
 
-  // Seen up to id: here, and on the account (only forward, as the server keeps it).
+  // Seen up to id, by whoever is signed in (or the guest): here, and on that account (only forward, as the server keeps it).
   function markSeen(id = latest) {
     if (!id) return;
-    if (!local() || local() < id) { try { storage?.setItem(NEWS_KEY, id); } catch { /* not kept: the account's, or once more */ } }
-    if (account.me?.user && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
+    if (!local() || local() < id) put(key(), id);
+    if (user() && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
     mark();
   }
   // The New mark in Help and the dot on Help's button, until the latest is seen.
@@ -128,11 +151,14 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   });
   doc.getElementById('whatsnew-ok')?.addEventListener('click', () => dialog.close());
 
-  // The account changed (signed in on this device): its seen release here too, and this browser's up there.
+  // The account changed: the signed-in account's own marker here follows its server's, and its own marker of this
+  // browser (kept while the server could not be reached) goes up. Nothing of the guest's or of another account's.
   account.onAccountChange?.(() => {
-    const s = server(), l = local();
-    if (s && (!l || l < s)) { try { storage?.setItem(NEWS_KEY, s); } catch { /* storage off */ } }
-    if (l && account.me?.user && (!s || s < l)) markSeen(l);
+    if (user()) {
+      const s = server(), l = local();
+      if (s && (!l || l < s)) put(key(), s);
+      if (l && (!s || s < l)) markSeen(l);
+    }
     mark();
   });
   mark();
@@ -142,14 +168,15 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     // returning: this browser played here before (game files kept, the tour seen).
     async atStart({ returning = false } = {}) {
       if (!latest || !dialog) return false;
-      // A brand-new browser: everything out counts as seen, kept at once (a reload a moment later is not a return).
-      // Its account takes it only when it has seen nothing (a new account): one that saw an older release on another
-      // device keeps it, so that device still shows the news.
-      if (!local() && !returning) {
+      // A brand-new browser (no marker of anyone, no game files, no tour): everything out counts as seen, kept at once
+      // for the guest (a reload a moment later is not a return). The account signed in on it takes it only when that
+      // account has seen nothing anywhere (a new account, or its first browser): one that saw an older release on
+      // another device keeps it, so that device still shows the news.
+      if (!returning && !anyMarker(storage)) {
         log('page: what\'s new: a new player, everything out counts as seen');
-        try { storage?.setItem(NEWS_KEY, latest); } catch { /* storage off */ }
+        put(NEWS_KEY, latest);
         mark();
-        account.ready?.then(() => { if (account.me?.user && !server()) markSeen(latest); }).catch(() => {});
+        account.ready?.then(() => { if (user() && !server() && !local()) markSeen(latest); }).catch(() => {});
         return false;
       }
       await Promise.race([account.ready, new Promise((r) => setTimeout(r, 3000))]).catch(() => null);

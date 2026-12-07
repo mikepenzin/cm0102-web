@@ -83,7 +83,7 @@ try {
   await p.selectOption('#help-lang', 'en');
   // Early access (features.js): the game's options here are a feature ('game-options'), and each new option has its own key.
   const soon = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-  const member = (legend, features) => ({ auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+  const member = (legend, features) => ({ auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
     early: { legend, features } });
   for (const [what, me] of [['game options early, no Club Legend', member(false, { 'game-options': soon })],
     ['game options early, a Club Legend', member(true, { 'game-options': soon })],
@@ -134,7 +134,7 @@ try {
   // Help, Colours: a shortcut to the one Colours row of Settings, Options, on a narrow phone (the supporter email
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],
-    ['locked', { auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+    ['locked', { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
       early: { legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
     const phone = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
     if (me) await phone.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
@@ -202,7 +202,7 @@ try {
     let kept = { uncapped_attributes: 'on' };
     const posted = [];
     const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
-      user: { email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
+      user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;
     await inside.route('**/api/account/options', (r) => {

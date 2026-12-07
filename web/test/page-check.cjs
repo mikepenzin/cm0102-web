@@ -302,18 +302,8 @@ const PORT = 8097;
     p.on('request', (r) => { if (r.url().includes('/api/stats/') || r.url().includes('/api/report')) statsCalls.push(`${new URL(r.url()).pathname} ${r.postData() ?? ''}`); });
     await p.goto(`http://127.0.0.1:${PORT}/`);
     await p.waitForSelector('#go');
-    // The statistics ask first (the server's opt-in mode, the default): the card, and nothing sent or stored before.
-    check('the first visit asks about the statistics, with two answers that look the same',
-      await p.isVisible('#consent') && (await p.getAttribute('#consent-yes', 'class')) === (await p.getAttribute('#consent-no', 'class')));
-    await p.waitForTimeout(3500);                              // past the first heartbeat of a page that may send
-    check('before an answer: no browser id stored, nothing sent', statsCalls.length === 0
-      && (await p.evaluate(() => localStorage.getItem('cm0102-anon'))) === null, statsCalls.join(' | '));
-    if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-consent.png') });
-    await p.click('#consent-no');
-    await p.waitForTimeout(500);
-    check('No thanks: the card goes, only the answer is sent (no id), nothing is stored but the answer',
-      !(await p.isVisible('#consent')) && statsCalls.length === 1 && /^\/api\/stats\/choice \{"choice":"off"\}$/.test(statsCalls[0])
-        && (await p.evaluate(() => [localStorage.getItem('cm0102-anon'), localStorage.getItem('cm0102-stats')])).join() === ',off', statsCalls.join(' | '));
+    // The statistics' question waits for the game: nothing over the start box (cards.js).
+    check('the start box has nothing over it: the statistics\' question waits for the game', !(await p.isVisible('#consent')));
     check('the start box names the size of the download', /461 MB of game files download into this browser once/.test(await p.textContent('#overlay')), (await p.textContent('#overlay p')).trim().slice(0, 90));
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-start.png') });
     // The connection drops once during the first download: that file is asked for again, and the start goes on.
@@ -325,6 +315,19 @@ const PORT = 8097;
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-loading.png') });
     await p.waitForFunction(() => window.__fake, null, { timeout: 120000 });
     const f = await p.evaluate(() => window.__fake);
+    // The statistics ask once the game runs (the server's opt-in mode, the default): the card, and nothing sent or stored before.
+    await p.waitForSelector('#consent', { state: 'visible', timeout: 10000 }).catch(() => {});
+    check('the first visit asks about the statistics once the game runs, with two answers that look the same',
+      await p.isVisible('#consent') && (await p.getAttribute('#consent-yes', 'class')) === (await p.getAttribute('#consent-no', 'class')));
+    await p.waitForTimeout(3500);                              // past the first heartbeat of a page that may send
+    check('before an answer: no browser id stored, nothing sent', statsCalls.length === 0
+      && (await p.evaluate(() => localStorage.getItem('cm0102-anon'))) === null, statsCalls.join(' | '));
+    if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-consent.png') });
+    await p.click('#consent-no');
+    await p.waitForTimeout(500);
+    check('No thanks: the card goes, only the answer is sent (no id), nothing is stored but the answer',
+      !(await p.isVisible('#consent')) && statsCalls.length === 1 && /^\/api\/stats\/choice \{"choice":"off"\}$/.test(statsCalls[0])
+        && (await p.evaluate(() => [localStorage.getItem('cm0102-anon'), localStorage.getItem('cm0102-stats')])).join() === ',off', statsCalls.join(' | '));
     check('every file reached the engine', f.files === rows.length + 4, `${f.files} files`);
     check('every byte reached the engine', f.bytes === total + 4 * 2, `${(f.bytes / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     check('a file whose download was cut is asked for again, and the start goes on',

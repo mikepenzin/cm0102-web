@@ -26,7 +26,7 @@ const server = live ? null : createApp({ gameDir: game, buildDir: build, manifes
 if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = live ?? `http://127.0.0.1:${server.address().port}`;
 // A Club Legend (the choice is in early access, features.js 'game-colours').
-const me = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: { 'game-colours': '2099-01-01' } },
+const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: { 'game-colours': '2099-01-01' } },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 
 const browser = await chromium.launch();

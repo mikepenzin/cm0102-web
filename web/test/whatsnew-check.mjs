@@ -86,15 +86,16 @@ try {
     check('new player: no New mark on Help', await p.evaluate(() => !document.getElementById('help-open').classList.contains('on')));
     await shot(p, 'new-start');
     await toGame(p);
-    await p.waitForFunction(() => document.getElementById('consent')?.offsetParent, null, { timeout: 10000 });
+    const first = await p.waitForFunction(() => ['consent', 'draw-card'].find((id) => document.getElementById(id)?.offsetParent), null, { timeout: 10000 }).then((h) => h.jsonValue());
     await p.waitForTimeout(2500);
-    check('new player: the question first, alone; the draw card and the tour wait', JSON.stringify(await visibleCards(p)) === '["consent"]'
+    check('new player: one card first, alone; the other card and the tour wait', JSON.stringify(await visibleCards(p)) === JSON.stringify([first])
       && (await p.locator('#tour').count()) === 0, JSON.stringify(await visibleCards(p)));
     await shot(p, 'new-first-card');
-    await p.locator('#consent-no').click();
-    await p.waitForFunction(() => document.getElementById('draw-card')?.offsetParent, null, { timeout: 5000 }).catch(() => {});
-    check('new player: then the draw card, alone', JSON.stringify(await visibleCards(p)) === '["draw-card"]', JSON.stringify(await visibleCards(p)));
-    await p.locator('#draw-later').click();
+    await p.locator(first === 'consent' ? '#consent-no' : '#draw-later').click();
+    const second = first === 'consent' ? 'draw-card' : 'consent';
+    await p.waitForFunction((id) => document.getElementById(id)?.offsetParent, second, { timeout: 5000 }).catch(() => {});
+    check('new player: then the other card, alone', JSON.stringify(await visibleCards(p)) === JSON.stringify([second]), JSON.stringify(await visibleCards(p)));
+    await p.locator(second === 'consent' ? '#consent-no' : '#draw-later').click();
     const tour = await p.waitForSelector('#tour', { timeout: 5000 }).then(() => true, () => false);
     check('new player: the tour once the cards are done', tour);
     const titles = [];
@@ -167,7 +168,9 @@ try {
     await toGame(p);
     await p.waitForTimeout(1000);
     check('signed in: what the account saw comes from the server: no panel', !(await panelOpen(p)));
-    check('signed in: and this browser follows it', await p.evaluate(() => localStorage.getItem('cm0102-news-seen')) === LATEST);
+    const keys = await p.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('cm0102-news-seen')).map((k) => [k, localStorage.getItem(k)])));
+    check('signed in: the account\'s own marker in this browser follows it; the guest\'s stays the guest\'s',
+      keys['cm0102-news-seen'] === '2026-01-01' && Object.entries(keys).some(([k, v]) => k.startsWith('cm0102-news-seen:') && v === LATEST) && !/@/.test(Object.keys(keys).join()), JSON.stringify(keys));
     await ctx.close();
   }
   {
@@ -189,7 +192,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'off'); });
     await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
-    const store = { alice: null, bob: null };
+    const store = { alice: null, bob: null, carol: null };
     let who = 'alice';
     const meOf = (name) => (name ? { ...SIGNED_IN(store[name]), user: { ...SIGNED_IN(store[name]).user, email: `${name}@example.com`, name } }
       : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } });
@@ -224,14 +227,14 @@ try {
     check('accounts: Bob\'s Got it is kept with Bob', store.bob === LATEST, JSON.stringify(store));
     who = 'alice';
     check('accounts: Alice again: no panel', !(await visit()));
-    store.alice = null; store.bob = null;
     who = null;
     check('accounts: signed out, a guest: the panel (neither account\'s dismissal counts for the guest)', await visit());
     await p.locator('#whatsnew-ok').click();
     await p.waitForTimeout(500);
-    check('accounts: the guest\'s Got it marks no account', store.alice === null && store.bob === null, JSON.stringify(store));
-    await switchTo('alice');
-    check('accounts: Alice signs in after the guest dismissed: Alice\'s account is not marked', store.alice === null, JSON.stringify(store));
+    check('accounts: the guest\'s Got it marks no account', store.carol === null, JSON.stringify(store));
+    await switchTo('carol');
+    check('accounts: Carol, new to this browser, signs in after the guest dismissed: Carol\'s account is not marked', store.carol === null, JSON.stringify(store));
+    check('accounts: and Carol gets the panel', await visit());
     await ctx.close();
   }
 
@@ -267,11 +270,14 @@ try {
     await shot(p, 'returning-panel-phone');
     await p.locator('#whatsnew-ok').click();
     await toGame(p);
-    await p.waitForFunction(() => document.getElementById('consent')?.offsetParent, null, { timeout: 10000 });
+    // The cards in the order they asked (the question or the draw's card first): each one alone, then the next.
+    const firstCard = await p.waitForFunction(() => ['consent', 'draw-card'].find((id) => document.getElementById(id)?.offsetParent), null, { timeout: 10000 }).then((h) => h.jsonValue());
     await p.waitForTimeout(800);
     await shot(p, 'phone-card');
-    await p.locator('#consent-yes').click();
-    await p.waitForFunction(() => document.getElementById('draw-card')?.offsetParent, null, { timeout: 5000 }).catch(() => {});
+    await p.locator(firstCard === 'consent' ? '#consent-yes' : '#draw-later').click();
+    const next = firstCard === 'consent' ? 'draw-card' : 'consent';
+    const came = await p.waitForFunction((id) => document.getElementById(id)?.offsetParent, next, { timeout: 5000 }).then(() => true, () => false);
+    check('phone: the other card after the first one closes', came, `${firstCard} then ${next}`);
     await shot(p, 'phone-next-card');
     clean('phone', await watched(p));
     await ctx.close();
