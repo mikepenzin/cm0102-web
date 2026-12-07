@@ -160,7 +160,7 @@
   .draw-card .row a { margin-left: 4px; }
   #draw label.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
   #draw select { width: 100%; margin: 4px 0 8px; }
-  /* The move card (loader.js, moveStep): above the start box, in the middle, the first thing seen. */
+  /* The move card (loader.js, moveStep): at the top, in the middle. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
   /* The boxes over the game: start, progress, errors. */
@@ -327,6 +327,31 @@
   a.button { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: var(--r); text-decoration: none; }
   a.button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 650; transition: background-color var(--ease); }
   @media (hover: hover) and (pointer: fine) { a.button.primary:hover { background: var(--accent-hi); color: var(--accent-ink); } }
+  /* One card at a time (cards.js): the others wait. */
+  .card-wait { display: none !important; }
+  /* What's new (whatsnew.js): a panel once for each release, and from Help; the dot on Help until it is seen. */
+  #whatsnew { width: min(560px, calc(100vw - 24px)); }
+  #whatsnew h3 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #whatsnew section:first-of-type h3 { margin-top: 6px; }
+  #whatsnew .wn-date { margin: -2px 0 0; color: var(--muted); }
+  #whatsnew .wn-box { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r);
+    background: color-mix(in srgb, var(--accent) 8%, transparent); line-height: 1.45; }
+  #whatsnew .wn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  #whatsnew .wn-list li { display: flex; align-items: center; gap: 10px; }
+  #whatsnew .wn-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); }
+  #whatsnew .wn-icon svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #whatsnew .wn-what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; }
+  #whatsnew .wn-what .small { flex-basis: 100%; color: var(--muted); margin-top: 2px; }
+  #whatsnew .wn-show { flex: none; }
+  #whatsnew .wn-fixed, #whatsnew .wn-soon { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.5; }
+  #whatsnew .wn-soon + p { margin: 8px 0 0; color: var(--muted); }
+  #whatsnew .wn-day { color: var(--text); font-weight: 600; }
+  @media (max-width: 480px) { #whatsnew .wn-list li { flex-wrap: wrap; } #whatsnew .wn-show { margin-left: 44px; } }
+  .new-pill { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--accent); color: var(--accent-ink); vertical-align: 1px; }
+  .new-pill[hidden] { display: none; }
+  #help-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
+  #help-open.on .dot { display: inline-block; }
   #account-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
   #account-open.on .dot { display: inline-block; }
   .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -709,7 +734,7 @@
     <button id="settings-open" aria-label="Settings" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span data-t>Settings</span></button>
     <button id="help-open" aria-label="Help" data-t-attr="aria-label">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8M12 16.6h.01"/></svg><span data-t>Help</span></button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8M12 16.6h.01"/></svg><span data-t>Help</span><i class="dot" aria-hidden="true"></i></button>
     <button id="fullscreen" hidden aria-label="Full screen" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg><span data-t>Full screen</span></button>
     <button id="bar-fold" aria-expanded="true" aria-label="Hide these buttons" title="Hide these buttons" data-t-attr="aria-label,title">
@@ -905,6 +930,7 @@
       <button id="help-settings" class="link" data-t>Open Settings</button>
       <span id="help-colours-go-wrap" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
+    <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span></p>
     <p class="small" data-t>The game runs in this tab, on your device. The mouse and the keys work as in the game. On the tactics
     board, drag a player with the right button to give him a run. On a Mac, Control and a click is the right button, and
     Control and a drag the right-button drag.</p>
@@ -954,6 +980,12 @@
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="help-close" data-t>Close</button></div>
+  </dialog>
+
+  <dialog id="whatsnew" aria-labelledby="whatsnew-title">
+    <h2 id="whatsnew-title" data-t>What's new</h2>
+    <div class="dlg-body" id="whatsnew-body"></div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="whatsnew-ok" class="primary" data-t>Got it</button></div>
   </dialog>
 
   <dialog id="report" aria-labelledby="report-title">

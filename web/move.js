@@ -38,7 +38,7 @@ export function movePhase(move, origin, now = Date.now()) {
 }
 
 // The page's choices that go with the saves (not its state: the tab's turn, the vault's marks, the cloud's notes).
-const SETTINGS = ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded'];
+const SETTINGS = ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded'];
 export const movableSetting = (k) => SETTINGS.includes(k) || k.startsWith('cm0102-shortlist-manager:');
 
 const setOf = (key) => /^\/user\/Databases\/([^/]+)(\/|$)/.exec(key)?.[1] ?? null;

@@ -24,7 +24,9 @@ import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js'
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
-import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
+import { mountTour } from './tour.js';
+import { mountCards } from './cards.js';
+import { mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
@@ -265,6 +267,7 @@ async function moveStep(info) {
       return;
     }
     history.replaceState(null, '', '/');
+    card.dataset.now = '1';                            // the move the player started: shown at once (cards.js)
     show(() => `<p><b>${esc(t('Moving your saves here'))}</b> <span id="move-progress">${esc(t('Waiting for the old address…'))}</span></p>`);
     try {
       const busy = async () => Boolean((await navigator.locks?.query?.())?.held?.some((l) => l.name === TURN));
@@ -334,13 +337,17 @@ async function moveStep(info) {
       wire();
     }
   }
+  // The address where the game no longer runs, and the new one that opens by itself: the card at once (cards.js); the
+  // notice of a move waits for the game, as the other cards.
+  if (phase === 'moveOnly') card.dataset.now = '1';
   if (movedOn && !home && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
     // Moved before: the new address opens by itself, with a way to stay this once.
+    card.dataset.now = '1';
     show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Opening it…'))}</p>
       <div class="row"><button id="move-stay">${esc(t('Stay here this time'))}</button><button id="move-again">${esc(t('Move again'))}</button></div>`);
     const timer = setTimeout(goThere, 4000);
     on('move-stay', () => { clearTimeout(timer); try { sessionStorage.setItem('cm0102-move-stay', '1'); } catch { /* off */ } card.hidden = true; });
-    on('move-again', () => { clearTimeout(timer); ask(); wire(); });
+    on('move-again', () => { clearTimeout(timer); delete card.dataset.now; ask(); wire(); });
   } else if (phase === 'moveOnly' || Date.now() - laterAt > 86400000) { ask(); wire(); }
   if (phase === 'moveOnly') {
     status(() => t('This address has moved to {host}', { host }));
@@ -725,11 +732,37 @@ function cloudHintOnce() {
   setTimeout(() => toast(account.me?.user ? t('{hint} See your name, top right.', { hint }) : t('{hint} See Sign in, top right.', { hint }), { ms: 9000 }), 2500);
 }
 $('help-close').onclick = () => $('help').close();
-// The first-visit tour (tour.js): once in this browser after the game has started, and from Help at any time.
+// The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
+// time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
-  steps: TOUR_STEPS.map((s) => (s.target === 'account-open' ? { ...s, text: () => cloudStepText(account.me) } : s)),
-  onEnd: () => { if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
+  seenElsewhere: () => account.me?.user?.shown?.tour === true,
+  onSeen: () => { if (account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },
+  onStart: () => cards.refresh(),
+  onEnd: () => { cards.refresh(); if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
 $('help-tour').onclick = () => { $('help').close(); tour.start(); };
+// What's new (whatsnew.js): before the start box once for each release, and from Help at any time. Show me takes the
+// player to the feature, once the game runs.
+const whatsNew = mountWhatsNew({ account, log, storage: (() => { try { return localStorage; } catch { return null; } })(),
+  canShow: () => running && !handedOver,
+  onChange: () => { cards.refresh(); tryTour(); },
+  showMe: (where) => {
+    log(`page: what's new: Show me ${where}`);
+    const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
+    ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
+      patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
+      pinch: () => help('help-pinch') })[where]?.();
+  } });
+$('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
+// The cards over the game, one at a time; none before the game runs, nor over What's new or the tour (cards.js).
+const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card'],
+  held: () => !running || whatsNew.open || tour.open, onIdle: () => tryTour() });
+// The tour of a first visit waits until no card shows and What's new is closed.
+let tourWanted = false;
+function tryTour() {
+  if (!tourWanted || whatsNew.open || cards.busy) return;
+  tourWanted = false;
+  if (running && !handedOver && !document.querySelector('dialog[open]') && !$('overlay').innerHTML.trim()) tour.maybeStart();
+}
 $('fullscreen').onclick = () => layout.toggleFullscreen();
 // A phone's or tablet's file picker turns the accept list into file types it knows; .sav and .dat are none of them, and
 // a downloaded zip often has a general type, so the picker could grey out the very file. The page checks each file
@@ -1443,8 +1476,12 @@ function runEngine(files, info) {
       setSync?.run();                                   // the cloud's data sets come in while the game starts
       settings.refresh();                               // the engine's early-access locks of new options (settings.js)
       $('help-tour-row').hidden = false;
-      // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows.
-      setTimeout(() => { if (running && !handedOver && !document.querySelector('dialog[open]') && !$('overlay').innerHTML.trim()) tour.maybeStart(); }, 1500);
+      // The cards that waited for the game, one at a time; a Show me of What's new chosen before the game started.
+      cards.refresh();
+      whatsNew.gameRuns();
+      // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows,
+      // and after the cards (tryTour).
+      setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
@@ -1877,6 +1914,8 @@ async function start() {
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
+  // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
+  await whatsNew.atStart({ returning: have > 0 || tour.seenHere });
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });

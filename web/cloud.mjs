@@ -521,6 +521,25 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { stats: record.stats });
   }
 
+  // What the page showed an account once (whatsnew.js): the last release whose What's new it saw (news, a release id of
+  // news.js) and whether it saw the first-visit tour, so a new device does not show them again. Only forward: an older
+  // release id does not replace a newer one, and the tour stays seen.
+  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/;
+  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true });
+  async function setShown(req, res, user) {
+    const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    const news = body?.news, tour = body?.tour;
+    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined)) {
+      send(res, 400, { error: 'news: a release id YYYY-MM-DD, and/or tour: true' }); return;
+    }
+    const record = await changeRecord(user.sub, (had) => {
+      const was = shownOf(had);
+      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true } };
+    });
+    if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
+    send(res, 200, { shown: shownOf(record) });
+  }
+
   // A read, change and write of one account's record, one after another per account in this server: two requests at
   // the same moment (two quick changes of the game's options, a statistics answer beside them) each change the record
   // the other left, not the one both read. (Two server machines at the same instant are not ordered: the store has no
@@ -576,7 +595,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
-  const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {} });
+  // features: still early (a Club Legend's); opened: open to everyone in the last days (What's new, whatsnew.js).
+  const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {},
+    opened: await early?.opened?.().catch(() => ({})) ?? {} });
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
@@ -593,6 +614,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
       stats: statsValue(p.record),
       options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
+      shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
@@ -1105,6 +1127,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (path === '/api/account/stats' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setStats(req, res, user);
+    }
+    if (path === '/api/account/shown' && method === 'POST') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      return setShown(req, res, user);
     }
     if (path === '/api/account/options' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }

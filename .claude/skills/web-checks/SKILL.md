@@ -6,7 +6,7 @@ description: Which checks to run for a change to the browser page and server (we
 # Checks of the page (web/)
 
 CI (.github/workflows/web.yml) runs, in order: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, settings-check.mjs, backgrounds-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -24,6 +24,7 @@ lines and the last line ("… check: all ok").
 | review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
+| whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
 | backgrounds-check.mjs | ~30 s | backgrounds.js, bgpics.js, backgrounds.mjs (sets, own pictures), the start's pictures |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill) |

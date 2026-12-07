@@ -1156,19 +1156,55 @@ picture deleted on another device, all of a set and of one's own at the start, a
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
-for (`tour.js`): Saved games, Cloud Saves (the Sign in or account button), Editor, Keyboard and Right click (on a touch
-device), Full screen (where the browser offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the
-tour. The Cloud Saves card says what they do (each save up right after it is made, the other devices get it when they
-start) and how to turn them on from here, in the Account dialog's own words for the account as it is: sign in with
-Google, then "Become a member" on Buy Me a Coffee with the same email or "Get Cloud Saves" with Paddle, at the
-site's price; or that they are on, or free (`cloudStepText`). The button it is about wears a green ring. New players arrive from Facebook groups and the video guides and see
-a row of icons around the game (on a phone, icons only; held sideways, a column), and one could not find the Editor.
+for (`tour.js`): Saved games, Squad Hub, Keyboard and Right click (on a touch device), Full screen (where the browser
+offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the tour. Membership has no step (the owner's
+decision, 7 December 2026): the start box, the locked lines of early access and Help tell of it. The button it is about
+wears a green ring. New players arrive from Facebook groups and the video guides and see a row of icons around the
+game (on a phone, icons only; held sideways, a column), and one could not find the Editor.
 The card sits below its button when the buttons are a row and beside them when they are a column, never over one of
 them; it does not hold the game, and Escape ends it while it has the focus. Help's "Show the tour" runs it again. A
 step whose button is not shown is left out (Right click on a computer; in full screen with the buttons folded away,
-none: the tour then waits for a later visit). The browser keeps `cm0102-tour-seen` in localStorage once the tour has
-ended; a private window keeps nothing and shows it at each visit. `test/tour-check.mjs` runs it on a laptop, a phone
-held upright and one held sideways.
+none: the tour then waits for a later visit). It waits for any card on the screen, and the cards wait for it ("Cards
+and toasts"). The browser keeps `cm0102-tour-seen` in localStorage once the tour has ended, and a signed-in account
+keeps it too (`/api/account/shown`, `tour: true`), so a new device does not show it again; a private window signed
+out keeps nothing and shows it at each visit. `test/tour-check.mjs` runs it on a laptop, a phone held upright and one
+held sideways.
+
+## What's new
+
+Once for each release of the site, a returning player sees one panel, What's new (`whatsnew.js`), at the very
+beginning: before the start box and before the game starts. Got it closes it; it shows again only for a newer
+release. For every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left
+out when empty:
+
+- **Game update**: the Bosman Edition release in it, in one line (`news.js`).
+- **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's
+  days: `/api/me` `early.opened`, the features opened in the last 90 days, `early.mjs` `opened`), and for a Club
+  Legend the features still in early access for them, with the Early access badge. Each has an icon of where it
+  lives, its name and one line (`title`, `line` and `where` beside its key in `features.js`, translated as every
+  text), and Show me, which takes the player there (Squad Hub, Saved games, Settings on its tab, Help's pinch row),
+  once the game runs.
+- **Fixed**: short lines a player notices (`news.js`).
+- **Coming soon**: for a player who is not a Club Legend, the features still early, by the day they open, and Become
+  a Club Legend.
+
+A release is an entry at the top of `news.js` (`id`, a day YYYY-MM-DD, and `date`, `game`, `fixed`); with several
+releases not seen, the panel holds them all. A brand-new player (no game files in this browser, no tour seen, no
+account that saw a release) sees none: everything already out counts as seen, and the latest release is marked seen.
+What was seen is kept in localStorage `cm0102-news-seen` and, signed in, with the account (`POST /api/account/shown`
+`{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`), so a new device shows nothing seen already.
+Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
+latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
+
+## Cards and toasts
+
+The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
+the monthly draw's card and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
+the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs, while
+What's new is open or while the tour runs; a card marked `data-now` shows even then (a move of the saves the player
+started, an address where the game no longer runs, the old address that opens the new one by itself). The tour waits
+for any card. Toasts come one at a time too (`ui.js`): one that comes while another shows waits, and the one showing
+then ends at most 2.5 s after it began.
 
 ## Languages
 
@@ -1552,7 +1588,11 @@ What to know about the Asyncify engine:
   label, a tab, a dialog button or the tour card is cut or leaves the window, and when a button's text is off its
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
-  sideways: its steps, the cards beside their buttons and over none, Escape, the Membership step's words.
+  sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
+  player (no panel, the cards one at a time, then the tour), a returning player (the panel before the start box, then
+  the cards), a release seen, signed in (the account's seen state), a Club Legend's New for you and Show me, Help's
+  What's new, and a phone: never two cards at once, none before the game or over the panel or the tour.
 - `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
   Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
   narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.

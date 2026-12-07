@@ -1,0 +1,60 @@
+// What's new's own logic (web/whatsnew.js): which releases a player has not seen, and what the panel holds for them.
+// The panel and the flow on the page: whatsnew-check.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { panelContent, unseen } from '../whatsnew.js';
+import { FEATURES } from '../features.js';
+import { NEWS } from '../news.js';
+
+const news = [
+  { id: '2026-12-20', date: '2026-12-20', game: 'G3', fixed: ['F3'] },
+  { id: '2026-12-07', date: '2026-12-07', game: 'G2', fixed: ['F2a', 'F2b'] },
+  { id: '2026-11-20', date: '2026-11-20', fixed: ['F1'] },
+];
+const features = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }, { key: 'c', title: 'C' }, { key: 'd', title: 'D' }];
+const DAY = '2026-12-21';
+
+test('the releases not seen: those after the one seen; with none seen, the latest only', () => {
+  assert.deepEqual(unseen(news, '2026-11-20').map((r) => r.id), ['2026-12-20', '2026-12-07']);
+  assert.deepEqual(unseen(news, '2026-12-20'), []);
+  assert.deepEqual(unseen(news, null).map((r) => r.id), ['2026-12-20']);
+  assert.deepEqual(unseen([], null), []);
+});
+
+test('the panel of a player who missed two releases: both game updates and fixes, the features opened since the one seen', () => {
+  const me = { early: { legend: false, features: { d: '2026-12-30' }, opened: { a: '2026-12-01', b: '2026-12-10', c: '2026-11-10' } }, offer: { url: 'https://x' } };
+  const c = panelContent(me, { news, features, seen: '2026-11-20', day: DAY });
+  assert.equal(c.id, '2026-12-20');
+  assert.deepEqual(c.game, ['G3', 'G2']);
+  assert.deepEqual(c.fixed, ['F3', 'F2a', 'F2b']);
+  assert.deepEqual(c.fresh.map((f) => f.key), ['a', 'b'], 'opened after 20 November: not c, opened before');
+  assert.deepEqual(c.soon.map((f) => [f.key, f.day]), [['d', '2026-12-30']], 'what comes, with its day');
+  assert.equal(c.join, 'https://x', 'Become a Club Legend for one who is not');
+});
+
+test('a Club Legend: the features early for them are new for them, nothing to come, no Become a Club Legend', () => {
+  const me = { early: { legend: true, features: { d: '2026-12-30' }, opened: { b: '2026-12-10' } }, offer: { url: 'https://x' } };
+  const c = panelContent(me, { news, features, seen: '2026-12-07', day: DAY });
+  assert.deepEqual(c.game, ['G3']);
+  assert.deepEqual(c.fresh.map((f) => [f.key, f.early]), [['b', false], ['d', true]], 'b opened since 7 December; d in early access');
+  assert.deepEqual(c.soon, []);
+  assert.equal(c.join, null);
+});
+
+test('from Help, the latest seen: the latest release, features opened since the release before it; nothing for none', () => {
+  const me = { early: { legend: false, features: {}, opened: { a: '2026-12-01', b: '2026-12-10' } } };
+  const c = panelContent(me, { news, features, seen: '2026-12-20', day: DAY });
+  assert.deepEqual(c.game, ['G3']);
+  assert.deepEqual(c.fresh.map((f) => f.key), ['b']);
+  assert.equal(c.join, null, 'nothing to come: no link');
+  assert.equal(panelContent(me, { news: [], features, seen: null, day: DAY }), null);
+});
+
+test('the site\'s own news and features: an id per release, newest first, and every feature with its words and place', () => {
+  assert.ok(NEWS.length >= 1);
+  assert.ok(NEWS.every((r) => /^\d{4}-\d{2}-\d{2}[a-z]?$/.test(r.id) && /^\d{4}-\d{2}-\d{2}$/.test(r.date)));
+  assert.deepEqual(NEWS.map((r) => r.id), [...NEWS.map((r) => r.id)].sort().reverse(), 'newest first');
+  assert.match(NEWS.at(-1).game, /Off means the original game\.$/);
+  const places = ['squad-hub', 'saves', 'options', 'patches', 'colours', 'backgrounds', 'pinch'];
+  for (const f of FEATURES) assert.ok(f.title && f.line && places.includes(f.where), f.key);
+});

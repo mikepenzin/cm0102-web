@@ -1,0 +1,165 @@
+// What's new (web/README.md, "What's new"): once for each release of the site (news.js), a returning player sees one
+// panel with its news before the start box and before the game starts: the game update, the features opened to this
+// player since the last release seen (features.js, the server's days), what was fixed, and what comes soon. "Got it"
+// closes it, and it shows again only for a newer release. A brand-new player sees none: everything already out counts
+// as seen. Help's "What's new" opens it at any time; a "New" mark and a dot on Help show until the latest one is seen.
+// What was seen is kept per account on the server when signed in (cloud.mjs setShown), so a new device does not show
+// it again, and per browser (localStorage cm0102-news-seen) otherwise. For every player, not early access (the owner's
+// decision, 7 December 2026).
+import { onLanguage, t } from './i18n.js';
+import { badgeHtml, earlyDate } from './early.js';
+import { FEATURES } from './features.js';
+import { NEWS } from './news.js';
+
+export const NEWS_KEY = 'cm0102-news-seen';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const today = () => new Date().toISOString().slice(0, 10);
+const later = (a, b) => (!a ? b ?? null : !b ? a : a > b ? a : b);
+
+// The releases a player who saw `seen` has not seen (newest first); a player who saw none: the latest only.
+export function unseen(news, seen) {
+  if (!news.length) return [];
+  if (!seen) return [news[0]];
+  return news.filter((r) => r.id > seen);
+}
+
+// The panel's content for a player (me: /api/me) who saw `seen`, or, with seen at the latest (Help), the latest
+// release's. since: features that opened after it are new. Sections left empty are left out by the drawing.
+export function panelContent(me, { news = NEWS, features = FEATURES, seen = null, day = today() } = {}) {
+  const shown = seen && news.length && seen >= news[0].id ? [news[0]] : unseen(news, seen);
+  if (!shown.length) return null;
+  const oldest = shown.at(-1), before = news[news.indexOf(oldest) + 1];
+  const seenRelease = seen && seen < news[0].id ? news.find((r) => r.id === seen) : null;
+  const since = seenRelease?.date ?? (seen && seen < news[0].id ? seen.slice(0, 10) : before?.date ?? '');
+  const early = me?.early?.features ?? {}, opened = me?.early?.opened ?? {}, legend = Boolean(me?.early?.legend);
+  const fresh = features.filter((f) => {
+    const open = opened[f.key];
+    if (open && open <= day && open > since) return true;              // opened to everyone since
+    return legend && early[f.key] && early[f.key] > day;               // a Club Legend's early access
+  }).map((f) => ({ ...f, early: Boolean(early[f.key] && early[f.key] > day) }));
+  const soon = legend ? [] : features.filter((f) => early[f.key] && early[f.key] > day).map((f) => ({ ...f, day: early[f.key] }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  return {
+    id: news[0].id, date: news[0].date,
+    game: shown.map((r) => r.game).filter(Boolean),
+    fresh,
+    fixed: shown.flatMap((r) => r.fixed ?? []),
+    soon,
+    join: !legend && soon.length && me?.offer?.url ? me.offer.url : null,
+  };
+}
+
+// The icons of where a feature lives, as the bar's own buttons draw them (index.html).
+const ICON = {
+  'squad-hub': '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/>',
+  saves: '<path d="M12 4v10m0 0-3.5-3.5M12 14l3.5-3.5M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17"/>',
+  options: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  patches: '<path d="M5 7h14M5 12h14M5 17h9"/><circle cx="17.5" cy="17" r="2"/>',
+  colours: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><circle cx="12" cy="16" r="3"/>',
+  backgrounds: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="m3.5 16 5-5 4 4 3-3 5 5"/>',
+  pinch: '<path d="M9 14V6.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V12m0-.5a1.5 1.5 0 0 1 3 0V15a5 5 0 0 1-5 5h-1.2a5 5 0 0 1-4-2L5 15.2a1.5 1.5 0 0 1 2.3-1.9L9 15"/>',
+};
+const icon = (where) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[where] ?? ICON.options}</svg>`;
+
+// account: account.js's (ready, me, setShown, onAccountChange). showMe(where): takes the player to a feature (loader.js);
+// canShow(): whether it can now (the game runs), else it waits for gameRuns(). onChange(): the panel opened or closed
+// (the cards wait for it). storage: localStorage or null.
+export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true, onChange = () => {}, storage = null, log = () => {},
+  news = NEWS, features = FEATURES, doc = document } = {}) {
+  const dialog = doc.getElementById('whatsnew'), body = doc.getElementById('whatsnew-body');
+  const helpOpen = doc.getElementById('help-open'), helpNew = doc.getElementById('help-news-new');
+  const latest = news[0]?.id ?? null;
+  let pending = null, closed = null, content = null;
+  const local = () => { try { return storage?.getItem(NEWS_KEY) ?? null; } catch { return null; } };
+  const server = () => account.me?.user?.shown?.news ?? null;
+  const seen = () => later(local(), server());
+
+  // Seen up to id: here, and on the account (only forward, as the server keeps it).
+  function markSeen(id = latest) {
+    if (!id) return;
+    if (!local() || local() < id) { try { storage?.setItem(NEWS_KEY, id); } catch { /* not kept: the account's, or once more */ } }
+    if (account.me?.user && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
+    mark();
+  }
+  // The New mark in Help and the dot on Help's button, until the latest is seen.
+  function mark() {
+    const fresh = Boolean(latest) && (!seen() || seen() < latest);
+    helpOpen?.classList.toggle('on', fresh);
+    if (helpNew) helpNew.hidden = !fresh;
+  }
+
+  function draw() {
+    if (!content) return;
+    const c = content;
+    const section = (cls, title, html) => (html ? `<section class="wn-part-${cls}"><h3>${esc(title)}</h3>${html}</section>` : '');
+    const soonDays = [...new Set(c.soon.map((f) => f.day))];
+    body.innerHTML = `<p class="small wn-date">${esc(t('Updated {date}', { date: earlyDate(c.date) }))}</p>
+      ${section('game', t('Game update'), c.game.map((g) => `<p class="wn-box">${esc(t(g))}</p>`).join(''))}
+      ${section('fresh', t('New for you'), c.fresh.length ? `<ul class="wn-list">${c.fresh.map((f) => `<li>
+        <span class="wn-icon">${icon(f.where)}</span>
+        <span class="wn-what"><b>${esc(t(f.title))}</b>${f.early ? badgeHtml() : ''}<span class="small">${esc(t(f.line))}</span></span>
+        <button type="button" class="wn-show" data-where="${esc(f.where)}">${esc(t('Show me'))}</button></li>`).join('')}</ul>` : '')}
+      ${section('fixed', t('Fixed'), c.fixed.length ? `<ul class="small wn-fixed">${c.fixed.map((l) => `<li>${esc(t(l))}</li>`).join('')}</ul>` : '')}
+      ${section('soon', t('Coming soon'), soonDays.length ? `<ul class="small wn-soon">${soonDays.map((d) => `<li><span class="wn-day">${esc(earlyDate(d))}</span> ${
+        esc(c.soon.filter((f) => f.day === d).map((f) => t(f.title)).join(' · '))}</li>`).join('')}</ul>${
+        c.join ? `<p class="small">${esc(t('Club Legends have them now.'))} <a class="early-join" id="wn-join" href="${esc(c.join)}" target="_blank" rel="noopener">${esc(t('Become a Club Legend'))}</a></p>` : ''}` : '')}`;
+    for (const b of body.querySelectorAll('.wn-show')) b.onclick = () => { pending = b.dataset.where; dialog.close(); };
+    body.querySelector('#wn-join')?.addEventListener('click', () => account.waitForLegend?.());
+  }
+  onLanguage(() => { if (dialog?.open) draw(); });
+
+  // Opens the panel with content c; resolves when it closes.
+  function open(c) {
+    content = c;
+    draw();
+    dialog.showModal();
+    dialog.querySelector('#whatsnew-ok')?.focus({ preventScroll: true });
+    onChange();
+    return new Promise((r) => { closed = r; });
+  }
+  dialog?.addEventListener('close', () => {
+    markSeen(content?.id);
+    onChange();
+    const go = pending;
+    pending = null;
+    if (go) { if (canShow()) showMe(go); else pending = go; }
+    closed?.();
+    closed = null;
+  });
+  doc.getElementById('whatsnew-ok')?.addEventListener('click', () => dialog.close());
+
+  // The account changed (signed in on this device): its seen release here too, and this browser's up there.
+  account.onAccountChange?.(() => {
+    const s = server(), l = local();
+    if (s && (!l || l < s)) { try { storage?.setItem(NEWS_KEY, s); } catch { /* storage off */ } }
+    if (l && account.me?.user && (!s || s < l)) markSeen(l);
+    mark();
+  });
+  mark();
+
+  return {
+    // The start of a visit, before the start box: the panel for a returning player who has not seen the latest release.
+    // returning: this browser played here before (game files kept, the tour seen); an account that saw a release counts.
+    async atStart({ returning = false } = {}) {
+      if (!latest || !dialog) return false;
+      await Promise.race([account.ready, new Promise((r) => setTimeout(r, 3000))]).catch(() => null);
+      const s = seen();
+      if (s && s >= latest) { markSeen(s); return false; }
+      if (!s && !returning) { log('page: what\'s new: a new player, everything out counts as seen'); markSeen(latest); return false; }
+      const c = panelContent(account.me, { news, features, seen: s });
+      if (!c || (!c.game.length && !c.fresh.length && !c.fixed.length)) { markSeen(latest); return false; }
+      log(`page: what's new: ${latest} (seen ${s ?? 'none'})`);
+      await open(c);
+      return true;
+    },
+    // Help's "What's new": the latest release's panel.
+    openFromHelp() {
+      const c = panelContent(account.me, { news, features, seen: latest });
+      if (c) open(c);
+    },
+    // The game runs: a Show me chosen before it goes now.
+    gameRuns() { if (pending && !dialog.open) { const go = pending; pending = null; showMe(go); } },
+    get open() { return Boolean(dialog?.open); },
+    get seen() { return seen(); },
+  };
+}
