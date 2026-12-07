@@ -1581,6 +1581,7 @@ function runEngine(files, info) {
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),
         playerAccess: () => featureAccess('player-details'),
+        ownClubAccess: () => featureAccess('own-club'),     // Create club and Create player of a data set (ownclub.js)
         coloursAccess: () => featureAccess('attribute-colours'),
         onColoursChange: () => gameColours.refresh(),
         joining: () => account.waitForLegend(),

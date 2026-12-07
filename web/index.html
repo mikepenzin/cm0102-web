@@ -488,6 +488,18 @@
   .ed-row { display: grid; grid-template-columns: 1fr auto; text-align: left; height: auto; padding: 7px 10px; gap: 0 8px; white-space: normal; }
   .ed-row b { font-weight: 600; } .ed-row span { grid-column: 1; color: var(--muted); font-size: 12px; }
   .ed-row i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* Create club (ownclub.js): the nation and league, the steps, the styles, a squad row with its ↻ as tall as the row. */
+  .ed-list { min-width: 0; }
+  .oc-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+  .oc-pick { display: flex; gap: 6px; } .oc-pick select { flex: 1 1 0; min-width: 0; }
+  .oc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .oc-squad-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: stretch; }
+  .oc-squad-row .oc-again { height: auto; padding: 0; display: grid; place-items: center; font-size: 18px; }
+  .oc-tools { display: flex; gap: 6px; } .oc-tools button { height: 32px; padding: 0 12px; }   /* the height of the panel's buttons (.ed-name) */
+  .oc-steps { margin: 4px 0 10px; } .oc-steps b { color: var(--text); }
+  .oc-styles { display: grid; gap: 8px; max-width: 640px; }
+  .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
@@ -845,7 +857,8 @@
           <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
           <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
           <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button></div>
+          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+          <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button></div>
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
         <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
@@ -856,7 +869,8 @@
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
-        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div></div>
+        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
+        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
     </div>
     <datalist id="editor-clubs"></datalist>

@@ -12,6 +12,7 @@ import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js'
 import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
+import { mountOwnClub } from './ownclub.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -72,6 +73,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   leagueAccess = () => ({ state: 'open', locked: '', badge: '' }),
   clubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   playerAccess = () => ({ state: 'open', locked: '', badge: '' }),
+  ownClubAccess = () => ({ state: 'open', locked: '', badge: '' }),
   coloursAccess = () => ({ state: 'open', locked: '', badge: '' }), onColoursChange = () => {},
   joining = () => {} }) {
   const dialog = $('editor'), list = $('editor-results'), form = $('editor-form'), note = $('editor-note');
@@ -314,7 +316,9 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     leaguesOf = null; leagueBox.innerHTML = ''; clubBox.innerHTML = ''; leagueBox.hidden = clubBox.hidden = true; leagueLocked.hidden = true;
     $('editor-add').hidden = kind !== 'set';
     index = null;
-    tabs.hidden = kind !== 'save';                  // the Scout is a saved game's only
+    // A saved game's tabs: Players, Scout, Staff, Clubs; a data set's: Players and Create club (ownclub.js).
+    for (const b of tabs.querySelectorAll('[data-pane]')) b.hidden = (b.dataset.pane === 'ownclub') !== (kind === 'set') && b.dataset.pane !== 'players';
+    tabs.hidden = false;
     setPane('players', false);
     dirty();
   }
@@ -354,6 +358,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
 
   async function openSet(n) {
     kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
+    ownClub.reset();
     if (!dialog.open) dialog.showModal();
     showEditing(n);
     list.innerHTML = `<p class="small">${esc(t('Opening the data set…'))}</p>`;
@@ -393,11 +398,18 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   // ---- The players ----
 
   // The list of the pane shown: the players (search) or the Scout's matches.
-  const redrawList = () => (pane === 'clubs' && model ? drawClubs() : pane === 'managers' && model ? drawManagers() : pane === 'scout' && model ? runScout() : results());
+  const redrawList = () => (pane === 'ownclub' && model ? ownClub.drawList() : pane === 'clubs' && model ? drawClubs() : pane === 'managers' && model ? drawManagers() : pane === 'scout' && model ? runScout() : results());
 
   // ---- Clubs (savedit.js clubFinances; docs/research/2026-11-26-club-finances.md): a club's finances, which the game
   // shows for the player's own club only: a member's, as the Scout's potential; features.js 'club-finances'. Read only. ----
   const clubsBox = $('editor-clubs');
+  // Create club (ownclub.js; features.js 'own-club'): a data set's tab.
+  const ownBox = $('editor-ownclub');
+  const ownClub = mountOwnClub({ box: ownBox, form, body, model: () => (kind === 'set' ? model : null), access: ownClubAccess,
+    exe: () => readBytes(FS, `${gameData.replace(/\/[^/]*$/, '')}/cm0102.exe`), say, log, invite, joining,
+    changed: (key) => { edited.add(key); dirty(); },
+    clubsChanged: () => { clubs = model.clubs(); fillClubs(); },
+    showPlayer: (row) => show(row) });
   let clubShown = null, typedClubs = '', typedStaff = '', staffJob = '';
   const money = (n) => amountText(n, language());
   // A box's number; a money box's as parseAmount reads it (a Swedish or Norwegian minus sign stays a sign).
@@ -714,14 +726,17 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     pane = which;
     clearTimeout(timer);                              // a search typed in Players does not fill the list behind the Scout
     for (const b of tabs.querySelectorAll('[data-pane]')) { b.setAttribute('aria-selected', String(b.dataset.pane === pane)); b.tabIndex = b.dataset.pane === pane ? 0 : -1; }
-    const scouting = pane === 'scout', managing = pane === 'managers', clubbing = pane === 'clubs';
-    dialog.querySelector('.ed-search').hidden = scouting || managing || clubbing;
-    dialog.querySelector('.ed-filters').hidden = scouting || managing || clubbing;
-    if (scouting || managing || clubbing) leagueLocked.hidden = true;
-    list.hidden = scouting || managing || clubbing;
+    const scouting = pane === 'scout', managing = pane === 'managers', clubbing = pane === 'clubs', owning = pane === 'ownclub';
+    const other = scouting || managing || clubbing || owning;
+    dialog.querySelector('.ed-search').hidden = other;
+    dialog.querySelector('.ed-filters').hidden = other;
+    if (other) leagueLocked.hidden = true;
+    list.hidden = other;
     scoutBox.hidden = !scouting;
     managersBox.hidden = !managing;
     clubsBox.hidden = !clubbing;
+    ownBox.hidden = !owning;
+    if (owning) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) ownClub.draw(); return; }
     if (managing) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) drawManagers(); return; }
     if (clubbing) { list.innerHTML = ''; found.innerHTML = ''; if (show && model) drawClubs(); return; }
     if (scouting) { list.innerHTML = ''; drawFilters(); }      // no list of players in the page while the Scout shows
@@ -1310,7 +1325,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     openSave,
     openSet,
     // The account changed (account.js): the Scout's matches for the account as it is now.
-    redraw() { if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); else if (dialog.open && model && pane === 'players') results(); },
+    redraw() { if (dialog.open && model && pane === 'ownclub') ownClub.draw(); else if (dialog.open && model && pane === 'scout') runScout(); else if (dialog.open && model && pane === 'managers') drawManagers(); else if (dialog.open && model && pane === 'clubs') drawClubs(); else if (dialog.open && model && pane === 'players') results(); },
     open() { if (!dialog.open) dialog.showModal(); say(''); showHome(); },
   };
 }

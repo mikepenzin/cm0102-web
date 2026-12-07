@@ -886,6 +886,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
@@ -1095,8 +1096,22 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
 code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
 
-**Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Being built in parts
-(`docs/features/ideas/create-your-own-club/README.md`); this part has no screen yet. `takeOver` makes a club of
+**Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** A data set's tab in Squad Hub, beside
+Players (`docs/features/ideas/create-your-own-club/README.md`; the owner approved the screens on 7 December 2026). Four
+steps, each with its button in the same place (the panel's title row): **Club** (a nation, a league, the club whose
+place the new club takes; key clubs greyed with "The game itself looks for this club"), **Style** (Professional,
+Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 16 to 30 players), **Details** (name,
+short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
+status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
+makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
+CA and Make him again. Back to Details after the squad: the details are applied again and the squad stays. Save the
+data set (the bar's button) writes it all; the tab then starts again. The key clubs come from the player's own
+`cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
+`test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access); shots on the game's own
+data: `test/ownclub-shots.mjs <game folder> <out>`.
+
+**Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `takeOver` makes a club of
 club.dat the player's new club in its place: names, reputation, cash, professional status, kit and its ground's name
 and capacity (a ground that another club or national team names too is copied first, so theirs stays); its players
 are released (no club, no job: free agents at a new game). It keeps the club's row, nation and division, so every
@@ -1108,8 +1123,8 @@ the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key
 equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
 `CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
 unchanged).
-**Create your own club: the squad generator (`clubgen.js`).** Being built in parts
-(`docs/features/ideas/create-your-own-club/README.md`); this part has no screen yet. `makeSquad(ds, club, { style,
+**Create your own club: the squad generator (`clubgen.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `makeSquad(ds, club, { style,
 size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in
 22) for the club's league, read from the data set itself (`leagueProfile`: the CA and PA of the league's players, its
 foreign share and nations, its clubs' reputations). Styles, by percentile of the league's CA: Professional (best 11 at
