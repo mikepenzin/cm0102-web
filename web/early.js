@@ -13,6 +13,9 @@ export function earlyState(me, key) {
   if (!day || day <= today()) return 'open';
   return me.early.legend ? 'early' : 'locked';
 }
+// A feature that is the Club Legends' for good (features.js legends: true, the preview): 'early' for a Club Legend (and
+// an admin), else 'locked'. It never opens.
+export const legendState = (me) => (me?.early?.legend ? 'early' : 'locked');
 // The same for a library database (its entry from /api/library).
 export const entryState = (e) => (e?.locked ? 'locked' : e?.early ? 'early' : 'open');
 

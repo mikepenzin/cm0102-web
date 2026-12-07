@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""A tab of the game's Options box whose rows are all in early access, for a player they are not open to yet
-(docs/codereview/2026-12-05-board-veto.md, C14).
+"""A row of the game's Options box in early access, for a player it is not open to yet (first for the Transfers tab,
+docs/codereview/2026-12-05-board-veto.md, C14; since 0.8.1 this fork's options sit on the Squads tab, which scrolls).
 
 Usage:
     python3 tests/smoke/options_locked_tab_run.py <cm0102_recomp> <game folder> [--dir <fixtures folder>]
 
-start.sav (tests/fixtures, classic mode): the side bar's Game Options, Bosman Edition Options, the Transfers tab, whose
-one row is board_allows_any_fee. Two runs:
+start.sav (tests/fixtures, classic mode): the side bar's Game Options, Bosman Edition Options, the Squads tab, scrolled
+to its end, where board_allows_any_fee ("Any fee") is. Two runs:
 - locked (RECOMP_TEST_OPTION_LOCK=board_allows_any_fee, as the page locks it for a player below Club Legend during its
-  early access, web_options.c): the row is left out (log "left out (early access)"), and the tab shows a line in its
-  place: light text below the tabs, and the log line "options box: tab 5 has no row open to this player yet".
-- open: the row, and no such line.
+  early access, web_options.c): the row is left out (log "left out (early access)").
+- open: no row is left out.
 """
 import os
 import subprocess
@@ -19,8 +18,9 @@ import tempfile
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixtures", "fixtures.py")
 STEPS = ["1000 click 45 344", "wait popup", "1000 click 175 417 | 225 525", "wait options",
-         "1000 click 460 155",                    # the Transfers tab (options_screen.c: x 420..500)
-         "2000 dump {d}/box.bmp", "2500 quit"]
+         "1000 click 375 155",                    # the Squads tab (options_screen.c: x 315..435)
+         *[f"{1500 + 200 * k} click 721 470" for k in range(15)],   # the strip's arrow down, to the last rows
+         "5000 dump {d}/box.bmp", "5500 quit"]
 
 
 def light_pixels(path):
@@ -55,13 +55,11 @@ def main(argv):
     with tempfile.TemporaryDirectory(prefix="cm0102-locked-tab-") as work:
         code_l, log_l, px_l = run(program, game, work, argv[3:], True)
         code_o, log_o, px_o = run(program, game, work, argv[3:], False)
-    empty_line = "options box: tab 5 has no row open to this player yet"
     checks = [
         ("both runs end well", code_l == 0 and code_o == 0, f"codes {code_l}, {code_o}"),
+        ("both runs built the Squads tab", "options box built, tab 4" in log_l and "options box built, tab 4" in log_o, ""),
         ("locked: the row is left out", "board_allows_any_fee left out (early access)" in log_l, ""),
-        ("locked: the tab shows a line in place of its rows", empty_line in log_l and px_l > 200, f"{px_l} light pixels"),
-        ("open: the row, and no such line", "left out" not in log_o and empty_line not in log_o and px_o > 200,
-         f"{px_o} light pixels"),
+        ("open: no row is left out", "left out" not in log_o, ""),
     ]
     ok = True
     for what, good, detail in checks:

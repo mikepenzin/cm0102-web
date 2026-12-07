@@ -7,7 +7,7 @@ Usage:
     python3 tests/smoke/smoke_run.py <cm0102_recomp> <game folder> --same-save [--mode classic|widescreen] [--days n] [--ref-build <program>]
         [--ref-050 <0.5.0 program>] [--ref-setup <name>] [--jobs n] [--runs a,b] [--custom-db <folder>]
         [--save start.sav|prematch.sav|yeovil.sav]
-    python3 tests/smoke/smoke_run.py <cm0102_recomp> <game folder> --match [--days n] [--speed very-fast|fastest] [--ref-build <program>] [--sleep-danger]
+    python3 tests/smoke/smoke_run.py <cm0102_recomp> <game folder> --match [--days n] [--speed very-fast|faster|fastest] [--ref-build <program>] [--sleep-danger]
 
 --tolerance n: a colour channel that differs by n or less counts as equal. The Linux build differs from the
 Mac reference pictures by 1 in some channels (the compilers round floating point differently), so its
@@ -42,12 +42,15 @@ days (default 14) after the first news screen (RECOMP_SAVE_AFTER_DAYS) and stops
                hook changes nothing in the base game, because the base game calls no kind
 Each run prints its count of idle sleeps (RECOMP_IDLE_COUNT=1). The check fails when the normal run
 has none, here and in the match check.
-Each save must be byte for byte the same as the save of "normal". A failed check names the parts of
+Each other save must be byte for byte the same as the save of "normal". A failed check names the parts of
 the save file that differ. The runs play at the same time, about two minutes in all. A later option
 that must not change the game adds a run to SAME_SAVE_RUNS.
 
 With --save, each run loads that saved test game (tests/fixtures/fixtures.py) instead of a new game, then
 takes the same Go on Holiday steps. The game is saved n game days after the load.
+
+Ticket check (--same-save --tickets): a new game with the rule option first_season_tickets off and on. The check fails
+when both runs have the same finance.dat.
 
 Search check (--same-save --save <name> --search): the runs open the player search and close it before
 the holiday: search-off, search-on and search-on-again (full_player_search). Each save is compared with
@@ -253,13 +256,15 @@ SAME_SAVE_RUNS = [
     ("off", {"space_to_continue": "off", "shortcuts": "off", "sharp_picture": "off", "sound": "off",
              "clickable_names": "off", "attribute_colours": "off", "faster_days": "off",
              "match_columns": "off", "condition_colours": "off", "save_backups": "off", "remember_window": "off",
-             "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off",
+             "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off", "any_club_finances": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
              "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
+    ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
+    ("any-finances-off", {"faster_days": "off", "any_club_finances": "off"}),
     ("search-on", {"faster_days": "off", "full_player_search": "on"}),
     ("search-off", {"faster_days": "off", "full_player_search": "off"}),
     # Changing rules (0.6.0 slice 11): a new game with it on gets the season part bosman_season.dat in its save
@@ -292,6 +297,9 @@ SAME_SAVE_RUNS = [
     # The hidden attributes column (groups.c): only the player profile changes, a screen these runs never open.
     ("hidden-on", {"faster_days": "off", "hidden_attributes": "on"}),
     ("hidden-off", {"faster_days": "off", "hidden_attributes": "off"}),
+    # The browser's 4th column of hidden attributes (groups.c column_mode; RECOMP_HIDDEN_COLUMN=1 asks for it natively).
+    ("hidden-column-on", {"faster_days": "off", "hidden_attributes": "on", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
+    ("hidden-column-off", {"faster_days": "off", "hidden_attributes": "off", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
     # All jobs together (all_jobs.c) and a chairman's attributes (chairman_attributes.c): only the Job Information list
     # and the staff profile change, screens these runs never open (tests/smoke/patch_options_run.py).
     ("jobs-on", {"faster_days": "off", "all_jobs_together": "on"}),
@@ -362,6 +370,12 @@ SAME_SAVE_RUNS = [
     # switch on the original's pick the save is that of normal.
     ("asian-pick-off", {"faster_days": "off", "_env": {"RECOMP_ASIAN_PICK": "original"}}),
 ]
+# --tickets: the effect check of the rule option first_season_tickets (0.8.0 slice 16, GitHub issue 131). With it on the
+# clubs have season ticket money from the first Sunday with sales, so the run must differ from tickets-off in the part
+# named here. Club money feeds the decisions of the clubs, so any other part may differ too.
+TICKET_RUNS = [("tickets-off", {"changing_rules": "off", "faster_days": "off"}),
+               ("tickets-on", {"changing_rules": "off", "faster_days": "off", "first_season_tickets": "on"})]
+EFFECT_RUNS = {"tickets-on": "finance.dat"}     # the run must differ from its reference in this part
 
 # --ref-050 <0.5.0 program> (Q342): the run ref-0.5.0 plays the 0.5.0 build, and the run text-0.5.0 plays this
 # build with the Setup Game text of 0.5.0 (test variable RECOMP_SETUP_TEXT=0.5.0) and the season code off. Its
@@ -369,8 +383,12 @@ SAME_SAVE_RUNS = [
 # ref-0.5.0 itself is not compared with normal. --ref-build stays free for the main build.
 REF_050 = None
 # --ref-setup <name> (with --ref-build): the run setup-<name> plays this build with RECOMP_SETUP_TEXT=<name>, the
-# Setup Game of the reference build (0.6.0-preview, or menu-b for the strip of batch S; database.c), and is compared
-# with ref-build.
+# Setup Game of the reference build (0.6.0-preview, menu-b for the strip of batch S, or 0.7.3; database.c), and is
+# compared with ref-build. ref-build is then no check of its own, and rules-on-q48 plays with the same Setup Game.
+# 0.7.3 (3 December 2026): the items Rules and Restore Last Saved Game of 0.8.0 move the heap. With the grid of 0.7.3
+# the saves are equal in every byte: prematch.sav and start.sav against the 0.7.3 build, and a new game, base and rules-on-q48 (with
+# the rules table), against 65b89fcf. Without it the original's use of stale memory gives the game other values: up to
+# 19 parts of prematch.sav, and other decisions in a new game.
 REF_SETUP = None
 TEXT_050_RUN = ("text-0.5.0", {"faster_days": "off", "_against": "ref-0.5.0",
                                "_env": {"RECOMP_SETUP_TEXT": "0.5.0", "RECOMP_SEASON_CODE": "off"}})
@@ -426,7 +444,7 @@ MATCH_STEPS = [
     "wait match",
     "1000 click 45 254",                    # Commentary Speed
     "wait popup",
-    "1000 click 120 255 | 192 344",  # Very Fast (widescreen and HD; the classic position is not checked)
+    "1000 click 120 268 | 192 365",  # Very Fast (the position with Faster above it is not checked)
     "wait label:Kick Off",                  # the popup is closed: the left bar shows its buttons again
     "1000 click 45 120",                    # Kick Off Match
     "wait label:Re-start 600000",           # half time
@@ -453,6 +471,8 @@ MATCH_RUNS = [
     ("condition-off", {"condition_colours": "off"}),
     ("foreign-on", {"foreign_colours": "on"}),
     ("foreign-off", {"foreign_colours": "off"}),
+    ("pause-injury-on", {"pause_minor_injury": "on"}),
+    ("pause-injury-off", {"pause_minor_injury": "off"}),
     ("search-on", {"full_player_search": "on"}),
     ("search-off", {"full_player_search": "off"}),
     ("rules-on", {"changing_rules": "on"}),
@@ -473,6 +493,8 @@ MATCH_RUNS = [
     ("manager-attr-off", {"manager_attributes": "off"}),
     ("hidden-on", {"hidden_attributes": "on"}),
     ("hidden-off", {"hidden_attributes": "off"}),
+    ("hidden-column-on", {"hidden_attributes": "on", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
+    ("hidden-column-off", {"hidden_attributes": "off", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
     ("jobs-on", {"all_jobs_together": "on"}),
     ("jobs-off", {"all_jobs_together": "off"}),
     ("chairman-on", {"chairman_attributes": "on"}),
@@ -686,13 +708,18 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
             raise SystemExit("--runs: fewer than two runs are left, so nothing is compared")
     if REF_BUILD:
         # ref_steps: the steps of the reference build when they differ from this build's (the match check, item 155)
-        runs = list(runs) + [("ref-build", dict(runs[0][1], _program=REF_BUILD, **({"_steps": ref_steps} if ref_steps
-                                                                                   else {})))]
+        ref = dict(runs[0][1], _program=REF_BUILD, **({"_steps": ref_steps} if ref_steps else {}))
+        runs = list(runs) + [("ref-build", ref)]
         if REF_SETUP:
             # This build with the Setup Game of the reference build (test variable RECOMP_SETUP_TEXT): its save
             # must equal the save of ref-build, so Setup Game is the only thing that moves memory.
-            env = dict(runs[0][1].get("_env", {}), RECOMP_SETUP_TEXT=REF_SETUP)
-            runs = list(runs) + [("setup-" + REF_SETUP, dict(runs[0][1], _env=env, _against="ref-build"))]
+            env = dict(ref.get("_env", {}), RECOMP_SETUP_TEXT=REF_SETUP)
+            # ref-build itself is then no check: the Setup Game of this build moves its memory. The pair rules-on-q48
+            # of a new game gets the same Setup Game.
+            runs[-1][1]["_against"] = ""
+            runs = [(n, dict(o, _env=dict(o.get("_env", {}), RECOMP_SETUP_TEXT=REF_SETUP)))
+                    if n == "rules-on-q48" else (n, o) for n, o in runs]
+            runs.append(("setup-" + REF_SETUP, dict(runs[0][1], _env=env, _against="ref-build")))
     if REF_050 and text_050:
         runs = list(runs) + [("ref-0.5.0", dict(runs[0][1], _program=REF_050, _against="")),
                              (TEXT_050_RUN[0], dict(runs[0][1], **TEXT_050_RUN[1]))]
@@ -861,8 +888,18 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
         if why:
             print(f"n/a   {name}: {why}")
             continue
-        compared += 1
         base = against.get(name) or first
+        if name in EFFECT_RUNS:
+            compared += 1
+            part = EFFECT_RUNS[name]
+            got, want_part = (save_files(saves[n]).get(part) for n in (name, base))
+            if got is None or want_part is None or got == want_part:
+                failed += 1
+                print(f"FAIL  {name}: {part} {'is missing' if got is None or want_part is None else 'is that of ' + base}")
+            else:
+                print(f"ok    {name}: {part} differs from {base}, as it must")
+            continue
+        compared += 1
         if open(saves[name], "rb").read() == open(saves[base], "rb").read():
             print(f"ok    {name}: the save is the same as {base}")
             continue
@@ -1163,10 +1200,14 @@ def new_game_runs(runs):
     return [(name, dict({"changing_rules": "off"}, **options)) for name, options in runs]
 
 
-def same_save(program, game, mode, days, save_name=None, search=False, options=False):
+def same_save(program, game, mode, days, save_name=None, search=False, options=False, tickets=False):
     # No click ends the intro (without_intro_click).
+    if tickets and save_name is not None:
+        raise SystemExit("smoke_run.py: --tickets plays a new game, so it takes no --save")
     if save_name is None:
         steps = [s for s in STEPS if "5-holiday" not in s and "quit" not in s]
+        if tickets:
+            return compare_runs(program, game, mode, TICKET_RUNS, without_intro_click(steps) + ["400000 quit"], days)
         return compare_runs(program, game, mode, q48_runs(new_game_runs(SAME_SAVE_RUNS + [RULES_AGAIN_RUN]), True),
                             without_intro_click(steps) + ["400000 quit"], days,
                             allowed={"rules-on": (RULES_PART,) + RULES_ON_PARTS + HOST_ROW_PARTS + (HOST_TABLE_PART,),
@@ -1200,9 +1241,24 @@ def same_save(program, game, mode, days, save_name=None, search=False, options=F
                         text_050=True)
 
 
-# --speed fastest: the Fastest item (#31, commentary.c), one row above Very Fast.
-SPEED_CLICKS = {"very-fast": "1000 click 120 255 | 192 344",
+# --speed fastest, faster: the items of commentary.c (#31, #81), above Very Fast. A build from before 0.8.0 slice 14
+# has no Faster, and its Very Fast is one row higher (has_faster).
+SPEED_CLICKS = {"very-fast": "1000 click 120 268 | 192 365",
+                "faster": "1000 click 120 255 | 192 344",
                 "fastest": "1000 click 120 242 | 192 323"}
+SPEED_CLICKS_070 = {"very-fast": "1000 click 120 255 | 192 344",
+                    "fastest": "1000 click 120 242 | 192 323"}
+
+
+def has_faster(program):
+    """True if the build program has the Faster item (its text is in the binary)."""
+    with open(program, "rb") as f:
+        return b"  Faster\0" in f.read()
+
+
+def speed_click(program, speed):
+    """The click of the speed in the popup of the build program, or None when the build has no such speed."""
+    return (SPEED_CLICKS if has_faster(program) else SPEED_CLICKS_070).get(speed)
 
 
 def match(program, game, days, speed="very-fast", sleep_danger=False):
@@ -1212,13 +1268,18 @@ def match(program, game, days, speed="very-fast", sleep_danger=False):
     if not os.path.exists(save):
         print(f"FAIL: no saved test game {save} (tests/fixtures/fixtures.py says where it comes from)")
         return 1
+    for build in [program] + ([REF_BUILD] if REF_BUILD else []):
+        if speed_click(build, speed) is None:
+            print(f"FAIL: {build} has no commentary speed {speed}")
+            return 1
     # No click ends the intro (without_intro_click): with the click, the runs on a busy machine played
     # different matches.
-    def steps_of(event):
+    def steps_of(event, build=program):
+        click = speed_click(build, speed)
         return without_intro_click(load_steps(fixtures)) + [
-            SPEED_CLICKS[speed] if s.startswith("1000 click 120 255") else s
+            click if s == SPEED_CLICKS["very-fast"] else s
             for s in (MATCH_STEPS if event else MATCH_STEPS_ORIGINAL)]
-    ref_steps = steps_of(match_event(program_keep(), REF_BUILD)) if REF_BUILD else None
+    ref_steps = steps_of(match_event(program_keep(), REF_BUILD), REF_BUILD) if REF_BUILD else None
     if not match_event(program_keep(), program):
         return compare_runs(program, game, "widescreen", MATCH_RUNS, steps_of(False), days, save, timeout=900,
                             ref_steps=ref_steps)
@@ -1293,14 +1354,14 @@ def main(argv):
         days = int(argv[argv.index("--days") + 1]) if "--days" in argv[3:] else MATCH_DAYS
         speed = argv[argv.index("--speed") + 1] if "--speed" in argv[3:] else "very-fast"
         if speed not in SPEED_CLICKS:
-            print(f"unknown speed {speed}: use very-fast or fastest")
+            print(f"unknown speed {speed}: use very-fast, faster or fastest")
             return 2
         return match(os.path.abspath(argv[1]), os.path.abspath(argv[2]), days, speed, "--sleep-danger" in argv[3:])
     if "--same-save" in argv[3:]:
         days = int(argv[argv.index("--days") + 1]) if "--days" in argv[3:] else 14
         save_name = argv[argv.index("--save") + 1] if "--save" in argv[3:] else None
         return same_save(os.path.abspath(argv[1]), os.path.abspath(argv[2]), mode, days, save_name, "--search" in argv[3:],
-                         "--options" in argv[3:])
+                         "--options" in argv[3:], "--tickets" in argv[3:])
     program, game, ref = os.path.abspath(argv[1]), os.path.abspath(argv[2]), os.path.abspath(argv[3])
     record = "--record" in argv[4:]
     tol = int(argv[argv.index("--tolerance") + 1]) if "--tolerance" in argv[4:] else 0

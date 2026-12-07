@@ -133,6 +133,22 @@ int main(void)
     CHECK(!ned_po_round(NED_PO_TEN, 3, &last));
     CHECK(!ned_po_round(NED_PO_GROUPS, 0, &last));
 
+    /* Item 307: the stage slots of the league that hold a bracket. HolFirst's stage count +0x2c is the period count with
+     * six periods (6), and the brackets are in slots 6 and 7. */
+    CHECK(ned_po_slots(NED_PO_TEN, 6) == 8 && ned_po_slots(NED_PO_TEN, 4) == 6);
+    CHECK(ned_po_slots(NED_PO_SEVEN, 6) == 7 && ned_po_slots(NED_PO_LADDER, 4) == 5);
+    CHECK(ned_po_slots(NED_PO_GROUPS, 4) == 0 && ned_po_slots(NED_PO_NONE, 4) == 0);
+    /* A date one day on: the day of the year and the year offset from the edition's year. */
+    int day = 140, off = 1;
+    ned_po_day_on(2005, &day, &off);
+    CHECK(day == 141 && off == 1);
+    day = 364, off = 0;                     /* 31 December 2005 */
+    ned_po_day_on(2005, &day, &off);
+    CHECK(day == 0 && off == 1);
+    day = 364, off = 0;                     /* 30 December 2008 */
+    ned_po_day_on(2008, &day, &off);
+    CHECK(day == 365 && off == 0);
+
     if (failures) printf("%d failures\n", failures);
     else printf("season_ned_playoff: all passed\n");
     return failures != 0;

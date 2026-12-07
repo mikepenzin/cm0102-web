@@ -66,6 +66,7 @@
  * marks), +0xe 0. */
 #include "win.h"
 #include "season.h"
+#include "season_europe_po.h"
 #include "season_uefa.h"
 #include "season_nation.h"
 #include "season_playoffs.h"
@@ -258,6 +259,109 @@ static int rank_of_nation(uint32_t self, int entries, uint32_t nation)
     for (int i = 0; i < entries; i++)
         if (rd32(g_mem, self + 0x12u * (uint32_t)i + 4) == nation) return i + 1;
     return 99;
+}
+
+/* ---- 0.7.4 slice 3: the European play-off shape (season_europe_po.c) ---- */
+
+int season_uefa_cup_runner_up_takes(int season) { return season <= CUP_RUNNER_UP_LAST; }
+
+/* This season's final of the nation's cup: 1 and its winner and runner-up (fates 1 and 2 at +5 of their entries in the
+ * final stage's list +0xa7, 6 bytes an entry, count +0x3e; the fates that Cup_Stage's slot 12 0x519a90 reads at
+ * 0x519aca..0x519af2) once the final stage is complete (+0xb1, Cup::check_complete 0x521e00); 0 before; -1 when the
+ * game has no such cup. A cup of the League kind (HolCup, vtable 0x96b7b8, check_complete 0x689ad0) holds its rounds
+ * as Cup_Stages in its stage array (+0xc), the last made at +0x30; its slot 12 0x5f3f00 hands on to a stage of that
+ * array. The history row that cup_club reads (0x4afd80) gets this season's winner only when the next edition starts: in
+ * May 2026 of a 2025 start it still gave the winner of 2024/25 (run-logs/0.7.4-s03/f3-old-seeding-step/2025/stderr.txt,
+ * the "cup place" of the draw against the cup winner at the seeding). The object of a record is g_comp_object_table
+ * [0xadadfc] at the record's id (record +0, below the slot count [0xadadf8]). */
+#define CUP_STAGE_VTABLE 0x00969468u
+#define CUP_WINNER_SLOT 0x00519a90u
+int season_uefa_cup_final_clubs(uint32_t nation, uint32_t *winner, uint32_t *runner_up)
+{
+    uint32_t a[1] = {nation};
+    *winner = *runner_up = 0;
+    int idx = (int8_t)call_cdecl(F_NATION_INDEX, 1, a);
+    if (rt_unwinding || idx < 0 || idx >= 35) return -1;
+    uint32_t entry = LEAGUE_TABLE + 0x48u * (uint32_t)idx, rec = rd32(g_mem, entry + 0x1e), objects = rd32(g_mem, 0xadadfcu);
+    int32_t id = readable(rec) ? (int32_t)rd32(g_mem, rec) : -1, slots = (int32_t)rd32(g_mem, 0xadadf8u);
+    if (rd32(g_mem, entry) != nation || id < 0 || id >= slots || !readable(objects)) return -1;
+    uint32_t cup = rd32(g_mem, objects + 4u * (uint32_t)id), stage = cup;
+    if (!readable(cup)) return -1;
+    /* A cup that holds its own list: Cup_Stage, or a class whose slot 12 (+0x30) is Cup_Stage's 0x519a90. */
+    uint32_t vt = rd32(g_mem, cup);
+    if (vt != CUP_STAGE_VTABLE && !(readable(vt) && rd32(g_mem, vt + 0x30u) == CUP_WINNER_SLOT)) {
+        /* Only the last stage of the edition (+0x30 at +0x2c - 1) holds the final. */
+        int32_t now = (int32_t)rd32(g_mem, cup + 0x30u), count = (int32_t)rd32(g_mem, cup + 0x2cu);
+        uint32_t arr = rd32(g_mem, cup + 0x0cu);
+        stage = now >= 0 && now < 64 && now == count - 1 && readable(arr) ? rd32(g_mem, arr + 4u * (uint32_t)now) : 0;
+        if (!readable(stage) || rd32(g_mem, stage) != CUP_STAGE_VTABLE) return 0;
+    }
+    uint32_t list = rd32(g_mem, stage + 0xa7u);
+    int n = (int16_t)rd16(g_mem, stage + 0x3eu);
+    if (!g_mem[stage + 0xb1u] || !readable(list)) return 0;
+    for (int i = 0; i < n && i < 512; i++) {
+        int fate = g_mem[list + 6u * (uint32_t)i + 5];
+        if (fate == 1) *winner = rd32(g_mem, list + 6u * (uint32_t)i);
+        if (fate == 2) *runner_up = rd32(g_mem, list + 6u * (uint32_t)i);
+    }
+    return readable(*winner) ? 1 : 0;
+}
+
+static int nation_suspended(const SeasonUefa *r, uint32_t nation);
+static int count_tokens(const char *s);
+#define SEEDING 0x00de1f58u             /* the Uefa_Seeding object (this of 0x9035a0) */
+
+/* A nation's total after the next roll_coefficients 0x903b50: it moves the six season values of each nation record
+ * down one (+0xe8..+0x108 to +0xe0..+0x100, 0x903b88..0x903bee), writes the season that ended to +0x108 and sums
+ * +0xe0..+0x100 as a float into entry +8 (0x903c38..0x903c58), so the new total is the sum of the old +0xe8..+0x108. The
+ * game year 2001 has no move (0x903b6f). Then qsort 0x945333 sorts the entries by that total, the best first
+ * (0x905cb0). */
+static float total_after_roll(uint32_t rec)
+{
+    double v[6];
+    for (int k = 0; k < 6; k++) memcpy(&v[k], g_mem + rec + 0xe0u + 8u * (uint32_t)k, sizeof v[k]);
+    return (float)((((v[5] + v[4]) + v[3]) + v[2]) + v[1]);
+}
+
+/* The league places of a nation in the next seeding, before it runs. The next seeding is that of the game year, or of
+ * the year after when this year's has run (this+0x439). The rank is the one that the seeding's roll will give
+ * (total_after_roll; on a tie the nation ranks above the others). The places are those that assign_all gives by league
+ * position: the Champions League, Europa League and Conference League places of the access list, less the domestic
+ * cup's place (the first Europa League place, or the first Conference League place with none) and the league cup's
+ * (England and France). The European Performance Spots, the fair play places and the title holders are not counted.
+ * -1 when the next seeding has no access list (the original's places) or the nation is not ranked; *season gets the
+ * seeding season. */
+int season_uefa_league_places(uint32_t nation, int *season)
+{
+    uint32_t self = rd32(g_mem, SEEDING);
+    int year = (int16_t)rd16(g_mem, 0x00ae2c90u + 2);
+    if (!readable(self) || !readable(nation)) return -1;
+    if ((int16_t)rd16(g_mem, self + 0x439) >= year) year++;
+    const SeasonUefa *r = season_uefa_row(year);
+    if (season) *season = year;
+    if (!r || !season_uefa_access_places(r->season, 'c', 1)) return -1;
+    if (season) *season = r->season;
+    int entries = (int8_t)g_mem[self + 0x438], rank = 0;
+    if (entries > MAX_NATIONS) entries = MAX_NATIONS;
+    if (rank_of_nation(self, entries, nation) > entries || nation_suspended(r, nation)) return -1;
+    float mine = total_after_roll(nation);
+    rank = 1;
+    for (int i = 0; i < entries; i++) {
+        uint32_t other = rd32(g_mem, self + 0x12u * (uint32_t)i + 4);
+        if (other != nation && readable(other) && (year == 2001 ? i < rank_of_nation(self, entries, nation) - 1
+                                                                : total_after_roll(other) > mine))
+            rank++;
+    }
+    int s = r->season, ecl = r->ecl_round_count > 0 && season_uefa_ecl_id() >= 0;
+    int c = count_tokens(season_uefa_access_places(s, 'c', rank)), e = count_tokens(season_uefa_access_places(s, 'e', rank));
+    int k = ecl ? count_tokens(season_uefa_access_places(s, 'k', rank)) : 0;
+    int n = c + e + k - (e + k > 0);
+    if (nation == rd32(g_mem, LEAGUE_ENGLAND) || nation == rd32(g_mem, LEAGUE_FRANCE)) {
+        const char *name = nation == rd32(g_mem, LEAGUE_ENGLAND) ? "England" : "France";
+        n -= e > 1 && season_uefa_access_league_cup(s, name);
+        n -= k > 0 && (e > 0 || k > 1) && season_uefa_access_ecl_league_cup(s, name);
+    }
+    return n > 0 ? n : 0;
 }
 
 /* Slice 24 (Q293, Q365): 1 when the nation (a nation record) is suspended in row r: its clubs get no place,
@@ -857,7 +961,8 @@ RT_WRAP(00904210, uefa_assign_cl)
  * holds the two. */
 RT_WRAP(00904580, uefa_assign_uc)
 {
-    uint32_t self = cpu.ecx;
+    uint32_t self = cpu.ecx, records = rt_arg(0);
+    int count = (int16_t)rt_arg(1);
     if (access_row(self)) {
         rt_ret_stdcall(0, 2);
         return;
@@ -865,6 +970,7 @@ RT_WRAP(00904580, uefa_assign_uc)
     const SeasonUefa *r = season_uefa_row((int16_t)rd16(g_mem, self + 0x439));
     if (!r || !r->uc_groups) {
         o_00904580();
+        if (!rt_unwinding) season_europe_po_fair_play(self, records, count);         /* item 306 */
         return;
     }
     uint32_t ids[SEMI_ENTRIES];
@@ -874,7 +980,9 @@ RT_WRAP(00904580, uefa_assign_uc)
         wr32(g_mem, at, 0xffffffffu);
     }
     o_00904580();
+    if (rt_unwinding) return;
     for (int i = 0; i < SEMI_ENTRIES; i++) wr32(g_mem, self + SEMI_LOSERS + SEMI_SIZE * (uint32_t)i, ids[i]);
+    season_europe_po_fair_play(self, records, count);
 }
 
 /* Uefa_Seeding::assign_intertoto_places, thiscall (records, short count) ret 8: none. The volunteer list goes

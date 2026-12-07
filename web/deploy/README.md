@@ -128,6 +128,136 @@ only the layers that changed.
 
 The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
 
+## Preview
+
+A Bosman Edition update goes to Club Legends first, on the preview, for at least a day, then to everyone (skill
+`bosman-update`, step 7; design: `docs/web-port/2026-12-07-club-legends-preview.md`). The preview is a second Fly app,
+`cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
+`CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
+
+**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+- **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
+  site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
+  promote.
+- **The owner's beta** (the preview runs the main site's own release: a change of the page, the server or the fork's
+  engine): for admins only. A Club Legend gets the box "This is a test version of the site, for admins only", and the
+  main site offers no link. It is promoted when the owner says go, with no wait. Its saves are the main site's: the
+  same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
+  stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
+  parts) shares its saves with the main site, so test such a change on a copy of a save.
+- Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
+- `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
+  a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
+  deploy (`web/deploy/preview-audience.sh`, before any build) and by the preview's server, so no Club Legend shares
+  saves with another build of that release (review d). Prove such a change keeps the same game (skill
+  `same-save-check`) and ship it to everyone instead.
+- The main site offers the preview from its own release: newer, and not deployed `--admins` (review C42: not from the
+  `for` the preview wrote at its start, which may have been before `preview/main.json` was there).
+
+Which changes go to the beta first (CLAUDE.md): those players will notice (new screens, the engine, saves and sync).
+Small fixes and server-only changes go straight to main, as before. The orchestrator decides, and asks the owner when
+unsure.
+
+- **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
+  admin only; everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
+  and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
+  Club Legend **Open the preview** with the Early access badge, and everyone else the locked line (features.js
+  `preview`: the Club Legends' for good, it never opens to everyone; the admin page's Early access tab lists it under
+  "Club Legends for good").
+- **Saves.** The browser keeps the preview's data apart from the main site's (another address), so the new engine
+  never touches the main site's local saves; a Club Legend's cloud saves come down at the first sign-in there. Each
+  cloud save keeps the release that made it (metadata `game`, from `build-web/game.txt`, which the stage writes from
+  `docs/web-port/bosman-base.txt`). The main site never brings a save of a newer release into its user folder and never
+  sends over it (the server answers 409 `newer`): Saved games says "{name} was made on the preview (…)". A save of the
+  same name played on the main site is renamed "<name> (main site).sav" before the game starts and goes up under that
+  name, so both games stay. After the promote both sites run that release and the saves come down as any other. The
+  server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
+  planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
+- **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
+- **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
+  move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
+  release and since when); the main site reads it.
+
+**The three commands** (from a cloud session, as the orchestrator deploys today):
+
+1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
+   app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
+   preview first"); for a beta the orchestrator deploys the preview instead of the main site.
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds the engines of `origin/main`, stages, deploys the
+   preview's app with the image label `preview-<commit>`, pushes the same image to the main app's registry as
+   `registry.fly.io/cm0102-web:preview-<commit>`, checks the preview (`/healthz`, the page, `files.json` 403 to a
+   signed-out visitor) and moves the branch `deploy/preview`.
+3. `web/deploy/cloud-deploy.sh --promote`, at least a day later for a Bosman update, or when the owner says go for a
+   beta: reads the preview's latest release (`fly releases`), refuses unless it is that image and, for a Bosman update,
+   has run 24 hours (`web/deploy/promote-wait.sh`; `--now`: the owner's call; a beta waits for nothing), and unless the
+   preview's commit
+   holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
+   otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
+   app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
+   preview's commit. Then What's new gets the update's item. A tab still open on the old engine is not synced from
+   then on: the server answers its sync 409 `reload`, and the page asks the player to reload (`web/README.md`, "The
+   preview of an update"); its saves stay in that browser and go up after the reload. A page from before the release header
+   (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER` (`cloud.mjs`), 0.8.1: the header came with a deploy made
+   while 0.8.1 was live, before any promote (7 December 2026), so every page without it loaded 0.8.1. It never changes.
+
+**Withdrawing a preview** (the update is not going to everyone): `web/deploy/cloud-deploy.sh --stop-preview` sets
+`CM_PREVIEW_STOPPED=1` on the preview's app. Its server restarts, marks its release withdrawn in the bucket
+(`preview/withdrawn.json`, and `preview/state.json` withdrawn) and sends every visitor to the main site; the script
+waits for that and deletes `deploy/preview`, so nothing can promote it. The main site stops offering the preview at
+once (within a minute), and the saves made there stay held in the cloud: Saved games says the preview has ended and
+offers each as a Download. Give the next build of the update a new number: a withdrawn number is not offered again,
+and a site that runs that very number takes its saves as its own (its log says so). The next `--preview` deploy
+clears `CM_PREVIEW_STOPPED`. A promoted preview is not withdrawn: the script stops when the main site's `files.json`
+`game` is that release already, and the preview's server refuses too (the main site writes its release to
+`preview/main.json` at each start), so the main site's own saves are never held once it moves on (review C29). To stop a promoted preview's machine,
+`fly scale count 0 -a cm0102-web-preview`.
+
+While a preview runs, a fix for the main site goes on a branch from `deploy/main` (the commit the main site runs; from
+`deploy/engine` before the first deploy that sets it), reviewed as usual, and `cloud-deploy.sh --from <that commit>`.
+`--dry-run` works with each. `bash web/test/bosman-guard-test.sh` and `bash web/test/promote-guard-test.sh` test the
+guards (the second also the wait).
+
+**Once, by the owner** (in a terminal of your own: no secret passes through a session or the chat):
+
+1. The app: `fly apps create cm0102-web-preview` (the same organisation as `cm0102-web`).
+2. Its secrets. The bucket's keys are on the main app (`fly storage create` set them): read them in the Tigris
+   console (`fly storage dashboard` in `web/deploy/stage`, as for the CORS rule above; the bucket, Access keys; make a new key for the preview if you
+   prefer) and set them on the preview with the rest:
+   ```bash
+   fly secrets set -a cm0102-web-preview CM_CHANNEL=preview CM_PUBLIC_URL=https://preview.cm0102.app \
+     AWS_ACCESS_KEY_ID=<key id> AWS_SECRET_ACCESS_KEY=<secret> AWS_REGION=auto BUCKET_NAME=<the main app's bucket> \
+     AWS_ENDPOINT_URL_S3=https://t3.storage.dev CM_S3_PATH_STYLE=1 \
+     GOOGLE_CLIENT_ID=<the main app's> GOOGLE_CLIENT_SECRET=<the main app's> CM_SESSION_SECRET="$(openssl rand -base64 48)" \
+     CM_LEVELS="Supporter,Squad Player,Club Legend" CM_ADMIN_EMAILS=<your email> CM_CLOUD_USERS=<as on the main app> \
+     CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
+   ```
+   `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
+   time. Leave out the webhook secrets (`BMC_WEBHOOK_SECRET`, Paddle's): Buy Me a Coffee calls the main app.
+3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
+   would shut the other out):
+   ```bash
+   fly secrets set -a cm0102-web CM_CORS_ORIGINS=https://cm0102.app,https://cm0102-web.fly.dev,https://preview.cm0102.app
+   fly secrets set -a cm0102-web-preview CM_CORS_ORIGINS=https://cm0102.app,https://cm0102-web.fly.dev,https://preview.cm0102.app
+   ```
+   If the rule was set by hand in the Tigris console (`CM_DIRECT=on`, Straight to Tigris above), add
+   `https://preview.cm0102.app` to its Allowed origins there, and set `CM_DIRECT=on` on the preview too.
+4. Google: in the Google Cloud console, the OAuth client of the main app, Authorized redirect URIs: add
+   `https://preview.cm0102.app/auth/google/callback`.
+5. The address: `fly certs add preview.cm0102.app -a cm0102-web-preview`, then at the domain's DNS the record it
+   names (a CNAME `preview` to `cm0102-web-preview.fly.dev`, or the A and AAAA it prints); `fly certs show
+   preview.cm0102.app -a cm0102-web-preview` says when the certificate is issued.
+6. A Fly token that reaches both apps, for the cloud session that deploys: `fly tokens create org` (or a deploy token
+   of each app, if you prefer to keep them apart: then tell me, the proxy sends one token per host). Put it in the
+   cloud environment's settings (the environment menu, Edit, Network secrets) in place of today's token, for the same
+   three hosts as before: `api.fly.io` and `api.machines.dev` (Bearer), `registry.fly.io` (username `x`, password the
+   token). Never in the chat.
+7. The first preview deploy (step 2 above) makes the machine. Then `fly scale count 1 -a cm0102-web-preview` if Fly
+   made two, and `fly logs -a cm0102-web-preview` should say `the preview: <release>, for Club Legends and admins` and
+   `preview: https://preview.cm0102.app runs <release> for Club Legends since …`.
+
+Cost: one shared-cpu-1x 512 MB machine that stops when nobody visits (a few Club Legends a day: well under US$1 a
+month), the certificate of one more name, and the image stored once more (about 700 MB).
+
 ## Accounts and cloud saves (optional)
 
 Sign in with Google and cloud saves (`web/README.md`, "Cloud saves") are off until their settings are on the app. Once:

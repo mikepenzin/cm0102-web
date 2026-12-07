@@ -381,7 +381,19 @@ with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support
 token) reads the error reports and sets their state, nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
-save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count) and `PUT /api/admin/errors`
+save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
+save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
+report names (`play`: the name of the save in play, which the page adds to each automatic report of a signed-in player, stats.js; a plain save name
+or nothing, stats.mjs), else the one that account saved last at or before the report; as gzip, its name in `X-Save-Name`
+(URI-encoded), its time in `X-Saved` and which of the two in `X-Save-Chosen` (`named`, `before`); only the key counts, so
+no other account's save and no list is reachable; 404 for a report of a browser without an account or with no such save;
+each use is logged with the key, the file and the time, no email; the owner's ruling of 7 December 2026, for the cup crash
+yf65ge, and the save's name in reports; web/test/reportsave.test.js, statspage.test.js; a report the player sent answers 404:
+the player chose what goes with it, its `saveUrl`; only an account's report names its save, privacy.html says so). **A save
+fetched this way** stays in the developer session's scratchpad, is never committed or copied anywhere else, and is deleted
+when the investigation ends; the deletion is noted in the report's investigation doc (docs/research/) or, with none, in
+the message that closes the investigation, before the report's state is set (privacy.html: "the developer's copy is
+deleted afterwards") and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
 others it leaves alone), in `reports/states.json` with who set it and when (a change is refused, 503, when that file cannot be read, rather than
@@ -778,6 +790,99 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
 
+## The preview of an update
+
+A Bosman Edition update goes to Club Legends first, on a second site (`https://preview.cm0102.app`, Fly app
+`cm0102-web-preview`, `CM_CHANNEL=preview`), for at least a day; the deploy, the promote and the owner's setup are in
+`web/deploy/README.md`, "Preview". The server's part is `preview.mjs` (the release of a site, `preview/state.json`), the
+page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.js` `legendState`).
+
+- It is also the owner's beta: a preview of the main site's own release is for admins only (preview.mjs `audience`;
+  `cloud-deploy.sh --preview --legends / --admins` overrides), and a Club Legend there gets "This is a test version of
+  the site, for admins only" (files.json 403 `for: 'admins'`). The main site offers a link only to a newer release
+  not deployed `--admins`, decided from its own release (C42); `--legends` on the main site's release is refused. Tests: `test/previewbeta.test.js`, early-check.mjs ("the preview for admins only …").
+- The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
+  `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
+- On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,
+  Account offers a Club Legend Open the preview with the Early access badge; everyone else sees the locked line.
+- Each cloud save keeps the release that made it (metadata `game`; `files.json` `game`). The main site's list marks a
+  save of a newer release `newer`; the page never brings it into the user folder (Saved games says it stays in the
+  cloud), the server never takes a save over it (409 `newer`), and a save of the same name played here is renamed
+  "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`). The
+  sync's download of a held save is refused too (409 `newer`, review C30), and `down` writes nothing; Saved games has a
+  Download beside each held save (`?file=1`, `downloadCloudSave`).
+- A tab left open across a promote runs the old engine while the server runs the new release. Each save-sync call of
+  the page names the release the page loaded (`x-cm-game`, files.json `game` at the start, fixed for the tab's life;
+  `account.js` `createCloudSync({ game })`). For an account with Cloud Saves, `cloud.mjs` answers a call of another
+  release, older or newer, with 409 `{ error: 'reload', game, tab }` before any work: the list, an upload, a download,
+  a deletion and the direct links. The player's own download to a file (`?file=1`) and the note of a save not in the
+  cloud yet (`?unsent`) are no sync and still go. An upload is stamped with the tab's release, which the check makes the
+  server's. The page then pauses its sync for the tab's life (`paused`), asks nothing more, and shows **Reload to sync**
+  in the bar and the sentence with **Reload** in Saved games (a toast once). Play, save, load, Upload a save and Download
+  go on in the browser as before, and nothing here is deleted or replaced; the saves not in the cloud go up at the
+  reload's sync. A page from before the header (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER`, 0.8.1, the
+  release live when the header came (7 December 2026): it syncs as before until a promote, then it is asked to reload.
+  While paused, Delete of a save that is in the cloud and Remove from the cloud say to reload first ("Reload the page
+  to delete {name}: …") and leave the save here as it is: nothing half done, nothing queued (review C41).
+  Tests: `test/syncrelease.test.js`, cloud-check.mjs ("a tab of another release …", "C41: …").
+- A preview withdrawn with no promote (`cloud-deploy.sh --stop-preview`, review C29): the main site offers it no more,
+  and its saves stay held with "… which has ended", and their Download.
+- The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no
+  end-of-Cloud-Saves emails and no move.
+- Tests: `test/preview.test.js` (both sites on one bucket, the gate, the stamp, the plan and the sync), early-check.mjs
+  (the Account line for a Club Legend, a Squad Player, signed out and with no preview; the preview site's box; Saved
+  games' line, a withdrawn preview's line and its Download), `test/bosman-guard-test.sh` and
+  `test/promote-guard-test.sh` (the deploy's guards).
+
+## Features and their checks
+
+Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
+there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
+refactor) fails its check, **where that check runs**:
+
+- **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
+  review-check, backgrounds-check and the others the web-checks skill lists.
+- **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
+  files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
+  the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
+  update runs them all (skill `bosman-update`, step 5); any other change that touches their part of the game runs its
+  own. So for `pinch-zoom`, and for the game's side of `game-colours` and of the eight Patches options, CI alone does
+  not find a loss.
+
+A new key adds its row here. `test/features.test.js` (in `npm test`) fails for a key with no row, for a row whose
+check file is not in the repository, and for a check name (in quotes) or a case (`--cases x`) that is not in its
+file. A check still on its own branch is written ``(branch `b`, until YYYY-MM-DD)``: it passes until that day, and not
+once git sees the branch merged into origin/main; then the row names the file on main.
+
+| Key | Where it shows | Runs | The check that finds it |
+|---|---|---|---|
+| `shortlist` | Squad Hub, Scout: the star of each row, + Shortlist on a player | CI | `test/scout-check.mjs` ("a star puts the player on Klaus", "the panel, for Mike: + Shortlist") |
+| `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | CI | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
+| `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | CI | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France finds only the French players") |
+| `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
+| `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
+| `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
+| `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
+| `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
+| `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
+| `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
+| `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
+| `school-wonderkids` | Settings, Patches row; the game: Find, Player, "School" lists the wonderkids only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases school` (start.sav) |
+| `any-club-finances` | Settings, Patches row; the game: a club's View menu has Finances, Income and Expenditure | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases finances` (prematch.sav) |
+| `manager-attributes-own` | Settings, Patches row; the game: your manager's profile has a Profile tab with his attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases manager` (prematch.sav) |
+| `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` ("the profile has the eleven hidden values more") |
+| `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
+| `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
+| `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
+| `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
+
+
+What's new ("What's new") has no key: it is every player's, not early access (the owner's decision, 7 December
+2026). Its check is `test/whatsnew-check.mjs` (CI): "returning: the panel shows before the start box and the game",
+"Help: What's new opens the panel again, Help closed, no card over it", and its cards "never two cards at once".
 ## Season review
 
 A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
@@ -1156,19 +1261,62 @@ picture deleted on another device, all of a set and of one's own at the start, a
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
-for (`tour.js`): Saved games, Cloud Saves (the Sign in or account button), Editor, Keyboard and Right click (on a touch
-device), Full screen (where the browser offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the
-tour. The Cloud Saves card says what they do (each save up right after it is made, the other devices get it when they
-start) and how to turn them on from here, in the Account dialog's own words for the account as it is: sign in with
-Google, then "Become a member" on Buy Me a Coffee with the same email or "Get Cloud Saves" with Paddle, at the
-site's price; or that they are on, or free (`cloudStepText`). The button it is about wears a green ring. New players arrive from Facebook groups and the video guides and see
-a row of icons around the game (on a phone, icons only; held sideways, a column), and one could not find the Editor.
+for (`tour.js`): Saved games, Squad Hub, Keyboard and Right click (on a touch device), Full screen (where the browser
+offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the tour. Membership has no step (the owner's
+decision, 7 December 2026): the start box, the locked lines of early access and Help tell of it. The button it is about
+wears a green ring. New players arrive from Facebook groups and the video guides and see a row of icons around the
+game (on a phone, icons only; held sideways, a column), and one could not find the Editor.
 The card sits below its button when the buttons are a row and beside them when they are a column, never over one of
 them; it does not hold the game, and Escape ends it while it has the focus. Help's "Show the tour" runs it again. A
 step whose button is not shown is left out (Right click on a computer; in full screen with the buttons folded away,
-none: the tour then waits for a later visit). The browser keeps `cm0102-tour-seen` in localStorage once the tour has
-ended; a private window keeps nothing and shows it at each visit. `test/tour-check.mjs` runs it on a laptop, a phone
-held upright and one held sideways.
+none: the tour then waits for a later visit). It waits for any card on the screen, and the cards wait for it ("Cards
+and toasts"). The browser keeps `cm0102-tour-seen` in localStorage once the tour has ended, and a signed-in account
+keeps it too (`/api/account/shown`, `tour: true`), so a new device does not show it again; a private window signed
+out keeps nothing and shows it at each visit. `test/tour-check.mjs` runs it on a laptop, a phone held upright and one
+held sideways.
+
+## What's new
+
+Once for each release of the site, a returning player sees one panel, What's new (`whatsnew.js`), at the very
+beginning: before the start box and before the game starts. Got it closes it; it shows again only for a newer
+release. For every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left
+out when empty:
+
+- **Game update**: the Bosman Edition release in it, in one line (`news.js`).
+- **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's
+  days: `/api/me` `early.opened`, the features opened in the last 90 days, `early.mjs` `opened`), and for a Club
+  Legend the features still in early access for them, with the Early access badge. Each has an icon of where it
+  lives, its name and one line (`title`, `line` and `where` beside its key in `features.js`, translated as every
+  text), and Show me, which takes the player there (Squad Hub, Saved games, Settings on its tab, Help's pinch row),
+  once the game runs.
+- **Fixed**: short lines a player notices (`news.js`).
+- **Coming soon**: for a player who is not a Club Legend, the features still early, by the day they open, and Become
+  a Club Legend.
+
+A release is an entry at the top of `news.js` (`id`, a day YYYY-MM-DD, and `date`, `game`, `fixed`); with several
+releases not seen, the panel holds them all. A browser that has not played here (no game files, no tour seen) sees none: everything already out counts as seen,
+and the latest release is marked seen at once (its account too, when that has seen no release anywhere).
+What was seen is kept per person: signed out, in localStorage `cm0102-news-seen` (the guest's); signed in, with the
+account (`POST /api/account/shown` `{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`) and in the
+account's own key in this browser, `cm0102-news-seen:<a hash of its email>`, so a new device shows nothing seen
+already. One never becomes another's: Alice's Got it does not mark Bob's account when Bob signs in on the same
+browser, and a guest's does not mark the account that signs in after it (we cannot tell they are the same person).
+Who is playing comes from `/api/me`: when it has not answered within 3 s, the panel waits for a later visit, and no
+marker is read or written (the guest's is not an account's). A Club Legends' "for good" (`legends: true`) and a feature
+without its `title`, `line` and `where` are not on the list (`listed` in `whatsnew.js`).
+Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
+latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
+
+## Cards and toasts
+
+The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
+the monthly draw's card and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
+the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs (a start
+that stops shows them with its error box, as before), while
+What's new is open or while the tour runs; a card marked `data-now` shows even then (a new Home Screen icon's "Your saves from the old icon", at
+the start box; a move of the saves the player started, an address where the game no longer runs, the old address that opens the new one by itself). The tour waits
+for any card. Toasts come one at a time too (`ui.js`): one that comes while another shows waits for it, each shows for
+its own time (an error 8-12 s), and none is dropped unseen (`test/toast.test.js`).
 
 ## Languages
 
@@ -1287,6 +1435,12 @@ same with the stand-in engine. Without a connection, Cloud Saves, sign-in, Send 
 wait; the saves of the flight stay in the browser, and Cloud Saves send them once the connection is back. The browser
 must have room for the game files (a browser that refuses them, as one with a full disk does, has nothing to start
 from), and Safari deletes a site's files after 7 days without a visit unless the page is on the home screen.
+
+A server that does not answer in 6 seconds (a machine waking up, often right after a deploy) gets the page from the kept
+copy, with that copy's files.json, while the game files always come from the server. After a deploy their sizes then
+differ from the list ("Seasons/names.tsv: 261848 of 261854 bytes", reports of 7 December 2026), which no retry mends.
+On such a size, the page asks /version.json, and when the server has another release it loads again once, from the
+server (release.js `reloadForNewer`, at most once in 10 minutes; web/test/stalepage.test.js).
 
 ## The monthly draw
 
@@ -1552,7 +1706,11 @@ What to know about the Asyncify engine:
   label, a tab, a dialog button or the tour card is cut or leaves the window, and when a button's text is off its
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
-  sideways: its steps, the cards beside their buttons and over none, Escape, the Membership step's words.
+  sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
+  player (no panel, the cards one at a time, then the tour), a returning player (the panel before the start box, then
+  the cards), a release seen, signed in (the account's seen state), a Club Legend's New for you and Show me, Help's
+  What's new, and a phone: never two cards at once, none before the game or over the panel or the tour.
 - `NODE_PATH=$(npm root -g) node web/test/settings-check.mjs`: Settings: the gear and Account open their tabs, Language,
   Colours and Statistics in Options and not in Help, the game's rows from the engine and a change sent to it, and on a
   narrow phone Help, Colours landing on the choice, or on the access line for a player without early access.

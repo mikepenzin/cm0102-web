@@ -6,6 +6,7 @@
 #include "season_sizes.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #define J2_THIRD 3                  /* the place of J2's club in the tie with J1's 16th */
 #define J2_DIRECT 2                 /* J2's direct promotion places in those seasons */
@@ -16,6 +17,22 @@ int season_places_jap_cross(int season)
     const SeasonRule *lr = season_rules_find(season, "jap_j2", 0), *ur = season_rules_find(season, "jap_j1", 0);
     const SeasonLeagueRule *le = season_league_rule_of("jap_j2", lr), *ue = season_league_rule_of("jap_j1", ur);
     return le && ue && lr->up == J2_DIRECT && le->po_up == 1 && le->po_up_first == J2_THIRD && ue->po_down == 1;
+}
+
+int season_places_kor_club(const char *name)
+{
+    static const char *const WORDS[] = {
+        "Anyang", "Bucheon", "Chonbuk", "Jeonbuk", "Chunnam", "Jeonnam", "Pohang", "Pusan", "Busan", "Songnam", "Seongnam",
+        "Suwon", "Taejon", "Daejon", "Daejeon", "Ulsan Hyundai", "Ulsan HD", "FC Seoul", "Daegu", "Sangm", "Sangju",
+        "Gimcheon", "Incheon United", "Gyeongnam", "Jeju", "Gangwon", "Gwangju",
+    };
+    static const char *const NOT[] = {"University", "School", "College", "Academy", "City Hall", "Transportation", "Center", "Reserves"};
+    if (!name) return 0;
+    for (size_t k = 0; k < sizeof NOT / sizeof NOT[0]; k++)
+        if (strstr(name, NOT[k])) return 0;
+    for (size_t k = 0; k < sizeof WORDS / sizeof WORDS[0]; k++)
+        if (strstr(name, WORDS[k])) return 1;
+    return 0;
 }
 
 /* The real 2023: J1 sends 1 down and takes the 2 direct places and the play-off winner, so it grows from 18 to 20. */

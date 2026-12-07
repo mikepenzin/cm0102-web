@@ -40,6 +40,8 @@
 #include "season_nation.h"
 #include "season_rules.h"
 #include "season_calendar.h"
+#include "rules.h"
+#include "work_permits.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -236,13 +238,25 @@ static int apply_windows(const SeasonNation *n, uint32_t rules, const SeasonNati
     return 1;
 }
 
+/* The foreign cap +0x13 that means no limit: 50, the base value of TRANSFER_RULES::TRANSFER_RULES (0x8e84df), the
+ * 50 squad slots that both checks count. 0xff is not "no limit" there: can_sign_player 0x8e8560 skips its count at
+ * 0xff (0x8e8614), but can_make_offer 0x8e8800 has no such test and compares the count with the cap as signed bytes
+ * (0x8e89ab jg), so 0xff reads as -1 and refuses every offer for a foreign player with code 0x14, also at a club with
+ * no foreign player (Turkey 2011/12 and 2012/13; the nations whose offers end in 0x8e8800: Japan by 0x666f90,
+ * South Korea and Russia by their vtables 0x96cfec and 0x96f340; Germany's offers go through 0x424eb0 to its own
+ * signing check, vtable +0x10 at 0x424f32, so 50 changes there only a squad of 50 foreign players, which
+ * 0x8e8662 now refuses). The non-EU cap +0x14 is read only by
+ * can_sign_player, which skips it at 0xff (0x8e8704), so "none" stays 0xff there. */
+#define CAP_FOREIGN_NONE 0x32u
+
 static void apply_caps(const SeasonNation *n, uint32_t rules, const SeasonNationState *st)
 {
-    if (st->sign_foreign != SEASON_NATION_KEEP && rd8(g_mem, rules + R_CAP_FOREIGN) != (uint32_t)st->sign_foreign) {
+    uint32_t foreign = st->sign_foreign == SEASON_NATION_NONE ? CAP_FOREIGN_NONE : (uint32_t)st->sign_foreign;
+    if (st->sign_foreign != SEASON_NATION_KEEP && rd8(g_mem, rules + R_CAP_FOREIGN) != foreign) {
         if (log_on())
-            fprintf(stderr, "recomp: season nation: %s foreign cap %u -> %d\n", n->name, rd8(g_mem, rules + R_CAP_FOREIGN),
-                    st->sign_foreign);
-        wr8(g_mem, rules + R_CAP_FOREIGN, (uint32_t)st->sign_foreign);
+            fprintf(stderr, "recomp: season nation: %s foreign cap %u -> %u\n", n->name, rd8(g_mem, rules + R_CAP_FOREIGN),
+                    foreign);
+        wr8(g_mem, rules + R_CAP_FOREIGN, foreign);
     }
     if (st->sign_non_eu != SEASON_NATION_KEEP && rd8(g_mem, rules + R_CAP_NON_EU) != (uint32_t)st->sign_non_eu) {
         if (log_on())
@@ -337,12 +351,38 @@ static int nation_in_game(const char *nation, int season)
     return 0;
 }
 
+/* The news of the foreign player limits. */
+static void limit_news(const SeasonNation *n, const SeasonNationState *was, const SeasonNationState *now)
+{
+    char a[160], b[160];
+    if (was->sign_non_eu != now->sign_non_eu && now->sign_non_eu != SEASON_NATION_KEEP) {
+        limit_text(now->sign_non_eu, a, sizeof a, "non-EU");
+        season_change_news("%s: a club may now hold %s.", n->name, a);
+    }
+    if (was->sign_foreign != now->sign_foreign && now->sign_foreign != SEASON_NATION_KEEP) {
+        limit_text(now->sign_foreign, a, sizeof a, "foreign");
+        season_change_news("%s: a club may now hold %s.", n->name, a);
+    }
+    if (was->squad_non_eu != now->squad_non_eu && now->squad_non_eu != SEASON_NATION_KEEP) {
+        limit_text(now->squad_non_eu, a, sizeof a, "non-EU");
+        season_change_news("%s: a match squad in the top division may now hold %s.", n->name, a);
+    }
+    int kind_change = now->squad_foreign == SEASON_NATION_NONE && now->squad_non_eu != SEASON_NATION_KEEP &&
+                      now->squad_non_eu != SEASON_NATION_NONE;     /* season_nation_squad_record: Croatia, issue 135 */
+    if (kind_change && was->squad_foreign != SEASON_NATION_NONE)
+        season_change_news("%s: players of the EU and EEA no longer count as foreign players in a match squad.", n->name);
+    else if (!kind_change && was->squad_foreign != now->squad_foreign && now->squad_foreign != SEASON_NATION_KEEP) {
+        limit_text(now->squad_foreign, b, sizeof b, "foreign");
+        season_change_news("%s: a match squad in the top division may now hold %s.", n->name, b);
+    }
+}
+
 static void news_for(const SeasonNation *n, int season)
 {
     SeasonNationState was, now;
     state_in(n->name, season - 1, &was);
     if (!state_in(n->name, season, &now) || !nation_in_game(n->name, season)) return;
-    char a[160], b[160];
+    char a[160];
     if (!windows_same(&was, &now) && now.windows != SEASON_NATION_KEEP) {
         if (now.windows == SEASON_NATION_WINDOWS_NONE) {
             season_change_news("%s: clubs can sign players at any time.", n->name);
@@ -351,27 +391,8 @@ static void news_for(const SeasonNation *n, int season)
             season_change_news("%s: the transfer windows are now %s.", n->name, a);
         }
     }
-    if (was.sign_non_eu != now.sign_non_eu && now.sign_non_eu != SEASON_NATION_KEEP) {
-        limit_text(now.sign_non_eu, a, sizeof a, "non-EU");
-        season_change_news("%s: a club may now hold %s.", n->name, a);
-    }
-    if (was.sign_foreign != now.sign_foreign && now.sign_foreign != SEASON_NATION_KEEP) {
-        limit_text(now.sign_foreign, a, sizeof a, "foreign");
-        season_change_news("%s: a club may now hold %s.", n->name, a);
-    }
-    if (was.squad_non_eu != now.squad_non_eu && now.squad_non_eu != SEASON_NATION_KEEP) {
-        limit_text(now.squad_non_eu, a, sizeof a, "non-EU");
-        season_change_news("%s: a match squad in the top division may now hold %s.", n->name, a);
-    }
-    int kind_change = now.squad_foreign == SEASON_NATION_NONE && now.squad_non_eu != SEASON_NATION_KEEP &&
-                      now.squad_non_eu != SEASON_NATION_NONE;     /* season_nation_squad_record: Croatia, issue 135 */
-    if (kind_change && was.squad_foreign != SEASON_NATION_NONE)
-        season_change_news("%s: players of the EU and EEA no longer count as foreign players in a match squad.", n->name);
-    else if (!kind_change && was.squad_foreign != now.squad_foreign && now.squad_foreign != SEASON_NATION_KEEP) {
-        limit_text(now.squad_foreign, b, sizeof b, "foreign");
-        season_change_news("%s: a match squad in the top division may now hold %s.", n->name, b);
-    }
-    if (!was.brexit && now.brexit)
+    if (!rule_on(RULE_NO_FOREIGN_LIMITS)) limit_news(n, &was, &now);
+    if (!was.brexit && now.brexit && !rule_on(RULE_NO_WORK_PERMITS))
         season_change_news("%s: from 1 January 2021 players from the EU need a work permit to sign for a club.", n->name);
 }
 
@@ -379,6 +400,7 @@ static void news_for(const SeasonNation *n, int season)
 
 static void portugal_log_counts(const char *when);
 static void portugal_test_sign(void);
+static void sign_test(void);
 
 static void nation_new_game(int start_year)
 {
@@ -392,8 +414,16 @@ static void nation_new_game(int start_year)
                     readable(nat) ? (int)rd8(g_mem, nat + 0x76u) : -1);
         }
     if (active()) apply_all(start_year);
+    if (log_on())
+        for (int i = 0; i < season_nation_count; i++) {
+            uint32_t r = rules_of(&season_nations[i]);
+            if (r)
+                fprintf(stderr, "recomp: season nation: %s caps foreign %u non-EU %u\n", season_nations[i].name,
+                        rd8(g_mem, r + R_CAP_FOREIGN), rd8(g_mem, r + R_CAP_NON_EU));
+        }
     if (active() && log_on()) portugal_log_counts("start");
     if (active() && getenv("RECOMP_TEST_PT_SIGN") && *getenv("RECOMP_TEST_PT_SIGN")) portugal_test_sign();
+    if (getenv("RECOMP_TEST_SIGN") && *getenv("RECOMP_TEST_SIGN")) sign_test();
 }
 
 static void nation_loaded(int start_year)
@@ -459,6 +489,10 @@ RT_WRAP(008cf6b0, restriction_lookup)
 {
     uint32_t fixture = rd32(g_mem, cpu.esp + 4), rec = rd32(g_mem, cpu.esp + 8);
     o_008cf6b0();
+    if (!rt_unwinding && readable(rec) && rule_on(RULE_NO_FOREIGN_LIMITS)) {     /* foreign_limits.c */
+        for (uint32_t i = 0; i < 6; i++) wr8(g_mem, rec + i, 0xff);
+        return;
+    }
     if (rt_unwinding || !active() || !readable(fixture) || !readable(rec)) return;
     uint32_t comp_rec = rd32(g_mem, fixture + 0x14);
     if (!readable(comp_rec)) return;
@@ -473,6 +507,7 @@ RT_WRAP(008cf6b0, restriction_lookup)
     const SeasonNation *n = strcmp(file, "?") ? file_nation(file, season, &top) : NULL;
     SeasonNationState st;
     if (!n || !state_in(n->name, season, &st)) return;
+    top = season_nation_comp_squad(n->name, file, season, &st, top);
     uint8_t before[6];
     memcpy(before, g_mem + rec, 6);
     int changed = season_nation_squad_record(g_mem + rec, &st, top);
@@ -678,6 +713,138 @@ static void portugal_test_sign(void)
             "for one more answers %u code 0x%x\n", current_season(), win_str(club + 4u), held, best, got, fn, r, code);
 }
 
+/* Test only (RECOMP_TEST_SIGN=<nation>[,<nation>...], issues 200 and 205): one foreign signing by the first division
+ * club (TOP_KEYS: Poland and Turkey) of the nation that holds the fewest foreign players, then by the one that
+ * holds the most. The player is the first foreign player (0x53d980 to the
+ * club's nation) of a club of another nation. On day 200 the rules object of the club's nation (as 0x8ced40 and
+ * 0x8cffd2 find it: +0xa the club's nation +0x53) is asked through its own entries: can_sign_player (vtable +0x10)
+ * and can_make_offer (vtable +0xc) with an offer of that player to the club and no other players (offer +4 none, +8
+ * the buyer's id, +0xc the player's id; 0x8e8845, 0x8e8849, 0x8e8882). Each answer is 1 (allowed) or 0 with the
+ * code (0x14: the club holds the most foreign players, 0x15: non-EU, 9: no window). The game's state is the same
+ * after the test, except what the checks write. */
+/* The first divisions of the test: g_key_club_comp_polish_first_division and g_key_club_comp_turkish_premier_division
+ * (the division that keeps Turkey's cap, 0x8e85a7). */
+static const struct { const char *nation; uint32_t key; } TOP_KEYS[] = {{"Poland", 0x9cf858u}, {"Turkey", 0x9cf8d8u}};
+
+static uint32_t top_key(const char *nation)
+{
+    for (size_t i = 0; i < sizeof TOP_KEYS / sizeof TOP_KEYS[0]; i++)
+        if (!strcmp(TOP_KEYS[i].nation, nation)) return TOP_KEYS[i].key;
+    return 0;
+}
+
+static int club_top(uint32_t club, uint32_t key)
+{
+    uint32_t div = rd32(g_mem, club + CLUB_DIVISION);
+    return readable(div) && (int32_t)rd32(g_mem, div) == (int32_t)rd32(g_mem, key);
+}
+
+static int foreign_to(uint32_t p, uint32_t nation_rec)
+{
+    if (!readable(p) || (int32_t)rd32(g_mem, p) >= (int32_t)rd32(g_mem, PERSON_COUNT)) return 0;
+    uint32_t f[3] = {p, nation_rec, 1};
+    uint32_t r = rt_callback(IS_FOREIGN, 3, f);
+    return !rt_unwinding && r;
+}
+
+static int foreign_count(uint32_t club)
+{
+    int n = 0;
+    uint32_t nat = rd32(g_mem, club + 0x53u);
+    for (int k = 0; k < 50 && !rt_unwinding; k++) n += foreign_to(rd32(g_mem, club + SQUAD + 4u * (uint32_t)k), nat);
+    return n;
+}
+
+static void sign_test_one(const char *name, int pick_most)
+{
+    const SeasonNation *sn = season_nation_find(name);
+    uint32_t m = manager(), table = rd32(g_mem, CLUBS);
+    int clubs = (int)rd32(g_mem, CLUB_COUNT), season = current_season();
+    int32_t key = sn ? (int32_t)rd32(g_mem, sn->key_global) : -1;
+    uint32_t top = top_key(name);
+    if (!m || !readable(table) || key < 0 || !top) {
+        fprintf(stderr, "recomp: season nation: sign test %s: no nation\n", name);
+        return;
+    }
+    Cpu saved = cpu;
+    uint32_t club = 0;
+    int best = 99, most = -1, tops = 0, held = -1;
+    for (int i = 0; i < clubs && !rt_unwinding; i++) {
+        uint32_t c = table + CLUB_SIZE * (uint32_t)i, nat = rd32(g_mem, c + 0x53u);
+        if (!readable(nat) || (int32_t)rd32(g_mem, nat) != key || !club_top(c, top)) continue;
+        int n = foreign_count(c);
+        tops++;
+        if (n > most) {
+            most = n;
+            if (pick_most) held = n, club = c;
+        }
+        if (n < best) {
+            best = n;
+            if (!pick_most) held = n, club = c;
+        }
+    }
+    if (rt_unwinding) return;
+    uint32_t nat = club ? rd32(g_mem, club + 0x53u) : 0, player = 0, rules = 0;
+    for (int i = 0; club && i < clubs && !player && !rt_unwinding; i++) {
+        uint32_t c = table + CLUB_SIZE * (uint32_t)i, cn = rd32(g_mem, c + 0x53u);
+        if (!readable(cn) || (int32_t)rd32(g_mem, cn) == key) continue;
+        for (int k = 0; k < 50 && !player && !rt_unwinding; k++) {
+            uint32_t p = rd32(g_mem, c + SQUAD + 4u * (uint32_t)k);
+            if (foreign_to(p, nat)) player = p;
+        }
+    }
+    for (int i = 0; club && i < RULES_COUNT; i++) {
+        uint32_t r = rd32(g_mem, m + RULES_AT + 4u * (uint32_t)i);
+        if (readable(r) && rd32(g_mem, r + R_NATION) == nat) {
+            rules = r;              /* the first, as 0x8ced58 and 0x8cffe1 take it */
+            break;
+        }
+    }
+    if (rt_unwinding || !club || !player || !rules) {
+        fprintf(stderr, "recomp: season nation: sign test %s: club 0x%x player 0x%x rules 0x%x\n", name, club, player, rules);
+        return;
+    }
+    uint32_t e[2] = {player, 0};
+    uint32_t eu = rt_callback(IS_EU, 2, e);
+    if (rt_unwinding) return;
+    uint32_t esp = cpu.esp;
+    cpu.esp -= 0x100u;
+    uint32_t date = cpu.esp + 0x20u, out = cpu.esp + 0x30u, offer = cpu.esp + 0x40u;
+    uint32_t d[2] = {200, (uint32_t)(int16_t)rd16(g_mem, GAME_DATE + 2)};
+    call_this(DATE_NEW, date, 2, d);
+    memset(g_mem + offer, 0, 0x80);
+    wr32(g_mem, offer + 8u, rd32(g_mem, club));
+    wr32(g_mem, offer + 0xcu, rd32(g_mem, player));
+    uint32_t vt = rd32(g_mem, rules), fs = rd32(g_mem, vt + 0x10u), fo = rd32(g_mem, vt + 0xcu);
+    wr16(g_mem, out, 0xffffu);
+    uint32_t a[5] = {club, player, 0, date, out};
+    uint32_t rs = rt_unwinding ? 0 : call_this(fs, rules, 5, a);
+    unsigned cs = rd16(g_mem, out);
+    wr16(g_mem, out, 0xffffu);
+    uint32_t b[4] = {offer, club, date, out};
+    uint32_t ro = rt_unwinding ? 0 : call_this(fo, rules, 4, b);
+    unsigned co = rd16(g_mem, out);
+    cpu.esp = esp;
+    if (rt_unwinding) return;
+    cpu = saved;
+    fprintf(stderr, "recomp: season nation: sign test %s %d %s: %s holds %d foreign (first division clubs %d, fewest %d, most %d), caps "
+            "foreign %u non-EU %u; a foreign player (id %d, EU %u): can_sign_player 0x%x answers %u code 0x%x, "
+            "can_make_offer 0x%x answers %u code 0x%x\n", name, season, pick_most ? "most" : "fewest", win_str(club + 4u), held, tops, best, most,
+            rd8(g_mem, rules + R_CAP_FOREIGN), rd8(g_mem, rules + R_CAP_NON_EU), (int32_t)rd32(g_mem, player), eu, fs, rs,
+            rs ? 0 : cs, fo, ro, ro ? 0 : co);
+}
+
+static void sign_test(void)
+{
+    const char *list = getenv("RECOMP_TEST_SIGN");
+    char buf[256];
+    snprintf(buf, sizeof buf, "%s", list ? list : "");
+    for (char *t = strtok(buf, ","); t && !rt_unwinding; t = strtok(NULL, ",")) {
+        sign_test_one(t, 0);
+        sign_test_one(t, 1);
+    }
+}
+
 void o_007d3ef0(void);
 RT_WRAP(007d3ef0, portugal_can_sign_player)
 {
@@ -785,6 +952,10 @@ RT_WRAP(008c7560, player_needs_work_permit)
 {
     uint32_t ret = rd32(g_mem, cpu.esp), player = rd32(g_mem, cpu.esp + 4), club = rd32(g_mem, cpu.esp + 8);
     const char *nation;
+    if (player && !work_permit_list_call(ret) && rule_on(RULE_NO_WORK_PERMITS)) {     /* work_permits.c */
+        rt_ret_stdcall(0, 3);
+        return;
+    }
     if (active() && signing_return(ret) && readable(player) && (nation = uk_permit_nation(club)) != NULL) {
         uint32_t args[2] = {player, 0};
         Cpu saved = cpu;

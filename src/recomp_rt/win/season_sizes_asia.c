@@ -47,8 +47,12 @@
  * add_result and honours (the class's 0x6643f3 would call through the empty slot), as Série A (season_sizes_bra.c). */
 #include "win.h"
 #include "../rt_host.h"
+#include "season_aus_finals.h"
+#include "season_jap_vision.h"
 #include "season_change.h"
+#include "season_jap_title.h"
 #include "season_league.h"
+#include "season_shape.h"
 #include "season_sizes.h"
 
 #include <stdio.h>
@@ -91,19 +95,31 @@ static int is_j1(uint32_t obj)
 /* 1 for a J1 object of a season of one table: stage count 0 (season_sizes_asia_rules; the class's 3 or 2 else). */
 static int one_table(uint32_t obj)
 {
-    return is_j1(obj) && rd32(g_mem, obj + COMP_STAGE_COUNT) == 0;
+    return is_j1(obj) && (rd32(g_mem, obj + COMP_STAGE_COUNT) == 0 || season_jap_vision_live(obj));
 }
 
 void season_sizes_asia_rules(uint32_t obj, const char *file)
 {
+    /* 0.7.4 slice 19: the NSL and A-League finals series by season (season_aus_finals.c). */
+    if (readable(obj) && file && !strcmp(file, "aus_nsl")) {
+        season_aus_finals_rules(obj);
+        return;
+    }
+    if (readable(obj) && file && !strcmp(file, "jap_j2")) season_jap_vision_rules(obj);
     if (!readable(obj) || !file || strcmp(file, "jap_j1")) return;
+    if (season_jap_vision_rules(obj)) return;                       /* 0.7.4 slice 22: the season of 2026 */
     if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) >= 0) return;    /* a stage is live: set_up_rules mid-season */
     int season = season_sizes_row_season(obj, file);
     const SeasonLeagueRule *r = season < 0 ? NULL : season_league_row(file, season);
     if (!r) return;
     int year = (int16_t)rd16(g_mem, obj + COMP_YEAR);
     if (r->halves == 1) {
-        /* Halves: the class's stages, as set_up_rules left them (start_new_season and the constructor set 3). */
+        /* Halves: the class's stages, as set_up_rules left them (start_new_season and the constructor set 3).
+         * 0.7.4 slice 19 (X07, S04): the notes of the two stages and their final, or the championship stage of 3 to 5
+         * clubs (season_jap_title.c notes its count when it is drawn). */
+        season_shape_structure(obj, season, "stages");
+        season_shape_title(obj, season, season_jap_title_row(season) ? 3 : 2);
+        season_jap_title_form(obj, season);
         if (logging())
             fprintf(stderr, "recomp: league sizes: jap_j1 %d: halves and the final (row %d), %d stages\n", year,
                     r->season, (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT));
@@ -169,7 +185,23 @@ RT_WRAP(00663940, j1_add_result)
 void o_00663db0(void);
 RT_WRAP(00663db0, j1_result)
 {
-    uint32_t self = cpu.ecx;
+    uint32_t self = cpu.ecx, ret;
+    if (season_jap_vision_status(self, rt_arg(2) & 0xff, (int8_t)(rt_arg(1) & 0xff), rt_arg(0))) {  /* 0.7.4 slice 22 */
+        uint32_t changed = rt_arg(3);
+        if (!rt_unwinding && (rt_arg(1) & 0xff) == 1 && readable(changed) &&
+            season_jap_vision_news(self, (int)(rt_arg(2) & 0xff)) == 2)
+            g_mem[changed] = 1;                                         /* as the class's own final, 0x66406a */
+        if (!rt_unwinding) rt_ret_stdcall(0, 6);
+        return;
+    }
+    /* 0.7.4 slice 19 (S04): the championship stage of 2015 and 2016 (season_jap_title.c). */
+    if (season_jap_title_result(self, rt_arg(0), (int8_t)(rt_arg(1) & 0xff), rt_arg(2) & 0xff, rt_arg(3), &ret)) {
+        if (!rt_unwinding) rt_ret_stdcall(ret, 6);
+        return;
+    }
+    /* The last tie of the championship stage is the class's final (stage 2) for the handler. */
+    if ((rt_arg(2) & 0xff) != STAGE_LEAGUE)
+        g_mem[cpu.esp + 0xc] = (uint8_t)season_jap_title_stage(self, rt_arg(2) & 0xff);
     if ((rt_arg(1) & 0xff) != STATUS_CHAMPION || (rt_arg(2) & 0xff) != STAGE_LEAGUE || !one_table(self)) {
         /* The test log: a club that wins both halves is the champion with no final (stage 1, +0x2c 2 at 0x663f13). */
         int was = (int32_t)rd32(g_mem, self + COMP_STAGE_COUNT), stage = rt_arg(2) & 0xff;
@@ -196,7 +228,23 @@ RT_WRAP(00663db0, j1_result)
 void o_00664390(void);
 RT_WRAP(00664390, j1_honours)
 {
+    if (season_jap_vision_honours(cpu.ecx)) {       /* 0.7.4 slice 22: the final of 2026 */
+        if (!rt_unwinding) rt_ret_stdcall(0, 0);
+        return;
+    }
+    if (rt_unwinding) return;
     if (one_table(cpu.ecx)) {
+        rt_jump(F_LEAGUE_HONOURS);
+        return;
+    }
+    /* 0.7.4 slice 19 (S04): the final of the championship stage, or the table when it was not drawn. */
+    int title = season_jap_title_honours(cpu.ecx);
+    if (rt_unwinding) return;
+    if (title == 1) {
+        rt_ret_stdcall(0, 0);
+        return;
+    }
+    if (title == 2) {
         rt_jump(F_LEAGUE_HONOURS);
         return;
     }

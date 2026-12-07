@@ -86,3 +86,15 @@ int ned_po_tie(NedPoForm form, int round, int tie, int *first, int *second)
     *second = p[1];
     return 1;
 }
+
+int ned_po_slots(NedPoForm form, int first)
+{
+    int b = ned_po_brackets(form);
+    return b ? first + b : 0;
+}
+
+void ned_po_day_on(int year, int *day, int *off)
+{
+    int y = year + *off, len = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 ? 366 : 365;
+    if (++*day >= len) *day = 0, ++*off;
+}

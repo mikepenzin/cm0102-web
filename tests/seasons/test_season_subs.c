@@ -75,9 +75,11 @@ int main(int argc, char **argv)
      * which follow the main row, so the main row takes 2026 (12 named, clamped to 9, and 5). */
     expect(2027, "european_cup", both, 5, SEASON_SUBS_MAX);
     expect_from(2027, "european_cup", 2026, 2026);
-    /* The search back stops at a season with an n/a row: the Dutch Super Cup of 2021 (2020 is n/a, 2016 and 2017
-     * have counts) keeps its own values. */
-    expect(2021, "hol_super", 0, 0, 0);
+    /* The search back of the rules table stops at a season with an n/a row: the Dutch Super Cup of 2021 (2020 is n/a,
+     * 2016 and 2017 have counts). Since 0.7.4 slice 7 the tie rules table gives its 2021 counts (12 named and 5 used,
+     * line-ups of the 2021 Shield), so the bench is the engine's 9. */
+    expect(2021, "hol_super", both, 5, SEASON_SUBS_MAX);
+    expect_from(2021, "hol_super", 2021, 2021);
     /* No count of a season before 2020 reaches 2020 or later (5 substitutes from 2020, IFAB): the Russian Premier
      * League of 2020 is unknown, 2019 has 3, so it keeps its own values. */
     expect(2020, "rus_prm", 0, 0, 0);
@@ -90,7 +92,18 @@ int main(int argc, char **argv)
     expect_from(2027, "eng_cc_cup", 2026, 2026);
     expect(2026, "eng_auto_cup", both, 5, 7);
     expect_from(2026, "eng_auto_cup", 2025, 2025);
-    expect(2023, "eng_auto_cup", 0, 0, 0);
+    /* The Trophy of 2023: the rules table has no count from 2020 on before it, and the tie rules table gives 5 used
+     * (EFL rule 10.1 of 2021/22) and 7 named (the 2024 final). A count of the tie rules table from an earlier season
+     * than the rules table's carried count does not win: 2026 keeps 2025 above. */
+    expect(2023, "eng_auto_cup", both, 5, 7);
+    expect_from(2023, "eng_auto_cup", 2021, 2023);
+    /* Issue 224, the Belgian Cup of 2026/27: the rules table row is unknown and carries 5 and 9 from 2025; the tie
+     * rules table gives 5 used and 12 named in 2026 (the match sheets of the round of 32), so 5 and the engine's 9
+     * from 2026. In 2023 the rules table gives 5 used and no bench, and the tie rules table 7 named (Pro League notice:
+     * the Croky Cup kept 7 when league benches went to 9). */
+    expect(2026, "bel_fa_cup", both, 5, SEASON_SUBS_MAX);
+    expect_from(2026, "bel_fa_cup", 2026, 2026);
+    expect(2023, "bel_fa_cup", both, 5, 7);
     /* A count of the season itself gives its own season. */
     expect_from(2022, "eng_prm", 2022, 2022);
     /* NULL arguments do nothing. */

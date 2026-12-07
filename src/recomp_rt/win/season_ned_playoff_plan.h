@@ -39,5 +39,9 @@ int ned_po_entrants(NedPoForm form, int bracket, int out[NED_PO_MAX_LIST]);
 /* The two sides of a tie: a list index from 0, or -(t + 1) for the winner of tie t of the round before. The draw puts
  * the sides in home order by their table places (season_ned_playoff_draw_round). Returns 1 when the tie exists. */
 int ned_po_tie(NedPoForm form, int round, int tie, int *first, int *second);
+/* The stage slots of the Eerste Divisie up to the last bracket, with the first bracket in slot `first`: 0 with none. */
+int ned_po_slots(NedPoForm form, int first);
+/* The date (day of the year from 0, offset of its year from `year`) one day on. */
+void ned_po_day_on(int year, int *day, int *off);
 
 #endif

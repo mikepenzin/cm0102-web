@@ -173,6 +173,42 @@ int main(void)
     check(ita_c1_playout_gap(&p, pts, gone, safe), 2, "both dropped");
     check(p.ties, 0, "no tie left");
 
+    /* Serie A's tie-break round (P17): the class's form to 2021/22; 2022/23 one match at a neutral ground; from
+     * 2023/24 the title one match at the club ahead, the relegation tie two legs, the club ahead at home second. */
+    ItaTiebreakForm f;
+    check(ita_serie_a_tiebreak_form(2021, 1, &f), 0, "2021/22: the class's round");
+    check(ita_serie_a_tiebreak_form(2022, 0, &f), 1, "2022/23: a form");
+    check(f.legs * 100 + (int)f.venue * 10 + f.lower_home_first, 140, "2022/23: one match, neutral");
+    check((int)f.first, 1, "2022/23: penalties after 90 minutes");
+    check(ita_serie_a_tiebreak_form(2023, 1, &f), 1, "2023/24 title: a form");
+    check(f.legs * 100 + (int)f.venue * 10 + f.lower_home_first, 100, "2023/24 title: one match at the club ahead");
+    check(ita_serie_a_tiebreak_form(2027, 0, &f), 1, "2027/28 relegation: a form");
+    check(f.legs * 100 + (int)f.venue * 10 + f.lower_home_first, 201, "2027/28 relegation: two legs, ahead second");
+    check((int)f.decide, 5, "relegation: penalties, no extra time, no away goals");
+
+    check(ita_serie_a_tiebreak_split(2022), 0, "2022/23: one form for every tie");
+    check(ita_serie_a_tiebreak_split(2023) * 10 + ita_serie_a_tiebreak_split(2027), 11, "2023/24 on: two stages");
+
+    /* From 2026/27 no tie-break when a club in it is a UEFA club competition finalist (FIGC C.U. 244/A of 27 May
+     * 2026, point iv): when a finalist would play a tie-break, every row of its level block takes the zone of the
+     * block's first row, so no pair of the block has two zones; a finalist that would not play waives nothing. */
+    {
+        const int title[2] = {1, 0}, fin1[2] = {1, 0}, fin0[2] = {0, 0}, both[2] = {1, 1};
+        check(ita_serie_a_final_zone(2025, 2, title, fin1, 1), 0, "2025/26: the title tie-break of a finalist stays");
+        check(ita_serie_a_final_zone(2026, 2, title, fin0, 1), 0, "2026/27: no finalist, the zone stays");
+        check(ita_serie_a_final_zone(2026, 2, title, fin1, 1), 1, "2026/27: the 1st a finalist, the 2nd takes 1");
+        check(ita_serie_a_final_zone(2026, 2, title, both, 0) * 10 + ita_serie_a_final_zone(2026, 2, title, both, 1),
+              11, "2026/27: two finalists at the top, one zone");
+        const int top3[3] = {1, 0, 0}, third[3] = {0, 0, 1}, second[3] = {0, 1, 0};
+        check(ita_serie_a_final_zone(2026, 3, top3, third, 1), 0, "2026/27: the 3rd a finalist, the title pair stays");
+        check(ita_serie_a_final_zone(2026, 3, top3, second, 1) * 10 + ita_serie_a_final_zone(2026, 3, top3, second, 2),
+              11, "2026/27: the 2nd a finalist, no pair of the 1st to the 3rd");
+        const int low3[3] = {0, 0, 5}, f16[3] = {1, 0, 0}, f17[3] = {0, 1, 0};
+        check(ita_serie_a_final_zone(2026, 3, low3, f16, 2), 5, "2026/27: the 16th a finalist, the 17th v 18th stays");
+        check(ita_serie_a_final_zone(2027, 3, low3, f17, 2), 0, "2027/28: the 17th a finalist, no relegation pair");
+        check(ita_serie_a_final_zone(2026, 3, low3, f17, 5), 0, "a row outside the block");
+    }
+
     if (!fails) printf("PASS season_ita_rules\n");
     return fails ? 1 : 0;
 }

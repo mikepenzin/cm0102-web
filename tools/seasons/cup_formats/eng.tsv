@@ -1,0 +1,11 @@
+file	season	rounds	types	sentence
+eng_fa_cup	2016	9	R R R R R R E E E	FA Cup replays now stop after the fifth round. The quarter-finals are settled on the day.
+eng_fa_cup	2018	9	R R R R R E E E E	FA Cup replays now stop after the fourth round.
+eng_fa_cup	2020	9	E E E E E E E E E	The FA Cup has no replays this season. Level ties go to extra time and penalties.
+eng_fa_cup	2021	9	R R R E E E E E E	The FA Cup brings back replays in the first and second rounds only.
+eng_fa_cup	2022	9	R R R R R E E E E	FA Cup replays now run up to the fourth round.
+eng_fa_cup	2024	9	R E E E E E E E E	FA Cup ties are now settled on the day from the first round proper. Replays stay in the qualifying rounds only.
+eng_cc_cup	2018	7	P P P P P LP E	League Cup ties are now settled by penalties after 90 minutes before the final. The semi-finals are over two legs with no away goals rule and penalties after the second leg.
+eng_cc_cup	2020	7	P P P P P P E	The League Cup semi-finals are single matches this season. Only the final has extra time.
+eng_cc_cup	2021	7	P P P P P LP E	The League Cup semi-finals are over two legs again, with no away goals rule and penalties after the second leg.
+eng_fa_trophy	2020	5	P P P P E	FA Trophy ties are now single matches settled by penalties after 90 minutes. The final has extra time first.

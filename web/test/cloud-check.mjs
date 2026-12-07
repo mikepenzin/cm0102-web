@@ -68,10 +68,21 @@ const putFromElsewhere = (name, raw, saved = Date.now()) => s3.put(keyOf(name), 
 const localBytes = (page, name) => page.evaluate((n) => { try { return Array.from(window.Module.FS.readFile(`/user/${n}`)); } catch { return null; } }, name);
 const localNames = (page) => page.evaluate(() => window.Module.FS.readdir('/user').filter((n) => n.endsWith('.sav')).sort());
 const same = (arr, buf) => Array.isArray(arr) && Buffer.from(arr).equals(buf);
-const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+// The messages a page showed so far (they come one at a time, ui.js: one may wait for another), noted as they show.
+const toasts = (page) => page.evaluate(() => [...(window.__toasts ?? []), ...[...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent)]
+  .filter((x, i, all) => all.indexOf(x) === i).join(' | '));
+const noteToasts = () => {
+  window.__toasts = [];
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__toasts.push(n.textContent); })
+    .observe(document, { childList: true, subtree: true });
+};
 const waitFor = async (what, fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } console.log(`  (waited ${ms} ms for ${what})`); return false; };
 
 const browser = await chromium.launch();
+{
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await newContext(o); await c.addInitScript(noteToasts); return c; };
+}
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `cloud-${name}.png`) }); } };
 try {
   google.user = PLAYER;
@@ -108,6 +119,7 @@ try {
     throw e;
   });
   check('before the game started, the cloud\'s save came into the user folder', same(await localBytes(a, 'From iPad.sav'), fromIpad));
+  await waitFor('the message', async () => /1 saved game came from the cloud/.test(await toasts(a)));
   check('and a message says so', /1 saved game came from the cloud/.test(await toasts(a)), await toasts(a));
   // The stand-in engine wrote "Harbour City 2001-07-14.sav" when it started, as the game saves.
   const harbour = 'Harbour City 2001-07-14.sav';
@@ -249,7 +261,7 @@ try {
   Object.assign(s3fake.faults, { failPuts: 1000, failMatch: new RegExp(Buffer.from(stuck).toString('base64url')) });
   await writeSave(stuck, fakeSaveBytes(45));
   await writeSave(fine, fakeSaveBytes(46));
-  await waitFor('the message about the save that waits', async () => /not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
+  await waitFor('the message about the save that waits', async () => /Stuck 2001-08-02\.sav is not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
   check('one save the cloud does not take: the other goes up, and the message names the one that waits',
     cloudBytes(fine) !== null && cloudBytes(stuck) === null && /Stuck 2001-08-02\.sav is not in the cloud yet/.test(await toasts(a)), await toasts(a));
   check('and no "not reached" message: the cloud was reached', !/was not reached|no connection/.test(await toasts(a)));
@@ -936,6 +948,10 @@ try {
     // This browser said No before: the No does not carry over to the account (the notice, then Help once more).
     await p.evaluate(() => localStorage.setItem('cm0102-stats', 'off'));
     await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
+    // The cards come once the game runs, not over the start box (cards.js).
+    check('the notice waits for the game: nothing over the start box', !(await p.evaluate(() => document.getElementById('stats-notice').offsetParent)));
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
     check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
@@ -949,7 +965,9 @@ try {
     check('OK, after a No in this browser: the account is counted, the notice gone, Settings shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
       && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
-    await p.waitForSelector('#go');
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
     await p.click('#settings-open');
@@ -957,6 +975,83 @@ try {
     await waitFor('off', async () => (await meStats()) === 'off');
     check('Settings, Options turns the account off', await meStats() === 'off');
     await sctx.close();
+  }
+
+  // ---- A tab left open across a promote (web/deploy/README.md, Preview): the server answers 409 reload to its sync.
+  // The sync pauses, the bar and Saved games say so with Reload, and the game and its saves here go on. ----
+  {
+    const rctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const games = [];
+    await rctx.route('**/api/saves**', (r) => {
+      games.push(r.request().headers()['x-cm-game'] ?? null);
+      if (new URL(r.request().url()).searchParams.get('file') === '1') return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await rctx.newPage();
+    p.on('pageerror', (e) => errors.push(`reload: ${e.message}`));
+    p.on('dialog', (d) => d.accept());           // Reload with the game running asks first
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const tabGame = await p.evaluate(async () => (await (await fetch('/files.json')).json()).game);
+    await waitFor('the pause', async () => p.isVisible('#cloud-reload'));
+    check('a tab of another release: the sync names the tab\'s release on each call', games.length > 0 && games.every((g) => g === tabGame), `${games.join(', ')} (tab ${tabGame})`);
+    check('the bar shows Reload to sync, its title the whole sentence', await p.isVisible('#cloud-reload')
+      && /Cloud sync is paused until you reload the page/.test(await p.getAttribute('#cloud-reload', 'title') ?? ''));
+    const asked = games.length;
+    // The saves here go on: the game writes a save, the page keeps it, and the sync asks nothing more.
+    await p.evaluate(() => window.Module.FS.writeFile('/user/Paused.sav', new Uint8Array([1, 2, 3])));
+    await p.evaluate(() => window.__cmCloudSave?.('Paused.sav'));
+    await p.waitForTimeout(1500);
+    check('while paused, a save made here stays here, and the sync asks nothing more', (await localNames(p)).includes('Paused.sav') && games.length === asked, `${games.length - asked} more`);
+    await p.click('#saves-open');
+    const line = (await p.textContent('#saves-reload').catch(() => '')) ?? '';
+    check('Saved games: the sentence and its Reload button; the saves are listed as before', /Your saves here are safe and still work/.test(line)
+      && await p.locator('#saves-reload button[data-reload]').count() === 1 && await p.locator('#saves-list').count() === 1, line.slice(0, 200));
+    await shot(p, 'reload-to-sync');
+    await p.locator('#saves-reload button[data-reload]').click();
+    await p.waitForTimeout(800);
+    check('Reload reloads the page', await p.evaluate(() => !window.__fake || performance.getEntriesByType('navigation')[0]?.type === 'reload'));
+    await rctx.close();
+  }
+
+  // ---- Review C41: a save in the cloud, then the server asks for a reload (a promote). Delete and Remove from the cloud
+  // say, in the player's words, to reload first; the save stays here, and the delete is not half done. ----
+  {
+    const c41 = fakeSaveBytes(41);
+    await putFromElsewhere('C41.sav', c41);
+    const dctx2 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    let refuse = false, deletes = 0;
+    await dctx2.route('**/api/saves**', (r) => {
+      if (r.request().method() === 'DELETE') deletes++;
+      if (!refuse) return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await dctx2.newPage();
+    p.on('pageerror', (e) => errors.push(`C41: ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await waitFor('the cloud save here', async () => (await localNames(p)).includes('C41.sav'));
+    refuse = true;
+    await p.click('#saves-open');
+    const row = p.locator('#saves-list tr', { hasText: 'C41.sav' }).first();
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(800);
+    const said = (await p.textContent('#saves-note').catch(() => '')) ?? '';
+    check('C41: Delete of a save in the cloud while sync waits for a reload: a sentence of the tables, to reload first',
+      /Reload the page to delete C41\.sav: it is in the cloud/.test(said) && !/paused until the page is reloaded/.test(said), said);
+    check('C41: the save stays here (no half-done delete)', (await localNames(p)).includes('C41.sav'));
+    const before = deletes;
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(500);
+    check('C41: once paused, Delete asks the server nothing', deletes === before && (await localNames(p)).includes('C41.sav'), `${deletes - before} more`);
+    await dctx2.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

@@ -61,7 +61,7 @@ test('the names: nothing is overwritten; a file there already the same is left; 
 });
 
 test('the settings that go: the page\'s choices, not its state', () => {
-  for (const k of ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded', 'cm0102-shortlist-manager:Mine.sav'])
+  for (const k of ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded', 'cm0102-shortlist-manager:Mine.sav'])
     assert.ok(movableSetting(k), k);
   for (const k of ['cm0102-visit', 'cm0102-vault', 'cm0102-start-reload', 'cm0102-cloud-kept', 'cm0102-moved', 'other']) assert.ok(!movableSetting(k), k);
 });

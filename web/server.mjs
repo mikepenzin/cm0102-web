@@ -28,6 +28,7 @@ import { createShares } from './shares.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
 import { createNotifier } from './notify.mjs';
+import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
@@ -41,10 +42,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'datasets.js', 'zip.js', 'editor.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'preview.mjs', 'admin.html', 'package.json'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -83,7 +84,8 @@ export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath 
   }
   const main = engineIn(buildDir, '/engine/');
   const engines = [main, engineIn(asyncifyDir, '/engine/asyncify/')].filter((e) => e.js && e.wasm);
-  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines };
+  // game: the release of the engines (preview.mjs), kept with each cloud save.
+  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT) };
 }
 
 // The engine of a build folder: its two files, how it suspends (CM0102_WEB_SUSPEND in CMakeCache.txt: jspi or
@@ -213,7 +215,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
   json(res, 404, { error: 'not found' });
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw }) {
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, log = (t) => console.log(t) }) {
   const path = url.pathname;
   const user = await liveUser(cloud, req);
   if (path === '/api/stats/choice') {
@@ -301,7 +303,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
   // developer's session, web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
-  if (support && !((req.method === 'GET' && (path === '/api/admin/errors' || path === '/api/admin/report')) || (req.method === 'PUT' && path === '/api/admin/errors'))) {
+  if (support && !(((req.method === 'GET' || path === '/api/admin/report-save') && (path === '/api/admin/errors' || path === '/api/admin/report' || path === '/api/admin/report-save'))
+    || (req.method === 'PUT' && path === '/api/admin/errors'))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
   }
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
@@ -352,7 +355,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     // Early access (early.mjs): each feature's day; PUT { key, day: 'YYYY-MM-DD' | null } changes one, only from the
     // admin page (or a script with the token).
     if (!early) { req.resume(); json(res, 404, { error: 'early access needs the store (BUCKET_NAME and its key)' }); return; }
-    const list = (days) => early.features.map((f) => ({ key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]) }));
+    const list = (days) => early.features.map((f) => (f.legends ? { key: f.key, name: f.name, day: null, early: true, legends: true }
+      : { key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]) }));
     if (req.method === 'GET') { json(res, 200, { features: list(await early.dates(true)), today: todayUTC() }); return; }
     if (req.method !== 'PUT') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
     const from = req.headers.origin;
@@ -426,6 +430,29 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
     return;
   }
+  if (path === '/api/admin/report-save') {
+    // The save of an error report (web/README.md, "Support token"): the cloud save of the report's own account that the
+    // report names (play, the save in play), else the one it saved last at or before the report, as gzip, its name, time
+    // and which of the two in X-Save-Name, X-Saved and X-Save-Chosen (named, before). Only the key counts: the
+    // account and the time are the report's (written by this server), so no other account's save is reachable. 404 for a
+    // report without an account or without such a save. Each use is logged, without email.
+    if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET' }); return; }
+    const key = url.searchParams.get('key') ?? '';
+    const r = await stats.reportFile(key);
+    // A report the player sent: the player chose what goes with it (its saveUrl above), so nothing here (review C39).
+    if (r?.sent) { json(res, 404, { error: 'a report the player sent: its own save, if any, is its saveUrl' }); return; }
+    const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(r?.id ?? ''))?.[1];
+    const at = Date.parse(r?.at ?? '');
+    const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
+    if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
+    const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
+    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
+    res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
+      'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
+      'Cache-Control': 'no-store' });
+    found.r.pipe(res);
+    return;
+  }
   if (path === '/api/admin/report' && req.method === 'GET') {
     // ?tail= only the log's last lines (1 to 100000), with logLines the whole log's count: a smaller read.
     const tailArg = url.searchParams.get('tail'), tail = tailArg === null ? null : Number(tailArg);
@@ -442,8 +469,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // stats: the statistics (stats.mjs), or null for none; statsMode: 'optin' (the page asks first: nothing is sent or stored
 // for them before a yes) or 'optout' (on unless the player turns them off). admins: the emails of the admin page; adminToken: a token for it instead.
 // library, backgrounds: the database library (library.mjs) and the background pictures (backgrounds.mjs), or null.
-export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, supportToken = null, releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+// channel: 'preview' on the Club Legends preview (preview.mjs, CM_CHANNEL): the game's files only for a Club Legend or
+// an admin; mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
+// (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site. previewAudience(): who the
+// preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
+export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+  adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -470,10 +501,15 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw }).catch((err) => {
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
+        return;
+      }
+      if (channel === 'preview' && stopped && url.pathname !== '/healthz') {
+        res.writeHead(302, { Location: `${mainUrl.replace(/\/+$/, '')}/`, 'Cache-Control': 'no-store' });
+        res.end();
         return;
       }
       if (url.pathname === '/healthz') {            // Fly's check (web/deploy/fly.toml): the server answers
@@ -520,7 +556,8 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
         if (cloud) { cloud.handle(req, res, url); return; }
         req.resume();
         if (url.pathname === '/api/me') {                // no accounts: no one is a Club Legend, so early things wait for their day
-          (early ? early.early().catch(() => ({})) : Promise.resolve({})).then((features) => json(res, 200, { auth: false, early: { legend: false, features } }));
+          Promise.all([early ? early.early().catch(() => ({})) : {}, early ? early.opened().catch(() => ({})) : {}])
+            .then(([features, opened]) => json(res, 200, { auth: false, early: { legend: false, features, opened } }));
           return;
         }
         json(res, 404, { error: 'accounts are not set up on this server' });
@@ -528,6 +565,30 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
       const path = decodeURIComponent(url.pathname), v = url.searchParams.get('v');
+      // The preview: the game (its list, engines and files) for a Club Legend or an admin only; the page itself, the
+      // sign-in and the account are for everyone, so a Club Legend can sign in here.
+      if (channel === 'preview' && (path === '/files.json' || path.startsWith('/engine/') || path.startsWith('/game/'))) {
+        Promise.all([previewLevel(req), previewAudience().catch(() => 'admins')]).then(([who, audience]) => {
+          if (audience === 'admins' ? who?.admin : who?.level === 'legend') { serveFiles(req, res, path, v); return; }
+          json(res, 403, { error: audience === 'admins' ? 'the preview is for admins now' : 'the preview is for Club Legends', preview: true,
+            for: audience, signedIn: who !== null, main: mainUrl });
+        }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
+        return;
+      }
+      serveFiles(req, res, path, v);
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end(err.message);
+    }
+  });
+  // The visitor: { level (levels.mjs; an admin is a Club Legend), admin (an email of CM_ADMIN_EMAILS) }, or null when
+  // signed out.
+  async function previewLevel(req) {
+    const u = cloud?.userOf(req);
+    return u ? { level: (await cloud.planOf(u)).level, admin: adminSet.has(String(u.email ?? '').toLowerCase()) } : null;
+  }
+  function serveFiles(req, res, path, v) {
+    try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), site); return; }
       if (PAGES[path]) { sendFile(req, res, join(HERE, PAGES[path]), TYPES[PAGES[path].slice(PAGES[path].lastIndexOf('.'))]); return; }
       if (path === '/version.json') {
@@ -560,6 +621,8 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
           stats: stats ? { mode: statsMode } : null,
           move: moveInfo,                                                  // the move to a new address (move.js)
           release: releaseOf(inv),
+          game: inv.game,                                                  // the release of the engines (preview.mjs)
+          channel,                                                         // 'preview' on the Club Legends preview
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(body);
@@ -581,7 +644,7 @@ export function createApp({ gameDir, buildDir, asyncifyDir = null, manifestPath,
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end(err.message);
     }
-  });
+  }
 }
 
 // The files of the manifest whose SHA-256 differs from it (a folder that is not the clean files).
@@ -764,20 +827,35 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.
   const notify = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '' });
   const siteUrl = process.env.CM_SITE_URL ?? process.env.CM_PUBLIC_URL ?? (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
-  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl });
+  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl,
+    tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
   const adminEmails = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   // Early access (early.mjs): the features' days in the bucket.
   const store = s3FromEnv(process.env);
   const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
+  // The Club Legends preview (preview.mjs): CM_CHANNEL=preview on its app. It runs no scheduled work of the site (the
+  // draw, the end of Cloud Saves, the move), so nothing is sent twice; the main site offers it while it runs.
+  const channel = process.env.CM_CHANNEL === 'preview' ? 'preview' : null;
+  const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
+    audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
+  console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins only (a beta: preview.mjs audience; CM_CHANNEL=preview)`
+    : `release ${inv.game ?? 'not known'}; the preview, when one runs, is offered to Club Legends`);
+  // cloud-deploy.sh --stop-preview sets CM_PREVIEW_STOPPED=1: the preview is withdrawn without a promote (review C29).
+  const stopped = Boolean(channel) && process.env.CM_PREVIEW_STOPPED === '1';
+  if (stopped) preview.withdraw().catch((err) => console.log(`preview: not withdrawn: ${err.message}`));
+  else if (channel) preview.announce().catch((err) => console.log(`preview: not announced: ${err.message}`));
+  if (stopped) console.log('the preview: withdrawn (CM_PREVIEW_STOPPED): every visitor goes to the main site');
+  if (!channel) preview.mainRuns().catch((err) => console.log(`preview: the main site's release not written: ${err.message}`));
+  if (!channel) preview.withdrawn().then((gone) => { if (inv.game && gone.includes(inv.game)) console.log(`release ${inv.game} was withdrawn as a preview: its saves count as this site's; give the next build a new number`); }).catch(() => {});
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
   // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
   const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store, exists: accountThere }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
-    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early });
+    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const paddle = paddleFromEnv(process.env), coffee = coffeeFromEnv(process.env);
   console.log(cloud ? `accounts and cloud saves: on${process.env.CM_CLOUD_FOR === 'everyone' ? ', for every account'
@@ -815,12 +893,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const moveTo = (process.env.CM_MOVE_TO ?? process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
   const moveOld = (process.env.CM_MOVE_OLD ? process.env.CM_MOVE_OLD.split(',') : [process.env.FLY_APP_NAME && `https://${process.env.FLY_APP_NAME}.fly.dev`])
     .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
-  const move = moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
+  const move = !channel && moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
   console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
   // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
-  const draw = store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
@@ -847,13 +925,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
-  const cloudEnd = store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+  const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     from: /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_CLOUD_GRACE_FROM ?? '') ? process.env.CM_CLOUD_GRACE_FROM : '2026-12-29',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.

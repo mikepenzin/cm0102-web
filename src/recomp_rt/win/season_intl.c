@@ -21,9 +21,11 @@
 #include "host.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_club_chain_game.h"
 #include "season_intl.h"
 #include "season_rules.h"
 #include "season_wc48.h"
+#include "season_nat_qual.h"               /* 0.7.4 slice 29c */
 #include "season_nl.h"                     /* slice 28: the Gold Cup */
 
 #include <stdio.h>
@@ -242,9 +244,25 @@ uint32_t rt_discipline_oceania_body(void)
  * from 2005/06 or before with Australia selected makes the object, and Australia moves to Asia on 1 January 2006: a
  * later load made no object, so the OFC Champions League stopped after the season of the first load (2011 or 2012 in
  * the run set), and every save after packed the old part file again. 1 in that game, so the load makes the object
- * whose part its save holds. The same test as the Oceania ruling body above; the base game never moves Australia. */
+ * whose part its save holds. The same test as the Oceania ruling body above; the base game never moves Australia.
+ *
+ * 0.7.4 slice 28b (C30): a game that starts in 2006/07 or later holds Australia in Asia from its first day, and Oceania
+ * has no other nation of the key table, so no such game made the OFC Champions League. The object is made there when
+ * Australia is selected (as in a game from 2001 to 2005), at a new game and at a load. A save with no part of the
+ * object gives a new edition (the constructor: the load 0x687b10 returns 0 at 0x79706f, then 0x797077 on). The
+ * Oceania ruling body is not made in these games: the rule-set load reads its data from the save (above), and the
+ * discipline code takes a competition with no body (0x55ca2c, 0x556231, 0x55d2e9, 0x55d39b), so a card in this
+ * competition gives no ban there. */
+static int oceania_entry_asia(void)
+{
+    if (!season_intl_on() || !season_chain_on() || season_start_year() < AUSTRALIA_TO_ASIA) return 0;
+    int aus = key_nation(KEY_AUSTRALIA);
+    return aus >= 0 && g_mem[nation_at(aus) + 0x11cu] != 0;
+}
+
 uint32_t rt_oceania_entry_kept(void)
 {
+    if (oceania_entry_asia()) return 1;
     uint32_t kept = rt_discipline_oceania_body();
     if (kept) fprintf(stderr, "recomp: season intl: the Oceania entry keeps its OFC Champions League (Australia moved)\n");
     return kept;
@@ -1551,9 +1569,24 @@ RT_WRAP(0092d200, wc_stages)
 }
 RT_WRAP(0057b630, euro_stages) { stage_builder(INTL_EURO, o_0057b630, 1); }
 RT_WRAP(0058bdb0, confed_stages) { stage_builder(INTL_CONFED, o_0058bdb0, 1); }
-RT_WRAP(005e12d0, copa_stages) { stage_builder(INTL_COPA, o_005e12d0, 1); }
-RT_WRAP(00401ab0, acn_stages) { stage_builder(INTL_ACN, o_00401ab0, 1); }
-RT_WRAP(0040f4c0, asian_stages) { stage_builder(INTL_ASIAN, o_0040f4c0, 1); }
+RT_WRAP(005e12d0, copa_stages)
+{
+    uint32_t self = cpu.ecx;
+    stage_builder(INTL_COPA, o_005e12d0, 1);
+    if (!rt_unwinding) season_gold_cup_draw_day(self);     /* 0.7.4 slice 28c: after the Gold Cup's qualifying */
+}
+RT_WRAP(00401ab0, acn_stages)
+{
+    uint32_t self = cpu.ecx;
+    stage_builder(INTL_ACN, o_00401ab0, 1);
+    if (!rt_unwinding) season_nat_qual_draw_day(self, NATQ_C_ACN);      /* 0.7.4 slice 29c (C36) */
+}
+RT_WRAP(0040f4c0, asian_stages)
+{
+    uint32_t self = cpu.ecx;
+    stage_builder(INTL_ASIAN, o_0040f4c0, 1);
+    if (!rt_unwinding) season_nat_qual_draw_day(self, NATQ_C_ASIAN);
+}
 /* The OFC Nations Cup's edition of one group (2008) takes its stage count and draw date before the late draw. */
 static void ofc_stages_body(void)
 {
@@ -2042,31 +2075,24 @@ static void repair_confed_row(void)
  * hold teams of earlier campaigns as well (the World Cup of the 0.6.1 fixture held 3 in January 2099, before its
  * campaign of 2100 played), and the two cannot be told apart. The finals' fill gives those places by reputation. */
 
-/* 1 for a save of 0.6.0 or 0.6.1: its ended Confederations Cup waits at 2200 (0.6.1 rt_intl_next_year). In 0.6.2 it
- * waits at NEVER_YEAR, and with changing rules off it plays odd years only (2005 + 2k from the start edition), so
- * no 0.6.2 game holds it at 2200. A game without the Confederations Cup gives 0 (nothing to repair is known). */
-static int old_build_save(uint32_t table, int slots)
-{
-    for (int i = 0; i < slots; i++) {
-        uint32_t obj = rd32(g_mem, table + 4u * (uint32_t)i), vt = readable(obj) ? rd32(g_mem, obj) : 0;
-        if (readable(vt) && rd32(g_mem, vt + 8u) == 0x0058bff0u)
-            return (int16_t)rd16(g_mem, obj + 0x40u) == OLD_IDLE_YEAR;
-    }
-    return 0;
-}
-
 static void repair_idle(void)
 {
     int today_year = (int16_t)rd16(g_mem, GAME_DATE + 2u);
     uint32_t table = rd32(g_mem, COMP_TABLE);
     int slots = (int)rd32(g_mem, COMP_SLOTS);
     if (!readable(table) || slots <= 0 || slots > 100000 || today_year >= OLD_IDLE_YEAR) return;
-    /* A class at the idle year moves only in a save of an old build. With changing rules off 2200 can be a real
-     * edition of the original's step (the Euro 2004 + 4k): there only a load before 2196 moves it (its 2200
-     * edition is not made yet). A class stuck in an edition more than a year past moves in any save: a class
-     * starts its next edition at the season pass of 15 August after its finals (start_new_season of a complete
-     * competition), so no class of 0.6.2 holds a past edition for more than about a year. */
-    int idle_ok = old_build_save(table, slots) && (season_changing_rules() || today_year < OLD_IDLE_YEAR - 4);
+    /* A class at the idle year moves unless 2200 is its real next edition: its first edition from the year after the
+     * save's date (for the World Cup and the Euro, the edition of the running campaign). Since 0.6.2 a class holds
+     * 2200 only as a real edition of its cycle (with changing rules on the Euro, Copa America, OFC Nations Cup and
+     * Olympics 2028 + 4k; with changing rules off the original's step, the Euro 2004 + 4k), from the season pass after
+     * its edition before, so that test gives 2200. Any other class at 2200 comes from a build of 0.6.1 or older. Up to
+     * 0.7.3 the repair took a save as old only when its Confederations Cup waited at 2200 too, so a save whose
+     * Confederations Cup had stalled in an earlier edition kept its finals at 2200 for good (issue 207: the World
+     * Cup draw on 27 December 2199, and only friendlies; the forum save of January 2041 held the Confederations Cup
+     * at 2017 and the World Cup, the Euro and the Olympics at 2200). A class stuck in an edition more than a year
+     * past moves in any save: a class starts its next edition at the season pass of
+     * 15 August after its finals (start_new_season of a complete competition), so no class of 0.6.2 holds a past
+     * edition for more than about a year. */
     for (int i = 0; i < slots && !rt_unwinding; i++) {
         uint32_t obj = rd32(g_mem, table + 4u * (uint32_t)i), vt = readable(obj) ? rd32(g_mem, obj) : 0;
         /* A class at the idle year, or one stuck in an edition more than a year past: up to 0.6.1 a final could
@@ -2074,7 +2100,8 @@ static void repair_idle(void)
          * class kept that edition for good (the forum save of August 2142: the ACN since 2012, the Asian Cup and
          * the Copa America since 2015). The repair moves both to the next edition. */
         int held_year = readable(vt) ? (int16_t)rd16(g_mem, obj + 0x40u) : 0;
-        if (!readable(vt) || (held_year == OLD_IDLE_YEAR ? !idle_ok : held_year >= today_year - 1)) continue;
+        int idle = held_year == OLD_IDLE_YEAR;
+        if (!readable(vt) || (!idle && held_year >= today_year - 1)) continue;
         int k = -1;
         for (int c = 0; c < (int)(sizeof repair_classes / sizeof repair_classes[0]); c++)
             if (rd32(g_mem, vt + 8u) == repair_classes[c].new_season) k = c;
@@ -2103,21 +2130,32 @@ static void repair_idle(void)
             }
             int campaign = n_quals ? (int16_t)rd16(g_mem, quals[n_quals - 1] + 0x40u) : 0;
             int today = (int16_t)rd16(g_mem, GAME_DATE);
+            int running = 0;
             if (campaign && (campaign + 2 > today_year || (campaign + 2 == today_year && today < FINALS_DAY)))
-                target = repair_target(k, campaign + 2) == campaign + 2 ? campaign + 2 : 0;
+                running = repair_target(k, campaign + 2) == campaign + 2 ? campaign + 2 : 0;
+            target = running ? running : repair_target(k, today_year + 2);
+            /* A real 2200: the running campaign's edition, else the first edition from the next year. */
+            if (!target || (idle && (running ? running : repair_target(k, today_year + 1)) == OLD_IDLE_YEAR))
+                continue;
             /* The running campaign was made by the old build: for an edition after the table it has the
              * original's shape (open item 58). The Euro qualifying's rules bytes, which the load's constructor
              * set for the new shape (0x57d03b), go back to the original's. */
-            if (target && !season_intl_table_edition(file, target))
+            if (running && !season_intl_table_edition(file, running))
                 for (int q = 0; q < n_quals; q++) {
                     season_intl_mark_old(quals[q]);
                     if (cls == INTL_EURO) rt_euroq_rules(quals[q]);
                 }
-            if (!target) target = repair_target(k, today_year + 2);
         } else {
             target = cls == INTL_CONFED ? NEVER_YEAR : repair_target(k, today_year);
         }
-        if (!target) continue;
+        /* The Confederations Cup never holds 2200 since 0.6.2 (NEVER_YEAR with changing rules on, odd years with
+         * them off), so at 2200 it always moves to NEVER_YEAR. Another class holds a real 2200 from the season
+         * pass after its edition before (the Copa America of 2196 with changing rules on): the target above is
+         * then that past edition, so the test takes the first edition from the next year. Only 2200 itself is
+         * real: a World Cup at 2200 (real 2198 and 2202) or an Africa Cup of Nations (odd years) moves in 2199
+         * too. */
+        if (!target || (idle && !with_qual && cls != INTL_CONFED && repair_target(k, today_year + 1) == OLD_IDLE_YEAR))
+            continue;
         int before = season_changing_rules() && cls != INTL_CONFED ? target - 1 : target - step;
         wr16(g_mem, obj + 0x40u, (uint16_t)before);
         for (int q = 0; q < n_quals; q++) season_change_hold(quals[q], 1);
@@ -2176,13 +2214,25 @@ static void repair_ofc_club(void)
     }
 }
 
+/* The OFC Nations Cup whose one group of 4 was drawn on the original's set-up (season_intl_ofc_loaded). */
+static void repair_ofc_one_group(void)
+{
+    uint32_t table = rd32(g_mem, COMP_TABLE);
+    int slots = (int)rd32(g_mem, COMP_SLOTS);
+    if (!readable(table) || slots <= 0 || slots > 100000) return;
+    for (int i = 0; i < slots && !rt_unwinding; i++) {
+        uint32_t obj = rd32(g_mem, table + 4u * (uint32_t)i);
+        if (readable(obj)) season_intl_ofc_loaded(obj);
+    }
+}
+
 static void intl_loaded(int start_year)
 {
     intl_sides(start_year);
     rt_referee_ranges_repair();         /* a save whose members joined after their referees were made (referees.c) */
     if (!rt_unwinding) repair_idle();
     if (!rt_unwinding) repair_ofc_club();
-    if (!rt_unwinding) season_intl_ofc_loaded();
+    if (!rt_unwinding) repair_ofc_one_group();
     for (int i = 0; i < season_intl_marks_count() && !rt_unwinding; i++) {
         uint32_t obj = season_intl_mark_object(i);
         if (obj && rd32(g_mem, obj) == EUROQ_VTABLE) rt_euroq_rules(obj);

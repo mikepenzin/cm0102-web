@@ -9,8 +9,10 @@ transfer because the offer is unrealistic (0x8de980, 0x8dec7a).
 As the DontRejectOffersV2 patch of the CM0102 Patcher community (file offset 0x4cdc56, 01 -> 00), with the option on the
 return at 0x8cdc55 is 0: the deal goes on. Board confidence has already dropped in 0x696b10, and the reason is written,
 as in the patch. The failed medical (0x24) and the squad size (0x18) stay. docs/research/2026-12-05-board-veto.md.
+
+Since 0.8.1 the Bosman Edition lifts the same veto at the same instruction with its rule option fewer_rejections
+(rule_transfers.py, a rule of each game). The site is the rule's: its C code calls rt_board_veto_unrealistic, which lifts
+the veto when either is on (board_veto.c), so this file adds no instruction of its own.
 """
 
-INSNS = {
-    0x8CDC55: ("mov eax, 1", "eax = rt_board_veto_unrealistic();"),
-}
+INSNS = {}

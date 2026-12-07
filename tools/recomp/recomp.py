@@ -36,7 +36,7 @@ from pe import Image  # noqa: E402
 from callsites import CALL_SITES, SITES  # noqa: E402
 import callbacks  # noqa: E402
 from translate import GUARDS_SEEN, PATCHED, SITES_SEEN, FunctionWriter  # noqa: E402
-from crashguards import GUARDS  # noqa: E402
+from translate import COVERAGE, GUARDS  # noqa: E402  (the crash guards and the test turbo tests, translate.py)
 from widescreen import INSNS, PATCHES, TRUE_WIDTH  # noqa: E402
 from league_sizes import table_insns  # noqa: E402
 
@@ -137,10 +137,12 @@ def main(argv):
     ap.add_argument("--shards", type=int, default=0)
     ap.add_argument("--stamp", help="a file to touch when the run ends (for a build system)")
     ap.add_argument("--opt", default="-O1")
+    ap.add_argument("--coverage", action="store_true", help="coverage marks in every function (RECOMP_COVERAGE_BUILD)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     args = ap.parse_args(argv)
 
     t_start = time.time()
+    COVERAGE[0] = args.coverage
     image = Image(args.exe)
     # The table allocations of the grown league classes, found in the original (league_sizes.py GROWN, D21).
     INSNS.update(table_insns(image.read, set(INSNS) | set(PATCHES)))
@@ -307,7 +309,7 @@ def main(argv):
             raise SystemExit("widescreen.py: no translated instruction at " + ", ".join("%#x" % a for a in lost))
         lost = sorted(set(GUARDS) - GUARDS_SEEN)
         if lost:
-            raise SystemExit("crashguards.py: no translated instruction at " + ", ".join("%#x" % a for a in lost))
+            raise SystemExit("crashguards.py or turbo_steps.py: no translated instruction at " + ", ".join("%#x" % a for a in lost))
         lost = sorted(set(SITES) - SITES_SEEN)
         if lost:
             raise SystemExit("callsites.py: no translated instruction at " + ", ".join("%#x" % a for a in lost))

@@ -23,7 +23,7 @@ const GERMAN = { 'How to play here': 'So spielst du hier', 'Saved games': 'Gespe
 const page = async (opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...opts });
   await ctx.route('**/i18n-de.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(GERMAN)};` }));
-  await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); } catch { /* none */ } });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   return { ctx, p };
@@ -156,6 +156,12 @@ try {
     await p.locator('#account-close').click();
     await p.locator('#help-open').click();
     const help = await english();
+    // What's new, from Help (whatsnew.js): its sections and buttons.
+    await p.locator('#help-news').click();
+    await p.waitForSelector('#whatsnew[open]', { timeout: 5000 }).catch(() => {});
+    const whatsNew = await english();
+    await p.locator('#whatsnew-ok').click();
+    await p.locator('#help-open').click();
     // The Editor's Scout as a free player: its filters, 3 matches and the invitation.
     await p.locator('#help-close').click();
     const scoutSave = await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus', 'Eustachio', 'Florentin'].map((first, i) =>
@@ -171,7 +177,7 @@ try {
     const scout = await english();
     const invited = await p.isVisible('#scout-invite');
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, scout };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
     check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload and the Scout', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));
@@ -188,7 +194,7 @@ try {
     // written by the library's list when there is one).
     const bare = await startDemoSite({ withLibrary: false });
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); } catch { /* none */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); } catch { /* none */ } });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(`${bare.BASE}/?lang=de`);

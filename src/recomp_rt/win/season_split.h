@@ -31,6 +31,11 @@ typedef struct {
     int halve[SEASON_LEAGUE_PARTS];         /* 1: the section halves its points (rounded up) */
 } SeasonSplit;
 
+/* The clubs of each section when a league holds n clubs and its row `rows` (the sum of size): the row's shares of n,
+ * rounded, the upper sections first with the clubs that are left over (8+8 of 16 gives 7+6 of 13 and 5+5 of 10). 0 when
+ * a section would have fewer than 2 clubs or n is not below rows. Pure (tests/seasons/test_season_split_share.c). */
+int season_split_share(int n, const int *size, int parts, int rows, int *out);
+
 /* 1 when a league object of a grown file with n clubs and the row's meetings plays a split this edition (the row
  * of season_sizes_row_season), with its sections in *sp. 0 outside a season game, for the Scottish Premier, for a
  * row with no split, with unknown section meetings, with sections that do not add up to n, or with a split that

@@ -15,7 +15,7 @@ import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { createSetSync, listDataSets } from './datasets.js';
-import { createCloudSync, keepInCloud, legalLinks, mountAccount, plansHtml } from './account.js';
+import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { mountGameColours } from './gamecolours.js';
@@ -24,7 +24,9 @@ import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js'
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
-import { TOUR_STEPS, cloudStepText, mountTour } from './tour.js';
+import { mountTour } from './tour.js';
+import { mountCards } from './cards.js';
+import { mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
@@ -32,13 +34,14 @@ import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
-import { watchRelease } from './release.js';
+import { reloadForNewer, watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
+import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -259,12 +262,14 @@ async function moveStep(info) {
       const what = await inventory().catch(() => null);
       if (!what || what.saves + what.older + what.sets > 0) return;
       const old = new URL(info.move.from[0]).host;
+      card.dataset.now = '1';                          // at the start box, before the download into this icon (cards.js)
       show(() => `<p><b>${esc(t('Your saves from the old icon'))}</b> ${esc(t('This icon keeps its own saves, apart from the old one. In the old icon ({old}), press Download all and save the zip to Files; then here, open Saved games, Upload a save…, and choose it. Keep the old icon until your save opens here.', { old }))}</p>
         <div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
-      on('move-ok', () => { try { localStorage.setItem(HOME_HINT_KEY, '1'); } catch { /* storage off */ } card.hidden = true; });
+      on('move-ok', () => { try { localStorage.setItem(HOME_HINT_KEY, '1'); } catch { /* storage off */ } card.hidden = true; delete card.dataset.now; });
       return;
     }
     history.replaceState(null, '', '/');
+    card.dataset.now = '1';                            // the move the player started: shown at once (cards.js)
     show(() => `<p><b>${esc(t('Moving your saves here'))}</b> <span id="move-progress">${esc(t('Waiting for the old address…'))}</span></p>`);
     try {
       const busy = async () => Boolean((await navigator.locks?.query?.())?.held?.some((l) => l.name === TURN));
@@ -334,13 +339,17 @@ async function moveStep(info) {
       wire();
     }
   }
+  // The address where the game no longer runs, and the new one that opens by itself: the card at once (cards.js); the
+  // notice of a move waits for the game, as the other cards.
+  if (phase === 'moveOnly') card.dataset.now = '1';
   if (movedOn && !home && phase === 'notice' && sessionStorage.getItem('cm0102-move-stay') !== '1') {
     // Moved before: the new address opens by itself, with a way to stay this once.
+    card.dataset.now = '1';
     show(() => `<p><b>${esc(t('Your saves are at {host} now', { host }))}</b> ${esc(t('Opening it…'))}</p>
       <div class="row"><button id="move-stay">${esc(t('Stay here this time'))}</button><button id="move-again">${esc(t('Move again'))}</button></div>`);
     const timer = setTimeout(goThere, 4000);
     on('move-stay', () => { clearTimeout(timer); try { sessionStorage.setItem('cm0102-move-stay', '1'); } catch { /* off */ } card.hidden = true; });
-    on('move-again', () => { clearTimeout(timer); ask(); wire(); });
+    on('move-again', () => { clearTimeout(timer); delete card.dataset.now; ask(); wire(); });
   } else if (phase === 'moveOnly' || Date.now() - laterAt > 86400000) { ask(); wire(); }
   if (phase === 'moveOnly') {
     status(() => t('This address has moved to {host}', { host }));
@@ -379,6 +388,8 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // has no Send to the developer.
 function fail(title, detail, { quiet = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
+  stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
+  try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
   if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
@@ -431,7 +442,7 @@ addEventListener('unhandledrejection', (e) => log(`page: ${errorText(e.reason)}`
 
 // ---- Before the engine: the listeners that must run ahead of SDL's, and the layout. ----
 
-let running = false, leaving = false;
+let running = false, leaving = false, stopped = false;
 // One tab at a time (myTurn, below): another tab took the game. turnGone at once, handedOver after this tab's last store;
 // from then on nothing of this tab writes the browser's storage.
 let turnGone = false, handedOver = false;
@@ -595,6 +606,10 @@ const keepMember = (me) => { const k = keptAccess(me); if (k) try { localStorage
 account.ready.then(keepMember);
 account.onAccountChange(keepMember);
 let cloud = null, cloudBehind = false, watcher = null, setSync = null, tacticSync = null;
+// The release of the engine this page loaded (files.json game, at the start): fixed for the tab's life. The cloud sync
+// names it on each call, and a server of another release (a promote while this tab stayed open) pauses it (account.js).
+let tabGameSet = () => {};
+const tabGame = new Promise((resolve) => { tabGameSet = resolve; });
 
 // The sync of the account's saves, when it has cloud saves. replace: the saves of the cloud may replace the ones here
 // (before the game runs). Resolves to the jobs done, or null.
@@ -612,10 +627,11 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)) });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
+  cloud.onChange(drawPaused);
   setSync = createSetSync({ FS, root: SAVE_DIR, sync, log, toast, account: me.user.email });   // runs once the game is up
   tacticSync = createTacticSync({ FS, sync, log, account: me.user.email });
   tacticSync.run();                                     // the tactics of the other devices, before the game lists them
@@ -678,21 +694,88 @@ function drawBehind() {
 }
 $('cloud-behind').addEventListener('click', () => $('saves-open').click());
 onLanguage(drawBehind);
+// The preview site for a player it is not for (files.json 403, preview.js): its box in place of the game, with Sign in;
+// once the account is one it is for (a Club Legend, or an admin while the preview is the owner's beta), the page starts
+// again. Only then: a Club Legend on an admins-only preview stays at the box, with no reload.
+function showPreviewGate(answer) {
+  const admins = answer.for === 'admins';
+  log(`page: the preview is for ${admins ? 'admins' : 'Club Legends'} (${answer.signedIn ? 'this account is not one' : 'signed out'})`);
+  status(() => (admins ? t('This is a test version of the site, for admins only.') : t('This is the preview of the next update, for Club Legends.')));
+  overlay(() => previewGateHtml(answer), '', { 'preview-signin': () => account.open() });
+  account.onAccountChange((me) => { if (admins ? me?.user?.admin : me?.early?.legend) location.reload(); });
+}
+// Settings, Account: the preview of the next update while one runs (preview.js, features.js 'preview').
+function drawPreviewOffer() {
+  const box = $('account-preview');
+  box.innerHTML = previewOfferHtml(account.me);
+  box.hidden = !box.innerHTML;
+}
+$('account-preview').addEventListener('click', (e) => {
+  if (e.target.closest('[data-early-signin]')) account.open();
+  else if (e.target.closest('.early-join')) account.waitForLegend();
+});
+account.ready.then(drawPreviewOffer);
+account.onAccountChange(drawPreviewOffer);
+onLanguage(drawPreviewOffer);
+// The cloud sync paused for a reload (account.js paused): the site runs another release than the one this page loaded.
+// The bar's button and a line in Saved games, each with Reload; the saves here go on as they are (play, save, load,
+// Download), and what is not in the cloud goes after the reload. A toast once.
+const pausedText = (p) => t('The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.', { release: p.game ?? '?' });
+let pausedToast = false;
+function drawPaused() {
+  const p = cloud && !cloud.stopped ? cloud.paused : null;
+  const bar = $('cloud-reload'), box = $('saves-reload');
+  bar.hidden = !p;
+  box.hidden = !p;
+  if (!p) return;
+  bar.title = pausedText(p);
+  bar.setAttribute('aria-label', bar.title);
+  box.innerHTML = `<p>${esc(pausedText(p))}</p><div class="row"><button class="primary" data-reload>${esc(t('Reload'))}</button></div>`;
+  if (!pausedToast) { pausedToast = true; toast(pausedText(p), { kind: 'bad', ms: 12000 }); }
+}
+function reloadForSync() {
+  if (running && !confirm(t('Reload the page now? The game in play closes: what you did since your last save is lost.'))) return;
+  log('page: reloaded for the cloud sync (the site runs another release)');
+  leaving = true;
+  location.reload();
+}
+$('cloud-reload').addEventListener('click', reloadForSync);
+$('saves-reload').addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reloadForSync(); });
+onLanguage(drawPaused);
+account.onAccountChange(drawPaused);
 // A save another device of the account closed with, not in the cloud yet (its note, account.js leaveNotes and
 // elsewhere): one quiet warning in the bar and in Saved games, which blocks nothing. It goes once that version is in the
 // cloud. Not early access (the owner's choice): every player with Cloud Saves sees it.
 const elsewhereText = (n) => t("{name} on {device} isn't in the cloud yet. Open the game there to finish uploading it.", { name: n.name, device: n.deviceName });
+// A cloud save of a newer release, made on the preview (account.js newer): it stays in the cloud until this site gets
+// that release, and the game here never opens it.
+// A withdrawn preview's save (review C29) never comes here: its Download is the way to keep it.
+const newerText = (n) => (n.withdrawn
+  ? t('{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.', { name: n.name, release: n.game })
+  : t('{name} was made on the preview ({release}). It stays in the cloud and comes here when this site gets that update.', { name: n.name, release: n.game }));
+let newerShown = [];                                 // the held saves drawn in Saved games, for their Download
 function drawElsewhere() {
+  const newer = cloud && !cloud.stopped ? cloud.newer() : [];
   const notes = cloud && !cloud.stopped ? cloud.elsewhere() : [];
   const bar = $('cloud-elsewhere'), box = $('saves-elsewhere');
   bar.hidden = !notes.length;
   bar.title = notes.map(elsewhereText).join('\n');
   bar.setAttribute('aria-label', bar.title || t('On another device'));
-  box.hidden = !notes.length;
-  box.innerHTML = notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`).join('');
+  box.hidden = !notes.length && !newer.length;
+  box.innerHTML = [...notes.map((n) => `<p>${esc(elsewhereText(n))}</p>`), ...newer.map((n, i) => `<p data-newer>${esc(newerText(n))} <button class="small" data-newer-download="${i}">${esc(t('Download'))}</button></p>`)].join('');
+  newerShown = newer;
 }
 $('cloud-elsewhere').addEventListener('click', () => $('saves-open').click());
 $('saves-open').addEventListener('click', drawElsewhere);
+$('saves-elsewhere').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-newer-download]');
+  const n = b && newerShown[Number(b.dataset.newerDownload)];
+  if (!n) return;
+  b.disabled = true;
+  try { log(`page: a save of the preview (${n.game}) downloaded: ${n.name} (${await downloadCloudSave(n.name)} bytes)`); }
+  catch (err) { log(`page: ${n.name} not downloaded: ${err.message}`); toast(t('{name} did not download: {why}. Try again.', { name: n.name, why: err.message }), { kind: 'bad', ms: 8000 }); }
+  finally { b.disabled = false; }
+});
 onLanguage(drawElsewhere);
 account.onAccountChange(drawElsewhere);
 setInterval(() => { if (running) tacticSync?.runIfChanged(); }, 60000);            // a tactic the game saved goes up
@@ -725,11 +808,38 @@ function cloudHintOnce() {
   setTimeout(() => toast(account.me?.user ? t('{hint} See your name, top right.', { hint }) : t('{hint} See Sign in, top right.', { hint }), { ms: 9000 }), 2500);
 }
 $('help-close').onclick = () => $('help').close();
-// The first-visit tour (tour.js): once in this browser after the game has started, and from Help at any time.
+// The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
+// time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
-  steps: TOUR_STEPS.map((s) => (s.target === 'account-open' ? { ...s, text: () => cloudStepText(account.me) } : s)),
-  onEnd: () => { if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
+  seenElsewhere: () => account.me?.user?.shown?.tour === true,
+  onSeen: () => { if (account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },
+  onStart: () => cards.refresh(),
+  onEnd: () => { cards.refresh(); if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
 $('help-tour').onclick = () => { $('help').close(); tour.start(); };
+// What's new (whatsnew.js): before the start box once for each release, and from Help at any time. Show me takes the
+// player to the feature, once the game runs.
+const whatsNew = mountWhatsNew({ account, log, storage: (() => { try { return localStorage; } catch { return null; } })(),
+  canShow: () => running && !handedOver,
+  onChange: () => { cards.refresh(); tryTour(); },
+  showMe: (where) => {
+    log(`page: what's new: Show me ${where}`);
+    const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
+    ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
+      patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
+      pinch: () => help('help-pinch') })[where]?.();
+  } });
+$('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
+// The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
+// as before), nor over What's new or the tour (cards.js).
+const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card'],
+  held: () => (!running && !stopped) || whatsNew.open || tour.open, onIdle: () => tryTour() });
+// The tour of a first visit waits until no card shows and What's new is closed.
+let tourWanted = false;
+function tryTour() {
+  if (!tourWanted || whatsNew.open || cards.busy) return;
+  tourWanted = false;
+  if (running && !handedOver && !document.querySelector('dialog[open]') && !$('overlay').innerHTML.trim()) tour.maybeStart();
+}
 $('fullscreen').onclick = () => layout.toggleFullscreen();
 // A phone's or tablet's file picker turns the accept list into file types it knows; .sav and .dat are none of them, and
 // a downloaded zip often has a general type, so the picker could grey out the very file. The page checks each file
@@ -1443,8 +1553,12 @@ function runEngine(files, info) {
       setSync?.run();                                   // the cloud's data sets come in while the game starts
       settings.refresh();                               // the engine's early-access locks of new options (settings.js)
       $('help-tour-row').hidden = false;
-      // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows.
-      setTimeout(() => { if (running && !handedOver && !document.querySelector('dialog[open]') && !$('overlay').innerHTML.trim()) tour.maybeStart(); }, 1500);
+      // The cards that waited for the game, one at a time; a Show me of What's new chosen before the game started.
+      cards.refresh();
+      whatsNew.gameRuns();
+      // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows,
+      // and after the cards (tryTour).
+      setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
@@ -1626,6 +1740,8 @@ function requirements(info) {
 }
 
 function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
+  stopped = true;                                    // no game to wait for: the cards show with the box (cards.js)
+  try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   status(() => t('This browser cannot run the game'));
   const device = appleMobile(), system = device === 'iPad' ? 'iPadOS' : 'iOS';
   overlay(() => `<h1>${t('This browser cannot run the game')}</h1><ul>${problems.map((p) => `<li>${esc(shown(p))}</li>`).join('')}</ul>
@@ -1790,8 +1906,14 @@ async function start() {
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
   status(() => t('Checking the files…'));
   let info;
-  try { info = await (await fetch('/files.json')).json(); }
-  catch (e) { fail({ key: 'The server does not answer' }, String(e)); return; }
+  try {
+    const r = await fetch('/files.json');
+    info = await r.json();
+    tabGameSet(r.ok ? info?.game ?? null : null);
+    // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
+    if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
+  }
+  catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${hasJspi() ? '' : '; this browser has no JSPI'}`);
@@ -1800,7 +1922,7 @@ async function start() {
       { key: 'First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).', vars: { files: info.missing.slice(0, 6).map((m) => m.path).join(', ') } });
     return;
   }
-  stats = startStats({ info, log, isRunning: () => running, state: folderState,
+  stats = startStats({ info, log, isRunning: () => running, state: folderState, inPlay: () => saveInPlay(), signedIn: () => Boolean(account.me?.user),
     extra: () => ({ engine: `${info.chosen.suspend ?? 'unknown'} ${info.chosen.version}`, vault: Boolean(vault?.active), cloud: Boolean(account.me?.user?.cloud) }) });
   mountStatsChoice(info);
   // The page's footer, with the video guides (CM_YOUTUBE_URL), again in a language chosen later.
@@ -1877,6 +1999,8 @@ async function start() {
   const [have, kept] = await Promise.all([cachedBytes(cache, info.files), keepStorage()]);
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
+  // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
+  await whatsNew.atStart({ returning: have > 0 || tour.seenHere });
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
@@ -1931,6 +2055,13 @@ async function start() {
     await compiled;
     if (turnGone) return;
     if (!compileError) {
+      // A file of another size than this page's list says: a page from the service worker's kept copy, older than the
+      // server's files (release.js, reloadForNewer). It loads again, once, from the server.
+      if (/^\{path\}: (\{got\} of|more than) \{size\} bytes$/.test(e?.key ?? '')
+        && await reloadForNewer({ current: info.release })) {
+        log(`page: ${e.message}: this page (${info.release}) is older than the server's files, so it loads again`);
+        return;
+      }
       // Not a dropped connection when the browser had no memory for the file: fail() says what to do then.
       fail({ key: 'A game file did not load' }, OUT_OF_MEMORY.test(String(e?.message ?? e)) ? { key: '{error}.', vars: { error: errorMsg(e) } }
         : { key: '{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } });

@@ -61,7 +61,9 @@
  * The tables below are read from 0x53a610..0x53a8a4 in that order. It pushes esi (esp - 4). It returns eax =
  * the vector, ecx = the upper half of the player pointer and the sign-extended byte at staff + 0x58 in cx, and
  * edx = the staff. */
+#include "regen_rules_game.h"
 #include "win.h"
+#include "manager_options.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -255,6 +257,7 @@ static void hot_mode_read(void)
 
 RT_WRAP(007ae350, list_has_id)
 {
+    win_work_tick();
     hot_mode_read();
     if (hot_mode == 2) { o_007ae350(); return; }
     if (hot_mode == 1) {
@@ -314,6 +317,7 @@ static int human_club_check(void)
 
 RT_WRAP(0053a610, attr_vector)
 {
+    win_work_tick();
     hot_mode_read();
     if (hot_mode == 2) { o_0053a610(); return; }
     if (hot_mode == 1) {
@@ -328,6 +332,7 @@ RT_WRAP(0053a610, attr_vector)
 RT_WRAP(00600a50, human_club)
 {
     win_sort_step();                          /* the browser's page has a moment in a day's long work (user32.c) */
+    win_work_tick();
     hot_mode_read();
     if (hot_mode == 2) { o_00600a50(); return; }
     if (hot_mode == 1) {
@@ -475,7 +480,9 @@ RT_WRAP(0069ba50, job_vacancy_index)
 {
     if (!vacancy_depth++) vacancy_esp = cpu.esp;
     ridx.valid = 0;
+    manager_vacancy_begin(rt_arg(0));
     o_0069ba50();
+    manager_vacancy_end();
     ridx.valid = 0;
     if (--vacancy_depth < 0 || rt_unwinding) vacancy_depth = 0;
 }
@@ -504,7 +511,16 @@ RT_WRAP(007a82b0, regen_writer_007a82b0) { ridx.valid = 0; o_007a82b0(); ridx.va
 void o_007a8470(void); /* remove_player_data_from_pool */
 RT_WRAP(007a8470, regen_writer_007a8470) { ridx.valid = 0; o_007a8470(); ridx.valid = 0; }
 void o_007a8510(void); /* add_retirement */
-RT_WRAP(007a8510, regen_writer_007a8510) { ridx.valid = 0; o_007a8510(); ridx.valid = 0; }
+RT_WRAP(007a8510, regen_writer_007a8510)
+{
+    if (regen_rules_keeps_playing(rt_arg(0), rd32(g_mem, cpu.esp))) {     /* 0.8.0: fewer or no retirements. No caller reads the result. */
+        rt_ret_stdcall(0, 1);
+        return;
+    }
+    ridx.valid = 0;
+    o_007a8510();
+    ridx.valid = 0;
+}
 void o_007a8690(void); /* remove_retirement */
 RT_WRAP(007a8690, regen_writer_007a8690) { ridx.valid = 0; o_007a8690(); ridx.valid = 0; }
 void o_007a8780(void);
@@ -516,6 +532,7 @@ RT_WRAP(007adcd0, regen_writer_007adcd0) { ridx.valid = 0; o_007adcd0(); ridx.va
 
 RT_WRAP(0069fc60, llist_has_id)
 {
+    win_work_tick();
     hot_mode_read();
     if (hot_mode == 2) { o_0069fc60(); return; }
     if (hot_mode == 1) {

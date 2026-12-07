@@ -311,15 +311,56 @@ extern void (*rt_on_bad_call)(uint32_t target, uint32_t from);
 
 /* Replacement functions. RT_REPLACE marks a function of the original that the runtime replaces; the
  * recompiler reads these lines to leave it out. RT_IMPORT is the same for an import, by name. */
+/* Coverage (test aid, speed track H10): in a coverage build (CMake RECOMP_COVERAGE_BUILD=ON, which defines
+ * RECOMP_COVERAGE_BUILD and passes --coverage to the recompiler) every translated function and every RT_REPLACE and
+ * RT_WRAP function has a site in the section rt_cov that its first line marks; RECOMP_COVERAGE=<file> writes the
+ * marked sites at exit (win/coverage.c). The mark is one byte store and changes no state of the game, but costs 3 to
+ * 4 % of a game day, so other builds have no marks: the macros below are then those of before. Mach-O and ELF only. */
+typedef struct { uint32_t addr; uint8_t kind, hit; uint16_t pad; } RtCovSite;
+enum { RT_COV_FUNC = 1, RT_COV_HOOK = 2 };
+#if defined(RECOMP_COVERAGE_BUILD) && defined(__APPLE__)
+#define RT_COV_SECTION __attribute__((section("__DATA,rt_cov"), used, aligned(8)))
+#elif defined(RECOMP_COVERAGE_BUILD) && defined(__ELF__)
+#define RT_COV_SECTION __attribute__((section("rt_cov"), used, aligned(8)))
+#endif
+#ifdef RT_COV_SECTION
+#define RT_COV(a, kind) do { static RtCovSite rt_cov_site_ RT_COV_SECTION = {(a), (kind), 0, 0}; \
+                             *(volatile uint8_t *)&rt_cov_site_.hit = 1; } while (0)
+#else
+#define RT_COV(a, kind) do { } while (0)
+#endif
+
+#ifdef RT_COV_SECTION
+#define RT_REPLACE(addr, name) static void rt_hook_##addr(void); \
+    void f_##addr(void) { RT_COV(0x##addr##u, RT_COV_HOOK); rt_hook_##addr(); } static void rt_hook_##addr(void)
+#define RT_WRAP(addr, name) static void rt_hook_##addr(void); \
+    void f_##addr(void) { RT_COV(0x##addr##u, RT_COV_HOOK); rt_hook_##addr(); } static void rt_hook_##addr(void)
+#else
 #define RT_REPLACE(addr, name) void f_##addr(void)
-#define RT_IMPORT(name) void imp_##name(void)
 /* RT_WRAP marks a function that the runtime wraps: the recompiler writes the translation as o_<addr>,
  * and every call goes to the runtime's f_<addr>, which can change the arguments and call o_<addr>. */
 #define RT_WRAP(addr, name) void f_##addr(void)
+#endif
+#define RT_IMPORT(name) void imp_##name(void)
 
 /* The size of the screen that the original draws: 800x600 in classic mode, 1280x800 in widescreen
  * mode. The constants of tools/recomp/widescreen.py read these. */
 extern uint32_t rt_screen_w, rt_screen_h;
+
+/* Screen fixes (0.8.0 slice 18). rt_text_size (win/text_size.c): a text size, baseline or line height of the
+ * font engine, times 1.2 in widescreen with text_size = large, else unchanged (tools/recomp/text_size.py).
+ * rt_squad_edge (win/squad_columns.c): the value that the squad list compares ebx with at 0x45c016: 4, or 8
+ * for three columns (tools/recomp/squad_columns.py). */
+uint32_t rt_text_size(uint32_t v);
+uint32_t rt_squad_edge(void);
+
+/* The candidate loop of fill_shortlist_slot 0x83f3a0 (win/hot_dates.c, tools/recomp/shortlist_prefetch.py at
+ * 0x83fa25): prefetches the staff and contract records of later rows. It reads and writes nothing of the game. */
+void rt_shortlist_prefetch(uint32_t rows, uint32_t row, uint32_t esp);
+void rt_club_loop_prefetch(uint32_t next, uint32_t esp);
+/* The flag byte of get_future_transfer 0x8cca10 for later rows of the same loop (win/hot_memory.c,
+ * tools/recomp/memory_prefetch.py at 0x83fa28). It reads and writes nothing of the game. */
+void rt_future_flag_prefetch(uint32_t rows, uint32_t row, uint32_t esp);
 
 /* The start year of the game (0.6.0 slice 11, src/recomp_rt/win/season.c): 2001 in the base game. The year
  * sites of tools/recomp/seasons.py read it in place of the constants 2001, 2002 and 2003. */
@@ -351,8 +392,6 @@ int rt_manager_attributes(void);                  /* a human manager's own attri
 int rt_all_jobs(void);                            /* Job Information lists every nation's jobs (win/all_jobs.c) */
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
 uint32_t rt_board_veto_unrealistic(void);        /* the veto at 0x8cdc55, 0 with board_allows_any_fee (win/board_veto.c) */
-int rt_hidden_active(void);                      /* the player profile in four columns (win/groups.c) */
-void rt_hidden_columns(uint32_t esp);            /* its 4th column's pair of area bytes (win/groups.c) */
 /* 1 when the fix of group 0 (captain), 1 (players), 2 (daily), 3 (stats), 4 (loans), 5 (squads), 6 (officials), 7
  * (training), 8 (contracts), 9 (schedules) or 10 (fitness) of the reads that depend on where memory lies acts (open
  * item 138b; win/layout_reads.c, tools/recomp/layout_reads.py). RECOMP_LAYOUT_FIXES=keep... turns it off. */
@@ -406,6 +445,7 @@ int rt_referee_ranges_repair(void);
 /* Sets rt_on_bad_call to the report of win/original_faults.c: the competitions whose stages cannot be called. */
 void rt_bad_call_hook(void);
 void rt_squad_move_set(uint32_t manager, uint32_t staff, int down);
+uint32_t rt_config_loan_refused(uint32_t staff, uint32_t b_side, uint32_t club);
 void rt_squad_move_test(void);
 /* Test runs at the first start report (season_report.c): RECOMP_SQUAD_LOAN_TEST=1, a human move of a loanee of a linked
  * pair (issue 159, win/original_faults.c); RECOMP_COMP_MENU_TEST=1, the competition menu of each history screen (issue
@@ -457,6 +497,23 @@ void rt_match_day_set_place(uint32_t list);
 /* Test switch RECOMP_TEST_MARKET_WEEKLY (open item 193, win/market_weekly.c, tools/recomp/market_weekly.py at
  * 0x5cdc4e): the Enable Computer Bids flag that the day loop reads, 0 on days that are not Mondays when it is on. */
 uint32_t rt_market_bids_flag(uint32_t flag);
+/* The test turbo, level 4 (win/turbo.c, tools/recomp/turbo_steps.py): 1 when the staff pass skips a block for
+ * this staff id today. */
+int rt_turbo_skip_staff_block(uint32_t id);
+/* Inflation (0.8.0 slice 13, win/inflation_frame.c, tools/recomp/inflation.py): a money constant at today's level. */
+uint32_t rt_infl_fee(uint32_t v);
+uint32_t rt_infl_wage(uint32_t v);
+uint32_t rt_infl_income(uint32_t v);
+uint32_t rt_infl_pay(uint32_t v);           /* a sum of wages: the wage factor, not the cap of one wage */
+uint32_t rt_infl_fee_2001(uint32_t v);      /* a fee or value of today in 2001 pounds */
+uint32_t rt_infl_days_pay(uint32_t days, uint32_t wage);    /* days x wage, at most 2^31 - 1 */
+double rt_infl_fee_d(double v);
+double rt_infl_wage_d(double v);
+double rt_infl_income_d(double v);
+uint32_t rt_infl_pending(uint32_t v);       /* a pending fee inside get_transfer_budget, in 2001 pounds */
+/* Rule option "Hide private bids" (0.8.0 slice 6, win/private_bids.c, tools/recomp/private_bids.py at 0x8ce052): 1 for
+ * the private bid of a computer club with the option on. */
+uint32_t rt_private_bid_hidden(uint32_t offer);
 /* The dates of a season database's player_setup.cfg (open item 229, win/player_setup.c, tools/recomp/player_setup.py
  * in player_setup_apply_line 0x7a3a10): a year of the file (low 16 bits) moved by the rule of the database's contract
  * ends in a season game; the high bits stay. */
@@ -590,6 +647,7 @@ uint32_t rt_jap_emp_place(uint32_t original, uint32_t mult, uint32_t add);
 /* Russia and Turkey at their real counts (0.7.2 league sizes, slice 12, win/season_sizes_rus.c,
  * tools/recomp/sizes_rus_tur.py): 18 in the base game. */
 uint32_t rt_rus_first_take(uint32_t obj);
+uint32_t rt_rus_prm_days_bytes(void);     /* 0.7.4: the match days of RusPrm::create_schedule: 31, in every game */
 /* J1 halves of the row's count (0.7.2 league sizes, slice 14, D8; win/season_sizes_asia.c, tools/recomp/sizes_asia.py):
  * the first round of the second half and the matches of a club in a half; the original in the base game. */
 uint32_t rt_jap_half_rounds(uint32_t league, uint32_t original);
@@ -729,7 +787,10 @@ void rt_intl_cup_asian_pick(uint32_t self, uint32_t list, uint32_t count, uint32
  * new stage array after the step of start_new_season. Each gives the original's value for an edition of 12
  * teams and in the base game. */
 uint32_t rt_intl_copa_ko(uint32_t self, uint32_t original);
+uint32_t rt_intl_copa_ko_ctor(uint32_t self, uint32_t original);
+uint32_t rt_intl_copa_size(uint32_t self);
 uint32_t rt_intl_copa_groups(uint32_t self, uint32_t original);
+uint32_t rt_intl_copa_group_size(uint32_t self, uint32_t group);
 void rt_intl_copa_stages(uint32_t self);
 /* The OFC Nations Cup of 8 teams (win/season_intl_ofc.c): the size of a group (3), 4 when the draw holds 8 teams or
  * the one group of 4, 6 for the one group of 6 (2004). */
@@ -765,11 +826,43 @@ uint32_t rt_nl_group_stages(uint32_t self, uint32_t original);
 uint32_t rt_copa_first_year(uint32_t self, uint32_t year);
 uint32_t rt_copa_next_year(uint32_t self, uint32_t year, uint32_t step);
 
+/* The regen fixes (0.8.0 slice 10, win/regen_rules.c, tools/recomp/regen_rules.py): the squad size from which a club
+ * gets no new player, and the count of players below which a nation that is not loaded gets the older ages. */
+uint32_t rt_regen_club_limit(void);
+uint32_t rt_regen_older_limit(void);
+/* The rule options of slice 28 in the same file: the nation whose ages a new player gets, the ages of the new game's
+ * checks, the retirement ages of staff who do not play, the squad of a club with a B team, the made-up players of a
+ * new game, and the complaints about a new training position. */
+uint32_t rt_regen_age_nation(uint32_t nation);
+uint32_t rt_any_age(uint32_t original, uint32_t wide);
+/* The fixed years of the new game's player set-up 0x535a80 in a later season (state audit H6b, win/season_dates.c,
+ * tools/recomp/setup_years.py): a year moved by the start year less 2001, and a date joined year moved by the shift
+ * of the data's dates joined. Both give the original's year in a 2001 start. */
+uint32_t rt_setup_year(uint32_t year);
+uint32_t rt_setup_joined_year(uint32_t year);
+uint32_t rt_manager_retires(uint32_t original, uint32_t later);
+uint32_t rt_b_team_squad(void);
+uint32_t rt_new_game_regens(uint32_t original, uint32_t kept, uint32_t players_kept, uint32_t preferences_kept);
+int rt_no_position_complaints(void);
+
 /* The reserve of blank staff rows that a database load makes (0.6.0, src/recomp_rt/win/staff_reserve.c):
  * 23,000 in the original. The sites of tools/recomp/staff_reserve.py read it. rt_staff_reserve_size() sets
  * it for the load that runs (the first sizing site) and returns it. */
 extern uint32_t rt_staff_reserve;
 uint32_t rt_staff_reserve_size(void);
+
+/* The blank name rows that a load adds to a name table (0.8.0 slice 32, src/recomp_rt/win/name_rows.c): 0 first, 1
+ * second, 2 common names. 0 rows in the original. The sites of tools/recomp/name_rows.py read it. */
+uint32_t rt_name_rows_extra(uint32_t table);
+uint32_t rt_name_rows_first_limit(uint32_t first);      /* the site 0x539db1: first names in a pick of a second name row */
+
+/* Load every player (0.8.0 slice 9, src/recomp_rt/win/load_all.c): 1 when a new game keeps every staff row, and the
+ * rows that the player and preferences tables get more at a load of the database files. The sites of
+ * tools/recomp/load_all.py call them. */
+uint32_t rt_load_all_players(void);
+uint32_t rt_load_all_rows(uint32_t from_save);
+uint32_t rt_load_all_source(uint32_t table, uint32_t row);    /* 0 player, 1 non-player, 2 preferences */
+void rt_load_all_copied(void);
 
 /* The buffer of the game list's names (0.7.0 slice 4a, src/recomp_rt/win/game_list.c): 51 slots of 50 bytes and
  * 2 more, in place of the global 0xdd6cd0 of 10 slots. The sites of tools/recomp/game_list.py read it. */
@@ -789,6 +882,8 @@ uint32_t rt_full_player_search_shown(uint32_t passed);
 /* Attribute groups (#43, src/recomp_rt/win/groups.c): the cells of the player profile's attribute table
  * and their place. The constants of tools/recomp/attribute_groups.py read these. */
 uint32_t rt_groups_cells(uint32_t esp);
+int rt_hidden_active(void);                      /* the player profile in four columns (win/groups.c) */
+void rt_hidden_columns(uint32_t esp);            /* its 4th column's pair of area bytes (win/groups.c) */
 uint32_t rt_groups_table(void);
 uint32_t rt_groups_count(void);
 
@@ -800,6 +895,39 @@ uint32_t rt_net_classic_y(uint32_t v, int far_edge);
 uint32_t rt_net_screen_x(uint32_t v, int far_edge);
 uint32_t rt_net_screen_y(uint32_t v, int far_edge);
 void rt_net_rect_in16(uint32_t x1_at, uint32_t y1_at, uint32_t x2_at, uint32_t y2_at);
+/* The transfer and contract rule options (0.8.0 slice 26, win/rule_transfers.c, tools/recomp/rule_transfers.py). */
+uint32_t rt_transfer_rule(uint32_t id);      /* 1 when the rule option is on */
+uint32_t rt_wage_asked(uint32_t type);
+uint32_t rt_signing_fee(uint32_t fee);
+uint32_t rt_hearing_days(uint32_t days);
+uint32_t rt_euro_mark(uint32_t staff, uint32_t fixture, uint32_t mark);
+/* The loan rule options (0.8.0 slice 27, win/rule_loans.c, tools/recomp/rule_loans.py). */
+uint32_t rt_loan_rule(uint32_t id);          /* 1 when the rule option is on */
+uint32_t rt_loan_limit(uint32_t original);   /* the most loans, the original's number or more */
+void rt_loan_message(uint32_t text, uint32_t original);
+uint32_t rt_loan_offer_permit(uint32_t needs);
+uint32_t rt_loan_permit(uint32_t staff, uint32_t club, uint32_t needs);
+uint32_t rt_ai_loan_permit(uint32_t entry_flags);
+uint32_t rt_ai_loan_type(uint32_t entry_flags);
+uint32_t rt_ai_loan_euro(uint32_t contract);
+void rt_loan_signed(uint32_t staff);
+void rt_loan_end_mark(uint32_t staff);
+
+/* The rule option "Creativity and marking fixes" (win/creativity_marking.c, tools/recomp/creativity_marking.py): 1
+ * reads Creativity at 0x6eda39; the byte of a Positioning or Marking sum at 0x6ef644 and 0x6ef6d8. */
+uint32_t rt_creativity_fix(void);
+uint32_t rt_marking_byte(uint32_t sum);
+/* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,
+ * tools/recomp/fitness_keepers.py): 1 when the option is on. */
+uint32_t rt_fitness_fix(void);
+uint32_t rt_keepers_fix(void);
+
+/* Clean sheets (win/clean_sheets.c, tools/recomp/clean_sheets.py) and the last scout rating (win/scout_rating.c,
+ * tools/recomp/scout_rating.py), 0.8.0 slice 21. */
+uint32_t rt_keeper_columns(uint32_t original);
+void rt_clean_sheet(uint32_t data, uint32_t category, uint32_t index, uint32_t entry, uint32_t against);
+void rt_scout_rating(uint32_t search, uint32_t staff, uint32_t ability, uint32_t potential, uint32_t asked);
+void rt_profile_born(uint32_t staff);
 
 /* Arguments and return for replacements: esp points at the return address. */
 static inline uint32_t rt_arg(int i) { return rd32(g_mem, cpu.esp + 4 + 4 * (uint32_t)i); }

@@ -587,11 +587,16 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     const ed = e.target.closest('button[data-edit]');
     if (ed && edit) { dialog.close(); edit(shown.saves[Number(ed.dataset.edit)].name); return; }
     const r = e.target.closest('button[data-remove]');
+    // The cloud sync waits for a reload (account.js paused: the site runs another release): a change in the cloud waits
+    // too. The save here is left as it is, nothing half done (review C41); Reload is above (#saves-reload).
+    const pausedSay = (name, del) => say(del ? { key: 'Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).', vars: { name } }
+      : { key: 'Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).', vars: { name } }, true);
     if (r && cloud()) {
       const name = r.dataset.remove;
+      if (cloud().paused) { pausedSay(name, false); return; }
       r.disabled = true;
       try { await cloud().remove(name); say({ key: '{name} is no longer in the cloud. It stays in this browser.', vars: { name } }); log(`page: ${name} removed from the cloud`); }
-      catch (err) { say({ key: '{name} was not removed: {why}', vars: { name, why: errText(err) } }, true); }
+      catch (err) { if (err?.paused) pausedSay(name, false); else say({ key: '{name} was not removed: {why}', vars: { name, why: errText(err) } }, true); }
       render();
       return;
     }
@@ -599,6 +604,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     if (d) {
       const backup = d.dataset.delete === 'backup', f = (backup ? shown.backups : shown.saves)[Number(d.dataset.i)];
       const inCloud = !backup && cloud()?.status(f.name, f) === 'cloud';
+      if (inCloud && cloud().paused) { pausedSay(f.name, true); return; }
       // A save goes with its older copies: nothing else would ever use them.
       const copies = backup ? [] : copiesOf(FS, f.name), n = copies.length;
       const ask = backup ? { key: 'Delete this older copy of {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
@@ -614,7 +620,10 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         sync();
         say(backup ? { key: 'The older copy of {name} is deleted.', vars: { name: f.name } } : { key: '{name} is deleted.', vars: { name: f.name } });
         log(`page: deleted the ${backup ? 'older copy' : 'save'} ${f.name}`);
-      } catch (err) { say({ key: '{name} was not deleted: {why}', vars: { name: f.name, why: errText(err) } }, true); }
+      } catch (err) {
+        if (err?.paused) pausedSay(f.name, true);
+        else say({ key: '{name} was not deleted: {why}', vars: { name: f.name, why: errText(err) } }, true);
+      }
       render();
       return;
     }

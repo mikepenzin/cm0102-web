@@ -68,8 +68,6 @@
  * - the honours: slot +0x30 of the class is 0x595160, a jump to stage 1's (the knockout's Cup::record_season_honours
  *   0x519a90). With no stage the class takes League::record_season_honours 0x684640: the group's first is the winner,
  *   the second the runner-up (rows 0 and 1 of +0xb1, 0x68465b..0x68465d).
- * A game that passed the season change before the edition in a build before 0.7.0 holds it with +0x2c 2 and the
- * original's draw date: it keeps the original's two groups of 3 and their path (one_group_staged).
  *
  * The edition of 6 (2004, int-continental-32 and -43; https://www.rsssf.org/tables/04oc.html and
  * https://en.wikipedia.org/wiki/2004_OFC_Nations_Cup, read 5 November 2026): Australia and New Zealand with the four
@@ -80,7 +78,7 @@
  * - set_up_rules: the stage count +0x2c becomes 1 (the final); the draw date stays the original's;
  * - the group template (six_template): the 5 real days, so the League scheduler makes a round robin of 3 fixtures a
  *   day;
- * - the draw: the original's six (the first round is not played: the six are the original's choice, inference);
+ * - the draw: the original's six, with the four qualified teams of the first round (slice 28c);
  *   create_group_table makes 6 rows (the sites of seasons.py), create_group_stage (group B) is skipped, the predicted
  *   places are 1 to 6 and the group's progress codes are its places;
  * - advance_stage (ofc_advance): at the group's end the final of its first two, a Cup_Stage in stage[0];
@@ -88,6 +86,8 @@
  * A save made in the edition by an older build keeps the original's two groups of 3 and its path. */
 #include "win.h"
 #include "season_intl.h"
+#include "season_nat_qual.h"          /* 0.7.4 slice 28c: the qualifying rounds */
+#include "season_shape.h"
 #include "season_uefa_days.h"         /* season_day_of_year */
 
 #include <stdio.h>
@@ -210,13 +210,32 @@ static int one_group(uint32_t self)
     return e && e->teams == ONE_GROUP;
 }
 
-/* 1 when the class holds that edition as this build sets it up (+0x2c 0, season_intl_ofc_rules, which runs from
- * set_up_rules 0x799690 at the start_new_season of the edition before). A game that passed that season change in a
- * build before 0.7.0 keeps the original's two groups (+0x2c 2, the draw on 5 March of the edition year), and the
- * original's path then goes on: a draw of one group of 4 there left group B (stage[0]) unbuilt while +0x2c stayed 2,
- * and League::update_for_date 0x6847c0 called the empty slot every day (0x6848f8; a player's 2001 game, loaded in
- * January 2008, stopped on 19 June 2008: "call to 0 ... from 0x6848fb"). */
-static int one_group_staged(uint32_t self) { return one_group(self) && rd32(g_mem, self + STAGE_COUNT) == 0; }
+/* Test switch RECOMP_TEST_OFC_OLD_SETUP=1: the set-up of the edition of one group (season_intl_ofc_rules and
+ * one_group_template) keeps the original's two groups of 3, as a build before 0.7.0 did (one_group came with
+ * a784c812). tests/seasons/ofc_old_setup_run.py makes such a game new: a 2006 start whose 2008 edition is set up
+ * so and drawn by this build (the forum save of 19 June 2008). */
+static int test_old_setup(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *v = getenv("RECOMP_TEST_OFC_OLD_SETUP");
+        on = v && *v == '1';
+        if (on) fprintf(stderr, "recomp: season intl: test: the OFC Nations Cup of one group is set up as before 0.7.0\n");
+    }
+    return on;
+}
+
+/* 1 when set_up_rules sets up the edition of one group (the table's 2008 in a season game). */
+static int one_group_setup(uint32_t self) { return one_group(self) && !test_old_setup(); }
+
+/* 1 when the class holds the edition of one group as this build sets it up (+0x2c 0, season_intl_ofc_rules). The
+ * draw follows the set-up, as six_staged does for the group of 6. A build before 0.7.0 set the 2008 edition up as
+ * the original's two groups of 3 (+0x2c 2, the group template of 3 days, the draw on 8 March 2008). When a later
+ * build drew it as one group of 4, create_group_stage was skipped and stage[0] (group B) stayed empty, group A's
+ * table ended on 19 June 2008, League::update_for_date 0x6847c0 called advance_stage (+0x30 -1 below +0x2c - 1,
+ * 0x6849d1..0x6849e0), and the next day's update called the empty stage[0]: "call to 0 (from 0x6848fb)"
+ * (0x6848ee..0x6848f8). Such a class now draws the original's six. */
+static int one_staged(uint32_t self) { return one_group(self) && rd32(g_mem, self + STAGE_COUNT) == 0; }
 
 /* 1 for the edition of one group of 6 and a final of two legs, in a season game (the table's 2004). */
 static int six_group(uint32_t self)
@@ -291,19 +310,64 @@ static int club_reputation(uint32_t club) { return readable(club) ? (int16_t)rd1
  * six stay. */
 static void draw_one_group(uint32_t self, uint32_t six);
 
+/* The edition of 2016 has no third-place match (int-continental-164 and the edition's page, whose box has no third
+ * place; the others have one). */
+#define NO_THIRD_PLACE 2016
+
+/* The form that the draw made, for the format-row check (0.7.4 slice 28, item C35): an edition's rules row is the one
+ * of the season of its first match or, for the editions of two seasons, both (make_format_table.py compares only the
+ * rows that the table holds). */
+static void note_form(uint32_t self)
+{
+    int n = (int16_t)rd16(g_mem, self + TEAM_COUNT), y = year_of(self);
+    const char *form = n == TEAMS ? (y == NO_THIRD_PLACE ? "G2x4m1|K2x1|K1x1" : "G2x4m1|K2x1|K1x1l&K1x1")
+                       : n == ONE_GROUP && (int16_t)rd16(g_mem, self + MEETINGS) == 2 ? "G1x4m2"
+                       : n == SIX && six_staged(self) ? "G1x6m1|K1x2" : "G2x3m1|K2x1|K1x1l&K1x1";
+    char qual[96], text[160];
+    season_nat_qual_form(0, y, qual, sizeof qual);          /* slice 28c: the qualifying that this game played */
+    if (rt_unwinding) return;
+    snprintf(text, sizeof text, "%s%s", qual, form);
+    season_shape_form(self, y - 1, text);
+    season_shape_form(self, y, text);
+}
+
+/* 0.7.4 slice 28c (C35): the first two of each group of the first round (2004) with Australia and New Zealand, which the
+ * original's six hold. When the round was not played (a save of 0.7.3) the original's six stay. */
+static void draw_six(uint32_t self, uint32_t six)
+{
+    uint32_t won[4], team[SIX];
+    int n = 0;
+    if (season_nat_qual_winners(0, year_of(self), won, 4) != 4 || rt_unwinding) return;
+    for (int k = 0; k < SIX; k++) {
+        uint32_t t = rd32(g_mem, six + 4u * (uint32_t)k), nation = team_nation(t);
+        int32_t id = readable(nation) ? (int32_t)rd32(g_mem, nation) : -1;
+        if (readable(t) && (id == (int32_t)rd32(g_mem, 0x9cf224u) || id == (int32_t)rd32(g_mem, KEY_NEW_ZEALAND))) team[n++] = t;
+    }
+    if (n != 2) return;
+    for (int k = 0; k < 4; k++) team[n++] = won[k];
+    for (int k = 0; k < SIX; k++) wr32(g_mem, six + 4u * (uint32_t)k, team[k]);
+}
+
+static void ofc_draw(uint32_t self);
+
 void season_intl_ofc_draw(uint32_t self)
+{
+    ofc_draw(self);
+    if (!rt_unwinding && season_intl_on() && is_ofc(self)) note_form(self);
+}
+
+static void ofc_draw(uint32_t self)
 {
     if (!season_intl_on() || !is_ofc(self)) return;
     const SeasonIntlEdition *e = season_intl_rule_edition("oceania_nations", year_of(self));
     uint32_t six = rd32(g_mem, self + TEAMS_OF);
     n_kept = 0;
-    if (e && e->teams == ONE_GROUP && readable(six) && (int16_t)rd16(g_mem, self + TEAM_COUNT) == 6) {
-        if (one_group_staged(self)) {
-            draw_one_group(self, six);
-            return;
-        }
-        fprintf(stderr, "recomp: season intl: oceania_nations %d: set up by an older build (%d stages), the "
-                        "original's two groups of 3\n", year_of(self), (int32_t)rd32(g_mem, self + STAGE_COUNT));
+    if (one_staged(self) && readable(six) && (int16_t)rd16(g_mem, self + TEAM_COUNT) == 6) {
+        draw_one_group(self, six);
+        return;
+    }
+    if (six_staged(self) && readable(six) && (int16_t)rd16(g_mem, self + TEAM_COUNT) == SIX) {
+        draw_six(self, six);
         return;
     }
     if (!e || e->teams != TEAMS || !readable(six) || (int16_t)rd16(g_mem, self + TEAM_COUNT) != 6) return;
@@ -382,8 +446,8 @@ static void draw_one_group(uint32_t self, uint32_t six)
  * - 2012, 2016 and 2024 (https://en.wikipedia.org/wiki/2012_OFC_Nations_Cup_qualification, ..._2016_OFC_Nations_Cup,
  *   ..._2024_OFC_Men's_Nations_Cup_qualification): 7 straight with the hosts, 1 from the round of the four lowest.
  * After the table each edition takes the split of the last row (2024, split_of); with changing rules off the split
- * of the start season's edition stays (Q232). Max chose (option b) that the game plays no round: the qualifying
- * places go to the strongest of the next nations of the ranking.
+ * of the start season's edition stays (Q232). 0.7.4 slice 28c plays the rounds (season_nat_qual.c). Where
+ * the game does not play one, the qualifying places go to the strongest of the next nations of the ranking (option b).
  *
  * The ranking is the game's own FIFA ranking: the FIFA_RANKINGS object (its pointer at [0xb74318] +0x1c, read at
  * 0x49c248..0x49c253 by the rankings screen) has at +0 its table, a record of 0x2c bytes for each nation id, +0x10
@@ -487,10 +551,19 @@ static int split_draw(uint32_t self, uint32_t teams[TEAMS], uint32_t *first, uin
     qsort(list, (size_t)n, sizeof list[0], ranked_compare);
     uint32_t direct[TEAMS], qual[2];
     int nd = 0, nq = 0;
+    /* 0.7.4 slice 28c (C35): the qualifying that the game played gives its places, and the nations that did not enter it
+     * go straight. Not played (a save of 0.7.3, changing rules off): as 0.7.0. */
+    uint32_t won[2];
+    int nw = season_nat_qual_winners(0, year, won, places);
+    if (rt_unwinding) return 0;
+    if (nw != places) nw = 0;
+    for (int k = 0; k < nw; k++) qual[nq++] = won[k];
     for (int i = 0; i < n; i++)
-        if (list[i].host) direct[nd++] = list[i].team;
+        if (list[i].host && !team_in(qual, nq, list[i].team)) direct[nd++] = list[i].team;
+    for (int pass = nw ? 0 : 1; pass < 2; pass++)
     for (int i = 0; i < n; i++) {
-        if (list[i].host) continue;
+        if (list[i].host || team_in(qual, nw, list[i].team) || (pass && nw && team_in(direct, nd, list[i].team))) continue;
+        if (!pass && season_nat_qual_enters(0, year, team_nation(list[i].team))) continue;
         if (nd < TEAMS - places) direct[nd++] = list[i].team;
         else if (nq < places) qual[nq++] = list[i].team;
     }
@@ -553,7 +626,17 @@ void season_intl_ofc_rules(uint32_t self)
      * for a league whose size changes, each edition works it out again. A new game is unchanged: the constructor set
      * -1 just before (set_up_rules from the constructor, 0x798994). */
     wr16(g_mem, self + TEAM_MATCHES, 0xffffu);
-    if (one_group(self)) {
+    /* 0.7.4 slice 28c (C35): the draw comes the day after the last match of the qualifying, when that is later than the
+     * original's 5 March. */
+    long last = season_nat_qual_last_day(0, year_of(self));
+    long now = season_intl_abs_day(year_of(self) + (int16_t)rd16(g_mem, self + DRAW_OFFSET), (int16_t)rd16(g_mem, self + DRAW_DAY));
+    int qy, qm, qd;
+    season_from_abs_day(last + 1, &qy, &qm, &qd);
+    if (last && qy == year_of(self) && season_intl_abs_day(qy, season_day_of_year(qy, qm, qd)) > now) {
+        wr16(g_mem, self + DRAW_DAY, (uint16_t)season_day_of_year(qy, qm, qd));
+        wr16(g_mem, self + DRAW_OFFSET, 0);
+    }
+    if (one_group_setup(self)) {
         int year = year_of(self);
         wr32(g_mem, self + STAGE_COUNT, 0);
         if ((int16_t)rd16(g_mem, self + ROUNDS) == ONE_GROUP_DAYS) wr16(g_mem, self + MEETINGS, 2);
@@ -581,6 +664,26 @@ void season_intl_ofc_rules(uint32_t self)
     wr32(g_mem, self + STAGE_COUNT, 2);
 }
 
+/* A load (intl_loaded, season_intl.c): a save made after such a draw (see one_staged) holds group A's table of 4
+ * rows (+0x3e), +0x2c 2, +0x30 -1 and an empty stage[0]. Its group plays the 3 days of the original's template, and
+ * the day after its table is complete the game stopped (the forum save of 19 June 2008, made in 0.7.3). The class
+ * then becomes the edition of one group that it holds: +0x2c 0, so League::update_for_date ends the edition when the
+ * table is complete (0x6849d1..0x6849e8: +0x30 -1 is not below +0x2c - 1), the honours come from
+ * League::record_season_honours 0x684640 (season_intl_ofc_honours) and the progress codes are the places
+ * (ofc_progress). The next set_up_rules (start_new_season 0x799951) gives +0x2c its 2 and a new stage array
+ * (season_intl_ofc_rules). Each pair has met once: the fixtures were made from the template of 3 days. */
+void season_intl_ofc_loaded(uint32_t self)
+{
+    if (!season_intl_on() || !is_ofc(self) || !one_group(self) || rd32(g_mem, self + STAGE_COUNT) != 2 ||
+        (int16_t)rd16(g_mem, self + GROUP_ROWS) != ONE_GROUP || (int32_t)rd32(g_mem, self + CURRENT_STAGE) != -1)
+        return;
+    uint32_t stages = rd32(g_mem, self + STAGES);
+    if (readable(stages) && rd32(g_mem, stages)) return;            /* group B was built: the original's groups */
+    wr32(g_mem, self + STAGE_COUNT, 0);
+    fprintf(stderr, "recomp: season intl: oceania_nations %d: a group of 4 drawn on the set-up of two groups of 3 (a "
+                    "game begun before 0.7.0), now the edition of one group\n", year_of(self));
+}
+
 /* The real match days of the edition of one group, the year as an offset from the edition year. */
 static const SeasonNlDate one_group_days[] = {
     {17, 11, -1}, {21, 11, -1}, {14, 6, 0}, {21, 6, 0}, {6, 9, 0}, {10, 9, 0}, {15, 10, 0}, {19, 11, 0},
@@ -593,7 +696,7 @@ static int one_group_template(uint32_t self)
 {
     uint32_t sp = cpu.esp;
     int stage = (int8_t)rd8(g_mem, sp + 4u);
-    if (stage != -1 || !one_group(self)) return 0;
+    if (stage != -1 || !one_group_setup(self)) return 0;
     int year = year_of(self), ty = (int16_t)rd16(g_mem, GAME_DATE + 2), td = (int16_t)rd16(g_mem, GAME_DATE);
     long from = season_intl_abs_day(year - 1, season_day_of_year(year - 1, 10, 1));
     if (ty >= 1900 && season_intl_abs_day(ty, td) > from) from = season_intl_abs_day(ty, td);
@@ -734,58 +837,6 @@ static uint32_t table_club(uint32_t self, int row)
     return !rt_unwinding && readable(r) ? rd32(g_mem, r) : 0;
 }
 
-/* A save that crossed builds (the browser's report of 25 November 2026: a 2001 game with changing rules on, saved in
- * April 2008). The 2008 edition was set up (set_up_rules, when the 2004 edition ended) by a build without the edition
- * of one group, so it kept +0x2c 2, the original's draw date (5 March), one meeting and the +0xa7 of the groups of 3
- * of 2004 (2, the fault season_intl_ofc_rules mends for a new edition), and drawn by this build, which drew the group
- * of 4 and made no group B (ofc_group_b). With +0xa7 2 the group was complete after two of its three rounds (16 and
- * 18 June 2008); update_for_date then called the original's advance (+0x30 < +0x2c - 1, 0x6849d1..0x6849e0), which
- * steps +0x30 from -1 to 0, group B's place (0x799a4b..0x799a4c), and on its next pass called stage[0], a null
- * pointer, through vtable +0x14 (0x6848ee..0x6848f8): "call to 0, which is not a recompiled function (from 0x6848fb)".
- * A draw by this build of an edition set up so now keeps the original's two groups of 3 (one_group_staged,
- * season_intl_ofc_draw). A save drawn before that change holds the group of 4 already: the edition of one group that is
- * drawn (+0x45, its fixtures made) with +0x2c above 0, +0x30 -1 and no stage in slot 0 takes the stage count 0 that
- * season_intl_ofc_rules gives it, and +0xa7 the group's own count, (rows +0x3e - 1) x meetings +0x3c (the League's
- * rule, 0x684817..0x684830). The League then ends the edition after the group's last round (0x6849e8..0x684a9e) with
- * the group's honours (season_intl_ofc_honours). It runs at the load (season_intl_ofc_loaded), and in advance_stage for
- * an object the load did not reach. The meetings and the draw date stay the older build's: the group plays once each,
- * on the days it has. Before the draw, and in a save whose draw made the original's two groups of 3 (group B in slot
- * 0), nothing changes. */
-static int one_group_unstaged(uint32_t self)
-{
-    uint32_t stages = rd32(g_mem, self + STAGES);
-    int rows = (int16_t)rd16(g_mem, self + GROUP_ROWS), meetings = (int16_t)rd16(g_mem, self + MEETINGS);
-    return one_group(self) && rd32(g_mem, self + 0x45u) && rows > 1 && meetings > 0 &&
-           (int32_t)rd32(g_mem, self + STAGE_COUNT) > 0 && (int32_t)rd32(g_mem, self + CURRENT_STAGE) == -1 &&
-           (!readable(stages) || !rd32(g_mem, stages));
-}
-
-static void one_group_repair(uint32_t self, const char *when)
-{
-    int rows = (int16_t)rd16(g_mem, self + GROUP_ROWS), meetings = (int16_t)rd16(g_mem, self + MEETINGS);
-    wr32(g_mem, self + STAGE_COUNT, 0);
-    wr16(g_mem, self + TEAM_MATCHES, (uint16_t)((rows - 1) * meetings));
-    fprintf(stderr, "recomp: season intl: oceania_nations %d: one group with two stages and no group B (a save of an "
-                    "older build): no stage, %d matches each (%s)\n", year_of(self), (rows - 1) * meetings, when);
-}
-
-#define ENTRIES 0x00b63d60u             /* league table entries, 0x48 bytes: +0xc the count, +0x10 the competitions */
-#define ENTRY_SIZE 0x48u
-#define ENTRY_COUNT 35
-
-void season_intl_ofc_loaded(void)
-{
-    if (!season_intl_on()) return;
-    for (uint32_t e = 0; e < ENTRY_COUNT; e++) {
-        uint32_t at = ENTRIES + e * ENTRY_SIZE, arr = rd32(g_mem, at + 0x10u);
-        int32_t n = (int32_t)rd32(g_mem, at + 0xcu);
-        for (int32_t k = 0; readable(arr) && k < n && k < 256; k++) {
-            uint32_t obj = rd32(g_mem, arr + 4u * (uint32_t)k);
-            if (is_ofc(obj) && one_group_unstaged(obj)) one_group_repair(obj, "load");
-        }
-    }
-}
-
 void o_007999d0(void);
 
 /* advance_stage 0x7999d0 (vtable +0x28), thiscall (), ret 0: League::update_for_date 0x6847c0 calls it when the group
@@ -800,16 +851,10 @@ void o_007999d0(void);
  * (0x685dd0..0x685e5e). The class's callbacks read a stage number below 1 as a group (set_club_progress 0x79a49e,
  * build_fate_news_text 0x799306, update_staff_records_for_status 0x799765), so in this edition, which has no group B
  * (stage 0 in the original), their wraps give them 1 for stage 0. The final's first leg is on 9 October of the edition
- * year, or a week after today when that comes later. The edition of one group set up by an older build: see
- * one_group_unstaged. */
+ * year, or a week after today when that comes later. */
 RT_WRAP(007999d0, ofc_advance)
 {
     uint32_t self = cpu.ecx;
-    if (one_group_unstaged(self)) {         /* not repaired at the load (season_intl_ofc_loaded) */
-        one_group_repair(self, "advance");
-        rt_ret_cdecl(0);
-        return;
-    }
     if (!six_staged(self) || (int32_t)rd32(g_mem, self + CURRENT_STAGE) != -1) {
         o_007999d0();
         return;
@@ -1032,7 +1077,12 @@ void season_intl_ofc_template(void (*original)(void))
     uint32_t self = cpu.ecx;
     int stage = (int8_t)rd8(g_mem, cpu.esp + 4u);
     if (one_group_template(self) || six_template(self)) return;
+    uint32_t rounds = rt_arg(1);
     original();
+    /* The knockout's rounds: the semi-finals, the final and the third place (0x8c at 0x79927a), the last record. */
+    if (!rt_unwinding && stage == 1 && season_intl_on() && is_ofc(self) && year_of(self) == NO_THIRD_PLACE &&
+        readable(rounds) && rd16(g_mem, rounds) == 3)
+        wr16(g_mem, rounds, 2);
     if (rt_unwinding || stage > 0 || !drawn8(self)) return;
     second_slots(cpu.eax);
 }

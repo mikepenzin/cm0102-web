@@ -47,6 +47,8 @@ int season_sizes_on(void);
 /* The most earlier starts of 7 days of a file's date template: 13 for the Brazilian Série A and B, else
  * SEASON_TEMPLATE_EARLIER (season_sizes_bra.c). */
 int season_sizes_bra_earlier(const char *file);
+/* 0.7.4 slice 21: the dates that the template keeps free for a second stage after the table (0: none). */
+int season_sizes_bra_extra(uint32_t obj, const char *file);
 
 /* After the places of season_sizes_rules, with the size engine on: Série A and B with the row's two meetings play
  * no play-off (0.7.2 league sizes, slice 17, D11; season_sizes_bra.c). */
@@ -72,6 +74,9 @@ void season_sizes_asia_rules(uint32_t obj, const char *file);
  * season_places_fin_no_playoff: 1 when the Veikkausliiga's row of the edition's own real season has no play-off. */
 int season_places_jap_cross(int season);
 int season_places_jap_grows(int season, int direct);
+/* 1 when a club of the databases played in the K League (the clubs of the rules table's lists, 2001 to 2026, with their
+ * earlier names); no university, school, academy or city hall side. */
+int season_places_kor_club(const char *name);
 int season_places_jap_j2_down(int edition);
 int season_places_fin_no_playoff(int edition);
 
@@ -148,6 +153,7 @@ int season_sizes_row_up(uint32_t obj, const char *file);
  * edition's year; NULL with the sizes off, no row, or a row of another real season (edition 2003 plays row 2003,
  * whose real season is 2004). */
 const char *season_sizes_row_playoffs(uint32_t obj, const char *file);
+const char *season_sizes_row_playoffs_text(uint32_t obj, const char *file);
 
 /* Item 251 (season_sizes_irl.c): in the set_up_rules wrap of IrePrm and IreFirst, the season's play-off between the
  * divisions; and 1 when the create_table of an Irish class takes n clubs. */
@@ -181,6 +187,10 @@ int season_sizes_irl_class_meetings(const char *file, int n, int row_meetings);
 /* The season of the rules row of a league object this edition (the row of the start season with changing rules off),
  * or -1. */
 int season_sizes_row_season(uint32_t obj, const char *file);
+
+/* Runs the size step of the pairs that the chains have noted now (season_divisions.c gre_swap). trigger: a league of
+ * those pairs that has not made its new table. */
+void season_sizes_step_now(uint32_t trigger);
 
 /* The dates of a split league after its split (slice 7, season_split.c): create_schedule of the object for stage -1
  * with the row's meetings, whose wrap plans the season again and gives the dates after the table's rounds in a new

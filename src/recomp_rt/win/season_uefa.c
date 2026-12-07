@@ -32,6 +32,9 @@
 #include "season_uefa_league.h"
 #include "season_uefa_days.h"
 #include "season_comps.h"
+#include "season_ladder.h"
+#include "season_po_shapes.h"
+#include "season_spa_playoffs.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -166,6 +169,9 @@ RT_WRAP(0051f2f0, cup_tie_result)
 {
     uint32_t fixture = rt_arg(1);
     o_0051f2f0();
+    if (!rt_unwinding && season_po_tie_result(fixture)) return;         /* 0.7.4 slice 19b: away goals, then the home side */
+    if (!rt_unwinding && season_ladder_tie_result(fixture)) return;     /* 0.7.4 slice 2: extra time, then the higher place */
+    if (!rt_unwinding && season_spa_po_tie_result(fixture)) return;    /* 0.7.4 slice 11: the same, Spain's third tier */
     if (rt_unwinding || !readable(fixture) || (g_mem[fixture + 0x3d] != 6 && g_mem[fixture + 0x3e] != 6)) return;
     uint32_t rec = rd32(g_mem, fixture + 0x14);
     int32_t id = readable(rec) ? (int32_t)rd32(g_mem, rec) : -1;

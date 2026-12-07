@@ -25,7 +25,7 @@ const GROUPS = () => [
     ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
     ['sharp_picture', t('Sharp picture'), ''],
     ['sound', t('All sound'), t('When the page loads again')],
-    ['attribute_colours', t('Attribute colours'), ''],
+    ['attribute_colours', t('Attribute colours'), '', [['bosman', t('On')], ['classic', t('Classic')], ['off', t('Off')]]],
     ['condition_colours', t('Condition colours'), ''],
     ['foreign_colours', t('Foreign colours'), ''],
     ['match_columns', t('Match columns'), t('When the tactics or match screen opens next')],

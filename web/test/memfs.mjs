@@ -12,5 +12,6 @@ export function memFS() {
     readdir(dir) { return [...files.keys()].filter((p) => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes('/')).map((p) => p.slice(dir.length + 1)); },
     utime(path, a, m) { node(path).mtime = m; },
     unlink(path) { files.delete(path); },
+    rename(from, to) { files.set(to, node(from)); files.delete(from); },
   };
 }

@@ -11,10 +11,15 @@
  *
  * The text goes into the caller's buffer with its size, as the original's (no buffer of the runtime). The base
  * game (start 2001, changing rules off) and RECOMP_SEASON_CODE=off get the original's text. */
+#include "season_bra_third.h"
 #include "season_sizes_arg.h"
+#include "season_sizes_arg_second.h"
 #include "win.h"
+#include "season_bel_third.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_cups.h"
+#include "season_mls.h"
 #include "season_round_names.h"
 #include "season_sizes.h"
 #include "season_swe_groups.h"
@@ -81,6 +86,10 @@ RT_WRAP(004b4850, round_name)
         if (name) part = 0;
     }
     if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
+        name = season_mls_stage_name(context, code);     /* the Division Series and one table of the MLS, 2027-28 */
+        if (name) part = 0;
+    }
+    if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
         name = season_arg_stage_name(context, code);     /* 0.7.2 gap row 48: the Argentine zones */
         if (name) part = 0;
     }
@@ -91,6 +100,12 @@ RT_WRAP(004b4850, round_name)
     }
     if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
         name = season_swe_groups_name(code);             /* issue 106: Norra and Sodra */
+        if (!name) name = season_bel_third_name(code);   /* 0.7.4 slice 13b: VV and ACFF */
+        if (name) part = 0;
+    }
+    if (!name && readable(buf) && size >= 2 && size <= 0x1000) {
+        name = season_bra_third_name(code);              /* 0.7.4 slice 21b: the groups of the Série C */
+        if (!name) name = season_cup_phases_name(code);  /* 0.7.4 slice 24: the one table of a cup */
         if (name) part = 0;
     }
     if (!name) {
@@ -126,7 +141,8 @@ void o_00586fa0(void);
 /* comp_util_format_comp_stage_round_label, cdecl (record, stage, round, style, out, size) */
 RT_WRAP(004bfa30, label_round_name) { with_comp(rt_arg(0), o_004bfa30); }
 /* comp_screens_draw_league_table_tab, cdecl (comp, top, bottom) */
-RT_WRAP(00491380, table_tab_round_name) { with_comp(rt_arg(0), o_00491380); }
+void table_gd_end(void);
+RT_WRAP(00491380, table_tab_round_name) { with_comp(rt_arg(0), o_00491380); table_gd_end(); }   /* the GD column's area ends with the build (table_gd.c) */
 /* The cup views read a cup's round table through +0x45 (not 0 once the draw is made) and +0xa3 (the table: a Cup,
  * docs/research/2026-10-17-cup-round-record.md). The Friendly competition (Friendly::Friendly 0x5c1f80 sets vtable
  * 0x96ae7c at 0x5c1fee) is no cup, but a click on "Friendly" in a fixture list opens its screen, and its first view is
@@ -155,7 +171,12 @@ RT_WRAP(00493ee0, fixtures_tab_round_name) { with_comp(rt_arg(0), o_00493ee0); }
 /* comp_screens_draw_schedule_tab, cdecl (comp, top, bottom): calls 0x4bffc0; tests +0x45 as the rounds tab does */
 RT_WRAP(004947a0, schedule_tab_round_name) { cup_view(rt_arg(0), o_004947a0); }
 /* comp_screens_draw_average_points_tab, cdecl (comp, top, bottom) */
-RT_WRAP(00495050, points_tab_round_name) { with_comp(rt_arg(0), o_00495050); }
+RT_WRAP(00495050, points_tab_round_name)
+{
+    season_arg_second_averages_draw(rt_arg(0));     /* audit H of 0.7.4: not the clubs that are in the Primera */
+    with_comp(rt_arg(0), o_00495050);
+    season_arg_second_averages_draw(0);
+}
 /* printouts_write_league_tables, cdecl (record, file) */
 RT_WRAP(007d8120, printout_round_name) { with_comp(rt_arg(0), o_007d8120); }
 /* Comp::write_progress_text, thiscall: the progress of a club in a competition (calls 0x4bffc0) */

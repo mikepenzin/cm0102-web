@@ -70,10 +70,30 @@ int main(void)
     season_nation_state("Turkey", 2013, &s);
     CHECK(s.squad_foreign == 6 && s.sign_foreign == 10, "Turkey 2013: %d %d", s.squad_foreign, s.sign_foreign);
     /* Gap row 6: 2027/28 is not announced, so the last known rule (14 foreigners signed, 2026/27) stays. */
+    /* Issue 200: 2026/27 is 10+4, at most 14 foreigners in the A list and no matchday limit (TFF, 21 May 2026); the
+     * non-EU cap follows the foreign cap, as TURKEY_RULES gives both one number. */
     season_nation_state("Turkey", 2026, &s);
-    CHECK(s.sign_foreign == 14, "Turkey 2026: %d", s.sign_foreign);
+    CHECK(s.sign_foreign == 14 && s.sign_non_eu == 14 && s.squad_foreign == SEASON_NATION_NONE,
+          "Turkey 2026: %d %d %d", s.sign_foreign, s.sign_non_eu, s.squad_foreign);
     season_nation_state("Turkey", 2027, &s);
-    CHECK(s.sign_foreign == 14, "Turkey 2027: %d", s.sign_foreign);
+    CHECK(s.sign_foreign == 14 && s.squad_foreign == SEASON_NATION_NONE, "Turkey 2027: %d %d", s.sign_foreign,
+          s.squad_foreign);
+    season_nation_state("Turkey", 2015, &s);
+    CHECK(s.squad_foreign == 11 && s.sign_foreign == 14, "Turkey 2015: %d %d", s.squad_foreign, s.sign_foreign);
+    season_nation_state("Turkey", 2021, &s);
+    CHECK(s.squad_foreign == 8 && s.sign_foreign == 14, "Turkey 2021: %d %d", s.squad_foreign, s.sign_foreign);
+    season_nation_state("Turkey", 2022, &s);
+    CHECK(s.squad_foreign == 8 && s.sign_foreign == 14, "Turkey 2022: %d %d", s.squad_foreign, s.sign_foreign);
+    season_nation_state("Turkey", 2024, &s);
+    CHECK(s.squad_foreign == 12 && s.sign_foreign == 14, "Turkey 2024: %d %d", s.squad_foreign, s.sign_foreign);
+    /* Issue 205: no limit of either kind in the Ekstraklasa lifts the signing caps (5 and 5 of POLAND_RULES). */
+    season_nation_state("Poland", 2026, &s);
+    CHECK(s.sign_foreign == SEASON_NATION_NONE && s.sign_non_eu == SEASON_NATION_NONE, "Poland 2026: %d %d",
+          s.sign_foreign, s.sign_non_eu);
+    season_nation_state("Poland", 2016, &s);
+    CHECK(s.sign_foreign == SEASON_NATION_NONE, "Poland 2016 keeps no limit: %d", s.sign_foreign);
+    season_nation_state("Poland", 2006, &s);
+    CHECK(s.sign_foreign == SEASON_NATION_KEEP, "Poland 2006 keeps the game's caps: %d", s.sign_foreign);
     season_nation_state("Brazil", 2023, &s);
     CHECK(s.squad_foreign == 9, "Brazil 2023: %d", s.squad_foreign);
 
@@ -116,13 +136,28 @@ int main(void)
         season_nation_squad_record(pol, &s, 1);
         CHECK(pol[2] == 0xff && pol[5] == 0xff, "Poland 2010: no limit of either kind");
     }
-    /* Only Croatia's rows move a foreign limit to the non-EU slots (a non-EU number with no foreign limit). */
+    /* Audit B, S10: Poland 2015/16 to 2018/19, non-EU players only: Ekstraklasa and cup 3, then 2, I liga 1. */
+    for (int y = 2014; y <= 2019; y++) {
+        static const char *const comp[3] = {"pol_first", "pol_cup", "pol_second"};
+        for (int k = 0; k < 3; k++) {
+            uint8_t pol[6] = {0xff, 0xff, 5, 0xff, 0xff, 0xff};
+            season_nation_state("Poland", y, &s);
+            int top = season_nation_comp_squad("Poland", comp[k], y, &s, k == 0);
+            season_nation_squad_record(pol, &s, top);
+            int want = y < 2015 || y > 2018 ? 0xff : k == 2 ? 1 : y == 2015 ? 3 : 2;
+            CHECK(pol[2] == 0xff && pol[5] == want, "Poland %d %s: %02x %02x", y, comp[k], pol[2], pol[5]);
+            CHECK(s.sign_non_eu == SEASON_NATION_NONE && s.sign_foreign == SEASON_NATION_NONE, "Poland %d: signings", y);
+        }
+    }
+    /* Only the rows of Croatia and Poland (2015 to 2018) move a foreign limit to the non-EU slots (a non-EU number with
+     * no foreign limit). */
     for (int i = 0; i < season_nation_count; i++)
         for (int y = 2001; y <= 2027; y++) {
             season_nation_state(season_nations[i].name, y, &s);
             int moves = s.squad_foreign == SEASON_NATION_NONE && s.squad_non_eu != SEASON_NATION_KEEP &&
                         s.squad_non_eu != SEASON_NATION_NONE;
-            if (moves && strcmp(season_nations[i].name, "Croatia"))
+            if (moves && strcmp(season_nations[i].name, "Croatia") &&
+                (strcmp(season_nations[i].name, "Poland") || y < 2015 || y > 2018))
                 CHECK(0, "%s %d would move a foreign limit to the non-EU slots", season_nations[i].name, y);
         }
 

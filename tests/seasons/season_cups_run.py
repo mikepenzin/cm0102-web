@@ -72,11 +72,15 @@ NOT_APPLIED = re.compile(r"recomp: cups: .* not applied")
 
 
 def read_rows():
-    """{file: [(season, rounds, types, sentence)]} of tools/seasons/cup_formats.tsv, by season."""
+    """{file: [(season, rounds, types, sentence)]} of the cup table (tools/seasons/cup_formats/<nation>.tsv), by season."""
     out = collections.defaultdict(list)
-    with open(os.path.join(ROOT, "tools", "seasons", "cup_formats.tsv"), newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f, delimiter="\t"):
-            out[r["file"]].append((int(r["season"]), int(r["rounds"]), r["types"].split(), r["sentence"]))
+    folder = os.path.join(ROOT, "tools", "seasons", "cup_formats")
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".tsv"):
+            continue
+        with open(os.path.join(folder, name), newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                out[r["file"]].append((int(r["season"]), int(r["rounds"]), r["types"].split(), r["sentence"]))
     for rows in out.values():
         rows.sort()
     return out

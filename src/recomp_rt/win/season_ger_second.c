@@ -311,7 +311,9 @@ static uint32_t south_stage(uint32_t reg)
     uint32_t stages = rd32(g_mem, reg + OBJ_STAGES);
     if (!readable(stages)) return 0;
     uint32_t st = rd32(g_mem, stages);
-    return readable(st) ? st : 0;
+    /* The 3. Liga's tie with the 2. Bundesliga (0.7.4 slice 8) is a Cup_Stage in the same slot (type 1 at +0x43,
+     * Cup_Stage::Cup_Stage 0x522e87), not a group of the division. */
+    return readable(st) && g_mem[st + 0x43] != 1 ? st : 0;
 }
 
 /* The census of the sides of this rule in the three divisions, for the log. */

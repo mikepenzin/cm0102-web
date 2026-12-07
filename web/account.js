@@ -55,6 +55,24 @@ export function keepInCloud(name, on = true) {
   try { localStorage.setItem(KEPT_KEY, JSON.stringify(k)); } catch { /* not kept: it comes down as before */ }
 }
 
+// A cloud save downloaded as the .sav file the game reads, unpacked as it comes (file=1: a save this site holds, of a
+// newer release or a withdrawn preview, goes too; review C29). Resolves to its size in bytes; throws on a failure.
+export async function downloadCloudSave(name) {
+  const r = await fetch(`/api/saves/${encodeURIComponent(name)}?file=1`, { cache: 'no-store', credentials: 'same-origin' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const blob = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+  return blob.size;
+}
+// A name for the game played on the main site when the cloud holds a save of the same name from the preview (a newer
+// release), free among the names taken (lower case).
+export function mainSiteName(name, taken) {
+  return saveName(`${name.slice(0, -4)} (main site).sav`, taken);
+}
 // A name for the other device's version of name, free among the names taken (lower case).
 export function otherDeviceName(name, taken) {
   return saveName(`${name.slice(0, -4)} (other device).sav`, taken);
@@ -89,6 +107,11 @@ export const BIG_EVERY_MS = 10 * 60000;
 // The cloud's version that is already here under another name (the "… (other device)" copy of an earlier sync that was
 // cut before both versions went up) is not brought down again: the save here goes up over it (docs/research/
 // 2026-12-06-cloud-save-copies.md: each cut sync made one more "(other device) (2)").
+//
+// A cloud save of a newer release (newer: made on the Club Legends preview, preview.mjs) is never brought here and never
+// sent over: the engine here would read it wrong. A save here of the same name that changed (the game played here) is
+// set aside before the game starts (replace): renamed "<name> (main site).sav" and sent under that name ('aside'), so
+// both games stay. While the game runs it waits. Once this site runs that release, the cloud's save is like any other.
 export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true } = {}) {
   const jobs = [], settle = {}, forget = [], held = [];
   const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
@@ -106,6 +129,10 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     const copies = `${name.slice(0, -4)} (other device)`.toLowerCase();
     const keptAs = () => [...local].find(([n, v]) => n.toLowerCase().startsWith(copies) && isCopyOf(v))?.[0] ?? null;
     if (!l && !c) { forget.push(name); continue; }
+    if (c?.newer) {                                               // made on the preview: it stays in the cloud
+      if (l && (!e || localChanged) && replace) jobs.push({ do: 'aside', name, why: `the cloud's is of a newer release (${c.game}): the save here goes up as another save` });
+      continue;
+    }
     if (!c) {                                                     // only here
       // removed from the cloud: in Saved games (removed), on another device (it had a cloud copy: etag), or too large
       // for it. A save never sent (a kept copy whose first upload was cut: etag null) goes up.
@@ -172,7 +199,11 @@ function thisDevice() {
   return { id, name: deviceName(globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints ?? 0) };
 }
 
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice() }) {
+// game: the release of the engine this page loaded (files.json game, fixed for the tab's life). Each sync call names it
+// (x-cm-game); a server of another release (a promote of the preview while this tab stayed open) answers 409 reload,
+// and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
+// Download go on; what is not in the cloud goes after the reload.
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -181,9 +212,28 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
+  let newerSaves = [];                            // the list's saves of a newer release, made on the preview (planSync)
   const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
+  let paused = null;                               // { game: the server's release } once it asked for a reload
+  const PAUSED = 'cloud sync paused until the page is reloaded';
+  // fetch for the sync's own calls to this server: with the tab's release; a 409 reload pauses the sync for good.
+  const call = async (url, opts = {}) => {
+    if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+    const own = typeof url === 'string' && url.startsWith('/');
+    const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
+    if (own && r.status === 409) {
+      const j = await r.clone().json().catch(() => null);
+      if (j?.error === 'reload') {
+        paused = { game: typeof j.game === 'string' ? j.game : null };
+        log(`page: cloud saves: the site runs ${paused.game ?? 'another release'} now and this page ${game ?? 'an older one'}: the sync waits for a reload`);
+        changed();
+        throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+      }
+    }
+    return r;
+  };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
   const inVault = (name) => { try { return Boolean(FS.lookupPath(`${SAVE_DIR}/${name}`).node?.vault); } catch { return false; } };
   const stat = (name) => {
@@ -287,12 +337,17 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, signal, log, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
+      const d = await upDirect({ url: at(name), body, base, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
-      return d ?? fetch(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
+      return d ?? call(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
         ...(sha ? { 'x-save-sha256': sha } : {}) } });
     }, signal);
-    if (r.status === 409) return { conflict: (await r.json()).cloud };
+    if (r.status === 409) {
+      const j = await r.json();
+      // The cloud's save is of a newer release (the preview's, preview.mjs): never sent over; the next sync sets this aside.
+      if (j.error === 'newer') { log(`page: cloud saves: ${name}: the cloud's is of a newer release (${j.game}): not sent over it`); return { newer: j.game }; }
+      return { conflict: j.cloud };
+    }
     if (r.status === 413 || r.status === 422) {                 // the server's own word on its size (an older page's limit)
       const why = (await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`;
       if (r.status === 413 || /larger than/.test(why)) return tooBig(name, before, why);
@@ -314,9 +369,15 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   async function down(name, file, signal) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
-      link = await downDirect({ url: at(name), signal, log });
-      return link?.response ?? fetch(at(name), { cache: 'no-store', signal });
+      link = await downDirect({ url: at(name), signal, log, send: call });
+      return link?.response ?? call(at(name), { cache: 'no-store', signal });
     }, signal);
+    // The cloud's save is of a release this site holds (the preview sent it after the list, or its preview was
+    // withdrawn): never into the user folder (review C30). The next list marks it, and planSync leaves it there.
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({}));
+      if (j.error === 'newer') { log(`page: cloud saves: ${name} in the cloud is now of the release ${j.game}: not brought here`); return null; }
+    }
     if (!r.ok) throw fail(`${name} down`, r);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
     // The fingerprint of the version fetched, as the answer that brought it says (none when it has none), never the list's:
@@ -356,15 +417,31 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     log(`page: ${name} changed here and elsewhere: the other version is ${other}`);
   }
 
+  // The cloud holds a save of this name from the preview (a newer release): the save here is renamed "<name> (main
+  // site).sav" and goes up under that name, so neither game is lost; the cloud's stays as it is.
+  async function setAside(name, cloudNow, signal) {
+    const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNow.keys()].map((n) => n.toLowerCase()));
+    const aside = mainSiteName(name, taken);
+    FS.rename(`${SAVE_DIR}/${name}`, `${SAVE_DIR}/${aside}`);
+    delete state.saves[name];
+    keep();
+    onWrote();
+    const game = cloudNow.get(name)?.game;
+    log(`page: cloud saves: ${name}: the cloud's was made on the preview (${game}); the save here is now ${aside}`);
+    const u = await up(aside, 'none', signal);
+    if (u.up) toast(t('{name} in the cloud was made on the preview ({release}). The game you played here is kept as {other}.', { name, release: game, other: aside }), { ms: 9000 });
+  }
+
   // One sync with the cloud. replace: a save of the user folder may be replaced by a newer one of the cloud (not
   // while the game runs). onStep(text) tells what it does.
   async function once({ replace, signal, force = false, onStep = () => {} }) {
-    if (stopped) return;
-    const r = await fetch('/api/saves', { cache: 'no-store', signal });
+    if (stopped || paused) return;
+    const r = await call('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
     notes = Array.isArray(unsent) ? unsent : [];
+    newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").
@@ -410,6 +487,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         if (job.do === 'down') {
           const got = await down(job.name, job.name, signal);
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
+        } else if (job.do === 'aside') {
+          await setAside(job.name, cloud, signal);
         } else if (job.do === 'up') {
           const u = await up(job.name, job.base, signal);
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
@@ -454,6 +533,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     run,
     stop() { stopped = true; changed(); },
     get stopped() { return stopped; },
+    // { game } once the server asked for a reload (another release than this page's): the sync waits for it.
+    get paused() { return paused; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     info: () => ({ last, count, max, full }),
     // How a save of the user folder stands: 'cloud', 'up' (on its way), 'later' (a large save that waits its time),
@@ -500,10 +581,12 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // The notes of the account's other devices (the last list's): a save there that is not in the cloud yet,
     // { name, deviceName, saved }. A warning only (loader.js); the note goes once the cloud has that version.
     elsewhere() { return stopped ? [] : notes.filter((n) => n.device !== device.id && n.name && n.deviceName); },
+    // The cloud's saves of a newer release (made on the preview), { name, game }: they stay in the cloud (planSync).
+    newer() { return stopped ? [] : newerSaves; },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.
     keeps(name) { return heldInCloud(state.saves[name]); },
     async remove(name) {
-      const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
+      const r = await call(at(name), { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
       const f = listSaves(FS).saves.find((s) => s.name === name);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
@@ -876,6 +959,17 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       // The account's copy, in place: no account change for the rest of the page (Squad Hub would redraw).
       const kept = await r.json().catch(() => null);
       if (me?.user && kept?.options) me.user.options = kept.options;
+      return true;
+    },
+    // What the account saw (whatsnew.js; cloud.mjs setShown): { news: release id } and/or { tour: true }. Kept in place,
+    // as the options: true when the server took it.
+    async setShown(seen) {
+      if (!me?.user) return false;
+      const r = await fetch('/api/account/shown', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(seen) }).catch(() => null);
+      if (!r?.ok) return false;
+      const kept = await r.json().catch(() => null);
+      if (me?.user && kept?.shown) me.user.shown = kept.shown;
       return true;
     },
     // The player opened Become a Club Legend (early.js): ask the server until the level comes.

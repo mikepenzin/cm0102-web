@@ -23,7 +23,7 @@ Checks:
       attribute colours; the profile built again after the box closes shows them with none
       (RECOMP_COLOUR_LOG=1, columns.c).
     - tactics: the box opens from the side bar on the tactics screen.
-    - readonly: settings.txt keeps attribute_colours = on, the option keeps its old value in memory, and the
+    - readonly: settings.txt keeps attribute_colours = bosman, the option keeps its old value in memory, and the
       box shows the note "Not saved" (picture readonly.bmp).
     - start: settings.txt has display = classic and sharp_picture = on after the first start, the first start
       draws at 1280x800, and the second start draws at 800x600 (the restart note of the display mode).
@@ -47,7 +47,7 @@ import smoke_run  # noqa: E402
 
 # Positions for 800x600. The box scales as every area does. The side bar drop-down items keep their size,
 # so the item has its own widescreen position after "|". Box rows: y = 192 + 35 * row; On and the
-# first value at x 424, Off and the second value at 494; tabs Screen 304, Game 584 at y 155; Close 444, 524.
+# first value at x 371, Off and the second value at 452; tabs Screen 304, Game 584 at y 155; Close 444, 524.
 GAME_OPTIONS = "click 45 344"
 OPTIONS_ITEM = "click 175 417 | 225 525"
 SIDE_STEPS = [
@@ -58,11 +58,11 @@ SIDE_STEPS = [
     "10000 " + GAME_OPTIONS,
     "12000 " + OPTIONS_ITEM,                    # Bosman Edition Options
     "14000 dump {d}/screen.bmp",
-    "15000 click 494 332",                      # Attribute colours: Off
+    "15000 click 370 332",                      # Attribute colours: Off
     "16500 dump {d}/screen-off.bmp",
     "17500 click 584 155",                      # the Game tab
     "19000 dump {d}/game.bmp",
-    "20000 click 494 402",                      # Save backups: Off
+    "20000 click 452 402",                      # Save backups: Off
     "21500 dump {d}/game-off.bmp",
     "22500 click 444 524",                      # Close
     "25000 dump {d}/profile.bmp",
@@ -86,7 +86,7 @@ TACTICS_STEPS = [
 READONLY_STEPS = [
     "1000 " + GAME_OPTIONS,
     "3000 " + OPTIONS_ITEM,
-    "9000 click 494 332",                       # Attribute colours: Off, after the folder is read only
+    "9000 click 370 332",                       # Attribute colours: Off, after the folder is read only
     "11000 dump {d}/readonly.bmp",
     "12000 quit",
 ]
@@ -94,10 +94,10 @@ START_STEPS = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait setup") + 1] 
     "1000 dump {d}/setup.bmp",
     "1500 click 277 425",                       # Bosman Edition Options (menu B: left cell of the fourth row)
     "3500 dump {d}/box.bmp",
-    "4000 click 494 192",                       # Display mode: Classic
-    "4500 click 494 227",                       # Sharp picture: Off
+    "4000 click 452 192",                       # Display mode: Classic
+    "4500 click 452 227",                       # Sharp picture: Off
     "5000 dump {d}/box-sharp-off.bmp",
-    "5500 click 424 227",                       # Sharp picture: On
+    "5500 click 371 227",                       # Sharp picture: On
     "6000 click 584 155",                       # the Game tab
     "7000 dump {d}/game.bmp",
     "7500 click 444 524",                       # Close
@@ -239,7 +239,7 @@ def main(argv):
             check(code == 0, f"side-{m}: the run ends with code 0")
             before, after = refs[m].result(), open(os.path.join(user, "settings.txt")).read()
             diff = changed_lines(before, after)
-            check(diff is not None and sorted(diff) == [("attribute_colours = on", "attribute_colours = off"),
+            check(diff is not None and sorted(diff) == [("attribute_colours = bosman", "attribute_colours = off"),
                                                         ("save_backups = on", "save_backups = off")],
                   f"side-{m}: settings.txt changes only attribute_colours and save_backups to off ({diff})")
             log = open(os.path.join(out, "side-" + m, "stderr.txt"), errors="replace").read()
@@ -272,9 +272,9 @@ def main(argv):
         code, made, text = readonly.result()
         log = open(os.path.join(out, "readonly", "stderr.txt"), errors="replace").read()
         check(code == 0 and made, "readonly: the run ends with code 0, the folder was read only")
-        check("attribute_colours = on" in text.splitlines() and "attribute_colours = off" not in text,
-              "readonly: settings.txt keeps attribute_colours = on")
-        check("recomp: option attribute_colours = off not saved, kept on" in log,
+        check("attribute_colours = bosman" in text.splitlines() and "attribute_colours = off" not in text,
+              "readonly: settings.txt keeps attribute_colours = bosman")
+        check("recomp: option attribute_colours = off not saved, kept bosman" in log,
               "readonly: the option keeps its old value in memory")
     print(f"pictures in {out}/<run>/*.png; work folder {work}")
     return 0 if ok else 1

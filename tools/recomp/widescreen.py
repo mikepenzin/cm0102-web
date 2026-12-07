@@ -119,6 +119,18 @@ from game_list import PATCHES as GAME_LIST_PATCHES  # noqa: E402
 assert not set(GAME_LIST_PATCHES) & set(PATCHES)
 PATCHES.update(GAME_LIST_PATCHES)
 
+# Bigger text (0.8.0 slice 18, text_size.py): the font engine sizes, baselines and line heights.
+from text_size import PATCHES as TEXT_SIZE_PATCHES  # noqa: E402
+
+assert not set(TEXT_SIZE_PATCHES) & set(PATCHES)
+PATCHES.update(TEXT_SIZE_PATCHES)
+
+# The squad list in three columns (0.8.0 slice 18, squad_columns.py): the edge of the second half.
+from squad_columns import PATCHES as SQUAD_PATCHES  # noqa: E402
+
+assert not set(SQUAD_PATCHES) & set(PATCHES)
+PATCHES.update(SQUAD_PATCHES)
+
 # Not a screen size: a fix for an endless loop (0.4.0 slice 12, custom data sets). euro.cfg is read by 0x9059e0
 # (docs/research/2026-10-16-update-team-databases.md). When a line of it is not a "*" header (after a header
 # that names an unknown nation, or a file that does not match the database), the original tests the same line
@@ -174,6 +186,12 @@ from league_sizes_ita import INSNS as ITA_SIZE_INSNS  # noqa: E402
 
 assert not set(ITA_SIZE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(ITA_SIZE_INSNS)
+
+# Load every player (0.8.0 slice 9): the trim of the staff table and the spare rows of the load (load_all.py).
+from load_all import INSNS as LOAD_ALL_INSNS  # noqa: E402
+
+assert not set(LOAD_ALL_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(LOAD_ALL_INSNS)
 
 # New divisions (0.6.0 slice 20): the club count of the 3. Liga in the German Regional object (new_divisions.py).
 from new_divisions import INSNS as DIVISION_INSNS, PATCHES as DIVISION_PATCHES  # noqa: E402
@@ -312,10 +330,85 @@ from board_veto import INSNS as BOARD_VETO_INSNS  # noqa: E402
 
 assert not set(BOARD_VETO_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(BOARD_VETO_INSNS)
-# A 4th column of hidden attributes on the player profile with the option hidden_attributes (hidden_attributes.py).
+
+# A 4th column of hidden attributes on the player profile with the option hidden_attributes in the browser
+# (hidden_attributes.py, groups.c column_mode).
 from hidden_attributes import INSNS as HIDDEN_INSNS, PATCHES as HIDDEN_PATCHES  # noqa: E402
 
 assert not set(HIDDEN_INSNS) & (set(INSNS) | set(PATCHES))
 assert not set(HIDDEN_PATCHES) & (set(INSNS) | set(PATCHES))
 INSNS.update(HIDDEN_INSNS)
 PATCHES.update(HIDDEN_PATCHES)
+
+# Inflation (0.8.0 slice 13): the money constants that no wrap covers.
+from inflation import INSNS as INFLATION_INSNS  # noqa: E402
+
+assert not set(INFLATION_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(INFLATION_INSNS)
+
+# Prefetch in the candidate loop of the shortlist search (issue 76, shortlist_prefetch.py).
+from shortlist_prefetch import INSNS as PREFETCH_INSNS  # noqa: E402
+
+assert not set(PREFETCH_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(PREFETCH_INSNS)
+# A prefetch site found by L1D miss samples (issue 76, speed track H9, memory_prefetch.py).
+from memory_prefetch import INSNS as MEMORY_PREFETCH_INSNS  # noqa: E402
+
+assert not set(MEMORY_PREFETCH_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(MEMORY_PREFETCH_INSNS)
+
+# Blank name rows for real new players (0.8.0 slice 32).
+from name_rows import INSNS as NAME_ROWS_INSNS  # noqa: E402
+
+assert not set(NAME_ROWS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(NAME_ROWS_INSNS)
+# The rule options for new players, retirements and the new game's data (0.8.0 slices 10 and 28).
+from regen_rules import INSNS as REGEN_INSNS, PATCHES as REGEN_PATCHES  # noqa: E402
+
+assert not set(REGEN_INSNS) & (set(INSNS) | set(PATCHES)) and not set(REGEN_PATCHES) & (set(PATCHES) | set(INSNS))
+INSNS.update(REGEN_INSNS)
+PATCHES.update(REGEN_PATCHES)
+
+# The transfer, contract and loan rule options (0.8.0 slices 26 and 27).
+from rule_transfers import INSNS as RULE_TRANSFER_INSNS  # noqa: E402
+
+assert not set(RULE_TRANSFER_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(RULE_TRANSFER_INSNS)
+from rule_loans import INSNS as RULE_LOAN_INSNS  # noqa: E402
+
+assert not set(RULE_LOAN_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(RULE_LOAN_INSNS)
+# The under-offer mark of a private bid (0.8.0 slice 6).
+from private_bids import INSNS as PRIVATE_BIDS_INSNS  # noqa: E402
+
+assert not set(PRIVATE_BIDS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(PRIVATE_BIDS_INSNS)
+# The rule option for the Creativity and Marking faults of the match engine (0.8.0 slice 11).
+from creativity_marking import INSNS as CREATIVITY_INSNS  # noqa: E402
+
+assert not set(CREATIVITY_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(CREATIVITY_INSNS)
+
+# The rule options for fitness and goalkeepers (0.8.0 slice 29).
+from fitness_keepers import INSNS as FITNESS_INSNS  # noqa: E402
+
+assert not set(FITNESS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(FITNESS_INSNS)
+
+# Clean sheets and the last scout rating (0.8.0 slice 21).
+from clean_sheets import INSNS as CLEAN_SHEET_INSNS, PATCHES as CLEAN_SHEET_PATCHES  # noqa: E402
+
+assert not set(CLEAN_SHEET_INSNS) & (set(INSNS) | set(PATCHES))
+assert not set(CLEAN_SHEET_PATCHES) & (set(INSNS) | set(PATCHES))
+INSNS.update(CLEAN_SHEET_INSNS)
+PATCHES.update(CLEAN_SHEET_PATCHES)
+from scout_rating import INSNS as SCOUT_RATING_INSNS  # noqa: E402
+
+assert not set(SCOUT_RATING_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SCOUT_RATING_INSNS)
+
+# The fixed years of the new game's player set-up 0x535a80 in a later season (state audit H6b).
+from setup_years import PATCHES as SETUP_YEAR_PATCHES  # noqa: E402
+
+assert not set(SETUP_YEAR_PATCHES) & (set(INSNS) | set(PATCHES))
+PATCHES.update(SETUP_YEAR_PATCHES)

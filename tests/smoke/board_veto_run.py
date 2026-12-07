@@ -7,10 +7,13 @@ Usage:
 
 start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, 14.7.01): Find, Player, "Shearer": Lee Shearer of
 Margate (valued at 18,000). Action, Approach To Buy, the fee £5M from the drop-down (the board allows up to £3.2M),
-Offer, Yes. Margate accept; the contract (squad rotation, the asked wage), Offer, Yes; on 16.7.01 the deal can be
-completed: Confirm, Yes. The board checks the deal on completion (MANAGER_MANAGER::check_board_transfer_veto 0x696b10,
-flag 0x800: a fee above what the board allows): off, "Shearer deal vetoed" and the log line "board veto, offer
-unrealistic: stands"; on, "Arsenal get Shearer" and "lifted". docs/research/2026-12-05-board-veto.md.
+Offer, Yes. On 16.7.01 F.C. Barcelona bid for Henry first: Respond, Reject, Yes. Margate accept; the contract (squad
+rotation: Set Role At Club leaves only the top roles for this fee, "Not allowed by the board because of large transfer
+fee"; the asked wage), Offer, Yes; then the deal can be completed: Confirm, Yes. The board checks the deal on
+completion (MANAGER_MANAGER::check_board_transfer_veto 0x696b10, flag 0x800: a fee above what the board allows): off,
+"Shearer deal vetoed" (17.7.01) and the log line "board veto, offer unrealistic: stands"; on, "Arsenal get Shearer"
+and "lifted". docs/research/2026-12-05-board-veto.md. The steps were made again for 0.8.1 (its fee drop-down and
+the Henry bid moved the old clicks: no veto was reached, and both checks failed).
 The runs take about four minutes each.
 """
 import os
@@ -25,16 +28,18 @@ STEPS = [
     "1000 click 45 300", "2500 click 140 352", "6000 type Shearer", "8000 press return",   # Find, Player, Shearer
     "11000 click 180 208",                                                                 # his profile
     "14000 click 720 14", "16000 click 705 59",                                            # Action, Approach To Buy
-    "19000 click 665 219", "21000 click 610 366",                                          # the fee: £5M
+    "19000 click 665 219", "21000 click 430 178",                                          # the fee: £5M
     "23500 click 704 573", "26000 click 704 573",                                          # Offer, Yes
-    f"36000 {CONTINUE}", f"56000 {CONTINUE}", f"76000 {CONTINUE}",                         # Margate accept
-    "86000 click 330 133", "88000 click 172 230",                                          # Offer contract to Shearer
-    "91000 click 380 237", "93000 click 704 573",                                          # squad rotation, Set
-    "96500 click 704 573", "99500 click 704 573",                                          # Offer, Yes
-] + [f"{115000 + 10000 * i} {CONTINUE}" for i in range(6)] + [                             # to 16.7.01
-    "176000 click 172 230", "179500 click 704 573",                                        # Confirm, Yes
-] + [f"{189500 + 10000 * i} {CONTINUE}" for i in range(5)] + [                             # the completion
-    "239500 dump {d}/news.bmp", "240000 quit",
+    f"36000 {CONTINUE}", f"46000 {CONTINUE}", f"56000 {CONTINUE}",                         # to Barcelona's bid
+    "66000 click 172 230", "70000 click 502 573", "74000 click 704 573",                   # Respond, Reject, Yes
+    f"78000 {CONTINUE}", f"88000 {CONTINUE}",                                              # Margate accept
+    "96000 click 330 170", "98000 click 172 230",                                          # Offer contract to Shearer
+    "101000 click 380 237", "103000 click 704 573",                                        # squad rotation, Set
+    "106500 click 704 573", "109500 click 704 573",                                        # Offer, Yes
+] + [f"{125000 + 10000 * i} {CONTINUE}" for i in range(6)] + [                             # to the completion
+    "186000 click 172 230", "189500 click 704 573",                                        # Confirm, Yes
+] + [f"{199500 + 10000 * i} {CONTINUE}" for i in range(5)] + [                             # the completion
+    "249500 dump {d}/news.bmp", "250000 quit",
 ]
 
 
