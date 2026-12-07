@@ -1877,7 +1877,7 @@ async function start() {
       { key: 'First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).', vars: { files: info.missing.slice(0, 6).map((m) => m.path).join(', ') } });
     return;
   }
-  stats = startStats({ info, log, isRunning: () => running, state: folderState,
+  stats = startStats({ info, log, isRunning: () => running, state: folderState, inPlay: () => saveInPlay(), signedIn: () => Boolean(account.me?.user),
     extra: () => ({ engine: `${info.chosen.suspend ?? 'unknown'} ${info.chosen.version}`, vault: Boolean(vault?.active), cloud: Boolean(account.me?.user?.cloud) }) });
   mountStatsChoice(info);
   // The page's footer, with the video guides (CM_YOUTUBE_URL), again in a language chosen later.
