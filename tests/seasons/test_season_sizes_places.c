@@ -38,6 +38,16 @@ int main(int argc, char **argv)
         CHECK(season_places_jap_j2_down(y) == want, "edition %d: J2 %d down, want %d", y, season_places_jap_j2_down(y),
               want);
     }
+    /* The clubs that the K League can take (names of the databases of 2001, 2005, 2010, 2016 and 2025). */
+    static const char *const KOR[] = {"Sangmoo", "Gwangju Sangmu Bulsajo", "Daegu FC", "Suwon City", "Suwon FC", "FC Anyang",
+        "Bucheon FC 1995", "Busan lPark", "Busan l'Park", "Pusan I.cons", "Daejon Citizen", "Taejon Citizen", "Gyeongnam FC",
+        "Gangwon Football Club", "Incheon United", "Jeonnam Dragons", "Songnam Ilhwa Chunma", "Ulsan Hyundai Horang-I"};
+    static const char *const NOT_KOR[] = {"Korea Air Force Academy", "Pocheon Kim Hee-Tae Football Center", "Umbro",
+        "Ulsan University", "Suwon High School", "Seoul City Hall", "Hyundai Mipo Josun", "Daegu FC Reserves", "Seoul E-Land",
+        "Busan Transportation Corp.", "Chonbuk University", "Ulsan Citizen", "Seoul United"};
+    for (unsigned i = 0; i < sizeof KOR / sizeof KOR[0]; i++) CHECK(season_places_kor_club(KOR[i]), "%s", KOR[i]);
+    for (unsigned i = 0; i < sizeof NOT_KOR / sizeof NOT_KOR[0]; i++)
+        CHECK(!season_places_kor_club(NOT_KOR[i]), "not %s", NOT_KOR[i]);
     /* The Veikkausliiga plays no relegation play-off in the real seasons 2002, 2006 and 2011 to 2014. Edition 2001
      * falls back to the row of real 2002, so it keeps the class's play-off. */
     for (int y = 2001; y <= 2028; y++) {

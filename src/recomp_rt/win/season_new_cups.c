@@ -22,6 +22,9 @@
 #include "season_change.h"
 #include "season_comps.h"
 #include "season_cups.h"
+#include "season_cup_forms.h"
+#include "season_cup_forms_game.h"
+#include "season_europe_po.h"
 #include "season_ned_playoff.h"
 #include "season_playoffs.h"
 
@@ -101,6 +104,65 @@ const SeasonCompDef season_def_all_ireland = {"Northern Ireland and Republic of 
                                               "new_all_ireland", "Setanta Sports Cup", 20, new_make,
                                               "Irish League Cup", "Setanta Cup", 5, 0, new_held};
 
+/* 0.7.4 slice 25: the super cups that the game does not hold (items O03, O07, O08, O09, O12, O13, O14;
+ * docs/research/2026-12-02-super-cups.md). Entries, as above (the creators of key_nation_create_all_comps 0x669180 in
+ * the order of their code, create_argentine_comps 0x832100 to create_swedish_comps 0x8379f0, less the two first
+ * calls): 8 Argentina, 11 Brazil, 12 Croatia, 13 Denmark, 17 Germany, 21 Italy, 31 Sweden. The Croatian Super Cup takes
+ * the data's record of that name (key id 0x9cf940, no object of the original); the others get a new record like the
+ * cup or league of their nation. The level is that of the Turkish and Russian Super Cups (10). */
+const SeasonCompDef season_def_ger_super = {"Germany:Supercup", "new_ger_super", "German Super Cup", 17, new_make,
+                                            "German Cup", "Super Cup", 10, 0, new_held};
+const SeasonCompDef season_def_bra_super = {"Brazil:Supercopa do Brasil", "new_bra_super", "Supercopa do Brasil", 11,
+                                            new_make, "Brazilian Cup", "Supercopa", 10, 0, new_held};
+const SeasonCompDef season_def_swe_super = {"Sweden:super cup", "new_swe_super", "Svenska Supercupen", 31, new_make,
+                                            "Swedish Cup", "Supercupen", 10, 0, new_held};
+const SeasonCompDef season_def_cro_super = {"Croatia:super cup", "new_cro_super", "Croatian Super Cup", 12, new_make,
+                                            NULL, NULL, 0, 0, new_held};
+const SeasonCompDef season_def_den_super = {"Denmark:super cup", "new_den_super", "Danish Super Cup", 13, new_make,
+                                            "Danish Cup", "Super Cup", 10, 0, new_held};
+const SeasonCompDef season_def_ita_c2_super = {"Italy:Supercoppa di Lega di Seconda Divisione", "new_ita_c2_super",
+                                               "Supercoppa di Serie C2", 21, new_make, "Italian Serie C Cup",
+                                               "Supercoppa C2", 5, 0, new_held};
+const SeasonCompDef season_def_arg_super = {"Argentina:Supercopa Argentina", "new_arg_super", "Supercopa Argentina", 8,
+                                            new_make, "Argentine Premier Division", "Supercopa", 10, 0, new_held};
+const SeasonCompDef season_def_arg_trofeo = {"Argentina:Trofeo de Campeones", "new_arg_trofeo", "Trofeo de Campeones",
+                                             8, new_make, "Argentine Premier Division", "Trofeo de Campeones", 10, 0,
+                                             new_held};
+const SeasonCompDef season_def_arg_intl = {"Argentina:Supercopa Internacional", "new_arg_intl",
+                                           "Supercopa Internacional", 8, new_make, "Argentine Premier Division",
+                                           "Supercopa Internacional", 10, 0, new_held};
+
+/* 0.7.4 slice 26: the league and regional cups that the game does not hold (items O01, O02, O04, O05, O06, O10 and O11;
+ * docs/research/2026-12-02-new-cups.md), the forms of season_cup_forms.h. Entries as above: 8 Argentina, 9 Australia,
+ * 11 Brazil, 15 Finland, 26 Portugal. Four Brazilian cups take a record of the data with no object (its Northeast, North
+ * and Central Regional Cups); the others, and a database without those records, get a new record. The Copa do Nordeste
+ * before the Copa Verde, and the Copa Norte and the Copa Centro-Oeste before the Copa Verde, which their winners play. */
+const SeasonCompDef season_def_arg_cup = {"Argentina:cup", "new_arg_cup", "Copa Argentina", 8, new_make,
+                                          "Argentine Premier Division", "Copa Argentina", 10, 0, new_held};
+const SeasonCompDef season_def_arg_lge_cup = {"Argentina:league cup", "new_arg_lge_cup", "Copa de la Liga Profesional", 8,
+                                              new_make, "Argentine Premier Division", "Copa de la Liga", 11, 0, new_held};
+const SeasonCompDef season_def_aus_cup = {"Australia:Australia Cup", "new_aus_cup", "Australia Cup", 9, new_make,
+                                          "Australian National Soccer League", "Australia Cup", 6, 0, new_held};
+const SeasonCompDef season_def_bra_nordeste = {"Brazil:Copa do Nordeste", "new_bra_nordeste",
+                                               "Brazilian Northeast Regional Cup", 11, new_make, "Brazilian Cup",
+                                               "Copa do Nordeste", 10, 0, new_held};
+const SeasonCompDef season_def_bra_norte = {"Brazil:Copa Norte", "new_bra_norte", "Brazilian North Regional Cup", 11,
+                                            new_make, "Brazilian Cup", "Copa Norte", 8, 0, new_held};
+const SeasonCompDef season_def_bra_centro = {"Brazil:Copa Centro-Oeste", "new_bra_centro",
+                                             "Brazilian Central Regional Cup", 11, new_make, "Brazilian Cup",
+                                             "Copa Centro-Oeste", 8, 0, new_held};
+const SeasonCompDef season_def_bra_verde = {"Brazil:Copa Verde", "new_bra_verde", "Copa Verde", 11, new_make,
+                                            "Brazilian Cup", "Copa Verde", 8, 0, new_held};
+const SeasonCompDef season_def_bra_sul = {"Brazil:Copa Sul-Sudeste", "new_bra_sul", "Copa Sul-Sudeste", 11, new_make,
+                                          "Brazilian Cup", "Copa Sul-Sudeste", 9, 0, new_held};
+const SeasonCompDef season_def_bra_liga = {"Brazil:Primeira Liga", "new_bra_liga", "Primeira Liga", 11, new_make,
+                                           "Brazilian Cup", "Primeira Liga", 11, 0, new_held};
+const SeasonCompDef season_def_por_lge_cup = {"Portugal:Ta\xc3\xa7""a da Liga", "new_por_lge_cup",
+                                              "Portuguese League Cup", 26, new_make, "Portuguese Cup", "Taca da Liga", 8,
+                                              0, new_held};
+const SeasonCompDef season_def_fin_lge_cup = {"Finland:Finnish League Cup", "new_fin_lge_cup", "Finnish League Cup", 15,
+                                              new_make, "Finnish Cup", "Liigacup", 5, 0, new_held};
+
 /* The clubs of a knockout cup: up to `count` clubs of a division (key id global), by their place in it in the last
  * season (clubs new to it after them). `cup`: the national cup of each division's nation, for a row with
  * NEW_CUP_CUP_WINNERS (item 145). */
@@ -134,6 +196,74 @@ static const NewSuper supers[] = {
     {"new_nor_super", 0x9cf6bcu, 0x9cf734u, 0},      /* Norwegian Premier Division, Norwegian Cup */
 };
 
+/* 0.7.4 slice 25: the clubs of the super cups of this slice, by edition (the latest row whose `from` is not later).
+ * A source is the record of a key id global (SUPER_KEY), the record of a new competition's def by its file
+ * (SUPER_DEF: a cup of another slice or of this one), or the title before the latest of a key record (SUPER_BEFORE:
+ * the Apertura when the latest row is the Clausura). Each record's latest history row gives the winner and runner-up
+ * (comp_util_get_latest_placed_club 0x4afd80). The first source must be a competition that the game holds (its
+ * object in g_comp_object_table [0xadadfc], or the def's object); a second source with no winner in the game (a cup
+ * that the game does not hold) gives its place to the first source's runner-up (season_super_two_pick). A triangular
+ * (clubs 3) takes the winners of the three sources a, b and c, all key records of divisions that the game holds.
+ * A def source counts only with a history row of the season before the edition or later (a cup not played for a
+ * season gives no stale winner). A first source with no winner (a new cup's first edition) gives its place to `fb`,
+ * the Primera for the Supercopa Argentina from 2024/25.
+ *
+ * SUPER_TABLE (0.7.4 slice 7b, audit A, S5): the first two rows of the league's own table (+0xb1, League::get_table_row
+ * 0x6826d0), not its history. The Supercoppa di Serie C2 is played in May, after the last round of the groups and
+ * before their play-offs end. The history row of a group comes only when it is complete with its play-offs, so on the
+ * draw day it still gave the winners of the season before (run formats2 of slice 25: the same clubs at the season
+ * start and on the draw day in 2011, 2012 and 2013). */
+enum { SUPER_KEY, SUPER_DEF, SUPER_BEFORE, SUPER_TABLE };
+
+typedef struct {
+    int kind;
+    uint32_t key;                       /* SUPER_KEY, SUPER_BEFORE, SUPER_TABLE: the key id global */
+    const char *def;                    /* SUPER_DEF: the def's file */
+} SuperSource;
+
+typedef struct {
+    const char *file;
+    int from;
+    SuperSource a, b, c;
+    SuperSource fb;                     /* the first source when a has no winner in the game (kind SUPER_KEY, key 0: none) */
+} SuperClubs;
+
+#define KEY_ARG_PRM 0x9cf654u           /* Argentine Premier Division (ArgPrm::create_table 0x4055ed) */
+static const SuperClubs super_clubs[] = {
+    {"new_ger_super", 2008, {SUPER_KEY, 0x9cf54cu, NULL}, {SUPER_KEY, 0x9cf714u, NULL}, {0}},  /* Bundesliga, DFB-Pokal */
+    {"new_bra_super", 2020, {SUPER_KEY, 0x9cf9ecu, NULL}, {SUPER_KEY, 0x9cf9e8u, NULL}, {0}},  /* Serie A, Copa do Brasil */
+    {"new_swe_super", 2007, {SUPER_KEY, 0x9cf5ecu, NULL}, {SUPER_KEY, 0x9cf748u, NULL}, {0}},  /* Allsvenskan, Svenska Cupen */
+    {"new_cro_super", 2001, {SUPER_KEY, 0x9cf8a4u, NULL}, {SUPER_KEY, 0x9cf898u, NULL}, {0}},  /* Prva HNL, Croatian Cup */
+    {"new_den_super", 2001, {SUPER_KEY, 0x9cf5acu, NULL}, {SUPER_KEY, 0x9cf708u, NULL}, {0}},  /* Superliga, Danish Cup */
+    /* Serie C2 groups A, B and C; from 2011/12 the two group winners of the Seconda Divisione (A and B) */
+    {"new_ita_c2_super", 2005, {SUPER_TABLE, 0x9cf580u, NULL}, {SUPER_TABLE, 0x9cf584u, NULL}, {SUPER_TABLE, 0x9cf588u, NULL}},
+    {"new_ita_c2_super", 2011, {SUPER_TABLE, 0x9cf580u, NULL}, {SUPER_TABLE, 0x9cf584u, NULL}, {0}},
+    /* Argentina: the Copa Argentina and the Copa de la Liga are new cups of slice 26 (O01, O02), by the files that
+     * slice gives them; until they are in the game their place goes to the Primera's runner-up. */
+    {"new_arg_super", 2011, {SUPER_KEY, KEY_ARG_PRM, NULL}, {SUPER_DEF, 0, "new_arg_cup"}, {0}},
+    {"new_arg_super", 2024, {SUPER_DEF, 0, "new_arg_trofeo"}, {SUPER_DEF, 0, "new_arg_cup"}, {0},
+     {SUPER_KEY, KEY_ARG_PRM, NULL}},
+    {"new_arg_trofeo", 2018, {SUPER_KEY, KEY_ARG_PRM, NULL}, {SUPER_DEF, 0, "new_arg_lge_cup"}, {0}},
+    {"new_arg_trofeo", 2024, {SUPER_KEY, KEY_ARG_PRM, NULL}, {SUPER_BEFORE, KEY_ARG_PRM, NULL}, {0}},
+    {"new_arg_intl", 2021, {SUPER_KEY, KEY_ARG_PRM, NULL}, {SUPER_DEF, 0, "new_arg_trofeo"}, {0}},
+};
+
+static const SuperClubs *super_clubs_of(const char *file, int edition)
+{
+    const SuperClubs *best = NULL;
+    for (size_t i = 0; file && i < sizeof super_clubs / sizeof super_clubs[0]; i++) {
+        const SuperClubs *k = &super_clubs[i];
+        if (strcmp(k->file, file) || k->from > edition) continue;
+        if (!best || k->from > best->from) best = k;
+    }
+    if (!best)                          /* an edition before the first row: the first row's clubs */
+        for (size_t i = 0; file && i < sizeof super_clubs / sizeof super_clubs[0] && !best; i++)
+            if (!strcmp(super_clubs[i].file, file)) best = &super_clubs[i];
+    return best;
+}
+
+static int game_day(void);
+
 static const SeasonCompDef *making;     /* the def whose constructor runs */
 
 const char *season_new_cups_making(void) { return making ? making->file : NULL; }
@@ -154,6 +284,11 @@ static int day_of_year(int day, int month)
  * group match day. */
 static int first_match(const SeasonNewCup *f, const char *file, int edition, int clubs)
 {
+    if (season_cup_form_is(file)) {
+        /* A form starts 25 days before its first match (season_cup_forms_day), so it needs a match after today. */
+        long first = season_cup_forms_first_match(file, edition);
+        return first < 0 ? -1 : game_day() + (int)(first - season_cup_forms_today());
+    }
     const SeasonCupGroups *g = season_cup_groups(file, edition);
     if (g) return (edition + g->days[0][2]) * 400 + day_of_year(g->days[0][0], g->days[0][1]);
     int ties0 = 1, rounds = 1;
@@ -182,6 +317,14 @@ static int rules_flag(void)
 
 static int hook_edition(const SeasonCompDef *d, int season)
 {
+    /* 0.7.4 slice 26: the first edition of season S or S + 1 whose first match is to come. A calendar-year cup of an
+     * entry that changes in July has the edition of S behind it and the one of S + 1 ahead. */
+    if (season_cup_form_is(d->file) && rules_flag() && season_game_on()) {
+        for (int e = season; e <= season + 1; e++)
+            if (season_new_cup_held(d->file, e) == 1 && season_cup_forms_first_match(d->file, e) > season_cup_forms_today() + 1)
+                return e;
+        return season;
+    }
     return rules_flag() ? season : season_new_cup_row_edition(d->file, season);
 }
 
@@ -220,6 +363,7 @@ static uint32_t new_make(const SeasonCompDef *d, uint32_t rec, int year, int loa
     if (rt_unwinding) return 0;
     cpu = saved;
     uint32_t vt = season_comps_def_vtable(d, ITA_SUPER_VTABLE, 40);
+    if (vt && season_cup_form_is(d->file)) season_cup_forms_slots(vt);
     if (vt) wr32(g_mem, obj, vt);
     uint32_t others[64];
     int n = season_change_entry_comps(d->entry, others, 64);
@@ -306,6 +450,173 @@ static uint32_t record_winner(uint32_t rec)
     return rt_unwinding || !readable(club) ? 0 : club;
 }
 
+/* ---- 0.7.4 slice 25: the clubs of the super cups of super_clubs ---- */
+
+#define HISTORY 0xae23d4u               /* rows of 0x1a: +4 record, +8 year, +0xa winner, +0xe runner-up */
+#define HISTORY_COUNT 0xae237cu
+#define HISTORY_ROW 0x1au
+#define LEAGUE_TABLE 0xb1u              /* League: the table, rows of 0x3b bytes by place, the club at +0 */
+#define LEAGUE_ROW_SIZE 0x3bu
+#define COMP_OBJECTS 0xadadfcu          /* g_comp_object_table: the object of each record id */
+
+static uint32_t key_record(uint32_t key_global)
+{
+    int32_t key = (int32_t)rd32(g_mem, key_global);
+    uint32_t base = rd32(g_mem, 0xae23d0u);
+    return key >= 0 && readable(base) ? base + (uint32_t)key * 0x6bu : 0;
+}
+
+static uint32_t key_object(uint32_t key_global)
+{
+    uint32_t objects = rd32(g_mem, COMP_OBJECTS);
+    int32_t key = (int32_t)rd32(g_mem, key_global);
+    uint32_t o = readable(objects) && key >= 0 ? rd32(g_mem, objects + 4u * (uint32_t)key) : 0;
+    return readable(o) ? o : 0;
+}
+
+static const SeasonCompDef *def_of_file(const char *file)
+{
+    for (int i = 0; file && i < season_comp_def_count; i++)
+        if (season_comp_defs[i] && !strcmp(season_comp_defs[i]->file, file)) return season_comp_defs[i];
+    return NULL;
+}
+
+static int source_held(const SuperSource *s)
+{
+    if (s->kind == SUPER_DEF) {
+        const SeasonCompDef *d = def_of_file(s->def);
+        return d && readable(season_comps_object(d));
+    }
+    return s->key && key_object(s->key) != 0;
+}
+
+static uint32_t record_place(uint32_t rec, int place)
+{
+    if (!readable(rec)) return 0;
+    uint32_t a[2] = {rec, (uint32_t)place};
+    uint32_t club = call_cdecl(0x004afd80u, 2, a);
+    return rt_unwinding || !readable(club) ? 0 : club;
+}
+
+/* The winner (place 0) or runner-up (1) of the latest history row of record rec (nth 0) or of the row before it
+ * (nth 1), by year, then by order; its year in *year (-1 with none). 0 with no such row. */
+static uint32_t history_place(uint32_t rec, int nth, int place, int *year)
+{
+    uint32_t rows = rd32(g_mem, HISTORY), last = 0, before = 0;
+    int32_t count = (int32_t)rd32(g_mem, HISTORY_COUNT);
+    int last_year = -1, before_year = -1;
+    for (int32_t i = 0; rec && readable(rows) && i < count && i < 400000; i++) {
+        uint32_t row = rows + (uint32_t)i * HISTORY_ROW;
+        if (rd32(g_mem, row + 4) != rec) continue;
+        int y = (int16_t)rd16(g_mem, row + 8);
+        if (y >= last_year) {
+            before = last, before_year = last_year;
+            last = row, last_year = y;
+        } else if (y >= before_year) {
+            before = row, before_year = y;
+        }
+    }
+    uint32_t row = nth ? before : last;
+    *year = nth ? before_year : last_year;
+    uint32_t club = row ? rd32(g_mem, row + 0xa + 4u * (uint32_t)place) : 0;
+    return readable(club) ? club : 0;
+}
+
+/* The winner and runner-up of a source for edition `edition`, 0 when the game does not hold it. */
+static void source_clubs(const SuperSource *s, int edition, uint32_t *win, uint32_t *ru)
+{
+    *win = *ru = 0;
+    if (!source_held(s)) return;
+    int year = -1;
+    if (s->kind == SUPER_TABLE) {
+        uint32_t o = key_object(s->key), rows = readable(o) ? rd32(g_mem, o + LEAGUE_TABLE) : 0;
+        int n = readable(o) ? (int16_t)rd16(g_mem, o + CUP_TEAMS) : 0;
+        if (!readable(rows) || n < 2) return;
+        *win = rd32(g_mem, rows), *ru = rd32(g_mem, rows + LEAGUE_ROW_SIZE);
+        if (!readable(*win)) *win = 0;
+        if (!readable(*ru)) *ru = 0;
+        return;
+    }
+    if (s->kind == SUPER_BEFORE) {
+        uint32_t rec = key_record(s->key);
+        *win = history_place(rec, 1, 0, &year), *ru = history_place(rec, 1, 1, &year);
+        return;
+    }
+    if (s->kind == SUPER_DEF) {
+        /* A new cup of this module: no stale winner of an edition two or more seasons back. The history row's year
+         * (+8) is the game year when the cup ended (comp_util_add_history_record 0x4afce0), the year of its final:
+         * for edition E - 1 that is E - 1 plus the year offset of the final in its format (the Trofeo de Campeones
+         * of edition E - 1 ends in March of E). A source with no format here (a cup of another module) counts from
+         * E - 1. */
+        uint32_t rec = season_comps_record_of(def_of_file(s->def));
+        const SeasonNewCup *sf = season_new_cup(s->def, edition - 1);
+        int lo = edition - 1 + (sf && sf->clubs >= 0 ? sf->round[0].year : 0);
+        *win = history_place(rec, 0, 0, &year);
+        *ru = history_place(rec, 0, 1, &year);
+        if (year < lo) *win = *ru = 0;
+        return;
+    }
+    uint32_t rec = key_record(s->key);
+    *win = record_place(rec, 0);
+    if (!rt_unwinding) *ru = record_place(rec, 1);
+}
+
+static void super_log(const char *file, int edition, const char *why)
+{
+    fprintf(stderr, "recomp: new cups: %s %d: no clubs (%s)\n", file, edition, why);
+}
+
+/* The clubs of a super cup of super_clubs (2, or 3 for a triangular), or 0: not played (no clubs in the game, or a
+ * double with NEW_CUP_DOUBLE_NOT_PLAYED). With changing rules off no season hook runs, so a cup cannot skip a
+ * season (new_before): there a double with NEW_CUP_DOUBLE_NOT_PLAYED gives the league runner-up, as the rule of the
+ * other cups, and not the clubs of the last edition (the picker keeps its list when it finds none). */
+static int super_pick(const SeasonNewCup *f, const SuperClubs *k, const char *file, int edition, uint32_t *clubs)
+{
+    uint32_t a, a_ru, b, b_ru;
+    for (int i = 0; i < 3; i++) {
+        const SuperSource *s = i == 0 ? &k->a : i == 1 ? &k->b : &k->c;
+        if (s->kind == SUPER_DEF && !def_of_file(s->def)) super_log(file, edition, s->def);   /* not a def's file */
+    }
+    source_clubs(&k->a, edition, &a, &a_ru);
+    if (rt_unwinding) return 0;
+    if (!a && k->fb.key) {
+        source_clubs(&k->fb, edition, &a, &a_ru);
+        if (rt_unwinding) return 0;
+    }
+    if (!a) {
+        super_log(file, edition, "the first source has no winner in the game");
+        return 0;
+    }
+    if (f->clubs == 3) {
+        uint32_t c, c_ru;
+        source_clubs(&k->b, edition, &b, &b_ru);
+        if (!rt_unwinding) source_clubs(&k->c, edition, &c, &c_ru);
+        if (rt_unwinding) return 0;
+        if (!b || !c || a == b || a == c || b == c) {
+            super_log(file, edition, "three different winners are not found");
+            return 0;
+        }
+        clubs[0] = a, clubs[1] = b, clubs[2] = c;
+        return 3;
+    }
+    source_clubs(&k->b, edition, &b, &b_ru);
+    if (rt_unwinding) return 0;
+    /* A league title with no runner-up in its history row (the Argentine half seasons record only the champion of
+     * the half in some seasons; run formats2, 2010 start, Supercopa Argentina 2012: "no second club" on the draw day):
+     * the champion of the title before, or its runner-up when that is the same club. */
+    if (!a_ru && k->a.kind == SUPER_KEY) {
+        int y;
+        uint32_t rec = key_record(k->a.key);
+        a_ru = history_place(rec, 1, 0, &y);
+        if (a_ru == a) a_ru = history_place(rec, 1, 1, &y);
+    }
+    unsigned extra = f->extra;
+    if (!rules_flag()) extra &= ~NEW_CUP_DOUBLE_NOT_PLAYED;
+    int n = season_super_two_pick(a, a_ru, b, b_ru, extra, clubs);
+    if (!n) super_log(file, edition, a == b ? "one club won both titles" : "no second club");
+    return n;
+}
+
 /* Item 145: the clubs of a row with picks, by the rules of its edition: picks[i] clubs of division i by last place,
  * the national cup winners (NEW_CUP_CUP_WINNERS) or the holders of this cup (NEW_CUP_HOLDERS, `rec` its record).
  * A place whose club already has one goes to the next club of the division (cup winners: the cup's division;
@@ -349,9 +660,12 @@ static int pick_by_rule(const SeasonNewCup *f, const NewCupClubs *k, uint32_t re
  * when not known), for the holders. */
 static int pick_clubs(const char *file, int edition, uint32_t rec, uint32_t *clubs)
 {
+    if (season_cup_form_is(file)) return 0;             /* season_cup_forms_teams */
     const SeasonNewCup *f = played_format(file, edition);
     if (!f) return 0;
     int n = 0;
+    const SuperClubs *sk = super_clubs_of(file, edition);
+    if (sk) return super_pick(f, sk, file, edition, clubs);
     if (f->clubs == 2) {
         const NewSuper *k = NULL;
         for (size_t i = 0; i < sizeof supers / sizeof supers[0]; i++)
@@ -396,6 +710,12 @@ static int pick_clubs(const char *file, int edition, uint32_t rec, uint32_t *clu
 
 int season_new_cups_clubs_ready(const char *file, int edition, uint32_t record)
 {
+    if (season_cup_form_is(file)) {
+        Cpu cs = cpu;
+        int ready = season_cup_forms_ready(file, edition, record);
+        if (!rt_unwinding) cpu = cs;
+        return ready;
+    }
     uint32_t clubs[32];
     Cpu saved = cpu;
     int n = pick_clubs(file, edition, record, clubs);
@@ -405,6 +725,7 @@ int season_new_cups_clubs_ready(const char *file, int edition, uint32_t record)
 
 int season_new_cups_teams(uint32_t cup, const char *file)
 {
+    if (season_cup_form_is(file)) return season_cup_forms_teams(cup, file);
     int edition = (int16_t)rd16(g_mem, cup + CUP_YEAR);
     uint32_t clubs[32];
     int n = pick_clubs(file, edition, rd32(g_mem, cup + 4), clubs);
@@ -417,6 +738,8 @@ int season_new_cups_teams(uint32_t cup, const char *file)
     put_list(cup, clubs, n);
     if (rt_unwinding) return 0;
     fprintf(stderr, "recomp: new cups: %s %d with %d clubs\n", file, edition, n);
+    for (int i = 0; super_clubs_of(file, edition) && i < n; i++)
+        fprintf(stderr, "recomp: new cups: %s %d club %d: %.50s\n", file, edition, i + 1, win_str(clubs[i] + 4));
     /* Item 145: each club with the division it came from (1 or 2 in the cup's list, 0 another), for the run checks. */
     const NewCupClubs *k = NULL;
     for (size_t i = 0; i < sizeof cup_clubs / sizeof cup_clubs[0]; i++)
@@ -432,10 +755,10 @@ int season_new_cups_teams(uint32_t cup, const char *file)
 
 /* ---- The rounds ---- */
 
-static void set_dates(uint32_t t, int round, const SeasonNewRound *r, uint32_t year)
+static void set_dates(uint32_t t, int round, const SeasonNewCup *f, const SeasonNewRound *r, uint32_t year)
 {
-    /* The draw 10 days before the first match. */
-    int dd = r->day - 10, dm = r->month, dy = r->year;
+    /* The draw 10 days before the first match (2 with NEW_CUP_DRAW_LATE). */
+    int dd = r->day - (f->extra & NEW_CUP_DRAW_LATE ? 2 : 10), dm = r->month, dy = r->year;
     if (dd < 1) {
         dd += 28;
         dm--;
@@ -444,7 +767,7 @@ static void set_dates(uint32_t t, int round, const SeasonNewRound *r, uint32_t y
     uint32_t d[7] = {t, (uint32_t)round, (uint32_t)dd, (uint32_t)dm, (uint32_t)(int32_t)dy, 0xffffffffu, year};
     call_cdecl(F_DRAW_DATE, 7, d);
     uint32_t m[9] = {t, (uint32_t)round, (uint32_t)r->day, (uint32_t)r->month, (uint32_t)(int32_t)r->year, 0xffffffffu,
-                     1, year, 0};
+                     1, year, f->extra & NEW_CUP_NEUTRAL ? 4u : 0u};
     if (!rt_unwinding) call_cdecl(F_MATCH_DATE, 9, m);
 }
 
@@ -474,6 +797,7 @@ static void set_round(uint32_t rec, int index, int code, int clubs, int fresh, i
 
 int season_new_cups_rounds(uint32_t cup, const char *file, uint32_t count_ptr)
 {
+    if (season_cup_form_is(file)) return season_cup_forms_rounds(cup, file, count_ptr);
     int edition = (int16_t)rd16(g_mem, cup + CUP_YEAR);
     const SeasonNewCup *f = played_format(file, edition);
     uint32_t one = cpu.eax;
@@ -483,7 +807,7 @@ int season_new_cups_rounds(uint32_t cup, const char *file, uint32_t count_ptr)
         if (clubs != 2) return 1;
         Cpu saved = cpu;
         set_round(one, 0, 150, 2, 2, 0, &f->round[0]);
-        set_dates(one, 0, &f->round[0], (uint32_t)edition);
+        set_dates(one, 0, f, &f->round[0], (uint32_t)edition);
         if (rt_unwinding) return 1;
         cpu = saved;
         return 1;
@@ -505,7 +829,7 @@ int season_new_cups_rounds(uint32_t cup, const char *file, uint32_t count_ptr)
         else if (r > 1) teams /= 2;
         int fresh = r == 0 ? size : (r == 1 ? byes : 0), first = r == 1 ? size : 0;
         set_round(t + (uint32_t)r * ROUND_SIZE, r, season_new_cup_round_code(rounds, r), teams, fresh, first, spec);
-        set_dates(t, r, spec, (uint32_t)edition);
+        set_dates(t, r, f, spec, (uint32_t)edition);
     }
     if (rt_unwinding) return 1;
     cpu = saved;
@@ -545,7 +869,10 @@ static void draw_day_pick(uint32_t cup, int round)
     if (round != 0) return;
     const char *file = season_change_file(cup);
     const NewCupClubs *k = file && !strncmp(file, "new_", 4) ? two_leagues(file) : NULL;
-    if (!k) return;
+    /* 0.7.4 slice 25: a super cup of super_clubs takes the winners known on its draw day too (the Svenska
+     * Supercupen of November and the Supercoppa di Serie C2 after the season pair the titles of that season). */
+    int super = !k && file && super_clubs_of(file, (int16_t)rd16(g_mem, cup + CUP_YEAR)) != NULL;
+    if (!k && !super) return;
     if (g_mem[cup + CUP_BASE_DONE] || (int32_t)rd32(g_mem, cup + CUP_STAGE_COUNT) != 0) return;   /* groups */
     uint32_t ties = rd32(g_mem, cup + CUP_TIES), first = readable(ties) ? rd32(g_mem, ties) : 0;
     if (!readable(first) || g_mem[first + TIE_STATE] != 0) return;      /* drawn already */
@@ -561,7 +888,9 @@ static void draw_day_pick(uint32_t cup, int round)
     }
     for (int i = 0; i < n; i++) wr32(g_mem, list + 6u * (uint32_t)i, clubs[i]);
     fprintf(stderr, "recomp: new cups: %s %d: clubs picked again on the draw day\n", file, edition);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; super && i < n; i++)
+        fprintf(stderr, "recomp: new cups: %s %d club %d: %.50s\n", file, edition, i + 1, win_str(clubs[i] + 4));
+    for (int i = 0; k && i < n; i++) {
         int from = division_is(clubs[i], CLUB_DIVISION, k->division[0]) ? 1
                  : division_is(clubs[i], CLUB_DIVISION, k->division[1]) ? 2 : 0;
         fprintf(stderr, "recomp: new cups: %s %d club %d: %.50s (division %d, last place %d)\n", file, edition, i + 1,
@@ -661,6 +990,44 @@ static int paired_draw(uint32_t cup, int round)
     return 1;
 }
 
+/* 0.7.4 slice 7b (audit A, S8): the home side of a super cup of two clubs whose row gives it. The list holds the first
+ * club (the champion) in slot 0 and the second in slot 1. Cup::map_fixture_tree 0x518790 puts each in a home or away slot
+ * by chance (0x519302..0x519311) and randomize_round_teams 0x51e220 again at the draw: the tie gets its slots here and
+ * the wrap of 0x51e220 skips its shuffle for this call, as paired_draw. Cup::set_home_teams_for_round 0x51e870 then
+ * swaps nothing (+0x0b is 0, and +0x24 is -1 outside a host nation). Returns 1 when it set the tie. */
+static int home_draw(uint32_t cup, int round)
+{
+    if (round != 0) return 0;
+    const char *file = season_change_file(cup);
+    int edition = (int16_t)rd16(g_mem, cup + CUP_YEAR);
+    if (!file || strncmp(file, "new_", 4) || !super_clubs_of(file, edition)) return 0;
+    const SeasonNewCup *f = played_format(file, edition);
+    if (!f || f->clubs != 2 || !(f->extra & (NEW_CUP_HOME_FIRST | NEW_CUP_HOME_SECOND))) return 0;
+    if (g_mem[cup + CUP_BASE_DONE] || (int32_t)rd32(g_mem, cup + CUP_STAGE_COUNT) != 0) return 0;
+    uint32_t arr = rd32(g_mem, cup + CUP_TIES), tie = readable(arr) ? rd32(g_mem, arr) : 0;
+    if (!readable(tie) || g_mem[tie + TIE_STATE] != 0 || (int16_t)rd16(g_mem, cup + CUP_TEAMS) != 2) return 0;
+    int home = f->extra & NEW_CUP_HOME_SECOND ? 1 : 0;
+    wr16(g_mem, tie, (uint16_t)home);
+    wr16(g_mem, tie + 2u, (uint16_t)(1 - home));
+    return 1;
+}
+
+/* The home club of a super cup after its draw, for the run checks. */
+static void log_home(uint32_t cup)
+{
+    const char *file = season_change_file(cup);
+    int edition = (int16_t)rd16(g_mem, cup + CUP_YEAR);
+    if (!file || strncmp(file, "new_", 4) || !super_clubs_of(file, edition)) return;
+    uint32_t arr = rd32(g_mem, cup + CUP_TIES), tie = readable(arr) ? rd32(g_mem, arr) : 0;
+    uint32_t list = rd32(g_mem, cup + CUP_TEAM_LIST);
+    if (!readable(tie) || !readable(list)) return;
+    int16_t hi = (int16_t)rd16(g_mem, tie), wi = (int16_t)rd16(g_mem, tie + 2u);
+    uint32_t h = hi >= 0 ? rd32(g_mem, list + 6u * (uint32_t)hi) : 0, w = wi >= 0 ? rd32(g_mem, list + 6u * (uint32_t)wi) : 0;
+    const SeasonNewCup *f = played_format(file, edition);
+    fprintf(stderr, "recomp: new cups: %s %d home: %.50s v %.50s%s\n", file, edition, readable(h) ? win_str(h + 4) : "?",
+            readable(w) ? win_str(w + 4) : "?", f && f->extra & NEW_CUP_NEUTRAL ? " (neutral venue)" : "");
+}
+
 /* The ties of round 0 as draw_round left them (after the home sides), for the run checks. */
 static void log_first_round(uint32_t cup)
 {
@@ -688,21 +1055,27 @@ void o_0051c410(void);
 RT_WRAP(0051c410, new_cups_draw_round)
 {
     uint32_t cup = cpu.ecx;
-    int drawn = 0, round = (int16_t)rt_arg(0);
+    int drawn = 0, set = 0, round = (int16_t)rt_arg(0);
     if (season_game() && readable(cup)) {
         Cpu saved = cpu;
         draw_day_pick(cup, round);
         if (rt_unwinding) return;
         drawn = paired_draw(cup, round);
         if (rt_unwinding) return;
+        set = !drawn && home_draw(cup, round);
         cpu = saved;
     }
-    if (drawn) paired_cup = cup, paired_round = round;
+    if (season_ned_playoff_round_waits(cup, round) || season_europe_po_round_waits(cup, round)) {   /* 0.6.2 item 307 */
+        rt_ret_stdcall(0, 1);
+        return;
+    }
+    if (drawn || set) paired_cup = cup, paired_round = round;
     season_playoffs_draw_round(cup, round);         /* item 273: the semi-finals of the National League play-off */
     season_ned_playoff_draw_round(cup, round);      /* issue 150: the ties of the Dutch nacompetitie */
     o_0051c410();
     paired_cup = 0, paired_round = -1;
     if (drawn && !rt_unwinding) log_first_round(cup);
+    if (!rt_unwinding && round == 0 && season_game() && readable(cup)) log_home(cup);
 }
 
 void o_0051e220(void);
@@ -715,7 +1088,13 @@ RT_WRAP(0051e220, new_cups_open_draw)
         rt_ret_stdcall(0, 1);
         return;
     }
+    uint32_t cup = cpu.ecx;
+    int round = (int16_t)rt_arg(0);
     o_0051e220();
+    if (rt_unwinding) return;
+    Cpu saved = cpu;
+    season_cup_engine_drawn(cup, round);                /* 0.7.4 slice 24 */
+    if (!rt_unwinding) cpu = saved;
 }
 
 /* ---- The season change: kind "new_cups" ---- */
@@ -732,8 +1111,28 @@ static int season_game(void)
 static void new_before(const SeasonChange *c)
 {
     if (!season_game() || !c->started || !new_file(c->file)) return;
+    if (season_cup_form_is(c->file)) return;            /* its edition is set (season_cup_forms_day) */
     int held = season_new_cup_held(c->file, c->season);
     int year = (int16_t)rd16(g_mem, c->comp + CUP_YEAR);
+    /* 0.7.4 slice 25: a super cup of super_clubs whose clubs the season does not give (the Croatian Super Cup when one
+     * club won the league and the cup, or a division that the game no longer holds) is not played that season. The
+     * league and the cup of each such cup end before its entry's season change, so their history rows are those
+     * of the season just ended. Without this, start_new_season kept the clubs of the last edition (the picker
+     * keeps the list when it finds no clubs). */
+    if (held == 1 && super_clubs_of(c->file, c->season)) {
+        const SeasonNewCup *f = played_format(c->file, c->season);
+        uint32_t clubs[32];
+        Cpu saved = cpu;
+        int n = f && f->clubs >= 2 ? pick_clubs(c->file, c->season, rd32(g_mem, c->comp + 4), clubs) : 0;
+        if (rt_unwinding) return;
+        cpu = saved;
+        if (n < 2) {
+            season_change_skip();
+            fprintf(stderr, "recomp: new cups: %s is not played in %d: its clubs are not found (a double, or a "
+                    "division not in the game; year stays %d)\n", c->file, c->season, year);
+            return;
+        }
+    }
     if (held == 0) {
         season_change_skip();
         fprintf(stderr, "recomp: new cups: %s is not held in %d (year stays %d)\n", c->file, c->season, year);
@@ -750,7 +1149,13 @@ static void new_before(const SeasonChange *c)
 static void new_after(const SeasonChange *c)
 {
     if (!season_game() || !new_file(c->file)) return;
-    int s = c->season, now = season_new_cup_held(c->file, s), before = season_new_cup_held(c->file, s - 1);
+    int s = c->season, e = s;
+    /* 0.7.4 slice 26: a cup of a form starts on its own day, and its news goes with the change of its entry. */
+    if (season_cup_form_is(c->file)) {
+        if (season_cup_forms_starting()) return;
+        e = season_cup_forms_news_edition(c->file, s);
+    }
+    int now = season_new_cup_held(c->file, e), before = season_new_cup_held(c->file, e - 1);
     if (now < 0 || before < 0 || now == before) return;
     /* 0.6.2 item 135: the module made the object at this change and wrote its one sentence (first time, or again
      * for a cup with real editions before). The Conference Cup of 2004/05 got two. */
@@ -761,7 +1166,7 @@ static void new_after(const SeasonChange *c)
     if (!*name) return;
     if (now)
         season_change_news("The %s is played again in the %d/%02d season.", name, s, (s + 1) % 100);
-    else if (season_new_cup_next(c->file, s) == SEASON_CUPS_NEVER)
+    else if (season_new_cup_next(c->file, e) == SEASON_CUPS_NEVER)
         season_change_news("The %s is no longer played.", name);
     else
         season_change_news("The %s is not played in the %d/%02d season.", name, s, (s + 1) % 100);
@@ -790,6 +1195,8 @@ const SeasonRuleKind season_kind_new_cups = {"new_cups", NULL, NULL, NULL, NULL,
 void season_new_cups_day(void)
 {
     if (!season_game()) return;
+    season_cup_forms_day();                             /* 0.7.4 slice 26 */
+    if (rt_unwinding) return;
     int year = (int16_t)rd16(g_mem, GAME_DATE + 2), day = (int16_t)rd16(g_mem, GAME_DATE);
     if (day != SEASON_NEW_CUP_LATE_DAY) return;
     uint32_t objs[64], cup = 0;

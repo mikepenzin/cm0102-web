@@ -722,6 +722,8 @@ RT_WRAP(00518790, cup_map_fixture_tree)
     uint32_t cup = cpu.ecx;
     season_cup_fill_entrants(cup);      /* gate fix O151: a domestic cup with empty places (season_cup_entrants.c) */
     if (rt_unwinding) return;
+    season_cup_engine_order(cup);       /* 0.7.4 slice 5: an engine table's clubs, the weakest first */
+    if (rt_unwinding) return;
     cpu.ecx = cup;
     o_00518790();
     season_cup_groups_mapped(cup);
@@ -810,6 +812,19 @@ RT_WRAP(0051d9f0, cup_nation_draw)
     rt_ret_stdcall(0, 1);
     fprintf(stderr, "recomp: uefa: Champions League round code %d drawn in two paths (%d and %d ties), the nation rule "
                     "inside each\n", CL_LEVELS[L.level[r]].round_code, cp, ties - cp);
+}
+
+/* Slice 33 (season_uefa_protect_game.c): the Champions Path ties of round r of a Champions League whose round r
+ * has two paths (cp_ties_of: the Champions Path ties first), else 0. */
+int season_uefa_cl_path_ties(uint32_t cl, int r)
+{
+    const SeasonUefa *row = !path_draw_off() && readable(cl) && rd32(g_mem, cl) == CL_VTABLE ? access_row_of(cl) : NULL;
+    Layout L;
+    if (!row || !make_layout(row, 'c', &L, cl) || r < 0 || r >= L.rounds || r >= MAX_ROUNDS || !L.two[r] ||
+        (int16_t)rd16(g_mem, cl + 0x3c) != L.rounds)
+        return 0;
+    int cp = cp_ties_of(&L, r);
+    return cp > 0 && cp < L.clubs_in[r] / 2 ? cp : 0;
 }
 
 /* ---- Europa League ---- */
@@ -1346,6 +1361,8 @@ static void ecl_fill_drops(uint32_t ecl)
 
 void season_uefa_ecl_fill_drops(uint32_t ecl) { ecl_fill_drops(ecl); }
 
+void season_acl_update(uint32_t cup);       /* season_acl_groups.c */
+void season_con_champ_update(uint32_t cup); /* season_con_champ.c */
 void o_0051f890(void);
 
 
@@ -1506,6 +1523,13 @@ RT_WRAP(0051f890, cup_update_for_date)
 {
     uint32_t cup = cpu.ecx;
     season_super_cups_trace(cup, rt_arg(0));
+    {                                       /* 0.7.4 slice 27: the AFC Champions League starts on its own day */
+        Cpu saved = cpu;
+        season_acl_update(cup);
+        if (!rt_unwinding) season_con_champ_update(cup);
+        if (rt_unwinding) return;
+        cpu = saved;
+    }
     int kind = season_uefa_cup_kind(cup);
     if (kind && access_row_of(cup)) {
         Cpu saved = cpu;

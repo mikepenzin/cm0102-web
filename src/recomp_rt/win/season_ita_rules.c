@@ -84,3 +84,33 @@ int ita_serie_a_zone(int year, int clubs, int down, int row, int class_zone)
     if (year < ITA_SERIE_A_SPAREGGIO_BACK) return 0;
     return row == 0 ? 1 : relegated ? 5 : 0;
 }
+
+int ita_serie_a_tiebreak_form(int year, int title, ItaTiebreakForm *f)
+{
+    if (year < ITA_SERIE_A_SPAREGGIO_BACK) return 0;
+    f->venue = year == ITA_SERIE_A_SPAREGGIO_BACK ? 4u : 0u;
+    f->lower_home_first = 0;
+    if (year == ITA_SERIE_A_SPAREGGIO_BACK || title) {
+        f->legs = 1;
+        f->first = 0x0001u;     /* penalties after 90 minutes */
+        f->decide = 0;
+        return 1;
+    }
+    f->legs = 2;
+    f->first = 0;
+    f->decide = 0x0001u | 0x0004u;     /* penalties after the second leg, no extra time, no away goals */
+    f->lower_home_first = 1;
+    return 1;
+}
+
+int ita_serie_a_tiebreak_split(int year) { return year > ITA_SERIE_A_SPAREGGIO_BACK; }
+
+int ita_serie_a_final_zone(int year, int m, const int *zone, const int *finalist, int k)
+{
+    if (k < 0 || k >= m) return 0;
+    if (year < ITA_SERIE_A_UEFA_FINAL_FIRST) return zone[k];
+    for (int j = 0; j < m; j++)
+        if (finalist[j] && ((j > 0 && zone[j - 1] != zone[j]) || (j + 1 < m && zone[j + 1] != zone[j])))
+            return zone[0];
+    return zone[k];
+}

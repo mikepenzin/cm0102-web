@@ -55,15 +55,20 @@ const char *season_comps_file(uint32_t obj) { (void)obj; return NULL; }
 const char *season_comps_file_of(uint32_t obj) { (void)obj; return NULL; }
 void season_comps_reset(void) {}
 void season_cup_groups_reset(void) {}
+void season_chain_reset(void) {}
 void season_intl_qual_reset(void) {}
 void season_uefa_league_reset(void) {}
+void season_subgroups_reset(void) {}
+void season_den2_reset(void) {}
+void season_arg_cal_january_day(void) {}
 void season_playoffs_hold(void) {}
 void season_playoffs_release(void) {}
 void season_new_cups_day(void) {}
+void season_move_daily(void) {}
 const SeasonRuleKind season_kind_club_cups, season_kind_club_world, season_kind_comps, season_kind_cup_breaks,
     season_kind_cups, season_kind_divisions, season_kind_intl, season_kind_ita_serie_c, season_kind_names,
     season_kind_nation, season_kind_new_cups, season_kind_playoffs, season_kind_sizes, season_kind_subs,
-    season_kind_uefa, season_kind_calendar;
+    season_kind_uefa, season_kind_calendar, season_kind_calendar_move;
 
 uint32_t season_change_part_size(void);
 void season_change_part_write(uint8_t *out);

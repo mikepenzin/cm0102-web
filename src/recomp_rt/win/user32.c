@@ -13,7 +13,8 @@
  *
  * The keys of the options (options.h): Space presses Continue Game (space_to_continue). Cmd+[ on a
  * Mac, Ctrl+[ on Windows and the back button of a mouse press the Back arrow, Escape closes an open
- * popup, and Cmd+F on a Mac or F11 on Windows switch full screen on and off (shortcuts). A key
+ * popup, and Cmd+F on a Mac or F11 on Windows switch full screen on and off (shortcuts). N presses
+ * "Next Unread" on the news screen and "You Have News" on another screen (shortcuts, issue 209). A key
  * that presses something on the screen of the game becomes a click of the left button there
  * (click_for_key), so the game's own input code runs, as for a click with the mouse. */
 #include "win.h"
@@ -22,6 +23,7 @@
 #include "winfit.h"
 #include "winscale.h"
 #include "press_hold.h"
+#include "work_pump.h"
 #include "net_core.h"
 #include "invite.h"
 
@@ -59,6 +61,9 @@ SDL_Window *win_sdl_window(void) { return window; }
 SDL_Renderer *win_sdl_renderer(void) { return renderer; }
 SDL_Texture *win_sdl_texture(void) { return texture; }
 static uint64_t opened_at, last_present, last_poll;
+static void work_pump_start(void);
+static int in_work, sync_later;         /* the work pump runs; it left the Screen Mode row to the next poll */
+static int frame_waits;                 /* win_present left a whole frame to the next poll */
 extern int win_screen_dirty;
 uint32_t win_primary_pixels(void);
 
@@ -523,6 +528,7 @@ void win_video_init(void)
     char report[1100];
     display_report_write("at start", report, sizeof report, NULL);
     short_screen_hint();
+    work_pump_start();
 }
 
 #ifdef __EMSCRIPTEN__
@@ -563,11 +569,18 @@ static int draw_frame(void)
     return 1;
 }
 
+static int painting;                    /* a paint can make SDL or the system send a window event: no paint inside it */
+
 static void present_now(void)
 {
-    if (!draw_frame()) return;
-    SDL_RenderPresent(renderer);
+    if (painting) return;
+    painting = 1;
+    int drawn = draw_frame();
+    if (drawn) SDL_RenderPresent(renderer);
+    painting = 0;
+    if (!drawn) return;
     win_screen_dirty = 0;
+    frame_waits = 0;
     last_present = SDL_GetTicks64();
 }
 
@@ -575,6 +588,7 @@ static void present_now(void)
 void win_present(void)
 {
     win_screen_dirty = 1;
+    frame_waits = 1;
     if (SDL_GetTicks64() - last_present >= 16) present_now();
 }
 
@@ -724,6 +738,8 @@ static int shortcut_key(SDL_Keycode k, Uint16 mod)
     if (full) { fprintf(stderr, "recomp: key full screen\n"); toggle_full_screen(); return 1; }
     if (back) { fprintf(stderr, "recomp: key back\n"); if (keys_back(&x, &y)) click_for_key(x, y); return 1; }
     if (k == SDLK_ESCAPE && plain) return keys_outside_popup(&x, &y) && click_for_key(x, y);
+    /* N: the news button, or Next Unread on the news screen (issue 209). A key with no button goes to the game. */
+    if (k == SDLK_n && plain) return keys_news(&x, &y) && (fprintf(stderr, "recomp: key news\n"), click_for_key(x, y));
     return 0;
 }
 
@@ -1023,6 +1039,7 @@ static void handle_event(SDL_Event *e)
     case SDL_TEXTINPUT: {
         const unsigned char *t = (const unsigned char *)e->text.text;
         if (swallow_key == SDLK_SPACE && !strcmp(e->text.text, " ")) break;
+        if (swallow_key == SDLK_n && (!strcmp(e->text.text, "n") || !strcmp(e->text.text, "N"))) break;
         /* UTF-8 to code page 1252 for the Latin-1 range. */
         for (; *t; t++) {
             uint32_t c = *t;
@@ -1036,8 +1053,10 @@ static void handle_event(SDL_Event *e)
         if (e->window.event == SDL_WINDOWEVENT_EXPOSED) win_screen_dirty = 1;
         if (e->window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
             update_scaling();
+            win_screen_dirty = 1;
             note_windowed();
-            if (screen_mode_started) sync_screen_mode_row();     /* the green button of the window, or Mission Control, left full screen */
+            /* It writes game memory, so in the work pump it waits for the next poll. */
+            if (screen_mode_started && work_sync_now(in_work, &sync_later)) sync_screen_mode_row();     /* the green button of the window, or Mission Control, left full screen */
             display_report_event("size changed");
         }
         if (e->window.event == SDL_WINDOWEVENT_MAXIMIZED) display_report_event("maximised");
@@ -1223,10 +1242,112 @@ static void run_script(void)
     }
 }
 
+/* The window while the game works (0.8.0 slice 22, issue 84; docs/research/2026-12-02-window-while-working-0.8.0.md).
+ * The game takes its messages only where it calls its pump 0x68d520. A long day, a new game, a load or a save calls
+ * it seldom, and then the system calls the window "Not responding". So functions that such work calls often tick
+ * (win_work_tick, win.h), and at most every WORK_PUMP_MS ms the runtime takes the SDL events itself:
+ *   - the events of the window (moved, resized, minimised, shown again, focus) are handled at once, and the last
+ *     frame is painted again when the window needs it;
+ *   - input, quit and links go to a list. win_poll_events gives them to the game in their order at the game's next
+ *     own poll, where they came before. So no click or key runs while a function of the game is half done, a quit
+ *     in a save still waits for the end of the save, and the game's queue does not change.
+ * The pump reads the primary surface to paint it and writes no game memory, changes no register, calls no game
+ * function and draws no number. The Screen Mode row of the preferences, which a resize can change, waits for the
+ * next poll (sync_later).
+ *
+ * While the player holds the title bar or an edge on Windows, or an edge on a Mac, the system keeps the thread in
+ * SDL_PollEvent; the event watch paints the frame there.
+ *
+ * Off with the dummy or offscreen video driver (the test runs): win_work_limit is then so high that a tick is one
+ * count. Off in the browser too: there the game's long work gives the page its moments itself (rt_web_breathe from
+ * the random function, the sorts and the file reads and writes below; rt_web_yield at each of the game's polls), so
+ * the page draws, takes its input and has no "Not responding" while the game works; the events wait in SDL's queue
+ * for the game's next poll, as before 0.8.0, and the canvas has no title bar or edge to hold. Test runs only: RECOMP_WORK_PUMP=0 is off, 1 is on with any driver, log is on with any driver and prints each
+ * gap of more than 1 s between two takes of events, and the count at the exit. */
+uint32_t win_work_ticks, win_work_limit = 0xffffffffu;
+static int work_log, in_poll, work_paint;
+static WorkList work_list;
+static SDL_threadID work_thread;
+static uint64_t last_taken, work_pumps, work_longest;
+
+static int SDLCALL work_watch(void *ctx, SDL_Event *e)
+{
+    (void)ctx;
+    if (e->type != SDL_WINDOWEVENT || !in_poll || SDL_ThreadID() != work_thread) return 0;
+    if (work_watch_paints(e, in_poll, painting, 1, window_is_full(), SDL_GetTicks64() - last_present)) present_now();
+    return 0;
+}
+
+/* SDL_PollEvent. in_poll: the system can hold the thread here, and the watch paints only here. Inside the watch's
+ * paint it is still set: painting keeps a window event of that paint from a second one. */
+static int take_event(SDL_Event *e)
+{
+    in_poll = 1;
+    int got = SDL_PollEvent(e);
+    in_poll = 0;
+    return got;
+}
+
+static void print_work_pumps(void)
+{
+    fprintf(stderr, "recomp: work pumps %llu, longest gap %llu ms\n", (unsigned long long)work_pumps,
+            (unsigned long long)work_longest);
+}
+
+static void work_pump_start(void)
+{
+    const char *v = getenv("RECOMP_WORK_PUMP"), *driver = SDL_GetCurrentVideoDriver();
+    int on = driver && strcmp(driver, "dummy") && strcmp(driver, "offscreen");
+    if (v) on = strcmp(v, "0") != 0;
+#ifdef __EMSCRIPTEN__
+    on = 0;                                       /* the page's own moments (above) */
+#endif
+    work_log = v && !strcmp(v, "log");
+    if (!on) return;
+    if (work_log) atexit(print_work_pumps);
+    work_thread = SDL_ThreadID();
+    win_work_limit = 64;
+    SDL_AddEventWatch(work_watch, NULL);
+}
+
+/* The time of a take of events, for the log. */
+static void note_taken(uint64_t now)
+{
+    if (work_log && last_taken && now - last_taken > work_longest) work_longest = now - last_taken;
+    if (work_log && last_taken && now - last_taken > 1000)
+        fprintf(stderr, "recomp: work pump: no events for %llu ms\n", (unsigned long long)(now - last_taken));
+    last_taken = now;
+}
+
+void win_work_pump(void)
+{
+    win_work_ticks = 0;
+    if (win_work_limit == 0xffffffffu || in_work || in_poll || painting || !window || !renderer) return;
+    uint64_t now = SDL_GetTicks64();
+    if (now - last_taken < WORK_PUMP_MS || SDL_ThreadID() != work_thread) return;
+    note_taken(now);
+    work_pumps++;
+    in_work = 1;
+    SDL_Event e;
+    while (take_event(&e)) {
+        if (work_take(&work_list, &e)) {
+            if (e.type != SDL_WINDOWEVENT || e.window.event == SDL_WINDOWEVENT_EXPOSED ||
+                e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+                work_paint = 1;
+            handle_event(&e);
+        }
+    }
+    if (frame_waits || work_paint) present_now();
+    work_paint = 0;
+    in_work = 0;
+    last_taken = SDL_GetTicks64();     /* a hold of the title bar is not a gap */
+}
+
 static void options_when_idle(void);
 
 void win_poll_events(void)
 {
+    if (in_work) return;
 #ifdef __EMSCRIPTEN__
     rt_web_yield();                               /* the page draws and takes input in this time (host/web.c) */
 #endif
@@ -1240,8 +1361,13 @@ void win_poll_events(void)
     if (net_session_quit_overdue()) win_quit_now();
     end_click_for_key();
     release_due_presses();
+    if (win_work_limit != 0xffffffffu) {
+        note_taken(now);
+        /* The events that the work pump kept, before any later one. */
+        work_give(&work_list, &sync_later, sync_screen_mode_row, handle_event);
+    }
     SDL_Event e;
-    while (SDL_PollEvent(&e))
+    while (take_event(&e))
         handle_event(&e);
     if (!in_wait) win_play_poll();                /* not inside a wait for a held button (input_poll, below) */
     char link[128];
@@ -1414,6 +1540,7 @@ uint32_t (*win_random_hook)(uint32_t esp, uint32_t edi, uint32_t result);
 RT_WRAP(0090cfc0, game_random)
 {
     win_game_work();
+    win_work_tick();
 #ifdef __EMSCRIPTEN__
     if (!(work_count & 0xfffu)) rt_web_breathe();
 #endif

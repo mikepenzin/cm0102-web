@@ -53,6 +53,9 @@ Checks (one row of <label>.faults.tsv each, check names in the first column):
     next-edition  the class waits for the year 2199 or 2200 (the idle year of rt_intl_next_year), or for a
                   year more than one cycle and one year after the save date. Not when 2199 or 2200 is within
                   one cycle and one year of the save date: a save in 2199 of a four-year cup is then due in 2200
+    draw-date     the next draw of an international competition (its draw day +0xb6 and year offset +0xb8 in its
+                  save part, DRAW) is not in the year of its edition or the year before, or for a qualifying
+                  campaign up to two years after its year (issue 207)
 Checks of the competition record (with --rules):
     comp-continent the record's continent is not a confederation of its rules (open item 21)
     comp-name     the short name (+0x38, 26 bytes, the name of the history screen) is another competition than the
@@ -174,6 +177,15 @@ PLAYER = 0x46               # player.dat row
 IDLE_YEARS = (2199, 2200)
 ENDED_YEAR = 2999
 EDITION = re.compile(rb"\xff\xff\xff\xff\x07\x03..\x00{7}.\x00\x00\x00(..)", re.S)
+# The draw of an international final (issue 207). League::save_to_temp_file 0x6891c0 writes +0x24 (4 bytes,
+# 0x6893e4), +0x49 and +0x4a (1 byte each, 0x6893f5, 0x689403), the draw day +0xb6 (2, 0x689411), its year offset
+# from +0x40 (+0xb8, 2, 0x689422), +0x45 (4, 0x689433), +0xb5 (1, 0x689444), +0x3c and +0x3e (2 each, 0x689453,
+# 0x689461) and the year +0x40 (2, 0x689471). Every international final is a League (the World Cup, the Euro, the
+# Copa America, the Africa Cup of Nations, the Asian Cup, the OFC Nations Cup, the Olympics, the Confederations Cup
+# and the Gold Cup), with +0x24 -1, +0x49 7 and +0x4a 3. EDITION above needs an offset of 0, so it misses a final
+# whose draw is in the year before (the Asian Cup).
+DRAW = re.compile(rb"\xff\xff\xff\xff\x07\x03(..)(..)(....).{5}(..)", re.S)
+QUALIFYING = re.compile(r"qualif", re.I)
 PART = re.compile(r"^(.*)_(\d+)\.tmp$")
 SEASON = re.compile(r"^\d{4}(-\d{2})? ")
 FIXTURES = re.compile(r"^fixtures_\d+\.tmp$")
@@ -327,6 +339,8 @@ class Game:
         self.fixture_list, self.unread = None, []
         self.sav, self.fixture_parts = sav, sorted(n for n in sav.names() if FIXTURES.match(n))
         self.editions, self.parts = {}, set()
+        # competition id: (year +0x40, draw day +0xb6, its year offset +0xb8, +0x45: 1 once drawn)
+        self.draws = {}
         for n in sav.names():
             m = PART.match(n)
             if not m or int(m.group(2)) not in self.comps:
@@ -334,9 +348,26 @@ class Game:
             self.parts.add(int(m.group(2)))
             if sav.size(n) > 1 << 20:
                 continue
-            found = EDITION.search(sav.read(n))
+            part = sav.read(n)
+            found = EDITION.search(part)
             if found:
                 self.editions[int(m.group(2))] = struct.unpack("<H", found.group(1))[0]
+            comp = self.comps[int(m.group(2))]
+            if comp["kind"] == "nation" and comp["nation"] < 0:
+                for d in DRAW.finditer(part):
+                    day, offset, drawn, year = struct.unpack("<hhih", b"".join(d.groups()))
+                    if 1900 < year < 3000:
+                        # Two parts of one competition: a save keeps the part of a former name too (the forum save
+                        # of January 2041 holds "OFC Nations Cup_435.tmp" and a stale "OFC Men's Nations
+                        # Cup_435.tmp" of 2012). The live object holds the later year.
+                        cid = int(m.group(2))
+                        if cid not in self.draws or year > self.draws[cid][0]:
+                            self.draws[cid] = (year, day, offset, drawn)
+                        break
+        # EDITION misses a class whose draw is in the year before (the Asian Cup, the World Cup of 32): its year comes
+        # from the draw, so next-edition also sees it
+        for cid, (year, *_) in self.draws.items():
+            self.editions.setdefault(cid, year)
 
     def club(self, cid):
         """(name, nation, confederation) of a club or national side id; empty for -1."""
@@ -703,8 +734,36 @@ def check(game, rules=None, changes=()):
         elif edition and edition != ENDED_YEAR and cyc and edition > save_year + cyc + 1:
             faults.append(("next-edition", name, edition, f"next edition {edition}, the save is in {save_year}, "
                                                           f"cycle {cyc}"))
-    faults += euro_places(game, rules)
+    faults += euro_places(game, rules) + draw_dates(game, rules)
     return sorted(faults, key=lambda f: (f[1], f[0], f[2]))
+
+
+def draw_dates(game, rules=None):
+    """[(check, competition, year, detail)]: draw-date, the draw of an international competition (Game.draws) is not
+    in its real years (issue 207: in February 2035 the World Cup waited for 2200, its draw on 27 December 2199).
+    Its edition: a final or a Nations League draws in the year of its edition or the year before. A qualifying
+    campaign holds the year of its first season and draws its later rounds up to two years after it (the AFC section
+    of the World Cup qualifying draws in the year after its campaign year; the save of 2066 of the run set game
+    a2026s2 holds 2064 and day 81 of 2065). The save date: a draw still to come (+0x45 is 0) is no later than one
+    cycle (the rules', else 4) and one year after the save, and no earlier than the year before the save (the class
+    draws on that day only, so a day long past is never drawn). An ended competition (ENDED_YEAR, or a rules cycle
+    of 0) has no draw to come."""
+    rules = rules or Rules()
+    faults = []
+    save_year = game.date[0]
+    for cid, (year, day, offset, drawn) in sorted(game.draws.items()):
+        name = game.comps[cid]["name"]
+        rule = rules.get(name)
+        if year == ENDED_YEAR or rule.get("ended"):
+            continue
+        last, cyc, when = 2 if QUALIFYING.search(name) else 0, rule.get("cycle") or 4, year + offset
+        if not (0 <= day <= 365 and -1 <= offset <= last):
+            faults.append(("draw-date", name, year, f"the draw is on day {day} of {when}, not in {year - 1} to "
+                                                    f"{year + last}"))
+        elif not drawn and not save_year - 1 <= when <= save_year + cyc + 1:
+            faults.append(("draw-date", name, year, f"the draw is on day {day} of {when}, the save is in "
+                                                    f"{save_year}, cycle {cyc}"))
+    return faults
 
 
 EURO_PLACE_MAX = 6      # the lowest league place with a Champions League place (5 in England 2025/26, one more for a

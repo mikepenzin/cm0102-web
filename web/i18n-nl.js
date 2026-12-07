@@ -1222,7 +1222,7 @@ export default {
   "Any club's finances": "Financiën van elke club",
   "When a club screen opens next": "Als er weer een clubscherm opent",
   "Your manager's attributes": "Attributen van je manager",
-  "Hidden attributes column": "Kolom met verborgen attributen",
+  "Hidden attributes": "Verborgen attributen",
   "Patches": "Patches",
   "Backgrounds": "Achtergronden",
   "The game's pictures": "De afbeeldingen van het spel",

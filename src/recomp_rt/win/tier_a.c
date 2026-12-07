@@ -64,6 +64,8 @@
  * 0x90cfc0, so the instant result itself takes no draw of the game. */
 #include "win.h"
 #include "tier_a.h"
+#include "turbo.h"
+#include "fullplay.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -261,11 +263,13 @@ RT_WRAP(008c5880, tier_a_transfer_daily_update)
     o_008c5880();
 }
 
-/* update_club_shortlist and make_club_bids, thiscall (club), ret 4: only for a short club (short_club). */
+/* update_club_shortlist and make_club_bids, thiscall (club), ret 4: only for a short club (short_club). The test
+ * turbo (turbo.c) may skip a call of the day loop when Tier A is off. */
 RT_WRAP(0083a730, tier_a_update_club_shortlist)
 {
     int run = tier_a_in_play() && short_club(rt_arg(0));
     if (rt_unwinding) return;
+    if (!run && turbo_skip_update(rt_arg(0))) { rt_ret_stdcall(0, 1); return; }   /* the test turbo, turbo.c */
     if (run || !skip(1, 0)) o_0083a730();
 }
 
@@ -273,6 +277,7 @@ RT_WRAP(0084a020, tier_a_make_club_bids)
 {
     int run = tier_a_in_play() && short_club(rt_arg(0));
     if (rt_unwinding) return;
+    if (!run && turbo_skip_bids(rt_arg(0))) { rt_ret_stdcall(0, 1); return; }     /* the test turbo, turbo.c */
     if (run || !skip(1, 0)) o_0084a020();
 }
 
@@ -283,6 +288,7 @@ RT_WRAP(0084a020, tier_a_make_club_bids)
  * the market's time, run-logs/future-3/profile.md) runs once in LISTS_EVERY days. */
 RT_WRAP(00839e60, tier_a_build_position_lists)
 {
+    turbo_note_build();                                                          /* the test turbo, turbo.c */
     if (tier_a_in_play() && short_clubs && rd32(g_mem, cpu.esp) == 0x5cda4bu) lists_day = game_day();
     else if (skip(1, 0x5cda4b)) return;
     o_00839e60();
@@ -290,6 +296,7 @@ RT_WRAP(00839e60, tier_a_build_position_lists)
 
 RT_WRAP(0083a780, tier_a_sort_position_lists)
 {
+    if (turbo_skip_sort()) { rt_ret_stdcall(0, 0); return; }                     /* the test turbo, turbo.c */
     if (tier_a_in_play() && short_clubs && rd32(g_mem, cpu.esp) == 0x5cda5bu) {
         int age = game_day() - lists_day;              /* below 0 after a load of an earlier save in this program */
         if (lists_day < 0 || age < 0 || age >= LISTS_EVERY) {
@@ -311,11 +318,15 @@ RT_WRAP(0083a780, tier_a_sort_position_lists)
 
 RT_WRAP(00842c00, tier_a_add_to_shortlists)
 {
-    if (!skip(2, 0)) o_00842c00();
+    if (skip(2, 0)) return;
+    int swapped = turbo_offers_swap();                                           /* the test turbo, turbo.c */
+    o_00842c00();
+    if (swapped) turbo_offers_restore();
 }
 
 RT_WRAP(0084be20, tier_a_background_matches)
 {
+    if (turbo_skip_background()) { rt_ret_stdcall(0, 0); return; }               /* the test turbo, turbo.c */
     if (!skip(0, 0)) o_0084be20();
 }
 
@@ -326,8 +337,10 @@ RT_WRAP(0069aba0, tier_a_consider_sacking)
 
 RT_WRAP(006b66a0, tier_a_can_quick_simulate)
 {
+    uint32_t fixture = rd32(g_mem, cpu.esp + 4);
     o_006b66a0();
     if (tier_a_in_play()) cpu.eax = 1;
+    else cpu.eax = fullplay_quick(fixture, cpu.eax);                            /* RECOMP_FULL_PLAY, fullplay.c */
 }
 
 /* The random numbers of the instant result: splitmix64, the same sequence in each program. The state is not in the
@@ -384,7 +397,7 @@ static void penalties(uint32_t f)
 
 RT_WRAP(006beeb0, tier_a_quick_simulate_match)
 {
-    if (!tier_a_in_play()) { o_006beeb0(); return; }
+    if (!tier_a_in_play() && !turbo_instant_result()) { o_006beeb0(); return; }   /* the test turbo, turbo.c */
     uint32_t eng = cpu.ecx, f = rd32(g_mem, eng + 0x4792);
     double mh, ma;
     means(f, &mh, &ma);

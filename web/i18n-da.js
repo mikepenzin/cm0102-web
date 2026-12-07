@@ -1222,7 +1222,7 @@ export default {
   "Any club's finances": "Enhver klubs økonomi",
   "When a club screen opens next": "Næste gang en klubskærm åbner",
   "Your manager's attributes": "Din managers egenskaber",
-  "Hidden attributes column": "Kolonne med skjulte egenskaber",
+  "Hidden attributes": "Skjulte egenskaber",
   "Patches": "Patches",
   "Backgrounds": "Baggrunde",
   "The game's pictures": "Spillets billeder",

@@ -30,7 +30,7 @@ WANT = {
     (2009, "eng_prm"): "PL", (2009, "eng_first"): "CH", (2009, "eng_second"): "L1", (2009, "eng_third"): "L2",
     (2004, "eng_prm"): "PL", (2004, "eng_first"): "CH", (2004, "eng_second"): "L1", (2004, "eng_third"): "L2",
     (2009, "ita_ser_a"): "A", (2009, "ita_ser_b"): "B", (2009, "ger_first"): "BL", (2009, "ger_second"): "2BL",
-    (2009, "ger_regional"): "3L", (2009, "fra_first"): "L1", (2009, "fra_second"): "L2",
+    (2009, "ger_regional"): "3L", (2001, "ger_regional"): "RL", (2007, "ger_regional"): "RL", (2009, "fra_first"): "L1", (2009, "fra_second"): "L2",
     (2009, "spa_first"): "D1", (2009, "spa_second"): "D2", (2009, "spa_second_b"): "D2B",
 }
 
@@ -57,6 +57,10 @@ def main():
     for key, want in WANT.items():
         if got.get(key) != want:
             errors.append(f"{key[0]} {key[1]}: abbreviation {got.get(key)!r}, want {want!r}")
+    # Issue 206: the one German Regional object of 2001/02 to 2007/08 holds both groups and is called Regionalliga.
+    for s, f, n, lg, sh, a in out:
+        if f == "ger_regional" and 2001 <= int(s) <= 2007 and lg != "Regionalliga":
+            errors.append(f"{s} ger_regional {n}: name {lg!r}, want 'Regionalliga'")
     cups = [(s, f) for s, f, n, lg, sh, a in out if f in ("eng_fa_cup", "eng_cc_cup", "ita_cup") and a is not None]
     if cups:
         errors.append(f"cup rows with an abbreviation: {cups[:5]}")

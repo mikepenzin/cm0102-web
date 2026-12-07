@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Any club's finances, your manager's attributes, the hidden attributes column, all jobs together and chairmen's
-attributes (options any_club_finances, manager_attributes, hidden_attributes, all_jobs_together and
-chairman_attributes, the patches See Any Team's Finances, Human Manager Attributes, Show Hidden Attributes, All
-Available Jobs In One Place and Chairman Attributes of the CM0102 Patcher community): each screen shows more with the
+"""Any club's finances, your manager's attributes, all jobs together and chairmen's attributes (options
+any_club_finances, manager_attributes, all_jobs_together and chairman_attributes, the patches See Any Team's Finances,
+Human Manager Attributes, All Available Jobs In One Place and Chairman Attributes of the CM0102 Patcher community; since
+0.8.1 any_club_finances, and hidden_attributes, are the Bosman Edition's own, whose tests are its own): each screen shows more with the
 option on, and the game plays the same.
 
 Usage:
@@ -29,18 +29,12 @@ prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manage
   choosing its third entry shows the Finances view.
 - manager: Find, Non-Player, "Smoke", Test Smoke's profile. With the option on it has a Profile tab first, with his
   attributes (src/recomp_rt/win/manager_attributes.c); off, the tabs start with Injuries & Bans.
-- hidden: Find, Player, "Haaland", his profile. With the option on it has 11 more value labels (the 4th column,
-  src/recomp_rt/win/groups.c; RECOMP_COLOUR_LOG=1 logs each), and every value of the run off in the same order first.
 Two kinds of runs:
 - screens (no game days): the menu, the view, the tabs and the profile, each with the option off and on;
 - same screens (two game days, then a save): the runs on and off open the same screens (the View menu, closed with
   Escape; the profile's tabs, left with Back) and must save the same bytes. Opening a different screen changes the game
   in the original too: in prematch.sav, opening Alavés's own Finances view (the original shows it) and not opening it
   give different saves after two days, so a run that opens the new view is not compared with one that does not.
-  The hidden column is not compared either: a profile drawn with more cells changes the game afterwards, the
-  Bosman Edition's own attribute_groups too (Haaland's profile with the groups on and off, the option hidden_attributes
-  off: different saves after two days, in the same parts; without the profile the same save). The same-save runs
-  hidden-on and hidden-off (smoke_run.py), which open no profile, show the option itself changes nothing.
 """
 import filecmp
 import os
@@ -69,7 +63,6 @@ CASES = {
                                                    "20000 quit"], None),
     "manager": ("manager_attributes", FIND_MANAGER + ["13000 dump {d}/tabs.bmp", "13500 click 169 97", "16000 dump {d}/profile.bmp",
                                                       "17000 quit"], None),
-    "hidden": ("hidden_attributes", FIND_PLAYER + ["15000 dump {d}/profile.bmp", "16000 quit"], None),
     "finances-days": ("any_club_finances", FIND_CLUB + ["17000 press escape", "18000 click 360 573"] + DAYS, 2),
     "manager-days": ("manager_attributes", FIND_MANAGER + ["13000 click 360 573"] + DAYS, 2),
     "jobs": ("all_jobs_together", JOBS + ["9000 dump {d}/jobs.bmp", "9500 quit"], None, "start.sav"),
@@ -157,16 +150,6 @@ def main(argv):
             checks.append(("manager: the profile's tabs differ (a Profile tab first with the option on)", t_off.crop((100, 80, 790, 115)).tobytes() != t_on.crop((100, 80, 790, 115)).tobytes(), ""))
             p_off, p_on = bmp(os.path.join(work, "manager-off", "profile.bmp")), bmp(os.path.join(work, "manager-on", "profile.bmp"))
             checks.append(("manager: the Profile tab shows rows of attributes (on), not the off run's tab", p_off.crop((110, 150, 790, 280)).tobytes() != p_on.crop((110, 150, 790, 280)).tobytes(), ""))
-        if "hidden" in cases:
-            def values(case, on):
-                path = os.path.join(work, f"{case}-{'on' if on else 'off'}", "stderr.txt")
-                log = open(path, errors="replace").read() if os.path.exists(path) else ""
-                return [t for t in re.findall(r'recomp: profile value "([^"]*)" colour', log) if t.strip()]
-            h_off, h_on = values("hidden", False), values("hidden", True)
-            checks.append(("hidden: the profile has 11 more values with the option on", len(h_off) >= 25 and len(h_on) == len(h_off) + 11,
-                           f"{len(h_off)} and {len(h_on)} values"))
-            checks.append(("hidden: the hidden values are 1 to 20", all(t.strip().isdigit() and 1 <= int(t) <= 20 for t in h_on[len(h_off):]) if len(h_on) > len(h_off) else False,
-                           ", ".join(h_on[len(h_off):])))
         if "jobs" in cases:
             j_off, j_on = (pill_rows(bmp(os.path.join(work, f"jobs-{x}", "jobs.bmp"))) for x in ("off", "on"))
             checks.append(("jobs: International lists the clubs' jobs too with the option on (start.sav: England's four and Ireland)",

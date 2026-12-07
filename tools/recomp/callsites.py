@@ -12,6 +12,10 @@ docs/research/2026-10-13-screen-stack-inventory.md section 6a.
 
 # name: (address of the call, called function)
 CALL_SITES = {
+    # The common name of a new player (0.8.0 slice 28, regen_rules.c): 0x53a5b0 in 0x7abac0.
+    "retire_new": (0x7A58B5, 0x7A8510),           # find_new_retirements 0x7a5790
+    "retire_first": (0x7A5998, 0x7A8510),         # the new game's list 0x7a58f0
+    "regen_common_name": (0x7ABD91, 0x53A5B0),
     # Attribute colours (#19): the label create 0x804100 of an attribute number.
     "profile_value": (0x87AC15, 0x804100),       # player profile, every value cell (0x87a510)
     "squad_attribute": (0x45C7CA, 0x804100),     # squad list, View Attributes (0x456900)
@@ -19,10 +23,6 @@ CALL_SITES = {
     # each attribute row (0x87af90..0x87afc9), after its name label at 0x87af08; the attributes come from
     # staff_compute_non_player_attribute 0x543fd0 (0x87ad6b..0x87adb4).
     "staff_value": (0x87AFC9, 0x804100),
-    # Any club's finances (club_finances.c): the two questions of the club screen's finances and info tab 0x460590
-    # whether the human manager controls the club (human_manager_current_controls_club 0x600c90).
-    "club_finances_view": (0x46066F, 0x600C90),
-    "club_finances_tab": (0x4608EA, 0x600C90),
     # Attributes above 20 (uncap.c): the value of each attribute cell of the player profile 0x87a510, from
     # staff_get_player_attribute_for_viewer (fog of war on) or staff_compute_player_attribute (off).
     "profile_attr_viewer": (0x87A754, 0x543440),
@@ -57,6 +57,18 @@ CALL_SITES = {
     # and the speed getter call whose result the build copies into the match (esi) at 0x719c4e.
     "speed_very_fast": (0x719861, 0x55F990),
     "speed_copy": (0x719C49, 0x5FCFF0),
+    # Quick result (0.8.0 slice 14): the Commentary Speed button create of the match screen build 0x718e90, and
+    # the holiday tests of the match engine that decide who makes a side's changes
+    # (docs/research/2026-12-02-quick-result-0.8.0.md).
+    "speed_button": (0x719775, 0x55F990),
+    "holiday_takers": (0x6BE5BE, 0x5FD210),      # choose_shootout_takers 0x6be520
+    "holiday_subs_home": (0x6C57DC, 0x5FD210),   # handle_stoppage 0x6c54a0, the home side's substitutions
+    "holiday_subs_away": (0x6C5985, 0x5FD210),   # handle_stoppage 0x6c54a0, the away side's
+    "holiday_sent_off": (0x6CDB2B, 0x5FD210),    # send_off_player 0x6cda20
+    "holiday_off_pitch": (0x6CDED7, 0x5FD210),   # remove_player_from_pitch 0x6cdd50
+    "holiday_injured": (0x6D0DCF, 0x5FD210),     # process_injured_players 0x6d0b60
+    "holiday_fouls": (0x6D15DD, 0x5FD210),       # process_queued_fouls 0x6d1210
+    "holiday_score": (0x6E38CF, 0x5FD210),       # match_man_score_player_for_role 0x6e2f20
     # No CD box: the message box "CD Not Required" (title 0xa81384, text 0xa81354) at the end of a new game
     # 0x828110 and of a load 0x82a9c0. Both callers drop the return value (0x82a990, 0x82e405).
     "cd_box_new": (0x82A98B, 0x5E8290),
@@ -65,10 +77,22 @@ CALL_SITES = {
     # the header of CM3_TEMP\<lang>.lng differ from the database (checks 0x533e6a..0x533ec5, the only
     # jumps to 0x53585d). The caller drops the return value (0x5358bc).
     "lng_count_box": (0x5358B7, 0x5E8290),
+    # Screen fixes (0.8.0 slice 18, docs/research/2026-12-02-screen-fixes-0.8.0.md): the league table of the
+    # competition screen 0x491380 (the area of 11 columns, the "Ag" heading, and the "For" and "Ag" cells of a
+    # row), and the area of the squad list 0x456900 in its Position(s) view.
+    "table_area": (0x491C27, 0x55FBA0),
+    "table_head_against": (0x491DFE, 0x804100),
+    "table_for": (0x4922AB, 0x804100),
+    "table_against": (0x4922E5, 0x804100),
+    "squad_area": (0x45AE41, 0x55FBA0),
     # Foreign player colour (#47): the name of each row, the cell button of the squad list 0x456900 and the
     # widget create of the tactics screen 0x899ea0 (docs/research/2026-10-16-foreign-and-tactics-positions.md).
     "squad_name": (0x45BA84, 0x8040A0),
     "tactics_name": (0x89E3EB, 0x55F990),
+    # Position colours (0.8.0 slice 20, issue 75): the label create of the positions text in the squad list
+    # 0x456900, in the Position view (0x45c00e) and in the Positions column (0x45c3ed); position_views.c.
+    "squad_pos_a": (0x45C00E, 0x804100),
+    "squad_pos_b": (0x45C3ED, 0x804100),
     # Options box (#56): the Game Settings item create of the side bar drop-down "Game Options" in 0x75db00
     # (docs/research/2026-10-16-options-screen.md, 1a). The new item follows it.
     "options_item": (0x760602, 0x55F990),
@@ -85,6 +109,27 @@ CALL_SITES = {
     "permit_check_b": (0x8C7872, 0x8C7560),
     "permit_complete": (0x8C3902, 0x8C7560),
     "permit_decide": (0x8C391B, 0x8C7950),
+    # Screen extras (0.8.0 slice 30, docs/research/2026-12-02-screen-extras-0.8.0.md): an amount of the bid
+    # popups of 0x8e9760; the two own club tests of the club info tab 0x460590; the sub-heading and the
+    # International item of Job Information 0x6b0b10; the name of a row of the player search 0x808690; the commentary
+    # step of the match screen input 0x71a240.
+    "bid_amount": (0x8EC339, 0x55F990),
+    "finances_keep": (0x46066F, 0x600C90),
+    "finances_items": (0x4608EA, 0x600C90),
+    "jobs_heading": (0x6B0C30, 0x803F80),
+    "jobs_international": (0x6B0D70, 0x55F990),
+    "search_name": (0x80D9A4, 0x8040A0),
+    "match_line": (0x71A4FD, 0x6B55C0),
+    # Manager options (0.8.0 slice 8, manager_options.c): the job scores of an application 0x69ca00 and of a vacancy
+    # 0x69ba50, and the tests of club_can_be_managed 0x544820 for the two buttons of a club screen 0x482a40 and the
+    # Job Information list 0x6b0b10 (docs/research/2026-12-02-manager-options-0.8.0.md).
+    "job_apply": (0x69CCED, 0x69D1B0),
+    "job_pick": (0x69BE55, 0x69D1B0),
+    "job_rumour": (0x69BFC4, 0x69D1B0),
+    "button_apply": (0x482CAC, 0x544820),
+    "button_control": (0x482A6A, 0x544820),
+    "job_list": (0x6B0FFF, 0x544820),
+    "job_missing": (0x69D09B, 0x544820),          # fix_missing_jobs 0x69d060
 }
 
 SITES = {addr: (name, target) for name, (addr, target) in CALL_SITES.items()}

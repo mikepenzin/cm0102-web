@@ -92,7 +92,8 @@ ABBREVIATIONS = {"Championship": "CH", "Football League Championship": "CH", "Bu
                  "2. Bundesliga": "2BL", "3. Liga": "3L", "Superliga": "SL", "Danish Superliga": "SL",
                  "J.League Division 1": "J1", "J.League Division 2": "J2", "J1 League": "J1", "J2 League": "J2",
                  "J3 League": "J3", "CFA 2": "CF2", "Football League": "FL", "Football Conference": "CON",
-                 "Conference National": "CON", "Conference Premier": "CON"}
+                 "Conference National": "CON", "Conference Premier": "CON",
+                 "Regionalliga": "RL"}
 NUMBERS = {"first": "1", "1st": "1", "one": "1", "prima": "1", "primera": "1", "primeira": "1", "eerste": "1",
            "prva": "1", "i": "1", "second": "2", "2nd": "2", "two": "2", "seconda": "2", "segunda": "2",
            "druga": "2", "tweede": "2", "ii": "2", "third": "3", "3rd": "3", "three": "3", "terza": "3",

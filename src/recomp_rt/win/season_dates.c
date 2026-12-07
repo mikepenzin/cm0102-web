@@ -11,7 +11,10 @@
  *                  competition rows ([0xae23dc] points at the first of those); +0x04 the competition (a pointer
  *                  into the competitions at [0xae23d0], 0x6b bytes, club then nation competitions), +0x08 year
  * A date is 8 bytes: s16 day of the year, u16 year, u32 leap flag (Date.cpp, include/date.h). The year 1900
- * marks an empty date in the data; it stays. Only the rows of the files change, never the reserve rows.
+ * marks an empty date in the data; it stays. A history year (careers, competitions) is a plain year: every year
+ * moves, the years up to 1900 too, and only year 0 (no year) stays (season_date_rules.c). The year of birth +0x18
+ * moves with the date of birth (season_date_rules.c: the player set-up 0x535a80 makes new dates of birth from it).
+ * Only the rows of the files change, never the reserve rows.
  *
  * The rules for a game in season N (start year) with data of season D:
  * - a known Update Team database in its own season (N = D): the measured shifts of the table;
@@ -30,8 +33,12 @@
  * - a date moved into a year that is not a leap year from a 29 February keeps a valid day (28 February); no
  *   year goes below 1901, so no date becomes empty. */
 #include "win.h"
+#include "name_rows.h"
+#include "rules.h"
 #include "season.h"
 #include "season_dates.h"
+#include "season_date_rules.h"
+#include "state_dump.h"
 #include "season_comps.h"
 #include "season_history.h"
 #include "season_coeffs.h"
@@ -152,6 +159,7 @@ static int loaded;                  /* 1 from a database load to the end of the 
 static char loaded_dir[1100];       /* the folder of that load ("" for the game's own Data) */
 static int applied_year;            /* the start year whose shift the data holds (0: none) */
 static int loaded_year;             /* the start year at that load */
+static int applied_joined;          /* the dates joined shift of the applied plan (0: none) */
 
 typedef struct {
     const char *name;
@@ -195,11 +203,19 @@ static void shift_date(uint32_t a, int s)
     }
 }
 
+/* A history year (a career or a competition history row): season_date_rules_history. */
 static void shift_year(uint32_t a, int s)
 {
-    int y = (int)rd16(g_mem, a);
-    if (!s || y <= (int)EMPTY_YEAR) return;
-    int ny = y + s < FIRST_REAL_YEAR ? FIRST_REAL_YEAR : y + s;
+    int y = (int)rd16(g_mem, a), ny = season_date_rules_history(y, s);
+    if (ny == y) return;
+    keep(a, 2);
+    wr16(g_mem, a, (uint32_t)ny);
+}
+
+/* The year of birth +0x18 of a staff row (s16): season_date_rules_birth_field. */
+static void shift_birth_field(uint32_t a, int s)
+{
+    int y = (int16_t)rd16(g_mem, a), ny = season_date_rules_birth_field(y, s);
     if (ny == y) return;
     keep(a, 2);
     wr16(g_mem, a, (uint32_t)ny);
@@ -286,6 +302,7 @@ static void apply(const Plan *p)
     for (uint32_t i = 0; staff && i < n_staff; i++) {
         uint32_t r = staff + i * STAFF_SIZE;
         shift_date(r + 0x10, p->birth);
+        shift_birth_field(r + 0x18, p->birth);
         shift_contract(r + 0x29, p);
         shift_contract(r + 0x31, p);
         shift_date(r + 0x3e, p->joined);
@@ -606,12 +623,14 @@ static void shift_for(int N)
     season_history_undo();          /* slice 11c: its rows first, then the shift that they follow */
     restore();
     applied_year = 0;
+    applied_joined = 0;
     if (!season_code_on()) return;
     Plan p;
     int plan = N != SEASON_FIRST_YEAR && plan_for(N, &p);
     if (plan) {
         apply(&p);
         applied_year = N;
+        applied_joined = p.joined;
         log_stats();
     }
     /* slice 11c: the history between 2001 and the start; open item 74: with or without a plan (a 2001 game with
@@ -629,6 +648,7 @@ void season_dates_forget(void)
     journal_ch_base = journal_ch_end = 0;
     loaded = 0;
     applied_year = 0;
+    applied_joined = 0;
     journal_n = 0;
 }
 
@@ -663,6 +683,23 @@ static int official_version(void)
     return k && k->role == SEASONS_ROLE_OFFICIAL_VERSION;
 }
 
+/* The fixed years of the player set-up 0x535a80 (tools/recomp/setup_years.py, state audit H6b). The set-up runs after
+ * season_dates_at_create, so the start year and the plan are those of the game. The original's years suit a 2001
+ * start: 1967 and 1980 for a new date of birth, 1940 to 1965 and the bound 1967 of the non-player pass, the contract
+ * end window 1999 to 2010. They move by the start year less 2001, so a person gets the age and a contract the time
+ * left that a 2001 start gives (December 2025 in 2025: before, the window cleared every data contract end, and the
+ * fallback years made staff of 60 to 85). The marker years of the dates joined (before 1970, 1 January 1996) are data
+ * years and move with the data's dates joined. Nothing moves in a 2001 start or with the season code off. */
+uint32_t rt_setup_year(uint32_t year)
+{
+    return season_code_on() ? (uint32_t)season_date_rules_setup_year((int)year, season_start_year()) : year;
+}
+
+uint32_t rt_setup_joined_year(uint32_t year)
+{
+    return season_code_on() && applied_year == season_start_year() ? (uint32_t)((int)year + applied_joined) : year;
+}
+
 void season_dates_at_create(void)
 {
     if (!loaded || rt_unwinding) return;
@@ -691,7 +728,9 @@ void o_00524d50(void);
 RT_WRAP(00524d50, database_load_files)
 {
     season_records_before_load(win_data_set_dir(), season_start_year());   /* slice 15b: the merged files */
+    name_rows_load_files(1);               /* 0.8.0 slice 32: the name rows of real new players */
     o_00524d50();
+    name_rows_load_files(0);
     season_records_after_load();
     if (rt_unwinding) return;
     season_dates_forget();
@@ -699,7 +738,9 @@ RT_WRAP(00524d50, database_load_files)
     uint32_t eax = cpu.eax;
     loaded = 1;
     loaded_year = season_start_year();
+    rules_data_loaded();
     snprintf(loaded_dir, sizeof loaded_dir, "%s", win_data_set_dir());
+    state_dump_loaded();                   /* RECOMP_STATE_DUMP: the data as loaded, before the shifts (state_dump.c) */
     const char *known = loaded_db_name();      /* open item 230: the known database, or Custom */
     fprintf(stderr, "recomp: season dates: data loaded from %s (%s) in %d\n", loaded_dir[0] ? "a database folder"
             : "the game's Data", known ? known : "Custom", season_start_year());
@@ -736,7 +777,7 @@ RT_WRAP(0081ce00, start_new_game)
     if (rt_unwinding) return;
     if (loaded && !season_game_on() && season_code_on() && rd32(g_mem, 0xae23a8u) &&
         (loaded_year != season_start_year() || strcmp(loaded_dir, win_data_set_dir()) ||
-         season_comps_records_stale())) {                  /* slice 26: the records of new competitions */
+         season_comps_records_stale() || rules_data_stale())) {                  /* slice 26: the records of new competitions */
         fprintf(stderr, "recomp: season dates: the data of %d (%s) is freed for a start in %d with %s\n", loaded_year,
                 loaded_dir[0] ? "a database folder" : "the game's Data", season_start_year(),
                 win_data_set_dir()[0] ? "a database folder" : "the game's Data");

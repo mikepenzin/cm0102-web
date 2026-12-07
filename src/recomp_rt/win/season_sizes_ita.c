@@ -70,6 +70,9 @@
 #define UP 0xbeu                        /* promotion places (League::has_automatic_promotion 0x684790) */
 #define DOWN 0xc1u                      /* relegation places (ItaSerA +0xc1 at 0x6416a4, read at 0x642992) */
 #define YEAR 0x40u                      /* s16: the season of the edition */
+#define TABLE 0xb1u                     /* the table, ROW_SIZE bytes a row: +0 the club */
+#define ROW_POINTS 0x19u                /* s16 */
+#define ITA_BLOCK_MAX 30                /* rows of a level block that the UEFA final waiver reads */
 #define F_PROGRESS 0x004a4850u          /* thiscall (club) on [league + 8]: the club's progress record (0x64bd89) */
 
 #define SERIE_A_CLASS 18
@@ -95,7 +98,30 @@ uint32_t rt_ita_zone(uint32_t obj, uint32_t serie_b, uint32_t row, uint32_t at)
         if (serie_b) return (uint32_t)ita_serie_b_zone(year, n, (int8_t)g_mem[obj + UP], (int8_t)g_mem[obj + DOWN], i);
         /* Serie A with the sizes on: the zones of its era (open item 254). The original wrote bytes for its 18 rows
          * only, so a row past them has no class byte. */
-        return (uint32_t)ita_serie_a_zone(year, n, (int8_t)g_mem[obj + DOWN], i, i < SERIE_A_CLASS ? g_mem[at] : 0);
+        int down = (int8_t)g_mem[obj + DOWN];
+        int zone = ita_serie_a_zone(year, n, down, i, i < SERIE_A_CLASS ? g_mem[at] : 0);
+        if (year < ITA_SERIE_A_UEFA_FINAL_FIRST || !season_changing_rules()) return (uint32_t)zone;
+        /* From 2026/27 (0.7.4 slice 9b): no tie-break of a UEFA club competition finalist. The block of adjacent rows
+         * level on this row's points (s16 +0x19 of a row, as 0x6429d9..0x6429dd), its zones (the class byte of row j
+         * is at + j - i: the caller's array of 18 bytes, one per row, 0x6429e3 and 0x641bba) and its clubs. */
+        uint32_t rows = rd32(g_mem, obj + TABLE);
+        if (!readable(rows)) return (uint32_t)zone;
+        int pts = (int16_t)rd16(g_mem, rows + (uint32_t)i * ROW_SIZE + ROW_POINTS), a = i, b = i;
+        while (a > 0 && (int16_t)rd16(g_mem, rows + (uint32_t)(a - 1) * ROW_SIZE + ROW_POINTS) == pts) a--;
+        while (b + 1 < n && (int16_t)rd16(g_mem, rows + (uint32_t)(b + 1) * ROW_SIZE + ROW_POINTS) == pts) b++;
+        if (a == b || b - a >= ITA_BLOCK_MAX) return (uint32_t)zone;
+        int zones[ITA_BLOCK_MAX], fin[ITA_BLOCK_MAX], mixed = 0;
+        for (int j = a; j <= b; j++) {
+            zones[j - a] = ita_serie_a_zone(year, n, down, j, j < SERIE_A_CLASS ? g_mem[at + (uint32_t)(j - i)] : 0);
+            mixed |= zones[j - a] != zones[0];
+        }
+        if (!mixed) return (uint32_t)zone;
+        for (int j = a; j <= b; j++) fin[j - a] = season_ita_uefa_finalist(rd32(g_mem, rows + (uint32_t)j * ROW_SIZE));
+        int z = ita_serie_a_final_zone(year, b - a + 1, zones, fin, i - a);
+        if (z != zone)
+            fprintf(stderr, "recomp: ita tie-break: ita_ser_a %d: places %d to %d level, a club plays a UEFA club "
+                            "final: no tie-break (head-to-head)\n", year, a + 1, b + 1);
+        return (uint32_t)z;
     }
     if (n == cls || n < 2 || i < 0 || i >= n) return g_mem[at];
     if (!serie_b) {
@@ -208,9 +234,29 @@ void season_sizes_ita_playout_template(uint32_t obj, int stage, uint32_t t)
  * League::update_positions_and_status 0x684cd0 marks the season's rows. */
 void season_sizes_ita_playout_places(uint32_t obj)
 {
-    if (!season_sizes_on() || !readable(obj) || count_of(obj) < 2) return;
+    if (!season_sizes_on() || !readable(obj)) return;
+    /* At a season start set_up_rules runs after League::free_table 0x687970 (start_new_season 0x64b830, 0x653c50) and
+     * before create_table, so the count +0x3e is 0 here: the count is then the one that create_table takes, after the
+     * chain and the regroup: for C1/A and C1/B the size engine's (season_sizes_count, at most the class's 18 when the
+     * dates keep the class, season_sizes_kept), for group C the clubs of its division (club +0x57, the record +4), at
+     * most 20, as the era's own count (0.7.4 slice 10: in 2013/14 the class's 4 play-out places and 1 direct place stayed, so
+     * the play-out rows had status 2 and the last row went down, where the rows have no play-out and no relegation;
+     * in 2017/18 the last row went down directly and played the play-out). */
+    int n = count_of(obj);
+    if (n < 2 && season_ita_group(obj) == 2) {
+        uint32_t rec = rd32(g_mem, obj + 4), table = rd32(g_mem, CLUBS);
+        int count = (int)rd32(g_mem, CLUB_COUNT);
+        n = 0;
+        for (int i = 0; rec && readable(table) && i < count; i++)
+            n += rd32(g_mem, table + CLUB_SIZE * (uint32_t)i + CLUB_DIVISION) == rec;
+        if (n > 20) n = 20;
+    } else if (n < 2) {
+        n = season_sizes_count(obj);
+        if (season_sizes_kept(obj) && n > C1_CLASS) n = C1_CLASS;     /* as rt_league_clubs keeps the class's 18 */
+    }
+    if (n < 2) return;
     ItaPlayout p;
-    season_sizes_ita_playout_shape(obj, &p);
+    ita_c1_playout(season_rule_year((int16_t)rd16(g_mem, obj + YEAR)), n, &p);
     int was_po = (int8_t)g_mem[obj + DOWN_PLAYOFF], was_down = (int8_t)g_mem[obj + DOWN];
     g_mem[obj + DOWN_PLAYOFF] = (uint8_t)(2 * p.ties);
     g_mem[obj + DOWN] = (uint8_t)p.direct;

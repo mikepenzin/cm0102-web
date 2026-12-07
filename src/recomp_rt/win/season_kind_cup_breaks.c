@@ -42,10 +42,13 @@
  * slice 21). */
 #include "win.h"
 #include "season_records.h"
+#include "season_spa_playoffs.h"
 #include "season.h"
 #include "season_change.h"
 #include "season_cups.h"
 #include "fixture_season_end.h"
+#include "season_tie_rules.h"
+#include "season_ladder.h"
 
 void season_fifa_snap_fixture(uint32_t fix, uint32_t ret);   /* season_friendly_dates.c */
 
@@ -147,6 +150,7 @@ static void ctor(const char *file, void (*original)(void))
         }
     }
     original();
+    season_cup_engine_after_constructor(self);          /* 0.7.4 slice 23: ItaCCup in a season of the cup engine */
     if (never_obj && !rt_unwinding && rd32(g_mem, rd32(g_mem, self) + 0x10) == LEAGUE_CHECK_COMPLETE)
         wr32(g_mem, self + DRAWN_AT, 0);                    /* never complete: see the module comment */
     never_obj = 0;
@@ -334,10 +338,14 @@ static void log_fixture_years(const char *when)
  * or any fixture while a constructor runs with SEASON_CUPS_NEVER, gives a line "fixture added", which
  * tests/seasons/cup_breaks_run.py does not allow. The call runs the original through fixture_season_end.c (O288). */
 void season_playoffs_fixture_log(uint32_t f);
+void season_mls_fixture(uint32_t f);
 void season_split_add_fixture(void);    /* item 288: a section match never on the day of the split */
 void o_005aa680(void);
 RT_WRAP(005aa680, cup_breaks_add_fixture)
 {
+    season_mls_fixture(rt_arg(0));          /* 0.7.4 slice 19b: a drawn game of a points series */
+    season_ladder_fixture(rt_arg(0));       /* 0.7.4 slice 2: extra time, then the higher place (season_ladder.c) */
+    season_spa_po_fixture(rt_arg(0));       /* 0.7.4 S14: the same, Spain's play-off of 2020/21 */
     season_records_fixture_log(rt_arg(0), rd32(g_mem, cpu.esp));     /* test log of slice 15b's fix */
     season_fifa_snap_fixture(rt_arg(0), rd32(g_mem, cpu.esp));        /* row A18: qualifiers on FIFA days */
     if (rt_unwinding) return;
@@ -365,6 +373,7 @@ RT_WRAP(0051cb90, cup_create_tie_fixtures)
 {
     uint32_t outer_cup;
     int outer_round;
+    season_ties_round(cpu.ecx, (int16_t)rt_arg(0));
     season_fifa_tie_begin(cpu.ecx, (int16_t)rt_arg(0), &outer_cup, &outer_round);
     o_0051cb90();
     season_fifa_tie_end(outer_cup, outer_round);

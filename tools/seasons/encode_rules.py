@@ -228,12 +228,25 @@ def parse_foreign(nation, season, text):
         # 2001/02 to 2005/06: the original's limits, 6 at a signing in the first division (0x7d3f35) and 4 on the
         # match sheet (0x7d43c0).
         return "keep", f(), "", permit
-    if nation == "Poland" and low.startswith("ekstraklasa: no limit on non-eu"):
-        return "ok", f("none", "none"), "", permit
+    if nation == "Poland" and (low.startswith("ekstraklasa: no limit on non-eu") or
+                               low.startswith("ekstraklasa: no non-eu limit")):
+        # No limit of either kind: Poland is in the EU from 2004, and the Ekstraklasa has no non-EU limit (issue
+        # 205). The signing caps are lifted as well as the match squad: POLAND_RULES::POLAND_RULES 0x7cd830 sets
+        # +0x13 and +0x14 to 5, and TRANSFER_RULES::can_sign_player 0x8e8560 (0x8e8662, code 0x14) and
+        # can_make_offer 0x8e8800 (0x8e89ab, code 0x14) count every non-Polish player of the squad, of the EU too,
+        # against the cap of 5. Every Ekstraklasa club of the 2026 database holds 8 or more, so no club could sign a
+        # foreign player. The squad screen marks a player "Fgn" only when the match squad record has a foreign
+        # limit (player status 0x4849f0, docs/research/2026-10-16-foreign-and-tactics-positions.md), and these rows
+        # have none, so the screen shows no foreign player.
+        return "ok", f("none", "none", "none", "none"), "", permit
     if nation == "Poland" and re.search(r"max \d non-eu players on the pitch", low):
-        return "gap", f(), "pitch", permit
-    if nation == "Poland" and low.startswith("ekstraklasa: no non-eu limit"):
-        return "ok", f("none", "none"), "", permit
+        # 2015/16 to 2018/19 (PZPN resolution XI/300 of 22 November 2013, ended by XI/200 of 7 December 2018 from
+        # 2019/20: insideworldfootball.com 27 November 2013 and 20 July 2015, lzpn.pl). As Turkey 2021/22: the game's
+        # record has no pitch slot, the match squad slot holds the number, so no more can play (the bench holds no
+        # more beyond them, which the real rule allows). squad_foreign none makes the limit a non-EU one
+        # (season_nation_squad_record). No limit at a signing (the resolution: any number registered).
+        n = int(re.search(r"max (\d) non-eu", low).group(1))
+        return "ok", f(n, "none", "none", "none"), "", permit
     if nation == "Germany":
         m = re.match(r"bundesliga and 2\. bundesliga: (?:no limit on eu/uefa players; )?up to (\d) non-european", low)
         if m:
@@ -256,36 +269,14 @@ def parse_foreign(nation, season, text):
         if m:
             return "ok", f("keep", int(m.group(1)), "keep", int(m.group(1))), "", permit
     if nation == "Turkey":
-        if low.startswith("süper lig: 6+1 at the start"):
-            return "gap", f(), "mid_season", permit
-        m = re.match(r"s.per lig: (\d+)\+(\d+)(?:\+(\d+))?(?!\d)", low)
-        if m and season <= 2014:
-            a, b = int(m.group(1)), int(m.group(2))
-            c = int(m.group(3)) if m.group(3) else None
-            sign = "keep"
-            if c is not None:
-                sign = a + b + c
-            elif "no limit on foreigners signed" in low:
-                sign = "none"
-            else:
-                s = re.search(r"(\d+) foreigners signed", low)
-                if s:
-                    sign = int(s.group(1))
-            m8 = re.search(r": (\d+) foreigners in the matchday squad", low)
-            return "ok", f("keep", int(m8.group(1)) if m8 else a + b, "keep", sign), "", permit
-        m = re.match(r"s.per lig: (\d) foreigners may play", low)
-        if m:
-            return "ok", f("keep", int(m.group(1))), "", permit
-        m = re.match(r"s.per lig: (?:at most )?(\d+) foreigners? (?:in the (?:\d+-man )?squad|registered|signed|in the a list)", low)
-        if m:
-            return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
-        m = re.match(r"s.per lig: (?:at most )?(\d+) foreign players on the roster", low)
-        if m:
-            return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
-        m = re.match(r"s.per lig: \d+\+\d+: at most (\d+) foreigners in the a list", low)
-        if m:
-            return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
-        return "gap", f(), "form", permit
+        st, vals, reason, permit = parse_turkey(season, low, permit)
+        if st == "ok":
+            vals = turkey_matchday(season, low, vals)
+            # The TFF limit counts every foreign player alike. TURKEY_RULES::TURKEY_RULES gives both signing caps
+            # the one number (8 at 0x9021a9..0x9021ae), so the non-EU cap follows the foreign cap: else a club under
+            # the 14 of 2026/27 is refused at its 8th player from outside the EU (code 0x15, 0x8e8794).
+            vals = (vals[0], vals[1], vals[3], vals[3])
+        return st, vals, reason, permit
     if nation == "Russia":
         if low.startswith("premier league: no limit"):
             return "ok", f("keep", "none", "keep", "none"), "", permit
@@ -383,6 +374,63 @@ def parse_foreign(nation, season, text):
         return "keep", f(), "", permit
     return "gap", f(), "form", permit
 
+
+def parse_turkey(season, low, permit):
+    """The Süper Lig texts: (status, values, reason, permit). The match squad of 2015/16 on: turkey_matchday."""
+    if low.startswith("süper lig: 6+1 at the start"):
+        return "gap", f(), "mid_season", permit
+    m = re.match(r"s.per lig: (\d+)\+(\d+)(?:\+(\d+))?(?!\d)", low)
+    if m and season <= 2014:
+        a, b = int(m.group(1)), int(m.group(2))
+        c = int(m.group(3)) if m.group(3) else None
+        sign = "keep"
+        if c is not None:
+            sign = a + b + c
+        elif "no limit on foreigners signed" in low:
+            sign = "none"
+        else:
+            s = re.search(r"(\d+) foreigners signed", low)
+            if s:
+                sign = int(s.group(1))
+        m8 = re.search(r": (\d+) foreigners in the matchday squad", low)
+        return "ok", f("keep", int(m8.group(1)) if m8 else a + b, "keep", sign), "", permit
+    m = re.match(r"s.per lig: (\d) foreigners may play", low)
+    if m:
+        return "ok", f("keep", int(m.group(1))), "", permit
+    m = re.match(r"s.per lig: (?:at most )?(\d+) foreigners? (?:in the (?:\d+-man )?(?:squad|a list)|registered|signed)", low)
+    if m:
+        return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
+    m = re.match(r"s.per lig: (?:at most )?(\d+) foreign players on the roster", low)
+    if m:
+        return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
+    m = re.match(r"s.per lig: \d+\+\d+: at most (\d+) foreigners in the a list", low)
+    if m:
+        return "ok", f("keep", "keep", "keep", int(m.group(1))), "", permit
+    return "gap", f(), "form", permit
+
+
+def turkey_matchday(season, low, vals):
+    """The Süper Lig values with the match squad limit of the text from 2015/16 (issue 200). Before 2015/16 the
+    forms N+M give it (parse_turkey). Without a number the earlier limit would hold on (8 of 2014/15)."""
+    if season < 2015:
+        return vals
+    squad = "keep"
+    m = re.search(r"at least (\d+) turkish in the (\d+)-man matchday list", low)
+    if m:                                  # 2015/16, 2016/17: 18 named, at least 7 Turkish: at most 11 foreign
+        squad = int(m.group(2)) - int(m.group(1))
+    m = re.search(r"matchday list of \d+ may hold \d+ foreigners \((\d+) if 20 or fewer\)", low)
+    if m:                                  # 2017/18 to 2019/20: the game names at most 20 (11 and a bench of at
+        squad = int(m.group(1))            # most 9, the match engine limit), so the number of a list of 20
+    m = re.search(r"(\d+) of them may be in the matchday list", low)
+    if m:                                  # 2024/25: 12 of the 14 in the matchday list
+        squad = int(m.group(1))
+    m = re.search(r"at most (\d+) on the pitch", low)
+    if m and squad == "keep":              # 2021/22, 2022/23: 8 on the pitch. The game's record has no pitch slot;
+        squad = int(m.group(1))            # the match squad slot (the eleven and the named substitutes) holds it,
+                                           # so no more than 8 can play, and the bench holds no more beyond them
+    if "no limit in the matchday list" in low:
+        squad = "none"                     # 2025/26, 2026/27: the TFF statements (sources in the rows of tur.tsv)
+    return (vals[0], squad if squad != "keep" else vals[1], vals[2], vals[3])
 
 # ---------------------------------------------------------------- work permits and registration
 

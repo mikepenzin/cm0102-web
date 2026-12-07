@@ -24,7 +24,7 @@ static const OptionDef defs[OPT_COUNT] = {
     [OPT_SPACE_TO_CONTINUE] = {"space_to_continue", KIND_SWITCH, "on", NULL,
         "space_to_continue = on lets the space bar press Continue Game."},
     [OPT_SHORTCUTS] = {"shortcuts", KIND_SWITCH, "on", NULL,
-        "shortcuts = on adds keys for Back, for closing a popup and for full screen."},
+        "shortcuts = on adds keys for Back, for closing a popup, for full screen and for the next unread news (N, not for a joiner of a network game)."},
     [OPT_SHARP_PICTURE] = {"sharp_picture", KIND_SWITCH, "on", NULL,
         "sharp_picture = on keeps text crisp and even when the picture fills the window. off gives a smoother, softer picture."},
     [OPT_SAVE_FOLDER] = {"save_folder", KIND_TEXT, "", NULL,
@@ -33,8 +33,8 @@ static const OptionDef defs[OPT_COUNT] = {
         "sound = off mutes the game. With sound = on, the game's own Sound setting still applies."},
     [OPT_CLICKABLE_NAMES] = {"clickable_names", KIND_SWITCH, "on", NULL,
         "clickable_names = on lets you click a player or club name to open its profile."},
-    [OPT_ATTRIBUTE_COLOURS] = {"attribute_colours", KIND_SWITCH, "on", NULL,
-        "attribute_colours = on colours attribute numbers by value."},
+    [OPT_ATTRIBUTE_COLOURS] = {"attribute_colours", KIND_ENUM, "bosman", "off|bosman|classic",
+        "attribute_colours = bosman colours attribute numbers in four bands (red, amber, light green, bright green). classic goes from dark red for 20 to grey for 1. off gives no colours. An old on means bosman."},
     [OPT_FASTER_DAYS] = {"faster_days", KIND_SWITCH, "on", NULL,
         "faster_days = on makes days pass faster while you are on holiday."},
     [OPT_MATCH_COLUMNS] = {"match_columns", KIND_SWITCH, "on", NULL,
@@ -70,6 +70,52 @@ static const OptionDef defs[OPT_COUNT] = {
     /* 0.7.3 slice 13 (issue 140): read at each new number (squad_numbers.c). */
     [OPT_SQUAD_NUMBERS_99] = {"squad_numbers_99", KIND_SWITCH, "off", NULL,
         "squad_numbers_99 = on lets a new game keep database squad numbers from 51 to 99, and gives a signing a number up to 99 when 1 to 50 are taken. off gives no new number above 50. In a network game the host's setting applies."},
+    /* 0.8.0 slice 15 (issue 123): read when a squad list is built (star_players.c). */
+    [OPT_STAR_PLAYERS] = {"star_players", KIND_SWITCH, "on", NULL,
+        "star_players = on shows a star beside the three best players of a squad list, by the best XI rating (only the attributes that your manager can see). It changes no game decision."},
+    /* 0.8.0 slice 30 (issues 218, 222): read at each use. */
+    /* The browser keeps its default off: there the option is still in early access (web/features.js
+     * 'any-club-finances'), and a locked option runs at its default (options_lock), so a player who is not yet a
+     * Club Legend must get off, as before 0.8.1 (the owner's ruling of 7 December 2026; web/test/locks-check.mjs). */
+#ifdef __EMSCRIPTEN__
+    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "off", NULL,
+#else
+    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "on", NULL,
+#endif
+        "any_club_finances = on shows the finances of any club on its Info page, not only those of your own club. The club of another human manager stays private. It changes no money."},
+    [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_SWITCH, "off", NULL,
+        "pause_minor_injury = on pauses the match and opens your tactics after a minor injury of one of your players, at the next stop in play."},
+    /* 0.8.0 slice 20 (issues 75, 108, 79): display and planning views only. */
+    [OPT_POSITION_COLOURS] = {"position_colours", KIND_SWITCH, "off", NULL,
+        "position_colours = on colours the positions text of your first eleven in the squad list, and the names on the Best XI cards, by how well the player suits the position: green for 15 or more, amber for 10 to 14, red below 10. off keeps the original colours. It changes no game decision."},
+    [OPT_KEY_ATTRIBUTES] = {"key_attributes", KIND_SWITCH, "off", NULL,
+        "key_attributes = on shows the names of the key attributes of a player's main position in light cyan on his profile (the same attributes that the assistant uses to pick a team). It shows no value that the game hides."},
+    [OPT_PLAN_INJURED] = {"plan_injured", KIND_SWITCH, "off", NULL,
+        "plan_injured = on makes the Best XI screen count injured players as fit, for planning before a season. It changes no game decision and does not change Pick best team."},
+    [OPT_HIDE_GREY] = {"hide_grey", KIND_SWITCH, "off", NULL,
+        "hide_grey = on leaves out of the Best XI screen the players who cannot play the next match for a reason other than injury (away with a national team, a ban, a loan or the competition's rules)."},
+    /* 0.8.0 slice 18 (issues 60, 82, 83, 103, 105, 118): display only, each default is today's look. */
+    [OPT_TEXT_SIZE] = {"text_size", KIND_ENUM, "normal", "normal|large",
+        "text_size = large draws the text of widescreen mode about 20 percent bigger. Read at start. Classic mode and the Traditional font keep their size."},
+    [OPT_SIDE_BAR_TEXT] = {"side_bar_text", KIND_ENUM, "normal", "normal|large",
+        "side_bar_text = large draws the items of the side bar (the date, Continue Game, the manager's name, Competitions, Nations & Clubs, Find, Game Options) in a bigger font, in widescreen mode only."},
+    [OPT_RATING_COLOURS] = {"rating_colours", KIND_SWITCH, "off", NULL,
+        "rating_colours = on colours the match ratings of the match screens: red below 5, amber 5 and 6, light green 7, bright green from 8."},
+    [OPT_CARD_ICONS] = {"card_icons", KIND_ENUM, "normal", "normal|small",
+        "card_icons = small draws the yellow and red card boxes of the Player Ratings view of the match screen narrower."},
+    [OPT_ASSIST_ICONS] = {"assist_icons", KIND_SWITCH, "off", NULL,
+        "assist_icons = on adds a column to the Player Ratings view of the match screen with an A for each assist of a player."},
+    [OPT_GOAL_DIFFERENCE] = {"goal_difference", KIND_SWITCH, "off", NULL,
+        "goal_difference = on adds a GD column (goals for minus goals against) to the league tables of the competition screen."},
+    [OPT_SQUAD_COLUMNS] = {"squad_columns", KIND_ENUM, "two", "two|three",
+        "squad_columns = three lists the players of the Position(s) squad view in three columns instead of two (widescreen only)."},
+    /* 0.8.0 slice 21 (issue 122): read when a profile is built (groups.c). */
+    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_SWITCH, "off", NULL,
+        "hidden_attributes = on adds a button to the attribute table of the profile. It shows a second page with the attributes that the original hides (injury proneness, consistency, ambition, loyalty and others). It turns the attribute groups layout on for the profile."},
+    [OPT_CLEAN_SHEETS] = {"clean_sheets", KIND_SWITCH, "off", NULL,
+        "clean_sheets = on counts the clean sheets of goalkeepers from now on and shows them in the column CS of their statistics, in place of the shots on target percentage. The counts go into the saved game."},
+    [OPT_SCOUT_RATING] = {"scout_rating", KIND_SWITCH, "off", NULL,
+        "scout_rating = on keeps the stars of the last scout report on each player from now on and shows them on the profile. The ratings go into the saved game."},
     /* Read at each attribute label (columns.c); the browser page sets it from its Help box (rt_web_attribute_scheme). */
     [OPT_ATTRIBUTE_SCHEME] = {"attribute_scheme", KIND_ENUM, "green", "green|red",
         "attribute_scheme = green colours the best attribute numbers (16 to 20) green and the lowest (1 to 5) red. red turns it round: the best red, the lowest green."},
@@ -79,15 +125,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each search (school_search.c): only the list of the search changes, never the game. */
     [OPT_SCHOOL_WONDERKIDS] = {"school_wonderkids", KIND_SWITCH, "off", NULL,
         "school_wonderkids = on makes the search code School (Find, Player) list wonderkids only: players aged 19 or younger with a potential ability of 180 or more. off lists every player under 18, as the original. The potential is a value the original hides; the game itself plays the same."},
-    /* Read at each club screen (club_finances.c): only what the screen shows changes, never the game. */
-    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "off", NULL,
-        "any_club_finances = on shows the finances of any club on its club screen (Information, Finances), as the See Any Team's Finances patch of Nick's CM0102 Patcher did. off shows them for your own clubs only, as the original. These are values the original hides; the game itself plays the same."},
     /* Read at each staff profile (manager_attributes.c): only what the profile shows changes, never the game. */
     [OPT_MANAGER_ATTRIBUTES] = {"manager_attributes", KIND_SWITCH, "off", NULL,
         "manager_attributes = on shows a human manager's own attributes on his profile, as the Human Manager Attributes patch (Xeno) did; the other managers' attributes show in the original too. These are values the original hides; the game itself plays the same."},
-    /* Read at each player profile (groups.c, hidden_attributes.py): only the profile changes, never the game. */
-    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_SWITCH, "off", NULL,
-        "hidden_attributes = on adds a 4th column to a player's profile with his hidden attributes (Adaptability, Consistency, Corners, Dirtiness, Big Matches, Injury Prone, Loyalty, Natural Fitness, One On Ones, Penalties, Versatility), as the Show Hidden Attributes patch of Nick's CM0102 Patcher did. These are values the original hides; the game itself plays the same."},
     /* Read at each build of the Job Information list (all_jobs.c, all_jobs.py): only the list changes, never the game. */
     [OPT_ALL_JOBS_TOGETHER] = {"all_jobs_together", KIND_SWITCH, "off", NULL,
         "all_jobs_together = on makes Job Information list the jobs of every nation together: each nation's page lists the vacancies and insecure jobs of the clubs of every nation you chose, and International lists them with the national sides, as the All Available Jobs In One Place patch (John Locke) did. off lists one nation's clubs, as the original. The game itself plays the same."},
@@ -97,6 +137,11 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read each time the board of a human's club finds a fee unrealistic (board_veto.c, board_veto.py). */
     [OPT_BOARD_ALLOWS_ANY_FEE] = {"board_allows_any_fee", KIND_SWITCH, "off", NULL,
         "board_allows_any_fee = on stops your board cancelling your transfers because they think the offer is unrealistic (a fee too high or above the club's money when you buy, too low when you sell), as the Don't Reject Offers patch of the CM0102 Patcher community did. The board's confidence in you still drops; a failed medical and a squad too small still cancel a deal. This changes the game: deals the original board would cancel go through."},
+    /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
+#define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
+        key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},
+    RULE_LIST(X)
+#undef X
 };
 
 #define TEXT_MAX 1100
@@ -140,6 +185,23 @@ static int parse_enum(const char *list, const char *v)
     }
 }
 
+/* A word of an option that was a switch before and is a choice now: on gives the old look. attribute_colours
+ * was a switch up to 0.7.x, so its on, yes and true read as bosman and its off, no and false as off. */
+static void legacy_word(int id, char *word)
+{
+    if (id != OPT_ATTRIBUTE_COLOURS) return;
+    int on = parse_switch(word);
+    if (on >= 0) snprintf(word, TEXT_MAX, "%s", on ? "bosman" : "off");
+}
+
+/* A rule option of off and on takes the words of a switch too. */
+static void rule_switch_word(const OptionDef *d, char *word)
+{
+    if (d->kind != KIND_ENUM || strcmp(d->values, "off|on")) return;
+    int on = parse_switch(word);
+    if (on >= 0) strcpy(word, on ? "on" : "off");
+}
+
 static void reset(void)
 {
     for (int id = 0; id < OPT_COUNT; id++) {
@@ -170,6 +232,8 @@ static void set_value(const char *path, int id, const char *value)
         return;
     }
     lower(word);
+    legacy_word(id, word);
+    rule_switch_word(d, word);
     int ok = d->kind == KIND_SWITCH ? parse_switch(word) >= 0 : parse_enum(d->values, word) >= 0;
     if (ok) {
         snprintf(text_value[id], TEXT_MAX, "%s", word);
@@ -347,6 +411,8 @@ static int normalise(int id, const char *value, char *out)
     if (d->kind == KIND_TEXT) return 1;
     if (is_custom_database(id, out)) return 1;
     lower(out);
+    legacy_word(id, out);
+    rule_switch_word(d, out);
     if (d->kind == KIND_SWITCH) {
         int on = parse_switch(out);
         if (on < 0) return 0;

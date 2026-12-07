@@ -72,11 +72,43 @@ def foreign(nation, season, text):
 
 
 check(foreign("Turkey", 2001, "Süper Lig: 5+1+2 (5 on the pitch, 1 on the bench, 2 in the stand)")[:2]
-      == ("ok", ("keep", 6, "keep", 8)), "Turkey 5+1+2")
+      == ("ok", ("keep", 6, 8, 8)), "Turkey 5+1+2")
 check(foreign("Turkey", 2013, "Süper Lig: 6+0+4: at most 10 foreigners signed, at most 6 on the match sheet")[:2]
-      == ("ok", ("keep", 6, "keep", 10)), "Turkey 6+0+4")
+      == ("ok", ("keep", 6, 10, 10)), "Turkey 6+0+4")
 check(foreign("Turkey", 2022, "Süper Lig: 14 foreigners registered, at most 8 on the pitch (planned 12+7 cancelled)")[:2]
-      == ("ok", ("keep", "keep", "keep", 14)), "Turkey 14 registered")
+      == ("ok", ("keep", 8, 14, 14)), "Turkey 14 registered, 8 on the pitch")
+# Issue 200: the match squad of 2015/16 on, and one cap for every foreign player (the non-EU cap follows).
+check(foreign("Turkey", 2015, "Süper Lig: 14 foreigners in the 28-man squad (14 Turkish required); at least 7 Turkish in "
+                              "the 18-man matchday list; no pitch limit")[:2] == ("ok", ("keep", 11, 14, 14)),
+      "Turkey 2015: 11 of 18 named")
+check(foreign("Turkey", 2017, "Süper Lig: 14 foreigners in the 28-man squad; matchday list of 21 may hold 12 foreigners (11 "
+                              "if 20 or fewer); no pitch limit")[:2] == ("ok", ("keep", 11, 14, 14)),
+      "Turkey 2017: the game names at most 20")
+check(foreign("Turkey", 2024, "Süper Lig: 14 foreigners in the 28-man A list (plan to cut to 12 reversed), 12 of them may "
+                              "be in the matchday list; pitch limit unknown")[:2] == ("ok", ("keep", 12, 14, 14)),
+      "Turkey 2024: 12 in the matchday list")
+check(foreign("Turkey", 2025, "Süper Lig: at most 14 foreign players on the roster; no limit in the matchday list or on "
+                              "the pitch (TFF statement of 18 April 2025)")[:2] == ("ok", ("keep", "none", 14, 14)),
+      "Turkey 2025: no matchday limit (TFF, 18 April 2025)")
+check(foreign("Turkey", 2026, "Süper Lig: 10+4: at most 14 foreigners in the A list; if 14, at least 4 born on or after 1 "
+                              "January 2003; no limit in the matchday list or on the pitch (TFF statement of 21 May "
+                              "2026, unchanged on 30 June 2026)")[:2] == ("ok", ("keep", "none", 14, 14)),
+      "Turkey 2026: 14 in the A list, no matchday limit (TFF, 21 May 2026)")
+# The text without the statement keeps the earlier limit (the match squad slot is not set to none).
+check(foreign("Turkey", 2025, "Süper Lig: at most 14 foreign players on the roster")[:2] == ("ok", ("keep", "keep", 14, 14)),
+      "Turkey 2025: no statement in the text, no matchday value")
+check(foreign("Turkey", 2011, "Süper Lig: 6+2 in the matchday squad; no limit on foreigners signed")[:2]
+      == ("ok", ("keep", 8, "none", "none")), "Turkey 2011: no limit signed")
+# Issue 205: no limit of either kind lifts the signing caps too (POLAND_RULES sets 5 and 5).
+check(foreign("Poland", 2010, "Ekstraklasa: no limit on non-EU players; second tier: no quota")[:2]
+      == ("ok", ("none", "none", "none", "none")), "Poland 2010: no limit at a signing")
+# Audit B, S10: the pitch limit of 2015/16 to 2018/19 in the match squad slot, as Turkey 2021/22.
+check(foreign("Poland", 2015, "Ekstraklasa: max 3 non-EU players on the pitch at once")[:2]
+      == ("ok", (3, "none", "none", "none")), "Poland 2015: 3 non-EU")
+check(foreign("Poland", 2018, "Ekstraklasa: max 2 non-EU players on the pitch at once")[:2]
+      == ("ok", (2, "none", "none", "none")), "Poland 2018: 2 non-EU")
+check(foreign("Poland", 2025, "Ekstraklasa: no non-EU limit; no youth-minutes penalty from 2025/26")[:2]
+      == ("ok", ("none", "none", "none", "none")), "Poland 2025: no limit at a signing")
 check(foreign("Turkey", 2007, "Süper Lig: 6+1 at the start, 6+2 from the winter break; Goal adds a later 6+2+2")[0:3:2]
       == ("gap", "mid_season"), "Turkey changes in mid-season")
 check(foreign("Brazil", 2023, "Série A match squad: at most 9 foreign players; no on-pitch limit stated")[:2]

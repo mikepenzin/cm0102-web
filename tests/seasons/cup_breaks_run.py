@@ -19,7 +19,7 @@ The runs (Select All plays about 10 seconds a game day, so the played runs selec
             from 2002/03
     f2008   September 2008, changing rules on, 2008/09 to 2010/11, Italy and Holland: the knockout stage of the
             Coppa Italia takes the format of 2008 (single matches to the quarter-finals), the KNVB Cup final is two
-            legs in 2009/10 and one match again in 2010/11 (rows of tools/seasons/cup_formats.tsv)
+            legs in 2009/10 and one match again in 2010/11 (rows of tools/seasons/cup_formats/<nation>.tsv)
     x2008   September 2008, changing rules on, 2008/09, Select All without France (the French first division of
             that database stops the game, a known slice 18 matter): the Copa del Rey plays the round of 32 over two
             legs, the Turkish Cup its quarter-finals and semi-finals, the Russian Cup single matches
@@ -80,7 +80,7 @@ FILES = ["bel_super", "bra_champ_cup", "fra_lge_cup", "ger_lge_cup", "gre_super"
          "wel_prm_cup"]
 # name: (start year, database folder or None, changing rules, last season, nations, start run, time limit in
 # seconds, required log events). An event: ("waits", file, year), ("skip", file, edition), ("resumes", file,
-# edition), or a knockout table that takes a row of cup_formats.tsv: ("format", file, season, rounds changed).
+# edition), or a knockout table that takes a row of the cup table (cup_formats/): ("format", file, season, rounds changed).
 RUNS = {
     "r2001": (2001, None, "on", 2008, ["Greece", "Northern Ireland"], False, 5400, {
         ("skip", "gre_super", 2002), ("skip", "gre_super", 2003), ("skip", "gre_super", 2004),

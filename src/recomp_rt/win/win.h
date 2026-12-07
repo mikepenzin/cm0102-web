@@ -24,6 +24,7 @@ static inline void win_put_str(uint32_t dst, const char *s, uint32_t room)
 /* Settings of the run (main.c). */
 extern char win_game_dir[1024];        /* host folder of the original: cwd, registry Location */
 extern char win_user_dir[1024];        /* host folder of every write: ~/Library/Application Support/cm0102 */
+int win_newest_save(const char *winfolder, char *name, size_t room, int (*accept)(const char *winpath));   /* files.c: the newest loadable save (0.8.0 slice 19) */
 const char *win_save_folder(void);   /* files.c: the folder of the saved games (save_folder or the user folder) */
 int win_game_date(int *year, int *month, int *day);   /* savename.c: the game date, month and day from 1; 0 when unknown */
 extern char win_exe_path[1024];        /* host path of the player's cm0102.exe: the CD drive D:\ */
@@ -94,6 +95,8 @@ int win_fixed_clock(void);
 
 /* The settings file of the user folder: the display mode sets rt_screen_w and rt_screen_h (display.c). */
 void win_read_settings(void);
+/* Screen fixes (0.8.0 slice 18): text_size.c reads text_size once at start, after the display mode. */
+void text_size_init(void);
 /* The option database changed: the next file open finds the data set folder again (files.c). */
 void win_data_set_changed(void);
 const char *win_data_set_dir(void);     /* the host folder of the data set, "" for the game's own Data */
@@ -107,6 +110,7 @@ void net_lobby_test_start(void);        /* the connection test on this game's lo
 /* net_session.c (0.7.0 slice 6): drop in, drop out and host quit. */
 void net_session_turn(void);            /* at each human turn */
 void net_session_game_ends(void);       /* at free_game_data 0x82ff40: the game ends */
+int net_session_joined(void);           /* 1 while this program is the joiner of a network game */
 int net_session_hosting(void);          /* 1 while this game hosts a network game */
 typedef struct {                        /* one joining computer: its managers' names and clubs, empty while made */
     int slot, managers;
@@ -135,6 +139,12 @@ void win_save_window(void);
 void win_screen_mode(int pref_full);
 void win_present(void);                /* show the primary surface */
 void win_poll_events(void);            /* SDL events to the message queue */
+/* user32.c (0.8.0 slice 22, issue 84): the window events while the game works. win_work_tick is for functions that
+ * the work calls often, win_work_pump for file work (at each call it reads the clock). Neither touches game memory or
+ * a register, and neither runs game code. */
+extern uint32_t win_work_ticks, win_work_limit;
+void win_work_pump(void);
+static inline void win_work_tick(void) { if (++win_work_ticks >= win_work_limit) win_work_pump(); }
 void win_game_work(void);              /* user32.c: game work ran in this pass, no idle sleep (#58) */
 void win_progress_idle(void);          /* display.c: the game waits for the player; the progress stage ended */
 /* user32.c: a hook on the game's random function 0x90cfc0 (cdecl (range)): called after each call with the esp of
@@ -154,6 +164,9 @@ int keys_typing(void);                         /* 1 while a text entry takes key
 int keys_typing_row(void);                     /* its middle row in the picture, or -1 (the browser build's page) */
 int keys_continue_game(int *x, int *y);        /* Continue Game in the left bar */
 int keys_back(int *x, int *y);                 /* the Back arrow in the left bar */
+int keys_news(int *x, int *y);                 /* N: "Next Unread" on the news screen, else "You Have News" */
+uint32_t waits_polled_build(void);             /* the top build after an input poll on it, else 0 (waits.c) */
+int waits_box_open(void);                      /* a message box of 0x5e8290 is open (waits.c) */
 int keys_outside_popup(int *x, int *y);        /* a place outside the open popup */
 int keys_button(int id, int *x, int *y);       /* a clickable button with this action id (play.c) */
 const char *keys_typing_text(void);            /* the text of the entry that takes keys, or NULL (play.c) */
@@ -165,15 +178,19 @@ extern uint32_t win_hwnd;
 int holiday_widget_before(void);               /* at each widget create: 1 for the Go on Holiday item */
 void holiday_widget_after(void);               /* after that create: adds the new item */
 void screen_sweep_turn(void);                  /* RECOMP_SCREEN_SWEEP, at each human turn (screen_sweep.c) */
+void monkey_turn(void);                       /* RECOMP_MONKEY, at each human turn (monkey.c) */
+void monkey_turn_end(void);                   /* RECOMP_MONKEY, after each human turn (monkey.c) */
 void screen_sweep_build_now(void);             /* test runs: builds and draws the current screen now */
 void screen_sweep_menu_item(uint32_t text);    /* RECOMP_COMP_MENU_TEST: an item of the competition menu 0x49d070 */
 void squad_numbers_test_poll(void);            /* RECOMP_TEST_SQUAD_NUMBERS=screen, at each input poll (squad_numbers.c) */
 void squad_numbers_test_turn(void);            /* RECOMP_TEST_SQUAD_NUMBERS, at each human turn (squad_numbers.c) */
 void nation_job_turn(void);                    /* RECOMP_TEST_NATION_JOB, at each human turn (nation_job.c, Q15) */
+void checks_turn(void);                        /* RECOMP_CHECKS, at each human turn (checks.c) */
 void holiday_next_turn(void);                  /* at each human turn, before the original */
 /* The Bosman Edition Options box (options_screen.c). */
 uint32_t options_screen_build_fn(void);        /* the build function of the box, for the wait state "options" */
 int options_screen_open(int from);             /* pushes the box (from: 1 start screen, 2 game); 0 when it fails */
+int options_screen_open_rules(void);            /* the same from Setup Game, on the Rules tab */
 void options_screen_after_poll(uint32_t ret, uint32_t display, uint32_t widget);   /* after each input poll */
 int options_screen_widget_before(void);        /* at each widget create: 1 for the Game Settings item */
 void options_screen_widget_after(void);        /* after that create: adds the Bosman Edition Options item */
@@ -219,6 +236,11 @@ typedef struct {
 int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, uint32_t viewer, const Pick *xi,
                  const int *row_of, int rows, Depth *out);
 int picker_pick(uint32_t club, uint32_t team_index, int kind);
+/* The rating of each player of a club's squad for the star players (picker.c): reads only, no allocation. */
+int picker_ratings(uint32_t club, const uint16_t *formation, uint32_t viewer, uint32_t *ids, int *rating, int max);
+/* Planning views (best_xi.c, issue 79): count an injured player as fit, leave out a player who cannot play for
+ * another reason. Set before the picker calls of a view and cleared (0, 0) after them. */
+void picker_plan(int injured_fit, int leave_grey);
 /* The one masking rule of best XI, squad depth and the comparison: the value that a player's screens
  * show, 1 to 20, or 0 when the game hides it from the viewer (0 hides nothing). */
 int picker_shown_attribute(uint32_t viewer, uint32_t staff, uint32_t k);
@@ -230,6 +252,11 @@ uint32_t columns_attribute_colour(int value);   /* 1 to 20: the attribute colour
 void views_widget_drawn(uint32_t widget);      /* after the game draws a widget: the pitch */
 /* Faster commentary (commentary.c): at each widget create, before the rect is scaled. */
 void commentary_widget_before(void);
+int bid_list_before(void);              /* bid_list.c */
+void bid_list_after(void);
+int open_jobs_before(void);             /* open_jobs.c */
+void open_jobs_after(void);
+void quick_result_widget_before(void);   /* quick_result.c */
 
 /* The wait step of the script (waits.c). */
 int waits_parse(const char *name, int *kind, uint32_t *value);   /* 0: no such state */

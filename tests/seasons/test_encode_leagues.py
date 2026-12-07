@@ -73,6 +73,11 @@ for y in range(2005, 2009):
 check(po("usa_mls", 2001)[2] == "title" and po("usa_mls", 2001)[:2] == ("-", "-"), "MLS play-offs move no club")
 check(po("ita_ser_a", 2001) == ("-", "-", "tiebreak"), "Serie A tie-break")
 check(po("aus_nsl", 2005) == ("-", "-", "title"), "A-League finals series")
+# 0.7.4 slice 12b, row por-174: "series winners to 2 promotion series of 4; 2nd to 5th to Liga 3 qualification
+# series" is two promotion groups of 4 (group:4 in the format table), and the Liga 3 qualification series is no
+# promotion play-off (its clubs qualify for a new division of the same tier). Before: po_up 2-5 (ladder:4).
+check(po("por_second_b", 2020) == ("-", "-", "group:4"), "Campeonato de Portugal 2020/21: two promotion groups of 4")
+check(by[("por_second_b", 2020)]["po_status"] == "ok", "Campeonato de Portugal 2020/21 read in full")
 
 # --- splits
 check(by[("sco_prm", 2001)]["split"] == "after 33: 6+6, points kept", "Scottish split")   # the points: docs/research/2026-11-15-split-points.md
@@ -181,7 +186,7 @@ check(st("tur_second", 2023, "clubs") == 18, "TFF 1. Lig 2023/24: 18 played")
 check(all(by[(f, 2027)]["clubs"] == -1 for f in ("ita_ser_a", "ita_ser_b", "ita_ser_c1a")), "Italy 2027/28: unknown")
 check(st("kor_league", 2012, "split") == "after 26: 7+7, points kept", "K League 2013: split after 26 rounds")
 check(st("fin_prm", 2019, "split") == "-", "Veikkausliiga 2020 (row 2019, a calendar year): the split was cancelled")
-check(st("bel_first", 2022, "split").endswith("points halved"), "Pro League 2022/23: points halved")
+check(st("bel_first", 2022, "split") == "after 34: 4+4+10, points halved+halved+kept", "Pro League 2022/23: points halved")
 check(st("bel_second", 2007, "po_up") == "2-5", "Belgian second tier 2007/08: a final round of 2nd to 5th")
 check(st("arg_second", 2026, "halves") == "?" and st("arg_second", 2026, "zones") == "?", "a future row: structure unknown")
 check(st("usa_mls", 2008, "meetings") == "-", "MLS 2008: 30 games of 15 clubs is unbalanced (matches over clubs - 1)")
