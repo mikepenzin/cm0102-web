@@ -117,6 +117,20 @@ All three fixed in 42fb0ec4, plus the README word in 9a905c6e (head 9a905c6e):
   player".
 - web/ npm test: 394 pass. cloud-check.mjs: all ok; page-check.cjs: exit 0 (both on 82908a3c).
 
+### Reviewer verdict (2026-12-07 16:43 UTC): Fixed
+
+Checked 42fb0ec4 and 9a905c6e (head 9a905c6e):
+1. server.mjs answers 404 for `r.sent` before it reads the account. reportsave.test.js checks this with a sent report
+   of an account that has saves. The privacy page's parenthetical (only an automatic report can lead to the cloud save)
+   and the README's "for one the player did not send a save with" now hold in the code.
+2. The README's Support token section has the rule for a fetched save: it stays in the scratchpad, is never committed
+   or copied, and is deleted when the investigation ends, noted before the state is set. This backs privacy.html's
+   "the developer's copy is deleted afterwards". I confirmed there is no skill for report investigations, so the README
+   is the right place.
+3. privacy.html now reads "(or, if there is none, the one you saved last before the error)", which matches reportSave.
+- The C40 note is done too: the README says "of a signed-in player".
+- Tests at 9a905c6e: reportsave.test.js and statspage.test.js 4/4; web/ npm test 394 pass, 0 fail.
+
 # Review of 82908a3c (2026-12-07 16:33 UTC)
 
 New head 82908a3ce8ff4be1847df2a2bd7ee82a5066657d: one commit on abbcd552, the save-name follow-up. I read the diff:
