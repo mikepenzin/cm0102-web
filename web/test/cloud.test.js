@@ -1034,3 +1034,24 @@ test('a former member: their own saves left in the cloud can be listed and downl
   assert.equal((await (await c.get('/api/me')).json()).user.kept, null);
   assert.deepEqual((await (await c.get('/api/saves')).json()).saves, [], 'an empty list, not an error');
 });
+
+// Review C45: a save the browser can no longer read is missing here, but its record is still in the browser's storage,
+// and the failure may pass. The cloud's copy replaces it only when that record is the version the cloud has (the sync's
+// state: same size and time); else the cloud's comes in beside it as "… (other device)", and the record stays.
+test('the sync plan: a save marked unreadable is replaced by the cloud\'s only when the cloud has that very version', async () => {
+  const { planSync } = await import('../account.js');
+  const state = {
+    'Synced.sav': { etag: '"1"', size: 10, mtime: 100 },
+    'Newer.sav': { etag: '"1"', size: 10, mtime: 100 },
+    'Kept.sav': { etag: '"1"', size: 10, mtime: 100 },
+  };
+  const cloud = new Map([['Synced.sav', { etag: '"1"', rawSize: 10, saved: 100 }], ['Newer.sav', { etag: '"1"', rawSize: 10, saved: 100 }],
+    ['Kept.sav', { etag: '"1"', rawSize: 10, saved: 100 }], ['Never.sav', { etag: '"7"', rawSize: 30, saved: 50 }], ['Plain.sav', { etag: '"8"', rawSize: 5, saved: 5 }]]);
+  const local = new Map([['Kept (other device).sav', { size: 10, mtime: 100 }]]);
+  const unreadable = new Map([['Synced.sav', { size: 10, mtime: 100 }], ['Newer.sav', { size: 12, mtime: 300 }], ['Kept.sav', { size: 12, mtime: 300 }],
+    ['Never.sav', { size: 40, mtime: 900 }]]);
+  const p = planSync(local, cloud, state, { unreadable });
+  const kinds = p.jobs.map((j) => `${j.do} ${j.name}`).sort();
+  assert.deepEqual(kinds, ['copy Never.sav', 'copy Newer.sav', 'down Plain.sav', 'down Synced.sav', 'up Kept (other device).sav'].sort());
+  assert.ok(!p.forget.includes('Newer.sav') && !p.forget.includes('Kept.sav'));
+});

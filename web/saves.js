@@ -335,7 +335,11 @@ export function fileView(FS, path) {
 // The vault (vault.js) when it is on: saves, older copies and data sets are then placeholders in the user folder, and
 // the page reads them with these. Without it they read from the engine's memory, as before.
 let vaultRef = null;
-export function useVault(vault) { vaultRef = vault; }
+export function useVault(vault) { vaultRef = vault; lostRef = vault ?? lostRef; }
+// The vault for its unreadable records (unreadable, forget): also when its files came back into the user folder
+// (materialize, an engine without JSPI), which leaves such records in the browser's storage.
+let lostRef = null;
+export function useLost(vault) { lostRef = vault; }
 // The file's bytes, a copy that the caller may change (the editors).
 export async function readBytes(FS, path) { return vaultRef ? vaultRef.bytes(path) : FS.readFile(path); }
 // The file's bytes for reading only (a zip): no copy of a file in memory.
@@ -395,7 +399,18 @@ const saveLink = (blob, name) => {
   setTimeout(() => URL.revokeObjectURL(url), 120000);
 };
 
-async function download(FS, f) { saveLink(new Blob([await readBlob(FS, f.path)], { type: 'application/octet-stream' }), f.name); }
+// The first byte is read before the link is made: a save the browser can no longer read (vault.js, unreadable) says so
+// here, rather than giving the player an empty or broken file.
+async function download(FS, f) {
+  const blob = await readBlob(FS, f.path);
+  await blob.slice(0, 1).arrayBuffer();
+  saveLink(new Blob([blob], { type: 'application/octet-stream' }), f.name);
+}
+
+// The saves the browser can no longer read (vault.js, unreadable): no placeholder, so not in listSaves. Saved games
+// names them, and the player uploads a copy or removes them.
+const unreadableSaves = () => (lostRef?.unreadable?.() ?? []).filter((x) => /^\/user\/[^/]+\.sav$/i.test(x.key))
+  .map((x) => ({ key: x.key, name: x.key.slice(x.key.lastIndexOf('/') + 1), size: x.size, mtime: new Date(x.mtime) }));
 
 const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' },
   waiting: { key: 'Not yet' }, big: { key: 'Too large for the cloud' } };
@@ -454,7 +469,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     b.onclick = () => { dialog.close(); r.open({ message: lines(m).map((x) => textOf(x)).join('\n'), where: 'Saved games', files }); };
     note.append(' ', b);
   };
-  let shown = { saves: [], backups: [] }, watched = null;
+  let shown = { saves: [], backups: [] }, lost = [], watched = null;
 
   function render() {
     shown = listSaves(FS);
@@ -476,8 +491,13 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       ? `<button class="dim" aria-disabled="true" data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}" title="${esc(tx({ key: 'No finished season yet: the first review comes at the end of the season' }))}">${reviewLabel()}</button>`
       : `<button data-review="${i}" aria-label="${esc(tx({ key: 'Season review' }))}">${reviewLabel()}</button>`);
     function reviewLabel() { return twoLabels(esc(tx({ key: 'Season review' })), esc(tx({ key: 'Review' }))); }
-    list.innerHTML = shown.saves.length
-      ? `<table><tr><th>${esc(tx({ key: 'Save' }))}</th><th class="num">${esc(tx({ key: 'Size' }))}</th><th>${esc(tx({ key: 'Saved' }))}</th>${c ? `<th>${esc(tx({ key: 'Cloud' }))}</th>` : ''}<th></th></tr>${shown.saves.map((f, i) => row(f, i, 'save')).join('')}</table>`
+    // A save the browser can no longer read: marked, with what to do, and Remove (nothing goes by itself).
+    lost = unreadableSaves().filter((x) => !shown.saves.some((f) => f.name === x.name));   // a copy uploaded since: that one
+    const lostRow = (f, i) => `<tr class="unreadable"><td>${esc(f.name)}</td><td class="num">${mb(f.size)}</td>${whenCell(f.mtime)}
+      <td colspan="${c ? 2 : 1}"><span class="bad">${esc(tx({ key: 'This browser can no longer read {name}. Upload a copy of it, or remove it.', vars: { name: f.name } }))}</span>
+      <button class="link danger" data-forget="${i}" title="${esc(tx({ key: 'Remove {name} from this browser', vars: { name: f.name } }))}">${esc(tx({ key: 'Remove' }))}</button></td></tr>`;
+    list.innerHTML = shown.saves.length || lost.length
+      ? `<table><tr><th>${esc(tx({ key: 'Save' }))}</th><th class="num">${esc(tx({ key: 'Size' }))}</th><th>${esc(tx({ key: 'Saved' }))}</th>${c ? `<th>${esc(tx({ key: 'Cloud' }))}</th>` : ''}<th></th></tr>${lost.map(lostRow).join('')}${shown.saves.map((f, i) => row(f, i, 'save')).join('')}</table>`
       : `<p class="small">${esc(tx({ key: 'No saved games yet. Save in the game (Game Options, Save Game), or upload one.' }))}</p>`;
     // The older copies with what they take: the game keeps three of each save, 2 GB for one save of 690 MB.
     if (shown.backups.length) list.innerHTML += `<details><summary>${esc(tx({ key: 'Older copies ({n}, {size})', vars: { n: shown.backups.length, size: size(shown.backups.reduce((a, f) => a + f.size, 0)) } }))}</summary>
@@ -559,6 +579,24 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     b.disabled = false;
   };
   list.addEventListener('click', async (e) => {
+    const gone = e.target.closest('button[data-forget]');
+    if (gone) {
+      const f = lost[Number(gone.dataset.forget)];
+      if (!f) return;
+      gone.disabled = true;
+      // Read again first (review C46: a failure can pass): a save that reads now is not removed. Else the player says yes.
+      const back = () => say(vaultRef === lostRef && vaultRef?.active ? { key: '{name} can be read again. It is back in the list.', vars: { name: f.name } }
+        : { key: '{name} can be read again: reload the page to see it.', vars: { name: f.name } });
+      try {
+        if (await lostRef.retry(f.key)) { back(); sync(); }
+        else if (confirm(tx({ key: 'Remove {name} for good? This browser cannot read it, and this cannot be undone.', vars: { name: f.name } }))) {
+          if (await lostRef.forget(f.key)) { say({ key: '{name} is removed from this browser.', vars: { name: f.name } }); log(`page: removed the unreadable save ${f.name}`); }
+          else back();
+        }
+      } catch (err) { say({ key: '{name} was not removed: {why}', vars: { name: f.name, why: errText(err) } }, true); }
+      render();
+      return;
+    }
     if (e.target.closest('#backups-remove')) {
       const old = shown.backups, bytes = old.reduce((a, f) => a + f.size, 0);
       if (!confirm(tx({ key: 'Remove all {n} older copies ({size})? The saves themselves stay. This cannot be undone.', vars: { n: old.length, size: size(bytes) } }))) return;

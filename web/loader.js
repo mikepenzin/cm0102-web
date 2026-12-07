@@ -6,7 +6,7 @@
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
@@ -627,7 +627,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
@@ -1251,6 +1251,7 @@ async function finishVault(FS) {
       vault.active = true;
       useVault(vault);
       log(`page: the vault: ${m.files} files (${mb(m.bytes)}) stay in the browser's storage until the game opens them`);
+      unreadableNotice();
       return;
     } catch (e) {
       log(`page: the vault is off: ${e?.message ?? e}`);
@@ -1263,11 +1264,27 @@ async function finishVault(FS) {
       const n = await vault.materialize();
       if (n) {
         log(`page: ${n} files came back from the vault into the user folder (this engine cannot open them from there)`);
-        // Only over a folder that was read (folderRead): the vault empties once they are stored.
+        // Only over a folder that was read (folderRead): the vault empties once they are stored, all but a record the
+        // browser cannot read (that waits for the player: nothing is deleted by itself).
         if (folderRead) FS.syncfs(false, (err) => { if (!err) vault.clear(); });
       }
+      useLost(vault);
+      unreadableNotice();
     } catch (e) { log(`page: the vault's files did not come back: ${e?.message ?? e}`); }
   }
+}
+
+// Saves the browser can no longer read (vault.js, unreadable): the game does not see them; the player hears of them
+// once at the start, and Saved games marks them with Remove.
+// The saves (not the older copies or data sets) among them, by name: { size, mtime } each (the cloud sync's plan).
+function unreadableSaves() {
+  return new Map((vault?.unreadable() ?? []).filter((x) => /^\/user\/[^/]+\.sav$/i.test(x.key)).map((x) => [x.key.slice(6), { size: x.size, mtime: x.mtime }]));
+}
+function unreadableNotice() {
+  const lost = [...unreadableSaves().keys()];
+  if (!lost.length) return;
+  toast(lost.length === 1 ? t('This browser can no longer read {name}. Upload a copy of it, or remove it.', { name: lost[0] })
+    : tn(lost.length, { one: '{n} save can no longer be read in this browser: Saved games names it.', other: '{n} saves can no longer be read in this browser: Saved games names them.' }), { kind: 'bad', ms: 12000 });
 }
 
 // The vault is on, unless asked to be off: ?vault=0 in the address, or localStorage cm0102-vault = off (a way back if a
