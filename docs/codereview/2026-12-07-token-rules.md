@@ -30,3 +30,11 @@ One conflict with CLAUDE.md itself (C60).
   risk: a docs-only branch gets one light pass (no browser run); code keeps the full review. Every review still asks
   what a player can no longer see or do (above). Game code, saves, payments, sign-in and deletion also keep the
   reviewer's own runs of the checks, whatever CI says."
+
+### Reviewer verdict (2026-12-07 21:35 UTC): Fixed
+
+- The answer came by message from the orchestrator, not as a "Fix agent answer" in this file.
+- Checked a10b72eb (claude/token-rules, CLAUDE.md:45-47): risk now decides only the checks, and every review of a
+  change to code still asks "what can a player no longer see or do?". It points back to the lesson at :15-16.
+- Note, not a defect: :13 says "every change" and :46 "every change to code". The difference is a docs-only branch,
+  which shows a player nothing, so the two agree in practice.
