@@ -178,6 +178,9 @@ PY
   mgame="$(curl -fsS -m 30 "$main_site/files.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("game") or "")' || true)"
   web/deploy/promote-wait.sh "$pgame" "$mgame" "$(cat "$work/preview-releases.json.hours")" "$now_ok"
   if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $image to $main_app"; exit 0; fi
+  # The image in the main app's registry: copied at the preview deploy; again here, from the preview's registry when
+  # it is missing (preview-image.sh pulls it), so a promote never depends on that copy having worked.
+  "$repo/web/deploy/preview-image.sh" copy "$preview_app" "$main_app" "preview-$short"
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
   "$fly" deploy --wg=false -a "$main_app" --image "$image"
@@ -288,10 +291,9 @@ if [[ $preview -eq 1 ]]; then
   # (the main site's release); --legends or --admins says otherwise for this deploy.
   if [[ -n "$audience" ]]; then "$fly" secrets set -a "$app" "CM_PREVIEW_FOR=$audience" --stage >/dev/null
   else "$fly" secrets unset -a "$app" CM_PREVIEW_FOR --stage >/dev/null 2>&1 || true; fi
-  "$fly" deploy --local-only --wg=false -a "$app" --image-label "preview-$short"
-  # The same image in the main app's registry, so --promote deploys exactly what Club Legends played, without a rebuild.
-  docker tag "registry.fly.io/$app:preview-$short" "registry.fly.io/$main_app:preview-$short"
-  docker push -q "registry.fly.io/$main_app:preview-$short"
+  # Built here and deployed by its tag (preview-image.sh: `fly deploy --local-only --image-label` left no local tag,
+  # 7 December 2026). The copy to the main app's registry comes last, after the check and deploy/preview.
+  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short"
 else
   "$fly" deploy --local-only --wg=false -a "$app"
 fi
@@ -304,7 +306,14 @@ check_site "$site" "$([[ $preview -eq 1 ]] && echo preview || echo main)" || fai
 if [[ $preview -eq 1 ]]; then
   # The preview runs $head; --promote takes its image to everyone.
   git -C "$repo" push -q origin "$head:refs/heads/deploy/preview"
-  echo "== the preview runs $short: Club Legends at $site; after a day: web/deploy/cloud-deploy.sh --promote"
+  echo "== the preview runs $short at $site"
+  # The same image in the main app's registry, so --promote deploys exactly what was played, without a rebuild. Last,
+  # so a failure here leaves the preview checked and recorded; --promote copies it again anyway.
+  if ! "$repo/web/deploy/preview-image.sh" copy "$app" "$main_app" "preview-$short"; then
+    echo "== the copy to $main_app's registry failed; --promote tries it again (or: web/deploy/preview-image.sh copy $app $main_app preview-$short)" >&2
+    exit 1
+  fi
+  echo "== then, when it may go to everyone: web/deploy/cloud-deploy.sh --promote"
   exit 0
 fi
 # The engines and season tables now live are those of $head (unchanged by it, or built from it with --build-engine).
