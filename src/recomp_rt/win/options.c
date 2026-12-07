@@ -71,7 +71,13 @@ static const OptionDef defs[OPT_COUNT] = {
     [OPT_SQUAD_NUMBERS_99] = {"squad_numbers_99", KIND_SWITCH, "off", NULL,
         "squad_numbers_99 = on lets a new game keep database squad numbers from 51 to 99, and gives a signing a number up to 99 when 1 to 50 are taken. off gives no new number above 50. In a network game the host's setting applies."},
     /* 0.8.0 slice 15 (issue 123): read when a squad list is built (star_players.c). */
+    /* The browser keeps the look of before 0.8.1: no stars unless the player turns them on (the owner's ruling of
+     * 7 December 2026; web/test/before-081-check.mjs). The desktop keeps the original's on. */
+#ifdef __EMSCRIPTEN__
+    [OPT_STAR_PLAYERS] = {"star_players", KIND_SWITCH, "off", NULL,
+#else
     [OPT_STAR_PLAYERS] = {"star_players", KIND_SWITCH, "on", NULL,
+#endif
         "star_players = on shows a star beside the three best players of a squad list, by the best XI rating (only the attributes that your manager can see). It changes no game decision."},
     /* 0.8.0 slice 30 (issues 218, 222): read at each use. */
     /* The browser keeps its default off: there the option is still in early access (web/features.js
