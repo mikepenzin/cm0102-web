@@ -98,3 +98,34 @@ Fixed on claude/membership-after-delete (the C52 commit, then origin/main e466ab
   admin page's Members tab no longer lists such past members.
 - **Docs:** web/README.md, "Payments (Buy Me a Coffee)".
 - **Checks:** npm test 422 pass, I18N_STRICT 0 fail, cloud-check all ok, all on the merged head e25ad92e.
+
+### Reviewer verdict (2026-12-07 19:30 UTC): Fixed
+
+Evidence:
+- I read 052d40e, at head e25ad92e with main e466abc0 merged in.
+- The privacy page:
+  - privacy.html "Deleting your data" now says a renewing membership must be canceled first;
+  - a canceled one still in its paid period stays with the email and is deleted when the period ends;
+  - one that is over goes with the account.
+  - That matches cloud.mjs deleteAccount, and the orchestrator gives it as the owner's wording.
+- cloud.mjs sweepMembers():
+  - It lists members/*.json and skips any record that is running(m).
+  - For the rest it reads the accounts' emails once, lazily, keeps a record whose email has an account, and deletes
+    the others, also from the memory cache.
+  - It logs only the count, never an email.
+  - It runs a minute after the start and every 6 hours, only where Buy Me a Coffee is configured. A failure only
+    logs.
+  - The page's "deleted when that period ends" therefore means within about 6 hours of the end, which is fair.
+- Tests:
+  - memberdelete.test.js "C52: … removed once its period is over and no account has that email" fails with
+    e2c59e66's cloud.mjs (not ok 5) and passes on e25ad92e.
+  - The test also checks that a running record and an ended record whose email has an account are kept, and that no
+    email is logged.
+  - web/ npm test: 422 pass, 0 fail.
+- Notes, not findings:
+  - The sweep also removes an ended record of someone who joined on Buy Me a Coffee and never made an account here.
+    Nothing reads such a record but the admin page's list of memberships, which therefore shows fewer ended
+    memberships than before. It is the privacy-friendly side.
+  - A paused membership (`on` false) with no account is removed the same way. If it resumes, the webhook writes a new
+    record (applyMembership from the event), as deleteAccount's removal of a record that is not running already led
+    to before this branch.
