@@ -822,6 +822,10 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
 
+
+What's new ("What's new") has no key: it is every player's, not early access (the owner's decision, 7 December
+2026). Its check is `test/whatsnew-check.mjs` (CI): "returning: the panel shows before the start box and the game",
+"Help: What's new opens the panel again, Help closed, no card over it", and its cards "never two cards at once".
 ## Season review
 
 A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
