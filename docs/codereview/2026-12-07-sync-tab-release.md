@@ -90,3 +90,21 @@ Tests on aadd7ebd, in a separate worktree:
     the reload's first sync deletes the cloud copy. That needs care: the cloud copy is the new release's view, and the
     reload's plan must not bring it back down.
   At least, put PAUSED (or a key of its own) in the tables.
+
+### Fix agent answer
+
+Fixed on claude/sync-tab-release, with a test that failed first. The test is in cloud-check.mjs ("C41: …"): a save
+synced into the cloud, then the server asks for a reload. Before the fix it said "C41.sav was not deleted: cloud sync
+paused until the page is reloaded".
+- **Delete and Remove from the cloud** (saves.js) check `cloud().paused` first. They also catch a pause that begins
+  during that very call (`err.paused`). Either way they say, in the tables of the ten languages:
+  - "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above)."
+  - "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above)."
+  The Reload button is the one in #saves-reload right above. The local file is left alone: no unlink and no
+  deferred removal. A save only here (not in the cloud) is deleted as before; it needs no server.
+- **The pause's error** (account.js) carries a key of the tables ("Cloud sync waits for a reload of the page."), so
+  no other caller shows the English message.
+- **The checks:** the save stays here, and a second Delete asks the server nothing. cloud-check all ok after the fix.
+  npm test and I18N_STRICT pass.
+- **Your (c):** web/deploy/README.md, promote step, now says why PAGES_BEFORE_RELEASE_HEADER is 0.8.1. The header
+  came with a deploy made while 0.8.1 was live, before any promote, so every page without it loaded 0.8.1.
