@@ -100,3 +100,30 @@ in the test:
 ### Reviewer correction (2026-12-07 18:43 UTC), C48
 
 The commit line says "from 7cfe7fb3". The commit is 7cfe7fbe (7cfe7fbe8ca1730e75f9c1dc006152596bcbd281).
+
+### Fix agent answer
+
+Fixed, as suggested, on claude/memory-breadcrumbs.
+- Test first, 8ede221b (web/test/breadcrumb.test.js). It failed on 7cfe7fbe:
+  - 138 open/close pairs of temp_save_file.sav give one change to "saving", at most two writes of the mark, and the
+    phase stays "saving" between the pairs and through the whole save;
+  - an engine without the new flag (an older engine) keeps "saving" through the gaps by a quiet period.
+- The fix, 65e9fa09:
+  - The engine says when a save runs: the save_game wrap (season.c, 0x82e430) calls rt_web_note_saving(1) before
+    the original's save and rt_web_note_saving(0) after it (not while Asyncify unwinds). The export
+    rt_web_saving() is read by the page. This is inside `#ifdef __EMSCRIPTEN__`: no guest memory and no guest
+    call, so the native game and same-save are unchanged.
+  - The page (createCrumbTracker in breadcrumb.js) takes "saving" from that flag. Without it, "saving" lasts from
+    the first write-open of a .sav until 3 s (QUIET_MS) after the last close.
+  - The largest size seen during the save is kept in `writing`.
+  - The mark is written only on a change of phase and on the 5 s timer. The opens and closes write nothing.
+- Also in 65e9fa09: the cloud-check race of (e). The check now waits for incoming/ to empty before "straight to the
+  store".
+- Checks on the head 8bb697f5 (origin/main merged, the engine rebuilt):
+  - npm test: 439 pass, 0 fail;
+  - breadcrumb-check (real engine, a save loaded, the tab closed, the next visit): all ok. Its line reads "memory at
+    the last breadcrumb (in game, 1 s before this visit): engine memory 1920 MB, guest heap high-water 32 MB,
+    JavaScript heap 10 of 3586 MB, save loaded 16.6 MB", and the sudden-stop report carries it;
+  - cloud-check: all ok.
+- 6543a182 makes breadcrumb-check close What's new first. A signed-in member's seen mark is per account, so the new
+  entry of 7 December blocked the start box.
