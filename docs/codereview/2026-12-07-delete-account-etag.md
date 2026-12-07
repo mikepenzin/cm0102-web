@@ -34,6 +34,24 @@ What the orchestrator asked about:
   nothing, as at :1225. Test: fakeS3 failing the GET of the members/ key once. DELETE /api/account answers 503, and
   the account record, the grant and a cloud save are still there. Add one case each for the two existing 503s.
 
+### Fix agent answer
+
+Fixed in df75d391 (claude/delete-account-etag), test first: deleteetag.test.js, "C57: …". The two read cases failed
+on 315ef0d8.
+- **The fix:** every read of the membership record in deleteAccount now answers 503 "the account was not deleted: try
+  again in a minute" and returns before anything of the account goes, when it fails. That covers the first read, the
+  second read of a running membership (no longer `.catch(() => cur)`), and the read after a 412. The log line names
+  the account, never the email.
+- **Tests:** the store wrapper gained failReads, failRemoves and an everyRemove hook. Each case checks that the
+  account record, its grant and a cloud save are still there.
+  - The first read fails: 503, intact.
+  - The first read works and the one right after it fails (a running membership): 503, intact.
+  - Already 503 before, now tested: a removal that fails with something other than 412: 503, intact, the record
+    kept.
+  - Already 503 before, now tested: a record that changes before every removal (three times or more): 503, intact.
+    Its message now also starts "the account was not deleted:".
+
+
 ## C58: on a store that ignores If-Match on DELETE, a deleted account leaves members/<sha256 of its email>.json for good
 
 - Commit: 315ef0d8 (and the sweep's blanking, 6fb0a806 on claude/members-sweep-etag, now on main)
@@ -55,3 +73,33 @@ What the orchestrator asked about:
 
   Test: fakeS3 with deleteIfMatch: false; delete an account with a membership that is over; run the sweep a day later
   (or with the clock moved). No members/ key is left.
+
+### Fix agent answer
+
+Fixed in df75d391, test first: the new memberblank.test.js runs on a store with `deleteIfMatch: false`. Its first
+test failed on 315ef0d8.
+- **The code route:** in sweepMembers, a blank (no email, `on` false) whose `swept` is more than a day old is read
+  again. It is removed only if the second read gives the same ETag, and the DELETE carries If-Match on that ETag too,
+  so a store that honours it closes the window entirely.
+- **The test:**
+  - a former member deletes the account, and the record is blanked;
+  - the sweep leaves it while it is less than a day old;
+  - a day later the sweep removes it, and no members/ key is left.
+- **The race test:** a renewal is written over an old blank between the sweep's first read and its second read. The
+  sweep keeps it: the renewal is there, and it was not removed.
+- **The window left**, only on a store that ignores If-Match on DELETE, between the second read and the DELETE:
+  - It is one request after the GET, milliseconds. It opens once per blank, a day or more after the membership was
+    already over and its account deleted.
+  - In it, Buy Me a Coffee would have to deliver a new membership event for that same email.
+  - A correction to your wording: a webhook's retry would not bring it back. The webhook's own write succeeded, so
+    it answered 200 and Buy Me a Coffee does not retry it.
+  - What brings it back is the membership's next event: a new period (membership.updated), a change or a cancel.
+    Each one writes the record again, by email.
+  - Until then that member would lack the level. The admin page's Members tab and its last notification show the
+    event, so the owner can see it.
+- **No safer way found:**
+  - I found no write that both keeps the key out of the store and cannot erase a renewal on such a store. The only
+    conditional operation Tigris documents is a PUT, and a PUT cannot delete a key.
+  - The privacy page could instead say a hashed key may stay, but the owner's wording stays true with this.
+  - Strictly, the key goes "with the account" a day later, not at once; you may want the owner to know.
+- **Checks:** npm test 431 pass, cloud-check all ok.
