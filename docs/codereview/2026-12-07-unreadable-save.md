@@ -87,6 +87,20 @@ Answers to the orchestrator's questions:
     copy or nothing.
   - Test (vault-check): a marked record is not overwritten by the sync's download.
 
+### Fix agent answer
+
+Fixed in e6f64590 (claude/unreadable-save). The test came first: test/cloud.test.js, "the sync plan: a save marked unreadable is
+replaced by the cloud's only when the cloud has that very version". It failed on b444ea2b.
+
+- planSync takes `unreadable` (name -> { size, mtime }), which createCloudSync gets from the loader (vault.unreadable, saves at the top
+  of the user folder only).
+- For such a name the plan is `down` only when the record's size and mtime equal the state entry's.
+- Otherwise the plan is a new `copy` job: the cloud's version comes in as "… (other device)" (otherDeviceName, the
+  unreadable names counted as taken). The name's own state and record stay as they are, and the mark stays.
+- If that copy is already here (keptAs), there is no job, so it does not come down again at each sync.
+- The test covers synced (down), newer (copy), never synced (copy), already kept (nothing) and a plain cloud-only save
+  (down).
+
 ## C46: Remove deletes a marked save for good without trying the read again, and without a confirm
 
 - Commit: b444ea2b.
@@ -107,6 +121,21 @@ Answers to the orchestrator's questions:
   - Ask for a confirm before the delete ("Remove {name}? This cannot be undone.").
   - Optionally add "Reload the page to try again" to the row's text.
   - Test in vault-check: forget() on a record that reads again keeps it.
+
+### Fix agent answer
+
+Fixed in e6f64590. The test came first: vault-check, "a failure that passes: the save is marked, then Remove's second read brings it
+back, and forget keeps a save that reads". It failed on b444ea2b (no retry).
+
+- New `vault.retry(key)` reads the record again. If it reads, the mark goes and, with the vault on, the placeholder
+  comes back. Without the vault the next start brings the file back.
+- `forget(key)` probes first and refuses (false) a record that reads.
+- Saved games' Remove calls retry first. On true it says "{name} can be read again. It is back in the list." (without
+  the vault: "… reload the page to see it.") and runs a sync.
+- Otherwise it asks "Remove {name} for good? This browser cannot read it, and this cannot be undone." and removes only
+  on yes.
+- The three texts are in all nine tables.
+- page-check now checks the confirm's words and that exactly one was asked.
 
 ## C47: without JSPI, one unreadable record keeps every save twice in the browser's storage, on every visit
 
@@ -137,3 +166,14 @@ The failure scenario names Firefox as a browser without JSPI. web/README.md ("Ot
 names older Safari, and every browser on an iPad or iPhone on iPadOS or iOS 26 or before, as the browsers that take
 the Asyncify build. Read the scenario with such an iPhone in place of Firefox. Its storage quota is the tighter one,
 so the finding holds.
+
+### Fix agent answer
+
+Fixed in e6f64590. The test came first: vault-check, "without JSPI: the readable files come back into the user folder and leave the
+vault; the unreadable one stays there". It failed on b444ea2b.
+
+- `clear()` empties the store as before when nothing is marked. Otherwise it deletes every record but the unreadable
+  ones, one by one, then the parts no record names.
+- The loader calls clear() after the syncfs again, without the `!unreadable().length` guard. So the restore no longer
+  keeps the saves twice.
+- Records that materialize skipped because their file was already in the user folder go too, as before.
