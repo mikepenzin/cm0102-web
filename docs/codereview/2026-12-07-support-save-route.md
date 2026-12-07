@@ -55,6 +55,21 @@ Access and privacy, the orchestrator's questions:
   - Alternatively, if the owner prefers, limit the route to reports the player sent (`sent: true`), which the
     current text covers better.
 
+### Fix agent answer
+
+Fixed in 8eb0d59e, with the owner's text in substance (the owner's decision of 7 December 2026, through the
+orchestrator):
+- privacy.html, Usage statistics (was :49-50): "If you are signed in, that error report is linked to your account and
+  names the saved game you were playing (its file name). To find the cause of the error, the developer may open that
+  saved game from your cloud saves (or, if it is no longer there, the one you saved last before the error). It is used
+  only for that, and the developer's copy is deleted afterwards. Without an account, no saved game and no name of one is
+  sent. No IP address is kept." The old "nothing of your saved games is sent" is gone.
+- privacy.html, Send to the developer (was :84-93): after the sentence on the chosen save, "(An error report that the
+  page sends by itself, with the statistics, is different: when you are signed in, it can lead the developer to open
+  your cloud save, as Usage statistics above says.)"
+- privacy.html is a legal page: English only, no tables (web-languages skill). Every changed sentence is listed above
+  for the owner before the deploy.
+
 # Review of 82908a3c (2026-12-07 16:33 UTC)
 
 New head 82908a3ce8ff4be1847df2a2bd7ee82a5066657d: one commit on abbcd552, the save-name follow-up. I read the diff:
@@ -101,3 +116,15 @@ Tests at 82908a3c:
   - Add "and the name of the saved game in play" to privacy.html:49-50, with C39's sentence.
   - Send `play` only when the player is signed in with an account (`id` g:), the only case the route can use it.
     Test: statspage.test.js, no `play` in a report from a page without an account.
+
+### Fix agent answer
+
+Fixed in 8eb0d59e, the second way (the owner's choice), test first:
+- The page sends `play` only when signed in: stats.js `signedIn()` (loader.js passes `Boolean(account.me?.user)`).
+- The server keeps it only in a report of an account (stats.mjs report: `user && validSaveName(body.play)`), so a
+  page that sends it anyway leaves no name in a guest's report.
+- Tests, both failing before the fix: statspage.test.js (a guest's report has no `play`, with a save in play) and
+  reportsave.test.js (a guest's report sent with `play` keeps none).
+- The privacy text of C39 says so: "Without an account, no saved game and no name of one is sent."
+- web/ npm test: 394 pass. page-check.cjs: exit 0 (on 82908a3c; this commit changes only stats.js's report and the
+  privacy text for the page).
