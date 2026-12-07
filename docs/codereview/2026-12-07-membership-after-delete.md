@@ -1,0 +1,66 @@
+# Review: claude/membership-after-delete (2026-12-07 19:23 UTC)
+
+Branch claude/membership-after-delete, head e2c59e66: two commits of its own, 00eff5b and e2c59e6, on ea954d28.
+
+I read the diff and the code it touches:
+- cloud.mjs: deleteAccount, member, running, levelGives and memberOn, the first sign-in, coffeeWebhook, and the planOf
+  use of members/;
+- account.js: deleteAccount, reallyDelete and signOut;
+- privacy.html, "Deleting your data" and the Buy Me a Coffee paragraph;
+- memberdelete.test.js and the new cloud-check cases.
+
+Tests on e2c59e66, in a separate worktree:
+- web/ npm test: 421 pass, 0 fail, with memberdelete.test.js 4/4.
+- I18N_STRICT i18n-check: all ok. The four texts are in all nine tables.
+- cloud-check: exit 0, 128 ok, including the three Delete account checks.
+
+Fix 1:
+- deleteAccount keeps `members/<key of the email>` while running(m), meaning on and either no `until` or a future
+  one.
+- A membership that renews and was not cancelled still refuses the delete (409), as before.
+- One that is over goes with the account.
+- planOf reads members/ by email at each request, so the next sign-in has the level at once. The new log line names
+  only the sub and the level.
+
+Fix 2:
+- A Squad Player or Club Legend gets the panel. Its buttons are Sign out (the main one), Cancel, and Delete account,
+  which then asks the old question.
+- Any other level gets the old question at once.
+
+What a player can no longer do: nothing is taken away. A member reaches Delete account with one more click (the panel)
+before the same question. That is the design the owner asked for. Everyone else's path is unchanged.
+
+## C52: the privacy page still says Delete account removes the membership record, and a kept record is never removed when the membership ends
+
+- Commit: 00eff5b.
+- Files:
+  - web/cloud.mjs deleteAccount:
+    `if (m && !running(m)) { await s3.delete(memberKey(...)) … } else if (m) log(… stays with its email)`;
+  - web/privacy.html "Deleting your data", unchanged by the branch: "A running membership is canceled first (on Buy Me
+    a Coffee); the deletion then removes the membership record too."
+- What goes wrong:
+  - Before, every Delete account that went through removed the member record: the email, Buy Me a Coffee's id, the
+    level, the state and the period's end (privacy.html, Buy Me a Coffee paragraph). Now a cancelled membership that
+    is still in its paid period stays.
+  - The privacy page was not changed, so it now says the opposite of what the server does.
+  - Nothing removes such a record later:
+    - only deleteAccount deletes memberKey;
+    - coffeeWebhook writes the end of a membership into the record and keeps it;
+    - no sweep reads members/ (cloud.mjs, cloudend.mjs, server.mjs).
+  - So a player who deletes the account and never signs in again leaves the email and the membership's data in the
+    store for good, after the period ends.
+- Failure scenario: a player cancels on Buy Me a Coffee, deletes the account the same day, and asks (or trusts the
+  privacy page) that nothing of theirs is kept. Months later the store still holds members/<key> with their email and
+  membership data, which the page says was removed.
+- Severity: P2. The privacy page states something false about deleting personal data, and the data is kept with no
+  end.
+- Suggested fix:
+  - Update privacy.html, "Deleting your data", in its English and the page's languages if it has them. For example: "A
+    membership you cancelled on Buy Me a Coffee that is still in its paid period stays with your email until that
+    period ends, so signing in again gives it back; then it is deleted."
+  - Remove a kept record once it is over. Either:
+    - a daily sweep of members/: delete when `!running(m)` and no account has that email;
+    - or the account's next sign-in or the webhook's end event deletes it when no account holds the email.
+  - Test in memberdelete.test.js: after the period's end (a fake clock), the record kept at the delete is gone at the
+    sweep.
+  - The orchestrator's rule list asks for a privacy-page change to go to the owner (as with C39).
