@@ -49,6 +49,7 @@ try {
   await p.reload();
   await start(p);
   await p.waitForFunction(() => window.Module?.FS && /recomp: rules table/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 });
+  console.log('… the engine runs: the save goes into the user folder');
   await p.evaluate((b) => window.Module.FS.writeFile('/user/Breadcrumb.sav', new Uint8Array(b)), [...readFileSync(save)]);
   await new Promise((r) => setTimeout(r, 8000));                  // the vault takes the save
   await ctx.addInitScript((s) => {
@@ -60,6 +61,7 @@ try {
   }, LOAD);
   await p.reload();
   await start(p);
+  console.log('… the game loads the save');
   await p.waitForFunction(() => /script reached first-news/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 900000 });
   await new Promise((r) => setTimeout(r, 12000));                 // two breadcrumbs at least (every 5 s)
   const mark = await p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null'));
@@ -71,6 +73,7 @@ try {
   check('Chromium tells the JavaScript heap', c.jsUsed > 0 && c.jsLimit > 0, `${c.jsUsed} of ${c.jsLimit}`);
   check('it holds only numbers and the phase', Object.entries(c).every(([k, v]) => (k === 'phase' ? typeof v === 'string' : typeof v === 'number'))
     && !/sav|@|\//.test(JSON.stringify(c)), JSON.stringify(c));
+  console.log('… the tab crashes');
   // The system closes the tab: the renderer crashes, no pagehide; the mark stays.
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Page.crash').catch(() => {});
