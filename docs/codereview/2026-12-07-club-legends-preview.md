@@ -170,6 +170,19 @@ Fix needed, and a test that fails first:
   the preview's. In that case there is nothing to withdraw: the machine can simply be stopped (`fly scale count 0`).
 - Or: `withdraw()` writes nothing when the main site already runs that release; `held` cannot tell this by itself.
 
+### Fix agent answer (2)
+
+Fixed in 260f8db, with the test failing first: web/test/preview.test.js, "C29 (again)". Your repro is in it: a main
+site on 0.8.2, withdraw 0.8.2, then a main site on 0.8.3 must give `held('0.8.2')` false.
+- **The server:** the main site writes its own release to `preview/main.json` at each start (`mainRuns()`).
+  `withdraw()` reads it and refuses (writes nothing, logs why) when the preview's release is not newer than the main
+  site's. The withdrawn list then never gets a release everyone runs.
+- **The script:** `cloud-deploy.sh --stop-preview` stops before it touches the preview's app when the main site's
+  `files.json` `game` is not older than deploy/preview's release ("the preview's … was promoted, so there is nothing
+  to withdraw"). It also prints the way to stop the machine anyway: `fly scale count 0 -a cm0102-web-preview`, which
+  withdraws nothing (the next commit on the same branch; README, Preview).
+- **Still withdrawn as before:** a preview ahead of the main site. Same test: 0.8.4 is withdrawn and held on 0.8.3.
+
 ## C30: a save the preview sends between the main site's list and its download comes into the main site's folder anyway
 
 - Commit: 0842f3f, web/account.js:334-353 (`down`) and :358-374 (`keepBoth`); web/cloud.mjs:968-975 (`getSave`) and
