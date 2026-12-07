@@ -1,0 +1,84 @@
+# Review: claude/preview-image-copy (2026-12-07 18:44 UTC)
+
+Branch claude/preview-image-copy, head 2c1f1425: one commit on main b3610acc.
+
+I read the diff and the code it touches in cloud-deploy.sh: the --promote block, the stage, the dry run, the deploy and
+the end of --preview. I also read the new preview-image.sh and preview-image-test.sh, and web/deploy/fly.toml.
+
+Tests on 2c1f1425, in a separate worktree:
+- bash web/test/preview-image-test.sh: all ok, 7 checks, including the 18:35 flow failing under the stand-ins.
+- bash web/test/promote-guard-test.sh: all ok.
+- No real fly or docker run here.
+
+Answers to the orchestrator's questions:
+
+Nothing changes for the main-site deploy:
+- The `else` branch is still `"$fly" deploy --local-only --wg=false -a "$app"`.
+- bosman-guard, engine-guard, the stage, `fly config save` for the live app, the dry run (`docker build -t
+  …:dry-run`), check_site and the deploy/engine and deploy/main pushes are unchanged.
+- `docker build .` in the stage builds what `fly deploy` built: fly.toml's [build] names only `dockerfile =
+  "Dockerfile"`, with no build args or target.
+
+The failure paths:
+- deploy:
+  - A failed `docker build` or `docker push` stops before `fly deploy` (`set -euo pipefail`). The preview is unchanged
+    and deploy/preview is not moved.
+  - A failed `fly deploy` stops before check_site, with deploy/preview not moved.
+- copy at --preview runs after check_site and the deploy/preview push. A failure exits 1 with the command to run
+  again, and leaves the preview deployed and recorded. As intended.
+- copy at --promote runs after the guards, the release-label check and the wait, and before `fly deploy` of the main
+  app. A failure (the tag in neither the local store nor the preview's registry) stops the promote before anything
+  changes on the main site.
+- The dry run of --promote exits before the copy.
+
+The promote deploys exactly what was played: not guaranteed. See C49.
+
+## C49: --promote copies the preview's tag, not the image the preview runs; after a same-commit redeploy whose fly deploy failed, the main site gets an image nobody played
+
+- Commit: 2c1f1425.
+- Files:
+  - web/deploy/preview-image.sh `deploy`: `docker push` of `registry.fly.io/<preview>:preview-<short>`, then `fly
+    deploy --image`;
+  - preview-image.sh `copy`: `docker image inspect "$from" || docker pull "$from"`, by tag;
+  - web/deploy/cloud-deploy.sh --promote:
+    - the release check `if label not in image` is the only tie to what the preview runs, and it compares the label,
+      not a digest;
+    - `last = max(rel, key=createdat)` takes the latest release, whatever its status.
+- What goes wrong:
+  - The tag preview-<short> names a commit, not a build. Each deploy of the same commit (a retry, or a redeploy to
+    change --legends or --admins) runs `docker build` again and pushes a new image under the same tag.
+  - The build is not reproducible: with --build-engine the engines are built again, and the layers carry new times.
+  - deploy pushes before `fly deploy`. If that deploy then fails, the preview's registry tag names the new image, but
+    the preview still runs the earlier one. Examples of such a failure: a Fly API error, a health check that fails, a
+    machine that does not start. In the last case Fly can leave a failed release as the newest.
+  - --promote then passes the label check, because the label is the same. Its copy takes the tag from the local store
+    or the preview's registry, and the main site gets that image.
+  - That image is an unplayed build, possibly one that failed its health check on the preview, not the one Club
+    Legends or the owner played.
+  - Also, copy prefers a local image under the tag over the registry's. A container that built the tag earlier holds
+    its own build, whatever the registry and the preview have now.
+- Failure scenario:
+  - After the 18:35 failure, the orchestrator deploys the preview of the same commit again with --build-engine. Club
+    Legends play that build for a day.
+  - The owner later redeploys it with --admins. That build is pushed, but its `fly deploy` fails at the health check
+    (or the Fly API times out). The script stops there, so deploy/preview is unchanged.
+  - The next day --promote:
+    - reads the latest release, whose image reference holds preview-<short>;
+    - waits out the wait;
+    - pulls the registry's preview-<short>, which is the failed build;
+    - deploys it to everyone.
+- Severity: P2. The promote's one promise is to deploy "exactly what was played, without a rebuild", and here it can
+  deploy an unplayed and possibly failing build to every player.
+- Suggested fix:
+  - At --promote, take the digest of the image the preview runs, not its tag. Use `fly releases --json`, its latest
+    release with a complete or succeeded status and its image reference with `@sha256:`. Or use `fly image show -a
+    <preview> --json`, whose Digest is the machines' image.
+  - Copy by that digest: `docker pull registry.fly.io/<preview>@sha256:…`, never a local tag, then tag and push under
+    the main app.
+  - Check that the digest pushed to the main app equals it (the RepoDigests of the pushed tag, or `docker buildx
+    imagetools inspect`).
+  - Deploy the main app with `--image registry.fly.io/<main>@sha256:…`.
+  - Simpler, and also worth doing: give each build its own tag, preview-<short>-<UTC time>, so that the label check
+    names one build. But the digest is still the proof.
+  - Test in preview-image-test.sh with the stand-ins: two builds under one tag, with the second's fly deploy failing.
+    The copy must take the first, which the preview runs, or refuse.
