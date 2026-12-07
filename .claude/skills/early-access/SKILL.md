@@ -16,7 +16,8 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
   game option shown on the page, a new kind of Scout or Cloud Saves ability, a new Library database.
 - **No:** a bug fix, a wording or translation change, a speed-up, a layout change, moving existing controls to a new
   place (the Settings screen moved Language, Colours and Statistics: not early), the legal pages, the server's own
-  admin tools.
+  admin tools, the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which
+  version they are on; the owner's decision of 7 December 2026: to everyone at once, no features.js key).
 - **In doubt:** ask Mike before building. Don't decide silently that a feature is "too small" for early access.
 
 ## The period
