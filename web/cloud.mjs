@@ -747,6 +747,33 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return list.filter((r) => r && r.sub).map((r) => ({ sub: r.sub, email: r.email ?? '', name: r.name ?? '', created: r.created ?? null, seen: r.seen ?? null }));
   }
 
+  // A membership record that nothing needs any more (review C52): over (not running), and no account has its email. A
+  // deletion keeps the record of a membership still in its paid period (deleteAccount), so that signing in again
+  // gives it back; once that period is over it goes. Each 6 hours and a minute after the start; no email in the log.
+  async function sweepMembers() {
+    try {
+      const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
+      if (!keys.length) return 0;
+      let held = null, gone = 0;
+      for (const key of keys) {
+        let m;
+        try { m = JSON.parse((await s3.getBuffer(key))?.toString() ?? 'null'); } catch { continue; }
+        if (!m || running(m)) continue;
+        held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
+        if (held.has(normalEmail(m.email))) continue;
+        await s3.delete(key);
+        members.delete(normalEmail(m.email));
+        gone++;
+      }
+      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, deleted`);
+      return gone;
+    } catch (err) { log(`cloud: membership records not swept: ${err.message}`); return 0; }
+  }
+  if (coffee) {
+    setTimeout(sweepMembers, 60e3).unref?.();
+    setInterval(sweepMembers, 6 * 3600e3).unref?.();
+  }
+
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
   async function memberships() {
     if (!coffee) return { on: false, levels: null, members: [], last: null };
@@ -1287,6 +1314,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     give,
     accounts: allAccounts,
+    sweepMembers,                                  // review C52 (tests)
     dropCloudFiles,
     statsOf,
     memberships,

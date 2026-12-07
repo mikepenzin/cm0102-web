@@ -15,7 +15,7 @@ import { createApp } from '../server.mjs';
 import { coffeeEvent, fakeGoogle, fakeS3, signCoffee } from './fakes.mjs';
 
 const SECRET = 'bmc_signing_secret_test';
-let tmp, s3fake, google, base, server;
+let tmp, s3fake, google, base, server, cloudApi, s3;
 const logs = [], starts = [], created = [];
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-memberdelete-'));
@@ -23,10 +23,11 @@ before(async () => {
   writeFileSync(join(tmp, 'manifest.tsv'), '');
   s3fake = await fakeS3();
   google = await fakeGoogle();
-  const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 's'.repeat(40), google: google.google,
     log: (t) => logs.push(t), onMemberStarts: (m) => { starts.push(m); }, onAccountCreated: (a) => { created.push(a); },
     coffee: { secret: SECRET, url: 'https://buymeacoffee.com/someone/membership', levels: levelsFromEnv({}) } });
+  cloudApi = cloud;
   server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -95,4 +96,28 @@ test('a membership that runs and renews still stops Delete account until it is c
   const a = await signIn({ sub: '8000004', email: 'renews@example.com', email_verified: true, name: 'Renews' });
   await hook(coffeeEvent('membership.started', { email: 'renews@example.com', id: 804, created: t() }));
   assert.equal((await a.del()).status, 409);
+});
+
+test('C52: a membership record kept at a deletion is removed once its period is over and no account has that email', async () => {
+  const user = { sub: '8000005', email: 'kept@example.com', email_verified: true, name: 'Kept' };
+  await hook(coffeeEvent('membership.started', { email: 'kept@example.com', id: 805, created: t() - 10 }));
+  const a = await signIn(user);
+  await hook(coffeeEvent('membership.cancelled', { email: 'kept@example.com', id: 805, status: 'canceled', atPeriodEnd: true, created: t() }));
+  assert.equal((await a.del()).status, 204);
+  const key = memberKey('kept@example.com');
+  assert.ok(s3fake.objects.has(key), 'kept while the paid period runs');
+  await cloudApi.sweepMembers();
+  assert.ok(s3fake.objects.has(key), 'the sweep leaves a membership that runs');
+  // The period is over (as the record says once that day has passed).
+  const rec = JSON.parse((await s3.getBuffer(key)).toString());
+  await s3.put(key, Buffer.from(JSON.stringify({ ...rec, until: new Date(Date.now() - 86400e3).toISOString() })), { type: 'application/json' });
+  // Another membership that is over, but its email has an account: it stays with the account.
+  await hook(coffeeEvent('membership.started', { email: 'stays@example.com', id: 806, created: t() - 100 }));
+  await signIn({ sub: '8000006', email: 'stays@example.com', email_verified: true, name: 'Stays' });
+  await hook(coffeeEvent('membership.cancelled', { email: 'stays@example.com', id: 806, status: 'canceled', created: t() }));
+  await cloudApi.sweepMembers();
+  assert.ok(!s3fake.objects.has(key), 'over, and no account has the email: deleted');
+  assert.ok(s3fake.objects.has(memberKey('stays@example.com')), 'over, but the account is there: kept');
+  assert.ok(s3fake.objects.has(memberKey('renews@example.com')), 'one that runs: kept');
+  assert.ok(!logs.some((l) => /kept@example\.com/i.test(l)), 'no email in the log');
 });
