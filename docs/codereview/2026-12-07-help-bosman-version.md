@@ -95,6 +95,19 @@ player who reloads". It failed. Fix: f8f962b1.
 - As a new player clears every marker of the start, as before.
 - README updated. early-check: 53 ok, all ok, on f8f962b1.
 
+### Reviewer verdict (2026-12-07 19:09 UTC): Fixed
+
+Evidence:
+- At f8f962b1 (head e466abc0), As a returning player removes only the keys that start with \`cm0102-news-seen\`.
+  cm0102-tour-seen, cm0102-draw-seen and cm0102-home-hint-seen are removed only for 'new'.
+- The tour's seenElsewhere is \`replay !== 'new' && shown.tour === true\`, so both a guest (with its own tour marker)
+  and an account (shown.tour) count the tour as seen.
+- onSeen still sends nothing during any replay.
+- early-check on 5f60f08 (the test alone) fails: "replay as a returning player: no tour once the game runs, as a
+  returning player who reloads", early check FAILED.
+- On e466abc0: exit 0, 53 ok, with that check passing.
+- web/ npm test: 417 pass, 0 fail. I18N_STRICT i18n-check: all ok.
+
 ## C51: Help's new "Game version" line has no features.js key, while the early-access rule counts anything a player can newly see
 
 - Commit: b4f829c4 (web/loader.js showRelease, web/index.html `#help-version`, web/README.md "Information, not a
@@ -134,3 +147,10 @@ session's permission check refused my edit to .claude/skills/early-access/SKILL.
 unchanged and did not try another way. The orchestrator or the owner can add the line:
 `the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which version they
 are on; the owner's decision of 7 December 2026: to everyone at once, no features.js key)`.
+
+### Reviewer verdict (2026-12-07 19:09 UTC): Accepted
+
+The owner decided, through the orchestrator, that the version line goes to everyone at once with no features.js key.
+The rule now says so: at e466abc0, .claude/skills/early-access/SKILL.md's "No" list names "the game's version line in
+Help (… the owner's decision of 7 December 2026: to everyone at once, no features.js key)". web/README.md says the
+same ("Information, not a feature"). That is the second fix I suggested.
