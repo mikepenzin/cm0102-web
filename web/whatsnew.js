@@ -26,7 +26,12 @@ export function unseen(news, seen) {
 
 // The panel's content for a player (me: /api/me) who saw `seen`, or, with seen at the latest (Help), the latest
 // release's. since: features that opened after it are new. Sections left empty are left out by the drawing.
+// What's new lists a feature that opens to every player and has its words and place (title, line, where). A Club
+// Legends' "for good" (legends: true, features.js) never opens to everyone, and is not on the list.
+export const listed = (f) => !f.legends && Boolean(f.title && f.line && f.where);
+
 export function panelContent(me, { news = NEWS, features = FEATURES, seen = null, day = today() } = {}) {
+  features = features.filter(listed);
   const shown = seen && news.length && seen >= news[0].id ? [news[0]] : unseen(news, seen);
   if (!shown.length) return null;
   const oldest = shown.at(-1), before = news[news.indexOf(oldest) + 1];

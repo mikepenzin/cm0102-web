@@ -882,6 +882,8 @@ uint32_t rt_full_player_search_shown(uint32_t passed);
 /* Attribute groups (#43, src/recomp_rt/win/groups.c): the cells of the player profile's attribute table
  * and their place. The constants of tools/recomp/attribute_groups.py read these. */
 uint32_t rt_groups_cells(uint32_t esp);
+int rt_hidden_active(void);                      /* the player profile in four columns (win/groups.c) */
+void rt_hidden_columns(uint32_t esp);            /* its 4th column's pair of area bytes (win/groups.c) */
 uint32_t rt_groups_table(void);
 uint32_t rt_groups_count(void);
 

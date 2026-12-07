@@ -29,6 +29,7 @@ import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
 import { SAVE_HEADER, checkSave } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
+import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 
 const SESSION = 'cm_session', OAUTH = 'cm_oauth';
@@ -137,7 +138,19 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, paddle = null, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
-  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3] }) {
+  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null }) {
+  // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
+  // release (made on the preview) is never sent over and never brought into this site's user folder (account.js).
+  // preview: preview.mjs, whose current() /api/me offers.
+  const stamp = game ? { game } : {};
+  // A save held on this site: of a newer release, or of a withdrawn preview (preview.mjs held). Its release, or null.
+  const newerOf = async (h) => {
+    const of = h?.metadata?.game;
+    if (!of) return null;
+    return (preview ? await preview.held(of).catch(() => isNewer(of, game)) : isNewer(of, game)) ? of : null;
+  };
+  const gone = async () => (preview ? await preview.withdrawn().catch(() => []) : []);
+  const refuseNewer = (res, h) => { send(res, 409, { error: 'newer', game: h.metadata.game }); };
   const seal = sealer(sessionSecret);
   // A save may be maxPacked bytes, compressed (MAX_GZ unless a test sets less); the saves list tells the page, so a save
   // larger than that is not sent at all (account.js).
@@ -601,10 +614,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
-    if (!user) { send(res, 200, { auth: true, user: null, offer: offer(), maxSaves, early: await earlyFor('free') }); return; }
+    if (!user) {
+      const runs = await preview?.current().catch(() => null) ?? null;
+      send(res, 200, { auth: true, user: null, offer: offer(), maxSaves, early: await earlyFor('free'), ...(runs ? { preview: runs } : {}) });
+      return;
+    }
     const p = await planOf(user, true);              // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), user: {
+    // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
+    // that Club Legends have it.
+    const runs = await preview?.current().catch(() => null) ?? null;
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), user: {
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'subscription' || p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'subscription' || p.from === 'membership' ? p.paid.cancelAt ?? null : null,
@@ -737,12 +757,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   async function listSaves(user) {
     const objects = (await s3.list(`saves/${user.sub}/`)).filter((o) => o.key.endsWith('.gz'));
+    const withdrawn = await gone();
     const saves = await Promise.all(objects.map(async (o) => {
       const name = unb64u(o.key.slice(o.key.lastIndexOf('/') + 1, -3));
       const h = await s3.head(o.key);
       if (!h || !validSaveName(name)) return null;
       return { name, etag: h.etag, size: h.size, rawSize: Number(h.metadata['raw-size']) || null,
-        saved: Number(h.metadata.saved) || Date.parse(o.modified) || null, sha: shaOf(h.metadata.sha256) };
+        saved: Number(h.metadata.saved) || Date.parse(o.modified) || null, sha: shaOf(h.metadata.sha256),
+        ...(h.metadata.game ? { game: h.metadata.game } : {}), ...(await newerOf(h) ? { newer: true } : {}),
+        ...(h.metadata.game && h.metadata.game !== game && withdrawn.includes(h.metadata.game) ? { withdrawn: true } : {}) };
     }));
     return saves.filter(Boolean).sort((a, b) => (b.saved ?? 0) - (a.saved ?? 0));
   }
@@ -823,6 +846,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (why) { send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
     const key = saveKey(user.sub, name);
     const current = await s3.head(key);
+    if (await newerOf(current)) { refuseNewer(res, current); return; }
     const base = req.headers['x-base-etag'];
     if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
       send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
@@ -836,7 +860,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
-    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}) } });
+    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stamp } });
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
   }
@@ -851,6 +875,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
       if (!h) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
+      if (await newerOf(h)) { refuseNewer(res, h); return; }     // never into this site's user folder (review C30)
       send(res, 200, { direct: true, url: links.presign('GET', key).url, etag: h.etag, size: h.size,
         rawSize: Number(h.metadata['raw-size']) || null, saved: Number(h.metadata.saved) || null, sha: shaOf(h.metadata.sha256) });
       return;
@@ -858,6 +883,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (method !== 'POST' || !body) { send(res, 400, { error: 'POST a JSON body' }); return; }
     const conflict = async (base) => {
       const current = await s3.head(key);
+      if (await newerOf(current)) { refuseNewer(res, current); return true; }
       if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
         send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
           saved: Number(current.metadata.saved) || null, sha: shaOf(current.metadata.sha256) } });
@@ -878,7 +904,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const upload = incomingKey(user.sub, 'gz');
       const sha = shaOf(body.sha256);
       const link = links.presign('PUT', upload, { headers: { 'content-type': 'application/gzip', 'content-length': size,
-        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved, ...(sha ? { 'x-amz-meta-sha256': sha } : {}) } });
+        'x-amz-meta-raw-size': rawSize, 'x-amz-meta-saved': saved, ...(sha ? { 'x-amz-meta-sha256': sha } : {}), ...(game ? { 'x-amz-meta-game': game } : {}) } });
       const { 'content-length': _, ...headers } = link.headers;    // the browser sets the length of the body itself
       send(res, 200, { direct: true, url: link.url, headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])), key: upload });
       return;
@@ -970,9 +996,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 400, { error: 'direct=put, done or get' });
   }
 
-  async function getSave(res, user, name) {
+  // file: the player's own download of the save (Saved games, Download), not the sync: a save held on this site (of a
+  // newer release, or of a withdrawn preview) goes too. The sync's GET of one is refused (review C30): the preview may
+  // have sent it after the list the sync planned from.
+  async function getSave(res, user, name, file = false) {
     const r = await s3.get(saveKey(user.sub, name));
     if (!r) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
+    const of = r.headers['x-amz-meta-game'];
+    if (!file && await newerOf({ metadata: { game: of } })) { r.destroy(); refuseNewer(res, { metadata: { game: of } }); return; }
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': r.headers['content-length'], ETag: r.headers.etag,
       'X-Raw-Size': r.headers['x-amz-meta-raw-size'] ?? '', 'X-Saved': r.headers['x-amz-meta-saved'] ?? '',
       'X-Save-SHA256': shaOf(r.headers['x-amz-meta-sha256']) ?? '', 'Cache-Control': 'no-store' });
@@ -1167,7 +1198,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
       if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
       if (url.searchParams.has('direct')) return directSave(req, res, user, name, url.searchParams.get('direct'), method);
-      if (method === 'GET') return getSave(res, user, name);
+      if (method === 'GET') return getSave(res, user, name, url.searchParams.get('file') === '1');
       if (method === 'PUT') return putSave(req, res, user, name);
       if (method === 'DELETE') { await s3.delete(saveKey(user.sub, name)); send(res, 204); return; }
       send(res, 405, { error: 'GET, PUT or DELETE' });
@@ -1238,7 +1269,7 @@ export function corsOrigins(env = process.env) {
 
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
-export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null } = {}) {
+export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1258,6 +1289,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
+    game, preview,
   });
   return { cloud, missing };
 }

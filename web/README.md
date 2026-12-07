@@ -778,6 +778,32 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
 
+## The preview of an update
+
+A Bosman Edition update goes to Club Legends first, on a second site (`https://preview.cm0102.app`, Fly app
+`cm0102-web-preview`, `CM_CHANNEL=preview`), for at least a day; the deploy, the promote and the owner's setup are in
+`web/deploy/README.md`, "Preview". The server's part is `preview.mjs` (the release of a site, `preview/state.json`), the
+page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.js` `legendState`).
+
+- The preview's game is for a signed-in Club Legend or admin (`files.json`, `/engine/`, `/game/` answer the others 403
+  `{ preview: true, signedIn, main }`, and the page shows its box with Sign in and Back to the main site).
+- On the main site, while a preview of a newer release runs (`/api/me` `preview: { url, game, since }`), Settings,
+  Account offers a Club Legend Open the preview with the Early access badge; everyone else sees the locked line.
+- Each cloud save keeps the release that made it (metadata `game`; `files.json` `game`). The main site's list marks a
+  save of a newer release `newer`; the page never brings it into the user folder (Saved games says it stays in the
+  cloud), the server never takes a save over it (409 `newer`), and a save of the same name played here is renamed
+  "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`). The
+  sync's download of a held save is refused too (409 `newer`, review C30), and `down` writes nothing; Saved games has a
+  Download beside each held save (`?file=1`, `downloadCloudSave`).
+- A preview withdrawn with no promote (`cloud-deploy.sh --stop-preview`, review C29): the main site offers it no more,
+  and its saves stay held with "… which has ended", and their Download.
+- The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no
+  end-of-Cloud-Saves emails and no move.
+- Tests: `test/preview.test.js` (both sites on one bucket, the gate, the stamp, the plan and the sync), early-check.mjs
+  (the Account line for a Club Legend, a Squad Player, signed out and with no preview; the preview site's box; Saved
+  games' line, a withdrawn preview's line and its Download), `test/bosman-guard-test.sh` and
+  `test/promote-guard-test.sh` (the deploy's guards).
+
 ## Features and their checks
 
 Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
@@ -815,12 +841,13 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `school-wonderkids` | Settings, Patches row; the game: Find, Player, "School" lists the wonderkids only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases school` (start.sav) |
 | `any-club-finances` | Settings, Patches row; the game: a club's View menu has Finances, Income and Expenditure | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases finances` (prematch.sav) |
 | `manager-attributes-own` | Settings, Patches row; the game: your manager's profile has a Profile tab with his attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases manager` (prematch.sav) |
-| `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` (branch `claude/hidden-column`, until 2026-12-14) ("the profile has the eleven hidden values more") |
+| `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` ("the profile has the eleven hidden values more") |
 | `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
 
 
 What's new ("What's new") has no key: it is every player's, not early access (the owner's decision, 7 December

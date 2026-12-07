@@ -137,7 +137,13 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 
 #define VALUE_ID 0x7d3au            /* data: row index * 16 + value index. Ids that the original does not use. */
 #define TAB_ID 0x7d3bu              /* data: the tab, 1 to TABS */
+/* The browser keeps this fork's Transfers tab of before 0.8.1 (the owner's ruling of 7 December 2026), as a sixth. */
+#ifdef __EMSCRIPTEN__
+#define TABS 6
+#define TRANSFERS_TAB 6
+#else
 #define TABS 5
+#endif
 #define RULES_TAB 5
 #define CLOSE_ID 0x7d3cu
 #define ITEM_ID 0x4b8u              /* the side bar item; the side bar input 0x7615d0 uses no such id */
@@ -216,7 +222,9 @@ static const Row rows[] = {
     {2, OPT_FULL_PLAYER_SEARCH, ROW_SWITCH, "Full player search", "From the next game day"},
     {2, OPT_FASTER_DAYS, ROW_SWITCH, "Faster holidays", ""},
     {2, OPT_SAVE_BACKUPS, ROW_SWITCH, "Save backups", ""},
+#ifndef __EMSCRIPTEN__
     {2, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club finances", ""},
+#endif
     {2, OPT_PAUSE_MINOR_INJURY, ROW_SWITCH, "Pause on injury", "Minor injuries\nOpens your tactics"},
     {2, OPT_CHANGING_RULES, ROW_SWITCH, "Changing rules", "Default for a new game\nSetup Game sets each game"},
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
@@ -225,21 +233,38 @@ static const Row rows[] = {
     {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Numbers 1 to 99", "Squad numbers from now on\nNew games keep database numbers"},
     {4, OPT_POSITION_COLOURS, ROW_SWITCH, "Position colours", "Squad list and\nBest XI names"},
     {4, OPT_KEY_ATTRIBUTES, ROW_SWITCH, "Key attributes", "Player profile"},
+#ifdef __EMSCRIPTEN__
+    /* The browser shows this fork's 4th column for the option (groups.c column_mode). */
+    {4, OPT_HIDDEN_ATTRIBUTES, ROW_SWITCH, "Hidden attributes", "A 4th column on the\nplayer profile"},
+#else
     {4, OPT_HIDDEN_ATTRIBUTES, ROW_SWITCH, "Hidden attributes", "Second page of the\nprofile's attributes"},
+#endif
     {4, OPT_CLEAN_SHEETS, ROW_SWITCH, "Clean sheets", "Goalkeeper statistics\nCounts from now on"},
     {4, OPT_SCOUT_RATING, ROW_SWITCH, "Last scout rating", "Player profile\nKept from now on"},
     {4, OPT_PLAN_INJURED, ROW_SWITCH, "Plan with injured", "Best XI counts injured\nplayers as fit"},
     {4, OPT_HIDE_GREY, ROW_SWITCH, "Hide unavailable", "Best XI leaves out\nplayers who cannot play"},
     {4, OPT_SQUAD_COLUMNS, ROW_CHOICE, "Squad columns", "Widescreen only\nWhen a squad opens next", squad_text, squad_word},
     {4, OPT_GOAL_DIFFERENCE, ROW_SWITCH, "Goal difference", "When a table opens next"},
-    /* This fork's own options (the browser page's Settings, Patches; each in early access first, options_lock). The
-     * labels are short for the original's label column (weights_two); the page's rows keep their longer names. */
+    /* This fork's own options (the browser page's Settings, Patches; each in early access first, options_lock). In the
+     * browser they are where players had them before 0.8.1 (the owner's ruling of 7 December 2026): on Squads with
+     * their full labels in a wider label column (fork_weights), any_club_finances among them, and board_allows_any_fee
+     * on the Transfers tab. The desktop has short labels for the original's label column (weights_two). */
+#ifdef __EMSCRIPTEN__
+    {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes above 20", "When a profile opens next"},
+    {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
+    {4, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club's finances", "When a club screen opens next"},
+    {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
+    {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
+    {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
+    {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
+#else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your attributes", "Your manager's profile\nWhen a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen", "A chairman's attributes\nWhen a profile opens next"},
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
+#endif
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
     {4, OPT_ATTRIBUTE_SCHEME, ROW_CHOICE, "Best attributes", "Bosman colours\nWhen a screen opens next", scheme_text, scheme_word},
@@ -418,6 +443,24 @@ static const char *value_text(const Row *r, int i)
 static const uint8_t weights_two[] = {38, 17, 17, 48};
 static const uint8_t weights_three[] = {32, 14, 14, 14, 32};   /* a row with three values */
 static const uint8_t weights_path[] = {38, 17, 22, 43};
+/* This fork's rows in the browser, as its box of 0.7.3 had them: a label column wide enough for "Your manager's
+ * attributes" in font 3 (about 225 pixels), the values, and the note. */
+static const uint8_t fork_weights[] = {48, 15, 15, 42};
+
+/* The weights of a switch row: the fork's for this fork's options in the browser, else the original's. */
+static const uint8_t *row_weights(const Row *r)
+{
+#ifdef __EMSCRIPTEN__
+    switch (r->id) {
+    case OPT_UNCAPPED_ATTRIBUTES: case OPT_SCHOOL_WONDERKIDS: case OPT_ANY_CLUB_FINANCES: case OPT_MANAGER_ATTRIBUTES:
+    case OPT_ALL_JOBS_TOGETHER: case OPT_CHAIRMAN_ATTRIBUTES: case OPT_BOARD_ALLOWS_ANY_FEE: return fork_weights;
+    default: break;
+    }
+#else
+    (void)r;
+#endif
+    return weights_two;
+}
 #define ROW_X1 160
 static int row_x2 = 729;            /* the right edge of the rows */
 
@@ -479,7 +522,8 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
         note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : r->note, weights_three, 5, y1, y2, light);
         return;
     }
-    int a = area(ROW_X1, y1, row_x2, y2, 4, weights_two, 1, 0);
+    const uint8_t *weights = row_weights(r);
+    int a = area(ROW_X1, y1, row_x2, y2, 4, weights, 1, 0);
     plain(a, 0, r->label, 3, light);
     for (int i = 0; i < 2; i++) {
         const char *s = value_text(r, i);
@@ -488,7 +532,7 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
     }
     const char *n = r->note;
     if (r->id == OPT_DISPLAY && win_short_screen()) n = "Next start. Classic\nsuits this screen";
-    note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : n, weights_two, 4, y1, y2, light);
+    note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : n, weights, 4, y1, y2, light);
 }
 
 /* A small text in two lines at most, split at the space nearest the middle when it is longer than one line. */
@@ -826,11 +870,18 @@ static void options_build(void)
     box_text(490, 115, 724, 135, 1, 0, 1, 1, light, "Changes save at once to settings.txt");
 
     /* The tabs: the open tab as a framed label, the other as a button. */
-    /* The clicks at x 304, 584 and 680 reach Graphics, Game and Network, as before Squads (tab 4) and Rules (5). */
+    /* The clicks at x 304, 584 and 680 reach Graphics, Game and Network, as before Squads (tab 4) and Rules (5). In the
+     * browser Transfers (6) stands between Rules and Game: the columns start at x 165, 310, 405, 480, 575 and 655. */
+#ifdef __EMSCRIPTEN__
+    static const uint8_t weights_tabs[TABS] = {29, 19, 15, 19, 16, 14};
+    static const uint8_t tab_of_column[TABS] = {1, 4, 5, TRANSFERS_TAB, 2, 3};
+    static const char *const tab_names[TABS] = {"Graphics", "Squads", "Rules", "Transfers", "Game", "Network"};
+#else
     static const uint8_t weights_tabs[TABS] = {30, 24, 20, 21, 17};
     static const uint8_t tab_of_column[TABS] = {1, 4, 5, 2, 3};
-    int t = area(165, 142, 724, 168, TABS, weights_tabs, 1, 0);
     static const char *const tab_names[TABS] = {"Graphics", "Squads", "Rules", "Game", "Network"};
+#endif
+    int t = area(165, 142, 724, 168, TABS, weights_tabs, 1, 0);
     for (int i = 0; i < TABS; i++) {
         if (tab_of_column[i] == tab) current(t, i, tab_names[i]);
         else choice(t, i, tab_names[i], TAB_ID, tab_of_column[i], green);
@@ -852,6 +903,13 @@ static void options_build(void)
             if (y > 176 + (ROWS - 1) * 35) break;
             build_row(&rows[i], i, y, y + 32, green, light);
             y += rows[i].kind == ROW_PATH ? 70 : 35;        /* the path has a line under its row */
+        }
+        /* A tab whose rows are all in early access for this player (Transfers, while board_allows_any_fee is new) says
+         * so in their place rather than open empty (code review C14). Network has its own rows below. */
+        if (!seen && tab != 3) {
+            fprintf(stderr, "recomp: options box: tab %d has no row open to this player yet\n", tab);
+            box_text(ROW_X1 + 4, y, row_x2, y + 32, 1, 0, 1, 2, light,
+                     "Early access: Club Legends first (Settings, Patches gives the day)");
         }
     }
 

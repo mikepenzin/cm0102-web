@@ -60,6 +60,13 @@ RT_WRAP(00600c90, own_club)
     if (rt_unwinding || cpu.eax || !club || (from != rt_site_finances_keep && from != rt_site_finances_items)) return;
     if (!options_bool(OPT_ANY_CLUB_FINANCES)) return;
     uint32_t a[1] = {club};
+#ifndef __EMSCRIPTEN__
     if (call_cdecl(NATIONAL, 1, a) || other_human(club)) return;
+#else
+    /* The browser keeps this fork's answer of before 0.8.1 (the owner's ruling of 7 December 2026): yes for every
+     * club at these two places, another human manager's club and a national team too. */
+    (void)a;
+    (void)other_human;
+#endif
     cpu.eax = 1;
 }

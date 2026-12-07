@@ -2,7 +2,7 @@
 // The panel and the flow on the page: whatsnew-check.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { panelContent, unseen } from '../whatsnew.js';
+import { panelContent, unseen, listed } from '../whatsnew.js';
 import { FEATURES } from '../features.js';
 import { NEWS } from '../news.js';
 
@@ -11,7 +11,7 @@ const news = [
   { id: '2026-12-07', date: '2026-12-07', game: 'G2', fixed: ['F2a', 'F2b'] },
   { id: '2026-11-20', date: '2026-11-20', fixed: ['F1'] },
 ];
-const features = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }, { key: 'c', title: 'C' }, { key: 'd', title: 'D' }];
+const features = ['a', 'b', 'c', 'd'].map((key) => ({ key, title: key.toUpperCase(), line: 'L', where: 'saves' }));
 const DAY = '2026-12-21';
 
 test('the releases not seen: those after the one seen; with none seen, the latest only', () => {
@@ -56,5 +56,14 @@ test('the site\'s own news and features: an id per release, newest first, and ev
   assert.deepEqual(NEWS.map((r) => r.id), [...NEWS.map((r) => r.id)].sort().reverse(), 'newest first');
   assert.match(NEWS.at(-1).game, /Off means the original game\.$/);
   const places = ['squad-hub', 'saves', 'options', 'patches', 'colours', 'backgrounds', 'pinch'];
-  for (const f of FEATURES) assert.ok(f.title && f.line && places.includes(f.where), f.key);
+  // Every feature of What's new's list has its words and place; a Club Legends' "for good" (legends: true) is not on it.
+  for (const f of FEATURES.filter(listed)) assert.ok(f.title && f.line && places.includes(f.where), f.key);
+});
+
+test('a feature not for the list (a Club Legends\' "for good", or one with no words): never in New for you or Coming soon', () => {
+  const list = [{ key: 'a', title: 'A', line: 'L', where: 'saves' }, { key: 'p', name: 'Preview', legends: true }, { key: 'n', name: 'No words' }];
+  const early = { legend: true, features: { a: '2026-12-30', p: '2026-12-30', n: '2026-12-30' }, opened: { p: '2026-12-10', n: '2026-12-10' } };
+  assert.deepEqual(panelContent({ early }, { news, features: list, seen: '2026-11-20', day: DAY }).fresh.map((f) => f.key), ['a']);
+  assert.deepEqual(panelContent({ early: { ...early, legend: false } }, { news, features: list, seen: '2026-11-20', day: DAY }).soon.map((f) => f.key), ['a']);
+  assert.ok(!listed(list[1]) && !listed(list[2]) && listed(list[0]));
 });

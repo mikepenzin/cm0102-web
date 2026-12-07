@@ -722,7 +722,7 @@ function renderErrors() {
       <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
       <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
         r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}</td>
-      <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div></td>
+      <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
       <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
         <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button></td></tr>`;
   }).join('') : `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`;
@@ -782,7 +782,7 @@ let openFull = null;
 async function openReport(r) {
   const dlg = $('report-dialog'), box = $('report'), head = $('report-head');
   $('report-title').textContent = r.message;
-  $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.sent ? '<span class="good">sent by the player</span>' : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   head.hidden = true;
   box.textContent = 'Loading…';
   openFull = null;
@@ -1103,7 +1103,9 @@ async function loadEarly() {
 function renderEarly() {
   if (!earlyData) return;
   const today = earlyData.today ?? todayUTC();
-  const rows = [...earlyData.features.map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day })),
+  // A feature for Club Legends for good (features.js legends: true, the preview): no day, listed apart.
+  const forGood = earlyData.features.filter((f) => f.legends);
+  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day })),
     ...(library ?? []).filter((e) => e.early).map((e) => ({ id: `db:${e.id}`, kind: 'Database', name: e.name, day: e.early }))];
   const still = rows.filter((x) => x.day && x.day > today), opened = rows.filter((x) => !(x.day && x.day > today));
   $('n-early').textContent = still.length || '';
@@ -1115,6 +1117,8 @@ function renderEarly() {
     <p class="small muted" style="margin:0 0 10px">Club Legends have these now; everyone else sees them with the day they open (00:00 UTC). A new feature
       (web/features.js) gets 14 days by itself; a new database gets the day set in the library form.${earlyData.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p>
     ${still.length ? table(still, false) : '<p class="empty">Nothing in early access now.</p>'}</div>
+    ${forGood.length ? `<div class="panel" data-for-good><h2>Club Legends for good</h2><p class="small muted" style="margin:0 0 10px">These never open to everyone.</p>
+      <ul>${forGood.map((f) => `<li>${esc(f.name)}</li>`).join('')}</ul></div>` : ''}
     ${opened.length ? `<div class="panel"><h2>Open to everyone</h2>${table(opened, true)}</div>` : ''}`;
   const setDay = async (id, value) => {
     const [kind, key] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
