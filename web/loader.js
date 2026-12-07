@@ -1902,6 +1902,17 @@ async function myTurn() {
   }
 }
 
+// Which release the site runs, for a player telling support: Help's first line names the Bosman Edition release this tab
+// loaded (files.json game; no build id), and nothing when none is known. The preview site says Beta in the bar.
+function showRelease(game, preview) {
+  const beta = $('beta'), el = $('help-version');
+  if (beta) beta.hidden = !preview;
+  if (!el) return;
+  const draw = () => { el.textContent = ` · ${t('Game version: Bosman Edition {release}', { release: game })}`; };
+  el.hidden = !/^\d+\.\d+\.\d+$/.test(game ?? '');
+  if (!el.hidden) { draw(); onLanguage(draw); }
+}
+
 async function start() {
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
   status(() => t('Checking the files…'));
@@ -1910,6 +1921,7 @@ async function start() {
     const r = await fetch('/files.json');
     info = await r.json();
     tabGameSet(r.ok ? info?.game ?? null : null);
+    showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }

@@ -1335,4 +1335,6 @@ export default {
   "This is a test version of the site, for admins only.": "Esta es una versión de prueba del sitio, solo para administradores.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Tu cuenta no es de administrador. Todos recibirán estos cambios en el sitio principal cuando estén listos.",
   "Sign in with an admin account.": "Entra con una cuenta de administrador.",
+  "Game version: Bosman Edition {release}": "Versión del juego: Bosman Edition {release}",
+  "Beta": "Beta",
 };

@@ -1307,6 +1307,12 @@ without its `title`, `line` and `where` are not on the list (`listed` in `whatsn
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
 latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
 
+The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
+this tab loaded (no build id), so a player can tell support which version they are on; with no release known, nothing.
+On the preview site (`CM_CHANNEL=preview`, files.json `channel`, or its box for a player it is not for) the bar shows
+Beta beside the name; never on the main site. Information, not a feature: no key in `features.js`, so every player
+sees it at once. `test/early-check.mjs` checks both.
+
 ## Cards and toasts
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
