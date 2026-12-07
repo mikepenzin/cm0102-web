@@ -76,8 +76,10 @@ const icon = (where) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[wher
 // account: account.js's (ready, me, setShown, onAccountChange). showMe(where): takes the player to a feature (loader.js);
 // canShow(): whether it can now (the game runs), else it waits for gameRuns(). onChange(): the panel opened or closed
 // (the cards wait for it). storage: localStorage or null.
+// replay(): 'returning' or 'new' while an admin replays the start on the preview (loader.js, Help): the account's server
+// marker reads as the release before the latest ('returning') or none ('new'), and nothing goes up to the server.
 export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true, onChange = () => {}, storage = null, log = () => {},
-  news = NEWS, features = FEATURES, doc = document } = {}) {
+  news = NEWS, features = FEATURES, doc = document, replay = () => null } = {}) {
   const dialog = doc.getElementById('whatsnew'), body = doc.getElementById('whatsnew-body');
   const helpOpen = doc.getElementById('help-open'), helpNew = doc.getElementById('help-news-new');
   const latest = news[0]?.id ?? null;
@@ -90,14 +92,14 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   const user = () => account.me?.user ?? null;
   const key = () => (user() ? `${NEWS_KEY}:${accountTag(user().email)}` : NEWS_KEY);
   const local = () => get(key());
-  const server = () => user()?.shown?.news ?? null;
+  const server = () => (replay() === 'returning' ? news[1]?.id ?? null : replay() === 'new' ? null : user()?.shown?.news ?? null);
   const seen = () => (user() ? later(local(), server()) : local());
 
   // Seen up to id, by whoever is signed in (or the guest): here, and on that account (only forward, as the server keeps it).
   function markSeen(id = latest) {
     if (!id) return;
     if (!local() || local() < id) put(key(), id);
-    if (user() && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
+    if (user() && !replay() && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
     mark();
   }
   // The New mark in Help and the dot on Help's button, until the latest is seen.

@@ -808,17 +808,48 @@ function cloudHintOnce() {
   setTimeout(() => toast(account.me?.user ? t('{hint} See your name, top right.', { hint }) : t('{hint} See Sign in, top right.', { hint }), { ms: 9000 }), 2500);
 }
 $('help-close').onclick = () => $('help').close();
+// Replay the start (the owner's beta): on the preview, an admin replays the first start once, as a returning player
+// (What's new with the latest release, then the start box and the cards) or as a new player (no panel, then the tour).
+// Help sets it for the next visit (sessionStorage, read once here) after clearing this site's markers of the start;
+// whatsnew.js and the tour then read it instead of the account's shown, and nothing goes up to the server. Saves, game
+// files and settings are left alone. Never on the main site (start() drops it), never for anyone but an admin.
+const REPLAY_KEY = 'cm0102-replay';
+let replay = (() => {
+  try { const v = sessionStorage.getItem(REPLAY_KEY); sessionStorage.removeItem(REPLAY_KEY); return v === 'returning' || v === 'new' ? v : null; }
+  catch { return null; }
+})();
+function mountReplay(info) {
+  const box = $('help-replay');
+  if (!box) return;
+  const draw = () => { box.hidden = !(info?.channel === 'preview' && account.me?.user?.admin === true); };
+  const go = (how) => {
+    if (box.hidden) return;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith('cm0102-news-seen') || ['cm0102-tour-seen', 'cm0102-draw-seen', HOME_HINT_KEY].includes(k)) localStorage.removeItem(k);
+      }
+      sessionStorage.setItem(REPLAY_KEY, how);
+    } catch { return; }
+    log(`page: replay the start as a ${how === 'new' ? 'new' : 'returning'} player`);
+    location.reload();
+  };
+  $('replay-returning').onclick = () => go('returning');
+  $('replay-new').onclick = () => go('new');
+  draw();
+  account.ready?.then(draw).catch(() => {});
+  account.onAccountChange?.(draw);
+}
 // The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
 // time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
-  seenElsewhere: () => account.me?.user?.shown?.tour === true,
-  onSeen: () => { if (account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },
+  seenElsewhere: () => !replay && account.me?.user?.shown?.tour === true,
+  onSeen: () => { if (!replay && account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },
   onStart: () => cards.refresh(),
   onEnd: () => { cards.refresh(); if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
 $('help-tour').onclick = () => { $('help').close(); tour.start(); };
 // What's new (whatsnew.js): before the start box once for each release, and from Help at any time. Show me takes the
 // player to the feature, once the game runs.
-const whatsNew = mountWhatsNew({ account, log, storage: (() => { try { return localStorage; } catch { return null; } })(),
+const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: (() => { try { return localStorage; } catch { return null; } })(),
   canShow: () => running && !handedOver,
   onChange: () => { cards.refresh(); tryTour(); },
   showMe: (where) => {
@@ -1922,6 +1953,9 @@ async function start() {
     info = await r.json();
     tabGameSet(r.ok ? info?.game ?? null : null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
+    if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
+    mountReplay(info);
+    if (replay) log(`page: replaying the start as a ${replay} player`);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
@@ -2012,7 +2046,7 @@ async function start() {
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
-  await whatsNew.atStart({ returning: have > 0 || tour.seenHere });
+  await whatsNew.atStart({ returning: replay ? replay === 'returning' : have > 0 || tour.seenHere });
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });

@@ -1337,4 +1337,8 @@ export default {
   "Sign in with an admin account.": "Log in met een beheerdersaccount.",
   "Game version: Bosman Edition {release}": "Spelversie: Bosman Edition {release}",
   "Beta": "Bèta",
+  "Replay the start": "Start opnieuw bekijken",
+  "Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.": "Bèta, voor beheerders: het volgende bezoek aan deze site begint zoals dat van een speler. Je opgeslagen spellen, de spelbestanden en de instellingen blijven zoals ze zijn, en je account houdt wat het al heeft gezien.",
+  "As a returning player": "Als terugkerende speler",
+  "As a new player": "Als nieuwe speler",
 };

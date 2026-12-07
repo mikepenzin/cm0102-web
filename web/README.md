@@ -1313,6 +1313,15 @@ On the preview site (`CM_CHANNEL=preview`, files.json `channel`, or its box for 
 Beta beside the name; never on the main site. Information, not a feature: no key in `features.js`, so every player
 sees it at once. `test/early-check.mjs` checks both.
 
+**Replay the start** (the owner's beta): on the preview, Help shows an admin (and no one else) two buttons, As a
+returning player and As a new player. Each clears this site's markers of the start in this browser (`cm0102-news-seen`
+and its accounts' keys, `cm0102-tour-seen`, `cm0102-draw-seen`, `cm0102-home-hint-seen`), sets `cm0102-replay` in
+sessionStorage and loads the page again. That one visit then starts as a returning player's (What's new with the latest
+release before the start box, the account read as having seen only the release before it) or a new player's (no panel,
+the tour once the game runs). `whatsnew.js` and the tour read it in place of the account's `shown`, and send nothing to
+the server, so it can be repeated; saves, game files and settings are left alone. The main site drops it. Checked by
+`test/early-check.mjs`.
+
 ## Cards and toasts
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,

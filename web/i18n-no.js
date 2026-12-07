@@ -1337,4 +1337,8 @@ export default {
   "Sign in with an admin account.": "Logg inn med en administratorkonto.",
   "Game version: Bosman Edition {release}": "Spillversjon: Bosman Edition {release}",
   "Beta": "Beta",
+  "Replay the start": "Se starten på nytt",
+  "Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.": "Beta, for administratorer: neste besøk på denne siden starter slik en spillers ville gjort. De lagrede spillene dine, spillfilene og innstillingene forblir som de er, og kontoen din beholder det den allerede har sett.",
+  "As a returning player": "Som tilbakevendende spiller",
+  "As a new player": "Som ny spiller",
 };
