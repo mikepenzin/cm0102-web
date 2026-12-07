@@ -174,7 +174,11 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
         account.ready?.then(() => { if (user() && !server() && !local()) markSeen(latest); }).catch(() => {});
         return false;
       }
-      await Promise.race([account.ready, new Promise((r) => setTimeout(r, 3000))]).catch(() => null);
+      // Who is playing comes from the server (/api/me). One slower than 3 s: no panel this visit, and no marker read or
+      // written, since the guest's is not an account's (a later visit decides).
+      const answered = await Promise.race([Promise.resolve(account.ready).then(() => true, () => true),
+        new Promise((r) => setTimeout(() => r(false), 3000))]);
+      if (!answered) { log('page: what\'s new: the account did not answer within 3 s; decided at a later visit'); return false; }
       const s = seen();
       if (s && s >= latest) { markSeen(s); return false; }
       const c = panelContent(account.me, { news, features, seen: s });

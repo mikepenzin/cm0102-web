@@ -1271,6 +1271,9 @@ account (`POST /api/account/shown` `{ news }`, cloud.mjs `setShown`, only forwar
 account's own key in this browser, `cm0102-news-seen:<a hash of its email>`, so a new device shows nothing seen
 already. One never becomes another's: Alice's Got it does not mark Bob's account when Bob signs in on the same
 browser, and a guest's does not mark the account that signs in after it (we cannot tell they are the same person).
+Who is playing comes from `/api/me`: when it has not answered within 3 s, the panel waits for a later visit, and no
+marker is read or written (the guest's is not an account's). A Club Legends' "for good" (`legends: true`) and a feature
+without its `title`, `line` and `where` are not on the list (`listed` in `whatsnew.js`).
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
 latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
 
