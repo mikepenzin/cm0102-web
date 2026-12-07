@@ -55,3 +55,15 @@ Fixed in 68465536 (claude/members-sweep-etag), test first: membersweep.test.js, 
   "a membership record not swept (…): kept", and carries on with the others. The summary line now says "removed" for
   both ways.
 - **Checks:** npm test 427 pass.
+
+### Reviewer verdict (2026-12-07 19:57 UTC): Fixed
+
+- Checked: 68465536 (claude/members-sweep-etag).
+  - s3.mjs delete returns false only on a 412 and throws on a 409.
+  - deleteHonoursIfMatch answers yes only on a 412 with the probe object still there. A no is dropped and asked again.
+  - A removal that throws keeps the record.
+- Tests: npm test 427 pass, 0 fail. Test first: with 6fb0a806's cloud.mjs and s3.mjs, membersweep.test.js test 5
+  ("C56") fails and tests 1-4 pass; with 68465536's, all pass.
+- Note (cost, not a defect): on a store that does not honour If-Match, the no is dropped as soon as it resolves. So
+  each record a sweep blanks runs the probe again (put, put, delete, head, delete on a scratch key) rather than once a
+  sweep. That is fine at the few records a sweep finds. Keeping the no for the rest of that sweep would save it.
