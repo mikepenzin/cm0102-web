@@ -1023,7 +1023,9 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   sets. The game's own data stays as it is.
 - Search a player, then change his names, nationality, club, contract end, ability, positions, attributes and
   Determination. The numbers are those of the database: 0 to 20, where 0 means the game sets the attribute when a new
-  game starts (most players of the data have 0s).
+  game starts (most players of the data have 0s). The form says how the game uses them: at a new game it sets the
+  level of a player's attributes from his current ability (CA), so the attributes give his shape (the spec of Create
+  your own club, point 3).
 - Dates as the game uses them: an Update Team database keeps them years early (a player born in 2007 is in the data
   as born in 1982), and the game moves them when a game starts. The editor measures that shift as the runtime does and
   shows the real dates (born 2007), with a note; it writes the data's own dates back

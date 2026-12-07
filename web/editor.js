@@ -1021,7 +1021,8 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
           ${num('ca', f.ca, set ? 0 : 1, 200, t('Current ability'))}${num('pa', f.pa, set ? -2 : 1, 200, t('Potential ability'))}
           ${date('born', isoDate(f.born), t('Born'))}
         </div><p class="small">${esc(set ? t('Ability is 1 to 200; 0, and for potential -1 and -2, are values the data has for players the game sets up itself.')
-          : t('Ability is 1 to 200. Attributes keep the numbers you see when you change it.'))}</p></section>`;
+          : t('Ability is 1 to 200. Attributes keep the numbers you see when you change it.'))}</p>
+        ${set ? `<p class="small">${esc(t('When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.'))}</p>` : ''}</section>`;
         const attributes = `${coloursHtml()}<section><h4>${esc(t('Positions'))} <span class="small">${esc(t('0 to 20; 20 is natural'))}</span></h4><div class="ed-grid pos">
           ${f.positions.map((v, i) => num(`pos${i}`, v, 0, 20, SHORT_POS[i]).replace('<span>', `<span title="${esc(posName[POSITIONS[i]] ?? POSITIONS[i])}">`)).join('')}
         </div></section>

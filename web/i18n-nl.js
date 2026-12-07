@@ -1417,7 +1417,6 @@ export default {
   "Made. Save the data set to keep the changes.": "Klaar. Sla de dataset op om de wijzigingen te houden.",
   "A new squad. Save the data set to keep the changes.": "Een nieuwe selectie. Sla de dataset op om de wijzigingen te houden.",
   "← Squad": "← Selectie",
-  "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Een gemaakte speler: in een dataset bepaalt zijn huidige kwaliteit (CA) zijn niveau, en de eigenschappen zijn profiel.",
   "Create club": "Club oprichten",
   "Create player": "Speler maken",
   "Create the player": "Speler maken",
@@ -1426,4 +1425,6 @@ export default {
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Een speler die je zelf maakt: jijzelf als wonderkind van 16, bijvoorbeeld. Hij gaat naar de club die je kiest: je gemaakte club of elke club van de dataset.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Huidige kwaliteit (CA) en potentieel (PA) tot 200. Club: je gemaakte club of elke club; leeg voor een transfervrije speler.",
   "Save ({n})": {"one":"Opslaan ({n})","other":"Opslaan ({n})"},
+  "A made player of your club.": "Een gemaakte speler van je club.",
+  "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Bij het begin van een nieuw spel bepaalt het spel het niveau van zijn attributen uit zijn huidige kwaliteit (CA): de attributen hier geven zijn profiel, zijn sterke en zwakke punten.",
 };

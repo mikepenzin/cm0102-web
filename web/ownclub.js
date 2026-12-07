@@ -285,7 +285,7 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     if (back) { back.textContent = t('← Squad'); back.onclick = () => { body.classList.remove('detail'); s.step = 'squad'; drawForm(); }; }
     const k = s.rows.indexOf(row), title = form.querySelector('.ed-title');
     if (title && k >= 0) {
-      title.insertAdjacentHTML('afterend', `<p class="small oc-made">${esc(t('A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.'))}
+      title.insertAdjacentHTML('afterend', `<p class="small oc-made">${esc(t('A made player of your club.'))}
         <button type="button" class="link" data-oc-again-open="${k}">${esc(t('Make him again'))}</button></p>`);
     }
   }

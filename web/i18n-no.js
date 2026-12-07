@@ -1417,7 +1417,6 @@ export default {
   "Made. Save the data set to keep the changes.": "Ferdig. Lagre datasettet for å beholde endringene.",
   "A new squad. Save the data set to keep the changes.": "En ny tropp. Lagre datasettet for å beholde endringene.",
   "← Squad": "← Tropp",
-  "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "En laget spiller: i et datasett bestemmer hans nåværende ferdighet (CA) nivået hans, og egenskapene profilen hans.",
   "Create club": "Opprett klubb",
   "Create player": "Opprett spiller",
   "Create the player": "Opprett spilleren",
@@ -1426,4 +1425,6 @@ export default {
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "En spiller laget for hånd: deg selv som et 16 år gammelt vidunderbarn, for eksempel. Han går til klubben du velger: klubben du har laget eller hvilken som helst klubb i datasettet.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Nåværende ferdighet (CA) og potensial (PA) opptil 200. Klubb: klubben du har laget eller hvilken som helst klubb; tom for en klubbløs spiller.",
   "Save ({n})": {"one":"Lagre ({n})","other":"Lagre ({n})"},
+  "A made player of your club.": "En laget spiller i klubben din.",
+  "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Når et nytt spill starter, setter spillet nivået på egenskapene hans ut fra hans nåværende ferdighet (CA): egenskapene her gir profilen hans, hans sterke og svake sider.",
 };

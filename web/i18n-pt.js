@@ -1417,7 +1417,6 @@ export default {
   "Made. Save the data set to keep the changes.": "Pronto. Salve o banco de dados para manter as mudanças.",
   "A new squad. Save the data set to keep the changes.": "Um elenco novo. Salve o banco de dados para manter as mudanças.",
   "← Squad": "← Elenco",
-  "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Um jogador criado: em um banco de dados, a habilidade atual (CA) define o nível dele, e os atributos definem o perfil.",
   "Create club": "Criar clube",
   "Create player": "Criar jogador",
   "Create the player": "Criar o jogador",
@@ -1426,4 +1425,6 @@ export default {
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Um jogador criado à mão: tu como uma promessa de 16 anos, por exemplo. Ele entra no clube que escolheres: o teu clube criado ou qualquer clube do banco de dados.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Habilidade atual (CA) e potencial (PA) até 200. Clube: o teu clube criado ou qualquer clube; vazio para um jogador livre.",
   "Save ({n})": {"one":"Guardar ({n})","many":"Guardar ({n})","other":"Guardar ({n})"},
+  "A made player of your club.": "Um jogador criado do teu clube.",
+  "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Quando começa um jogo novo, o jogo define o nível dos seus atributos a partir da sua habilidade atual (CA): os atributos aqui dão o seu perfil, os seus pontos fortes e fracos.",
 };

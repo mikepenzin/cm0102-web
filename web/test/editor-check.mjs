@@ -66,6 +66,9 @@ async function dataSets(p, label) {
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
   await p.waitForSelector('#editor-form [data-f="first"]');
+  // The spec's point 3 (Create your own club): the editor says how a data set's player gets his level.
+  check(`${label}: a data set player's form says CA sets his level, the attributes his shape`,
+    /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
   check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
     && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
   await p.fill('[data-f="Finishing"]', '20');

@@ -175,7 +175,8 @@ try {
     // A made player in the player editor, with the line and Make him again.
     await p.click('.oc-squad-row:nth-child(2) .ed-row');
     await p.waitForSelector('#editor-form [data-f="ca"]');
-    check(`${label}: a made player opens in the player editor, with the line on CA and Make him again`, /current ability \(CA\) sets his level/.test(await p.textContent('#editor-form'))
+    check(`${label}: a made player opens in the player editor, with the line on CA and Make him again`, /A made player of your club/.test(await p.textContent('#editor-form'))
+      && /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form'))
       && await visible(p, '[data-oc-again-open]') && (await p.inputValue('[data-f="club"]')).startsWith('Harbour Rovers'));
     await shot(p, `own-club-5-player-${label}`);
     if (touch) {                                       // the back link is a phone's (the list is beside the panel on a computer)
