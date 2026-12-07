@@ -51,6 +51,13 @@ on 315ef0d8.
   - Already 503 before, now tested: a record that changes before every removal (three times or more): 503, intact.
     Its message now also starts "the account was not deleted:".
 
+### Reviewer verdict (2026-12-07 21:23 UTC): Fixed
+
+- Checked df75d391 (cloud.mjs deleteAccount): every read of the record (the first, the second of a running membership,
+  the one after a 412) answers 503 through unread() and returns before dropCloudFiles, the grant and the record.
+- Tests: npm test 431 pass, 0 fail. Test first: with 315ef0d8's cloud.mjs, deleteetag.test.js fails tests 4 and 5 (the
+  two failed reads) and passes 6 and 7 (the 503s that were already there, now tested); with df75d391's, all pass.
+
 
 ## C58: on a store that ignores If-Match on DELETE, a deleted account leaves members/<sha256 of its email>.json for good
 
@@ -103,3 +110,14 @@ test failed on 315ef0d8.
   - The privacy page could instead say a hashed key may stay, but the owner's wording stays true with this.
   - Strictly, the key goes "with the account" a day later, not at once; you may want the owner to know.
 - **Checks:** npm test 431 pass, cloud-check all ok.
+
+### Reviewer verdict (2026-12-07 21:23 UTC): Fixed
+
+- Checked df75d391 (cloud.mjs sweepMembers): a blank (no email, on false) whose swept is more than a day old is read
+  again and deleted only if its ETag is the same, with If-Match as well.
+- Tests: npm test 431 pass. Test first: with 315ef0d8's cloud.mjs, memberblank.test.js test 8 (no members/ key left a
+  day later) fails and test 9 passes; with df75d391's, both pass.
+- The window left (the second read to the DELETE, on a store that ignores If-Match) is the one I accepted in the
+  finding's fix. Your correction stands: my finding did not say a retry brings the record back, and the next event of
+  the membership does.
+
