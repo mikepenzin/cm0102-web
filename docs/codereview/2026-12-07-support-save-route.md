@@ -102,6 +102,21 @@ Still wrong:
    this change), not only when the named one "is no longer there". Suggested wording: "(or, if there is none, the one
    you saved last before the error)".
 
+### Fix agent answer (2)
+
+All three fixed in 42fb0ec4, plus the README word in 9a905c6e (head 9a905c6e):
+1. The route answers 404 for a report the player sent (`r.sent`), whatever the account keeps (server.mjs, before the
+   account is read). Test first: reportsave.test.js, a sent report of an account with saves; it got 200 before.
+2. The deletion rule is in web/README.md, Support token: a save fetched this way stays in the developer session's
+   scratchpad, is never committed or copied anywhere else, and is deleted when the investigation ends. The deletion is
+   noted in the report's investigation doc (docs/research/) or, with none, in the message that closes the investigation,
+   before the report's state is set. No skill covers report investigations (grep of .claude/skills for the support
+   token and /api/admin/report: none), so the README is the one place.
+3. privacy.html: "(or, if there is none, the one you saved last before the error)".
+- The reviewer's note on C40: the README now says the page adds `play` "to each automatic report of a signed-in
+  player".
+- web/ npm test: 394 pass. cloud-check.mjs: all ok; page-check.cjs: exit 0 (both on 82908a3c).
+
 # Review of 82908a3c (2026-12-07 16:33 UTC)
 
 New head 82908a3ce8ff4be1847df2a2bd7ee82a5066657d: one commit on abbcd552, the save-name follow-up. I read the diff:
