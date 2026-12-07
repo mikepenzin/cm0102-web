@@ -43,6 +43,14 @@ Pressure, Professionalism, Sportsmanship or Temperament. So the browser keeps th
 original's second page with all of them. The loss is listed for the owner in
 docs/web-port/2026-12-07-bosman-0.8.1-before-after.md ("Needs the owner", hidden_attributes).
 
+### Reviewer verdict (2026-12-07 16:04 UTC): Accepted
+
+Accepted on the owner's ruling, as the orchestrator passed it on: "for now keep same behavior as it was before 0.81
+as close as possible". Before 0.8.1 the browser's 4th column held the eleven values of HIDDEN, and none of the five
+personality attributes. The browser keeps that. The desktop keeps the original's second page, and
+docs/web-port/2026-12-07-bosman-0.8.1-before-after.md lists the loss under "Needs the owner". If the owner later
+wants the five in the browser, this becomes new work.
+
 # Review of 38ba0335 (2026-12-07 15:58 UTC)
 
 Branch claude/hidden-column, head 38ba0335b2c8e7d71da4687ebc482313d38143ce. main 709f5343 is merged in. I read the
@@ -120,3 +128,12 @@ Checked first that the test turns red:
   fail 1: "hidden-attributes: tests/smoke/hidden_column_run.py: branch claude/hidden-column is merged: drop
   "(branch …)"".
 - Without the note it gives pass 7, fail 0, on that simulated main and again on the real origin/main (709f5343).
+
+### Reviewer verdict (2026-12-07 16:04 UTC): Fixed
+
+Checked ec7f2e1d (claude/hidden-column):
+- web/README.md:818 now names `tests/smoke/hidden_column_run.py` with no branch note. No "(branch
+  `claude/hidden-column`" is left anywhere in the README.
+- In a worktree at ec7f2e1d, `node --test test/features.test.js` gives pass 7, fail 0.
+- With no branch note in the row, rowProblems' "is merged" check (features.test.js:46) has nothing to report once the
+  branch is on main.
