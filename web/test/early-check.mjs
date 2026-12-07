@@ -322,6 +322,51 @@ try {
       await c.close();
     }
   }
+
+  // ---- Which release the site runs: Help names it from files.json `game` (the release this tab loaded), and the
+  // preview site says Beta in the bar. Information, not a feature: no key in features.js. ----
+  {
+    const page = async (change, { status = 200 } = {}) => {
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await c.route('**/files.json', async (r) => {
+        const j = await (await r.fetch()).json();
+        return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(change(j)) });
+      });
+      const pg = await c.newPage();
+      pg.on('pageerror', (e) => check('no page error (release in Help)', false, e.message));
+      await pg.goto(BASE);
+      await pg.waitForFunction(() => document.getElementById('go') || document.querySelector('[data-preview="gate"]'), null, { timeout: 20000 });
+      const help = async () => {
+        await pg.evaluate(() => document.getElementById('help').showModal());
+        const el = pg.locator('#help-version');
+        const text = (await el.isVisible()) ? (await el.textContent()).replace(/\s+/g, ' ').trim() : '';
+        await pg.evaluate(() => document.getElementById('help').close());
+        return text;
+      };
+      return { c, pg, help, beta: () => pg.locator('#bar #beta').isVisible() };
+    };
+    let v = await page((j) => j);
+    const mainText = await v.help();
+    check('Help names the release the site runs, from files.json: Bosman Edition 0.8.1, no build id',
+      /^Bosman Edition 0\.8\.1$/.test(mainText.replace(/^.*?(Bosman Edition)/, '$1')) && /Bosman Edition 0\.8\.1/.test(mainText), mainText);
+    check('the main site: no Beta in the bar', !(await v.beta()) && await v.pg.locator('#beta').count() <= 1);
+    await shot(v.pg, 'release-help');
+    await v.c.close();
+    v = await page((j) => ({ ...j, game: '0.9.0' }));
+    check('Help follows files.json: another release, its number', /Bosman Edition 0\.9\.0/.test(await v.help()));
+    await v.c.close();
+    v = await page((j) => ({ ...j, game: null }));
+    check('no release known: Help says nothing of it', (await v.help()) === '' && await v.pg.locator('#help-version').isHidden());
+    await v.c.close();
+    v = await page((j) => ({ ...j, channel: 'preview', game: '0.9.0' }));
+    check('the preview site: Beta in the bar', await v.beta(), await v.pg.textContent('#bar'));
+    check('the preview site: Help names its release', /Bosman Edition 0\.9\.0/.test(await v.help()));
+    await shot(v.pg, 'release-beta');
+    await v.c.close();
+    v = await page(() => ({ error: 'the preview is for Club Legends', preview: true, for: 'legends', signedIn: false, main: 'https://cm0102.app' }), { status: 403 });
+    check('the preview site\'s box for a player it is not for: Beta in the bar too', await v.beta());
+    await v.c.close();
+  }
 } finally {
   await browser.close();
   await site.close();
