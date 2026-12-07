@@ -961,6 +961,17 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       if (me?.user && kept?.options) me.user.options = kept.options;
       return true;
     },
+    // What the account saw (whatsnew.js; cloud.mjs setShown): { news: release id } and/or { tour: true }. Kept in place,
+    // as the options: true when the server took it.
+    async setShown(seen) {
+      if (!me?.user) return false;
+      const r = await fetch('/api/account/shown', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(seen) }).catch(() => null);
+      if (!r?.ok) return false;
+      const kept = await r.json().catch(() => null);
+      if (me?.user && kept?.shown) me.user.shown = kept.shown;
+      return true;
+    },
     // The player opened Become a Club Legend (early.js): ask the server until the level comes.
     waitForLegend() { waitForMember(true); },
   };

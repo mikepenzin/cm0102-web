@@ -1,8 +1,7 @@
-// The first-visit tour's own logic (web/tour.js): where a card goes, and what the Cloud Saves step says for each
-// state of the account. The tour on the page: tour-check.mjs.
+// The first-visit tour's own logic (web/tour.js): where a card goes, and its steps. The tour on the page: tour-check.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TOUR_STEPS, cloudStepText, placeCard } from '../tour.js';
+import { TOUR_STEPS, placeCard } from '../tour.js';
 
 test('a card goes below a button of a row, beside a button of a column, and stays on the screen', () => {
   const card = { w: 300, h: 160 };
@@ -19,23 +18,6 @@ test('a card goes below a button of a row, beside a button of a column, and stay
   assert.ok(low.top + card.h <= 440 - 8, 'a button near the bottom: the card stays on the screen');
 });
 
-test('the Membership step says what it holds and how to become a member, in the Account dialog\'s words', () => {
-  const coffee = { auth: true, offer: { free: false, coffee: true, price: '$5 a month' } };
-  const signedOut = cloudStepText(coffee);
-  assert.match(signedOut, /all your devices/);
-  assert.match(signedOut, /Scout/, 'what Membership holds: the Scout too');
-  assert.match(signedOut, /sign in with Google, then press "Become a member" \(\$5 a month\) and join on Buy Me a Coffee with the same email/);
-  assert.match(signedOut, /Without it your saves stay in this browser/);
-  const signedIn = cloudStepText({ ...coffee, user: { email: 'a@b.c', cloud: false } });
-  assert.match(signedIn, /open this button, press "Become a member" \(\$5 a month\)/);
-  assert.doesNotMatch(signedIn, /sign in/i);
-  const paddle = cloudStepText({ auth: true, user: { email: 'a@b.c' }, offer: { free: false, price: '$5 a month', paddle: {} } });
-  assert.match(paddle, /press "Become a member" \(\$5 a month\) and pay/);
-  assert.match(cloudStepText({ auth: true, user: { email: 'a@b.c', cloud: true }, offer: coffee.offer }), /^You are a member \(a@b\.c\)/);
-  assert.match(cloudStepText({ auth: true, offer: { free: true } }), /Sign in here with Google, and you are a member, free/);
-  assert.match(cloudStepText(null), /sign in with Google/, 'before the account is known: the general way');
-});
-
-test('the steps: the page\'s buttons, Help last', () => {
-  assert.deepEqual(TOUR_STEPS.map((s) => s.target), ['saves-open', 'account-open', 'editor-open', 'kbd-open', 'right-click', 'fullscreen', 'help-open']);
+test('the steps: the page\'s buttons, Help last; no Membership step (the owner\'s decision, 7 December 2026)', () => {
+  assert.deepEqual(TOUR_STEPS.map((s) => s.target), ['saves-open', 'editor-open', 'kbd-open', 'right-click', 'fullscreen', 'help-open']);
 });

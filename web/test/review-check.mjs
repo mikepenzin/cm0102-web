@@ -164,7 +164,8 @@ try {
       check(`${label}: the share sheet gets the text with the link, no file`, shared.length === 1 && shared[0].text.endsWith(LINK) && !shared[0].files
         && shared[0].text.includes('⚽ Alessandro Del Piero scored 20 goals.'), JSON.stringify(shared).slice(0, 200));
     } else {
-      await p.waitForFunction(() => /Text and link copied/.test(document.body.textContent), null, { timeout: 5000 }).catch(() => {});
+      // One message at a time, each its own time (ui.js): this one follows "Picture saved and text copied" (6 s).
+      await p.waitForFunction(() => /Text and link copied/.test(document.body.textContent), null, { timeout: 12000 }).catch(() => {});
       const clip = await p.evaluate(async () => {
         const items = await navigator.clipboard.read();
         return { types: items.flatMap((i) => i.types), text: await (await items[0].getType('text/plain')).text() };

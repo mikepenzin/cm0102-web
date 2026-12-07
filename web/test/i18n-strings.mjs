@@ -57,7 +57,18 @@ export function htmlStrings(html) {
 
 // The modules the server imports too: their thrown errors' key: '…' only.
 const SHARED = new Set(['zip.js', 'savedit.js', 'dataset.js', 'saves.js', 'upload.js']);
-const NOT_PAGE = new Set(['sw.js', 'features.js']);   // features.js: its key is a feature's id, not a text
+const NOT_PAGE = new Set(['sw.js']);
+// The data files of What's new (whatsnew.js): their texts are the values of these fields, which the page translates
+// with t(); a feature's key and name (the admin page's) are not texts of the page.
+const DATA = { 'features.js': ['title', 'line'], 'news.js': ['game', 'fixed'] };
+export function dataStrings(js, fields) {
+  const out = new Set();
+  for (const f of fields) {
+    for (const m of js.matchAll(new RegExp(String.raw`\b${f}:\s*(?:${LIT})`, 'g'))) out.add(litOf(m, 1));
+    for (const m of js.matchAll(new RegExp(String.raw`\b${f}:\s*\[([^\]]*)\]`, 'g'))) for (const l of m[1].matchAll(new RegExp(LIT, 'g'))) out.add(litOf(l, 1));
+  }
+  return out;
+}
 
 // Every English text of the page: Map english -> Set of files.
 export function pageStrings(web = WEB) {
@@ -65,7 +76,8 @@ export function pageStrings(web = WEB) {
   const add = (s, f) => { if (!all.has(s)) all.set(s, new Set()); all.get(s).add(f); };
   for (const f of readdirSync(web).filter((n) => n.endsWith('.js') && !n.startsWith('i18n-') && !NOT_PAGE.has(n))) {
     const text = readFileSync(join(web, f), 'utf8');
-    const found = SHARED.has(f) ? new Set([...text.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})`, 'g'))].map((m) => litOf(m, 1))) : stringsOf(text);
+    const found = DATA[f] ? dataStrings(text, DATA[f])
+      : SHARED.has(f) ? new Set([...text.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})`, 'g'))].map((m) => litOf(m, 1))) : stringsOf(text);
     for (const s of found) add(s, f);
   }
   const html = join(web, 'index.html');

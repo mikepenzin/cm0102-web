@@ -5,20 +5,20 @@
 // ends. It does not hold the game: a tap on the game still reaches it, and Escape ends the tour while the card has the
 // focus (keyboard.js's guard keeps the card's keys from the game).
 
-import { onLanguage, priceText, t } from './i18n.js';
+import { onLanguage, t } from './i18n.js';
 
 export const TOUR_KEY = 'cm0102-tour-seen';
 
 // The steps, in order. A step whose button is not shown is left out: Keyboard and Right click show on a touch device
-// only, Full screen where the browser offers it and the page is not full already (not on an iPhone), Sign in where
-// the server has accounts. A text may be a function, read when its step shows (Cloud Saves: cloudStepText).
+// only, Full screen where the browser offers it and the page is not full already (not on an iPhone). Membership has no
+// step (the owner's decision, 7 December 2026): the start box, the locked lines and Help tell of it. A text may be a
+// function, read when its step shows.
 // Each step keeps its English title and text; words() gives them in the page's language, read when the step shows
 // (at import the page is English, so the English here is t's own).
 const step = (target, words) => ({ target, ...words(), words });
 export const TOUR_STEPS = [
   step('saves-open', () => ({ title: t('Saved games'),
     text: t('Your saves live in this browser. Download keeps a copy on your device; Upload brings one in, also from the desktop game. Databases for a new game are here too.') })),
-  step('account-open', () => ({ title: t('Membership'), text: t('Membership: Cloud Saves keep your saves on all your devices, and the Scout finds players.') })),
   step('editor-open', () => ({ title: t('Squad Hub'),
     text: t('Change the players of a saved game, or make a database of your own for new games. In a saved game, the Scout finds players by age, potential and attributes.') })),
   step('kbd-open', () => ({ title: t('Keyboard'),
@@ -30,27 +30,6 @@ export const TOUR_STEPS = [
   step('help-open', () => ({ title: t('Help'),
     text: t('The gestures, the video guides, and Send to the developer when something goes wrong. "Show the tour" there runs this tour again.') })),
 ];
-
-// What the Membership step says, for the account as the page knows it (account.js, /api/me): what Membership holds,
-// and how to turn them on from here, in the words of the Account dialog's own button. price: " ($5 a month)" or none.
-export function cloudStepText(me) {
-  const what = t('Membership holds Cloud Saves, which keep your saves on all your devices (each save goes up right after you save it, and your other devices get it when they start), and the Scout, which finds players in Squad Hub.');
-  if (me?.user?.cloud) return t('You are a member ({email}): Cloud Saves are on, each save goes up right after you save it and your other devices get it when they start, and the Scout in Squad Hub shows all its matches. This button shows your membership.', { email: me.user.email });
-  const offer = me?.offer;
-  if (offer?.free) return `${what} ${t('Sign in here with Google, and you are a member, free.')}`;
-  const price = offer?.price ? ` (${priceText(offer.price)})` : '';
-  let how;
-  if (me?.user) {
-    how = offer?.coffee
-      ? t('To become a member, open this button, press "Become a member"{price} and join on Buy Me a Coffee with the same email: it turns on by itself a moment after. Until then your saves stay in this browser.', { price })
-      : t('To become a member, open this button, press "Become a member"{price} and pay: it turns on a moment after. Until then your saves stay in this browser.', { price });
-  } else {
-    how = offer?.coffee
-      ? t('To become a member, open this button and sign in with Google, then press "Become a member"{price} and join on Buy Me a Coffee with the same email: it turns on by itself a moment after. Without it your saves stay in this browser.', { price })
-      : t('To become a member, open this button and sign in with Google, then press "Become a member"{price} and pay: it turns on a moment after. Without it your saves stay in this browser.', { price });
-  }
-  return `${what} ${how}`;
-}
 
 const GAP = 10;                 // between the card and its button
 const EDGE = 8;                 // the card keeps this far from the window's edges
@@ -72,11 +51,14 @@ export function placeCard(r, card, vw, vh, { column = false } = {}) {
 const shown = (el) => Boolean(el) && !el.hidden && el.offsetParent !== null && el.getClientRects().length > 0;
 
 // storage: localStorage or a stand-in (it may throw: a private window, and then the tour shows at each visit's start).
-// onPageKey: keyboard.js's, for the keys of the card.
-export function mountTour({ doc = document, win = window, storage = null, steps = TOUR_STEPS, onPageKey = null, onEnd = () => {} } = {}) {
+// onPageKey: keyboard.js's, for the keys of the card. seenElsewhere(): the signed-in account saw it (on another device);
+// onSeen(): it ended, for the account to keep (whatsnew.js's account, cloud.mjs setShown). onStart: it began.
+export function mountTour({ doc = document, win = window, storage = null, steps = TOUR_STEPS, onPageKey = null, onEnd = () => {},
+  seenElsewhere = () => false, onSeen = () => {}, onStart = () => {} } = {}) {
   let card = null, at = 0, list = [], ring = null, unhookKey = null;
-  const seen = () => { try { return storage?.getItem(TOUR_KEY) === '1'; } catch { return false; } };
-  const markSeen = () => { try { storage?.setItem(TOUR_KEY, '1'); } catch { /* not kept: it shows again next visit */ } };
+  const seenHere = () => { try { return storage?.getItem(TOUR_KEY) === '1'; } catch { return false; } };
+  const seen = () => seenHere() || Boolean(seenElsewhere());
+  const markSeen = () => { try { storage?.setItem(TOUR_KEY, '1'); } catch { /* not kept: it shows again next visit */ } onSeen(); };
 
   function build() {
     card = doc.createElement('div');
@@ -158,16 +140,18 @@ export function mountTour({ doc = document, win = window, storage = null, steps 
     win.addEventListener('resize', place);
     unhookKey = onPageKey?.(onKey) ?? null;
     go(0);
+    onStart();
     return true;
   }
 
   return {
     start,
     end,
-    // The first visit: the tour once, if this browser has not seen it.
+    // The first visit: the tour once, if this browser (or the signed-in account) has not seen it.
     maybeStart() { return seen() ? false : start(); },
     get open() { return Boolean(card); },
     get seen() { return seen(); },
+    get seenHere() { return seenHere(); },
     relayout: place,
   };
 }

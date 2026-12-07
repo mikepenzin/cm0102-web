@@ -68,10 +68,21 @@ const putFromElsewhere = (name, raw, saved = Date.now()) => s3.put(keyOf(name), 
 const localBytes = (page, name) => page.evaluate((n) => { try { return Array.from(window.Module.FS.readFile(`/user/${n}`)); } catch { return null; } }, name);
 const localNames = (page) => page.evaluate(() => window.Module.FS.readdir('/user').filter((n) => n.endsWith('.sav')).sort());
 const same = (arr, buf) => Array.isArray(arr) && Buffer.from(arr).equals(buf);
-const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+// The messages a page showed so far (they come one at a time, ui.js: one may wait for another), noted as they show.
+const toasts = (page) => page.evaluate(() => [...(window.__toasts ?? []), ...[...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent)]
+  .filter((x, i, all) => all.indexOf(x) === i).join(' | '));
+const noteToasts = () => {
+  window.__toasts = [];
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__toasts.push(n.textContent); })
+    .observe(document, { childList: true, subtree: true });
+};
 const waitFor = async (what, fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } console.log(`  (waited ${ms} ms for ${what})`); return false; };
 
 const browser = await chromium.launch();
+{
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await newContext(o); await c.addInitScript(noteToasts); return c; };
+}
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `cloud-${name}.png`) }); } };
 try {
   google.user = PLAYER;
@@ -108,6 +119,7 @@ try {
     throw e;
   });
   check('before the game started, the cloud\'s save came into the user folder', same(await localBytes(a, 'From iPad.sav'), fromIpad));
+  await waitFor('the message', async () => /1 saved game came from the cloud/.test(await toasts(a)));
   check('and a message says so', /1 saved game came from the cloud/.test(await toasts(a)), await toasts(a));
   // The stand-in engine wrote "Harbour City 2001-07-14.sav" when it started, as the game saves.
   const harbour = 'Harbour City 2001-07-14.sav';
@@ -249,7 +261,7 @@ try {
   Object.assign(s3fake.faults, { failPuts: 1000, failMatch: new RegExp(Buffer.from(stuck).toString('base64url')) });
   await writeSave(stuck, fakeSaveBytes(45));
   await writeSave(fine, fakeSaveBytes(46));
-  await waitFor('the message about the save that waits', async () => /not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
+  await waitFor('the message about the save that waits', async () => /Stuck 2001-08-02\.sav is not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
   check('one save the cloud does not take: the other goes up, and the message names the one that waits',
     cloudBytes(fine) !== null && cloudBytes(stuck) === null && /Stuck 2001-08-02\.sav is not in the cloud yet/.test(await toasts(a)), await toasts(a));
   check('and no "not reached" message: the cloud was reached', !/was not reached|no connection/.test(await toasts(a)));
@@ -936,6 +948,10 @@ try {
     // This browser said No before: the No does not carry over to the account (the notice, then Help once more).
     await p.evaluate(() => localStorage.setItem('cm0102-stats', 'off'));
     await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
+    // The cards come once the game runs, not over the start box (cards.js).
+    check('the notice waits for the game: nothing over the start box', !(await p.evaluate(() => document.getElementById('stats-notice').offsetParent)));
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
     check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
@@ -949,7 +965,9 @@ try {
     check('OK, after a No in this browser: the account is counted, the notice gone, Settings shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
       && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
-    await p.waitForSelector('#go');
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
     await p.click('#settings-open');
