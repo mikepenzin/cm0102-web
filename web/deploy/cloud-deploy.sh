@@ -122,6 +122,7 @@ if [[ $stop -eq 1 ]]; then
   echo "the main site runs ${mgame:-an unknown release}; the preview ${pgame:-an unknown release}"
   if [[ -n "$mgame" && -n "$pgame" ]] && ! python3 -I -c 'import sys; a, b = ([int(x) for x in v.split(".")] for v in sys.argv[1:]); sys.exit(0 if a > b else 1)' "$pgame" "$mgame"; then
     echo "the main site runs $mgame already: the preview's $pgame was promoted, so there is nothing to withdraw" >&2
+    echo "  to stop its machine all the same: fly scale count 0 -a $preview_app (nothing is withdrawn, no save is held)" >&2
     exit 1
   fi
   "$fly" secrets set -a "$preview_app" CM_PREVIEW_STOPPED=1      # restarts it: its server withdraws its release
