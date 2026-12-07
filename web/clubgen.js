@@ -191,10 +191,11 @@ function attributes(all, attrs, ca, group, rng) {
   return out;
 }
 
-// One made player for a slot of the squad: slot = { index, pos, side, first, veteran }. opts: { style, seed, squad
+// One made player for a slot of the squad: slot = { index, pos, side, first, veteran, from (the club whose league the
+// squad fits, code review C55) }. opts: { style, seed, squad
 // (the players made so far: their names are not used again), attrs (dataset.js ATTRIBUTES), season }.
 export function makePlayer(ds, id, slot, { style, seed, squad = [], attrs = [], season = ds.season ?? 2001, data = readData(ds),
-  profile = leagueProfile(ds, id, { exclude: id, people: data.people }) }) {
+  profile = leagueProfile(ds, slot.from ?? id, { exclude: id, people: data.people }) }) {
   const st = STYLE[style];
   if (!st) throw Object.assign(new Error(`no such style: ${style}`), { key: 'no such style' });
   const rng = random(seed), prof = profile;
@@ -253,7 +254,7 @@ export function makeSquad(ds, id, { style, size = 22, seed = 1, attrs = [], from
   const veterans = new Set(YOUTH_VETERANS.slice(0, size >= 22 ? 6 : 5));
   for (let k = 0; k < size; k++) {
     const [pos, side] = SLOTS[k];
-    const slot = { index: k, pos, side, first: k < 11, veteran: style === 'youth' && veterans.has(k) };
+    const slot = { index: k, pos, side, first: k < 11, veteran: style === 'youth' && veterans.has(k), from };
     out.push(makePlayer(ds, id, slot, { style, seed: seeds.int(2 ** 31), squad: out, attrs, profile, data: donors }));
   }
   return out;

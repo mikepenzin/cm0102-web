@@ -153,3 +153,13 @@ test('C54: the generator reads the data set as it is now: after addMade the same
   const before = leagueProfile(new DataSet(files), 1, { exclude: 1 }), after = leagueProfile(ds, 1, { exclude: 1 });
   assert.deepEqual([after.ca, after.foreign], [before.ca, before.foreign]);
 });
+
+test('C55: making one player again fits the league the squad was fitted to (from)', () => {
+  const ds = league(), prof = leagueProfile(ds, 0, { exclude: 1 }), P = (q) => prof.percentile('ca', q);
+  const s = makeSquad(ds, 1, { style: 'pro', seed: 7, from: 0 });            // AC Milan, fitted to Serie A
+  for (const seed of [99, 100, 101, 102]) {
+    const again = makePlayer(ds, 1, s[4].slot, { style: 'pro', seed });
+    assert.ok(again.ca >= P(75 - 7) && again.ca <= P(75 + 7), `first 11 player again: CA ${again.ca} not in ${P(68)}..${P(82)}`);
+  }
+  assert.equal(s[4].slot.from, 0, 'the slot names the club whose league it fits');
+});
