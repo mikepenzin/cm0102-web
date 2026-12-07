@@ -936,6 +936,10 @@ try {
     // This browser said No before: the No does not carry over to the account (the notice, then Help once more).
     await p.evaluate(() => localStorage.setItem('cm0102-stats', 'off'));
     await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
+    // The cards come once the game runs, not over the start box (cards.js).
+    check('the notice waits for the game: nothing over the start box', !(await p.evaluate(() => document.getElementById('stats-notice').offsetParent)));
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
     check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
@@ -949,7 +953,9 @@ try {
     check('OK, after a No in this browser: the account is counted, the notice gone, Settings shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
       && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
-    await p.waitForSelector('#go');
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
     await p.click('#settings-open');
