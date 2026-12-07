@@ -49,6 +49,10 @@ try {
     await p.waitForFunction(() => /any_club_finances locked \(early access\)/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 })
       .catch(() => {});
     check(`${what}: the page locked any_club_finances`, /any_club_finances locked \(early access\)/.test(await log()));
+    // The engine takes the lock when the game next waits for the player (web_options.c apply_locks).
+    await p.waitForFunction(() => /recomp: settings: any_club_finances locked, at its default/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 })
+      .catch(() => {});
+    check(`${what}: the engine took the lock`, /recomp: settings: any_club_finances locked, at its default/.test(await log()));
     const value = await p.evaluate(() => {
       const line = String(window.Module.ccall('rt_web_options', 'string', [], [])).split('\n').find((l) => l.startsWith('any_club_finances='));
       return line ? line.slice(line.indexOf('=') + 1) : null;
