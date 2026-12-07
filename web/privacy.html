@@ -47,7 +47,10 @@
   example "Chrome 142 · Mac", and the browser's language, for example "de-DE" (to learn which languages the page
   should speak). If you are signed in, the statistics count for your account, and the random id of the
   browser (when you allowed them in it) is linked to it. If the game stops on an error, its message and the last lines of the game's log go to the
-  server too. No IP address is kept, and nothing of your saved games is sent.</p>
+  server too. If you are signed in, that error report is linked to your account and names the saved game you were
+  playing (its file name). To find the cause of the error, the developer may open that saved game from your cloud saves
+  (or, if there is none, the one you saved last before the error). It is used only for that, and the developer's
+  copy is deleted afterwards. Without an account, no saved game and no name of one is sent. No IP address is kept.</p>
   <p>With an account, your account has its own answer. A new account starts with the statistics on, and the
   sign-in says so before you sign in. An account made before that is told once, on the page, before its play is
   counted, with where to turn them off. A No you gave in a browser before does not carry over to your account: to
@@ -85,7 +88,9 @@
   <p>After an error, and in Help, Send to the developer sends a report that you start yourself: the engine log of this
   visit (what the game wrote while it ran), the error's message, what you write in the box, the size of the page and the
   device's memory as the browser tells them, your browser's name and system, and the engine's version. If you choose a
-  saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. With
+  saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. (An
+  error report that the page sends by itself, with the statistics, is different: when you are signed in, it can lead the
+  developer to open your cloud save, as Usage statistics above says.) With
   the statistics allowed, the browser's random id goes with the report, and when you are signed in, your account. No IP
   address is kept. We use reports only to find and fix errors; they are not sold or given to anyone, and the report and
   its saved game are deleted after 90 days. When a report comes, the developer gets a short notice through a messaging

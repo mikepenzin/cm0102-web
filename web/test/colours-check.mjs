@@ -26,7 +26,7 @@ const server = live ? null : createApp({ gameDir: game, buildDir: build, manifes
 if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = live ?? `http://127.0.0.1:${server.address().port}`;
 // A Club Legend (the choice is in early access, features.js 'game-colours').
-const me = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: { 'game-colours': '2099-01-01' } },
+const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: { 'game-colours': '2099-01-01' } },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 
 const browser = await chromium.launch();
@@ -40,7 +40,7 @@ try {
   p.on('dialog', (d) => d.accept());
   await p.goto(BASE);
   // Red for the best, chosen once (as the choice in Settings or Squad Hub keeps it), before the game starts.
-  await p.evaluate(() => { localStorage.setItem('cm0102-attribute-colours', 'red'); localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'no'); });
+  await p.evaluate(() => { localStorage.setItem('cm0102-attribute-colours', 'red'); localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); localStorage.setItem('cm0102-stats', 'no'); });
   // The scheme the running game uses, once main() has read settings.txt: the rules table is read right after it
   // (main.c: win_read_settings, then season_rules_init, which prints "recomp: rules table").
   const scheme = async () => {

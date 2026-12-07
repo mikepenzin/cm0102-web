@@ -107,7 +107,7 @@ test('without its settings the server has no accounts, and says so to the page',
   const plain = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv') });
   await new Promise((r) => plain.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${plain.address().port}`;
-  assert.deepEqual(await (await fetch(`${at}/api/me`)).json(), { auth: false, early: { legend: false, features: {} } });
+  assert.deepEqual(await (await fetch(`${at}/api/me`)).json(), { auth: false, early: { legend: false, features: {}, opened: {} } });
   assert.equal((await fetch(`${at}/api/saves`)).status, 404);
   assert.equal((await fetch(`${at}/auth/google/start`, { redirect: 'manual' })).status, 404);
   plain.close();
@@ -115,7 +115,7 @@ test('without its settings the server has no accounts, and says so to the page',
 
 test('sign in with Google: the account, the session cookie, and a free plan', async () => {
   const b = browser();
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
   google.user = { sub: '1000001', email: 'player@example.com', email_verified: true, name: 'A Player' };
   const back = await b.signIn();
   assert.equal(back.status, 303);
@@ -136,7 +136,7 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   assert.equal((await b.send('PUT', '/api/saves/a.sav', gzipSync(fakeSaveBytes()))).status, 403);
   // Signing out.
   assert.equal((await b.send('POST', '/auth/logout')).status, 204);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
 });
 
 test('statistics of an account: a new one is counted from its sign-in, even after a No in the browser; an older one is told once; the player turns them off and on', async () => {
@@ -188,6 +188,23 @@ test('the game options of an account: kept with it, only the kept options and th
   assert.deepEqual((await (await b.get('/api/me')).json()).user.options, { uncapped_attributes: 'off', school_wonderkids: 'on' }, 'another device gets them');
   const rec = JSON.parse(s3fake.objects.get('accounts/1000351.json').body);
   assert.equal(rec.email, 'opts@example.com', 'the rest of the record stays');
+});
+
+test('what an account saw (What\'s new, the tour): kept with it for every device, only forward, signed in only', async () => {
+  const b = browser();
+  google.user = { sub: '1000361', email: 'shown@example.com', email_verified: true, name: 'Shown' };
+  await b.signIn();
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: null, tour: false }, 'nothing seen yet');
+  const put = (who, body) => who.send('POST', '/api/account/shown', JSON.stringify(body), { 'content-type': 'application/json' });
+  assert.equal((await put(browser(), { news: '2026-12-07' })).status, 401, 'signed in only');
+  for (const bad of [{}, { news: 'soon' }, { tour: 'yes' }, { tour: false }]) assert.equal((await put(b, bad)).status, 400, JSON.stringify(bad));
+  assert.deepEqual(await (await put(b, { news: '2026-12-07' })).json(), { shown: { news: '2026-12-07', tour: false } });
+  assert.deepEqual(await (await put(b, { tour: true })).json(), { shown: { news: '2026-12-07', tour: true } });
+  assert.deepEqual(await (await put(b, { news: '2026-11-01' })).json(), { shown: { news: '2026-12-07', tour: true } }, 'an older release does not go back');
+  assert.deepEqual(await (await put(b, { news: '2026-12-07b' })).json(), { shown: { news: '2026-12-07b', tour: true } }, 'a later release of the same day');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: '2026-12-07b', tour: true }, 'another device gets them');
+  const rec = JSON.parse(s3fake.objects.get('accounts/1000361.json').body);
+  assert.equal(rec.email, 'shown@example.com', 'the rest of the record stays');
 });
 
 test('the game options of an account: changes are merged, two at once both stay', async () => {
@@ -346,7 +363,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   // Delete the account: its saves, its record and the session go.
   assert.equal((await b.send('DELETE', '/api/account')).status, 204);
   assert.equal([...s3fake.objects.keys()].some((k) => k.includes('2000002')), false);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support', paddle: null }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
 });
 
 test('a deleted account\'s session kept on another device: signed out there, and it changes nothing', async () => {
@@ -1016,4 +1033,25 @@ test('a former member: their own saves left in the cloud can be listed and downl
   await c.signIn();
   assert.equal((await (await c.get('/api/me')).json()).user.kept, null);
   assert.deepEqual((await (await c.get('/api/saves')).json()).saves, [], 'an empty list, not an error');
+});
+
+// Review C45: a save the browser can no longer read is missing here, but its record is still in the browser's storage,
+// and the failure may pass. The cloud's copy replaces it only when that record is the version the cloud has (the sync's
+// state: same size and time); else the cloud's comes in beside it as "… (other device)", and the record stays.
+test('the sync plan: a save marked unreadable is replaced by the cloud\'s only when the cloud has that very version', async () => {
+  const { planSync } = await import('../account.js');
+  const state = {
+    'Synced.sav': { etag: '"1"', size: 10, mtime: 100 },
+    'Newer.sav': { etag: '"1"', size: 10, mtime: 100 },
+    'Kept.sav': { etag: '"1"', size: 10, mtime: 100 },
+  };
+  const cloud = new Map([['Synced.sav', { etag: '"1"', rawSize: 10, saved: 100 }], ['Newer.sav', { etag: '"1"', rawSize: 10, saved: 100 }],
+    ['Kept.sav', { etag: '"1"', rawSize: 10, saved: 100 }], ['Never.sav', { etag: '"7"', rawSize: 30, saved: 50 }], ['Plain.sav', { etag: '"8"', rawSize: 5, saved: 5 }]]);
+  const local = new Map([['Kept (other device).sav', { size: 10, mtime: 100 }]]);
+  const unreadable = new Map([['Synced.sav', { size: 10, mtime: 100 }], ['Newer.sav', { size: 12, mtime: 300 }], ['Kept.sav', { size: 12, mtime: 300 }],
+    ['Never.sav', { size: 40, mtime: 900 }]]);
+  const p = planSync(local, cloud, state, { unreadable });
+  const kinds = p.jobs.map((j) => `${j.do} ${j.name}`).sort();
+  assert.deepEqual(kinds, ['copy Never.sav', 'copy Newer.sav', 'down Plain.sav', 'down Synced.sav', 'up Kept (other device).sav'].sort());
+  assert.ok(!p.forget.includes('Newer.sav') && !p.forget.includes('Kept.sav'));
 });
