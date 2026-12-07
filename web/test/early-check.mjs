@@ -367,6 +367,76 @@ try {
     check('the preview site\'s box for a player it is not for: Beta in the bar too', await v.beta());
     await v.c.close();
   }
+
+  // ---- Replay the start (the owner's beta): on the preview, for an admin only, Help replays the first start as a
+  // returning player (What's new with the latest release, before the start box) or as a new player (no panel, the tour
+  // once the game runs). The server's shown never changes, nor the saves or settings. ----
+  {
+    const LATEST = (await import('../news.js')).NEWS[0].id;
+    const replayPage = async ({ admin, preview }) => {
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m', paddle: null }, maxSaves: 30,
+        early: { legend: true, features: {}, opened: {} },
+        user: { email: 'owner@example.com', name: 'owner', level: 'legend', cloud: false, admin, stats: false, shown: { news: LATEST, tour: true } } };
+      const posted = [];
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+      await c.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
+      await c.route('**/api/account/shown', (r) => { posted.push(r.request().postData()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ shown: me.user.shown }) }); });
+      await c.route('**/files.json', async (r) => {
+        const j = await (await r.fetch()).json();
+        return r.fulfill({ contentType: 'application/json', body: JSON.stringify(preview ? { ...j, channel: 'preview' } : j) });
+      });
+      await c.addInitScript(() => { if (!localStorage.getItem('cm0102-pinch-zoom')) localStorage.setItem('cm0102-pinch-zoom', 'kept'); localStorage.setItem('cm0102-stats', 'off'); });
+      const pg = await c.newPage();
+      pg.on('pageerror', (e) => check('no page error (replay the start)', false, e.message));
+      await pg.goto(BASE);
+      await pg.waitForFunction(() => document.getElementById('go') || document.getElementById('whatsnew')?.open, null, { timeout: 20000 });
+      await pg.waitForTimeout(500);
+      const control = async () => {
+        await pg.evaluate(() => document.getElementById('help').showModal());
+        const shown = await pg.locator('#help-replay').isVisible();
+        if (!shown) await pg.evaluate(() => document.getElementById('help').close());
+        return shown;
+      };
+      return { c, pg, posted, control };
+    };
+    for (const [what, opts] of [['the main site, an admin', { admin: true, preview: false }], ['the preview, not an admin', { admin: false, preview: true }]]) {
+      const r = await replayPage(opts);
+      check(`replay the start: none on ${what}`, !(await r.control()) && await r.pg.locator('#replay-returning').isHidden());
+      await r.c.close();
+    }
+    const r = await replayPage({ admin: true, preview: true });
+    check('replay the start: the preview, an admin: in Help, with both ways', await r.control()
+      && await r.pg.locator('#replay-returning').isVisible() && await r.pg.locator('#replay-new').isVisible());
+    await shot(r.pg, 'replay-control');
+    await Promise.all([r.pg.waitForNavigation(), r.pg.click('#replay-returning')]);
+    const panel = await r.pg.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 15000 }).then(() => true, () => false);
+    check('replay as a returning player: What\'s new with the latest release, before the start box',
+      panel && !(await r.pg.locator('#go').isVisible()) && /Updated/.test(await r.pg.textContent('#whatsnew-body')));
+    await r.pg.click('#whatsnew-ok');
+    await r.pg.waitForSelector('#go', { timeout: 15000 });
+    await r.pg.waitForTimeout(800);
+    check('replay as a returning player: the start box after Got it, and nothing sent to the server', r.posted.length === 0, JSON.stringify(r.posted));
+    await r.control();
+    await Promise.all([r.pg.waitForNavigation(), r.pg.click('#replay-new')]);
+    await r.pg.waitForSelector('#go', { timeout: 15000 });
+    await r.pg.waitForTimeout(1000);
+    check('replay as a new player: no What\'s new', !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
+    await r.pg.click('#go');
+    await r.pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const tourOn = await r.pg.waitForSelector('#tour', { timeout: 15000 }).then(() => true, () => false);
+    check('replay as a new player: the tour once the game runs', tourOn);
+    await r.pg.locator('#tour').evaluate((el) => el.querySelector('button[id^="tour-skip"], #tour-skip, #tour-close')?.click()).catch(() => {});
+    await r.pg.waitForTimeout(800);
+    check('replay the start: the server\'s shown never sent (it stays the latest), settings kept',
+      r.posted.length === 0 && (await r.pg.evaluate(() => localStorage.getItem('cm0102-pinch-zoom'))) === 'kept', JSON.stringify(r.posted));
+    await r.pg.reload();
+    await r.pg.waitForFunction(() => document.getElementById('go') || window.__fake || document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
+    await r.pg.waitForTimeout(1500);
+    check('replay the start: one visit only; the next is as usual (no panel: the account saw the latest)',
+      !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
+    await r.c.close();
+  }
 } finally {
   await browser.close();
   await site.close();
