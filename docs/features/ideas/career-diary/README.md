@@ -55,6 +55,8 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 
 ## Open questions
 
+- When: next after "Create your own club", not in parallel (Mike, 7 December 2026). The questions below are settled
+  with Mike before the build starts.
 - Our own diary in the page and on the server, or work with the community member's site (an export to it)? It is
   someone else's work: no copy of its name or look either way.
 - Public pages (anyone can open a manager's diary) or private to the player, or the player chooses?

@@ -1028,6 +1028,47 @@ try {
     await dctx2.close();
   }
 
+  // ---- Delete account (7 December 2026: a member deleted the account twice and lost the paid level): a member is told
+  // what it ends and pointed at Sign out, Delete account the last choice; a free account gets today's confirmation. ----
+  {
+    const ectx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await ectx.newPage();
+    p.on('pageerror', (e) => errors.push(`delete: ${e.message}`));
+    const asked = [];
+    p.on('dialog', (d) => { asked.push(d.message()); d.dismiss(); });
+    let deletes = 0;
+    await ectx.route('**/api/account', (r) => { if (r.request().method() === 'DELETE') deletes++; return r.continue(); });
+    google.user = PLAYER;                                  // a Club Legend here (an admin) with Cloud Saves
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    const box = (await p.textContent('#account-body').catch(() => '')) ?? '';
+    const order = await p.evaluate(() => [...document.querySelectorAll('[data-delete-member] button')].map((b) => `${b.id}${b.classList.contains('primary') ? '*' : ''}`));
+    check('Delete account, a member: told what it ends and to use Sign out for another Google account, no native question',
+      /You are a Club Legend\. Deleting your account/.test(box) && /To use another Google account, choose Sign out\./.test(box) && asked.length === 0, box.slice(0, 300));
+    check('Delete account, a member: Sign out first and the main choice, Delete account last', order.join(',') === 'delete-signout*,delete-cancel,delete-confirm', order.join(','));
+    await p.click('#delete-cancel');
+    check('Cancel: nothing deleted, the account as it was', deletes === 0 && await p.locator('#account-delete').count() === 1);
+    await p.click('#account-delete');
+    await p.click('#delete-signout');
+    await waitFor('signed out', async () => (await p.textContent('#account-open span')) === 'Sign in');
+    check('Sign out from there: signed out, nothing deleted', deletes === 0 && (await p.textContent('#account-open span')) === 'Sign in');
+    // A free account: today's confirmation, unchanged.
+    google.user = { sub: '7400001', email: 'free-delete@example.com', email_verified: true, name: 'Free' };
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    check('Delete account, a free account: today\'s confirmation', asked.at(-1) === 'Delete your account and every save of it in the cloud? The saves in this browser stay.'
+      && await p.locator('[data-delete-member]').count() === 0, asked.at(-1));
+    await ectx.close();
+  }
+
   check('no page errors', errors.length === 0, errors.join('; '));
   check('the server logged no failure', !logs.some((l) => /fail|not written|not read/.test(l)), logs.join('; '));
 } finally {

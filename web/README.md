@@ -607,7 +607,10 @@ player without Cloud Saves gets one message about them.
 (`/api/coffee/webhook`, signed: `x-signature-sha256` is the hex HMAC-SHA256 of the body with the webhook's signing
 secret, `billing.mjs`) names the supporter's email; the server keeps the membership by that email
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
-name, no amount), so a player may join before signing in. The account whose Google email is that email has Cloud
+name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
+cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
+over goes with the account. A record that is over and whose email no account has is deleted by a sweep, each 6 hours
+(`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
 one canceled for the period's end until then, a paused or canceled one none. Its level counts as a site level
 (`CM_LEVELS`, "Levels and early access" below): Squad Player and up have Cloud Saves. An older event of the same membership than the last one (a retry) changes nothing; a test

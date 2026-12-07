@@ -826,8 +826,26 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     say(t('Signed out. Your saves stay in this browser.'));
   }
 
-  async function deleteAccount() {
-    if (!confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) return;
+  // Delete account. A member (Squad Player or Club Legend: paid, given or won) is told first what it ends, in the Account
+  // tab, with Sign out as the main choice and Delete account the last one: a member deleted the account twice to switch
+  // or start over, and lost what was given to it (7 December 2026). A paid membership that runs stays with its email
+  // (cloud.mjs deleteAccount). Everyone else: the question as before.
+  function deleteAccount() {
+    const level = { squad: 'Squad Player', legend: 'Club Legend' }[me?.user?.level];
+    if (!level) { if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); return; }
+    body.innerHTML = `<div class="delete-member" data-delete-member>
+      <p><b>${esc(t('You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.', { level }))}</b></p>
+      <p class="small">${esc(t('A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.'))}</p>
+      <p>${esc(t('To use another Google account, choose Sign out.'))}</p>
+      <div class="row"><button class="primary" id="delete-signout">${esc(t('Sign out'))}</button><button id="delete-cancel">${esc(t('Cancel'))}</button>
+        <span class="spacer"></span><button class="danger" id="delete-confirm">${esc(t('Delete account'))}</button></div></div>`;
+    $('delete-signout').onclick = signOut;
+    $('delete-cancel').onclick = render;
+    $('delete-confirm').onclick = () => {
+      if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); else render();
+    };
+  }
+  async function reallyDelete() {
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();
