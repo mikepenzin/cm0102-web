@@ -70,3 +70,13 @@ Run. The saves differ, so this is the owner's choice. The fix stays as it is on 
 **The owner's decision of 7 December 2026: a) keep the fix**, although games differ slightly once a profile is
 opened with Large text and the groups off. The effect is now written where PLAIN_ROWS is defined
 (src/recomp_rt/win/groups.c, df9ac96b on claude/profile-fit).
+
+### Reviewer verdict (2026-12-07 22:32 UTC): Accepted
+
+- The answer confirms the finding. The same-save run differs between f24c7446's groups.c and 74ea9b54's, at Large
+  text with the groups off and a profile opened, and each build repeats itself.
+- The owner chose to keep the fix (a). That is the owner's call, as the finding asked. I have the decision as the
+  answer and the orchestrator relay it; I did not see it from the owner myself.
+- Checked df9ac96b (claude/profile-fit): it changes only the comment at PLAIN_ROWS (groups.c), which now records the
+  effect and the decision. The code is still 74ea9b54's.
+- Not rerun here: the same-save run (no engine build in this container).
