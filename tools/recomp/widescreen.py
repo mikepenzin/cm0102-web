@@ -331,6 +331,15 @@ from board_veto import INSNS as BOARD_VETO_INSNS  # noqa: E402
 assert not set(BOARD_VETO_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(BOARD_VETO_INSNS)
 
+# A 4th column of hidden attributes on the player profile with the option hidden_attributes in the browser
+# (hidden_attributes.py, groups.c column_mode).
+from hidden_attributes import INSNS as HIDDEN_INSNS, PATCHES as HIDDEN_PATCHES  # noqa: E402
+
+assert not set(HIDDEN_INSNS) & (set(INSNS) | set(PATCHES))
+assert not set(HIDDEN_PATCHES) & (set(INSNS) | set(PATCHES))
+INSNS.update(HIDDEN_INSNS)
+PATCHES.update(HIDDEN_PATCHES)
+
 # Inflation (0.8.0 slice 13): the money constants that no wrap covers.
 from inflation import INSNS as INFLATION_INSNS  # noqa: E402
 

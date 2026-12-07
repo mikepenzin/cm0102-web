@@ -18,12 +18,22 @@
  * does not show (Max, 2026-10-21; evidence in docs/research/2026-10-21-goalkeeper-attributes.md). Their
  * cells take the place of blank cells, so the profile makes the same labels.
  *
+ * Hidden attributes (option hidden_attributes, off by default) come in two forms. The Bosman Edition's (0.8.0 slice
+ * 21): a button on the attribute table turns to a second page of the hidden attributes, with the groups layout. This
+ * fork's, as the Show Hidden Attributes patch of Nick's CM0102 Patcher showed them (docs/research/2026-12-03-hidden-
+ * attributes-column.md): the build draws four columns (tools/recomp/hidden_attributes.py) and the runtime's table
+ * holds the 4th: with the groups, a heading "Hidden" and the eleven hidden attributes; without them, the game's 36
+ * cells and the eleven after them. The browser shows the 4th column (the owner's ruling of 7 December 2026: players
+ * had it before 0.8.1) and no page button; the desktop keeps the Bosman Edition's page. Test runs: RECOMP_HIDDEN_COLUMN=1
+ * gives a native build the column (column_mode).
+ *
  * The runtime only reads the game's data and copies the game's own cells, so no value and no game state
  * changes. With the option off the constants keep their values. */
 #include "win.h"
 #include "options.h"
 #include "groups_layout.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 extern const uint32_t rt_site_profile_area;
@@ -37,6 +47,9 @@ extern const uint32_t rt_site_profile_value;
 #define ATTRIBUTE_NAME 0x5428a0u /* cdecl (attribute 1..31, text, size, 0): the attribute's name */
 #define KNOWN 0x543280u       /* cdecl (viewer, staff, attribute): 1 when the viewer knows the attribute */
 #define RATING 0x544380u      /* cdecl (player data, byte): a relative attribute as a 1 to 20 rating */
+#define RATING_SCALED 0x5442f0u /* the same with a tenth of the current ability (the patch's, for a non-keeper's One On Ones) */
+#define HIDDEN_ROWS 12        /* the 4th column without the groups: 11 hidden attributes and a blank cell */
+#define TABLE_CELLS (4 * GROUP_ROWS)
 #define MASKED 0xf9u          /* the value of an attribute that the viewer does not know (0x5434c6) */
 #define YELLOW 0xaebdecu         /* the colour global of the values and the "Born" line */
 #define BUTTON_MARK 2            /* second byte of the name of a button cell */
@@ -62,7 +75,51 @@ static struct {
     uint32_t first;              /* the value byte of the first cell of the table in use */
     uint32_t count;              /* the cells in use */
     int blank_value;             /* the next value label of the profile gets an empty text */
-} groups = {0, {0}, 0, TABLE + VALUE, CELLS, 0};
+    int hidden;                  /* the build in progress draws four columns (the 4th column of hidden attributes) */
+} groups = {0, {0}, 0, TABLE + VALUE, CELLS, 0, 0};
+
+/* 1 when hidden_attributes means this fork's 4th column: the browser, or a test run with RECOMP_HIDDEN_COLUMN=1. */
+static int column_mode(void)
+{
+#ifdef __EMSCRIPTEN__
+    return 1;
+#else
+    static int on = -1;
+    if (on < 0) {
+        const char *v = getenv("RECOMP_HIDDEN_COLUMN");
+        on = v && !strcmp(v, "1");
+    }
+    return on;
+#endif
+}
+
+/* 1 when the option gives the Bosman Edition's second page (the button), 0 with the column. */
+static int page_mode(void) { return !column_mode() && options_bool(OPT_HIDDEN_ATTRIBUTES); }
+
+/* The hidden attributes of the 4th column, in alphabetical order (Big Matches is Important Matches, Injury Prone is
+ * Injury Proneness: the full names do not fit a column of four, the patch's names do): from the staff record
+ * (Adaptability +0x56, Loyalty +0x59) or the player data; One On Ones and Penalties are stored relative to ability
+ * (as in Squad Hub, web/savedit.js ATTRIBUTES), the others as the rating. */
+enum { HID_RAW, HID_RELATIVE, HID_ONE_ON_ONES };
+static const struct { const char *name; int from_staff; uint32_t off; int kind; } HIDDEN[] = {
+    {"Adaptability", 1, 0x56, HID_RAW}, {"Consistency", 0, 0x21, HID_RAW}, {"Corners", 0, 0x22, HID_RAW},
+    {"Dirtiness", 0, 0x25, HID_RAW}, {"Big Matches", 0, 0x2c, HID_RAW}, {"Injury Prone", 0, 0x2d, HID_RAW},
+    {"Loyalty", 1, 0x59, HID_RAW}, {"Natural Fitness", 0, 0x34, HID_RAW}, {"One On Ones", 0, 0x35, HID_ONE_ON_ONES},
+    {"Penalties", 0, 0x38, HID_RELATIVE}, {"Versatility", 0, 0x42, HID_RAW},
+};
+#define HIDDEN_COUNT ((int)(sizeof HIDDEN / sizeof HIDDEN[0]))
+
+/* From the build 0x87a510 at 0x87a54f (hidden_attributes.py), at its start: whether this build draws four columns,
+ * and the 4th column's pair of area bytes after the game's three ([esp+0x4c..0x51] = 3, 2, 3, 2, 3, 2). */
+void rt_hidden_columns(uint32_t esp)
+{
+    groups.hidden = column_mode() && options_bool(OPT_HIDDEN_ATTRIBUTES);
+    if (!groups.hidden) return;
+    wr8(g_mem, esp + 0x52, 3);
+    wr8(g_mem, esp + 0x53, 2);
+}
+
+int rt_hidden_active(void) { return groups.hidden; }
 
 static uint32_t call_cdecl(uint32_t fn, int n, const uint32_t *args)
 {
@@ -129,10 +186,57 @@ static void hidden_cell(uint32_t to, int k, uint32_t viewer, uint32_t staff)
     wr8(g_mem, to + VALUE, value);
 }
 
-/* 1 when the profile uses the runtime's table: the groups layout, or the hidden attributes, which need it. */
+/* The cell of hidden attribute i (HIDDEN) at to: its value as the profile's getter gives the others, 0xf9 when the
+ * viewer does not know the player's hidden attributes (the knowledge check with the number 33, as hidden_cell). */
+static void column_cell(uint32_t to, int i, uint32_t viewer, uint32_t staff)
+{
+    uint32_t data = rd32(g_mem, staff + 0x61);
+    memset(g_mem + to, 0, CELL);
+    win_put_str(to, HIDDEN[i].name, VALUE - 1);
+    uint32_t known[3] = {viewer, staff, 33u};
+    uint8_t value;
+    if (!data) value = 0;
+    else if (!(call_cdecl(KNOWN, 3, known) & 0xff)) value = MASKED;
+    else if (HIDDEN[i].kind == HID_RAW) value = rd8(g_mem, (HIDDEN[i].from_staff ? staff : data) + HIDDEN[i].off);
+    else {
+        uint32_t a[2] = {data, (uint32_t)(int32_t)(int8_t)rd8(g_mem, data + HIDDEN[i].off)};
+        /* One On Ones of a player whose goalkeeper rating is under 14: the scaled rating, as the patch (0x5442f0). */
+        int scaled = HIDDEN[i].kind == HID_ONE_ON_ONES && (int8_t)rd8(g_mem, data + 0x0f) < 14;
+        value = (uint8_t)call_cdecl(scaled ? RATING_SCALED : RATING, 2, a);
+    }
+    wr8(g_mem, to + VALUE, value);
+}
+
+/* A heading (text) or blank (NULL) cell at to. */
+static void mark_cell(uint32_t to, const char *text)
+{
+    memset(g_mem + to, 0, CELL);
+    wr8(g_mem, to, MARK);
+    if (text) win_put_str(to + 1, text, VALUE - 2);
+}
+
+/* The 4th column at to, rows cells: with a heading (the groups) or without, the hidden attributes, then blanks. */
+static void hidden_column(uint32_t to, int rows, int heading, uint32_t viewer, uint32_t staff)
+{
+    int r = 0;
+    if (heading) { mark_cell(to, "Hidden"); r++; }
+    for (int i = 0; i < HIDDEN_COUNT && r < rows; i++, r++) column_cell(to + (uint32_t)r * CELL, i, viewer, staff);
+    for (; r < rows; r++) mark_cell(to + (uint32_t)r * CELL, NULL);
+}
+
+/* The runtime's table: the groups' three columns and, with the column, a 4th. The size stays the Bosman Edition's
+ * when the column cannot show (the desktop), so its memory is as the original's. */
+static uint32_t table_of_mode(void)
+{
+    if (!groups.table) groups.table = win_static_alloc((column_mode() ? TABLE_CELLS : GROUP_COLUMNS * GROUP_ROWS) * CELL);
+    return groups.table;
+}
+
+/* 1 when the profile uses the runtime's table in the groups layout: the option attribute_groups, or the second page
+ * of the hidden attributes, which needs it. The 4th column needs no groups. */
 static int own_table(void)
 {
-    return options_bool(OPT_ATTRIBUTE_GROUPS) || options_bool(OPT_HIDDEN_ATTRIBUTES);
+    return options_bool(OPT_ATTRIBUTE_GROUPS) || page_mode();
 }
 
 /* Called by the build 0x87a510 at 0x87a81e, when the game's table is full. esp is the build's stack
@@ -143,9 +247,22 @@ uint32_t rt_groups_cells(uint32_t esp)
     groups.first = TABLE + VALUE;
     groups.count = CELLS;
     groups.blank_value = 0;
-    if (!own_table() || !groups.widened) return groups.count;
+    if (!own_table() || !groups.widened) {
+        if (!groups.hidden) return groups.count;
+        /* Without the groups: the game's 36 cells, then the 4th column (12 rows, as the original's 12). */
+        uint32_t table = table_of_mode(), keep_esp = cpu.esp;
+        cpu.esp = esp - 64;
+        uint32_t staff = rd32(g_mem, esp + 0x20), viewer = rd32(g_mem, esp + 0x70);
+        memcpy(g_mem + table, g_mem + TABLE, CELLS * CELL);
+        if (staff) hidden_column(table + CELLS * CELL, HIDDEN_ROWS, 0, viewer, staff);
+        else for (int r = 0; r < HIDDEN_ROWS; r++) mark_cell(table + (CELLS + (uint32_t)r) * CELL, NULL);
+        cpu.esp = keep_esp;
+        groups.first = table + VALUE;
+        groups.count = CELLS + HIDDEN_ROWS;
+        return groups.count;
+    }
     groups.widened = 0;
-    if (!groups.table) groups.table = win_static_alloc(GROUP_COLUMNS * GROUP_ROWS * CELL);
+    table_of_mode();
     /* The generated code keeps its registers in locals: the calls of the game's functions below push
      * below the build's own stack. */
     uint32_t keep_esp = cpu.esp;
@@ -153,7 +270,7 @@ uint32_t rt_groups_cells(uint32_t esp)
     uint32_t staff = rd32(g_mem, esp + 0x20), viewer = rd32(g_mem, esp + 0x70);
     GroupLayout l;
     int keeper = staff ? is_keeper(rd32(g_mem, staff + 0x61)) : 0;
-    if (options_bool(OPT_HIDDEN_ATTRIBUTES) && staff && rd32(g_mem, staff + 0x61)) groups_layout_hidden(keeper, *page_of_slot(), &l);
+    if (page_mode() && staff && rd32(g_mem, staff + 0x61)) groups_layout_hidden(keeper, *page_of_slot(), &l);
     else groups_layout(keeper, &l);
     uint32_t to = groups.table;
     for (int c = 0; c < GROUP_COLUMNS; c++)
@@ -175,9 +292,13 @@ uint32_t rt_groups_cells(uint32_t esp)
             if (b) wr8(g_mem, to + 1, BUTTON_MARK);
             if (h || b) win_put_str(to + (b ? 2 : 1), b ? b : h, VALUE - 3);
         }
+    if (groups.hidden) {
+        if (staff) hidden_column(to, GROUP_ROWS, 1, viewer, staff);
+        else for (int r = 0; r < GROUP_ROWS; r++) mark_cell(to + (uint32_t)r * CELL, NULL);
+    }
     cpu.esp = keep_esp;
     groups.first = groups.table + VALUE;
-    groups.count = (uint32_t)(GROUP_COLUMNS * GROUP_ROWS);
+    groups.count = (uint32_t)((groups.hidden ? 4 : GROUP_COLUMNS) * GROUP_ROWS);
     return groups.count;
 }
 
@@ -239,7 +360,7 @@ void o_0088b2f0(void);
 RT_WRAP(0088b2f0, profile_tab_input)
 {
     int16_t w = (int16_t)rt_arg(0);
-    if (w >= 0 && options_bool(OPT_HIDDEN_ATTRIBUTES)) {
+    if (w >= 0 && page_mode()) {
         uint32_t display = rd32(g_mem, DISPLAYS + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
         if (rd16(g_mem, display + WIDGET_ID + (uint32_t)w * 0x18cu) == PAGE_ID) {
             int *page = page_of_slot();

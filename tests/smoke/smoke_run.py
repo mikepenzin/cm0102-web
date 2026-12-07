@@ -297,6 +297,9 @@ SAME_SAVE_RUNS = [
     # The hidden attributes column (groups.c): only the player profile changes, a screen these runs never open.
     ("hidden-on", {"faster_days": "off", "hidden_attributes": "on"}),
     ("hidden-off", {"faster_days": "off", "hidden_attributes": "off"}),
+    # The browser's 4th column of hidden attributes (groups.c column_mode; RECOMP_HIDDEN_COLUMN=1 asks for it natively).
+    ("hidden-column-on", {"faster_days": "off", "hidden_attributes": "on", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
+    ("hidden-column-off", {"faster_days": "off", "hidden_attributes": "off", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
     # All jobs together (all_jobs.c) and a chairman's attributes (chairman_attributes.c): only the Job Information list
     # and the staff profile change, screens these runs never open (tests/smoke/patch_options_run.py).
     ("jobs-on", {"faster_days": "off", "all_jobs_together": "on"}),
@@ -490,6 +493,8 @@ MATCH_RUNS = [
     ("manager-attr-off", {"manager_attributes": "off"}),
     ("hidden-on", {"hidden_attributes": "on"}),
     ("hidden-off", {"hidden_attributes": "off"}),
+    ("hidden-column-on", {"hidden_attributes": "on", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
+    ("hidden-column-off", {"hidden_attributes": "off", "_env": {"RECOMP_HIDDEN_COLUMN": "1"}}),
     ("jobs-on", {"all_jobs_together": "on"}),
     ("jobs-off", {"all_jobs_together": "off"}),
     ("chairman-on", {"chairman_attributes": "on"}),
