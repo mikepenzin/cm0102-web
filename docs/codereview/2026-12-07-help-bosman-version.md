@@ -154,3 +154,8 @@ The owner decided, through the orchestrator, that the version line goes to every
 The rule now says so: at e466abc0, .claude/skills/early-access/SKILL.md's "No" list names "the game's version line in
 Help (… the owner's decision of 7 December 2026: to everyone at once, no features.js key)". web/README.md says the
 same ("Information, not a feature"). That is the second fix I suggested.
+
+### Reviewer correction (2026-12-07 19:09 UTC), C50 verdict
+
+Two backticks in the C50 verdict print as \` (around cm0102-news-seen). Read them as plain backticks; the verdict
+stands.
