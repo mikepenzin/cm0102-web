@@ -26,6 +26,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #define WEB_GLOBAL_BASE 0x21000000u     /* the link option -sGLOBAL_BASE */
 #define WEB_HOST_LIMIT 0x5F000000u      /* the host heap stops 16 MB before the static block at 0x60000000 */
@@ -112,5 +113,25 @@ void rt_web_breathe(void)
     emscripten_sleep(0);
     last_yield = emscripten_get_now();
 }
+
+/* How far the guest heap has grown: its top (heap.c rt_heap_top, which never comes down) less its base, for the page's
+ * memory breadcrumb (web/breadcrumb.js): the next visit's sudden-stop report says how much the game held. */
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_heap_mark(void) { return rt_heap_top() - RT_HEAP_BASE; }
+
+/* The engine's memory (the WebAssembly memory, which grows with the guest heap), and the size of the save that the
+ * game loaded last (season.c load_game notes it: rt_web_note_save_loaded), for the same breadcrumb. */
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_memory_size(void) { return (uint32_t)emscripten_get_heap_size(); }
+static uint32_t save_loaded;
+void rt_web_note_save_loaded(const char *host_path)
+{
+    struct stat st;
+    save_loaded = host_path && stat(host_path, &st) == 0 && st.st_size > 0 ? (uint32_t)st.st_size : 0;
+}
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_save_loaded(void) { return save_loaded; }
+
+/* Whether the game is saving now: from the start of save_game_data 0x82e430 to its end (season.c's wrap). */
+static int saving_now;
+void rt_web_note_saving(int on) { saving_now = on; }
+EMSCRIPTEN_KEEPALIVE int rt_web_saving(void) { return saving_now; }
 
 #endif

@@ -31,6 +31,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
+import { createCrumbTracker, crumbLines } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -100,6 +101,18 @@ let visitBegan = 0;
 setInterval(() => {
   if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined });
 }, 10000);
+// The memory breadcrumb (breadcrumb.js): every 5 s while marked, and at once when the phase changes (download,
+// initialising, in game, saving), the mark keeps the engine's memory, the guest heap's top, the JavaScript heap (where
+// the browser tells it) and the sizes of the save loaded and of one being written, so the report of a sudden stop says
+// how much memory the tab held. A few numbers read, no work per frame. The phase is saving for the whole save (the
+// engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
+// the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
+const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null });
+for (const name of ['begin', 'step']) {
+  const own = visit[name];
+  visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
+}
+setInterval(() => crumbs.tick(), 5000);
 
 function log(text) {
   progress?.line(String(text));
@@ -1459,6 +1472,19 @@ function runEngine(files, info) {
       const idbfs = M.IDBFS || FS.filesystems.IDBFS;           // newer Emscripten has no FS.filesystems
       if (!skipWorkFiles(idbfs, (p) => Boolean(vault?.owns(p)))) log('page: this engine\'s IDBFS has no sets: the working files go to IndexedDB too');
       FS.mount(idbfs, {}, '/user');
+      // The breadcrumb's save being written (crumbSaves, above): the engine's opens of a .sav for writing, until its
+      // close. The save loaded the engine tells itself (rt_web_save_loaded).
+      const openFile = FS.open, closeFile = FS.close;
+      FS.open = function (path, flags, ...rest) {
+        const stream = openFile.call(this, path, flags, ...rest);
+        try { crumbs.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
+        return stream;
+      };
+      FS.close = function (stream, ...rest) {
+        const r = closeFile.call(this, stream, ...rest);
+        try { crumbs.closed(stream?.path); } catch { /* never stops a close */ }
+        return r;
+      };
       M.ENV.RECOMP_USER_DIR = '/user';                  // main.c: every write of the game goes there
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
@@ -2037,6 +2063,8 @@ async function start() {
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
+    // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
+    for (const line of crumbLines(lastStop)) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
     // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
