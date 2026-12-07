@@ -262,9 +262,10 @@ async function moveStep(info) {
       const what = await inventory().catch(() => null);
       if (!what || what.saves + what.older + what.sets > 0) return;
       const old = new URL(info.move.from[0]).host;
+      card.dataset.now = '1';                          // at the start box, before the download into this icon (cards.js)
       show(() => `<p><b>${esc(t('Your saves from the old icon'))}</b> ${esc(t('This icon keeps its own saves, apart from the old one. In the old icon ({old}), press Download all and save the zip to Files; then here, open Saved games, Upload a save…, and choose it. Keep the old icon until your save opens here.', { old }))}</p>
         <div class="row"><button id="move-ok">${esc(t('OK'))}</button></div>`);
-      on('move-ok', () => { try { localStorage.setItem(HOME_HINT_KEY, '1'); } catch { /* storage off */ } card.hidden = true; });
+      on('move-ok', () => { try { localStorage.setItem(HOME_HINT_KEY, '1'); } catch { /* storage off */ } card.hidden = true; delete card.dataset.now; });
       return;
     }
     history.replaceState(null, '', '/');
@@ -387,6 +388,8 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // has no Send to the developer.
 function fail(title, detail, { quiet = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
+  stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
+  try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
   if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
@@ -439,7 +442,7 @@ addEventListener('unhandledrejection', (e) => log(`page: ${errorText(e.reason)}`
 
 // ---- Before the engine: the listeners that must run ahead of SDL's, and the layout. ----
 
-let running = false, leaving = false;
+let running = false, leaving = false, stopped = false;
 // One tab at a time (myTurn, below): another tab took the game. turnGone at once, handedOver after this tab's last store;
 // from then on nothing of this tab writes the browser's storage.
 let turnGone = false, handedOver = false;
@@ -793,9 +796,10 @@ const whatsNew = mountWhatsNew({ account, log, storage: (() => { try { return lo
       pinch: () => help('help-pinch') })[where]?.();
   } });
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
-// The cards over the game, one at a time; none before the game runs, nor over What's new or the tour (cards.js).
+// The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
+// as before), nor over What's new or the tour (cards.js).
 const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card'],
-  held: () => !running || whatsNew.open || tour.open, onIdle: () => tryTour() });
+  held: () => (!running && !stopped) || whatsNew.open || tour.open, onIdle: () => tryTour() });
 // The tour of a first visit waits until no card shows and What's new is closed.
 let tourWanted = false;
 function tryTour() {
@@ -1703,6 +1707,8 @@ function requirements(info) {
 }
 
 function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
+  stopped = true;                                    // no game to wait for: the cards show with the box (cards.js)
+  try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   status(() => t('This browser cannot run the game'));
   const device = appleMobile(), system = device === 'iPad' ? 'iPadOS' : 'iOS';
   overlay(() => `<h1>${t('This browser cannot run the game')}</h1><ul>${problems.map((p) => `<li>${esc(shown(p))}</li>`).join('')}</ul>

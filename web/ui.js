@@ -2,8 +2,7 @@
 // question before the page is left, and the screen kept awake.
 
 // A short message at the bottom of the game, one at a time: a message that comes while another shows waits for it, and
-// the one showing then stays at most MIN_SHOWN from its start. The same text again only moves its time on.
-const MIN_SHOWN = 2500, WAITING = 4;
+// each shows for its own time (an error 8-12 s); none is dropped unseen. The same text again only moves its time on.
 const waiting = [];
 let current = null;
 export function toast(text, { ms = 2600, kind = '' } = {}) {
@@ -11,13 +10,9 @@ export function toast(text, { ms = 2600, kind = '' } = {}) {
   if (!host) return;
   if (current?.isConnected && current.textContent === text) { clearTimeout(current.timer); current.timer = setTimeout(nextToast, ms); return; }
   const same = waiting.find((w) => w.text === text);
-  if (same) { same.ms = ms; return; }
+  if (same) { same.ms = Math.max(same.ms, ms); return; }
   waiting.push({ text, ms, kind });
-  while (waiting.length > WAITING) waiting.shift();
-  if (!current?.isConnected) { nextToast(); return; }
-  // The one showing makes room: it ends MIN_SHOWN after its start, or at its own end if that is sooner.
-  clearTimeout(current.timer);
-  current.timer = setTimeout(nextToast, Math.max(0, Math.min(current.ends, current.began + MIN_SHOWN) - Date.now()));
+  if (!current?.isConnected) nextToast();
 }
 function nextToast() {
   current?.remove();
@@ -27,11 +22,9 @@ function nextToast() {
   const el = document.createElement('div');
   el.className = `toast ${w.kind}`;
   el.textContent = w.text;
-  el.began = Date.now();
-  el.ends = el.began + w.ms;
   host.appendChild(el);
   current = el;
-  el.timer = setTimeout(nextToast, waiting.length ? Math.min(w.ms, MIN_SHOWN) : w.ms);
+  el.timer = setTimeout(nextToast, w.ms);
 }
 
 // A wheel or a trackpad over a focused number field: Chrome steps its value at each tick, and a trackpad's swipe sends

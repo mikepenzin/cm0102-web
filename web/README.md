@@ -1278,11 +1278,12 @@ latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
 the monthly draw's card and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
-the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs, while
-What's new is open or while the tour runs; a card marked `data-now` shows even then (a move of the saves the player
-started, an address where the game no longer runs, the old address that opens the new one by itself). The tour waits
-for any card. Toasts come one at a time too (`ui.js`): one that comes while another shows waits, and the one showing
-then ends at most 2.5 s after it began.
+the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs (a start
+that stops shows them with its error box, as before), while
+What's new is open or while the tour runs; a card marked `data-now` shows even then (a new Home Screen icon's "Your saves from the old icon", at
+the start box; a move of the saves the player started, an address where the game no longer runs, the old address that opens the new one by itself). The tour waits
+for any card. Toasts come one at a time too (`ui.js`): one that comes while another shows waits for it, each shows for
+its own time (an error 8-12 s), and none is dropped unseen (`test/toast.test.js`).
 
 ## Languages
 
