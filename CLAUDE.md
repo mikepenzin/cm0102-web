@@ -42,9 +42,9 @@ Keeping sessions and reviews cheap (the owner's decision of 7 December 2026, fro
   which in the handoff. Those runs stay the author's: most of them (same-save, engine builds, real-data tests) do not run in
   CI. Where CI is green on the handed-off head, the reviewer does not rerun the full suites; it runs the edge cases it picks
   and the touched flow, and names them in the review file.
-- Review by risk: a docs-only branch gets one light pass (no browser run). Code keeps the full review; game code, saves,
-  payments, sign-in and deletion keep both the review's checks and the owner's questions ("what can a player no longer see
-  or do?").
+- Review by risk: a docs-only branch gets one light pass (no browser run). Code keeps the full review. Risk decides only
+  the checks (game code, saves, payments, sign-in and deletion get the most); every review of a change to code still asks
+  "what can a player no longer see or do?" (the 7 December lesson above).
 - A handoff is the branch, the head SHA, the checks run and their result, and a few lines on what changed and what was
   tested. No pasted logs.
 - The orchestrator works from handoffs and branch commits; it reads a session's transcript only when something is stuck.
