@@ -232,13 +232,14 @@ static const Row rows[] = {
     {4, OPT_HIDE_GREY, ROW_SWITCH, "Hide unavailable", "Best XI leaves out\nplayers who cannot play"},
     {4, OPT_SQUAD_COLUMNS, ROW_CHOICE, "Squad columns", "Widescreen only\nWhen a squad opens next", squad_text, squad_word},
     {4, OPT_GOAL_DIFFERENCE, ROW_SWITCH, "Goal difference", "When a table opens next"},
-    /* This fork's own options (the browser page's Settings, Patches; each in early access first, options_lock). */
-    {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes above 20", "When a profile opens next"},
-    {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
-    {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
+    /* This fork's own options (the browser page's Settings, Patches; each in early access first, options_lock). The
+     * labels are short for the original's label column (weights_two); the page's rows keep their longer names. */
+    {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
+    {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
+    {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your attributes", "Your manager's profile\nWhen a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
-    {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
-    {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
+    {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen", "A chairman's attributes\nWhen a profile opens next"},
+    {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
     {4, OPT_ATTRIBUTE_SCHEME, ROW_CHOICE, "Best attributes", "Bosman colours\nWhen a screen opens next", scheme_text, scheme_word},
