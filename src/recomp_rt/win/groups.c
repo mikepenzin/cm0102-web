@@ -305,6 +305,12 @@ uint32_t rt_groups_cells(uint32_t esp)
 uint32_t rt_groups_table(void) { return groups.first; }
 uint32_t rt_groups_count(void) { return groups.count; }
 
+/* Without the groups the table has 12 rows (the game's 36 cells in three columns, or with the 4th column 48 in four).
+ * The build asks for as many rows as fit at the text's height: 12 at the normal size, but 8 with the Bosman Edition's
+ * text_size = large (0.8.0, text_size.c), so the table scrolled (a player's report of 7 December 2026: "all the stats
+ * used to be in one view"). The area gets the 12 rows as it gets the groups' 13, and draws them in its height. */
+#define PLAIN_ROWS 12
+
 /* From the area create wrap (display.c): the attribute area of the profile gets 13 rows, in classic
  * mode too (Q125: 13 rows of 17 pixels, the font's rows are 18, and no text clips on the screenshots). Arguments of the area
  * create: 0x6e, y1, 0x30c, y2, columns, weights, rows. */
@@ -312,7 +318,8 @@ void groups_area_before(void)
 {
     if (rd32(g_mem, cpu.esp) != rt_site_profile_area) return;
     groups.widened = own_table();
-    if (groups.widened && (int)(rt_arg(6) & 0xff) < GROUP_ROWS) wr32(g_mem, cpu.esp + 4 + 4 * 6, (uint32_t)GROUP_ROWS);
+    int rows = (int)(rt_arg(6) & 0xff), want = groups.widened ? GROUP_ROWS : PLAIN_ROWS;
+    if (rows < want) wr32(g_mem, cpu.esp + 4 + 4 * 6, (uint32_t)want);
 }
 
 /* The button of the hidden attributes in place of a label of the table, with its area, column, row, style, flags
