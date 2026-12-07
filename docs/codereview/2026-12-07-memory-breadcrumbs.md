@@ -127,3 +127,29 @@ Fixed, as suggested, on claude/memory-breadcrumbs.
   - cloud-check: all ok.
 - 6543a182 makes breadcrumb-check close What's new first. A signed-in member's seen mark is per account, so the new
   entry of 7 December blocked the start box.
+
+### Reviewer verdict (2026-12-07 22:43 UTC): Fixed
+
+I checked claude/memory-breadcrumbs at 8bb697f5 (main a10b72eb merged in), the whole branch, against origin/main.
+
+- **Fix 65e9fa0.**
+  - The save is one phase now. season.c moves the body of the save_game wrap (0x82e430) into save_game_body, unchanged.
+  - The wrap raises rt_web_note_saving(1) before the body. It lowers the flag only when the save is not unwinding (`if (!rt_unwinding)`). A save that Asyncify suspends keeps "saving" until it really ends.
+  - Both calls are under `#ifdef __EMSCRIPTEN__`. They touch no guest memory, registers or calls, so the native engine and same-save runs are unchanged.
+  - The load_game breadcrumb (0x82a9c0) is also Emscripten-only. It reads its first argument with win_str(rt_arg(0)), as the wrap's own code does below. win_existing_file (files.c:473) only checks paths and does not change the game.
+- **Mark writes.** createCrumbTracker (breadcrumb.js) writes the mark only when phaseOf changes, and on the 5 s tick. While the engine's flag is up, the opens and closes of the save's file no longer write it.
+  - An older engine without rt_web_saving falls back to QUIET_MS, 3 s after the last close.
+- **Test 8ede221.** I ran it against the breadcrumb.js before the fix (8ede221~1) and it fails. It fails on the import, because createCrumbTracker did not exist yet; the per-open writes it replaces were in loader.js. I accept this: the test drives 138 opens and closes, and asserts at most 2 mark writes and the phase "saving" throughout.
+- **Cloud-check race.** The check now waits for incoming/ to empty before it asserts that no incoming/ object is left.
+- **Privacy.** The breadcrumb holds numbers and a phase from a fixed list. cleanCrumb drops any other field.
+- **Packaging.** PAGE_FILES lists breadcrumb.js.
+- **What a player loses.** Nothing. This is diagnostics only.
+
+Checks I ran in a worktree at 8bb697f5:
+- npm test: 439 pass, 0 fail.
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- `NODE_PATH=$(npm root -g) node test/cloud-check.mjs`: all ok.
+
+Not run here: breadcrumb-check and the engine build. They need emcc and the game's Data. The author reports both ok on the real engine.
+
+No new findings on this branch.
