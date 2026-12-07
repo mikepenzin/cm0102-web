@@ -26,7 +26,9 @@ function league() {
     for (let k = 0; k < 40; k++) nameRow(table, `${stem}${k}`, 0, 1 + (k % 5));
     for (let k = 0; k < 10; k++) nameRow(table, `${stem}Ar${k}`, 1, 1);
   }
-  return new DataSet({ ...fakeDataSet(), ...ds.output() });
+  const files = { ...fakeDataSet(), ...ds.output() }, out = new DataSet(files);
+  out.filesAll = files;                                              // the bytes, for a fresh DataSet of them
+  return out;
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const ageOf = (p, season = 2001) => season - p.born.year - (p.born.month >= 7 ? 1 : 0);
@@ -68,7 +70,7 @@ test('each style: best 11 and the rest in their bands of the league, the ages of
   const ds = league(), prof = leagueProfile(ds, 0), P = (q) => prof.percentile('ca', q);
   const band = { pro: [[65, 85], [28, 52]], semi: [[40, 60], [10, 32]], amateur: [[15, 35], [0, 22]] };
   for (const style of STYLES) {
-    const s = makeSquad(ds, 0, { style, seed: 3 });
+    const s = makeSquad(ds, 1, { style, seed: 3, from: 0 });            // AC Milan fitted to Serie A, Juventus's league
     const first = s.filter((p) => p.slot.first), rest = s.filter((p) => !p.slot.first);
     assert.equal(first.length, 11, style);
     if (band[style]) {
@@ -91,7 +93,7 @@ test('each style: best 11 and the rest in their bands of the league, the ages of
 });
 
 test('nations and names: mostly the club\'s nation, foreigners of the league\'s nations, no real pair, none twice', () => {
-  const ds = league(), s = makeSquad(ds, 0, { style: 'pro', seed: 5, size: 30 });
+  const ds = league(), s = makeSquad(ds, 1, { style: 'pro', seed: 5, size: 30, from: 0 });
   const home = s.filter((p) => p.nation === 0).length;
   assert.ok(home >= 18 && home < 30, `home ${home}`);
   assert.ok(s.every((p) => p.nation === 0 || p.nation === 1));
@@ -135,4 +137,19 @@ test('the club\'s defaults by style: reputation from the league, cash the game u
     assert.ok(x.reputation >= 1 && x.reputation <= 8000 && x.cash > 0 && x.cash < 1.5 * x.reputation ** 2, style);
   }
   assert.ok(clubDefaults(ds, 0, 'amateur').reputation < clubDefaults(ds, 0, 'pro').reputation);
+});
+
+test('C54: the generator reads the data set as it is now: after addMade the same seed gives what a fresh data set of the same bytes gives, and no pair twice', () => {
+  const files = league().filesAll;
+  const ds = new DataSet(files);
+  const first = makeSquad(ds, 1, { style: 'pro', seed: 4, size: 16, from: 0 });         // reads the data set (and kept caches before)
+  for (const p of first) ds.addMade(p);                                        // the made players are now in the data set
+  const again = makeSquad(ds, 1, { style: 'pro', seed: 9, size: 16, from: 0 });
+  const fresh = makeSquad(new DataSet({ ...files, ...ds.output() }), 1, { style: 'pro', seed: 9, size: 16, from: 0 });
+  assert.deepEqual(again, fresh, 'the same squad as on a fresh data set of the same bytes');
+  const pairs = new Set(first.map((p) => `${p.names.first},${p.names.second}`));
+  assert.ok(again.every((p) => !pairs.has(`${p.names.first},${p.names.second}`)), 'no pair a made player has');
+  // The made club's own players count neither in its league nor as donors: the league reads as before them.
+  const before = leagueProfile(new DataSet(files), 1, { exclude: 1 }), after = leagueProfile(ds, 1, { exclude: 1 });
+  assert.deepEqual([after.ca, after.foreign], [before.ca, before.foreign]);
 });
