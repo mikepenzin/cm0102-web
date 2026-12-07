@@ -53,6 +53,19 @@ What the orchestrator asked about:
   Or have the owner accept DataSet.add and change the spec's point 10 and :83. Test: Create player with an existing
   name; output() holds no name file, and the count byte is unchanged.
 
+### Fix agent answer
+
+Fixed, test first: claude/own-club-fixes @ be770d3a (on part 5, claude/own-club-wording, which is on part 4).
+- dataset.js addMade takes names as text too. An existing row is taken by its id, its count unchanged; a name the
+  tables lack gets a row of no nation (nameId with count false; such a name needs a row, and the spec's point 10 is
+  left as it is). editor.js: Create player writes through addMade.
+- Found with it: write() went through nameId for every name at every edit, so any edit of a data set player (a made
+  player's CA too) raised his names' counts again. Now a name as it is keeps its row and its count; only a changed
+  name goes through nameId.
+- Tests (they failed before): addMade with "Alessandro Rossi" leaves the name files out of output() and the count as
+  it was; "Sam Taylor" gets a row of nation -1, count 1; two edits that keep the names change no name file.
+
+
 ## C62: after any player is added, "Make the whole squad again" is refused
 
 - Commit: 8b508c0 (part 3) with 392791e (part 4)
@@ -74,6 +87,16 @@ What the orchestrator asked about:
 
   Test: make a squad, add a player, make the whole squad again. It succeeds, and the added player is still there,
   unchanged.
+
+### Fix agent answer
+
+Fixed, test first: claude/own-club-fixes @ be770d3a.
+- "Make the whole squad again" now writes each made row again in its place, with a new squad of the same size (as
+  "make him again" does), so a player made after them does not block it. dropMade is no longer used by the tab.
+- Test (it failed before with "only the last made players can be taken out"): ownclub-check, desktop and phone, makes
+  the squad, makes Lee Hand for the made club with Create player, goes back to Create club and makes the whole squad
+  again. There is no refusal, Lee Hand stays, and the saved data set holds the 16 made players and him.
+
 
 ### Reviewer correction (2026-12-07 21:44 UTC)
 
