@@ -129,4 +129,9 @@ void rt_web_note_save_loaded(const char *host_path)
 }
 EMSCRIPTEN_KEEPALIVE uint32_t rt_web_save_loaded(void) { return save_loaded; }
 
+/* Whether the game is saving now: from the start of save_game_data 0x82e430 to its end (season.c's wrap). */
+static int saving_now;
+void rt_web_note_saving(int on) { saving_now = on; }
+EMSCRIPTEN_KEEPALIVE int rt_web_saving(void) { return saving_now; }
+
 #endif

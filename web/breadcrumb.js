@@ -64,3 +64,48 @@ export function crumbLines(stop, now = Date.now()) {
   const when = c.at ? `, ${Math.round((now - c.at) / 1000)} s before this visit` : '';
   return [`page: memory at the last breadcrumb (${c.phase ?? 'unknown phase'}${when}): ${parts.join(', ')}`];
 }
+
+// How long after the last close of a save file the page counts the save as over, with an engine that does not tell
+// (no rt_web_saving): one save opens temp_save_file.sav about 138 times (review C48).
+export const QUIET_MS = 3000;
+
+// The breadcrumb of the running page. visit: the mark (lastvisit.js); module(): the engine's Module, or null. The
+// phase is "saving" for the whole save: the engine's flag (rt_web_saving, season.c's wrap of save_game_data 0x82e430),
+// else from the first write open of a .sav to QUIET_MS after its last close. The mark is written when the phase changes
+// and on the timer (tick), not at each open or close of a save's file.
+export function createCrumbTracker({ visit, module = () => null, now = () => Date.now() }) {
+  let writing = null, open = false, lastClose = 0, phase = null;
+  const engineSaving = () => {
+    const m = module();
+    try { return typeof m?._rt_web_saving === 'function' ? Boolean(m._rt_web_saving()) : null; } catch { return null; }
+  };
+  const saving = () => {
+    const e = engineSaving();
+    if (e !== null) return e;
+    return open || (lastClose > 0 && now() - lastClose < QUIET_MS);
+  };
+  const write = () => {
+    if (!visit.active) return;
+    const s = saving();
+    if (!s) writing = null;
+    phase = phaseOf(visit.currentStep, s);
+    let size;
+    const m = module();
+    if (s && writing) { try { size = m?.FS?.stat(writing).size; } catch { /* gone */ } }
+    visit.crumb(memoryCrumb({ module: m, phase, writing: size, now: now() }));
+  };
+  const onChange = () => { if (visit.active && phaseOf(visit.currentStep, saving()) !== phase) write(); };
+  return {
+    tick: write,                                       // the timer (every 5 s)
+    phaseMayChange: onChange,                          // a step of the visit
+    opened(path, flags) {                              // an open of a file by the engine
+      if (typeof path !== 'string' || !/\.sav$/i.test(path)) return;
+      const writes = typeof flags === 'string' ? /[wa+]/.test(flags) : (flags & 3) !== 0;
+      if (!writes) return;
+      writing = path;
+      open = true;
+      onChange();
+    },
+    closed(path) { if (writing && path === writing) { open = false; lastClose = now(); onChange(); } },
+  };
+}

@@ -31,7 +31,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { crumbLines, memoryCrumb, phaseOf } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -104,23 +104,15 @@ setInterval(() => {
 // The memory breadcrumb (breadcrumb.js): every 5 s while marked, and at once when the phase changes (download,
 // initialising, in game, saving), the mark keeps the engine's memory, the guest heap's top, the JavaScript heap (where
 // the browser tells it) and the sizes of the save loaded and of one being written, so the report of a sudden stop says
-// how much memory the tab held. A few numbers read, no work per frame. The save being written comes from the engine's
-// opens of a .sav (the hook in the start, below), until it closes the file.
-const crumbSaves = { loaded: 0, writing: null };
-let crumbPhase = null;
-function crumbNow() {
-  if (!visit.active) return;
-  let writing;
-  if (crumbSaves.writing) { try { writing = window.Module.FS.stat(crumbSaves.writing).size; } catch { /* gone */ } }
-  crumbPhase = phaseOf(visit.currentStep, Boolean(crumbSaves.writing));
-  visit.crumb(memoryCrumb({ module: window.Module ?? null, phase: crumbPhase, loaded: crumbSaves.loaded, writing }));
-}
-const crumbOnPhase = () => { if (visit.active && phaseOf(visit.currentStep, Boolean(crumbSaves.writing)) !== crumbPhase) crumbNow(); };
+// how much memory the tab held. A few numbers read, no work per frame. The phase is saving for the whole save (the
+// engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
+// the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
+const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null });
 for (const name of ['begin', 'step']) {
   const own = visit[name];
-  visit[name] = (...a) => { own(...a); crumbOnPhase(); };
+  visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
 }
-setInterval(crumbNow, 5000);
+setInterval(() => crumbs.tick(), 5000);
 
 function log(text) {
   progress?.line(String(text));
@@ -1452,17 +1444,12 @@ function runEngine(files, info) {
       const openFile = FS.open, closeFile = FS.close;
       FS.open = function (path, flags, ...rest) {
         const stream = openFile.call(this, path, flags, ...rest);
-        try {
-          if (typeof path === 'string' && /\.sav$/i.test(path)) {
-            const writes = typeof flags === 'string' ? /[wa+]/.test(flags) : (flags & 3) !== 0;
-            if (writes) { crumbSaves.writing = stream.path ?? path; crumbOnPhase(); }
-          }
-        } catch { /* the hook never stops an open */ }
+        try { crumbs.opened(stream?.path ?? path, flags); } catch { /* the hook never stops an open */ }
         return stream;
       };
       FS.close = function (stream, ...rest) {
         const r = closeFile.call(this, stream, ...rest);
-        try { if (crumbSaves.writing && stream?.path === crumbSaves.writing) { crumbNow(); crumbSaves.writing = null; crumbOnPhase(); } } catch { /* never stops a close */ }
+        try { crumbs.closed(stream?.path); } catch { /* never stops a close */ }
         return r;
       };
       M.ENV.RECOMP_USER_DIR = '/user';                  // main.c: every write of the game goes there

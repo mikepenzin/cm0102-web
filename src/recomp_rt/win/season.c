@@ -304,7 +304,7 @@ static int save_too_big(void)
 /* The save of a game, cdecl (path, flags): 1 when the file is written. The file at path is whole when it
  * returns: with the option bit 0x20000000 the save writes temp_save_file.sav and renames it to path first
  * (0x82e5cb, 0x82f684). The test saves of testrun.c and the Auto Save (0x7617d8) come here too. */
-RT_WRAP(0082e430, save_game)
+static void save_game_body(void)
 {
     win_save_begin();
     if (!season_code_on()) {
@@ -359,6 +359,21 @@ RT_WRAP(0082e430, save_game)
              rt_season_year, (rt_season_year + 1) % 100);
     season_box("Save Game", text);
     if (!rt_unwinding) cpu.eax = 0;             /* the result of a failed save */
+}
+
+/* The browser's memory breadcrumb (web/breadcrumb.js) counts the whole save as one phase: the flag is up from the
+ * start of the save to its end (host/web.c rt_web_saving). A save opens temp_save_file.sav about 138 times. While the
+ * Asyncify engine suspends inside the save the wrap returns with rt_unwinding set: the save is not over then. */
+RT_WRAP(0082e430, save_game)
+{
+#ifdef __EMSCRIPTEN__
+    void rt_web_note_saving(int on);
+    rt_web_note_saving(1);
+#endif
+    save_game_body();
+#ifdef __EMSCRIPTEN__
+    if (!rt_unwinding) rt_web_note_saving(0);
+#endif
 }
 
 #define RECORD 0x6bu
