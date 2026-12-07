@@ -183,6 +183,26 @@ site on 0.8.2, withdraw 0.8.2, then a main site on 0.8.3 must give `held('0.8.2'
   withdraws nothing (the next commit on the same branch; README, Preview).
 - **Still withdrawn as before:** a preview ahead of the main site. Same test: 0.8.4 is withdrawn and held on 0.8.3.
 
+### Reviewer verdict (2026-12-07 15:46 UTC): Fixed
+
+Evidence:
+- **260f8db:** the main site writes `preview/main.json` at each start (`mainRuns`, server.mjs). `withdraw()` writes
+  nothing when the preview's release is not newer than the main site's.
+- **8d19bad:** `--stop-preview` reads the main site's files.json `game` and deploy/preview's release. It stops before
+  `fly secrets set` when the preview's release is not newer, and names `fly scale count 0` instead.
+- **My repro, in Node with preview.mjs of b000c6c and an in-memory store:**
+  - after a promote (a main site on 0.8.2, then `withdraw()` of 0.8.2), `withdraw` returns null;
+  - a main site on 0.8.3 then gives `held('0.8.2')` false;
+  - a preview ahead of the main site (0.8.4 on a main site of 0.8.3) is still withdrawn and held.
+- **Tests on b000c6c:**
+  - web/ `npm test`: 391 pass, 0 fail (features.test.js included);
+  - early-check: all ok;
+  - promote-guard-test and bosman-guard-test: all ok.
+- **The merge of origin/main (709f534) in b000c6c:** web/README.md has no conflict markers. The section "The preview
+  of an update" sits beside "Features and their checks". The `preview` row (README:850, Runs CI) quotes two
+  early-check.mjs lines ("the preview, a Club Legend: …", "the preview, a Squad Player: …"), which features.test.js
+  finds in the file.
+
 ## C30: a save the preview sends between the main site's list and its download comes into the main site's folder anyway
 
 - Commit: 0842f3f, web/account.js:334-353 (`down`) and :358-374 (`keepBoth`); web/cloud.mjs:968-975 (`getSave`) and
