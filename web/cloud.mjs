@@ -756,7 +756,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // docs say a failed condition on a DELETE answers 412 but list If-Match only for PutObject), it is a DELETE with
   // If-Match. Where it does not (deleteHonoursIfMatch finds out once, on a scratch key), the record is blanked with a
   // conditional PUT instead, which Tigris documents: { on: false, swept }, nothing of the member, the key kept. A
-  // refused removal (412: written meanwhile) keeps the record and the cache as they are.
+  // refused removal (412: written meanwhile), or one that failed, keeps the record and the cache as they are. Only a 412
+  // with the object still there proves the store honours If-Match (review C56): any other answer means the safe way, and
+  // is asked again at the next sweep; a yes is kept for the server's life.
   let honours = null;
   function deleteHonoursIfMatch() {
     honours ??= (async () => {
@@ -774,7 +776,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         return false;
       } finally { await s3.delete(key).catch(() => {}); }
     })();
-    return honours;
+    const asked = honours;
+    asked.then((yes) => { if (!yes && honours === asked) honours = null; });      // a no is asked again next time
+    return asked;
   }
   async function sweepMembers() {
     try {
@@ -787,14 +791,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         if (!m || !m.email || running(m)) continue;                 // a blank record (no email) is left alone
         held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
         if (held.has(normalEmail(m.email))) continue;
-        const removed = (await deleteHonoursIfMatch())
-          ? await s3.delete(key, { ifMatch: got.etag })
-          : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: got.etag })) !== null;
+        let removed = false;
+        try {
+          removed = (await deleteHonoursIfMatch())
+            ? await s3.delete(key, { ifMatch: got.etag })
+            : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: got.etag })) !== null;
+        } catch (err) { log(`cloud: a membership record not swept (${err.message}): kept`); }
         if (!removed) { kept++; continue; }                         // written meanwhile (a renewal): it stays, and its cache
         members.delete(normalEmail(m.email));
         gone++;
       }
-      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, ${honours && await honours ? 'deleted' : 'blanked'}`);
+      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, removed`);
       if (kept) log(`cloud: ${kept} membership record(s) written while the sweep ran: kept`);
       return gone;
     } catch (err) { log(`cloud: membership records not swept: ${err.message}`); return 0; }

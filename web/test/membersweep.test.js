@@ -120,6 +120,25 @@ test('a store that ignores If-Match on DELETE: found out at the start; the sweep
     assert.ok(!(await cloud.memberships()).members.some((m) => m.email === null), 'the admin page lists no blank record');
     const n = logs.length;
     await cloud.sweepMembers();
-    assert.equal(logs.slice(n).filter((l) => /deleted|blanked/.test(l)).length, 0, 'a blank record is left alone');
+    assert.equal(logs.slice(n).filter((l) => /removed|not swept/.test(l)).length, 0, 'a blank record is left alone');
+  } finally { fake.close(); }
+});
+
+test('C56: only a 412 proves the store honours If-Match on DELETE; a 409 does not, and the next sweep asks again', async () => {
+  const fake = await fakeS3();                                       // a store that honours it, but answers one 409 first
+  const logs = [];
+  try {
+    const s3 = createS3({ endpoint: fake.endpoint, bucket: fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+    // The store layer: a 409 on a conditional DELETE is no "refused because another version"; it is an error.
+    const etag = await s3.put('scratch/c56', Buffer.from('x'));
+    fake.conflictDeletes(1);
+    await assert.rejects(s3.delete('scratch/c56', { ifMatch: etag }), (err) => err.status === 409);
+    assert.ok(fake.objects.has('scratch/c56'));
+    const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 's'.repeat(40), google: google.google,
+      log: (l) => logs.push(l), coffee: { secret: SECRET, url: 'https://buymeacoffee.com/someone/membership', levels: levelsFromEnv({}) } });
+    fake.conflictDeletes(1);
+    assert.equal(await cloud.deleteHonoursIfMatch(), false, 'a 409 proves nothing: the safe way');
+    assert.equal(await cloud.deleteHonoursIfMatch(), true, 'asked again, and the 412 proves it');
+    assert.ok(![...fake.objects.keys()].some((k) => k.startsWith('meta/probe')), 'no probe key left');
   } finally { fake.close(); }
 });

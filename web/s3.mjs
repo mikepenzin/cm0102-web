@@ -206,12 +206,13 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       const xml = r.body.toString(), all = (name) => [...new Set([...xml.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, 'g'))].map((m) => unxml(m[1])))];
       return { origins: all('AllowedOrigin'), methods: all('AllowedMethod') };
     },
-    // ifMatch: only that version (If-Match: <etag>); resolves to false when the store refuses (412: another version
-    // now, 409: a conflict), true when it is deleted (or was not there). A store may ignore If-Match on a DELETE:
-    // cloud.mjs finds out at its start (deleteHonoursIfMatch) before it relies on this.
+    // ifMatch: only that version (If-Match: <etag>); resolves to false when the store answers 412 (another version
+    // now), true when it is deleted (or was not there); any other answer throws (a 409 conflict too: it proves nothing
+    // about the version, review C56). A store may ignore If-Match on a DELETE: cloud.mjs finds out
+    // (deleteHonoursIfMatch) before it relies on this.
     async delete(key, { ifMatch = null } = {}) {
       const r = await request('DELETE', key, ifMatch ? { headers: { 'if-match': ifMatch } } : {});
-      if (ifMatch && (r.status === 412 || r.status === 409)) return false;
+      if (ifMatch && r.status === 412) return false;
       if (r.status !== 204 && r.status !== 200 && r.status !== 404) throw fail(r, `delete ${key}`);
       return true;
     },
