@@ -825,8 +825,10 @@ function mountReplay(info) {
   const go = (how) => {
     if (box.hidden) return;
     try {
+      // A returning player who reloads: only What's new's markers go (the tour, the cards' own stay as they are). A new
+      // player: every marker of the start.
       for (const k of Object.keys(localStorage)) {
-        if (k.startsWith('cm0102-news-seen') || ['cm0102-tour-seen', 'cm0102-draw-seen', HOME_HINT_KEY].includes(k)) localStorage.removeItem(k);
+        if (k.startsWith('cm0102-news-seen') || (how === 'new' && ['cm0102-tour-seen', 'cm0102-draw-seen', HOME_HINT_KEY].includes(k))) localStorage.removeItem(k);
       }
       sessionStorage.setItem(REPLAY_KEY, how);
     } catch { return; }
@@ -842,7 +844,7 @@ function mountReplay(info) {
 // The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
 // time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
-  seenElsewhere: () => !replay && account.me?.user?.shown?.tour === true,
+  seenElsewhere: () => replay !== 'new' && account.me?.user?.shown?.tour === true,
   onSeen: () => { if (!replay && account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },
   onStart: () => cards.refresh(),
   onEnd: () => { cards.refresh(); if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); } });
