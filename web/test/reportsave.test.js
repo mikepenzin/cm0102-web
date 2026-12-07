@@ -120,6 +120,14 @@ test('a report that names the save in play: that save of the report\'s account, 
     assert.equal(r.headers.get('x-save-chosen'), 'named');
     assert.equal(gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), 'the game in play');
 
+    // A report the player sent (Send to the developer): the player chose what goes with it (its own saveUrl), so this
+    // route serves nothing for it, whatever the account keeps (code review C39).
+    const sent = (await stats.send({ message: 'boom', log: ['a'], engine: 'v1', play: 'Leeds.sav' }, { sub: PLAYER })).key;
+    assert.equal(JSON.parse(store.m.get(sent).toString()).id, `g:${PLAYER}`, 'a sent report of the account');
+    const sentAnswer = await get(sent);
+    assert.equal(sentAnswer.status, 404, 'a sent report: 404, though the account has saves');
+    await sentAnswer.arrayBuffer();
+
     // A guest's report keeps no save name (code review C40): the route could never use it.
     const guest = (await stats.report({ anon: ANON, message: 'boom', log: ['a'], engine: 'v1', play: 'John Smith Leeds.sav' }, null)).key;
     assert.ok(!('play' in JSON.parse(store.m.get(guest).toString())), 'no save name in a guest\'s report');

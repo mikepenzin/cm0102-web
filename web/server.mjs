@@ -439,6 +439,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET' }); return; }
     const key = url.searchParams.get('key') ?? '';
     const r = await stats.reportFile(key);
+    // A report the player sent: the player chose what goes with it (its saveUrl above), so nothing here (review C39).
+    if (r?.sent) { json(res, 404, { error: 'a report the player sent: its own save, if any, is its saveUrl' }); return; }
     const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(r?.id ?? ''))?.[1];
     const at = Date.parse(r?.at ?? '');
     const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
