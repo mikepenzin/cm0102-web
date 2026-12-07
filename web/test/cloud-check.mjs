@@ -999,6 +999,41 @@ try {
     await rctx.close();
   }
 
+  // ---- Review C41: a save in the cloud, then the server asks for a reload (a promote). Delete and Remove from the cloud
+  // say, in the player's words, to reload first; the save stays here, and the delete is not half done. ----
+  {
+    const dctx2 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    let refuse = false, deletes = 0;
+    await dctx2.route('**/api/saves**', (r) => {
+      if (r.request().method() === 'DELETE') deletes++;
+      if (!refuse) return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await dctx2.newPage();
+    p.on('pageerror', (e) => errors.push(`C41: ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await waitFor('the cloud save here', async () => (await localNames(p)).includes('From iPad.sav'));
+    refuse = true;
+    await p.click('#saves-open');
+    const row = p.locator('#saves-list tr', { hasText: 'From iPad.sav' }).first();
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(800);
+    const said = (await p.textContent('#saves-note').catch(() => '')) ?? '';
+    check('C41: Delete of a save in the cloud while sync waits for a reload: a sentence of the tables, to reload first',
+      /Reload the page to delete a save that is in the cloud/.test(said) && !/paused until the page is reloaded/.test(said), said);
+    check('C41: the save stays here (no half-done delete)', (await localNames(p)).includes('From iPad.sav'));
+    const before = deletes;
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(500);
+    check('C41: once paused, Delete asks the server nothing', deletes === before && (await localNames(p)).includes('From iPad.sav'), `${deletes - before} more`);
+    await dctx2.close();
+  }
+
   check('no page errors', errors.length === 0, errors.join('; '));
   check('the server logged no failure', !logs.some((l) => /fail|not written|not read/.test(l)), logs.join('; '));
 } finally {
