@@ -237,8 +237,8 @@ try {
     await p.fill('#editor-new-name', 'Scout set');
     await p.click('#editor-new');
     await p.waitForSelector('#editor .ed-row', { timeout: 30000 });
-    check('a data set: no Scout tab (its tabs: Players and Create club)', !(await p.isVisible('#editor-tab-scout'))
-      && (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,ownclub');
+    check('a data set: no Scout tab (its tabs: Players, Create club and Create player)', !(await p.isVisible('#editor-tab-scout'))
+      && (await p.$$eval('#editor-tabs [data-pane]:not([hidden])', (b) => b.map((x) => x.dataset.pane))).join() === 'players,ownclub,ownplayer');
     await ctx.close();
   }
   {

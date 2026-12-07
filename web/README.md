@@ -886,7 +886,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
-| `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again") |
+| `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) and the Create player tab | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again", "Create player: the form") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
@@ -1109,6 +1109,13 @@ data set (the bar's button) writes it all; the tab then starts again. The key cl
 `cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
 `test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access); shots on the game's own
 data: `test/ownclub-shots.mjs <game folder> <out>`.
+
+**Create player (`ownclub.js` `mountOwnPlayer`; the same key `own-club`).** A data set's tab beside Create club (the
+spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
+the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
+any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
+made there since the data set was opened, each opening in the player editor. Check: `test/ownclub-check.mjs`
+("Create player: the form", "the player is made").
 
 **Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts
 (`docs/features/ideas/create-your-own-club/README.md`). `takeOver` makes a club of

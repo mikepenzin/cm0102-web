@@ -1424,4 +1424,10 @@ export default {
   "← Squad": "← Plantilla",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Un jugador creado: en una base de datos, su habilidad actual (CA) fija su nivel, y los atributos su perfil.",
   "Create club": "Crear club",
+  "Create player": "Crear jugador",
+  "Create the player": "Crear el jugador",
+  "← Create player": "← Crear jugador",
+  "Made here": "Creados aquí",
+  "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Un jugador creado a mano: tú como joven promesa de 16 años, por ejemplo. Se une al club que elijas: tu club creado o cualquier club de la base de datos.",
+  "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Habilidad actual (CA) y potencial (PA) hasta 200. Club: tu club creado o cualquier club; vacío para un jugador libre.",
 };

@@ -1424,4 +1424,10 @@ export default {
   "← Squad": "← Selectie",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Een gemaakte speler: in een dataset bepaalt zijn huidige kwaliteit (CA) zijn niveau, en de eigenschappen zijn profiel.",
   "Create club": "Club oprichten",
+  "Create player": "Speler maken",
+  "Create the player": "Speler maken",
+  "← Create player": "← Speler maken",
+  "Made here": "Hier gemaakt",
+  "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Een speler die je zelf maakt: jijzelf als wonderkind van 16, bijvoorbeeld. Hij gaat naar de club die je kiest: je gemaakte club of elke club van de dataset.",
+  "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Huidige kwaliteit (CA) en potentieel (PA) tot 200. Club: je gemaakte club of elke club; leeg voor een transfervrije speler.",
 };

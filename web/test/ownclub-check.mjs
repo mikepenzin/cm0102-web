@@ -185,6 +185,25 @@ try {
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     check(`${label}: the tab starts again; the made club is in its league under its name`, /Harbour Rovers/.test(await p.textContent('#editor-ownclub')));
+    // Create player: the new-player form as Create player; a 16-year-old with potential 200 for the made club.
+    await p.click('#editor-tab-ownplayer');
+    await p.waitForSelector('#editor-form [data-f="first"]');
+    check(`${label}: Create player: the form, its title and the Early access badge`, (await p.textContent('#editor-form .ed-name h3')) === 'Create player'
+      && await visible(p, '#editor-form .early-badge') && (await p.textContent('#editor-apply')) === 'Create the player');
+    const applyAt = await boxes(p, '#editor-apply');
+    check(`${label}: Create the player has the height of the other steps' buttons`, applyAt.length === 1 && Math.abs(applyAt[0].height - nextAt[0].height) < 1, JSON.stringify([applyAt, nextAt]));
+    await p.fill('[data-f="first"]', 'Sam');
+    await p.fill('[data-f="second"]', 'Taylor');
+    await p.fill('[data-f="born"]', '1985-03-14');
+    await p.fill('[data-f="ca"]', '60');
+    await p.fill('[data-f="pa"]', '200');
+    await p.fill('[data-f="club"]', 'Harbour Rovers (Italy)');
+    await shot(p, `own-club-6-create-player-${label}`);
+    await p.click('#editor-apply');
+    await p.waitForFunction(() => /Sam Taylor/.test(document.getElementById('editor-ownplayer').textContent));
+    const made = await p.textContent('#editor-ownplayer');
+    check(`${label}: the player is made: listed in the tab with CA 60 and PA 200, at Harbour Rovers; Save shows`, /Sam Taylor/.test(made) && /60\/200/.test(made)
+      && /Harbour Rovers/.test(made) && await visible(p, '#editor-save'), made.slice(0, 200));
     await ctx.close();
   }
 
@@ -194,6 +213,9 @@ try {
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub .early-locked');
     check(`${who}: the locked line in the tab, no club list`, !(await p.$('#editor-ownclub [data-oc-club]')) && (who !== 'signed out' || await visible(p, '#editor-ownclub [data-early-signin]')));
+    await p.click('#editor-tab-ownplayer');
+    await p.waitForSelector('#editor-ownplayer .early-locked');
+    check(`${who}: Create player: the locked line, no form`, !(await p.$('#editor-form [data-f="first"]')));
     await ctx.close();
   }
   {

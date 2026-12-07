@@ -1424,4 +1424,10 @@ export default {
   "← Squad": "← Trupp",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "En skapad spelare: i ett dataset bestämmer hans nuvarande förmåga (CA) hans nivå, och egenskaperna hans profil.",
   "Create club": "Skapa klubb",
+  "Create player": "Skapa spelare",
+  "Create the player": "Skapa spelaren",
+  "← Create player": "← Skapa spelare",
+  "Made here": "Skapade här",
+  "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "En spelare skapad för hand: du själv som 16-årigt underbarn, till exempel. Han går till klubben du väljer: din skapade klubb eller vilken klubb som helst i datauppsättningen.",
+  "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Nuvarande förmåga (CA) och potential (PA) upp till 200. Klubb: din skapade klubb eller vilken klubb som helst; tom för en kontraktslös spelare.",
 };
