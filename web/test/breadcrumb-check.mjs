@@ -40,12 +40,15 @@ try {
   const reports = [];
   await ctx.route('**/api/report', (r) => { try { reports.push(JSON.parse(r.request().postData() ?? '{}')); } catch { /* not JSON */ } return r.fulfill({ status: 204, body: '' }); });
   const start = async (p) => {
+    // What's new shows before the start box; the signed-in member's mark is per account, so close it as a player does.
+    await p.waitForSelector('#go, #canvas[data-engine="1"], #whatsnew[open]', { timeout: 600000 });
+    if (await p.locator('#whatsnew[open]').isVisible().catch(() => false)) await p.click('#whatsnew-ok');
     await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 600000 });
     if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
   };
   let p = await ctx.newPage();
   await p.goto(BASE);
-  await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'on'); });
+  await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); localStorage.setItem('cm0102-stats', 'on'); });
   await p.reload();
   await start(p);
   await p.waitForFunction(() => window.Module?.FS && /recomp: rules table/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 600000 });
