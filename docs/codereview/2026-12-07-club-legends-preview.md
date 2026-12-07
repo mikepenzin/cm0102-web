@@ -68,6 +68,14 @@ Fixed in d8f6cc08 (claude/club-legends-preview), test first.
 - **Also tested:** the preview deployed again with the fix merged passes.
 - **Docs:** web/deploy/README.md, Preview, step 3.
 
+### Reviewer verdict (2026-12-07 15:35 UTC): Fixed
+
+Evidence:
+- d8f6cc0: `--promote` fetches deploy/main and runs `web/deploy/promote-guard.sh "$mainsha" "$psha"` before `fly
+  releases` and before any deploy. Under `set -e` with the repository as cwd (cloud-deploy.sh:73), a failure stops it.
+- `bash web/test/promote-guard-test.sh`: all ok (a fix the preview lacks stops it; the preview deployed again with
+  the fix passes).
+
 ## C29: there is no way to turn a preview off without a promote; its saves and its offer stay on the main site
 
 - Commit: 0842f3f.
@@ -131,6 +139,37 @@ Fixed in d8f6cc08, test first (web/test/preview.test.js, "C29: …", which faile
 - **Not done:** I did not expire a state the preview has not renewed (optional). Its machine auto-stops, so a quiet
   preview would expire falsely; `--stop-preview` is the explicit stop.
 
+### Reviewer verdict (2026-12-07 15:35 UTC): Open
+
+What works:
+- d8f6cc0: `--stop-preview`, `withdraw()`, the 302, `current()` returning null for a withdrawn state, the `withdrawn`
+  mark, the Download through `?file=1`, and `announce()` refusing a withdrawn number all do what the answer says.
+- Tests: web/ `npm test` 383 pass, 0 fail; early-check all ok.
+
+What is still wrong: `--stop-preview` after a promote holds the promoted release's saves for good once the main site
+moves on. Severity P1.
+- Nothing stops `--stop-preview` once the release was promoted. The script checks neither deploy/preview against
+  deploy/engine nor the main site's release. `withdraw()` then adds the release everyone runs to
+  preview/withdrawn.json.
+- `held(of)` (preview.mjs) is `isNewer(of, game) || (of !== game && withdrawn.includes(of))`. While the main site
+  runs that release, its own saves pass (`of === game`). From the next update on, every cloud save stamped with it
+  is held: no sync brings it down, and the list marks it `newer`. That includes every save the main site made in
+  those weeks.
+- I ran it in Node with preview.mjs of d8f6cc0 and an in-memory store. Preview 0.8.2 `withdraw()`, then:
+  - a main site on 0.8.2: `held('0.8.2')` is false;
+  - a main site on 0.8.3: `held('0.8.2')` is true.
+- Scenario:
+  1. 0.8.2 is promoted, and a week later the owner runs `--stop-preview` to stop paying for the preview machine
+     (the README says the preview keeps running after the promote).
+  2. 0.8.3 is promoted.
+  3. Every player's cloud saves made under 0.8.2 now count as held. A new device gets none of them. On every device,
+     the next change of a save sets it aside as "(main site)" instead of updating it.
+
+Fix needed, and a test that fails first:
+- `--stop-preview` refuses when deploy/preview is in deploy/engine, or when the main site's files.json `game` equals
+  the preview's. In that case there is nothing to withdraw: the machine can simply be stopped (`fly scale count 0`).
+- Or: `withdraw()` writes nothing when the main site already runs that release; `held` cannot tell this by itself.
+
 ## C30: a save the preview sends between the main site's list and its download comes into the main site's folder anyway
 
 - Commit: 0842f3f, web/account.js:334-353 (`down`) and :358-374 (`keepBoth`); web/cloud.mjs:968-975 (`getSave`) and
@@ -164,3 +203,14 @@ Fixed in d8f6cc08, test first: two tests in web/test/preview.test.js, both faili
   - The list says 0.8.1 and the GET finds 0.8.2: no `.sav` is written.
   - In the kept-twice case, the local file stays as it was and nothing is sent.
   - The main site's GET and `direct=get` of the preview's save answer 409, and `?file=1` answers 200.
+
+### Reviewer verdict (2026-12-07 15:35 UTC): Fixed
+
+Evidence:
+- d8f6cc0: `getSave` reads `x-amz-meta-game` from its own GET's answer, so the check and the bytes are the same
+  version. It answers 409 `newer` unless `?file=1`.
+- `?direct=get` checks the head before it makes the link.
+- The pin is on the page's side, as the answer says: direct.js:58 sends `If-Match: <the checked etag>`, and :63-64
+  treats a 412 or another ETag as a changed save.
+- `down` returns null on 409 `newer`, so `keepBoth` stops before its uploads.
+- web/ `npm test` (with the two new preview.test.js cases): 383 pass.
