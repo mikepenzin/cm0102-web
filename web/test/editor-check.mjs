@@ -66,6 +66,9 @@ async function dataSets(p, label) {
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
   await p.waitForSelector('#editor-form [data-f="first"]');
+  // The spec's point 3 (Create your own club): the editor says how a data set's player gets his level.
+  check(`${label}: a data set player's form says CA sets his level, the attributes his shape`,
+    /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
   check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
     && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
   await p.fill('[data-f="Finishing"]', '20');
@@ -217,7 +220,9 @@ try {
     }
     const note = await p.textContent('#editor-note');
     check(`${label}: a change tells what the game cannot show as asked`, /Heading shows \d+: with this ability the game cannot show it as asked/.test(note), note);
-    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === 'Save the game file (1 changed)');
+    // A phone's head has the short label, the full one as its title (the owner, 7 December 2026).
+    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === (touch ? 'Save (1)' : 'Save the game file (1 changed)')
+      && (await p.getAttribute('#editor-save', 'title')) === 'Save the game file (1 changed)', await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent));
     const written = await fileOf(p, '/user/Juventus 2001-07-29.sav');
