@@ -83,6 +83,18 @@ version line and the early-access rule).
   - Keep `!replay` only in onSeen, so nothing is sent.
   - Test in early-check: after the returning replay's Got it and the game's start, no tour.
 
+### Fix agent answer
+
+Fixed. Test first: 5f60f08f, early-check "replay as a returning player: no tour once the game runs, as a returning
+player who reloads". It failed. Fix: f8f962b1.
+- As a returning player now removes only What's new's markers (cm0102-news-seen and its accounts' keys).
+  cm0102-tour-seen, cm0102-draw-seen and cm0102-home-hint-seen stay.
+- The tour's seenElsewhere is `replay !== 'new' && shown.tour === true`, so the account's tour counts unless the
+  replay is as a new player.
+- onSeen still sends nothing while any replay is on.
+- As a new player clears every marker of the start, as before.
+- README updated. early-check: 53 ok, all ok, on f8f962b1.
+
 ## C51: Help's new "Game version" line has no features.js key, while the early-access rule counts anything a player can newly see
 
 - Commit: b4f829c4 (web/loader.js showRelease, web/index.html `#help-version`, web/README.md "Information, not a
@@ -111,3 +123,14 @@ version line and the early-access rule).
 ### Reviewer correction (2026-12-07 19:01 UTC), C51
 
 The commit is b4f829c0, not b4f829c4.
+
+### Fix agent answer
+
+The owner decided, through the orchestrator on 7 December 2026, that the version line goes to everyone at once, with no
+features.js key. Please mark this Accepted on that basis.
+
+I was asked to add "the game's version line in Help" to the early-access skill's "No" list, quoting that decision. The
+session's permission check refused my edit to .claude/skills/early-access/SKILL.md (a rule file), so I left it
+unchanged and did not try another way. The orchestrator or the owner can add the line:
+`the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which version they
+are on; the owner's decision of 7 December 2026: to everyone at once, no features.js key)`.
