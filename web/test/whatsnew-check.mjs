@@ -182,6 +182,59 @@ try {
     await ctx.close();
   }
 
+  // One browser, two accounts and a guest: what one of them saw is never another's. Alice dismisses the panel; Bob
+  // signs in on the same browser: Bob's account is not marked, and Bob gets the panel; Alice again: none; the guest's
+  // dismissal is the guest's alone.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'off'); });
+    await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
+    const store = { alice: null, bob: null };
+    let who = 'alice';
+    const meOf = (name) => (name ? { ...SIGNED_IN(store[name]), user: { ...SIGNED_IN(store[name]).user, email: `${name}@example.com`, name } }
+      : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } });
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }));
+    await ctx.route('**/api/account/shown', (r) => {
+      const body = JSON.parse(r.request().postData());
+      if (who && body.news) store[who] = body.news;
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify({ shown: { news: who ? store[who] : null, tour: true } }) });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`accounts: ${e.message}`));
+    const switchTo = async (name) => {
+      who = name;
+      await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+      await p.waitForFunction((email) => (document.getElementById('account-open').textContent.includes('Sign in')) === !email, name, { timeout: 10000 }).catch(() => {});
+      await p.waitForTimeout(800);
+    };
+    const visit = async () => {
+      await p.goto(site.BASE);
+      return p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 8000 }).then(() => true, () => false);
+    };
+    check('accounts: Alice, a returning browser: the panel', await visit());
+    await p.locator('#whatsnew-ok').click();
+    await p.waitForTimeout(500);
+    check('accounts: Alice\'s Got it is kept with Alice', store.alice === LATEST, JSON.stringify(store));
+    await switchTo(null);
+    await switchTo('bob');
+    check('accounts: Bob signs in on the same browser: Bob\'s account is not marked', store.bob === null, JSON.stringify(store));
+    check('accounts: Bob still gets the panel', await visit());
+    await p.locator('#whatsnew-ok').click();
+    await p.waitForTimeout(500);
+    check('accounts: Bob\'s Got it is kept with Bob', store.bob === LATEST, JSON.stringify(store));
+    who = 'alice';
+    check('accounts: Alice again: no panel', !(await visit()));
+    store.alice = null; store.bob = null;
+    who = null;
+    check('accounts: signed out, a guest: the panel (neither account\'s dismissal counts for the guest)', await visit());
+    await p.locator('#whatsnew-ok').click();
+    await p.waitForTimeout(500);
+    check('accounts: the guest\'s Got it marks no account', store.alice === null && store.bob === null, JSON.stringify(store));
+    await switchTo('alice');
+    check('accounts: Alice signs in after the guest dismissed: Alice\'s account is not marked', store.alice === null, JSON.stringify(store));
+    await ctx.close();
+  }
+
   // A Club Legend: the features early for them under New for you, with Show me, which takes them there once the game runs.
   {
     const legend = SIGNED_IN('2026-01-01');
