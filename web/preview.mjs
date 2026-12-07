@@ -19,6 +19,7 @@ import { join } from 'node:path';
 
 export const STATE_KEY = 'preview/state.json';
 export const WITHDRAWN_KEY = 'preview/withdrawn.json';
+export const MAIN_KEY = 'preview/main.json';           // the release the main site runs, written at its start
 
 // The release named in a text: bosman-base.txt ("... Release 0.8.1 (tag v0.8.1)") or game.txt ("0.8.1").
 export function gameOf(text) {
@@ -70,9 +71,22 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
       return isNewer(of, game) || (channel !== 'preview' && of !== game && (await withdrawn()).includes(of));
     },
     async withdrawn() { return withdrawn(); },
-    // The preview, stopped without a promote (CM_PREVIEW_STOPPED): no longer offered, its release held for good.
+    // The main site, at its start: the release it runs (preview/main.json), so a promoted release is never withdrawn.
+    async mainRuns() {
+      if (channel === 'preview' || !s3 || !game) return null;
+      await s3.put(MAIN_KEY, Buffer.from(JSON.stringify({ game, at: new Date(now()).toISOString() })), { type: 'application/json' });
+      return game;
+    },
+    // The preview, stopped without a promote (CM_PREVIEW_STOPPED): no longer offered, its release held for good. Refused
+    // when the main site runs that release (or a later one) already: it was promoted, and its saves are everyone's
+    // (review C29: withdrawing it would hold the main site's own saves once the main site moves on).
     async withdraw() {
       if (channel !== 'preview' || !s3 || !game) return null;
+      const mainGame = (await readKey(MAIN_KEY).catch(() => null))?.game ?? null;
+      if (mainGame && !isNewer(game, mainGame)) {
+        log(`preview: ${game} is not withdrawn: the main site runs ${mainGame} already (it was promoted)`);
+        return null;
+      }
       const list = await readKey(WITHDRAWN_KEY).catch(() => null);
       const games = [...new Set([...(Array.isArray(list) ? list : []), game])];
       await s3.put(WITHDRAWN_KEY, Buffer.from(JSON.stringify(games)), { type: 'application/json' });

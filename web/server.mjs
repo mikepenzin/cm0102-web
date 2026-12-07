@@ -818,6 +818,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (stopped) preview.withdraw().catch((err) => console.log(`preview: not withdrawn: ${err.message}`));
   else if (channel) preview.announce().catch((err) => console.log(`preview: not announced: ${err.message}`));
   if (stopped) console.log('the preview: withdrawn (CM_PREVIEW_STOPPED): every visitor goes to the main site');
+  if (!channel) preview.mainRuns().catch((err) => console.log(`preview: the main site's release not written: ${err.message}`));
   if (!channel) preview.withdrawn().then((gone) => { if (inv.game && gone.includes(inv.game)) console.log(`release ${inv.game} was withdrawn as a preview: its saves count as this site's; give the next build a new number`); }).catch(() => {});
   let welcome = async () => {}, hello = async () => {};    // set below, once the mailer is there
   // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.

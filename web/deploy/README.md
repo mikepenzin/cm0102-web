@@ -177,7 +177,9 @@ waits for that and deletes `deploy/preview`, so nothing can promote it. The main
 once (within a minute), and the saves made there stay held in the cloud: Saved games says the preview has ended and
 offers each as a Download. Give the next build of the update a new number: a withdrawn number is not offered again,
 and a site that runs that very number takes its saves as its own (its log says so). The next `--preview` deploy
-clears `CM_PREVIEW_STOPPED`.
+clears `CM_PREVIEW_STOPPED`. A promoted preview is not withdrawn: the script stops when the main site's `files.json`
+`game` is that release already, and the preview's server refuses too (the main site writes its release to
+`preview/main.json` at each start), so the main site's own saves are never held once it moves on (review C29).
 
 While a preview runs, a fix for the main site goes on a branch from `deploy/main` (the commit the main site runs; from
 `deploy/engine` before the first deploy that sets it), reviewed as usual, and `cloud-deploy.sh --from <that commit>`.

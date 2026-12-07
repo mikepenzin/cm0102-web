@@ -338,3 +338,19 @@ test('C29: a preview withdrawn without a promote: no offer on the main site, its
   await next.announce();
   assert.equal((await m.preview.current())?.game, '0.8.3');
 });
+
+test('C29 (again): a preview already promoted cannot be withdrawn: the main site\'s own release never goes on the withdrawn list', async () => {
+  const objects = new Map();
+  const s3 = { getBuffer: async (k) => objects.get(k) ?? null, put: async (k, b) => { objects.set(k, b); } };
+  const main = createPreview({ s3, game: '0.8.2', cacheMs: 0 });
+  await main.mainRuns();                                         // the main site, at its start: it runs 0.8.2 now
+  const preview = createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.2', cacheMs: 0 });
+  assert.equal(await preview.withdraw(), null, 'refused: everyone has that release');
+  assert.equal(objects.has('preview/withdrawn.json'), false);
+  const later = createPreview({ s3, game: '0.8.3', cacheMs: 0 });
+  assert.equal(await later.held('0.8.2'), false, 'the main site moves on: its saves of 0.8.2 are its own');
+  // A preview ahead of the main site is withdrawn as before.
+  const ahead = createPreview({ s3, channel: 'preview', url: 'https://preview.cm0102.app', game: '0.8.4', cacheMs: 0 });
+  assert.ok(await ahead.withdraw());
+  assert.equal(await later.held('0.8.4'), true);
+});

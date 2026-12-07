@@ -112,6 +112,18 @@ sys.exit(1 if d['missing'] or len(d['engines']) < 2 else 0)" || fail=1
 
 if [[ $stop -eq 1 ]]; then
   echo "== withdraw the preview ($preview_app) without a promote"
+  # Not a release the main site runs already (it was promoted: its saves are everyone's; review C29). The preview's
+  # server refuses it too (preview/main.json); this stops before its app is touched.
+  mgame="$(curl -fsS -m 30 "$main_site/files.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("game") or "")')"
+  pgame=""
+  if git fetch -q origin deploy/preview 2>/dev/null; then
+    pgame="$(git show FETCH_HEAD:docs/web-port/bosman-base.txt 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  fi
+  echo "the main site runs ${mgame:-an unknown release}; the preview ${pgame:-an unknown release}"
+  if [[ -n "$mgame" && -n "$pgame" ]] && ! python3 -I -c 'import sys; a, b = ([int(x) for x in v.split(".")] for v in sys.argv[1:]); sys.exit(0 if a > b else 1)' "$pgame" "$mgame"; then
+    echo "the main site runs $mgame already: the preview's $pgame was promoted, so there is nothing to withdraw" >&2
+    exit 1
+  fi
   "$fly" secrets set -a "$preview_app" CM_PREVIEW_STOPPED=1      # restarts it: its server withdraws its release
   for _ in $(seq 1 30); do
     loc="$(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$preview_site/")"
