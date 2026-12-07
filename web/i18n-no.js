@@ -1348,4 +1348,7 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan leses igjen. Det er tilbake i listen.",
   "{name} can be read again: reload the page to see it.": "{name} kan leses igjen: last inn siden på nytt for å se det.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Fjerne {name} for godt? Denne nettleseren kan ikke lese det, og dette kan ikke angres.",
+  "no such style": "den stilen finnes ikke",
+  "a squad has 16 to 30 players": "en tropp har 16 til 30 spillere",
+  "no free name for a made player": "ingen ledig navn til en laget spiller",
 };

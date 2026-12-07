@@ -1348,4 +1348,7 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kann wieder gelesen werden. Der Spielstand ist wieder in der Liste.",
   "{name} can be read again: reload the page to see it.": "{name} kann wieder gelesen werden: Lade die Seite neu, um den Spielstand zu sehen.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} endgültig entfernen? Dieser Browser kann den Spielstand nicht lesen, und das lässt sich nicht rückgängig machen.",
+  "no such style": "diesen Stil gibt es nicht",
+  "a squad has 16 to 30 players": "ein Kader hat 16 bis 30 Spieler",
+  "no free name for a made player": "kein freier Name für einen erstellten Spieler",
 };

@@ -1348,4 +1348,7 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} peut de nouveau être lu. Il est de retour dans la liste.",
   "{name} can be read again: reload the page to see it.": "{name} peut de nouveau être lu : rechargez la page pour le voir.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Retirer {name} définitivement ? Ce navigateur ne peut pas le lire, et c'est irréversible.",
+  "no such style": "ce style n'existe pas",
+  "a squad has 16 to 30 players": "un effectif compte de 16 à 30 joueurs",
+  "no free name for a made player": "aucun nom libre pour un joueur créé",
 };

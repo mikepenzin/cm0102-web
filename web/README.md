@@ -1087,6 +1087,20 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
 code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
 
+**Create your own club: the squad generator (`clubgen.js`).** Being built in parts
+(`docs/features/ideas/create-your-own-club/README.md`); this part has no screen yet. `makeSquad(ds, club, { style,
+size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in
+22) for the club's league, read from the data set itself (`leagueProfile`: the CA and PA of the league's players, its
+foreign share and nations, its clubs' reputations). Styles, by percentile of the league's CA: Professional (best 11 at
+about P75, the rest P40), Semi-professional (P50, P20), Amateur (P25, P10, ages 18 to 36), Youth-driven (5 or 6 older
+players at P50 to P75, the rest 17 to 21 with the league's PA at P60 to P95 and CA by the game's youth rule, below the
+league's median). PA from CA by age as in the data; attributes from a donor of similar CA and position, as the game
+fills an attribute of 0; names from the rows of the player's nation, picked as the game picks them, never a pair a
+real person has. The same seed gives the same squad; `makePlayer` makes one slot again. `clubDefaults` gives the made
+club's reputation (from its league's clubs), cash (below what the game uses) and status by style. Tests:
+`test/clubgen.test.js`; on the game's own data `CM_GAME_DIR=… node --test test/clubgen-real.test.js` (every style in its
+band in six leagues, three seeds each).
+
 ## The page around the game
 
 - The game fills the page: the canvas has the picture's shape (1280x800, or 800x600 in classic mode), as large as

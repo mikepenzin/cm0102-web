@@ -1348,4 +1348,7 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan weer gelezen worden. Hij staat weer in de lijst.",
   "{name} can be read again: reload the page to see it.": "{name} kan weer gelezen worden: laad de pagina opnieuw om hem te zien.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} voorgoed weghalen? Deze browser kan hem niet lezen, en dit kan niet ongedaan worden gemaakt.",
+  "no such style": "die stijl bestaat niet",
+  "a squad has 16 to 30 players": "een selectie heeft 16 tot 30 spelers",
+  "no free name for a made player": "geen vrije naam voor een gemaakte speler",
 };

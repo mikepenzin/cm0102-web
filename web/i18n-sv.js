@@ -1348,4 +1348,7 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan läsas igen. Det finns i listan igen.",
   "{name} can be read again: reload the page to see it.": "{name} kan läsas igen: ladda om sidan för att se det.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Ta bort {name} för gott? Den här webbläsaren kan inte läsa det, och det går inte att ångra.",
+  "no such style": "den stilen finns inte",
+  "a squad has 16 to 30 players": "en trupp har 16 till 30 spelare",
+  "no free name for a made player": "inget ledigt namn för en skapad spelare",
 };
