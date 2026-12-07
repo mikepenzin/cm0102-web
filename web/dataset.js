@@ -302,7 +302,9 @@ export class DataSet {
   // of two nations in turn would put the first nation's names on the new rows alone. The builder skips a row with no
   // nation and does not end a run there (0x53988c..0x53989b), so a new row has none (-1). Its count stays at 100, the
   // highest of the game's data: the pickers compare it as a signed byte (0x539cf3), so above 127 it would never win.
-  nameId(table, text) {
+  // count: false (addMade, Create player and the made squad; code review C61): an existing row as it is, its count
+  // unchanged, so only a name the tables lack adds a row (no nation, count 1).
+  nameId(table, text, { count = true } = {}) {
     const t = nameBytes(text);
     if (!t && table === 15) return 0;                            // row 0 of the common names is empty: no common name
     if (!this.nameIndex[table]) {
@@ -313,7 +315,7 @@ export class DataSet {
     const m = this.nameIndex[table];
     if (m.has(t)) {
       const r = this.row(table, m.get(t));
-      if (r[0x3b] < MAX_NAME_COUNT) { r[0x3b]++; this.touch(table); }
+      if (count && r[0x3b] < MAX_NAME_COUNT) { r[0x3b]++; this.touch(table); }
       return m.get(t);
     }
     const id = this.count(table), r = new Uint8Array(60);
@@ -373,9 +375,15 @@ export class DataSet {
       writeDate(s, 0x3e, GAME_START);
     }
     const nation = clamp(f.nation, 0, this.count(4) - 1);
-    set32(s, 0x04, ids ? ids.first : this.nameId(13, f.first));
-    set32(s, 0x08, ids ? ids.second : this.nameId(14, f.second));
-    set32(s, 0x0c, ids ? ids.common : this.nameId(15, f.common));
+    // A name as it is keeps its row and its count: only a changed name goes through nameId (an edit of a made player
+    // or of any player moves no name count then, code review C61).
+    const named = (table, off, text) => {
+      const now = i32(s, off);
+      return now >= 0 && this.name(table, now) === nameBytes(text) ? now : this.nameId(table, text);
+    };
+    set32(s, 0x04, ids ? ids.first : named(13, 0x04, f.first));
+    set32(s, 0x08, ids ? ids.second : named(14, 0x08, f.second));
+    set32(s, 0x0c, ids ? ids.common : named(15, 0x0c, f.common));
     if (f.born) { const b = this.bornIn(f.born); writeDate(s, 0x10, b); set16(s, 0x18, b.year); }
     set32(s, 0x1a, nation);
     set32(s, 0x1e, f.nation2 >= 0 ? clamp(f.nation2, 0, this.count(4) - 1) : -2);
@@ -511,12 +519,22 @@ export class DataSet {
   // A made player (the squad of a made club, or Create player): a new player as add writes him, with names as ids of
   // rows the name tables have already (f.names = { first, second, common }), so no name row is added and no count
   // moves (docs/research/2026-12-06-own-club-generated-players.md, section 7). Returns his staff row.
+  // A name may also be given as its text (Create player): the row of that text, its count unchanged, or a new row
+  // when the tables lack it (nameId with count false).
   addMade(f) {
-    const n = f.names ?? {};
+    const given = f.names ?? {}, n = {};
     for (const [k, table] of [['first', 13], ['second', 14], ['common', 15]]) {
-      if (!(Number.isInteger(n[k]) && n[k] >= 0 && n[k] < this.count(table))) refuse({ key: 'no such name' });
+      if (typeof given[k] === 'string') { nameBytes(given[k]); continue; }
+      if (!(Number.isInteger(given[k]) && given[k] >= 0 && given[k] < this.count(table))) refuse({ key: 'no such name' });
+      n[k] = given[k];
     }
-    const id = this.add(f);
+    if (!(typeof given.common === 'string' ? nameBytes(given.common) : this.name(15, given.common))
+      && !((typeof given.first === 'string' ? nameBytes(given.first) : this.name(13, given.first))
+        && (typeof given.second === 'string' ? nameBytes(given.second) : this.name(14, given.second)))) {
+      refuse({ key: 'a player needs a first name and a surname, or a common name' });
+    }
+    for (const [k, table] of [['first', 13], ['second', 14], ['common', 15]]) if (typeof given[k] === 'string') n[k] = this.nameId(table, given[k], { count: false });
+    const id = this.add({ ...f, names: n });
     this.made.add(id);
     return id;
   }

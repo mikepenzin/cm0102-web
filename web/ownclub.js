@@ -254,12 +254,13 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     ds.write(row, f);
   }
 
+  // The whole squad again: each made row written again in its place (a player made after the squad, with Create player
+  // or Add a player, comes after these rows, so they cannot be taken out from the end; code review C62).
   function againAll() {
     const ds = model();
     try {
-      ds.dropMade(s.rows);
       const squad = makeSquad(ds, s.club, { style: s.style, size: s.rows.length, seed: seedNow(), attrs: ATTRIBUTES });
-      s.rows = squad.map((p) => ds.addMade(p));
+      s.rows.forEach((r, k) => ds.write(r, squad[k]));
       s.squad = squad;
       for (const r of s.rows) changed(r);
       say(() => t('A new squad. Save the data set to keep the changes.'));
@@ -332,7 +333,8 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
 
 // Squad Hub's Create player tab (the spec's point 10; features.js 'own-club', the same key as Create club): a player
 // made by hand in a data set, the player editor's own new-player form (names, birth, nation, positions, CA and PA up to
-// 200, attributes, any club or none), written by DataSet.add as Add a player does. The list column says what it is
+// 200, attributes, any club or none), written by DataSet.addMade as the made squad is (no name count moves). The list
+// column says what it is
 // and lists the players made here since the data set was opened; each opens in the player editor.
 // showNew(): the new-player form; showPlayer(row): a player's form. model(): the open DataSet or null.
 export function mountOwnPlayer({ box, form, body, model, access, showNew, showPlayer, invite = () => {}, joining = () => {} }) {

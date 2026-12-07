@@ -1152,7 +1152,9 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
         }
         f.club = c ? c.id : -1;
         f.contractEnd = fromIso(get('contractEnd'));
-        const r = row === null ? model.add(f) : (model.write(row, f), row);
+        // Create player writes as the made squad does (addMade: no name count moves, code review C61).
+        const r = row === null ? (pane === 'ownplayer' ? model.addMade({ ...f, names: { first: f.first, second: f.second, common: f.common } }) : model.add(f))
+          : (model.write(row, f), row);
         edited.add(r);
         dirty();
         if (row === null) show(r); else refresh(r);

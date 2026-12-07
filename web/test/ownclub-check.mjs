@@ -168,10 +168,23 @@ try {
     await p.waitForFunction((was) => document.querySelector('.oc-squad-row:nth-child(5) .ed-row b')?.textContent !== was, rows[4]);
     const after = await p.$$eval('.oc-squad-row .ed-row b', (b) => b.map((x) => x.textContent));
     check(`${label}: ↻ makes that player again, the others stay`, after[4] !== rows[4] && after.filter((n, k) => k !== 4 && n === rows[k]).length === 15);
+    // C62: a player made with Create player after the squad (the spec's own example), then the whole squad again.
+    await p.click('#editor-tab-ownplayer');
+    await p.waitForSelector('#editor-form [data-f="first"]');
+    await p.fill('[data-f="first"]', 'Lee');
+    await p.fill('[data-f="second"]', 'Hand');
+    await p.fill('[data-f="club"]', 'Harbour Rovers (Italy)');
+    await p.click('#editor-apply');
+    await p.waitForFunction(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent));
+    if (touch) await p.click('#editor-form .ed-back');
+    await p.click('#editor-tab-ownclub');
+    await p.waitForSelector('#oc-again-all');
     await p.click('#oc-again-all');
     await p.waitForFunction((was) => document.querySelector('.oc-squad-row .ed-row b')?.textContent !== was || true, after[0]);
     const again = await p.$$eval('.oc-squad-row .ed-row b', (b) => b.map((x) => x.textContent));
     check(`${label}: Make the whole squad again: 16 players again`, again.length === 16 && again.join() !== after.join());
+    check(`${label}: … also after a player was made with Create player, who stays (C62)`, !/only the last/.test(await p.textContent('#editor-note'))
+      && (await p.evaluate(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent))), await p.textContent('#editor-note'));
     // A made player in the player editor, with the line and Make him again.
     await p.click('.oc-squad-row:nth-child(2) .ed-row');
     await p.waitForSelector('#editor-form [data-f="ca"]');
@@ -186,8 +199,9 @@ try {
     await p.click('#editor-save');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('editor-note').textContent), null, { timeout: 30000 });
     await p.fill('#editor-search', 'harbour');
-    await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 16, null, { timeout: 10000 }).catch(() => {});
-    check(`${label}: saved and read again: the 16 made players are Harbour Rovers'`, (await p.$$('#editor-results .ed-row')).length === 16);
+    await p.waitForFunction(() => document.querySelectorAll('#editor-results .ed-row').length === 17, null, { timeout: 10000 }).catch(() => {});
+    check(`${label}: saved and read again: the 16 made players and Lee Hand are Harbour Rovers'`, (await p.$$('#editor-results .ed-row')).length === 17
+      && /Lee Hand/.test(await p.textContent('#editor-results')));
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });

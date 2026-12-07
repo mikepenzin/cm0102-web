@@ -160,3 +160,27 @@ test('a data set in the Update Team format: no made players', () => {
   const ds = new DataSet({ ...files, 'index.dat': index });
   assert.equal(ds.takeOverProblem(1, KEYS).key, 'clubs can be made in data sets in the format of the game\'s own data only');
 });
+
+test('C61: addMade with names as text: an existing row by its id, its count unchanged; a new name a new row (no nation, count 1)', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files);
+  const before = ds.row(13, 1)[0x3b];                                        // Alessandro
+  const row = ds.addMade(player({ names: { first: 'Alessandro', second: 'Rossi', common: '' }, club: 1 }));
+  assert.deepEqual([ds.read(row).first, ds.read(row).second], ['Alessandro', 'Rossi']);
+  assert.equal(ds.row(13, 1)[0x3b], before, 'the count of Alessandro as it was');
+  assert.deepEqual(Object.keys(ds.output()).sort(), ['club.dat', 'index.dat', 'staff.dat'], 'no name file changes');
+  const other = ds.addMade(player({ names: { first: 'Sam', second: 'Taylor', common: '' }, club: 1 }));
+  const s = ds.row(6, other), dv = new DataView(s.buffer, s.byteOffset), r = ds.row(13, dv.getInt32(4, true));
+  assert.deepEqual([ds.read(other).first, new DataView(r.buffer, r.byteOffset).getInt32(0x37, true), r[0x3b]], ['Sam', -1, 1], 'a name the tables lack: a row of no nation');
+});
+
+test('an edit that keeps a player\'s names moves no name count (write)', () => {
+  const files = fakeDataSet(), ds = new DataSet(files);
+  const f = ds.read(0);
+  f.ca = 150;
+  ds.write(0, f);
+  ds.write(0, f);
+  assert.deepEqual(Object.keys(ds.output()).sort(), ['index.dat', 'staff.dat'], 'no name file changes');
+  f.first = 'Mario';                                                          // a changed name still counts once
+  ds.write(0, f);
+  assert.equal(ds.row(13, 4)[0x3b], 2);
+});
