@@ -85,15 +85,25 @@ test('take over a club with players: each leaves the squad, has no club and no j
     ['staff.dat', 0x39, 0x3e], ['staff.dat', 157 + 0x39, 157 + 0x3e]]);
 });
 
-test('a shared ground: the made club gets a ground of its own, the other club keeps the old one', () => {
-  const files = fakeDataSet({ grounds: 'shared' }), ds = new DataSet(files);
+test('a shared ground: the made club gets a ground of its own, the other club keeps the old one, byte for byte', () => {
+  const files = fakeDataSet({ grounds: 'shared' }), ds = new DataSet(files), all = { ...files, ...ds.output() };
   assert.equal(ds.takeOver(1, made(), KEYS).stadium, 1);
-  const g = new DataSet({ ...files, ...ds.output() });
+  const out = { ...files, ...ds.output() }, g = new DataSet(out);
   assert.equal(g.count(5), 2);
   assert.deepEqual(g.club(1).stadium, { id: 1, name: 'Rovers Park', capacity: 8000, shared: false });
   assert.deepEqual(g.club(0).stadium, { id: 0, name: 'Stadio delle Alpi', capacity: 69000, shared: false });
-  const st = g.row(5, 1);
-  assert.deepEqual([i32(st, 0), i32(st, 0x38), i32(st, 0x40)], [1, 0, 8000], 'its own id, the old ground\'s city');
+  // Every file as it was but the made club's fields, its ground link (+0x69) and the new stadium row; the old row and
+  // Juventus's row keep every byte.
+  const c = 581;
+  onlyChanged(all, out, [['club.dat', c + 4, c + 0x53], ['club.dat', c + 0x64, c + 0x6d], ['club.dat', c + 0x80, c + 0x82],
+    ['club.dat', c + 0x83, c + 0x9b], ['stadium.dat', 78, 156],
+    ['index.dat', 8 + 6 * 0x43 + 0x37, 8 + 6 * 0x43 + 0x3b]]);                  // stadium.dat's count in index.dat
+  assert.deepEqual(out['stadium.dat'].subarray(0, 78), files['stadium.dat'], 'the old ground: every byte');
+  // The new row: the old one but for its id, name, capacity, seats and expansion.
+  const fresh = out['stadium.dat'].subarray(78, 156), base = files['stadium.dat'];
+  const changes = [[0, 4], [4, 0x37], [0x3c, 0x48]];
+  for (let o = 0; o < 78; o++) if (!changes.some(([lo, hi]) => o >= lo && o < hi)) assert.equal(fresh[o], base[o], `new row +0x${o.toString(16)}`);
+  assert.deepEqual([i32(fresh, 0), i32(fresh, 0x38), i32(fresh, 0x40), i32(fresh, 0x44)], [1, 0, 8000, 71000], 'its own id, the old ground\'s city, seats cut, expansion kept');
 });
 
 test('take over refuses: a key club\'s name, another club\'s name of the nation, no name, cash above the limit, bad colours', () => {
