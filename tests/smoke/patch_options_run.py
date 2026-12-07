@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Any club's finances, your manager's attributes, all jobs together and chairmen's attributes (options
-any_club_finances, manager_attributes, all_jobs_together and chairman_attributes, the patches See Any Team's Finances,
+"""Any club's finances, your manager's attributes, all jobs together, chairmen's attributes and School: wonderkids only
+(options any_club_finances, manager_attributes, all_jobs_together, chairman_attributes and school_wonderkids, the patches See Any Team's Finances,
 Human Manager Attributes, All Available Jobs In One Place and Chairman Attributes of the CM0102 Patcher community; since
 0.8.1 any_club_finances, and hidden_attributes, are the Bosman Edition's own, whose tests are its own): each screen shows more with the
 option on, and the game plays the same.
@@ -19,6 +19,11 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
   (src/recomp_rt/win/chairman_attributes.c).
 - chairman-club: Arsenal Squad, Finances & Info, General Info: a click on Peter Hill-Wood in the Non-Playing Staff list
   opens his profile with the option on (his seven lines); off his name is no link and the club screen stays.
+- school: Find, Player, "School" (src/recomp_rt/win/school_search.c): off the original's list of every player under 18,
+  on the wonderkids only (19 or younger, potential 180 or more), so the list differs (start.sav: off 61 pages from
+  Arrowsmith, on one list from Mantorras, Mido, Glen Johnson). The search's list changes the
+  game in the original too (docs/research/2026-12-01-school-search.md), so there is no same-save case; the smoke runs
+  school-on and school-off (smoke_run.py) keep the game the same where School is never typed.
 - jobs-days, chairman-days: England's page (the same list on and off) and Arsène Wenger's profile (not a chairman):
   the same screens drawn the same, two game days, the same save. International and Hill-Wood's profile draw more with
   the option on, and the saves after them differ in the parts of memory layout only
@@ -48,6 +53,10 @@ FIXTURES = os.path.join(HERE, "..", "fixtures", "fixtures.py")
 DAYS = ["30000 click 45 120", "40000 click 45 120", "50000 click 45 120", "60000 click 45 120"]
 FIND_CLUB = ["1000 click 45 300", "2500 click 122 311", "5000 type Real", "7000 press return", "10000 click 180 208",
              "13000 click 720 97", "15000 click 172 135"]
+# start.sav: Find, Player, "School" (capital S): the search code School, its list.
+# The rows of the list "Players Matching" (800x600).
+SCHOOL_LIST = (110, 195, 790, 540)
+FIND_SCHOOL = ["1000 click 45 300", "2500 click 140 352", "6000 type School", "8000 press return"]
 FIND_PLAYER = ["1000 click 45 300", "2500 click 140 352", "6000 type Haaland", "8000 press return", "11000 click 180 208"]
 # start.sav: Test Smoke's menu, Job Information (England), the View menu, International.
 JOBS = ["1000 click 45 165", "2500 click 152 365", "5000 click 172 155", "6500 click 165 179"]
@@ -70,6 +79,7 @@ CASES = {
     "jobs-nation": ("all_jobs_together", JOBS[:2] + ["9000 dump {d}/england.bmp", "9500 quit"], None, "allleagues.sav"),
     "chairman": ("chairman_attributes", FIND_CHAIRMAN + ["13000 dump {d}/profile.bmp", "13500 quit"], None, "start.sav"),
     "chairman-club": ("chairman_attributes", CLUB_CHAIRMAN + ["10500 dump {d}/profile.bmp", "11000 quit"], None, "start.sav"),
+    "school": ("school_wonderkids", FIND_SCHOOL + ["12000 dump {d}/school.bmp", "12500 quit"], None, "start.sav"),
     # England's page (start.sav has England's leagues only: the same list on and off) and a manager's profile (no
     # chairman lines): the same screens drawn the same, so the same save after two days.
     "jobs-days": ("all_jobs_together", JOBS[:2] + ["7000 dump {d}/england.bmp", "8000 click 360 573"] + DAYS, 2, "start.sav"),
@@ -173,6 +183,10 @@ def main(argv):
             checks.append(("chairman-club: a click on Hill-Wood in Arsenal's staff list opens his profile (his numbers) with the option on, not off",
                            c_on >= 7 * 6 and k_off.crop((100, 15, 790, 70)).tobytes() != k_on.crop((100, 15, 790, 70)).tobytes(),
                            f"{c_on} pixel rows on"))
+        if "school" in cases:
+            s_off, s_on = (bmp(os.path.join(work, f"school-{x}", "school.bmp")) for x in ("off", "on"))
+            checks.append(("school: Find, Player, \"School\" lists other players with the option on (wonderkids only) than off",
+                           s_off.crop(SCHOOL_LIST).tobytes() != s_on.crop(SCHOOL_LIST).tobytes(), ""))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil

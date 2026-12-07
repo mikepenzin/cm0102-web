@@ -14,7 +14,7 @@ Never commit briefs, hand-over notes, session state or messages to Max. They sta
 1. Check the spec says `Status: Ready` with no open decisions. If not, stop and use the grilling skill.
 2. Add any shared test tool that every slice needs to main first, and commit it. Example: `smoke_run.py --same-save --save start.sav` was added before the 0.5.0 slices.
 3. Write one brief, `/Users/max/Projects/cm0102/lead-notes/briefs/build-brief-x.y.z.md`, from the template of the last one (old briefs: `/Users/max/Projects/cm0102/lead-notes/repo-moved/docs/research/`). It holds the shared facts (paths, build commands, the main build to compare with), the same-save checks (see the same-save skill), one paragraph per slice with its research file, its test seam and its option, the files that two slices share, and the rules.
-4. Write the review brief, `/Users/max/Projects/cm0102/lead-notes/briefs/review-brief-x.y.z.md`, with two angles: spec (does it do what the spec says, can it change a decision, does off give the original) and standards (memory, registers, wrong call sites, file writes, Windows and Mac, comments and evidence).
+4. Write the review brief, `/Users/max/Projects/cm0102/lead-notes/briefs/review-brief-x.y.z.md`, with three angles: spec (does it do what the spec says, can it change a decision, does off give the original), standards (memory, registers, wrong call sites, file writes, Windows and Mac, comments and evidence), and losses (CLAUDE.md: what can a player no longer see or do after it? Above all where the slice uses an option name, a screen or a function that a feature of `web/features.js` already uses; its check in `web/README.md`, "Features and their checks", must still pass. Any loss is a finding, and the owner decides it).
 
 ## 2. Start the agents
 
@@ -26,7 +26,7 @@ Never commit briefs, hand-over notes, session state or messages to Max. They sta
 
 ## 3. Review each slice
 
-1. When an agent reports, start two fresh Opus reviewers with the review brief, the worktree, the branch and `git diff main...HEAD`. Give each reviewer the risk you see in the report.
+1. When an agent reports, start two fresh Opus reviewers with the review brief (each asks all three angles), the worktree, the branch and `git diff main...HEAD`. Give each reviewer the risk you see in the report.
 2. Send every must-fix and should-fix item to a fresh agent, not to the build agent. Give it the review list, the slice's session-state file (`/Users/max/Projects/cm0102/lead-notes/session-states/slice-NN.md`), the branch and the build agent's worktree path. The fresh agent works in that worktree. Ask it to merge main first, fix, test, commit, update the state file and reply in at most 250 words. Start a new fresh agent for each further fix round.
 3. A large design change after review gets one more review of the new design.
 4. Look at the screenshots yourself before the merge.
