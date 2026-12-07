@@ -90,6 +90,9 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_ALL_JOBS_TOGETHER) == 0);
     CHECK(options_bool(OPT_CHAIRMAN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_BOARD_ALLOWS_ANY_FEE) == 0);
+    /* Player History's appearances: the original's starts (subs) by default. */
+    CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
+    CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -158,6 +161,8 @@ int main(void)
     CHECK(strstr(get(), "all_jobs_together = on makes Job Information list the jobs of every nation together") != NULL);
     CHECK(strstr(get(), "\nchairman_attributes = off\n") != NULL);
     CHECK(strstr(get(), "chairman_attributes = on shows a chairman's attributes on his profile") != NULL);
+    CHECK(strstr(get(), "\nhistory_appearances = split\n") != NULL);
+    CHECK(strstr(get(), "history_appearances = total shows a player's appearances on Player History as one number") != NULL);
     CHECK(strstr(get(), "\nboard_allows_any_fee = off\n") != NULL);
     CHECK(strstr(get(), "board_allows_any_fee = on stops your board cancelling your transfers") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
@@ -476,6 +481,10 @@ int main(void)
             CHECK(options_set(oid, "small") == 1 && options_enum(oid) == CARDS_SMALL);
         } else if (!strcmp(options_name(oid), "squad_columns")) {
             CHECK(options_set(oid, "three") == 1 && options_enum(oid) == SQUAD_THREE_COLUMNS);
+        } else if (!strcmp(options_name(oid), "history_appearances")) {
+            CHECK(options_set(oid, "total") == 1 && options_enum(oid) == HISTORY_APPS_TOTAL);
+            CHECK(options_set(oid, "league") == 1 && options_enum(oid) == HISTORY_APPS_LEAGUE);
+            CHECK(options_set(oid, "both") == 0 && options_enum(oid) == HISTORY_APPS_LEAGUE);   /* a bad word changes nothing */
         } else {
             CHECK(options_set(oid, "off") == 1 && options_bool(oid) == 0);
         }

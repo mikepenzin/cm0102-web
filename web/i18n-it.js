@@ -1348,4 +1348,10 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} si può leggere di nuovo. È di nuovo nell'elenco.",
   "{name} can be read again: reload the page to see it.": "{name} si può leggere di nuovo: ricarica la pagina per vederlo.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Rimuovere {name} per sempre? Questo browser non riesce a leggerlo, e non si può annullare.",
+  "History appearances": "Presenze nello storico",
+  "A player's appearances on Player History as one number, or league games only. Starts (subs) by default.": "Le presenze di un giocatore nel suo storico come un solo numero, o solo quelle di campionato. Di serie, titolare (riserva).",
+  "Player History: 10 (10), 20, or league only": "Storico: 10 (10), 20 o solo campionato",
+  "Starts (subs)": "Titolare (riserva)",
+  "Total": "Totale",
+  "League only": "Solo campionato",
 };

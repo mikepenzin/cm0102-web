@@ -1348,4 +1348,10 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan læses igen. Det er tilbage på listen.",
   "{name} can be read again: reload the page to see it.": "{name} kan læses igen: genindlæs siden for at se det.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Fjern {name} for altid? Denne browser kan ikke læse det, og det kan ikke fortrydes.",
+  "History appearances": "Kampe i historikken",
+  "A player's appearances on Player History as one number, or league games only. Starts (subs) by default.": "En spillers kampe i hans historik som ét tal, eller kun ligakampene. Som standard start (indskifter).",
+  "Player History: 10 (10), 20, or league only": "Historik: 10 (10), 20 eller kun liga",
+  "Starts (subs)": "Start (indskifter)",
+  "Total": "I alt",
+  "League only": "Kun liga",
 };

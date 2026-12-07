@@ -1348,4 +1348,10 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan leses igjen. Det er tilbake i listen.",
   "{name} can be read again: reload the page to see it.": "{name} kan leses igjen: last inn siden på nytt for å se det.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Fjerne {name} for godt? Denne nettleseren kan ikke lese det, og dette kan ikke angres.",
+  "History appearances": "Kamper i historikken",
+  "A player's appearances on Player History as one number, or league games only. Starts (subs) by default.": "En spillers kamper i historikken hans som ett tall, eller bare seriekampene. Som standard start (innbytter).",
+  "Player History: 10 (10), 20, or league only": "Historikk: 10 (10), 20 eller bare serie",
+  "Starts (subs)": "Start (innbytter)",
+  "Total": "Totalt",
+  "League only": "Bare serie",
 };

@@ -46,5 +46,8 @@ Addresses of the clean 3.9.68 (patch file offset + 0x400000, the same for .text,
 
 ## Open questions
 
-- One option with three values, or two switches? One option reads better in the Options box.
-- Do other screens (club history, search columns) show the same split? The patch changes one place.
+- One option with three values, or two switches? One option reads better in the Options box. Built as one option
+  (December 2026): docs/research/2026-12-07-history-appearances.md.
+- Do other screens (club history, search columns) show the same split? The patch changes one place, and so does the
+  option: the career list of Player History. Its `league` value changes the appearances only, where the patch put
+  league figures in every column of the row.

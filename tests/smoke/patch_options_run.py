@@ -28,6 +28,12 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
   the same screens drawn the same, two game days, the same save. International and Hill-Wood's profile draw more with
   the option on, and the saves after them differ in the parts of memory layout only
   (docs/research/2026-12-04-jobs-and-chairman-options.md), so those are not compared.
+- history, history-league: on holiday to 15.9.01, back, Find, Player, "Kanu", his History tab
+  (src/recomp_rt/win/history_apps.c): history_appearances split against total and against league. Only the Apps cell of
+  the 2001/02 row differs (1 (1) against 2). The values are not on and off, so the runs "-off" and "-on" are split and
+  the other value.
+- history-days, history-total-days: Kanu's History tab with no holiday (database seasons: no substitute appearances),
+  split against league and total: the same screen, two game days, the same save.
 prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manager Test Smoke at Alavés):
 - finances: Find, Club, "Real", the first club (Acireale, not Alavés), General Info, the View menu. The menu is taller
   with the option on (Finances, Income, Expenditure under General Info and Stats; src/recomp_rt/win/club_finances.c);
@@ -66,7 +72,18 @@ FIND_WENGER = ["1000 click 45 300", "2500 click 122 332", "5000 type Wenger", "7
 FIND_CHAIRMAN = ["1000 click 45 300", "2500 click 122 332", "5000 type Hill-Wood", "7000 press return", "10000 click 180 208"]
 CLUB_CHAIRMAN = ["1000 click 45 165", "2500 click 152 156", "5000 click 720 97", "7500 click 190 398"]
 FIND_MANAGER = ["1000 click 45 300", "2500 click 122 332", "5000 type Smoke", "7000 press return", "10000 click 180 208"]
-# name: (option, steps, game days or None)
+# start.sav: on holiday to 15.9.01 (Kanu's 2001/02 row reads 1 (1) by then), back (a click on
+# holiday asks "Return from holiday ?", Yes), Find, Player, "Kanu": Nwankwo Kanu, Arsenal, his History tab.
+HOLIDAY = ["2500 click 45 165", "wait popup", "1000 click 150 427", "wait screen:0x6b2d80", "1000 click 705 572",
+           "wait day:15.9.01 600000", "500 click 45 165", "2000 click 705 572"]
+FIND_KANU = ["4500 click 45 300", "6000 click 140 352", "9500 type Kanu", "11500 press return", "15000 click 180 208",
+             "17500 click 720 97"]
+# start.sav, no holiday: Kanu's History tab (database seasons: no substitute appearances), then Back.
+KANU_HISTORY = ["1000 click 45 300", "2500 click 140 352", "6000 type Kanu", "8000 press return", "11500 click 180 208",
+                "14000 click 720 97"]
+# The History tab: the Apps cell of the career list's first row (2001/02), and the whole screen.
+APPS_CELL = (388, 203, 446, 222)
+# name: (option, steps, game days or None[, save[, (value off, value on)]])
 CASES = {
     "finances": ("any_club_finances", FIND_CLUB + ["17000 dump {d}/menu.bmp", "17500 click 160 200", "19500 dump {d}/view.bmp",
                                                    "20000 quit"], None),
@@ -85,6 +102,16 @@ CASES = {
     "jobs-days": ("all_jobs_together", JOBS[:2] + ["7000 dump {d}/england.bmp", "8000 click 360 573"] + DAYS, 2, "start.sav"),
     "chairman-club-days": ("chairman_attributes", CLUB_CHAIRMAN[:3] + ["7500 dump {d}/staff.bmp", "8500 click 360 573"] + DAYS, 2, "start.sav"),
     "chairman-days": ("chairman_attributes", FIND_WENGER + ["13000 dump {d}/wenger.bmp", "14000 click 360 573"] + DAYS, 2, "start.sav"),
+    # history_appearances: Kanu's History tab after the holiday, split against total and against league.
+    "history": ("history_appearances", HOLIDAY + FIND_KANU + ["20000 dump {d}/history.bmp", "20500 quit"], None, "start.sav",
+                ("split", "total")),
+    "history-league": ("history_appearances", HOLIDAY + FIND_KANU + ["20000 dump {d}/history.bmp", "20500 quit"], None,
+                       "start.sav", ("split", "league")),
+    # The same screen at each value, then two days: the same save.
+    "history-days": ("history_appearances", KANU_HISTORY + ["16500 dump {d}/history.bmp", "17500 click 360 573"] + DAYS, 2,
+                     "start.sav", ("split", "league")),
+    "history-total-days": ("history_appearances", KANU_HISTORY + ["16500 dump {d}/history.bmp", "17500 click 360 573"] + DAYS,
+                           2, "start.sav", ("split", "total")),
 }
 
 
@@ -94,12 +121,13 @@ OPTIONAL = {"jobs-nation"}
 def run(program, game, work, extra, case, on):
     option, steps, days = CASES[case][:3]
     save = CASES[case][3] if len(CASES[case]) > 3 else "prematch.sav"
+    values = CASES[case][4] if len(CASES[case]) > 4 else ("off", "on")
     out = os.path.join(work, f"{case}-{'on' if on else 'off'}")
     path = os.path.join(work, f"{case}.steps")
     with open(path, "w") as f:
         f.write("\n".join(steps + DAYS) + "\n")
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, save, path, out, *extra,
-                        "--set", f"{option}={'on' if on else 'off'}", *(["--days", str(days)] if days else [])],
+                        "--set", f"{option}={values[1] if on else values[0]}", *(["--days", str(days)] if days else [])],
                        env=dict(os.environ, RECOMP_COLOUR_LOG="1"), capture_output=True, text=True)
     return r.returncode, out
 
@@ -107,6 +135,13 @@ def run(program, game, work, extra, case, on):
 def bmp(path):
     from PIL import Image
     return Image.open(path).convert("RGB")
+
+
+def blank(img, box):
+    """The picture with the box painted black."""
+    out = img.copy()
+    out.paste((0, 0, 0), box)
+    return out
 
 
 def green_rows(img, box):
@@ -187,6 +222,14 @@ def main(argv):
             s_off, s_on = (bmp(os.path.join(work, f"school-{x}", "school.bmp")) for x in ("off", "on"))
             checks.append(("school: Find, Player, \"School\" lists other players with the option on (wonderkids only) than off",
                            s_off.crop(SCHOOL_LIST).tobytes() != s_on.crop(SCHOOL_LIST).tobytes(), ""))
+        for c, want in (("history", "2 for 1 (1)"), ("history-league", "his league appearances, 2")):
+            if c not in cases:
+                continue
+            h_off, h_on = (bmp(os.path.join(work, f"{c}-{x}", "history.bmp")) for x in ("off", "on"))
+            # The screen right of the side bar: the holiday ends by the clock, so the side bar's date can differ.
+            others = lambda im: blank(im, APPS_CELL).crop((100, 0, 800, 600)).tobytes()
+            checks.append((f"{c}: Kanu's 2001/02 appearances differ from split ({want}), and nothing else of the screen does",
+                           h_off.crop(APPS_CELL).tobytes() != h_on.crop(APPS_CELL).tobytes() and others(h_off) == others(h_on), ""))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil

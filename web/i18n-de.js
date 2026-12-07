@@ -1348,4 +1348,10 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kann wieder gelesen werden. Der Spielstand ist wieder in der Liste.",
   "{name} can be read again: reload the page to see it.": "{name} kann wieder gelesen werden: Lade die Seite neu, um den Spielstand zu sehen.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} endgültig entfernen? Dieser Browser kann den Spielstand nicht lesen, und das lässt sich nicht rückgängig machen.",
+  "History appearances": "Einsätze im Verlauf",
+  "A player's appearances on Player History as one number, or league games only. Starts (subs) by default.": "Die Einsätze eines Spielers in seinem Verlauf als eine Zahl, oder nur die Ligaspiele. Standardmäßig Startelf (Einwechslungen).",
+  "Player History: 10 (10), 20, or league only": "Verlauf: 10 (10), 20 oder nur Liga",
+  "Starts (subs)": "Startelf (Einwechslungen)",
+  "Total": "Gesamt",
+  "League only": "Nur Liga",
 };

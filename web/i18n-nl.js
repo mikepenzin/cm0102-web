@@ -1348,4 +1348,10 @@ export default {
   "{name} can be read again. It is back in the list.": "{name} kan weer gelezen worden. Hij staat weer in de lijst.",
   "{name} can be read again: reload the page to see it.": "{name} kan weer gelezen worden: laad de pagina opnieuw om hem te zien.",
   "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} voorgoed weghalen? Deze browser kan hem niet lezen, en dit kan niet ongedaan worden gemaakt.",
+  "History appearances": "Wedstrijden in de historie",
+  "A player's appearances on Player History as one number, or league games only. Starts (subs) by default.": "De wedstrijden van een speler in zijn historie als één getal, of alleen de competitieduels. Standaard basis (invaller).",
+  "Player History: 10 (10), 20, or league only": "Historie: 10 (10), 20 of alleen competitie",
+  "Starts (subs)": "Basis (invaller)",
+  "Total": "Totaal",
+  "League only": "Alleen competitie",
 };
