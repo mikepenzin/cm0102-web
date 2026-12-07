@@ -1339,4 +1339,7 @@ export default {
   "This is a test version of the site, for admins only.": "Esta es una versión de prueba del sitio, solo para administradores.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Tu cuenta no es de administrador. Todos recibirán estos cambios en el sitio principal cuando estén listos.",
   "Sign in with an admin account.": "Entra con una cuenta de administrador.",
+  "{name} can be read again. It is back in the list.": "{name} se puede leer de nuevo. Vuelve a estar en la lista.",
+  "{name} can be read again: reload the page to see it.": "{name} se puede leer de nuevo: recarga la página para verla.",
+  "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "¿Quitar {name} para siempre? Este navegador no puede leerla, y esto no se puede deshacer.",
 };

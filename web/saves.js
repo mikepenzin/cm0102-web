@@ -584,8 +584,16 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const f = lost[Number(gone.dataset.forget)];
       if (!f) return;
       gone.disabled = true;
-      try { await lostRef.forget(f.key); say({ key: '{name} is removed from this browser.', vars: { name: f.name } }); log(`page: removed the unreadable save ${f.name}`); }
-      catch (err) { say({ key: '{name} was not removed: {why}', vars: { name: f.name, why: errText(err) } }, true); }
+      // Read again first (review C46: a failure can pass): a save that reads now is not removed. Else the player says yes.
+      const back = () => say(vaultRef === lostRef && vaultRef?.active ? { key: '{name} can be read again. It is back in the list.', vars: { name: f.name } }
+        : { key: '{name} can be read again: reload the page to see it.', vars: { name: f.name } });
+      try {
+        if (await lostRef.retry(f.key)) { back(); sync(); }
+        else if (confirm(tx({ key: 'Remove {name} for good? This browser cannot read it, and this cannot be undone.', vars: { name: f.name } }))) {
+          if (await lostRef.forget(f.key)) { say({ key: '{name} is removed from this browser.', vars: { name: f.name } }); log(`page: removed the unreadable save ${f.name}`); }
+          else back();
+        }
+      } catch (err) { say({ key: '{name} was not removed: {why}', vars: { name: f.name, why: errText(err) } }, true); }
       render();
       return;
     }

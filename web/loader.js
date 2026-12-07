@@ -627,7 +627,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
@@ -1264,9 +1264,9 @@ async function finishVault(FS) {
       const n = await vault.materialize();
       if (n) {
         log(`page: ${n} files came back from the vault into the user folder (this engine cannot open them from there)`);
-        // Only over a folder that was read (folderRead): the vault empties once they are stored. Not while it holds a
-        // record the browser cannot read: that waits for the player (nothing is deleted by itself).
-        if (folderRead && !vault.unreadable().length) FS.syncfs(false, (err) => { if (!err) vault.clear(); });
+        // Only over a folder that was read (folderRead): the vault empties once they are stored, all but a record the
+        // browser cannot read (that waits for the player: nothing is deleted by itself).
+        if (folderRead) FS.syncfs(false, (err) => { if (!err) vault.clear(); });
       }
       useLost(vault);
       unreadableNotice();
@@ -1276,8 +1276,12 @@ async function finishVault(FS) {
 
 // Saves the browser can no longer read (vault.js, unreadable): the game does not see them; the player hears of them
 // once at the start, and Saved games marks them with Remove.
+// The saves (not the older copies or data sets) among them, by name: { size, mtime } each (the cloud sync's plan).
+function unreadableSaves() {
+  return new Map((vault?.unreadable() ?? []).filter((x) => /^\/user\/[^/]+\.sav$/i.test(x.key)).map((x) => [x.key.slice(6), { size: x.size, mtime: x.mtime }]));
+}
 function unreadableNotice() {
-  const lost = vault.unreadable().filter((x) => /^\/user\/[^/]+\.sav$/i.test(x.key)).map((x) => x.key.slice(6));
+  const lost = [...unreadableSaves().keys()];
   if (!lost.length) return;
   toast(lost.length === 1 ? t('This browser can no longer read {name}. Upload a copy of it, or remove it.', { name: lost[0] })
     : tn(lost.length, { one: '{n} save can no longer be read in this browser: Saved games names it.', other: '{n} saves can no longer be read in this browser: Saved games names them.' }), { kind: 'bad', ms: 12000 });

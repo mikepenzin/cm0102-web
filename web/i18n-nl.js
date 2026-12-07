@@ -1339,4 +1339,7 @@ export default {
   "This is a test version of the site, for admins only.": "Dit is een testversie van de site, alleen voor beheerders.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Je account is geen beheerder. Iedereen krijgt deze wijzigingen op de hoofdsite zodra ze klaar zijn.",
   "Sign in with an admin account.": "Log in met een beheerdersaccount.",
+  "{name} can be read again. It is back in the list.": "{name} kan weer gelezen worden. Hij staat weer in de lijst.",
+  "{name} can be read again: reload the page to see it.": "{name} kan weer gelezen worden: laad de pagina opnieuw om hem te zien.",
+  "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} voorgoed weghalen? Deze browser kan hem niet lezen, en dit kan niet ongedaan worden gemaakt.",
 };

@@ -1339,4 +1339,7 @@ export default {
   "This is a test version of the site, for admins only.": "Das ist eine Testversion der Seite, nur für Admins.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Dein Konto ist kein Admin. Alle bekommen diese Änderungen auf der Hauptseite, sobald sie fertig sind.",
   "Sign in with an admin account.": "Melde dich mit einem Admin-Konto an.",
+  "{name} can be read again. It is back in the list.": "{name} kann wieder gelesen werden. Der Spielstand ist wieder in der Liste.",
+  "{name} can be read again: reload the page to see it.": "{name} kann wieder gelesen werden: Lade die Seite neu, um den Spielstand zu sehen.",
+  "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "{name} endgültig entfernen? Dieser Browser kann den Spielstand nicht lesen, und das lässt sich nicht rückgängig machen.",
 };

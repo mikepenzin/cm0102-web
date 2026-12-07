@@ -681,7 +681,13 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // The records into the user folder's IDBFS store took place (materialize, then a sync): the vault empties, so that
   // a later page with the vault on does not bring back files that were deleted meanwhile.
-  const clear = () => serial(() => request('readwrite', (s) => done(s.clear())));
+  // A record the browser cannot read stays (nothing is deleted by itself; review C47: the vault once kept every save
+  // while one such record was there, each twice in the browser's storage).
+  const clear = () => serial(async () => {
+    if (!unreadable.size) return request('readwrite', (s) => done(s.clear()));
+    for (const r of await records()) if (!unreadable.has(r.key)) await del(r.key);
+    await dropUnnamedParts(new Set((await records()).map((r) => r.partsId).filter(Boolean)));
+  });
 
   // IDBFS leaves the vault's files alone once they moved to the vault (migrateFrom), placeholders above all: their
   // contents are not in memory.
@@ -694,13 +700,28 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // The records the browser can no longer read: { key, size, mtime, why } each.
   const unreadableList = () => [...unreadable.values()];
-  // The player removes such a record (Saved games, Remove): it and its parts leave the browser's storage.
+  // Such a record read again (Saved games, Remove, before it asks; review C46: a failure can pass, a busy disk). True when
+  // it reads now: the mark goes, and with the vault on the user folder gets its placeholder again (without it the next
+  // start brings the file back). False when it still cannot be read.
+  const retry = (key) => serial(async () => {
+    const rec = await get(key);
+    if (!rec) { unreadable.delete(key); return false; }
+    if (await probe(rec)) return false;
+    unreadable.delete(key);
+    log(`page: the vault: ${key} reads again`);
+    if (active && !lookup(key)) { mine.add(key); placeholder(key, rec.size, rec.mtime); }
+    return true;
+  });
+  // The player removes such a record (Saved games, Remove): it and its parts leave the browser's storage. A record that
+  // reads is not removed (false); else true.
   const forget = (key) => serial(async () => {
     const rec = await get(key);
+    if (rec && !(await probe(rec))) { unreadable.delete(key); return false; }
     await del(key);
     if (rec?.partsId && !(await records()).some((r) => r.partsId === rec.partsId)) await dropParts(rec.partsId);
     unreadable.delete(key);
     mine.delete(key);
+    return true;
   });
 
   // The vault off again (a step of the start failed): IDBFS takes all files, the page reads them from memory.
@@ -712,7 +733,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     stop,
     set active(on) { active = Boolean(on); },
     open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, bytes, view, blob, owns, records,
-    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget,
+    openForGame, readForGame, settle, adopt, adoptStream, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,

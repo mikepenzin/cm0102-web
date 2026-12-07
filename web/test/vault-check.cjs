@@ -355,6 +355,30 @@ const WEB = path.resolve(__dirname, '..');
         out.afterForget = (await vault.records()).map((x) => x.key).sort();
         out.unreadableAtEnd = vault.unreadable().map((x) => x.key).sort();
         out.goneBack = new Uint8Array(await vault.blob('/user/Gone.sav').then((b) => b.arrayBuffer()))[0];
+        // Review C46: a failure that passes. Remove reads the save again first: one that reads now is back (a placeholder,
+        // no mark), and forget does not delete a save that reads.
+        const realBuffer = Blob.prototype.arrayBuffer;
+        let failing = true;
+        Blob.prototype.arrayBuffer = function () { return failing ? Promise.reject(new DOMException('busy disk', 'NotReadableError')) : realBuffer.call(this); };
+        const FS2 = makeFS(), vault2 = createVault({ FS: FS2, stable: 0 });
+        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; }
+        out.flakyMarked = vault2.unreadable().some((x) => x.key === '/user/Good.sav') && !FS2.nodes.has('/user/Good.sav');
+        out.retry = await vault2.retry('/user/Good.sav');
+        out.flakyBack = FS2.nodes.has('/user/Good.sav') && !vault2.unreadable().some((x) => x.key === '/user/Good.sav');
+        out.forgetReadable = await vault2.forget('/user/Good.sav');
+        out.retryBroken = await vault2.retry('/user/Later.sav');
+        out.keptReadable = (await vault2.records()).some((x) => x.key === '/user/Good.sav');
+        await vault2.persist();
+        out.keptAfterRound2 = (await vault2.records()).map((x) => x.key).sort();
+        // Review C47: without JSPI the files come back into the user folder (materialize) and the vault empties, all but
+        // the record that cannot be read: the saves are not kept twice in the browser's storage.
+        const FS3 = makeFS(), vault3 = createVault({ FS: FS3, stable: 0 });
+        await vault3.open();
+        out.materialized = await vault3.materialize();
+        out.restoredFiles = [...FS3.nodes.keys()].sort();
+        await vault3.clear();
+        out.afterClear = (await vault3.records()).map((x) => x.key);
+        out.unreadableAfterClear = vault3.unreadable().map((x) => x.key);
       } catch (e) { out.error = e.stack ?? String(e); }
       return out;
     });
@@ -367,6 +391,12 @@ const WEB = path.resolve(__dirname, '..');
       /^errno 44$/.test(u.openLater ?? '') && u.unreadableAfterOpen?.includes('/user/Later.sav') && u.laterPlaceholder === false, JSON.stringify([u.openLater, u.unreadableAfterOpen, u.laterPlaceholder]));
     check('Remove takes the record away; a new copy under the name clears the mark and reads back',
       !u.afterForget?.includes('/user/Legia 2001-06-16.sav') && JSON.stringify(u.unreadableAtEnd) === '["/user/Later.sav"]' && u.goneBack === 5, JSON.stringify([u.afterForget, u.unreadableAtEnd, u.goneBack]));
+    check('a failure that passes: the save is marked, then Remove\'s second read brings it back, and forget keeps a save that reads',
+      u.flakyMarked && u.retry === true && u.flakyBack && u.forgetReadable === false && u.retryBroken === false && u.keptReadable
+        && JSON.stringify(u.keptAfterRound2) === '["/user/Gone.sav","/user/Good.sav","/user/Later.sav"]', JSON.stringify([u.flakyMarked, u.retry, u.flakyBack, u.forgetReadable, u.retryBroken, u.keptAfterRound2]));
+    check('without JSPI: the readable files come back into the user folder and leave the vault; the unreadable one stays there',
+      u.materialized === 2 && JSON.stringify(u.restoredFiles) === '["/user/Gone.sav","/user/Good.sav"]' && JSON.stringify(u.afterClear) === '["/user/Later.sav"]'
+        && JSON.stringify(u.unreadableAfterClear) === '["/user/Later.sav"]', JSON.stringify([u.materialized, u.restoredFiles, u.afterClear, u.unreadableAfterClear]));
     const MB = 1 << 20, SIZE = 18 * MB + 123;
     check('no error', !r.error, r.error ?? '');
     // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).

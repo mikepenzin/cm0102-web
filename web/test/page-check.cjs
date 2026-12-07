@@ -1207,6 +1207,8 @@ const PORT = 8097;
       const pg = await ctx.newPage();
       const errs = [];
       pg.on('pageerror', (e) => errs.push(e.message));
+      const asked = [];
+      pg.on('dialog', (d) => { asked.push(d.message()); d.accept().catch(() => {}); });
       await pg.goto(`http://127.0.0.1:${PORT}/privacy`);
       await pg.evaluate(async () => {
         const dir = await navigator.storage.getDirectory();
@@ -1246,6 +1248,8 @@ const PORT = 8097;
         const r = indexedDB.open('cm0102-vault');
         r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result); }; };
       }));
+      check('Remove reads it again, then asks before it removes it for good (review C46)',
+        asked.length === 1 && /^Remove Legia 2001-06-16\.sav for good\? This browser cannot read it, and this cannot be undone\.$/.test(asked[0]), JSON.stringify(asked));
       check('Remove takes it out of the browser\'s storage, and the mark goes',
         /Legia 2001-06-16\.sav is removed from this browser\./.test(await pg.textContent('#saves-note')) && !after.includes('/user/Legia 2001-06-16.sav')
           && await pg.locator('#saves-list tr.unreadable').count() === 0, `${await pg.textContent('#saves-note')} | ${JSON.stringify(after)}`);

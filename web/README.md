@@ -229,11 +229,15 @@ to a file on the disk (an upload before 18 November 2026, `disk.js`). Once that 
 1044 (a player's report, 7 December 2026). The vault reads the first byte of each record when it mounts it (and when the
 game opens a placeholder): a record that fails gets no placeholder, so the game never lists or loads it, and the game's
 open of one that fails later gets ENOENT and loses its placeholder. Nothing is deleted by itself: the rounds keep such
-a record, and so does the restore without JSPI (it does not empty the vault while one is there). The page says once at
-the start "This browser can no longer read {name}. Upload a copy of it, or remove it."; Saved games marks it with the
-same words and Remove (`vault.forget`). An upload or a cloud download under the name replaces it and clears the mark (a
-save in the cloud comes back by itself: it is missing here). Download reads the first byte before it makes the link,
-so an unreadable file says "{name} could not be read" rather than giving an empty file.
+a record, and so does the restore without JSPI (its `clear` removes every record but those). The page says once at the
+start "This browser can no longer read {name}. Upload a copy of it, or remove it."; Saved games marks it with the
+same words and Remove. A failure can pass (a busy disk), so Remove reads the save again first (`vault.retry`): one
+that reads is back in the list; else the player confirms, and `vault.forget` removes it (it refuses a record that
+reads). An upload under the name replaces it and clears the mark. The cloud sync (`planSync`, unreadable) replaces it
+with the cloud's copy only when the record is the version the cloud has (the sync state's size and time); else the
+cloud's comes in beside it as "… (other device)" and the record stays, with any play that had not gone up (review
+C45). Download reads the first byte before it makes the link, so an unreadable file says "{name} could not be read"
+rather than giving an empty file.
 
 **Room for a save while the game writes it (`room.js`).** The game writes a save as `temp_save_file.sav`, opening it
 about once per member to read its header, add the member at the end and write the header again (138 opens for a save

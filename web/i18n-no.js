@@ -1339,4 +1339,7 @@ export default {
   "This is a test version of the site, for admins only.": "Dette er en testversjon av nettstedet, bare for administratorer.",
   "Your account is not an admin. Everyone gets these changes on the main site once they are ready.": "Kontoen din er ikke administrator. Alle får disse endringene på hovedsiden når de er klare.",
   "Sign in with an admin account.": "Logg inn med en administratorkonto.",
+  "{name} can be read again. It is back in the list.": "{name} kan leses igjen. Det er tilbake i listen.",
+  "{name} can be read again: reload the page to see it.": "{name} kan leses igjen: last inn siden på nytt for å se det.",
+  "Remove {name} for good? This browser cannot read it, and this cannot be undone.": "Fjerne {name} for godt? Denne nettleseren kan ikke lese det, og dette kan ikke angres.",
 };
