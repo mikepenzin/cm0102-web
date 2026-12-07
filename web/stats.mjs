@@ -229,7 +229,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const r = {
       at: new Date(t).toISOString(), id, message: text(body.message, 500), engine: text(body.engine, 40), browser: browserOf(ua),
       where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)),
-      ...(validSaveName(body.play) ? { play: body.play } : {}), ...tagged,
+      ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...tagged,   // an account's only (review C40)
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {

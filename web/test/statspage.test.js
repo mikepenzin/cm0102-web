@@ -57,7 +57,8 @@ test('an error report names the save in play (its name only), and none when no g
   const { startStats, setStatsAllowed } = await import('../stats.js');
   setStatsAllowed(true);
   let inPlay = '/user/Leeds United 2002-11-01.sav';
-  const s = startStats({ info: { stats: { mode: 'optin' } }, state: () => null, isRunning: () => true, inPlay: () => inPlay });
+  let signedIn = true;
+  const s = startStats({ info: { stats: { mode: 'optin' } }, state: () => null, isRunning: () => true, inPlay: () => inPlay, signedIn: () => signedIn });
   const reports = () => sent.filter((x) => x.path === '/api/report');
   s.report('memory access out of bounds', ['a'], 'fail');
   await new Promise((r) => setImmediate(r));
@@ -66,5 +67,10 @@ test('an error report names the save in play (its name only), and none when no g
   s.report('boom', ['a'], 'fail');
   await new Promise((r) => setImmediate(r));
   assert.ok(!('play' in reports().at(-1).body), 'no game open: no field');
+  inPlay = '/user/John Smith Leeds.sav';
+  signedIn = false;
+  s.report('boom', ['a'], 'fail');
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!('play' in reports().at(-1).body), 'not signed in (a guest): no save name (code review C40)');
   mock.timers.reset();
 });

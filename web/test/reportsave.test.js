@@ -120,6 +120,10 @@ test('a report that names the save in play: that save of the report\'s account, 
     assert.equal(r.headers.get('x-save-chosen'), 'named');
     assert.equal(gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), 'the game in play');
 
+    // A guest's report keeps no save name (code review C40): the route could never use it.
+    const guest = (await stats.report({ anon: ANON, message: 'boom', log: ['a'], engine: 'v1', play: 'John Smith Leeds.sav' }, null)).key;
+    assert.ok(!('play' in JSON.parse(store.m.get(guest).toString())), 'no save name in a guest\'s report');
+
     r = await get(await make('Gone.sav'));
     assert.equal(decodeURIComponent(r.headers.get('x-save-name')), 'Newest.sav', 'the named save is gone: the newest before');
     assert.equal(r.headers.get('x-save-chosen'), 'before');
