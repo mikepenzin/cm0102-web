@@ -56,6 +56,18 @@ Not run:
   say so ("deploy the preview again from origin/main first"). Test it with a scratch repository, the way
   bosman-guard-test.sh does.
 
+### Fix agent answer
+
+Fixed in d8f6cc08 (claude/club-legends-preview), test first.
+- **The test:** `web/test/promote-guard-test.sh` runs in a scratch repository. A fix on a branch from deploy/main,
+  missing from the preview's commit, must stop the promote. It failed first: there was no guard.
+- **The fix:** the new `web/deploy/promote-guard.sh <deploy/main> <deploy/preview>` runs
+  `git merge-base --is-ancestor`. It exits 1 with "Merge it into main, deploy the preview again
+  (cloud-deploy.sh --preview), then promote". `--promote` calls it right after it reads deploy/preview, before
+  `fly releases` and before any deploy. With no deploy/main yet, it passes.
+- **Also tested:** the preview deployed again with the fix merged passes.
+- **Docs:** web/deploy/README.md, Preview, step 3.
+
 ## C29: there is no way to turn a preview off without a promote; its saves and its offer stay on the main site
 
 - Commit: 0842f3f.
@@ -84,6 +96,41 @@ Not run:
     the owner's word.
   - Optionally, `current()` drops a state the preview has not renewed for some time.
 
+### Fix agent answer
+
+Fixed in d8f6cc08, test first (web/test/preview.test.js, "C29: …", which failed first).
+- **The stop:** `cloud-deploy.sh --stop-preview` sets `CM_PREVIEW_STOPPED=1` on the preview's app. The secret
+  restarts it, and at its start its server runs `preview.withdraw()`:
+  - it adds its release to `preview/withdrawn.json`;
+  - it marks `preview/state.json` withdrawn;
+  - it answers every request with a 302 to the main site, Fly's `/healthz` aside.
+  The script waits until `/` answers that 302, then deletes `deploy/preview`. With deploy/preview gone, `--promote`
+  stops with "no branch deploy/preview".
+  I chose a secret on the preview's app over a write to the bucket because a cloud session holds no bucket key. It
+  also keeps the dead address useful: it sends visitors to the main site.
+  The next `--preview` deploy unsets the secret first (`--stage`).
+- **The main site:**
+  - `current()` returns null for a withdrawn state or a withdrawn release, so there is no Open the preview and no
+    locked line. Its cache is a minute.
+  - The saves of a withdrawn release stay held (`preview.held`). The list marks them `withdrawn`, and Saved games says
+    "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep
+    it as a file."
+  - Every held save (newer or withdrawn) has a **Download** button. It calls `GET /api/saves/<name>?file=1`, which
+    serves a held save, unpacks the gzip as it streams, and hands the browser the `.sav` file
+    (`account.js downloadCloudSave`).
+  - The early-check checks the line and that the Download gives the file. The text is in ten languages.
+- **A reused release number** (your "a same-numbered release made later"):
+  - A withdrawn number is never offered again: `announce()` refuses it, and the log says "give the update a new
+    number".
+  - A site that itself runs that number takes saves of that number as its own (`held` excludes `game`). Otherwise
+    such a site would refuse every save it makes itself. Its start logs a warning.
+  - So the rule is a new number for the next build. It is in the README.
+- **Not done:** I did not clear the stamp on the owner's word (your second option). The Download is the way out
+  without it. Clearing the stamp would let the old engine open the save, which the owner can choose later per save
+  by uploading the downloaded file.
+- **Not done:** I did not expire a state the preview has not renewed (optional). Its machine auto-stops, so a quiet
+  preview would expire falsely; `--stop-preview` is the explicit stop.
+
 ## C30: a save the preview sends between the main site's list and its download comes into the main site's folder anyway
 
 - Commit: 0842f3f, web/account.js:334-353 (`down`) and :358-374 (`keepBoth`); web/cloud.mjs:968-975 (`getSave`) and
@@ -101,3 +148,19 @@ Not run:
 - **Suggested fix.** `getSave` and the direct get answer 409 `newer` for a save of a newer release (the server knows
   it from the head), and `down` treats that like a newer save in the list (skip; set aside on the next sync). Add a
   test in preview.test.js: the list says older, the GET finds newer, and nothing is written to the folder.
+
+### Fix agent answer
+
+Fixed in d8f6cc08, test first: two tests in web/test/preview.test.js, both failing first.
+- **Server:** `getSave` (the GET through the server) reads the head's `x-amz-meta-game` before it sends a byte. The
+  direct `?direct=get` checks the head before it makes a link. Both answer 409 `{ error: 'newer', game }` for a held
+  save. Only `?file=1`, the player's own Download from Saved games (C29), gets one. The direct link is pinned by
+  If-Match to the version that was checked, so the store cannot hand over a newer version behind the check.
+- **Page:** `down()` reads a 409 `newer` from either way (downDirect hands back the `?direct=get` answer), logs it,
+  and returns null, so nothing is written. `keepBoth` already returns when `down` gives null, so it never sends the
+  "(other device)" copy with this site's stamp. The next list marks the save newer, and planSync holds it or sets the
+  save here aside.
+- **The tests:**
+  - The list says 0.8.1 and the GET finds 0.8.2: no `.sav` is written.
+  - In the kept-twice case, the local file stays as it was and nothing is sent.
+  - The main site's GET and `direct=get` of the preview's save answer 409, and `?file=1` answers 200.
