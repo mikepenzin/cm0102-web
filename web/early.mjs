@@ -5,6 +5,8 @@
 //   early/features.json   { <key>: 'YYYY-MM-DD' }
 // A key seen for the first time gets today + 14 days, written at once, so no feature waits for someone to remember it;
 // not when the store could not be read (then the feature counts as open until a read works).
+// A feature with legends: true (features.js) is the Club Legends' for good (the preview): it has no day, is never in
+// early(), and set() refuses it; the page gates it with early.js legendState.
 import { FEATURES } from './features.js';
 
 export const EARLY_DAYS = 14;
@@ -28,7 +30,7 @@ export function createEarly({ s3, features = FEATURES, now = () => Date.now(), l
       const buf = await s3.getBuffer(KEY);
       stored = buf ? JSON.parse(buf.toString()) : {};
     } catch (err) { log(`early access: the days not read (${err.message}): every feature counts as open`); return null; }
-    const unseen = features.filter((f) => !validDay(stored[f.key]));
+    const unseen = features.filter((f) => !f.legends && !validDay(stored[f.key]));
     if (unseen.length) {
       for (const f of unseen) stored[f.key] = addDays(todayUTC(now()), EARLY_DAYS);
       await s3.put(KEY, Buffer.from(JSON.stringify(stored)), { type: 'application/json' });
@@ -38,13 +40,14 @@ export function createEarly({ s3, features = FEATURES, now = () => Date.now(), l
     cachedAt = now();
     return stored;
   }
-  const known = (stored) => Object.fromEntries(features.filter((f) => stored?.[f.key]).map((f) => [f.key, stored[f.key]]));
+  const known = (stored) => Object.fromEntries(features.filter((f) => !f.legends && stored?.[f.key]).map((f) => [f.key, stored[f.key]]));
   return {
     features,
     async dates(fresh = false) { return known(await read(fresh)); },
     async early(fresh = false) { return Object.fromEntries(Object.entries(known(await read(fresh))).filter(([, d]) => isEarly(d, now()))); },
     async set(key, day) {
       if (!features.some((f) => f.key === key)) throw Object.assign(new Error('no such feature'), { status: 404 });
+      if (features.some((f) => f.key === key && f.legends)) throw Object.assign(new Error('this feature is the Club Legends\' for good: it has no day'), { status: 400 });
       if (day !== null && !validDay(day)) throw Object.assign(new Error('day: a day YYYY-MM-DD, or null to open it now'), { status: 400 });
       const stored = await read(true);
       if (!stored) throw Object.assign(new Error('the store did not answer'), { status: 503 });

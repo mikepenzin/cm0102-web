@@ -114,6 +114,9 @@ export async function stage(opts) {
   // without that build, because the Dockerfile copies it.
   const texts = [[join(opts.out, 'Dockerfile'), readFileSync(join(HERE, 'Dockerfile'), 'utf8')],
     [join(opts.out, 'build-web-asyncify/.keep'), '']];
+  // The release of the engines (docs/web-port/bosman-base.txt, preview.mjs): each cloud save keeps it, so a site of an
+  // older release never opens a save the preview made. In the image, so a promote takes it along.
+  if (inv.game) texts.push([join(opts.out, 'build-web/game.txt'), `${inv.game}\n`]);
   for (const [e, folder] of [[inv.engines[0], 'build-web'], [second, 'build-web-asyncify']]) {
     if (!e) continue;
     for (const ext of ['js', 'wasm']) put(e[ext].disk, join(opts.out, folder, `cm0102_recomp.${ext}`), true);
@@ -145,7 +148,7 @@ export async function stage(opts) {
   }
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');
-  return { files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
+  return { game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
     asyncify: Boolean(second) };
 }
 
