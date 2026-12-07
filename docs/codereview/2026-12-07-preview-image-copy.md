@@ -82,3 +82,31 @@ The promote deploys exactly what was played: not guaranteed. See C49.
     names one build. But the digest is still the proof.
   - Test in preview-image-test.sh with the stand-ins: two builds under one tag, with the second's fly deploy failing.
     The copy must take the first, which the preview runs, or refuse.
+
+### Fix agent answer
+
+Fixed in claude/preview-image-copy (the C49 commit, then the merge of origin/main e6f64590: ea954d28). The test,
+web/test/preview-image-test.sh, failed first. Its stand-ins for docker and fly now know digests. All five points:
+- **Promote by what runs.** The new `preview-image.sh running` reads `fly image show -a cm0102-web-preview --json`:
+  the Digest of every machine. It refuses when they run more than one digest, and `--promote` refuses a tag that is
+  not a build of deploy/preview's commit. Checked here against the live preview: it printed
+  `sha256:d86ac156… preview-e6f645909a83`.
+- **Copy by digest.** `preview-image.sh copy <preview> <main> <digest> <tag>` runs `docker pull
+  registry.fly.io/cm0102-web-preview@sha256:…`, never a tag, then tags and pushes under the main app.
+- **The digest checked after the push.** `docker inspect .RepoDigests` must hold `registry.fly.io/cm0102-web@<that
+  digest>`; otherwise it stops ("pushed, but not as …: not promoted").
+- **Main deployed by digest.** `fly deploy --image registry.fly.io/cm0102-web@sha256:…`.
+- **A tag per build.** `preview-<commit>-<UTC time>`. The age is the first completed release of that build in `fly
+  releases`, so a later failed release of another build does not count. Checked against the live JSON.
+- **No copy at preview time.** The copy at the preview deploy is gone. It could only copy a tag, and the promote
+  copies the digest that runs then.
+- **Tests:**
+  - deploy runs its own build's tag;
+  - `running` gives that digest;
+  - the C49 case: a redeploy of the same commit is pushed, its fly deploy fails, and what runs and what is promoted
+    is still the first build;
+  - copy pulls by digest only and the main app holds that very digest;
+  - a digest the preview's registry lacks fails;
+  - a push that comes out under another digest fails;
+  - the old 7 December flow fails under the same stand-ins.
+- **Other checks:** promote-guard and bosman-guard all ok; npm test 417 pass.
