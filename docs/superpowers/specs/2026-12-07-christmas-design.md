@@ -1,6 +1,6 @@
 # Christmas 2026: a week as a Club Legend, "Your 2026 in CM", the page at Christmas
 
-Agreed with Mike on 7 December 2026.
+Agreed with Mike on 7 December 2026; the doc and the note of 24 December approved as written ("All fine, go ahead").
 
 ## Why
 
@@ -49,7 +49,7 @@ Anti-goals: anything that reads as a paywall or a goodbye; touching the game eng
 
 ## The note of 24 December (What's new)
 
-Draft for Mike to edit:
+Approved by Mike (7 December 2026):
 
 > Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours:
 > every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look
