@@ -51,3 +51,20 @@ test('play time counts only while the statistics are on, and turning them off dr
     mock.timers.reset();
   }
 });
+
+test('an error report names the save in play (its name only), and none when no game is open', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });   // its beats wait on these, not on the test's end
+  const { startStats, setStatsAllowed } = await import('../stats.js');
+  setStatsAllowed(true);
+  let inPlay = '/user/Leeds United 2002-11-01.sav';
+  const s = startStats({ info: { stats: { mode: 'optin' } }, state: () => null, isRunning: () => true, inPlay: () => inPlay });
+  const reports = () => sent.filter((x) => x.path === '/api/report');
+  s.report('memory access out of bounds', ['a'], 'fail');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(reports().at(-1).body.play, 'Leeds United 2002-11-01.sav', 'the save\'s name, without its folder');
+  inPlay = null;
+  s.report('boom', ['a'], 'fail');
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!('play' in reports().at(-1).body), 'no game open: no field');
+  mock.timers.reset();
+});

@@ -68,7 +68,8 @@ export function setStatsAllowed(on, { tell = false } = {}) {
 }
 
 // info: files.json; state(): { saves, older, sets } as { n, bytes }; extra(): { engine, vault, cloud }; isRunning().
-export function startStats({ info, state, extra = () => ({}), isRunning = () => true, log = () => {} }) {
+// inPlay(): the path of the save the game has in play (report.js, watchSaveInPlay), or null: its name goes with a report.
+export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inPlay = () => null, log = () => {} }) {
   const mode = info?.stats?.mode ?? null;
   const session = uuid();
   let played = 0, lastInput = Date.now(), reports = 0;
@@ -108,7 +109,10 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
     report(message, lines = [], where = '') {
       if (!statsCounted(mode) || reports >= MAX_REPORTS) return;
       reports++;
-      post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: String(message).slice(0, 500), log: lines.slice(-60), where, ...extra() }, true)
+      let play = null;
+      try { play = String(inPlay() ?? '').split('/').pop() || null; } catch { /* no engine yet */ }
+      post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: String(message).slice(0, 500), log: lines.slice(-60), where,
+        ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },
     // What a report the player sends may say of this browser (report.js): its id only when the statistics are allowed.

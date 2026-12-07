@@ -382,11 +382,13 @@ token) reads the error reports and sets their state, nothing else, for a develop
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
-save of an error report, for one the player did not send a save with: the cloud save that the report's own account saved last
-at or before the report, as gzip, its name in `X-Save-Name` (URI-encoded) and its time in `X-Saved`; only the key counts, so
+save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
+report names (`play`: the name of the save in play, which the page adds to each automatic report, stats.js; a plain save name
+or nothing, stats.mjs), else the one that account saved last at or before the report; as gzip, its name in `X-Save-Name`
+(URI-encoded), its time in `X-Saved` and which of the two in `X-Save-Chosen` (`named`, `before`); only the key counts, so
 no other account's save and no list is reachable; 404 for a report of a browser without an account or with no such save;
 each use is logged with the key, the file and the time, no email; the owner's ruling of 7 December 2026, for the cup crash
-yf65ge; web/test/reportsave.test.js) and `PUT /api/admin/errors`
+yf65ge, and the save's name in reports; web/test/reportsave.test.js, statspage.test.js) and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
 others it leaves alone), in `reports/states.json` with who set it and when (a change is refused, 503, when that file cannot be read, rather than

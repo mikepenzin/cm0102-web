@@ -15,6 +15,7 @@
 // this server signs (saveLink, saveDone), as the cloud saves do; when the store does not let the page in (its CORS rules),
 // the page sends it through this server (saveBody). Both go with the other report files after 90 days.
 import { randomBytes } from 'node:crypto';
+import { validSaveName } from './cloud.mjs';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
@@ -227,7 +228,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const id = user ? `g:${user.sub}` : `a:${anon}`;
     const r = {
       at: new Date(t).toISOString(), id, message: text(body.message, 500), engine: text(body.engine, 40), browser: browserOf(ua),
-      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)), ...tagged,
+      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)),
+      ...(validSaveName(body.play) ? { play: body.play } : {}), ...tagged,
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {

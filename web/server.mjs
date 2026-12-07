@@ -431,8 +431,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     return;
   }
   if (path === '/api/admin/report-save') {
-    // The save of an error report (web/README.md, "Support token"): the cloud save that the report's own account saved
-    // last at or before the report, as gzip, its name and time in X-Save-Name and X-Saved. Only the key counts: the
+    // The save of an error report (web/README.md, "Support token"): the cloud save of the report's own account that the
+    // report names (play, the save in play), else the one it saved last at or before the report, as gzip, its name, time
+    // and which of the two in X-Save-Name, X-Saved and X-Save-Chosen (named, before). Only the key counts: the
     // account and the time are the report's (written by this server), so no other account's save is reachable. 404 for a
     // report without an account or without such a save. Each use is logged, without email.
     if (req.method !== 'GET') { req.resume(); json(res, 405, { error: 'GET' }); return; }
@@ -440,11 +441,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const r = await stats.reportFile(key);
     const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(r?.id ?? ''))?.[1];
     const at = Date.parse(r?.at ?? '');
-    const found = sub && Number.isFinite(at) && cloud?.saveBefore ? await cloud.saveBefore(sub, at) : null;
-    if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account from before it' : 'no such report' }); return; }
-    log(`admin: report-save ${key}: ${found.name} (saved ${new Date(found.saved).toISOString()}) to ${support ? 'the support token' : 'an admin'}`);
+    const found = sub && cloud?.reportSave ? await cloud.reportSave(sub, at, r.play ?? null) : null;
+    if (!found) { json(res, 404, { error: r ? 'no cloud save of this report\'s account: none named, none from before it' : 'no such report' }); return; }
+    const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
+    log(`admin: report-save ${key}: ${found.name} (${found.chosen}, saved ${when}) to ${support ? 'the support token' : 'an admin'}`);
     res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': found.r.headers['content-length'],
-      'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved), 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
+      'X-Save-Name': encodeURIComponent(found.name), 'X-Saved': String(found.saved ?? ''), 'X-Save-Chosen': found.chosen, 'X-Raw-Size': found.r.headers['x-amz-meta-raw-size'] ?? '',
       'Cache-Control': 'no-store' });
     found.r.pipe(res);
     return;

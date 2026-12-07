@@ -87,3 +87,56 @@ test('the support token gets the save of a report, and nothing of any other acco
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('a report that names the save in play: that save of the report\'s account, else the newest before it', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cm-report-play-'));
+  const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
+  mkdirSync(gameDir); mkdirSync(buildDir);
+  writeFileSync(join(gameDir, 'cm0102.exe'), 'x');
+  const manifestPath = join(tmp, 'm.tsv');
+  writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
+  const s3fake = await fakeS3({ pageSize: 2 }), google = await fakeGoogle();
+  const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: SECRET, google: google.google, log: () => {} });
+  const t = Date.parse('2026-12-07T01:00:00Z');
+  const store = memoryStore();
+  const stats = createStats({ store, now: () => t });
+  const save = async (sub, name, saved, text) => s3.put(`saves/${sub}/${b64u(name)}.gz`, gzipSync(Buffer.from(text)),
+    { type: 'application/gzip', metadata: { 'raw-size': String(text.length), saved: String(saved) } });
+  await save(PLAYER, 'Leeds.sav', t - 86400e3, 'the game in play');          // older than the newest: chosen by name
+  await save(PLAYER, 'Newest.sav', t - 60e3, 'the newest before the report');
+  await save(OTHER, 'Theirs.sav', t - 60e3, 'another player\'s game');
+  const make = async (play) => (await stats.report({ message: 'boom', log: ['a'], engine: 'v1', play }, { sub: PLAYER }, '', { account: true })).key;
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, cloud, supportToken: SUPPORT, log: () => {} });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const get = (k) => fetch(`${base}/api/admin/report-save?key=${encodeURIComponent(k)}`, { headers: { authorization: `Bearer ${SUPPORT}` } });
+  try {
+    const named = await make('Leeds.sav');
+    assert.equal(JSON.parse(store.m.get(named).toString()).play, 'Leeds.sav', 'the report keeps the name');
+    let r = await get(named);
+    assert.equal(r.status, 200);
+    assert.equal(decodeURIComponent(r.headers.get('x-save-name')), 'Leeds.sav', 'the save the report names');
+    assert.equal(r.headers.get('x-save-chosen'), 'named');
+    assert.equal(gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), 'the game in play');
+
+    r = await get(await make('Gone.sav'));
+    assert.equal(decodeURIComponent(r.headers.get('x-save-name')), 'Newest.sav', 'the named save is gone: the newest before');
+    assert.equal(r.headers.get('x-save-chosen'), 'before');
+    await r.arrayBuffer();
+
+    // Crafted names: the report keeps none of them, and the route never reaches the other account.
+    for (const play of ['Theirs.sav', `../${OTHER}/${b64u('Theirs.sav')}`, `../../saves/${OTHER}/Theirs.sav`, `${OTHER}/Theirs.sav`, 'a\\..\\Theirs.sav', 'x'.repeat(200) + '.sav', 7]) {
+      const k = await make(play);
+      const kept = JSON.parse(store.m.get(k).toString()).play;
+      assert.ok(kept === undefined || kept === 'Theirs.sav', `${String(play).slice(0, 40)}: only a plain save name is kept`);
+      r = await get(k);
+      const body = gunzipSync(Buffer.from(await r.arrayBuffer())).toString();
+      assert.notEqual(body, 'another player\'s game', `${String(play).slice(0, 40)}: never the other account's save`);
+      assert.equal(decodeURIComponent(r.headers.get('x-save-name')), 'Newest.sav', 'the newest of the report\'s own account');
+    }
+  } finally {
+    server.close(); s3fake.close(); google.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

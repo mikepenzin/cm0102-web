@@ -749,10 +749,21 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // The save of an error report, for the support token (server.mjs, /api/admin/report-save): the cloud save of account
-  // sub saved last at or before at (ms), as { name, saved, r } with r the store's answer (a stream), or null. Only that
-  // one save goes out: neither the list nor the other names.
+  // sub named name (the save in play that the report names), else the one it saved last at or before at (ms), as
+  // { name, saved, chosen: 'named' | 'before', r } with r the store's answer (a stream), or null. Only that one save goes
+  // out: neither the list nor the other names.
+  async function reportSave(sub, at, name = null) {
+    if (typeof sub !== 'string' || !/^[0-9A-Za-z_-]{1,64}$/.test(sub)) return null;
+    if (validSaveName(name)) {
+      const r = await s3.get(saveKey(sub, name));
+      if (r) return { name, saved: Number(r.headers['x-amz-meta-saved']) || null, chosen: 'named', r };
+    }
+    const found = await saveBefore(sub, at);
+    return found && { ...found, chosen: 'before' };
+  }
+
   async function saveBefore(sub, at) {
-    if (typeof sub !== 'string' || !/^[0-9A-Za-z_-]{1,64}$/.test(sub) || !Number.isFinite(at)) return null;
+    if (!Number.isFinite(at)) return null;
     let best = null;
     for (const o of (await s3.list(`saves/${sub}/`)).filter((x) => x.key.endsWith('.gz'))) {
       const name = unb64u(o.key.slice(o.key.lastIndexOf('/') + 1, -3));
@@ -1213,7 +1224,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     linkName: () => linkName,
     // A link of the store at that address (a sent report's save, stats.mjs).
     presign: (method, key, opts) => links.presign(method, key, opts),
-    saveBefore,
+    reportSave,
     planOf,
     planOfSub,
     give,
