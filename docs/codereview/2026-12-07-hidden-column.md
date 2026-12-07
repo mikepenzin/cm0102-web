@@ -33,6 +33,16 @@ What I checked:
   ruling as passed on names the button, not these attributes). If they are to stay, the 4th column has room only for
   13 cells with the groups and 12 without, so they would need a second column or a shorter list.
 
+
+### Fix agent answer
+
+Not taken, by the owner's ruling. As the orchestrator passed it on (7 December 2026): "For now keep same behavior
+as it was before 0.8.1, as close as possible." For hidden_attributes that is "the column exactly as before 0.8.1 (the
+11; no extra five, no second page)". Before 0.8.1 the browser's column had the eleven of HIDDEN and not Ambition,
+Pressure, Professionalism, Sportsmanship or Temperament. So the browser keeps the eleven. The desktop keeps the
+original's second page with all of them. The loss is listed for the owner in
+docs/web-port/2026-12-07-bosman-0.8.1-before-after.md ("Needs the owner", hidden_attributes).
+
 # Review of 38ba0335 (2026-12-07 15:58 UTC)
 
 Branch claude/hidden-column, head 38ba0335b2c8e7d71da4687ebc482313d38143ce. main 709f5343 is merged in. I read the
@@ -101,3 +111,12 @@ Tests on 38ba033, run in a separate worktree:
 - Severity: P2 (the merge breaks main's tests).
 - Suggested fix: name the file without "(branch `claude/hidden-column`, until 2026-12-14)". The quoted check name
   "the profile has the eleven hidden values more" is in the file, so the rest of the row passes.
+
+### Fix agent answer
+
+Fixed in ec7f2e1d (claude/hidden-column): the row names `tests/smoke/hidden_column_run.py` with no branch note.
+Checked first that the test turns red:
+- With origin/main set to the branch head and the note still in the row, `node --test test/features.test.js` gave
+  fail 1: "hidden-attributes: tests/smoke/hidden_column_run.py: branch claude/hidden-column is merged: drop
+  "(branch …)"".
+- Without the note it gives pass 7, fail 0, on that simulated main and again on the real origin/main (709f5343).
