@@ -52,6 +52,8 @@ this fork carries: `docs/web-port/bosman-base.txt`. 0.6.0 → 0.7.3 was done thi
    - browser: both engines (`emcmake cmake … ` default JSPI, and `-DCM0102_WEB_SUSPEND=asyncify`); load a save of
      the live site and play days, and play a new game to its first news, in Chromium with the real engine; then the
      web checks (skill web-checks).
+   - every feature's check (`web/README.md`, "Features and their checks"), the game's ones too (`tests/smoke/`):
+     a failure there is a feature the update took off a player's screen.
 5a. **Screens before and after.** `web/test/screens.mjs` on the live engine and on the new one, with the fork's options
    on: the player profile, the squad, club info and finances, the match screens, Setup Game and the Options box. Put
    the pictures in the report; explain every difference, and any loss of a fork feature goes under "Needs the owner".

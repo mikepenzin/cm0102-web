@@ -778,6 +778,39 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
 
+## Features and their checks
+
+Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
+there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
+refactor) fails its check. A new key adds its row here; `test/features.test.js` (in `npm test`) fails for a key with no
+row, or a row whose check file is not in the repository. The page's checks run in CI (`web.yml`); the game's
+(`tests/smoke/`, the real engine) need the game files and the saves of `tests/fixtures/fixtures.py`, and run before a
+Bosman Edition update is merged (skill `bosman-update`).
+
+| Key | Where it shows | The check that finds it |
+|---|---|---|
+| `shortlist` | Squad Hub, Scout: the star of each row, + Shortlist on a player | `test/scout-check.mjs` ("a star puts the player on Klaus's shortlist", "the panel, for Mike: + Shortlist") |
+| `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
+| `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France") |
+| `league-club` | Squad Hub: the Players list's League and Club lists | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
+| `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | `test/scout-check.mjs` ("Managers: the twelve attributes") |
+| `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | `test/scout-check.mjs` ("a player: his form in GK's tabs", "his contract, personality and details") |
+| `attribute-colours` | Squad Hub: Red for the best | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
+| `game-colours` | Settings, Options: Colours, and the game's attribute numbers | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` (real engine) |
+| `game-options` | Settings, Options: the game's options | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
+| `season-review` | Saved games: Season review on a save's row, a season's review | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", the review and its picture) |
+| `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | `test/settings-check.mjs` (Patches); `tests/smoke/uncap_run.py` (prematch.sav, Haaland's profile) |
+| `school-wonderkids` | Settings, Patches row; the game: Find, Player, "School" lists the wonderkids only | `test/settings-check.mjs` (Patches); `tests/smoke/patch_options_run.py --cases school` (start.sav) |
+| `any-club-finances` | Settings, Patches row; the game: a club's View menu has Finances, Income and Expenditure | `test/settings-check.mjs` (Patches); `tests/smoke/patch_options_run.py --cases finances` (prematch.sav) |
+| `manager-attributes-own` | Settings, Patches row; the game: your manager's profile has a Profile tab with his attributes | `test/settings-check.mjs` (Patches); `tests/smoke/patch_options_run.py --cases manager` (prematch.sav) |
+| `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | `test/settings-check.mjs` (Patches); `tests/smoke/hidden_column_run.py` (branch `claude/hidden-column`) |
+| `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | `test/settings-check.mjs` (Patches); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
+| `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | `test/settings-check.mjs` (Patches); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
+| `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | `test/settings-check.mjs` (Patches); `tests/smoke/board_veto_run.py` (start.sav, "Arsenal get Shearer") |
+| `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | `test/backgrounds-check.mjs` (the choice, and the pictures and pics.cfg the game reads at the start) |
+| `pinch-zoom` | A touch screen: a pinch zooms the game's picture | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+
 ## Season review
 
 A save's **Season review** (Saved games, and Squad Hub's head while a save is open; `review.js`, `career.js`) shows one
