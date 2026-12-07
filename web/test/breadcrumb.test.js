@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -86,4 +86,60 @@ test('the breadcrumb holds no personal data: only its numbers and the phase', ()
   assert.deepEqual(JSON.parse(s.m.get('cm0102-visit')).crumb, { wasm: 5, at: 7 }, 'a phase that is not one of the four is dropped');
   const text = JSON.stringify(memoryCrumb({ module: engine, perf, phase: 'in game', loaded: 1, writing: 2, now: 3 }));
   assert.ok(!/sav|@|\//.test(text), text);
+});
+
+// Review C48: a save opens temp_save_file.sav about 138 times. The phase stays "saving" for the whole save (the
+// engine's save flag, rt_web_saving: season.c's wrap of save_game_data 0x82e430), and the mark is written on a change
+// of phase and on the timer only, not at each open.
+test('a save keeps the phase "saving" from its start to its end, and writes the mark only on a change and the timer', () => {
+  const s = store();
+  let t = 1000, engineSaving = 0;
+  const visit = mountVisitMark({ storage: s, now: () => t });
+  let writes = 0;
+  const real = s.setItem;
+  s.setItem = (k, v) => { writes++; return real(k, v); };
+  const module = { _rt_web_memory_size: () => 1920 * MB, _rt_web_saving: () => engineSaving, FS: { stat: () => ({ size: 5 * MB }) } };
+  const tracker = createCrumbTracker({ visit, module: () => module, now: () => t });
+  visit.begin({ step: 'in the game' });
+  tracker.tick();
+  assert.equal(JSON.parse(s.m.get('cm0102-visit')).crumb.phase, 'in game');
+  writes = 0;
+  engineSaving = 1;
+  const phases = [];
+  for (let i = 0; i < 138; i++) {
+    tracker.opened('/user/temp_save_file.sav', 'w');
+    phases.push(JSON.parse(s.m.get('cm0102-visit')).crumb.phase);
+    tracker.closed('/user/temp_save_file.sav');
+    phases.push(JSON.parse(s.m.get('cm0102-visit')).crumb.phase);
+  }
+  assert.ok(phases.every((p) => p === 'saving'), 'saving from the first open to the last close');
+  assert.ok(writes <= 2, `${writes} writes of the mark in the save's 276 opens and closes`);
+  t += 5000;
+  tracker.tick();                                           // the timer, during the save
+  const during = JSON.parse(s.m.get('cm0102-visit')).crumb;
+  assert.equal(during.phase, 'saving');
+  assert.equal(during.writing, 5 * MB, 'the save being written');
+  engineSaving = 0;                                         // the save ends
+  t += 5000;
+  tracker.tick();
+  const after = JSON.parse(s.m.get('cm0102-visit')).crumb;
+  assert.equal(after.phase, 'in game');
+  assert.equal(after.writing, undefined);
+});
+
+test('an engine without the save flag: saving from a write open to a quiet second after the last close', () => {
+  const s = store();
+  let t = 1000;
+  const visit = mountVisitMark({ storage: s, now: () => t });
+  const tracker = createCrumbTracker({ visit, module: () => ({ FS: { stat: () => ({ size: MB }) } }), now: () => t });
+  visit.begin({ step: 'in the game' });
+  tracker.opened('/user/temp_save_file.sav', 'w');
+  tracker.closed('/user/temp_save_file.sav');
+  t += 200;
+  tracker.opened('/user/temp_save_file.sav', 'w');
+  tracker.closed('/user/temp_save_file.sav');
+  assert.equal(JSON.parse(s.m.get('cm0102-visit')).crumb.phase, 'saving', 'between two opens of one save');
+  t += 5000;
+  tracker.tick();
+  assert.equal(JSON.parse(s.m.get('cm0102-visit')).crumb.phase, 'in game', 'after a quiet period');
 });
