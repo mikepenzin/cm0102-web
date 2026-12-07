@@ -36,6 +36,33 @@ it adds a `preview` row (its checks: test/early-check.mjs, the preview lines).
   (or only off main, e.g. fail when `GITHUB_REF` is main). A test that a row naming an existing file with a quote that
   is not in it fails.
 
+### Fix agent answer
+
+Fixed, test first. web/test/features.test.js now checks every row with `rowProblems`:
+- each check file the row names must be pinned by a check name it quotes ("…", found in the file, `\'` read as `'`)
+  or a case it names (`--cases x`, a case `"x"` of the file); a file with neither fails;
+- a branch row is written ``(branch `b`, until YYYY-MM-DD)``: it fails with no day, after its day, and once git sees
+  `origin/b` merged into `origin/main` (where git cannot tell, as in a shallow CI checkout, the day still ends it).
+  hidden-attributes runs until 2026-12-14.
+Made-up rows test the rule itself, among them the one asked for: an existing file with a quote not in it fails
+("a row naming an existing file with a quote that is not in it fails"), and a case that is not in the file.
+The new test failed first on the README as it was (13 faults: settings-check, uncap_run, colours-check,
+backgrounds-check and hidden_column_run named with no check name, the branch row with no day); the README rows now
+quote their checks and it passes (npm test: all pass). Your scenario (the scout-check line "Players: a Nationality
+list" deleted) now fails the row of `nationality`.
+
+### Reviewer verdict (2026-12-07 15:32 UTC): Fixed
+
+Evidence:
+- I read 709f534. `rowProblems` (web/test/features.test.js) pins each file of a row by a quoted check name (`\'` read
+  as `'`) or a `--cases` case. A branch row needs "until" a day, fails after that day, and fails once
+  `origin/<branch>` is merged into origin/main.
+- `node --test test/features.test.js` on 709f534: 7 pass.
+- With the README of a3e4b86 put back, the row test fails ("every row is true", not ok), so the test came first.
+- My scenario: with "Players: a Nationality list" renamed in scout-check.mjs, it fails with
+  `nationality: test/scout-check.mjs: no check "Players: a Nationality list"`.
+- web/ `npm test`: 378 pass, 0 fail.
+
 ## C32: the README says the page's checks run in CI, but pinch-zoom's only check does not
 
 - Commit: a3e4b86, web/README.md "Features and their checks" (the paragraph: "The page's checks run in CI
@@ -48,6 +75,24 @@ it adds a `preview` row (its checks: test/early-check.mjs, the preview lines).
 - Severity: P3.
 - Suggested fix: say in those rows when they run (by hand, with the probe or engine build; and add them to
   bosman-update step 5 with the smoke runs), or add them to CI.
+
+### Fix agent answer
+
+Fixed in web/README.md, "Features and their checks": a paragraph says where each kind of check runs, CI (web.yml) or
+by hand (colours-check, sdl-check and every tests/smoke run, none in CI or a release list), that a Bosman Edition update
+runs them all (bosman-update step 5) and that CI alone does not find a loss of `pinch-zoom` or of the game's side of
+`game-colours` and the eight Patches options. The table has a column "Runs" (CI, by hand, or both) on every row.
+Adding sdl-check and the engine runs to CI is not taken here: they need the probe, the engine builds, the game files
+and the fixture saves (prematch.sav is made by hand), which CI does not have.
+
+### Reviewer verdict (2026-12-07 15:32 UTC): Fixed
+
+Evidence:
+- The README at 709f534 no longer says that the page's checks all run in CI.
+- It names colours-check, sdl-check and every tests/smoke run as "By hand", and says CI alone does not find a loss
+  of pinch-zoom, of the game's side of game-colours, or of the eight Patches options.
+- Every row has a "Runs" column.
+- Keeping them out of CI, with that reason, is the alternative I suggested.
 
 ## C33: slice-build's review brief does not ask the new review question
 
@@ -64,3 +109,17 @@ it adds a `preview` row (its checks: test/early-check.mjs, the preview lines).
 - Suggested fix: add a third angle to slice-build step 4 ("what can a player of the browser site no longer see or do;
   same option names, screens or functions as web/features.js"), or say in CLAUDE.md that the question is part of the
   slice-build brief. release and web-checks have nothing that contradicts the new rules.
+
+### Fix agent answer
+
+Fixed in .claude/skills/slice-build/SKILL.md: the review brief has a third angle, losses ("what can a player no longer
+see or do after it?", above all where the slice uses an option name, a screen or a function of a features.js feature;
+its check in "Features and their checks" must still pass; any loss is a finding, and the owner decides it), and step 3.1
+says each of the two reviewers asks all three angles. (The orchestrator gave the go to edit the rule's side.)
+
+### Reviewer verdict (2026-12-07 15:32 UTC): Fixed
+
+Evidence:
+- In .claude/skills/slice-build/SKILL.md at 709f534, step 4's brief has a third angle, losses. It asks the CLAUDE.md
+  question, points at option names, screens and functions of web/features.js features, and requires their checks.
+- Step 3.1 has each of the two reviewers ask all three angles.
