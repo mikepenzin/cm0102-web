@@ -2,7 +2,7 @@
  * every game, the base game too (Q23, Q24, Q27). The test switch RECOMP_ORIGINAL_FAULTS turns them off: "keep" all
  * of them, "keep:" with a list of groups some of them ("keep:money,age"). The groups are managers, money, age,
  * olympics, ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, squad_moves, squad_loans,
- * club_keys and callup_counts. */
+ * club_keys, callup_counts and stale_terms. */
 #include "win.h"
 #include "inflation.h"
 #include "season.h"
@@ -21,7 +21,7 @@
 #define NATION_COUNT 0xae2350u
 
 enum { MANAGERS, MONEY, AGE, OLYMPICS, IRE_SUPER, NSL, HOLIDAY, CALLUPS, WC_POTS, CONFED, CLUB_REGULARS, MATCH_NUMBERS,
-       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, GROUPS };
+       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, STALE_TERMS, GROUPS };
 
 static int fixes_on_group(int group)
 {
@@ -30,7 +30,7 @@ static int fixes_on_group(int group)
         static const char *const names[GROUPS] = {"managers", "money", "age", "olympics", "ire_super", "nsl",
                                                    "holiday", "callups", "wc_pots", "confed", "club_regulars",
                                                    "match_numbers", "squad_moves", "squad_loans", "club_keys",
-                                                   "callup_counts"};
+                                                   "callup_counts", "stale_terms"};
         const char *v = getenv("RECOMP_ORIGINAL_FAULTS");
         if (v && strcmp(v, "keep") && strncmp(v, "keep:", 5))
             fprintf(stderr, "recomp: RECOMP_ORIGINAL_FAULTS=%s is not keep or keep:<groups>: every fix acts\n", v);
@@ -43,7 +43,7 @@ static int fixes_on_group(int group)
                 fprintf(stderr,
                         "recomp: RECOMP_ORIGINAL_FAULTS: unknown group %.*s (managers, money, age, olympics, "
                         "ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, "
-                        "squad_moves, squad_loans, club_keys, callup_counts)\n",
+                        "squad_moves, squad_loans, club_keys, callup_counts, stale_terms)\n",
                         (int)n, p);
         }
         for (int g = 0; g < GROUPS; g++) {
@@ -58,6 +58,38 @@ static int fixes_on_group(int group)
         }
     }
     return on[group];
+}
+
+/* Group stale_terms (original_faults.py). TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 (thiscall on
+ * [0xde1f54]: person, offer index, ...; ret 0x14) takes the offer at the index and looks for the person in it: the
+ * offer's player (+0xc, 0x8c225f), or a person of its list of other people (+4, items [person id, ...], 0x8c22d8 to
+ * 0x8c230b; an empty list stops at 0x8c237f). Only then is [esp+0x1c], the club the person leaves, written (0x8c22c2,
+ * 0x8c22cb, 0x8c2379). A person in neither goes on at 0x8c23e2, and a transfer (+0x1f not 1) posts the answer at
+ * 0x8c2894 with that local unset: post_contract_response_news 0x8d8e90 reads it as a club at 0x8d904f. The browser
+ * build stops there ("memory access out of bounds", reports of 7 December 2026 in a game of 2027, where
+ * CONTRACT_MANAGER::resolve_contract_offers 0x4ce4e0 calls it at 0x4cf413 for a person whose offer index names
+ * another player's deal). Here such a call does nothing: the caller clears the person's waiting mark itself
+ * (0x4cf42d to 0x4cf447). Returns 1 when the call is to be left out; logs once a person. */
+int rt_stale_terms(uint32_t tm, uint32_t staff, uint32_t index)
+{
+    if (!fixes_on_group(STALE_TERMS) || !rt_readable(tm) || !rt_readable(staff) || (int32_t)index < 0 ||
+        (int32_t)index >= (int32_t)rd32(g_mem, tm + 4))
+        return 0;                       /* the original's own checks (0x8c21a9, 0x8c21de) */
+    uint32_t offer = rd32(g_mem, rd32(g_mem, tm) + 4 * index);
+    if (!rt_readable(offer)) return 0;  /* 0x8c2249: no offer, the original returns */
+    uint32_t id = rd32(g_mem, staff);
+    if (rd32(g_mem, offer + 0xc) == id) return 0;
+    uint32_t list = rd32(g_mem, offer + 4);
+    if (rt_readable(list))
+        for (uint32_t node = rd32(g_mem, list + 2), n = 0; rt_readable(node) && n < 100000; node = rd32(g_mem, node + 6), n++) {
+            uint32_t item = rd32(g_mem, node);
+            if (rt_readable(item) && rd32(g_mem, item) == id) return 0;
+        }
+    static unsigned char logged[1u << 17];
+    if (id >= sizeof logged || !logged[id]++)
+        fprintf(stderr, "recomp: stale terms: staff %u accepted terms of offer %u, which is the deal of staff %u: "
+                        "left out\n", id, index, rd32(g_mem, offer + 0xc));
+    return 1;
 }
 
 /* The background matches' own numbers (item 155, match_numbers.c). */

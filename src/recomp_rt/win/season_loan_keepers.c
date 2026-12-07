@@ -17,7 +17,10 @@
  * So in a season game, a loan out of a goalkeeper (rating KEEPER_FROM or more) by an AI club that has 3 or fewer
  * goalkeepers at the club (staff +0x39) takes the original's own rejection: the squad count at 0x8c23fd reads as
  * full. The parent club is the club of the player's main contract (CONTRACT_MANAGER::get_contract 0x4cf5a0, +4).
- * Logged once a staff member (AI clubs make the same offer again). The base game keeps the original (Q152). */
+ * Logged once a staff member (AI clubs make the same offer again). The base game keeps the original (Q152).
+ *
+ * The same wrap first leaves out a call for a person who is not in the offer at the index (original_faults.c, group
+ * stale_terms, in every game). */
 #include "win.h"
 #include "season.h"
 #include "season_names.h"
@@ -82,6 +85,10 @@ RT_WRAP(008c2180, loan_keepers)
 {
     uint32_t staff = rt_arg(0), idx = rt_arg(1), tm = cpu.ecx;
     full_squad_once = 0;
+    if (rt_stale_terms(tm, staff, idx)) {   /* every game (original_faults.c, group stale_terms) */
+        cpu.esp += 4 + 0x14;
+        return;
+    }
     if (season_game_changes() && readable(staff) && readable(tm) && (int32_t)idx >= 0 &&
         (int32_t)idx < (int32_t)rd32(g_mem, tm + 4)) {
         uint32_t offer = rd32(g_mem, rd32(g_mem, tm) + 4 * idx);
