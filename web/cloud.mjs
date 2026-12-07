@@ -719,22 +719,59 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // A membership record that nothing needs any more (review C52): over (not running), and no account has its email. A
   // deletion keeps the record of a membership still in its paid period (deleteAccount), so that signing in again
   // gives it back; once that period is over it goes. Each 6 hours and a minute after the start; no email in the log.
+  //
+  // A renewal of Buy Me a Coffee may write the record between the sweep's read and its removal (the owner, 7 December
+  // 2026): the sweep removes only the version it read. Where the store honours If-Match on a DELETE (S3 does; Tigris's
+  // docs say a failed condition on a DELETE answers 412 but list If-Match only for PutObject), it is a DELETE with
+  // If-Match. Where it does not (deleteHonoursIfMatch finds out once, on a scratch key), the record is blanked with a
+  // conditional PUT instead, which Tigris documents: { on: false, swept }, nothing of the member, the key kept. A
+  // refused removal (412: written meanwhile), or one that failed, keeps the record and the cache as they are. Only a 412
+  // with the object still there proves the store honours If-Match (review C56): any other answer means the safe way, and
+  // is asked again at the next sweep; a yes is kept for the server's life.
+  let honours = null;
+  function deleteHonoursIfMatch() {
+    honours ??= (async () => {
+      const key = `meta/probe-delete-${randomBytes(6).toString('hex')}`;
+      try {
+        const first = await s3.put(key, Buffer.from('1'), { type: 'text/plain' });
+        await s3.put(key, Buffer.from('2'), { type: 'text/plain' });
+        const removed = await s3.delete(key, { ifMatch: first });
+        const ok = !removed && (await s3.head(key)) !== null;
+        log(ok ? 'cloud: the store honours If-Match on DELETE: membership records are removed only as read'
+          : 'cloud: the store does not honour If-Match on DELETE: membership records that are over are blanked with a conditional write instead');
+        return ok;
+      } catch (err) {
+        log(`cloud: the store's If-Match on DELETE not checked (${err.message}): membership records are blanked with a conditional write`);
+        return false;
+      } finally { await s3.delete(key).catch(() => {}); }
+    })();
+    const asked = honours;
+    asked.then((yes) => { if (!yes && honours === asked) honours = null; });      // a no is asked again next time
+    return asked;
+  }
   async function sweepMembers() {
     try {
       const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
       if (!keys.length) return 0;
-      let held = null, gone = 0;
+      let held = null, gone = 0, kept = 0;
       for (const key of keys) {
-        let m;
-        try { m = JSON.parse((await s3.getBuffer(key))?.toString() ?? 'null'); } catch { continue; }
-        if (!m || running(m)) continue;
+        let got, m;
+        try { got = await s3.getWithEtag(key); m = got ? JSON.parse(got.body.toString()) : null; } catch { continue; }
+        if (!m || !m.email || running(m)) continue;                 // a blank record (no email) is left alone
         held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
         if (held.has(normalEmail(m.email))) continue;
-        await s3.delete(key);
+        let removed = false;
+        try {
+          removed = (await deleteHonoursIfMatch())
+            ? await s3.delete(key, { ifMatch: got.etag })
+            : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: got.etag })) !== null;
+        } catch (err) { log(`cloud: a membership record not swept (${err.message}): kept`); }
+        if (!removed) { kept++; continue; }                         // written meanwhile (a renewal): it stays, and its cache
         members.delete(normalEmail(m.email));
         gone++;
       }
-      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, deleted`);
+      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, removed`);
+      if (kept) log(`cloud: ${kept} membership record(s) written while the sweep ran: kept`);
       return gone;
     } catch (err) { log(`cloud: membership records not swept: ${err.message}`); return 0; }
   }
@@ -750,7 +787,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const list = [];
     for (let i = 0; i < keys.length; i += 8) {                     // 8 records at a time
       list.push(...await Promise.all(keys.slice(i, i + 8).map(async (k) => {
-        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
+        try { const b = await s3.getBuffer(k); const m = b ? JSON.parse(b.toString()) : null; return m?.email ? m : null; } catch { return null; }
       })));
     }
     const last = await s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null);
@@ -1264,6 +1301,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     give,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
+    deleteHonoursIfMatch,                          // tests
     dropCloudFiles,
     statsOf,
     memberships,

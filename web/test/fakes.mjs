@@ -12,7 +12,9 @@ function body(req) {
 }
 
 // An S3 store, path style (http://127.0.0.1:<port>/<bucket>/<key>). objects: key -> { body, etag, type, meta, modified }.
-export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000 } = {}) {
+// deleteIfMatch: false makes a DELETE ignore If-Match (a store that does not honour it); the default honours it as S3 does.
+export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true } = {}) {
+  let deleteConflicts = 0;           // the next n DELETEs with If-Match answer 409 ConditionalRequestConflict (review C56)
   const objects = new Map(), requests = [];
   // failPuts: the next n PUTs (of keys that match failMatch) answer 500 InternalError, as a store that has a bad moment.
   // noCors: the store takes no CORS rules (as one that does not have them), so a page cannot reach it directly.
@@ -100,13 +102,19 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
     if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && o) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));
       const etag = `"${createHash('md5').update(data).digest('hex')}"`;
       objects.set(key, { body: data, etag, type: req.headers['content-type'], meta, modified: new Date().toISOString() });
       return reply(200, '', { ETag: etag });
     }
-    if (req.method === 'DELETE') { objects.delete(key); return reply(204); }
+    if (req.method === 'DELETE') {
+      if (req.headers['if-match'] && deleteConflicts > 0) { deleteConflicts--; return error(409, 'ConditionalRequestConflict'); }
+      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+      objects.delete(key);
+      return reply(204);
+    }
     if (!o) return error(404, 'NoSuchKey');
     if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
@@ -115,6 +123,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
   return { server, objects, requests, endpoint, bucket, faults, close: () => server.close(),
+    conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };
 }
