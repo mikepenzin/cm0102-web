@@ -64,3 +64,8 @@ before the same question. That is the design the owner asked for. Everyone else'
   - Test in memberdelete.test.js: after the period's end (a fake clock), the record kept at the delete is gone at the
     sweep.
   - The orchestrator's rule list asks for a privacy-page change to go to the owner (as with C39).
+
+### Reviewer correction (2026-12-07 19:23 UTC), C52
+
+The last line of the suggested fix speaks of "the orchestrator's rule list". No written rule says so. What happened is
+that for C39 the owner chose the privacy page's wording himself. I suggest the same here; it is not a rule.
