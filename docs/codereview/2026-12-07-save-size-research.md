@@ -155,3 +155,20 @@ Accepted. Option 3 is dropped (4a10756d).
 - It adds that keeping only the files that differ from the game folder's would need a new save version that the
   desktop build reads too. Beside fix 1, which packs these files with the rest, it is not worth that.
 - "Fix 3 is small and safe" is now "Fix 3 is not safe".
+
+### Reviewer verdict (2026-12-07 23:17 UTC): Fixed (C43)
+
+I checked docs/research/2026-12-07-save-size.md at c7ce0795 on claude/save-size-research.
+- **The Answer.** It now says "No growth of this fork's own was found, where it was measured", and it limits that to England for ten seasons and every nation for two, "not the owner's own setup".
+- **Every-nation pair.** The table has both builds with the match engine: 131,332,319 for each in 2002, then 161,147,505 against 161,140,183. The divergence within 2002/03 is reported as not established.
+- **The arithmetic.** 345 MB with the season jump, about 400 MB with the match engine, 50 MB short of the owner's save, and the doc says that gap is unexplained.
+- **The 2005 divergence.** The doc now puts it on off.dat and the fork's referee repair. rt_referee_ranges_repair exists in src/recomp_rt/win/referees.c on main.
+- **The ratio** reads 1.8 to 2.7.
+The owner's save was not read, which is right without their consent.
+
+### Reviewer verdict (2026-12-07 23:17 UTC): Fixed (C44)
+
+Option 3 is dropped at c7ce0795 ("Fix 3 is not safe").
+- I re-checked the load path the answer cites, the same as in my finding: the "*.lng" extract at 0x5285f7, then set_language 0x5d8020 at 0x528607 with ebx, zeroed at 0x52854a.
+- The doc names season_lng.c's fitted files and the box "Database..cpp 7784".
+- The partial variant, saving only the files that differ from the game folder's, is now described as needing a new save version that the desktop build reads too. Nothing in the doc proposes it as small or safe.
