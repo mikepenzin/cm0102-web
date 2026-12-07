@@ -199,7 +199,11 @@ function thisDevice() {
   return { id, name: deviceName(globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints ?? 0) };
 }
 
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice() }) {
+// game: the release of the engine this page loaded (files.json game, fixed for the tab's life). Each sync call names it
+// (x-cm-game); a server of another release (a promote of the preview while this tab stayed open) answers 409 reload,
+// and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
+// Download go on; what is not in the cloud goes after the reload.
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -212,6 +216,24 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
+  let paused = null;                               // { game: the server's release } once it asked for a reload
+  const PAUSED = 'cloud sync paused until the page is reloaded';
+  // fetch for the sync's own calls to this server: with the tab's release; a 409 reload pauses the sync for good.
+  const call = async (url, opts = {}) => {
+    if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+    const own = typeof url === 'string' && url.startsWith('/');
+    const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
+    if (own && r.status === 409) {
+      const j = await r.clone().json().catch(() => null);
+      if (j?.error === 'reload') {
+        paused = { game: typeof j.game === 'string' ? j.game : null };
+        log(`page: cloud saves: the site runs ${paused.game ?? 'another release'} now and this page ${game ?? 'an older one'}: the sync waits for a reload`);
+        changed();
+        throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+      }
+    }
+    return r;
+  };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
   const inVault = (name) => { try { return Boolean(FS.lookupPath(`${SAVE_DIR}/${name}`).node?.vault); } catch { return false; } };
   const stat = (name) => {
@@ -315,9 +337,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, signal, log, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
+      const d = await upDirect({ url: at(name), body, base, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
-      return d ?? fetch(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
+      return d ?? call(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
         ...(sha ? { 'x-save-sha256': sha } : {}) } });
     }, signal);
     if (r.status === 409) {
@@ -347,8 +369,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   async function down(name, file, signal) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
-      link = await downDirect({ url: at(name), signal, log });
-      return link?.response ?? fetch(at(name), { cache: 'no-store', signal });
+      link = await downDirect({ url: at(name), signal, log, send: call });
+      return link?.response ?? call(at(name), { cache: 'no-store', signal });
     }, signal);
     // The cloud's save is of a release this site holds (the preview sent it after the list, or its preview was
     // withdrawn): never into the user folder (review C30). The next list marks it, and planSync leaves it there.
@@ -413,8 +435,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // One sync with the cloud. replace: a save of the user folder may be replaced by a newer one of the cloud (not
   // while the game runs). onStep(text) tells what it does.
   async function once({ replace, signal, force = false, onStep = () => {} }) {
-    if (stopped) return;
-    const r = await fetch('/api/saves', { cache: 'no-store', signal });
+    if (stopped || paused) return;
+    const r = await call('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
@@ -511,6 +533,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     run,
     stop() { stopped = true; changed(); },
     get stopped() { return stopped; },
+    // { game } once the server asked for a reload (another release than this page's): the sync waits for it.
+    get paused() { return paused; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     info: () => ({ last, count, max, full }),
     // How a save of the user folder stands: 'cloud', 'up' (on its way), 'later' (a large save that waits its time),
@@ -562,7 +586,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.
     keeps(name) { return heldInCloud(state.saves[name]); },
     async remove(name) {
-      const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
+      const r = await call(at(name), { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
       const f = listSaves(FS).saves.find((s) => s.name === name);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;

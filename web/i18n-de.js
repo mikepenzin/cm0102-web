@@ -1324,5 +1324,12 @@ export default {
   "Sign in with the Google account of your Club Legend membership.": "Melde dich mit dem Google-Konto deiner Club-Legend-Mitgliedschaft an.",
   "Back to the main site": "Zurück zur Hauptseite",
   "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} stammt aus der Vorschau ({release}), die beendet ist. Das Spiel hier kann es nicht öffnen: Lade es herunter, um es als Datei zu behalten.",
+  "The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.": "Die Seite nutzt jetzt eine andere Version des Spiels ({release}) als diese Seite. Der Cloud-Abgleich pausiert, bis du die Seite neu lädst. Deine Spielstände hier sind sicher und funktionieren weiter, und sie kommen nach dem Neuladen in die Cloud.",
+  "Reload": "Neu laden",
+  "Reload the page now? The game in play closes: what you did since your last save is lost.": "Seite jetzt neu laden? Das laufende Spiel wird geschlossen: Was du seit deinem letzten Speichern getan hast, geht verloren.",
+  "Reload to sync": "Neu laden zum Abgleich",
+  "Cloud sync waits for a reload of the page.": "Der Cloud-Abgleich wartet, bis du die Seite neu lädst.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} zu löschen: Es ist in der Cloud, und der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} aus der Cloud zu entfernen: Der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
   "Hidden attributes": "Versteckte Attribute",
 };

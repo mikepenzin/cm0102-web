@@ -1324,5 +1324,12 @@ export default {
   "Sign in with the Google account of your Club Legend membership.": "Log ind med Google-kontoen fra dit Club Legend-medlemskab.",
   "Back to the main site": "Tilbage til hovedsiden",
   "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} er lavet i forhåndsvisningen ({release}), som er slut. Spillet her kan ikke åbne det: download det for at beholde det som fil.",
+  "The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.": "Siden kører nu en anden version af spillet ({release}) end denne side. Synkronisering med skyen er sat på pause, indtil du genindlæser siden. Dine gemte spil her er sikre og virker stadig, og de kommer i skyen efter genindlæsningen.",
+  "Reload": "Genindlæs",
+  "Reload the page now? The game in play closes: what you did since your last save is lost.": "Genindlæs siden nu? Spillet, der kører, lukkes: det, du har gjort siden din sidste gemning, går tabt.",
+  "Reload to sync": "Genindlæs for at synkronisere",
+  "Cloud sync waits for a reload of the page.": "Synkronisering med skyen venter på, at du genindlæser siden.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at slette {name}: det er i skyen, og synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at fjerne {name} fra skyen: synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
   "Hidden attributes": "Skjulte egenskaber",
 };

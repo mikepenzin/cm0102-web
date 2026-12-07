@@ -1324,5 +1324,12 @@ export default {
   "Sign in with the Google account of your Club Legend membership.": "Logg inn med Google-kontoen til Club Legend-medlemskapet ditt.",
   "Back to the main site": "Tilbake til hovedsiden",
   "{name} was made on the preview ({release}), which has ended. The game here cannot open it: download it to keep it as a file.": "{name} ble laget i forhåndsvisningen ({release}), som er avsluttet. Spillet her kan ikke åpne det: last det ned for å beholde det som fil.",
+  "The site now runs another version of the game ({release}) than this page. Cloud sync is paused until you reload the page. Your saves here are safe and still work, and they go to the cloud after the reload.": "Nettstedet kjører nå en annen versjon av spillet ({release}) enn denne siden. Synkronisering med skyen er satt på pause til du laster inn siden på nytt. Lagringene dine her er trygge og virker fortsatt, og de går til skyen etter at siden er lastet inn på nytt.",
+  "Reload": "Last inn på nytt",
+  "Reload the page now? The game in play closes: what you did since your last save is lost.": "Laste inn siden på nytt nå? Spillet som pågår lukkes: det du har gjort siden siste lagring, går tapt.",
+  "Reload to sync": "Last inn for å synkronisere",
+  "Cloud sync waits for a reload of the page.": "Synkronisering med skyen venter til du laster inn siden på nytt.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å slette {name}: det er i skyen, og synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Last inn siden på nytt for å fjerne {name} fra skyen: synkronisering med skyen venter på ny innlasting (Last inn på nytt, over).",
   "Hidden attributes": "Skjulte egenskaper",
 };

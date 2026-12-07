@@ -406,7 +406,8 @@
   #saves-list:has(tr + tr + tr + tr + tr + tr + tr + tr) { min-height: min(46vh, 360px); }
   /* Little room left in the browser for saves (saves.js, lowOnSpace): a mark on the bar's button. */
   /* A save only in this browser while Cloud Saves is on (loader.js, drawBehind). */
-  #cloud-behind, #cloud-elsewhere { color: var(--warn); border-color: var(--warn); }
+  #cloud-behind, #cloud-elsewhere, #cloud-reload { color: var(--warn); border-color: var(--warn); }
+  #saves-reload p { margin: 0.2em 0; color: var(--warn); }
   #saves-elsewhere p { margin: 0.2em 0; color: var(--warn); }
   #saves-open.low::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
   /* A row's ⋯ menu (saves.js moreHtml): Edit in Squad Hub and Delete, last and in red. Fixed to its button. */
@@ -723,6 +724,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 9.5v5M12 17h.01"/></svg><span data-t>Not in the cloud yet</span></button>
     <button id="cloud-elsewhere" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 9.5v5M12 17h.01"/></svg><span data-t>On another device</span></button>
+    <button id="cloud-reload" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span data-t>Reload to sync</span></button>
     <button id="editor-open" hidden aria-label="Squad Hub" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/></svg><span data-t>Squad Hub</span></button>
     <button id="account-open" hidden aria-label="Sign in">
@@ -777,6 +780,7 @@
     device or to play it on another one; upload a .sav file to play it here.</span></p>
     <p id="saves-risk" class="small warn"></p>
     <div id="saves-elsewhere" class="small" hidden></div>
+    <div id="saves-reload" class="small" hidden></div>
     <p id="saves-promo" class="small promo" hidden><span></span><button class="link" data-t>See Membership</button></p>
     <p id="saves-space" class="small"></p>
     <div id="saves-list" class="dlg-list"></div>

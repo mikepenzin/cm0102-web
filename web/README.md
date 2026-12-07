@@ -807,6 +807,20 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
   "<name> (main site).sav" before the game starts and sent under that name (`account.js` `planSync`, `setAside`). The
   sync's download of a held save is refused too (409 `newer`, review C30), and `down` writes nothing; Saved games has a
   Download beside each held save (`?file=1`, `downloadCloudSave`).
+- A tab left open across a promote runs the old engine while the server runs the new release. Each save-sync call of
+  the page names the release the page loaded (`x-cm-game`, files.json `game` at the start, fixed for the tab's life;
+  `account.js` `createCloudSync({ game })`). For an account with Cloud Saves, `cloud.mjs` answers a call of another
+  release, older or newer, with 409 `{ error: 'reload', game, tab }` before any work: the list, an upload, a download,
+  a deletion and the direct links. The player's own download to a file (`?file=1`) and the note of a save not in the
+  cloud yet (`?unsent`) are no sync and still go. An upload is stamped with the tab's release, which the check makes the
+  server's. The page then pauses its sync for the tab's life (`paused`), asks nothing more, and shows **Reload to sync**
+  in the bar and the sentence with **Reload** in Saved games (a toast once). Play, save, load, Upload a save and Download
+  go on in the browser as before, and nothing here is deleted or replaced; the saves not in the cloud go up at the
+  reload's sync. A page from before the header (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER`, 0.8.1, the
+  release live when the header came (7 December 2026): it syncs as before until a promote, then it is asked to reload.
+  While paused, Delete of a save that is in the cloud and Remove from the cloud say to reload first ("Reload the page
+  to delete {name}: …") and leave the save here as it is: nothing half done, nothing queued (review C41).
+  Tests: `test/syncrelease.test.js`, cloud-check.mjs ("a tab of another release …", "C41: …").
 - A preview withdrawn with no promote (`cloud-deploy.sh --stop-preview`, review C29): the main site offers it no more,
   and its saves stay held with "… which has ended", and their Download.
 - The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no
