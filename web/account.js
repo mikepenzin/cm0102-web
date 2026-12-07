@@ -220,7 +220,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const PAUSED = 'cloud sync paused until the page is reloaded';
   // fetch for the sync's own calls to this server: with the tab's release; a 409 reload pauses the sync for good.
   const call = async (url, opts = {}) => {
-    if (paused) throw Object.assign(new Error(PAUSED), { paused: true });
+    if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
     const own = typeof url === 'string' && url.startsWith('/');
     const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
     if (own && r.status === 409) {
@@ -229,7 +229,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         paused = { game: typeof j.game === 'string' ? j.game : null };
         log(`page: cloud saves: the site runs ${paused.game ?? 'another release'} now and this page ${game ?? 'an older one'}: the sync waits for a reload`);
         changed();
-        throw Object.assign(new Error(PAUSED), { paused: true });
+        throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
       }
     }
     return r;

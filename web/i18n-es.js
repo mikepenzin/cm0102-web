@@ -1294,4 +1294,7 @@ export default {
   "Reload": "Recargar",
   "Reload the page now? The game in play closes: what you did since your last save is lost.": "¿Recargar la página ahora? La partida en curso se cierra: lo que hiciste desde tu último guardado se pierde.",
   "Reload to sync": "Recarga para sincronizar",
+  "Cloud sync waits for a reload of the page.": "La sincronización con la nube espera a que recargues la página.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Recarga la página para borrar {name}: está en la nube, y la sincronización con la nube espera a que recargues (Recargar, arriba).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Recarga la página para quitar {name} de la nube: la sincronización con la nube espera a que recargues (Recargar, arriba).",
 };

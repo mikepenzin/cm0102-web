@@ -1294,4 +1294,7 @@ export default {
   "Reload": "Herladen",
   "Reload the page now? The game in play closes: what you did since your last save is lost.": "De pagina nu herladen? Het lopende spel sluit: wat je sinds je laatste save deed, gaat verloren.",
   "Reload to sync": "Herlaad om te synchroniseren",
+  "Cloud sync waits for a reload of the page.": "Synchroniseren met de cloud wacht tot je de pagina herlaadt.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} te verwijderen: het staat in de cloud, en synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Herlaad de pagina om {name} uit de cloud te halen: synchroniseren met de cloud wacht op herladen (Herladen, hierboven).",
 };

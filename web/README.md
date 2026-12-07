@@ -806,7 +806,9 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
   go on in the browser as before, and nothing here is deleted or replaced; the saves not in the cloud go up at the
   reload's sync. A page from before the header (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER`, 0.8.1, the
   release live when the header came (7 December 2026): it syncs as before until a promote, then it is asked to reload.
-  Tests: `test/syncrelease.test.js`, cloud-check.mjs ("a tab of another release …").
+  While paused, Delete of a save that is in the cloud and Remove from the cloud say to reload first ("Reload the page
+  to delete {name}: …") and leave the save here as it is: nothing half done, nothing queued (review C41).
+  Tests: `test/syncrelease.test.js`, cloud-check.mjs ("a tab of another release …", "C41: …").
 - A preview withdrawn with no promote (`cloud-deploy.sh --stop-preview`, review C29): the main site offers it no more,
   and its saves stay held with "… which has ended", and their Download.
 - The preview's reports carry `channel` and `game` (the admin page's Errors: Preview); it runs no draw, no

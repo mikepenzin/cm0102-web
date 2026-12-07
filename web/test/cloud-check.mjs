@@ -1027,7 +1027,7 @@ try {
     await p.waitForTimeout(800);
     const said = (await p.textContent('#saves-note').catch(() => '')) ?? '';
     check('C41: Delete of a save in the cloud while sync waits for a reload: a sentence of the tables, to reload first',
-      /Reload the page to delete a save that is in the cloud/.test(said) && !/paused until the page is reloaded/.test(said), said);
+      /Reload the page to delete C41\.sav: it is in the cloud/.test(said) && !/paused until the page is reloaded/.test(said), said);
     check('C41: the save stays here (no half-done delete)', (await localNames(p)).includes('C41.sav'));
     const before = deletes;
     await row.locator('button[data-delete]').evaluate((b) => b.click());

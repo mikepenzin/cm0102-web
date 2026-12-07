@@ -1294,4 +1294,7 @@ export default {
   "Reload": "Ladda om",
   "Reload the page now? The game in play closes: what you did since your last save is lost.": "Ladda om sidan nu? Spelet som pågår stängs: det du gjort sedan du senast sparade går förlorat.",
   "Reload to sync": "Ladda om för att synka",
+  "Cloud sync waits for a reload of the page.": "Synkroniseringen med molnet väntar på att du laddar om sidan.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att radera {name}: den finns i molnet, och synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Ladda om sidan för att ta bort {name} från molnet: synkroniseringen med molnet väntar på en omladdning (Ladda om, ovan).",
 };

@@ -1294,4 +1294,7 @@ export default {
   "Reload": "Genindlæs",
   "Reload the page now? The game in play closes: what you did since your last save is lost.": "Genindlæs siden nu? Spillet, der kører, lukkes: det, du har gjort siden din sidste gemning, går tabt.",
   "Reload to sync": "Genindlæs for at synkronisere",
+  "Cloud sync waits for a reload of the page.": "Synkronisering med skyen venter på, at du genindlæser siden.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at slette {name}: det er i skyen, og synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Genindlæs siden for at fjerne {name} fra skyen: synkronisering med skyen venter på genindlæsning (Genindlæs, ovenfor).",
 };

@@ -170,7 +170,9 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
    app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
    preview's commit. Then What's new gets the update's item. A tab still open on the old engine is not synced from
    then on: the server answers its sync 409 `reload`, and the page asks the player to reload (`web/README.md`, "The
-   preview of an update"); its saves stay in that browser and go up after the reload.
+   preview of an update"); its saves stay in that browser and go up after the reload. A page from before the release header
+   (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER` (`cloud.mjs`), 0.8.1: the header came with a deploy made
+   while 0.8.1 was live, before any promote (7 December 2026), so every page without it loaded 0.8.1. It never changes.
 
 **Withdrawing a preview** (the update is not going to everyone): `web/deploy/cloud-deploy.sh --stop-preview` sets
 `CM_PREVIEW_STOPPED=1` on the preview's app. Its server restarts, marks its release withdrawn in the bucket

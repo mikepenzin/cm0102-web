@@ -1294,4 +1294,7 @@ export default {
   "Reload": "Neu laden",
   "Reload the page now? The game in play closes: what you did since your last save is lost.": "Seite jetzt neu laden? Das laufende Spiel wird geschlossen: Was du seit deinem letzten Speichern getan hast, geht verloren.",
   "Reload to sync": "Neu laden zum Abgleich",
+  "Cloud sync waits for a reload of the page.": "Der Cloud-Abgleich wartet, bis du die Seite neu lädst.",
+  "Reload the page to delete {name}: it is in the cloud, and cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} zu löschen: Es ist in der Cloud, und der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
+  "Reload the page to remove {name} from the cloud: cloud sync waits for a reload (Reload, above).": "Lade die Seite neu, um {name} aus der Cloud zu entfernen: Der Cloud-Abgleich wartet aufs Neuladen (Neu laden, oben).",
 };
