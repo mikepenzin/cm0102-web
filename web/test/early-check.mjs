@@ -389,6 +389,7 @@ try {
       await c.addInitScript(() => { if (!localStorage.getItem('cm0102-pinch-zoom')) localStorage.setItem('cm0102-pinch-zoom', 'kept'); localStorage.setItem('cm0102-stats', 'off'); });
       const pg = await c.newPage();
       pg.on('pageerror', (e) => check('no page error (replay the start)', false, e.message));
+      pg.on('dialog', (d) => d.accept().catch(() => {}));                // leaving a game in play: the page asks
       await pg.goto(BASE);
       await pg.waitForFunction(() => document.getElementById('go') || document.getElementById('whatsnew')?.open, null, { timeout: 20000 });
       await pg.waitForTimeout(500);
@@ -417,12 +418,18 @@ try {
     await r.pg.waitForSelector('#go', { timeout: 15000 });
     await r.pg.waitForTimeout(800);
     check('replay as a returning player: the start box after Got it, and nothing sent to the server', r.posted.length === 0, JSON.stringify(r.posted));
+    // As a returning player who reloads: the game, and no tour (they saw it, here or on the account) (review C50).
+    await r.pg.click('#go');
+    await r.pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const returningTour = await r.pg.waitForSelector('#tour', { timeout: 6000 }).then(() => true, () => false);
+    check('replay as a returning player: no tour once the game runs, as a returning player who reloads', !returningTour);
     await r.control();
     await Promise.all([r.pg.waitForNavigation(), r.pg.click('#replay-new')]);
-    await r.pg.waitForSelector('#go', { timeout: 15000 });
+    // The game files are in this browser now: the start box may be skipped, as it is for any player then.
+    await r.pg.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
     await r.pg.waitForTimeout(1000);
     check('replay as a new player: no What\'s new', !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
-    await r.pg.click('#go');
+    if (await r.pg.locator('#go').isVisible().catch(() => false)) await r.pg.click('#go');
     await r.pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     const tourOn = await r.pg.waitForSelector('#tour', { timeout: 15000 }).then(() => true, () => false);
     check('replay as a new player: the tour once the game runs', tourOn);
