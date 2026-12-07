@@ -213,9 +213,16 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     saveButton.hidden = !model || edited.size === 0;       // shown once there is a change to save
     saveButton.disabled = edited.size === 0;
     const n = edited.size;
-    if (kind === 'set') saveButton.textContent = n ? tn(n, { one: 'Save the data set ({n} changed)', other: 'Save the data set ({n} changed)' }) : t('Save the data set');
-    else saveButton.textContent = n ? tn(n, { one: 'Save the game file ({n} changed)', other: 'Save the game file ({n} changed)' }) : t('Save the game file');
+    const full = kind === 'set' ? (n ? tn(n, { one: 'Save the data set ({n} changed)', other: 'Save the data set ({n} changed)' }) : t('Save the data set'))
+      : (n ? tn(n, { one: 'Save the game file ({n} changed)', other: 'Save the game file ({n} changed)' }) : t('Save the game file'));
+    // A phone's head has room for a short label only: "Save (23)", so Close stays in view (the owner, 7 December 2026).
+    saveButton.textContent = narrow.matches && n ? tn(n, { one: 'Save ({n})', other: 'Save ({n})' }) : full;
+    saveButton.title = full;
+    saveButton.setAttribute('aria-label', full);
   };
+  // The phone layout of the head (index.html, max-width 760px): its Save label follows the width.
+  const narrow = window.matchMedia('(max-width: 760px)');
+  narrow.addEventListener?.('change', () => dirty());
   // The clubs for the club field of a data set (13,000 names), once it is open.
   const fillClubs = () => { $('editor-clubs').innerHTML = clubs ? clubs.map((c) => `<option value="${esc(clubLabel(c))}">`).join('') : ''; };
   const later = () => new Promise((r) => setTimeout(r, 30));          // a message shows before long work

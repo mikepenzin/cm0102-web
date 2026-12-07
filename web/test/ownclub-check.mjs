@@ -156,6 +156,12 @@ try {
     const all = await boxes(p, '#oc-again-all');
     check(`${label}: Make the whole squad again has the height of Next and Make the squad`, all.length === 1 && Math.abs(all[0].height - nextAt[0].height) < 1
       && Math.abs(makeAt[0].height - nextAt[0].height) < 1, JSON.stringify([all, nextAt, makeAt]));
+    // The head's buttons inside the dialog: a phone's Save reads the short "Save (17)", so Close stays in view.
+    const dlg = await p.$eval('#editor', (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; }), saveAt = (await boxes(p, '#editor-save'))[0], closeAt = (await boxes(p, '#editor-close'))[0];
+    const inside = (b) => b && b.left >= dlg.left - 0.5 && b.right <= dlg.right + 0.5;
+    check(`${label}: the head's Save and Close are fully inside the dialog`, inside(saveAt) && inside(closeAt), JSON.stringify({ dlg, saveAt, closeAt }));
+    check(`${label}: the Save button reads ${touch ? 'the short "Save (17)"' : 'in full'}`,
+      (await p.textContent('#editor-save')) === (touch ? 'Save (17)' : 'Save the data set (17 changed)'), await p.textContent('#editor-save'));
     await shot(p, `own-club-4-squad-${label}`);
     // One player again: a new name in the same place.
     await p.click('.oc-squad-row:nth-child(5) .oc-again');

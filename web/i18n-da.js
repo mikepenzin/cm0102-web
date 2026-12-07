@@ -1430,4 +1430,5 @@ export default {
   "Made here": "Lavet her",
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "En spiller lavet i hånden: dig selv som 16-årigt vidunderbarn, for eksempel. Han kommer til den klub, du vælger: din lavede klub eller en hvilken som helst klub i datasættet.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Nuværende evne (CA) og potentiale (PA) op til 200. Klub: din lavede klub eller en hvilken som helst klub; tom for en klubløs spiller.",
+  "Save ({n})": {"one":"Gem ({n})","other":"Gem ({n})"},
 };

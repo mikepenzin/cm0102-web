@@ -1430,4 +1430,5 @@ export default {
   "Made here": "Hier gemaakt",
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Een speler die je zelf maakt: jijzelf als wonderkind van 16, bijvoorbeeld. Hij gaat naar de club die je kiest: je gemaakte club of elke club van de dataset.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Huidige kwaliteit (CA) en potentieel (PA) tot 200. Club: je gemaakte club of elke club; leeg voor een transfervrije speler.",
+  "Save ({n})": {"one":"Opslaan ({n})","other":"Opslaan ({n})"},
 };

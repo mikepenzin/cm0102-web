@@ -1430,4 +1430,5 @@ export default {
   "Made here": "Creati qui",
   "A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.": "Un giocatore creato a mano: tu come talento di 16 anni, per esempio. Entra nel club che scegli: il tuo club creato o qualsiasi club del set di dati.",
   "Current ability (CA) and potential (PA) up to 200. Club: your made club or any club; empty for a free agent.": "Abilità attuale (CA) e potenziale (PA) fino a 200. Club: il tuo club creato o qualsiasi club; vuoto per uno svincolato.",
+  "Save ({n})": {"one":"Salva ({n})","many":"Salva ({n})","other":"Salva ({n})"},
 };
