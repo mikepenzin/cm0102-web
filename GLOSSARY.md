@@ -198,6 +198,16 @@ _Avoid_: main nation
 The season's data that a new game loads: the 2001/02 data of the free release (3.9.60, the default since 0.6.1), the 2001/02 December update of the official 3.9.65 patch (3.9.65) or the data of the official patch, which holds the summer 2002 transfers (3.9.68, the data of the base game). The option `database` names it. Each click on the chosen 2001/02 tile of the Choose Season screen moves to the next data set, and Start writes it into the option. A download holds 3.9.60 and 3.9.65 in the folders Data-3.9.60 and Data-3.9.65 of the game folder.
 _Avoid_: database version, data pack, DB
 
+**Key club**:
+A club that the original finds by its name at every new game and load (its key club chain, `g_key_club_chain`), such
+as Arsenal or Wrexham. Create your own club never replaces one and never gives a made club such a name.
+_Avoid_: protected club, special club
+
+**Made club**:
+The club that Create your own club makes in a data set, in the place (the row, nation and division) of a club it
+replaces; the replaced club's players are released. Its squad is made players: new player rows that the page writes.
+_Avoid_: custom club, new team, created team
+
 **Progress bar**:
 The box that shows how far a long step has gone, such as "Loading database".
 _Avoid_: loading screen

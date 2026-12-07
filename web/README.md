@@ -1087,6 +1087,20 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
 code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
 
+**Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Being built in parts
+(`docs/features/ideas/create-your-own-club/README.md`); this part has no screen yet. `takeOver` makes a club of
+club.dat the player's new club in its place: names, reputation, cash, professional status, kit and its ground's name
+and capacity (a ground that another club or national team names too is copied first, so theirs stays); its players
+are released (no club, no job: free agents at a new game). It keeps the club's row, nation and division, so every
+league keeps its count. `takeOverProblem` refuses a **key club** (below), a national team, a club with no league
+and an Update Team data set. The cash counts only below 1.5 x reputation squared (`cashLimit`). `addMade` writes a
+made player with name rows the tables already have (no name row added, no count moved); `dropMade` takes the last
+made players out again (Make again). Key clubs: `keyClubNames` reads the 366 names of the game's key club chain from
+the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key_ids_table.c`; a test keeps them
+equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
+`CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
+unchanged).
+
 ## The page around the game
 
 - The game fills the page: the canvas has the picture's shape (1280x800, or 800x600 in classic mode), as large as

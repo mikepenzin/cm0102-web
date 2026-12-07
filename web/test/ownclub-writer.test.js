@@ -1,0 +1,152 @@
+// Tests of the writer of Create your own club (dataset.js: club, takeOverProblem, takeOver, addMade, dropMade) on the
+// small data set of test/fakes.mjs (docs/features/ideas/create-your-own-club/README.md).
+// Run: cd web && npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ATTRIBUTES, DataSet, cashLimit } from '../dataset.js';
+import { fakeDataSet } from './fakes.mjs';
+
+const i32 = (b, o) => new DataView(b.buffer, b.byteOffset).getInt32(o, true);
+const squad = (ds, club) => Array.from({ length: 50 }, (_, k) => i32(ds.row(0, club), 0xd7 + 4 * k));
+const KEYS = new Set(['juventus']);
+const made = (over = {}) => ({ name: 'Test Rovers', short: 'Rovers', reputation: 2000, cash: 5000000, status: 2,
+  kit: { homeText: 0, homeBack: 1, awayText: 1, awayBack: 0, thirdText: 0, thirdBack: 0 }, stadium: 'Rovers Park', capacity: 8000, ...over });
+const player = (over = {}) => ({ names: { first: 4, second: 4, common: 0 }, born: { year: 1984, month: 5, day: 12 }, nation: 0, nation2: -2,
+  club: 1, contractEnd: { year: 2003, month: 6, day: 30 }, ca: 70, pa: 110, positions: [1, 1, 1, 1, 20, 15, 1, 1, 1, 1, 20, 1],
+  attrs: Object.fromEntries(ATTRIBUTES.map((a) => [a.name, 10])), ...over });
+
+// Every byte of each file of the two outputs, file by file: the ranges [file, start, end) that may differ, the rest must not.
+function onlyChanged(before, after, allowed) {
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const a = before[name], b = after[name] ?? a;
+    const ranges = allowed.filter((r) => r[0] === name);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i] === b[i]) continue;
+      if (!ranges.some(([, lo, hi]) => i >= lo && i < hi)) assert.fail(`${name} byte ${i} changed (${a[i]} -> ${b[i]})`);
+    }
+  }
+}
+
+test('a club as the tool shows it: names, league, money, kit, ground, squad', () => {
+  const ds = new DataSet(fakeDataSet({ grounds: 'shared' }));
+  const c = ds.club(1);
+  assert.deepEqual([c.name, c.nation, c.division, c.league, c.reputation, c.cash, c.status], ['AC Milan', 0, 1, 'Italian Serie B', 7000, 0, 1]);
+  assert.deepEqual(c.kit, { homeText: 0, homeBack: 1, awayText: 0, awayBack: 1, thirdText: 0, thirdBack: 1 });
+  assert.deepEqual(c.stadium, { id: 0, name: 'Stadio delle Alpi', capacity: 69000, shared: true });
+  assert.deepEqual(ds.club(0).squad, [0, 1]);
+  assert.deepEqual(ds.colours(), [{ id: 0, name: 'White' }, { id: 1, name: 'Black' }]);
+  assert.equal(ds.club(2), null, 'a national team is not a club of the tool');
+});
+
+test('the cash the game uses: below 1.5 x reputation squared (Finance::init_for_club 0x5962c9)', () => {
+  assert.equal(cashLimit(3000), 13499999);
+  assert.equal(cashLimit(1500), 3374999);
+  assert.equal(cashLimit(1), 1);
+});
+
+test('which clubs can be taken over: not a key club, not a national team, not one with no league', () => {
+  const ds = new DataSet(fakeDataSet({ grounds: 'own' }));
+  assert.equal(ds.takeOverProblem(1, KEYS), null);
+  assert.equal(ds.takeOverProblem(0, KEYS).key, '{club} is a club the game itself looks for: it cannot be replaced');
+  assert.equal(ds.takeOverProblem(0, new Set(['JUVENTUS'.toLowerCase()])).key, '{club} is a club the game itself looks for: it cannot be replaced');
+  assert.equal(ds.takeOverProblem(2, KEYS).key, 'no such club');
+  assert.throws(() => ds.takeOver(0, made(), KEYS), /looks for/);
+  assert.throws(() => ds.takeOverProblem(1), /key clubs/, 'without the list of key clubs nothing is taken over');
+});
+
+test('take over: names, money, reputation, status, kit and ground written; the old squad released; nothing else changes', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files);
+  const before = ds.output();                                  // index.dat as it is
+  const all = { ...files, ...before };
+  const done = ds.takeOver(0 + 1, made(), KEYS);
+  assert.deepEqual(done, { released: [], stadium: 1 });
+  const out = { ...files, ...ds.output() };
+  const back = new DataSet(out).club(1);
+  assert.deepEqual([back.name, back.short, back.reputation, back.cash, back.status], ['Test Rovers', 'Rovers', 2000, 5000000, 2]);
+  assert.deepEqual(back.kit, made().kit);
+  assert.deepEqual(back.stadium, { id: 1, name: 'Rovers Park', capacity: 8000, shared: false });
+  const c = 581, s = 78;
+  onlyChanged(all, out, [['club.dat', c + 4, c + 0x53], ['club.dat', c + 0x64, c + 0x69], ['club.dat', c + 0x80, c + 0x82],
+    ['club.dat', c + 0x83, c + 0x9b], ['stadium.dat', s + 4, s + 0x37], ['stadium.dat', s + 0x3c, s + 0x48]]);
+  const st = new DataSet(out).row(5, 1);
+  assert.deepEqual([i32(st, 0x40), i32(st, 0x44)], [8000, 71000], 'seats cut to the capacity, the expansion kept');
+});
+
+test('take over a club with players: each leaves the squad, has no club and no job; the others stay as they were', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files), all = { ...files, ...ds.output() };
+  const done = ds.takeOver(0, made(), new Set());
+  assert.deepEqual(done.released, [0, 1]);
+  const out = { ...files, ...ds.output() }, g = new DataSet(out);
+  assert.deepEqual(squad(g, 0).filter((x) => x >= 0), []);
+  assert.deepEqual([g.read(0).club, g.read(1).club, g.row(6, 0)[0x3d], g.row(6, 1)[0x3d]], [-1, -1, 0, 0]);
+  assert.deepEqual(g.players().map((p) => p.club), ['', '', ''], 'Del Piero, Buffon and Rossi: free agents');
+  onlyChanged(all, out, [['club.dat', 4, 0x53], ['club.dat', 0x64, 0x69], ['club.dat', 0x80, 0x82], ['club.dat', 0x83, 0x9b],
+    ['club.dat', 0xd7, 0xd7 + 200], ['stadium.dat', 4, 0x37], ['stadium.dat', 0x3c, 0x48],
+    ['staff.dat', 0x39, 0x3e], ['staff.dat', 157 + 0x39, 157 + 0x3e]]);
+});
+
+test('a shared ground: the made club gets a ground of its own, the other club keeps the old one', () => {
+  const files = fakeDataSet({ grounds: 'shared' }), ds = new DataSet(files);
+  assert.equal(ds.takeOver(1, made(), KEYS).stadium, 1);
+  const g = new DataSet({ ...files, ...ds.output() });
+  assert.equal(g.count(5), 2);
+  assert.deepEqual(g.club(1).stadium, { id: 1, name: 'Rovers Park', capacity: 8000, shared: false });
+  assert.deepEqual(g.club(0).stadium, { id: 0, name: 'Stadio delle Alpi', capacity: 69000, shared: false });
+  const st = g.row(5, 1);
+  assert.deepEqual([i32(st, 0), i32(st, 0x38), i32(st, 0x40)], [1, 0, 8000], 'its own id, the old ground\'s city');
+});
+
+test('take over refuses: a key club\'s name, another club\'s name of the nation, no name, cash above the limit, bad colours', () => {
+  const ds = new DataSet(fakeDataSet({ grounds: 'own' }));
+  const refused = (f, re, keys = KEYS) => assert.throws(() => ds.takeOver(1, made(f), keys), re);
+  refused({ name: 'JUVENTUS FC'.slice(0, 8) }, /the game itself looks for/);
+  refused({ name: 'juventus' }, /another club of Italy/, new Set());
+  refused({ name: ' ' }, /needs a name/);
+  refused({ short: '' }, /needs a name/);
+  refused({ short: 'A name that is too long for a short' }, /longer than 25/);
+  refused({ cash: cashLimit(2000) + 1 }, /at most 5,999,999/);
+  refused({ reputation: 0 }, /reputation/);
+  refused({ kit: { ...made().kit, homeText: 7 } }, /no such colour/);
+  refused({ capacity: 0 }, /capacity/);
+  assert.equal(new DataSet(fakeDataSet({ grounds: 'own' })).takeOver(1, made({ name: 'AC Milan' }), KEYS).stadium, 1, 'its own name may stay');
+  assert.equal(ds.club(1).name, 'AC Milan', 'a refused take over writes nothing');
+});
+
+test('made players: the name rows as given, no name counts move, the club lists them', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files);
+  ds.takeOver(1, made(), KEYS);
+  const a = ds.addMade(player()), b = ds.addMade(player({ names: { first: 1, second: 2, common: 0 }, ca: 90 }));
+  assert.deepEqual([a, b], [4, 5]);
+  const out = ds.output();
+  assert.deepEqual(Object.keys(out).sort(), ['club.dat', 'index.dat', 'stadium.dat', 'staff.dat'], 'no name file changes');
+  const g = new DataSet({ ...files, ...out });
+  assert.deepEqual(g.players().filter((p) => p.row >= 4).map((p) => [p.name, p.club, p.ca, p.pa]),
+    [['Mario Rossi', 'Test Rovers', 70, 110], ['Alessandro Buffon', 'Test Rovers', 90, 110]]);
+  assert.deepEqual(squad(g, 1).slice(0, 3), [4, 5, -1]);
+  assert.equal(g.read(4).attrs.Pace, 10);
+  assert.throws(() => ds.addMade(player({ names: { first: 99, second: 1, common: 0 } })), /no such name/);
+  assert.throws(() => ds.addMade(player({ names: { first: 0, second: 0, common: 0 } })), /first name and a surname/);
+});
+
+test('make again: the made players are taken out again, from the ends of the tables', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files);
+  ds.takeOver(1, made(), KEYS);
+  const first = ds.output();
+  const rows = [ds.addMade(player()), ds.addMade(player()), ds.addMade(player())];
+  assert.throws(() => ds.dropMade([rows[0]]), /last/, 'only the last rows');
+  ds.dropMade(rows);
+  assert.deepEqual([ds.count(6), ds.count(10)], [4, 3]);
+  assert.deepEqual(squad(ds, 1).slice(0, 1), [-1]);
+  const again = ds.output();
+  for (const f of Object.keys(first)) assert.deepEqual(again[f], first[f], `${f} as before the made players`);
+  assert.equal(ds.addMade(player()), 4, 'the next one takes the first free row');
+  assert.throws(() => new DataSet(files).dropMade([3]), /made in this session/, 'a row of the data is never cut');
+});
+
+test('a data set in the Update Team format: no made players', () => {
+  const files = fakeDataSet({ grounds: 'own' }), index = files['index.dat'].slice();
+  const o = 8 + 7 * 0x43;                                       // the staff table's entry
+  new DataView(index.buffer).setInt32(o + 0x3f, 2, true);
+  const ds = new DataSet({ ...files, 'index.dat': index });
+  assert.equal(ds.takeOverProblem(1, KEYS).key, 'clubs can be made in data sets in the format of the game\'s own data only');
+});
