@@ -12,16 +12,16 @@ Players recommend the game to friends; a gift is an easy way in.
 
 ## What it builds on
 
-- The admin page's gifts (`grants/<id>.json`, levels: `web/levels.mjs`), Paddle (`web/billing.mjs`), mails.
+- The admin page's gifts (`grants/<id>.json`, levels: `web/levels.mjs`), Buy Me a Coffee (`web/billing.mjs`, its webhook in `web/cloud.mjs`), mails.
 
 ## How it would work
 
-A Paddle product "Gift: Squad Player, 1 month"; its webhook makes a gift for the email given; the server mails the
+A gift paid on Buy Me a Coffee (Paddle was removed on 7 December 2026); its webhook makes a gift for the email given; the server mails the
 friend; signing in with that email gives the level for the time paid.
 
 ## Where to start
 
-Read how gifts are kept and how `levelOf` reads them, and the Paddle webhook in `web/billing.mjs`.
+Read how gifts are kept and how `levelOf` reads them, and the Buy Me a Coffee webhook in `web/cloud.mjs`.
 
 ## Checks
 

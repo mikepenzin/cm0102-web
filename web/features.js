@@ -68,6 +68,9 @@ export const FEATURES = [
   { key: 'board-allows-any-fee', name: 'Option: board allows any fee',
     title: 'Board allows any fee', where: 'patches',
     line: 'Your board no longer cancels a transfer for its fee. Off by default.' },
+  { key: 'history-appearances', name: 'Option: history appearances',
+    title: 'History appearances', where: 'patches',
+    line: "A player's appearances on Player History as one number, or league games only. Starts (subs) by default." },
   { key: 'backgrounds', name: 'Backgrounds',
     title: 'Backgrounds', where: 'backgrounds',
     line: "The game's background pictures: a set, or your own." },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
