@@ -17,6 +17,14 @@ this fork carries: `docs/web-port/bosman-base.txt`. 0.6.0 → 0.7.3 was done thi
 2. `B=<commit in bosman-base.txt>`, `U=<the release commit>`. Files this fork deleted that the original changed stop
    `git apply`: list them with `git diff --name-only $B $U` against `git ls-files`, leave them out, restore after.
    `git diff --binary $B $U -- . ':!<left out>' > up.patch && git apply --3way --index up.patch`.
+2a. **Before resolving anything: where the original meets this fork.** List every option name, settings.txt line,
+   screen and file where the original's new work and this fork's own features meet (same option name, same screen,
+   same function wrapped): `grep` the original's new options (`options.c`, `rules_list.h`) for the names in
+   `web/settings.js` and `web/gameoptions.js`, and the fork's features (`web/features.js`) for the screens they touch.
+   For each: what a player of the site sees today, and what they would see after. A player keeps what they have: the
+   fork's behaviour stays unless the owner decides otherwise. Put the list in the report under "Needs the owner"; never
+   settle it as a merge choice. (7 December 2026: 0.8.1's `hidden_attributes` replaced the fork's 4th column, shipped
+   to Club Legends on 3 December, and players lost it.)
 3. Resolve the conflicts (`git diff --name-only --diff-filter=U`). The rule: the original's game fixes win; the
    browser's pieces stay. The browser's pieces in the game code:
    - `user32.c`: `web_feed`, `win_play_poll`, the `in_wait` guard around waits, the breathe hooks (`win_sort_step`:
@@ -44,5 +52,11 @@ this fork carries: `docs/web-port/bosman-base.txt`. 0.6.0 → 0.7.3 was done thi
    - browser: both engines (`emcmake cmake … ` default JSPI, and `-DCM0102_WEB_SUSPEND=asyncify`); load a save of
      the live site and play days, and play a new game to its first news, in Chromium with the real engine; then the
      web checks (skill web-checks).
+5a. **Screens before and after.** `web/test/screens.mjs` on the live engine and on the new one, with the fork's options
+   on: the player profile, the squad, club info and finances, the match screens, Setup Game and the Options box. Put
+   the pictures in the report; explain every difference, and any loss of a fork feature goes under "Needs the owner".
 6. Update `docs/web-port/bosman-base.txt` to the release commit, commit, push. The deploy (web/deploy/README.md)
    rebuilds `build-web` and `build-web-asyncify` on the Mac (CMake reconfigures itself) and stages.
+7. **Club Legends first, then everyone.** After the review and merge, the orchestrator deploys the update to the
+   preview (`web/deploy/README.md`, Preview): Club Legends play it there for at least a day, and their reports and
+   messages come first. Only then the main deploy for everyone, with the update's item in What's new.
