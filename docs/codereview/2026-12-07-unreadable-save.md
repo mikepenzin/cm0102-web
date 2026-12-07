@@ -101,6 +101,37 @@ replaced by the cloud's only when the cloud has that very version". It failed on
 - The test covers synced (down), newer (copy), never synced (copy), already kept (nothing) and a plain cloud-only save
   (down).
 
+### Reviewer verdict (2026-12-07 18:41 UTC): Fixed
+
+Evidence:
+- I read e6f64590 on claude/unreadable-save, which has main b3610acc merged in.
+- planSync (account.js) takes `unreadable`. For a marked name with no local file it plans `down` only when the record's
+  size and mtime equal the state entry's. Otherwise it plans `copy`, or nothing when keptAs() finds the copy here
+  already.
+- The `copy` job cannot overwrite the save here:
+  - it calls `down(job.name, other)`, which writes only the file `other`, through storeSaveStream and adoptStream;
+  - it sends nothing up and changes neither the name's state entry nor its record;
+  - `remember` stores only a print under `other`.
+- The `copy` job cannot overwrite the cloud copy either:
+  - `other` has no state, so the next sync sends it as "only here" with base 'none';
+  - the server refuses a name that already exists there (conflict).
+  - The marked save itself never goes up until it reads again. Then it is local, its state entry is the old one, and
+    it goes up over the cloud's only by the usual rules ("changed here", or the newer wins).
+- The "(other device)" name cannot collide with an existing save:
+  - `taken` is the lower-cased union of listSaves' saves, the state's names, the cloud's names and the unreadable
+    names;
+  - otherDeviceName (saveName) picks a name outside it.
+  - That covers a placeholder, a cloud-only save, a marked save and an earlier "(other device)" copy.
+- The order is safe: finishVault (loader.js:1436) marks the unreadable records before startCloud (:1456) plans the
+  first sync, and each sync asks unreadable() again, so a mark made during play (gone) counts too.
+- Tests:
+  - With b444ea2b's account.js in place, cloud.test.js fails ("not ok 38 - the sync plan: a save marked unreadable…").
+    On e6f64590 it passes.
+  - web/ npm test: 417 pass, 0 fail.
+- Note, not a finding: each later change of the cloud's save, while the mark stays, brings one more "(other device)"
+  copy (keptAs matches only the cloud's current version). That is the intended keep-both behaviour, and nothing is
+  overwritten.
+
 ## C46: Remove deletes a marked save for good without trying the read again, and without a confirm
 
 - Commit: b444ea2b.
@@ -136,6 +167,21 @@ back, and forget keeps a save that reads". It failed on b444ea2b (no retry).
   on yes.
 - The three texts are in all nine tables.
 - page-check now checks the confirm's words and that exactly one was asked.
+
+### Reviewer verdict (2026-12-07 18:41 UTC): Fixed
+
+Evidence:
+- At e6f64590:
+  - vault.retry() probes the record again. If it reads, the mark goes and, with the vault on, its placeholder comes
+    back.
+  - forget() probes first and returns false for a record that reads.
+  - Saved games' Remove calls retry, then asks "Remove {name} for good? This browser cannot read it, and this cannot be
+    undone." and calls forget only on yes.
+- Tests:
+  - vault-check: all ok, including "a failure that passes".
+  - page-check: exit 0, 158 ok, including "Remove reads it again, then asks before it removes it for good (review
+    C46)" and "no page errors with an unreadable save".
+  - The three new texts are in all nine tables: I18N_STRICT i18n-check, all ok.
 
 ## C47: without JSPI, one unreadable record keeps every save twice in the browser's storage, on every visit
 
@@ -177,3 +223,13 @@ vault; the unreadable one stays there". It failed on b444ea2b.
 - The loader calls clear() after the syncfs again, without the `!unreadable().length` guard. So the restore no longer
   keeps the saves twice.
 - Records that materialize skipped because their file was already in the user folder go too, as before.
+
+### Reviewer verdict (2026-12-07 18:41 UTC): Fixed
+
+Evidence:
+- At e6f64590:
+  - clear() empties the store as before when nothing is marked.
+  - Otherwise it deletes every record but the marked ones, then the parts that no remaining record names.
+  - finishVault calls it after the syncfs again, without the guard.
+- Test: vault-check, "without JSPI: the readable files come back into the user folder and leave the vault; the
+  unreadable one stays there", passes, and the whole check is all ok.
