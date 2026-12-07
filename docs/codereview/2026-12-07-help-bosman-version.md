@@ -107,3 +107,7 @@ version line and the early-access rule).
   - Or record the owner's explicit yes to "information, not a feature" in the report under "Needs the owner", and
     add the exemption, "a line of information such as the game's version", to the skill's "No" list so that the rule
     says it.
+
+### Reviewer correction (2026-12-07 19:01 UTC), C51
+
+The commit is b4f829c0, not b4f829c4.
