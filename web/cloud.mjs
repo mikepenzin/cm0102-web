@@ -765,7 +765,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       for (const key of keys) {
         let got, m;
         try { got = await s3.getWithEtag(key); m = got ? JSON.parse(got.body.toString()) : null; } catch { continue; }
-        if (!m || !m.email || running(m)) continue;                 // a blank record (no email) is left alone
+        if (m && !m.email) {
+          // A blank (removeMemberAt on a store that ignores If-Match on DELETE): its key is still a hash of the email,
+          // and the privacy page says a membership that is over is deleted (review C58). A day after it was made it
+          // goes: read again, and removed only if it is still that very blank (same ETag); with If-Match too where the
+          // store honours it. Between that second read and the DELETE (one request, milliseconds, once per blank) a
+          // renewal written over it could still be lost on such a store; the next event of that membership writes it
+          // again.
+          if (m.on || !(Date.parse(m.swept) < Date.now() - 86400e3)) continue;
+          try {
+            const again = await s3.getWithEtag(key);
+            if (!again || again.etag !== got.etag) { kept++; continue; }
+            if (await s3.delete(key, { ifMatch: got.etag })) gone++; else kept++;
+          } catch (err) { log(`cloud: a blank membership record not removed (${err.message}): kept`); }
+          continue;
+        }
+        if (!m || running(m)) continue;
         held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
         if (held.has(normalEmail(m.email))) continue;
         let removed = false;
@@ -1205,18 +1220,25 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       try { m = got ? JSON.parse(got.body.toString()) : null; } catch { m = null; }
       return { m: m?.email ? m : null, etag: got?.etag ?? null };   // a blank record (no email) is none
     };
+    // A record that cannot be read is no "none" (review C57): a membership that renews would be missed, and the account
+    // deleted under it. 503, nothing deleted.
+    const unread = (err) => {
+      log(`cloud: account ${user.sub}: its membership not read (${err.message}): nothing deleted`);
+      send(res, 503, { error: 'the account was not deleted: try again in a minute' });
+    };
     let cur;
-    try { cur = await read(); } catch (err) { log(`cloud: account ${user.sub}: its membership not read (${err.message})`); cur = { m: null, etag: null }; }
+    try { cur = await read(); } catch (err) { unread(err); return; }
     for (let i = 0; ; i++) {
       if (renews(cur.m)) {
         send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
         return;
       }
       if (!cur.m) break;
-      if (i >= 3) { send(res, 503, { error: 'your membership is changing right now: try again in a minute' }); return; }
+      if (i >= 3) { send(res, 503, { error: 'the account was not deleted: your membership is changing right now, try again in a minute' }); return; }
       if (running(cur.m)) {
         // It stays; read once more, in case a renewal came right after the read, and check that one too.
-        const again = await read().catch(() => cur);
+        let again;
+        try { again = await read(); } catch (err) { unread(err); return; }
         if (again.etag !== cur.etag) { cur = again; continue; }
         log(`cloud: account ${user.sub} deleted; its membership runs until ${cur.m.until ?? 'its period ends'} and stays with its email`);
         break;
@@ -1228,7 +1250,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         return;
       }
       if (removed) { members.delete(normalEmail(user.email)); break; }
-      cur = await read();                                          // written meanwhile: read again, check again
+      try { cur = await read(); } catch (err) { unread(err); return; }   // written meanwhile: read again, check again
     }
     await dropCloudFiles(user.sub);
     await s3.delete(grantKey(user.sub));

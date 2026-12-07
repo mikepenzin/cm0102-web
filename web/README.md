@@ -611,12 +611,14 @@ name, no amount), so a player may join before signing in. Delete account keeps t
 cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
 over goes with the account, removed only at the version read (as the sweep below), and a record that changed
 meanwhile is read and checked again: a renewal that makes it renew again stops the deletion with "Cancel your Buy Me a
-Coffee membership first", and nothing of the account goes (`test/deleteetag.test.js`). A record that is over and whose
+Coffee membership first", and nothing of the account goes (`test/deleteetag.test.js`). A record that cannot be read,
+or a removal that fails, answers 503 "try again in a minute" and deletes nothing (review C57). A record that is over and whose
 email no account has is removed by a sweep, each 6 hours
 (`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The sweep removes
 only the version it read, so a renewal that Buy Me a Coffee writes meanwhile stays: a DELETE with If-Match on its ETag
 where the store honours that, else a conditional PUT that blanks the record (`{ on, swept }`, nothing of the member)
-and keeps the key. The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
+and keeps the key; a blank is removed a day later, by the sweep, only if a second read finds that very blank (review
+C58). The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
 honours If-Match on DELETE" or "does not"). Tigris documents If-Match on PutObject; for a DELETE its docs say only
 that a failed condition answers 412 (`test/membersweep.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
