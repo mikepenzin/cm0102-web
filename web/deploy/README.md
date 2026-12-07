@@ -184,12 +184,10 @@ unsure.
    app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
    preview first"); for a beta the orchestrator deploys the preview instead of the main site.
 2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
-   the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here as
-   `registry.fly.io/cm0102-web-preview:preview-<commit>`, pushes it and deploys the preview's app with `--image`. The
-   script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out visitor) and moves the branch
-   `deploy/preview`. Last, `preview-image.sh copy` puts the same image in the main app's registry as
-   `registry.fly.io/cm0102-web:preview-<commit>` (it pulls it from the preview's registry when it is not here). A
-   failed copy leaves the preview deployed, checked and recorded, and `--promote` copies it again. Not `fly deploy
+   the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
+   its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
+   app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out
+   visitor) and moves the branch `deploy/preview`. Nothing goes to the main app's registry yet. Not `fly deploy
    --local-only --image-label`: that pushes but leaves no local image under the label, and the first real preview
    deploy (7 December 2026) stopped at `docker tag` with "No such image" (`bash web/test/preview-image-test.sh`).
 3. `web/deploy/cloud-deploy.sh --promote`, at least a day later for a Bosman update, or when the owner says go for a
@@ -198,8 +196,12 @@ unsure.
    preview's commit
    holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
    otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
-   app (`fly deploy --image`, no rebuild; the image copied to the main app's registry first, `preview-image.sh copy`),
-   checks the main site and moves `deploy/engine` and `deploy/main` to the
+   app by digest, no rebuild (review C49). `preview-image.sh running` reads the digest the preview's machines run
+   (`fly image show`; one digest, of a build of deploy/preview's commit). Its release in `fly releases` gives since
+   when it runs. `preview-image.sh copy` pulls that digest from the preview's registry, pushes it under the main app,
+   and checks that the main app's registry holds that very digest. Then `fly deploy --image
+   registry.fly.io/cm0102-web@sha256:…`. A tag is never trusted: a redeploy of the same commit whose `fly deploy`
+   failed would have moved it to a build nobody played. It then checks the main site and moves `deploy/engine` and `deploy/main` to the
    preview's commit. Then What's new gets the update's item. A tab still open on the old engine is not synced from
    then on: the server answers its sync 409 `reload`, and the page asks the player to reload (`web/README.md`, "The
    preview of an update"); its saves stay in that browser and go up after the reload. A page from before the release header

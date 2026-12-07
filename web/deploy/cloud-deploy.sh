@@ -153,10 +153,15 @@ if [[ $promote -eq 1 ]]; then
   # The preview must hold what the main site runs (a fix deployed with --from meanwhile): review C28.
   if git fetch -q origin deploy/main 2>/dev/null; then mainsha="$(git rev-parse FETCH_HEAD)"; else mainsha=""; fi
   web/deploy/promote-guard.sh "$mainsha" "$psha"
-  image="registry.fly.io/$main_app:preview-$short"
-  # How long the preview has run this image: its latest release (fly releases), which must be preview-<commit>.
+  # What the preview's machines run: its digest and its build's tag (review C49: a tag names a build, and a redeploy
+  # whose fly deploy failed may have moved it; the digest is what Club Legends or the owner played).
+  read -r digest tag < <("$repo/web/deploy/preview-image.sh" running "$fly" "$preview_app")
+  [[ "$digest" == sha256:* ]] || { echo "what the preview runs is not known (fly image show)" >&2; exit 1; }
+  echo "the preview runs $digest ($tag)"
+  [[ "$tag" == "preview-$short"* ]] || { echo "the preview runs $tag, not a build of deploy/preview ($short): deploy the preview again" >&2; exit 1; }
+  # How long it has run that build: its release (fly releases) of that tag, the latest that completed.
   "$fly" releases -a "$preview_app" --json > "$work/preview-releases.json"
-  python3 -I - "$work/preview-releases.json" "preview-$short" "$now_ok" <<'PY'
+  python3 -I - "$work/preview-releases.json" "$tag" "$now_ok" <<'PY'
 import json, sys, datetime
 rel, label, now_ok = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3] == '1'
 rel = rel if isinstance(rel, list) else rel.get('releases', [])
@@ -164,11 +169,11 @@ def get(r, *names):
     for k, v in r.items():
         if k.lower().replace('_', '') in names: return v
 key = lambda r: str(get(r, 'createdat') or '')
-last = max(rel, key=key) if rel else None
-if not last: sys.exit('the preview app has no release')
-image, at = str(get(last, 'imageref', 'image') or ''), key(last)
-print(f'the preview runs {image or "an image"} since {at}')
-if label not in image: sys.exit(f'the preview runs another image than {label}: deploy the preview again, or promote what it runs')
+mine = [r for r in rel if str(get(r, 'imageref', 'image') or '').endswith(':' + label) and str(get(r, 'status') or 'complete') == 'complete']
+if not mine: sys.exit(f'no completed release of the preview runs {label}: deploy the preview again')
+first = min(mine, key=key)                          # since when this very build runs (a later release of it: a restart)
+at = key(first)
+print(f'the preview runs {label} since {at}')
 ran = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(at.replace('Z', '+00:00'))
 print(f'for {ran.total_seconds() / 3600:.1f} hours')
 open(sys.argv[1] + '.hours', 'w').write(f'{ran.total_seconds() / 3600:.2f}')
@@ -177,10 +182,9 @@ PY
   pgame="$(git show "$psha:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
   mgame="$(curl -fsS -m 30 "$main_site/files.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("game") or "")' || true)"
   web/deploy/promote-wait.sh "$pgame" "$mgame" "$(cat "$work/preview-releases.json.hours")" "$now_ok"
-  if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $image to $main_app"; exit 0; fi
-  # The image in the main app's registry: copied at the preview deploy; again here, from the preview's registry when
-  # it is missing (preview-image.sh pulls it), so a promote never depends on that copy having worked.
-  "$repo/web/deploy/preview-image.sh" copy "$preview_app" "$main_app" "preview-$short"
+  if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $digest ($tag) to $main_app"; exit 0; fi
+  # That digest under the main app (pulled by digest, checked after the push), and the main app deployed by digest.
+  image="$("$repo/web/deploy/preview-image.sh" copy "$preview_app" "$main_app" "$digest" "$tag" | tail -1)"
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
   "$fly" deploy --wg=false -a "$main_app" --image "$image"
@@ -293,7 +297,7 @@ if [[ $preview -eq 1 ]]; then
   else "$fly" secrets unset -a "$app" CM_PREVIEW_FOR --stage >/dev/null 2>&1 || true; fi
   # Built here and deployed by its tag (preview-image.sh: `fly deploy --local-only --image-label` left no local tag,
   # 7 December 2026). The copy to the main app's registry comes last, after the check and deploy/preview.
-  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short"
+  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short-$(date -u +%Y%m%dT%H%M%S)"
 else
   "$fly" deploy --local-only --wg=false -a "$app"
 fi
@@ -307,12 +311,7 @@ if [[ $preview -eq 1 ]]; then
   # The preview runs $head; --promote takes its image to everyone.
   git -C "$repo" push -q origin "$head:refs/heads/deploy/preview"
   echo "== the preview runs $short at $site"
-  # The same image in the main app's registry, so --promote deploys exactly what was played, without a rebuild. Last,
-  # so a failure here leaves the preview checked and recorded; --promote copies it again anyway.
-  if ! "$repo/web/deploy/preview-image.sh" copy "$app" "$main_app" "preview-$short"; then
-    echo "== the copy to $main_app's registry failed; --promote tries it again (or: web/deploy/preview-image.sh copy $app $main_app preview-$short)" >&2
-    exit 1
-  fi
+  # No copy to the main app's registry here: --promote copies the digest the preview's machines run then (review C49).
   echo "== then, when it may go to everyone: web/deploy/cloud-deploy.sh --promote"
   exit 0
 fi
