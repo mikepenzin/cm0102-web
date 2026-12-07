@@ -1424,4 +1424,5 @@ export default {
   "← Squad": "← Trup",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "En lavet spiller: i et datasæt bestemmer hans nuværende evne (CA) hans niveau, og egenskaberne hans profil.",
   "Create club": "Opret klub",
+  "Save ({n})": {"one":"Gem ({n})","other":"Gem ({n})"},
 };

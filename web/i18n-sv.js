@@ -1424,4 +1424,5 @@ export default {
   "← Squad": "← Trupp",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "En skapad spelare: i ett dataset bestämmer hans nuvarande förmåga (CA) hans nivå, och egenskaperna hans profil.",
   "Create club": "Skapa klubb",
+  "Save ({n})": {"one":"Spara ({n})","other":"Spara ({n})"},
 };

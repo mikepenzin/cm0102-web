@@ -217,7 +217,9 @@ try {
     }
     const note = await p.textContent('#editor-note');
     check(`${label}: a change tells what the game cannot show as asked`, /Heading shows \d+: with this ability the game cannot show it as asked/.test(note), note);
-    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === 'Save the game file (1 changed)');
+    // A phone's head has the short label, the full one as its title (the owner, 7 December 2026).
+    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === (touch ? 'Save (1)' : 'Save the game file (1 changed)')
+      && (await p.getAttribute('#editor-save', 'title')) === 'Save the game file (1 changed)', await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent));
     const written = await fileOf(p, '/user/Juventus 2001-07-29.sav');

@@ -1424,4 +1424,5 @@ export default {
   "← Squad": "← Selectie",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Een gemaakte speler: in een dataset bepaalt zijn huidige kwaliteit (CA) zijn niveau, en de eigenschappen zijn profiel.",
   "Create club": "Club oprichten",
+  "Save ({n})": {"one":"Opslaan ({n})","other":"Opslaan ({n})"},
 };

@@ -1046,6 +1046,8 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   (`docs/research/2026-11-10-data-set-editor.md`, "Dates of an Update Team database").
 - **Add a player** to any club, or as a free player. A club takes 50 players at most.
 - **Save the data set** writes the changed files; the data set's other files stay.
+- On a phone the head's Save button reads "Save (23)" (the full label is its title), so Close stays in view (the owner,
+  7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each

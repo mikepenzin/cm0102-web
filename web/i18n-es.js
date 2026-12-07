@@ -1424,4 +1424,5 @@ export default {
   "← Squad": "← Plantilla",
   "A made player: in a data set his current ability (CA) sets his level, and the attributes set his shape.": "Un jugador creado: en una base de datos, su habilidad actual (CA) fija su nivel, y los atributos su perfil.",
   "Create club": "Crear club",
+  "Save ({n})": {"one":"Guardar ({n})","many":"Guardar ({n})","other":"Guardar ({n})"},
 };
