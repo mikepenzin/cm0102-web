@@ -749,6 +749,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     asked.then((yes) => { if (!yes && honours === asked) honours = null; });      // a no is asked again next time
     return asked;
   }
+  // A membership record removed only at the version read (etag): a DELETE with If-Match where the store honours it,
+  // else blanked with a conditional PUT. true when removed, false when the store answers 412 (written meanwhile: a
+  // renewal); throws on any other answer. The sweep and Delete account use it.
+  async function removeMemberAt(key, etag) {
+    return (await deleteHonoursIfMatch())
+      ? s3.delete(key, { ifMatch: etag })
+      : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: etag })) !== null;
+  }
   async function sweepMembers() {
     try {
       const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
@@ -762,9 +770,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         if (held.has(normalEmail(m.email))) continue;
         let removed = false;
         try {
-          removed = (await deleteHonoursIfMatch())
-            ? await s3.delete(key, { ifMatch: got.etag })
-            : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: got.etag })) !== null;
+          removed = await removeMemberAt(key, got.etag);
         } catch (err) { log(`cloud: a membership record not swept (${err.message}): kept`); }
         if (!removed) { kept++; continue; }                         // written meanwhile (a renewal): it stays, and its cache
         members.delete(normalEmail(m.email));
@@ -1183,17 +1189,47 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   async function deleteAccount(req, res, user) {
     // A membership that renews would be paid for an account that is gone: it is canceled first.
-    const m = await member(user.email, true).catch(() => null);
-    if (m?.on && !m.cancelAt && m.status === 'active') {
-      send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
-      return;
-    }
     // The membership is Buy Me a Coffee's, kept by its email, not the account's: while it runs (paid until its period's
     // end, after a cancel), it stays, and the next sign-in with that email has its level at once. A player deleted the
     // account twice, signing in again each time, and lost the level he had paid for (7 December 2026). One that is over
     // goes with the account.
-    if (m && !running(m)) { await s3.delete(memberKey(user.email)); members.delete(normalEmail(user.email)); }
-    else if (m) log(`cloud: account ${user.sub} deleted; its membership runs until ${m.until ?? 'its period ends'} and stays with its email`);
+    // A renewal may be written while this runs (the owner, 7 December 2026): the record is read with its ETag and
+    // removed only at that version (removeMemberAt). A record that changed (a 412, or another ETag at a second read of
+    // one that runs) is read again and checked again, before anything of the account goes: a renewal that makes it
+    // renew again stops the deletion with the 409.
+    const key = memberKey(user.email);
+    const renews = (m) => Boolean(m?.on && !m.cancelAt && m.status === 'active');
+    const read = async () => {
+      const got = await s3.getWithEtag(key);
+      let m = null;
+      try { m = got ? JSON.parse(got.body.toString()) : null; } catch { m = null; }
+      return { m: m?.email ? m : null, etag: got?.etag ?? null };   // a blank record (no email) is none
+    };
+    let cur;
+    try { cur = await read(); } catch (err) { log(`cloud: account ${user.sub}: its membership not read (${err.message})`); cur = { m: null, etag: null }; }
+    for (let i = 0; ; i++) {
+      if (renews(cur.m)) {
+        send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
+        return;
+      }
+      if (!cur.m) break;
+      if (i >= 3) { send(res, 503, { error: 'your membership is changing right now: try again in a minute' }); return; }
+      if (running(cur.m)) {
+        // It stays; read once more, in case a renewal came right after the read, and check that one too.
+        const again = await read().catch(() => cur);
+        if (again.etag !== cur.etag) { cur = again; continue; }
+        log(`cloud: account ${user.sub} deleted; its membership runs until ${cur.m.until ?? 'its period ends'} and stays with its email`);
+        break;
+      }
+      let removed;
+      try { removed = await removeMemberAt(key, cur.etag); } catch (err) {
+        log(`cloud: account ${user.sub}: its membership record not removed (${err.message}): nothing deleted`);
+        send(res, 503, { error: 'the account was not deleted: try again in a minute' });
+        return;
+      }
+      if (removed) { members.delete(normalEmail(user.email)); break; }
+      cur = await read();                                          // written meanwhile: read again, check again
+    }
     await dropCloudFiles(user.sub);
     await s3.delete(grantKey(user.sub));
     await s3.delete(accountKey(user.sub));

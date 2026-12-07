@@ -609,7 +609,10 @@ secret, `billing.mjs`) names the supporter's email; the server keeps the members
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
 name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
 cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
-over goes with the account. A record that is over and whose email no account has is removed by a sweep, each 6 hours
+over goes with the account, removed only at the version read (as the sweep below), and a record that changed
+meanwhile is read and checked again: a renewal that makes it renew again stops the deletion with "Cancel your Buy Me a
+Coffee membership first", and nothing of the account goes (`test/deleteetag.test.js`). A record that is over and whose
+email no account has is removed by a sweep, each 6 hours
 (`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The sweep removes
 only the version it read, so a renewal that Buy Me a Coffee writes meanwhile stays: a DELETE with If-Match on its ETag
 where the store honours that, else a conditional PUT that blanks the record (`{ on, swept }`, nothing of the member)
