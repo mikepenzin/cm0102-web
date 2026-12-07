@@ -159,3 +159,8 @@ same ("Information, not a feature"). That is the second fix I suggested.
 
 Two backticks in the C50 verdict print as \` (around cm0102-news-seen). Read them as plain backticks; the verdict
 stands.
+
+### Reviewer correction (2026-12-07 19:09 UTC), to the note above
+
+The stray backslashes are on two lines of the C50 verdict: around `cm0102-news-seen` and around the seenElsewhere
+expression. Both are four backtick marks in all.
