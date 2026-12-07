@@ -2,7 +2,7 @@
 src/recomp_rt/win/original_faults.c). The fixes act in every game, the base game too. The test switch
 RECOMP_ORIGINAL_FAULTS=keep turns them all off. "keep:managers", "keep:money", "keep:age", "keep:olympics",
 "keep:ire_super", "keep:nsl", "keep:holiday", "keep:callups", "keep:wc_pots", "keep:confed", "keep:club_regulars",
-"keep:match_numbers", "keep:squad_moves", "keep:squad_loans", "keep:club_keys" or "keep:callup_counts" (or a list:
+"keep:match_numbers", "keep:squad_moves", "keep:squad_loans", "keep:club_keys", "keep:callup_counts" or "keep:stale_terms" (or a list:
 "keep:money,age") turns off one group or more.
 
 National managers (fault 26, Q23). `club_can_be_managed` 0x544820 takes a senior national team (club id from club
@@ -303,6 +303,16 @@ find_new_fixture_date 0x5ab510 moved its AFC Champions League first leg of 30 Au
 12 September, with 5 of its players in Japan's squad. Here the end of the loop (0x777426) goes back once to the write
 of a run (0x7772f7) with the club of the open run, and the write leaves at 0x777401, where the slot counter at
 esp + 0x13 is 50 only on that pass. Test: tests/seasons/callup_counts_run.py.
+
+Accepted terms of another person's deal (group stale_terms, error reports of 7 December 2026). TRANSFER_MANAGER::
+handle_player_accepted_terms 0x8c2180 finds the person in the offer at the index it is given: as the offer's player
+(+0xc, 0x8c225f) or in its list of other people (+4, 0x8c22d8..0x8c230b). Only then does it write [esp+0x1c], the club
+the person leaves (0x8c22c2, 0x8c22cb, 0x8c2379). A person in neither goes on from 0x8c23e2, and for a transfer (+0x1f
+not 1) the answer is posted at 0x8c2894 with that local unset; post_contract_response_news 0x8d8e90 reads it as a club
+(0x8d904f). In a game of 2027 CONTRACT_MANAGER::resolve_contract_offers 0x4ce4e0 made that call at 0x4cf413 for a person
+whose offer index named another player's deal, every time the day was played, and the browser build stopped ("memory
+access out of bounds"). The call is now left out (the wrap in season_loan_keepers.c asks original_faults.c); the
+caller clears the person's waiting mark itself (0x4cf42d..0x4cf447).
 """
 
 # address: (the instruction in the original, C code)
