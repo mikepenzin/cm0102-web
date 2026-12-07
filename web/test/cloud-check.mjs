@@ -117,6 +117,9 @@ try {
   const harbour = 'Harbour City 2001-07-14.sav';
   await waitFor('the save to go up', () => cloudBytes(harbour) !== null);
   check('the game\'s save went up to the cloud', same(await localBytes(a, harbour), cloudBytes(harbour)));
+  // ?direct=done copies the upload into place and only then deletes it from incoming/: the save's key can exist while
+  // incoming/ still holds the upload (a race the review saw on main, 7 December 2026).
+  await waitFor('incoming/ to empty', () => ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')));
   check('straight to the store: the page sent it to incoming/ with a signed link, the server copied it in place',
     s3fake.requests.some((r) => /^PUT \/[^/]+\/incoming\/4000004\/\d+-[0-9a-f]{12}\.gz\?.*X-Amz-Signature=/.test(r))
       && ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')), s3fake.requests.filter((r) => r.startsWith('PUT')).slice(0, 3).join(' · ').slice(0, 300));
