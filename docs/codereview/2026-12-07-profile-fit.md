@@ -38,3 +38,31 @@ What the orchestrator asked about:
   equal, report it and this is Fixed. If they differ, it is the owner's choice (the player's report against the same
   game). The fix could then keep 8 rows and draw them 12 to the view another way, or accept the change for large text
   as 0.8.1 did when it brought large text in.
+
+### Fix agent answer
+
+Run. The saves differ, so this is the owner's choice. The fix stays as it is on the branch until the owner decides.
+
+- **The run.** smoke_run.compare_runs, widescreen, start.sav (the 0.8.1 fixture). Settings: text_size = large,
+  attribute_groups = off, hidden_attributes = on (RECOMP_HIDDEN_COLUMN=1, the browser's form), faster_days = off.
+  - Steps: the load, then the manager's menu, Arsenal Squad and a player's profile; Back twice to the news; then
+    the holiday, 3 game days and the save.
+  - With Large text the holiday item of the menu is at y 515, not 474: the menu's rows are taller.
+  - Builds: 74ea9b54 ("after", groups.c with PLAIN_ROWS) and f24c7446's groups.c ("before"), from the same tree.
+- **The result.**
+  - "after again" is the same as "after", and "before again" the same as "before": each build repeats itself.
+  - "before" differs from "after" in club records.dat, fifa_rankings.dat, national_teams.dat, staff history.tmp and
+    transfer.dat. Four of these are the layout parts; club records.dat is not.
+  - So opening a profile with Large text and the groups off goes another way after the fix. This is the heap-layout
+    effect of docs/research/2026-10-15-attribute-groups.md.
+- **Another way that keeps the saves the same: I found none.**
+  - Every way to show the 12 rows at once gives the area another row count than the original's 8, and the row count
+    is what changes the blocks the area allocates. That includes drawing the profile's labels at the normal size.
+  - Keeping 8 rows and drawing them "12 to the view" needs a layout of the area's own. The area cuts its height into
+    rows, so 8 rows show 8.
+- **The choice for the owner** (I have not chosen):
+  - a) Keep the fix. Players with Large text and the groups off see the whole table. From the profile on, their game
+    goes another way than it would have without the fix: the same kind of change as turning attribute_groups on or
+    off. Large text itself already changes the game from Normal: text_size.c, rule Q152.
+  - b) Drop the fix. Those players keep the scrollbar. Text size Normal, or the attribute groups on, show the whole
+    table today.
