@@ -100,6 +100,7 @@ static int32_t row_count(uint32_t staff, uint32_t row)
 void o_007c1b20(void);
 void o_007c25b0(void);
 void o_007c2750(void);
+void rt_history_apps_args(void);
 void o_007c3060(void);
 void o_007c5fe0(void);
 void o_007c6650(void);
@@ -134,6 +135,7 @@ RT_WRAP(007c25b0, stats_cell)
 /* thiscall (record, field, text, ...), ret 0x1c: a row of the career history. The staff record is in the frame. */
 RT_WRAP(007c2750, stats_record)
 {
+    rt_history_apps_args();     /* Player History's appearances (history_apps.c) */
     if ((rt_arg(1) & 0xff) != CS) {
         o_007c2750();
         return;

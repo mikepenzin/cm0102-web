@@ -73,8 +73,8 @@ export function presetFilters(name) {
     attrs: [0, 1, 2].map(() => ({ name: '', min: '' })) };
 }
 
-// Whether anything can be bought here: an offer free with an account, or one sold (Buy Me a Coffee, Paddle, a link).
-const buyable = (offer) => Boolean(offer && (offer.free || offer.coffee || offer.paddle || offer.url));
+// Whether anything can be bought here: an offer free with an account, or one sold (Buy Me a Coffee, a link).
+const buyable = (offer) => Boolean(offer && (offer.free || offer.coffee || offer.url));
 
 // Who sees the Scout whole: a member (me.user.cloud), and everyone where no one could pay (no accounts, or nothing to
 // buy). me null (offline, not answered yet): the last answer kept (keptAccess), else free.

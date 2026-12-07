@@ -702,12 +702,12 @@ Buy a Squad Player month (or more) for a friend by email; the friend gets a mail
 """, """
 Players recommend the game to friends; a gift is an easy way in.
 """, """
-- The admin page's gifts (`grants/<id>.json`, levels: `web/levels.mjs`), Paddle (`web/billing.mjs`), mails.
+- The admin page's gifts (`grants/<id>.json`, levels: `web/levels.mjs`), Buy Me a Coffee (`web/billing.mjs`, its webhook in `web/cloud.mjs`), mails.
 """, """
-A Paddle product "Gift: Squad Player, 1 month"; its webhook makes a gift for the email given; the server mails the
+A gift paid on Buy Me a Coffee (Paddle was removed on 7 December 2026); its webhook makes a gift for the email given; the server mails the
 friend; signing in with that email gives the level for the time paid.
 """, """
-Read how gifts are kept and how `levelOf` reads them, and the Paddle webhook in `web/billing.mjs`.
+Read how gifts are kept and how `levelOf` reads them, and the Buy Me a Coffee webhook in `web/cloud.mjs`.
 """, """
 - Server tests: the webhook makes the gift, the level shows, it ends on time; a refund takes it back.
 """, """
@@ -1020,12 +1020,12 @@ Read the end of `release.sh`.
     idea('security-headers', 'server', 'S', 'Security headers',
          'a Content-Security-Policy and the other usual headers',
          """
-The server sends a Content-Security-Policy (scripts from the site, Paddle and Google sign-in only) and the other usual
+The server sends a Content-Security-Policy (scripts from the site and Google sign-in only) and the other usual
 headers (X-Content-Type-Options, Referrer-Policy, frame-ancestors).
 """, """
 The page sends none today: an injected script would run freely.
 """, """
-- `web/server.mjs` (`sendFile`), the page's outside scripts (Paddle, Google).
+- `web/server.mjs` (`sendFile`), the page's outside scripts (Google).
 """, """
 Start in report-only mode for a week (reports to a route the admin page shows), then enforce.
 """, """
