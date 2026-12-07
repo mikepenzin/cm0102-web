@@ -10,6 +10,7 @@
 import { FEATURES } from './features.js';
 
 export const EARLY_DAYS = 14;
+export const OPENED_DAYS = 90;           // /api/me's early.opened: the features opened in these last days
 const KEY = 'early/features.json';
 
 export const todayUTC = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
@@ -45,6 +46,11 @@ export function createEarly({ s3, features = FEATURES, now = () => Date.now(), l
     features,
     async dates(fresh = false) { return known(await read(fresh)); },
     async early(fresh = false) { return Object.fromEntries(Object.entries(known(await read(fresh))).filter(([, d]) => isEarly(d, now()))); },
+    // Those open to everyone since a day of the last `days` (What's new, whatsnew.js: new for a player since a release).
+    async opened(days = OPENED_DAYS, fresh = false) {
+      const from = addDays(todayUTC(now()), -days);
+      return Object.fromEntries(Object.entries(known(await read(fresh))).filter(([, d]) => !isEarly(d, now()) && d >= from));
+    },
     async set(key, day) {
       if (!features.some((f) => f.key === key)) throw Object.assign(new Error('no such feature'), { status: 404 });
       if (features.some((f) => f.key === key && f.legends)) throw Object.assign(new Error('this feature is the Club Legends\' for good: it has no day'), { status: 400 });

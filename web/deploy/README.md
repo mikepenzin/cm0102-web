@@ -135,6 +135,29 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 `cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
 `CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
 
+**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+- **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
+  site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
+  promote.
+- **The owner's beta** (the preview runs the main site's own release: a change of the page, the server or the fork's
+  engine): for admins only. A Club Legend gets the box "This is a test version of the site, for admins only", and the
+  main site offers no link. It is promoted when the owner says go, with no wait. Its saves are the main site's: the
+  same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
+  stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
+  parts) shares its saves with the main site, so test such a change on a copy of a save.
+- Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
+- `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
+  a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
+  deploy (`web/deploy/preview-audience.sh`, before any build) and by the preview's server, so no Club Legend shares
+  saves with another build of that release (review d). Prove such a change keeps the same game (skill
+  `same-save-check`) and ship it to everyone instead.
+- The main site offers the preview from its own release: newer, and not deployed `--admins` (review C42: not from the
+  `for` the preview wrote at its start, which may have been before `preview/main.json` was there).
+
+Which changes go to the beta first (CLAUDE.md): those players will notice (new screens, the engine, saves and sync).
+Small fixes and server-only changes go straight to main, as before. The orchestrator decides, and asks the owner when
+unsure.
+
 - **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
   admin only; everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
   and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
@@ -157,18 +180,33 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 
 **The three commands** (from a cloud session, as the orchestrator deploys today):
 
-1. A Bosman update is reviewed and merged into main. From then the main app's deploy stops at
-   `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the preview first").
-2. `web/deploy/cloud-deploy.sh --preview --build-engine`: builds the engines of `origin/main`, stages, deploys the
-   preview's app with the image label `preview-<commit>`, pushes the same image to the main app's registry as
-   `registry.fly.io/cm0102-web:preview-<commit>`, checks the preview (`/healthz`, the page, `files.json` 403 to a
-   signed-out visitor) and moves the branch `deploy/preview`.
-3. At least a day later, `web/deploy/cloud-deploy.sh --promote`: reads the preview's latest release (`fly releases`),
-   refuses unless it is that image and has run 24 hours (`--now`: the owner's call), and unless the preview's commit
+1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
+   app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
+   preview first"); for a beta the orchestrator deploys the preview instead of the main site.
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
+   the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
+   its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
+   app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out
+   visitor) and moves the branch `deploy/preview`. Nothing goes to the main app's registry yet. Not `fly deploy
+   --local-only --image-label`: that pushes but leaves no local image under the label, and the first real preview
+   deploy (7 December 2026) stopped at `docker tag` with "No such image" (`bash web/test/preview-image-test.sh`).
+3. `web/deploy/cloud-deploy.sh --promote`, at least a day later for a Bosman update, or when the owner says go for a
+   beta: reads the preview's latest release (`fly releases`), refuses unless it is that image and, for a Bosman update,
+   has run 24 hours (`web/deploy/promote-wait.sh`; `--now`: the owner's call; a beta waits for nothing), and unless the
+   preview's commit
    holds what the main site runs (`deploy/main`; `web/deploy/promote-guard.sh`: a `--from` fix made meanwhile would
    otherwise be taken away, so merge it, deploy the preview again and promote after), deploys the very image to the main
-   app (`fly deploy --image`, no rebuild), checks the main site and moves `deploy/engine` and `deploy/main` to the
-   preview's commit. Then What's new gets the update's item.
+   app by digest, no rebuild (review C49). `preview-image.sh running` reads the digest the preview's machines run
+   (`fly image show`; one digest, of a build of deploy/preview's commit). Its release in `fly releases` gives since
+   when it runs. `preview-image.sh copy` pulls that digest from the preview's registry, pushes it under the main app,
+   and checks that the main app's registry holds that very digest. Then `fly deploy --image
+   registry.fly.io/cm0102-web@sha256:…`. A tag is never trusted: a redeploy of the same commit whose `fly deploy`
+   failed would have moved it to a build nobody played. It then checks the main site and moves `deploy/engine` and `deploy/main` to the
+   preview's commit. Then What's new gets the update's item. A tab still open on the old engine is not synced from
+   then on: the server answers its sync 409 `reload`, and the page asks the player to reload (`web/README.md`, "The
+   preview of an update"); its saves stay in that browser and go up after the reload. A page from before the release header
+   (no `x-cm-game`) counts as `PAGES_BEFORE_RELEASE_HEADER` (`cloud.mjs`), 0.8.1: the header came with a deploy made
+   while 0.8.1 was live, before any promote (7 December 2026), so every page without it loaded 0.8.1. It never changes.
 
 **Withdrawing a preview** (the update is not going to everyone): `web/deploy/cloud-deploy.sh --stop-preview` sets
 `CM_PREVIEW_STOPPED=1` on the preview's app. Its server restarts, marks its release withdrawn in the bucket
@@ -185,7 +223,7 @@ clears `CM_PREVIEW_STOPPED`. A promoted preview is not withdrawn: the script sto
 While a preview runs, a fix for the main site goes on a branch from `deploy/main` (the commit the main site runs; from
 `deploy/engine` before the first deploy that sets it), reviewed as usual, and `cloud-deploy.sh --from <that commit>`.
 `--dry-run` works with each. `bash web/test/bosman-guard-test.sh` and `bash web/test/promote-guard-test.sh` test the
-guards.
+guards (the second also the wait).
 
 **Once, by the owner** (in a terminal of your own: no secret passes through a session or the chat):
 
@@ -202,7 +240,7 @@ guards.
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secrets (`BMC_WEBHOOK_SECRET`, Paddle's): Buy Me a Coffee calls the main app.
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
    ```bash
@@ -222,8 +260,17 @@ guards.
    three hosts as before: `api.fly.io` and `api.machines.dev` (Bearer), `registry.fly.io` (username `x`, password the
    token). Never in the chat.
 7. The first preview deploy (step 2 above) makes the machine. Then `fly scale count 1 -a cm0102-web-preview` if Fly
-   made two, and `fly logs -a cm0102-web-preview` should say `the preview: <release>, for Club Legends and admins` and
-   `preview: https://preview.cm0102.app runs <release> for Club Legends since …`.
+   made two, and `fly logs -a cm0102-web-preview` (in your own terminal, signed in with `fly auth login`) should say
+   `the preview: <release>, …` and `preview: https://preview.cm0102.app runs <release> for … since …`.
+
+**Logs and the token.** The cloud session's org token reads and deploys both apps (`fly status`, `fly releases`,
+`fly deploy`, the registry), but not their logs: `fly logs` answers `401 Unauthorized` for both apps. Seen on 7
+December 2026 with flyctl v0.5.27: `GET https://api.fly.io/api/v1/apps/<app>/logs` gives 401 while `fly status` and
+`fly releases` work with the same token. Fly's help names no token kind for logs (`fly tokens create`: deploy,
+machine-exec, org, readonly, ssh, wireguard). So the logs are read by the owner, in a terminal signed in with
+`fly auth login`, or on the app's Monitoring page in the Fly dashboard. A session reports what the site answers
+instead (`/healthz`, `files.json`). `fly tokens create readonly` may read them; it is untested, and it would be a second
+token, which the proxy cannot send beside the first for the same host.
 
 Cost: one shared-cpu-1x 512 MB machine that stops when nobody visits (a few Club Legends a day: well under US$1 a
 month), the certificate of one more name, and the image stored once more (about 700 MB).
@@ -275,14 +322,9 @@ default); it replaces `BMC_CLOUD_LEVELS`, which still works alone (`fly logs` sa
 BMC_CLOUD_LEVELS` once `CM_LEVELS` is set). Club Legends get new features and Library databases early: the admin page's
 **Early access** tab and the library form's day (`web/README.md`, "Levels and early access").
 
-Paddle, the first way (subscriptions bought through it keep working while its settings stay):
-
-```bash
-fly secrets set PADDLE_ENV=sandbox PADDLE_CLIENT_TOKEN=test_… PADDLE_PRICE_ID=pri_… PADDLE_WEBHOOK_SECRET=pdl_ntfset_… \
-  PADDLE_API_KEY=pdl_sdbx_apikey_… CM_SELLER="<your name>" CM_CONTACT=<your email>
-```
-
-For real payments: the live token, price, secret and key, and `fly secrets unset PADDLE_ENV`.
+Paddle, the first way to pay, was removed on 7 December 2026 (no one had a subscription through it). Its settings
+are unused; once: `fly secrets unset PADDLE_ENV PADDLE_CLIENT_TOKEN PADDLE_PRICE_ID PADDLE_WEBHOOK_SECRET PADDLE_API_KEY`
+(names that are not set are skipped with a warning).
 
 `fly secrets set` restarts the app with them. `fly logs` then shows `accounts and cloud saves: on`; if a setting is
 missing it names it. The secrets stay on the app: a later `fly deploy` keeps them.
@@ -443,9 +485,7 @@ vault off and lists none of the player's saves. So do not deploy a commit from b
 | `accounts and cloud saves: off, missing …` | Set the named secrets (Accounts and cloud saves) |
 | Google says `redirect_uri_mismatch` | The client's Authorized redirect URI must be exactly `https://<your-app>.fly.dev/auth/google/callback` |
 | Only some Google accounts can sign in | The Google app is still "Testing": Audience, Publish app |
-| The checkout says "Something went wrong" | Paddle has not approved the domain yet (Website approval), or there is no Default payment link (Checkout settings: `https://<your-app>.fly.dev/`), or the token and the price are of different environments (`test_` is the sandbox) |
 | Joined, but Cloud Saves stay off | the admin page's Members tab: the last notification says what came of it. `refused` means `BMC_WEBHOOK_SECRET` is not the webhook's signing secret; `not in CM_LEVELS` means `CM_LEVELS` lacks that level's name (it counts as Supporter); a Supporter has no Membership by design; a membership listed but "not seen": they joined with another email than their Google account's (Give Squad Player or Club Legend on the admin page) |
-| Paid with Paddle, but Cloud Saves stay off | `fly logs`: a `Paddle notification refused` line means `PADDLE_WEBHOOK_SECRET` is not the destination's secret; `price … is not one of PADDLE_PRICE_ID` names the price to add |
 
 The first visit after a quiet time wakes the machine, which takes a few seconds.
 

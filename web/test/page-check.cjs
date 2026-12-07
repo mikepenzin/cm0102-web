@@ -55,7 +55,7 @@ const PORT = 8097;
       await pg.waitForSelector('#go, .box.error');
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-      const result = { box, start: await pg.locator('#go').count(), asked };
+      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent') };
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
@@ -79,6 +79,8 @@ const PORT = 8097;
     check('an engine the browser cannot compile stops the download of the game files',
       /cannot compile the engine/.test(g.box) && /download of the game files was stopped/.test(g.box) && gameAsked < rows.length / 2,
       `${gameAsked} of ${rows.length} game files asked for`);
+    // The statistics' question waits for the game; a start that stops before it asks it with the error box, as before.
+    check('a start that stops before the game still asks the statistics\' question', g.consent, JSON.stringify({ consent: g.consent }));
     g = await gate('touch only', { ctx: { hasTouch: true, isMobile: true } });
     check('the start box has no Made with line: it is the page\'s footer', !/Made with/.test(g.box), g.box.slice(-80));
     check('a touch device is told the gestures and may start', /tap to click, long press for the right button \(keep the finger down to drag with it\), two fingers to scroll/.test(g.box) && g.start === 1, g.box.slice(0, 200));
@@ -302,18 +304,8 @@ const PORT = 8097;
     p.on('request', (r) => { if (r.url().includes('/api/stats/') || r.url().includes('/api/report')) statsCalls.push(`${new URL(r.url()).pathname} ${r.postData() ?? ''}`); });
     await p.goto(`http://127.0.0.1:${PORT}/`);
     await p.waitForSelector('#go');
-    // The statistics ask first (the server's opt-in mode, the default): the card, and nothing sent or stored before.
-    check('the first visit asks about the statistics, with two answers that look the same',
-      await p.isVisible('#consent') && (await p.getAttribute('#consent-yes', 'class')) === (await p.getAttribute('#consent-no', 'class')));
-    await p.waitForTimeout(3500);                              // past the first heartbeat of a page that may send
-    check('before an answer: no browser id stored, nothing sent', statsCalls.length === 0
-      && (await p.evaluate(() => localStorage.getItem('cm0102-anon'))) === null, statsCalls.join(' | '));
-    if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-consent.png') });
-    await p.click('#consent-no');
-    await p.waitForTimeout(500);
-    check('No thanks: the card goes, only the answer is sent (no id), nothing is stored but the answer',
-      !(await p.isVisible('#consent')) && statsCalls.length === 1 && /^\/api\/stats\/choice \{"choice":"off"\}$/.test(statsCalls[0])
-        && (await p.evaluate(() => [localStorage.getItem('cm0102-anon'), localStorage.getItem('cm0102-stats')])).join() === ',off', statsCalls.join(' | '));
+    // The statistics' question waits for the game: nothing over the start box (cards.js).
+    check('the start box has nothing over it: the statistics\' question waits for the game', !(await p.isVisible('#consent')));
     check('the start box names the size of the download', /461 MB of game files download into this browser once/.test(await p.textContent('#overlay')), (await p.textContent('#overlay p')).trim().slice(0, 90));
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-start.png') });
     // The connection drops once during the first download: that file is asked for again, and the start goes on.
@@ -325,6 +317,19 @@ const PORT = 8097;
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-loading.png') });
     await p.waitForFunction(() => window.__fake, null, { timeout: 120000 });
     const f = await p.evaluate(() => window.__fake);
+    // The statistics ask once the game runs (the server's opt-in mode, the default): the card, and nothing sent or stored before.
+    await p.waitForSelector('#consent', { state: 'visible', timeout: 10000 }).catch(() => {});
+    check('the first visit asks about the statistics once the game runs, with two answers that look the same',
+      await p.isVisible('#consent') && (await p.getAttribute('#consent-yes', 'class')) === (await p.getAttribute('#consent-no', 'class')));
+    await p.waitForTimeout(3500);                              // past the first heartbeat of a page that may send
+    check('before an answer: no browser id stored, nothing sent', statsCalls.length === 0
+      && (await p.evaluate(() => localStorage.getItem('cm0102-anon'))) === null, statsCalls.join(' | '));
+    if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-consent.png') });
+    await p.click('#consent-no');
+    await p.waitForTimeout(500);
+    check('No thanks: the card goes, only the answer is sent (no id), nothing is stored but the answer',
+      !(await p.isVisible('#consent')) && statsCalls.length === 1 && /^\/api\/stats\/choice \{"choice":"off"\}$/.test(statsCalls[0])
+        && (await p.evaluate(() => [localStorage.getItem('cm0102-anon'), localStorage.getItem('cm0102-stats')])).join() === ',off', statsCalls.join(' | '));
     check('every file reached the engine', f.files === rows.length + 4, `${f.files} files`);
     check('every byte reached the engine', f.bytes === total + 4 * 2, `${(f.bytes / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     check('a file whose download was cut is asked for again, and the start goes on',
@@ -508,6 +513,8 @@ const PORT = 8097;
       JSON.stringify(asked.played) === '["Harbour City 2001-07-14.sav"]' && !asked.open && /Opening Harbour City 2001-07-14\.sav/.test(askedToast),
       `${JSON.stringify(asked)} | ${askedToast}`);
     await p.evaluate(() => window.Module.rtPlay(6));
+    // The messages come one at a time (ui.js): this one after "Opening…", at most 2.5 s after it began.
+    await p.waitForFunction(() => /did not open/.test(document.getElementById('toasts').textContent), null, { timeout: 6000 }).catch(() => {});
     const failedToast = await toasts();
     check('Play: an engine that could not do it says why, and where the player can open the save',
       /Harbour City 2001-07-14\.sav did not open: the game's File entry did not take its name .*Restore Saved Game on the game's start screen opens it too/.test(failedToast), failedToast);
@@ -515,6 +522,8 @@ const PORT = 8097;
     await p.evaluate(() => { window.__playAnswer = 1; document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()); });
     await p.click('#saves-open');
     await p.click('#saves-list button[data-play="0"]');
+    // One message at a time: this one follows the one above once it has had its time (ui.js).
+    await p.waitForFunction(() => /characters the game/.test(document.getElementById('toasts').textContent), null, { timeout: 8000 }).catch(() => {});
     const refusedPlay = { toast: await toasts(), open: await p.evaluate(() => document.getElementById('saves').open) };
     check('Play: a name the game cannot take is refused at once, with why, and no "Opening"',
       /did not open: its name has characters the game's File entry does not take/.test(refusedPlay.toast) && !/Opening/.test(refusedPlay.toast) && refusedPlay.open,
@@ -1187,6 +1196,64 @@ const PORT = 8097;
           && / \(2 of 2\)\.zip$/.test(second.suggestedFilename()) && (await pg.textContent('#saves-all')) === 'Download all',
         `${first.suggestedFilename()} | ${label} | ${second.suggestedFilename()}`);
       check('no page errors with large saves', errs.length === 0, errs.join('; '));
+      await ctx.close();
+    }
+
+    // A save the browser can no longer read (7 December 2026: "Legia 2001-06-16.sav", NotReadableError at every read, then
+    // the game's "Disk Space Error" and Setup..cpp 1044): Chromium kept the record as a reference to a file that went.
+    // The page names it, Saved games marks it with Remove, the game never gets it, and the other saves still work.
+    {
+      const ctx = await b.newContext({ viewport: { width: 1100, height: 760 }, acceptDownloads: true });
+      const pg = await ctx.newPage();
+      const errs = [];
+      pg.on('pageerror', (e) => errs.push(e.message));
+      const asked = [];
+      pg.on('dialog', (d) => { asked.push(d.message()); d.accept().catch(() => {}); });
+      await pg.goto(`http://127.0.0.1:${PORT}/privacy`);
+      await pg.evaluate(async () => {
+        const dir = await navigator.storage.getDirectory();
+        const h = await dir.getFileHandle('legia', { create: true }), w = await h.createWritable();
+        await w.write(new Uint8Array(64).fill(1)); await w.close();
+        const file = await h.getFile();
+        await new Promise((ok, bad) => {
+          const r = indexedDB.open('cm0102-vault', 2);
+          r.onupgradeneeded = () => r.result.createObjectStore('files');
+          r.onsuccess = () => { const t = r.result.transaction('files', 'readwrite'); t.objectStore('files').put({ size: 64, mtime: 1000, blob: file }, '/user/Legia 2001-06-16.sav'); t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = () => bad(t.error); };
+          r.onerror = () => bad(r.error);
+        });
+        await dir.removeEntry('legia');                                                    // the file went
+      });
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.waitForSelector('#go');
+      await pg.click('#go');
+      await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
+      await pg.waitForFunction(() => /can no longer read/.test(document.getElementById('toasts')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+      const told = await pg.evaluate(() => document.getElementById('toasts')?.textContent ?? '');
+      const inGame = await pg.evaluate(() => window.Module.FS.readdir('/user'));
+      check('a save the browser can no longer read: the page names it, and the game never gets it; the other saves do',
+        /This browser can no longer read Legia 2001-06-16\.sav\. Upload a copy of it, or remove it\./.test(told)
+          && !inGame.some((n) => /Legia/.test(n)) && inGame.includes('Harbour City 2001-07-14.sav'), `${told.slice(0, 160)} | ${inGame.join(',')}`);
+      await pg.click('#saves-open');
+      const row = await pg.evaluate(() => {
+        const tr = [...document.querySelectorAll('#saves-list tr.unreadable')].find((x) => /Legia 2001-06-16\.sav/.test(x.textContent));
+        return tr ? { text: tr.textContent.replace(/\s+/g, ' ').trim(), remove: Boolean(tr.querySelector('button[data-forget]')), play: Boolean(tr.querySelector('button[data-play]')) } : null;
+      });
+      check('Saved games marks it, says what to do, and offers Remove (no Play, no Download)',
+        row && /This browser can no longer read Legia 2001-06-16\.sav/.test(row.text) && row.remove && !row.play, JSON.stringify(row));
+      const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-list tr:not(.unreadable) button[data-kind="save"]')]);
+      check('the other saves still download', Boolean(dl), dl?.suggestedFilename() ?? 'no download');
+      await pg.click('#saves-list button[data-forget]');
+      await pg.waitForFunction(() => /is removed from this browser/.test(document.getElementById('saves-note').textContent), null, { timeout: 5000 }).catch(() => {});
+      const after = await pg.evaluate(() => new Promise((ok) => {
+        const r = indexedDB.open('cm0102-vault');
+        r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result); }; };
+      }));
+      check('Remove reads it again, then asks before it removes it for good (review C46)',
+        asked.length === 1 && /^Remove Legia 2001-06-16\.sav for good\? This browser cannot read it, and this cannot be undone\.$/.test(asked[0]), JSON.stringify(asked));
+      check('Remove takes it out of the browser\'s storage, and the mark goes',
+        /Legia 2001-06-16\.sav is removed from this browser\./.test(await pg.textContent('#saves-note')) && !after.includes('/user/Legia 2001-06-16.sav')
+          && await pg.locator('#saves-list tr.unreadable').count() === 0, `${await pg.textContent('#saves-note')} | ${JSON.stringify(after)}`);
+      check('no page errors with an unreadable save', errs.length === 0, errs.join('; '));
       await ctx.close();
     }
 

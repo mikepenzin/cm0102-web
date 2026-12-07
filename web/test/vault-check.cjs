@@ -299,11 +299,110 @@ const WEB = path.resolve(__dirname, '..');
       Blob.prototype.arrayBuffer = realBuffer;
       return out;
     });
+    // A record the browser can no longer read (7 December 2026: "Legia 2001-06-16.sav", NotReadableError at every read,
+    // then the game's "Disk Space Error" and Setup..cpp 1044): Chromium kept a record as a reference to a file that
+    // changed or went. On another origin, so its storage starts empty.
+    const page2 = await browser.newPage();
+    await page2.goto(`http://localhost:${server.address().port}/`);
+    const u = await page2.evaluate(async () => {
+      const out = {};
+      try {
+        const { createVault, VAULT_DB, VAULT_VERSION } = await import('/vault.js');
+        const makeFS = () => {
+          const nodes = new Map(), dirs = new Set(['/', '/user']);
+          const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });
+          return { nodes, streams: [], cwd: () => '/',
+            mkdirTree: (p) => { let cur = ''; for (const part of p.split('/').filter(Boolean)) { cur += `/${part}`; dirs.add(cur); } },
+            lookupPath(p) { if (nodes.has(p)) return { node: nodes.get(p) }; if (dirs.has(p)) return { node: { path: p } }; throw enoent(p); },
+            getPath: (n) => n.path,
+            writeFile(p, data) { const n = nodes.get(p) ?? { path: p, stream_ops: { read: () => 0 } }; nodes.set(p, n); n.contents = data; n.usedBytes = data.length; n.mtime = Date.now(); },
+            unlink(p) { if (!nodes.delete(p)) throw enoent(p); },
+            stat(p) { return { mode: 0o100644, size: nodes.get(p).usedBytes, mtime: new Date(nodes.get(p).mtime) }; } };
+        };
+        const dir = await navigator.storage.getDirectory();
+        const fileRef = async (name, bytes) => { const h = await dir.getFileHandle(name, { create: true }); const w = await h.createWritable(); await w.write(bytes); await w.close(); return { h, file: await h.getFile() }; };
+        const idb = await new Promise((ok, bad) => { const r = indexedDB.open(VAULT_DB, VAULT_VERSION); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+        const putRaw = (key, value) => new Promise((ok, bad) => { const t = idb.transaction('files', 'readwrite'); t.objectStore('files').put(value, key); t.oncomplete = ok; t.onerror = () => bad(t.error); });
+        const bytes = (n, v) => new Uint8Array(n).fill(v);
+        // Three records by reference (as an upload before 18 November 2026), and one the vault keeps itself.
+        const changed = await fileRef('changed', bytes(64, 1)), gone = await fileRef('gone', bytes(64, 2)), later = await fileRef('later', bytes(64, 3));
+        await putRaw('/user/Legia 2001-06-16.sav', { size: 64, mtime: 1000, blob: changed.file });
+        await putRaw('/user/Gone.sav', { size: 64, mtime: 1000, blob: gone.file });
+        await putRaw('/user/Later.sav', { size: 64, mtime: 1000, blob: later.file });
+        await putRaw('/user/Good.sav', { size: 64, mtime: 1000, blob: new Blob([bytes(64, 4)]) });
+        idb.close();
+        { const w = await changed.h.createWritable(); await w.write(bytes(80, 9)); await w.close(); }    // the file changed
+        await dir.removeEntry('gone');                                                                   // the file went
+        // The next visit: the vault mounts its records.
+        const FS = makeFS(), vault = createVault({ FS, stable: 0 });
+        await vault.open(); vault.active = true;
+        const mounted = await vault.mount();
+        out.mounted = mounted.files;
+        out.unreadable = vault.unreadable().map((x) => x.key).sort();
+        out.unreadableSize = vault.unreadable().find((x) => x.key === '/user/Gone.sav')?.size;
+        out.placeholders = [...FS.nodes.keys()].sort();
+        await vault.persist();
+        out.keptAfterRound = (await vault.records()).map((x) => x.key).sort();
+        // One that becomes unreadable while the page runs: the game's open fails, and nothing is read for it.
+        { const w = await later.h.createWritable(); await w.write(bytes(70, 8)); await w.close(); }
+        const node = FS.lookupPath('/user/Later.sav').node;
+        try { await vault.openForGame(node, 0); out.openLater = 'opened'; } catch (e) { out.openLater = `errno ${e.errno ?? e.message}`; }
+        out.unreadableAfterOpen = vault.unreadable().map((x) => x.key).sort();
+        out.laterPlaceholder = FS.nodes.has('/user/Later.sav');
+        // The player's choice: Remove takes the record away; a new copy under the name clears the mark.
+        await vault.forget('/user/Legia 2001-06-16.sav');
+        await vault.adopt('/user/Gone.sav', new Blob([bytes(64, 5)]), 2000);
+        out.afterForget = (await vault.records()).map((x) => x.key).sort();
+        out.unreadableAtEnd = vault.unreadable().map((x) => x.key).sort();
+        out.goneBack = new Uint8Array(await vault.blob('/user/Gone.sav').then((b) => b.arrayBuffer()))[0];
+        // Review C46: a failure that passes. Remove reads the save again first: one that reads now is back (a placeholder,
+        // no mark), and forget does not delete a save that reads.
+        const realBuffer = Blob.prototype.arrayBuffer;
+        let failing = true;
+        Blob.prototype.arrayBuffer = function () { return failing ? Promise.reject(new DOMException('busy disk', 'NotReadableError')) : realBuffer.call(this); };
+        const FS2 = makeFS(), vault2 = createVault({ FS: FS2, stable: 0 });
+        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; }
+        out.flakyMarked = vault2.unreadable().some((x) => x.key === '/user/Good.sav') && !FS2.nodes.has('/user/Good.sav');
+        out.retry = await vault2.retry('/user/Good.sav');
+        out.flakyBack = FS2.nodes.has('/user/Good.sav') && !vault2.unreadable().some((x) => x.key === '/user/Good.sav');
+        out.forgetReadable = await vault2.forget('/user/Good.sav');
+        out.retryBroken = await vault2.retry('/user/Later.sav');
+        out.keptReadable = (await vault2.records()).some((x) => x.key === '/user/Good.sav');
+        await vault2.persist();
+        out.keptAfterRound2 = (await vault2.records()).map((x) => x.key).sort();
+        // Review C47: without JSPI the files come back into the user folder (materialize) and the vault empties, all but
+        // the record that cannot be read: the saves are not kept twice in the browser's storage.
+        const FS3 = makeFS(), vault3 = createVault({ FS: FS3, stable: 0 });
+        await vault3.open();
+        out.materialized = await vault3.materialize();
+        out.restoredFiles = [...FS3.nodes.keys()].sort();
+        await vault3.clear();
+        out.afterClear = (await vault3.records()).map((x) => x.key);
+        out.unreadableAfterClear = vault3.unreadable().map((x) => x.key);
+      } catch (e) { out.error = e.stack ?? String(e); }
+      return out;
+    });
+    check('unreadable records: no error', !u.error, u.error ?? '');
+    check('a record the browser can no longer read gets no placeholder: the game never sees it; the others do',
+      u.mounted === 2 && JSON.stringify(u.placeholders) === '["/user/Good.sav","/user/Later.sav"]', JSON.stringify([u.mounted, u.placeholders]));
+    check('the vault names them, with their size', JSON.stringify(u.unreadable) === '["/user/Gone.sav","/user/Legia 2001-06-16.sav"]' && u.unreadableSize === 64, JSON.stringify([u.unreadable, u.unreadableSize]));
+    check('nothing is deleted by itself: the vault\'s round keeps their records', JSON.stringify(u.keptAfterRound) === '["/user/Gone.sav","/user/Good.sav","/user/Later.sav","/user/Legia 2001-06-16.sav"]', JSON.stringify(u.keptAfterRound));
+    check('one that becomes unreadable while the page runs: the game\'s open fails, it is named, and its placeholder goes',
+      /^errno 44$/.test(u.openLater ?? '') && u.unreadableAfterOpen?.includes('/user/Later.sav') && u.laterPlaceholder === false, JSON.stringify([u.openLater, u.unreadableAfterOpen, u.laterPlaceholder]));
+    check('Remove takes the record away; a new copy under the name clears the mark and reads back',
+      !u.afterForget?.includes('/user/Legia 2001-06-16.sav') && JSON.stringify(u.unreadableAtEnd) === '["/user/Later.sav"]' && u.goneBack === 5, JSON.stringify([u.afterForget, u.unreadableAtEnd, u.goneBack]));
+    check('a failure that passes: the save is marked, then Remove\'s second read brings it back, and forget keeps a save that reads',
+      u.flakyMarked && u.retry === true && u.flakyBack && u.forgetReadable === false && u.retryBroken === false && u.keptReadable
+        && JSON.stringify(u.keptAfterRound2) === '["/user/Gone.sav","/user/Good.sav","/user/Later.sav"]', JSON.stringify([u.flakyMarked, u.retry, u.flakyBack, u.forgetReadable, u.retryBroken, u.keptAfterRound2]));
+    check('without JSPI: the readable files come back into the user folder and leave the vault; the unreadable one stays there',
+      u.materialized === 2 && JSON.stringify(u.restoredFiles) === '["/user/Gone.sav","/user/Good.sav"]' && JSON.stringify(u.afterClear) === '["/user/Later.sav"]'
+        && JSON.stringify(u.unreadableAfterClear) === '["/user/Later.sav"]', JSON.stringify([u.materialized, u.restoredFiles, u.afterClear, u.unreadableAfterClear]));
     const MB = 1 << 20, SIZE = 18 * MB + 123;
     check('no error', !r.error, r.error ?? '');
-    check('a save opened to be read: nothing is loaded from the storage', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && r.opened.storageReads.length === 0, JSON.stringify(r.opened));
+    // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).
+    check('a save opened to be read: nothing is loaded from the storage but one byte', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && JSON.stringify(r.opened.storageReads) === '[1]', JSON.stringify(r.opened));
     check('its header (270 KB) comes with one piece of at most 4 MB, not the whole 18 MB',
-      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB, JSON.stringify([r.header, r.afterHeader]));
+      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + 1, JSON.stringify([r.header, r.afterHeader]));
     check('a read across two pieces, and one at the end of the file', r.acrossPieces?.n === 200 && r.acrossPieces.same && r.atEnd?.n === 10 && r.atEnd.same, JSON.stringify([r.acrossPieces, r.atEnd]));
     check('a read whose pieces were not asked for fails, it gives no wrong bytes', /^error/.test(r.unasked ?? ''), r.unasked);
     check('closed, it is a placeholder again; opened again, nothing new is read from the storage',

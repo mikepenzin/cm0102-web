@@ -1,5 +1,5 @@
 # The web app's tests (web/README.md, "Tests"): the unit tests, then the browser checks in Chromium. The checks use
-# stand-ins of the engine, Google, the S3 store and Paddle, and placeholder game files of the manifest's sizes, so
+# stand-ins of the engine, Google, the S3 store and Buy Me a Coffee, and placeholder game files of the manifest's sizes, so
 # they need no game files, no engine build and no secrets.
 name: Web
 
@@ -53,6 +53,8 @@ jobs:
         run: NODE_PATH="$(npm root -g)" node web/test/page-check.cjs
       - name: Editor check (the save and data set editors)
         run: NODE_PATH="$(npm root -g)" node web/test/editor-check.mjs
+      - name: Create club check (a data set's Create club tab, early access)
+        run: NODE_PATH="$(npm root -g)" node web/test/ownclub-check.mjs
       - name: Scout check (the Editor's Scout tab, free and member)
         run: NODE_PATH="$(npm root -g)" node web/test/scout-check.mjs
       - name: Early check (levels, gifts, early access on the admin page and the game page)
@@ -69,6 +71,8 @@ jobs:
         run: NODE_PATH="$(npm root -g)" node web/test/cloud-check.mjs
       - name: Tour check (the first-visit tour on a laptop and a phone)
         run: NODE_PATH="$(npm root -g)" node web/test/tour-check.mjs
+      - name: What's new check (the panel, the cards one at a time, the tour after them)
+        run: NODE_PATH="$(npm root -g)" node web/test/whatsnew-check.mjs
       - name: Settings check (the Settings dialog, the game's options)
         run: NODE_PATH="$(npm root -g)" node web/test/settings-check.mjs
       - name: Backgrounds check (sets, a Club Legend's own pictures)

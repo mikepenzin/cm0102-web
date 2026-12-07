@@ -24,7 +24,7 @@ try {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(site.BASE);
-  await p.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+  await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
   await p.reload();
   await p.waitForSelector('#settings-open');
   // Help is help only.
@@ -56,7 +56,7 @@ try {
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
   check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
-    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Board allows any fee'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'History appearances', 'Board allows any fee'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
   await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
@@ -83,7 +83,7 @@ try {
   await p.selectOption('#help-lang', 'en');
   // Early access (features.js): the game's options here are a feature ('game-options'), and each new option has its own key.
   const soon = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-  const member = (legend, features) => ({ auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+  const member = (legend, features) => ({ auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
     early: { legend, features } });
   for (const [what, me] of [['game options early, no Club Legend', member(false, { 'game-options': soon })],
     ['game options early, a Club Legend', member(true, { 'game-options': soon })],
@@ -93,7 +93,7 @@ try {
     const q = await c.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     // The start box shows while game files are to be fetched; a later visit of the same browser starts at once.
     await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
@@ -134,14 +134,14 @@ try {
   // Help, Colours: a shortcut to the one Colours row of Settings, Options, on a narrow phone (the supporter email
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],
-    ['locked', { auth: true, user: { email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
+    ['locked', { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
       early: { legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
     const phone = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
     if (me) await phone.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     const q = await phone.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     await q.waitForSelector('#help-open');
     check(`${what}: before the game runs, no Colours row and no shortcut`, await q.isHidden('#help-colours-go'));
@@ -188,7 +188,7 @@ try {
     const q = await out.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(site.BASE);
-    await q.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await q.reload();
     await startIn(q);
     await changeSchool(q);
@@ -202,7 +202,7 @@ try {
     let kept = { uncapped_attributes: 'on' };
     const posted = [];
     const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
-      user: { email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
+      user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;
     await inside.route('**/api/account/options', (r) => {
@@ -215,7 +215,7 @@ try {
     const w = await inside.newPage();
     w.on('pageerror', (e) => errors.push(e.message));
     await w.goto(site.BASE);
-    await w.evaluate(() => localStorage.setItem('cm0102-tour-seen', '1'));
+    await w.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
     await w.reload();
     await startIn(w);
     check('signed in: the game starts with the account\'s options (another device chose them)',

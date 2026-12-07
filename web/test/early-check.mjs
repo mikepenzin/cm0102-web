@@ -222,7 +222,7 @@ try {
   // runs; the preview site's box for a player who is no Club Legend. /api/me and files.json are played by routes. ----
   {
     const preview = { url: 'https://preview.cm0102.app', game: '9.9.9', since: '2026-12-08T10:00:00.000Z' };
-    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership', paddle: null };
+    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership' };
     const user = (level) => ({ email: `${level}@example.com`, name: level, level, cloud: false, admin: false });
     const mes = {
       legend: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, preview, user: user('legend') },
@@ -297,6 +297,16 @@ try {
       await shot(pg, 'preview-held');
       await c.close();
     }
+    // The owner's beta (a preview of the main site's release, admins only): a Club Legend gets its own box, no game.
+    {
+      const { c, pg } = await accountTab(mes.legend, { error: 'the preview is for admins now', preview: true, for: 'admins', signedIn: true, main: 'https://cm0102.app' });
+      await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });
+      const gate = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+      check('the preview for admins only (the owner\'s beta): a Club Legend is told so, with the way back, and no game',
+        /a test version of the site, for admins only/.test(gate) && !/for Club Legends/.test(gate)
+        && await pg.locator('a#preview-main').count() === 1 && !await pg.evaluate(() => Boolean(window.__fake)), gate.slice(0, 200));
+      await c.close();
+    }
     for (const signedIn of [false, true]) {
       const { c, pg } = await accountTab(mes.out, { error: 'the preview is for Club Legends', preview: true, signedIn, main: 'https://cm0102.app' });
       await pg.waitForSelector('[data-preview="gate"]', { timeout: 20000 });
@@ -311,6 +321,128 @@ try {
       }
       await c.close();
     }
+  }
+
+  // ---- Which release the site runs: Help names it from files.json `game` (the release this tab loaded), and the
+  // preview site says Beta in the bar. Information, not a feature: no key in features.js. ----
+  {
+    const page = async (change, { status = 200 } = {}) => {
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      await c.route('**/files.json', async (r) => {
+        const j = await (await r.fetch()).json();
+        return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(change(j)) });
+      });
+      const pg = await c.newPage();
+      pg.on('pageerror', (e) => check('no page error (release in Help)', false, e.message));
+      await pg.goto(BASE);
+      await pg.waitForFunction(() => document.getElementById('go') || document.querySelector('[data-preview="gate"]'), null, { timeout: 20000 });
+      const help = async () => {
+        await pg.evaluate(() => document.getElementById('help').showModal());
+        const el = pg.locator('#help-version');
+        const text = (await el.isVisible()) ? (await el.textContent()).replace(/\s+/g, ' ').trim() : '';
+        await pg.evaluate(() => document.getElementById('help').close());
+        return text;
+      };
+      return { c, pg, help, beta: () => pg.locator('#bar #beta').isVisible() };
+    };
+    let v = await page((j) => j);
+    const mainText = await v.help();
+    check('Help names the release the site runs, from files.json: Bosman Edition 0.8.1, no build id',
+      /^Bosman Edition 0\.8\.1$/.test(mainText.replace(/^.*?(Bosman Edition)/, '$1')) && /Bosman Edition 0\.8\.1/.test(mainText), mainText);
+    check('the main site: no Beta in the bar', !(await v.beta()) && await v.pg.locator('#beta').count() <= 1);
+    await shot(v.pg, 'release-help');
+    await v.c.close();
+    v = await page((j) => ({ ...j, game: '0.9.0' }));
+    check('Help follows files.json: another release, its number', /Bosman Edition 0\.9\.0/.test(await v.help()));
+    await v.c.close();
+    v = await page((j) => ({ ...j, game: null }));
+    check('no release known: Help says nothing of it', (await v.help()) === '' && await v.pg.locator('#help-version').isHidden());
+    await v.c.close();
+    v = await page((j) => ({ ...j, channel: 'preview', game: '0.9.0' }));
+    check('the preview site: Beta in the bar', await v.beta(), await v.pg.textContent('#bar'));
+    check('the preview site: Help names its release', /Bosman Edition 0\.9\.0/.test(await v.help()));
+    await shot(v.pg, 'release-beta');
+    await v.c.close();
+    v = await page(() => ({ error: 'the preview is for Club Legends', preview: true, for: 'legends', signedIn: false, main: 'https://cm0102.app' }), { status: 403 });
+    check('the preview site\'s box for a player it is not for: Beta in the bar too', await v.beta());
+    await v.c.close();
+  }
+
+  // ---- Replay the start (the owner's beta): on the preview, for an admin only, Help replays the first start as a
+  // returning player (What's new with the latest release, before the start box) or as a new player (no panel, the tour
+  // once the game runs). The server's shown never changes, nor the saves or settings. ----
+  {
+    const LATEST = (await import('../news.js')).NEWS[0].id;
+    const replayPage = async ({ admin, preview }) => {
+      const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' }, maxSaves: 30,
+        early: { legend: true, features: {}, opened: {} },
+        user: { email: 'owner@example.com', name: 'owner', level: 'legend', cloud: false, admin, stats: false, shown: { news: LATEST, tour: true } } };
+      const posted = [];
+      await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+      await c.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
+      await c.route('**/api/account/shown', (r) => { posted.push(r.request().postData()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ shown: me.user.shown }) }); });
+      await c.route('**/files.json', async (r) => {
+        const j = await (await r.fetch()).json();
+        return r.fulfill({ contentType: 'application/json', body: JSON.stringify(preview ? { ...j, channel: 'preview' } : j) });
+      });
+      await c.addInitScript(() => { if (!localStorage.getItem('cm0102-pinch-zoom')) localStorage.setItem('cm0102-pinch-zoom', 'kept'); localStorage.setItem('cm0102-stats', 'off'); });
+      const pg = await c.newPage();
+      pg.on('pageerror', (e) => check('no page error (replay the start)', false, e.message));
+      pg.on('dialog', (d) => d.accept().catch(() => {}));                // leaving a game in play: the page asks
+      await pg.goto(BASE);
+      await pg.waitForFunction(() => document.getElementById('go') || document.getElementById('whatsnew')?.open, null, { timeout: 20000 });
+      await pg.waitForTimeout(500);
+      const control = async () => {
+        await pg.evaluate(() => document.getElementById('help').showModal());
+        const shown = await pg.locator('#help-replay').isVisible();
+        if (!shown) await pg.evaluate(() => document.getElementById('help').close());
+        return shown;
+      };
+      return { c, pg, posted, control };
+    };
+    for (const [what, opts] of [['the main site, an admin', { admin: true, preview: false }], ['the preview, not an admin', { admin: false, preview: true }]]) {
+      const r = await replayPage(opts);
+      check(`replay the start: none on ${what}`, !(await r.control()) && await r.pg.locator('#replay-returning').isHidden());
+      await r.c.close();
+    }
+    const r = await replayPage({ admin: true, preview: true });
+    check('replay the start: the preview, an admin: in Help, with both ways', await r.control()
+      && await r.pg.locator('#replay-returning').isVisible() && await r.pg.locator('#replay-new').isVisible());
+    await shot(r.pg, 'replay-control');
+    await Promise.all([r.pg.waitForNavigation(), r.pg.click('#replay-returning')]);
+    const panel = await r.pg.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 15000 }).then(() => true, () => false);
+    check('replay as a returning player: What\'s new with the latest release, before the start box',
+      panel && !(await r.pg.locator('#go').isVisible()) && /Updated/.test(await r.pg.textContent('#whatsnew-body')));
+    await r.pg.click('#whatsnew-ok');
+    await r.pg.waitForSelector('#go', { timeout: 15000 });
+    await r.pg.waitForTimeout(800);
+    check('replay as a returning player: the start box after Got it, and nothing sent to the server', r.posted.length === 0, JSON.stringify(r.posted));
+    // As a returning player who reloads: the game, and no tour (they saw it, here or on the account) (review C50).
+    await r.pg.click('#go');
+    await r.pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const returningTour = await r.pg.waitForSelector('#tour', { timeout: 6000 }).then(() => true, () => false);
+    check('replay as a returning player: no tour once the game runs, as a returning player who reloads', !returningTour);
+    await r.control();
+    await Promise.all([r.pg.waitForNavigation(), r.pg.click('#replay-new')]);
+    // The game files are in this browser now: the start box may be skipped, as it is for any player then.
+    await r.pg.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    await r.pg.waitForTimeout(1000);
+    check('replay as a new player: no What\'s new', !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
+    if (await r.pg.locator('#go').isVisible().catch(() => false)) await r.pg.click('#go');
+    await r.pg.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const tourOn = await r.pg.waitForSelector('#tour', { timeout: 15000 }).then(() => true, () => false);
+    check('replay as a new player: the tour once the game runs', tourOn);
+    await r.pg.locator('#tour').evaluate((el) => el.querySelector('button[id^="tour-skip"], #tour-skip, #tour-close')?.click()).catch(() => {});
+    await r.pg.waitForTimeout(800);
+    check('replay the start: the server\'s shown never sent (it stays the latest), settings kept',
+      r.posted.length === 0 && (await r.pg.evaluate(() => localStorage.getItem('cm0102-pinch-zoom'))) === 'kept', JSON.stringify(r.posted));
+    await r.pg.reload();
+    await r.pg.waitForFunction(() => document.getElementById('go') || window.__fake || document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
+    await r.pg.waitForTimeout(1500);
+    check('replay the start: one visit only; the next is as usual (no panel: the account saw the latest)',
+      !(await r.pg.evaluate(() => document.getElementById('whatsnew').open)));
+    await r.c.close();
   }
 } finally {
   await browser.close();

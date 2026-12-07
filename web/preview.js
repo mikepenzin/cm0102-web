@@ -25,12 +25,18 @@ export function previewOfferHtml(me) {
   return `<div class="early-locked small" data-preview="locked">${esc(t('Club Legends play the next update ({release}) first, on the preview.', { release: p.game }))}${links ? ` <span class="early-links">${links}</span>` : ''}</div>`;
 }
 
-// The preview site's box for a player who is no Club Legend (files.json's 403 answer: { signedIn, main }).
+// The preview site's box for a player it is not for (files.json's 403 answer: { for, signedIn, main }). for: 'admins'
+// while the preview is the owner's beta (a preview of the main site's own release, preview.mjs audience).
 export function previewGateHtml(answer) {
   const main = safeUrl(answer?.main) ?? 'https://cm0102.app';
-  return `<div class="preview-gate" data-preview="gate"><p><b>${esc(t('This is the preview of the next update, for Club Legends.'))}</b></p>
-    <p class="small">${esc(answer?.signedIn ? t('Your account is not a Club Legend. Everyone gets the update on the main site soon.')
-      : t('Sign in with the Google account of your Club Legend membership.'))}</p>
+  const admins = answer?.for === 'admins';
+  const head = admins ? t('This is a test version of the site, for admins only.') : t('This is the preview of the next update, for Club Legends.');
+  const line = admins
+    ? (answer?.signedIn ? t('Your account is not an admin. Everyone gets these changes on the main site once they are ready.') : t('Sign in with an admin account.'))
+    : (answer?.signedIn ? t('Your account is not a Club Legend. Everyone gets the update on the main site soon.')
+      : t('Sign in with the Google account of your Club Legend membership.'));
+  return `<div class="preview-gate" data-preview="gate"><p><b>${esc(head)}</b></p>
+    <p class="small">${esc(line)}</p>
     <div class="row">${answer?.signedIn ? '' : `<button class="primary" id="preview-signin">${esc(t('Sign in'))}</button>`}
       <a class="button" id="preview-main" href="${esc(main)}">${esc(t('Back to the main site'))}</a></div></div>`;
 }

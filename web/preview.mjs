@@ -14,6 +14,10 @@
 //   nothing, and the saves of a withdrawn release stay held (held): the player downloads them from Saved games. A
 //   withdrawn release's number is not used again (the next build takes a new one): a site of that very number takes
 //   its saves as its own, so it is never locked out of the saves it makes itself; its start says so in the log.
+// - Who a preview is for (audience): a Bosman update (a release newer than the main site's) is for Club Legends and
+//   admins; a preview of the main site's own release is the owner's beta, for admins only. CM_PREVIEW_FOR (legends or
+//   admins, cloud-deploy.sh --preview --legends / --admins) says otherwise. Not knowing the main site's release, admins
+//   only. The main site offers the preview (current) only when it is for Club Legends.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -44,8 +48,9 @@ export function gameIn(buildDir, root) {
 }
 
 // channel: 'preview' on the preview's app, else null. s3: the bucket (or null). url: this site's public address.
-export function createPreview({ s3 = null, channel = null, url = null, game = null, now = () => Date.now(), log = () => {}, cacheMs = 60000 }) {
-  let cache = null, cachedAt = -Infinity, gone = [], goneAt = -Infinity;
+export function createPreview({ s3 = null, channel = null, url = null, game = null, now = () => Date.now(), log = () => {}, cacheMs = 60000, audienceFor = null }) {
+  let cache = null, cachedAt = -Infinity, gone = [], goneAt = -Infinity, mainAt = -Infinity, mainGame = null;
+  const forced = audienceFor === 'legends' || audienceFor === 'admins' ? audienceFor : null;
   const readKey = async (key) => {
     const buf = await s3.getBuffer(key);
     return buf ? JSON.parse(buf.toString()) : null;
@@ -61,10 +66,32 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
     }
     return gone;
   };
+  // The release the main site runs (preview/main.json, mainRuns), read at most once a cacheMs.
+  const mainRelease = async () => {
+    if (!s3) return null;
+    if (now() - mainAt >= cacheMs) {
+      mainGame = (await readKey(MAIN_KEY).catch(() => null))?.game ?? mainGame;
+      mainAt = now();
+    }
+    return mainGame;
+  };
   return {
     channel,
     game,
     s3,
+    // The preview: 'legends' (Club Legends and admins) or 'admins' (admins only). See the top.
+    async audience() {
+      const m = await mainRelease();
+      const newer = Boolean(m) && isNewer(game, m);
+      // --legends only for a newer release (review d): a Club Legend never shares saves with another build of the main
+      // site's own release; the deploy refuses it too (preview-audience.sh).
+      if (forced === 'legends' && !newer) {
+        log(`preview: CM_PREVIEW_FOR=legends refused: ${game} is ${m ? 'the main site\'s release' : 'not known to be newer than the main site\'s'}; admins only`);
+        return 'admins';
+      }
+      if (forced) return forced;
+      return newer ? 'legends' : 'admins';
+    },
     // Whether a save of this release is held on this site: newer than its own, or of a withdrawn preview.
     async held(of) {
       if (!of) return false;
@@ -104,9 +131,10 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
         return null;
       }
       const before = await read().catch(() => null);
-      const state = { url: url.replace(/\/+$/, ''), game, since: before?.game === game && before?.since ? before.since : new Date(now()).toISOString() };
+      const state = { url: url.replace(/\/+$/, ''), game, since: before?.game === game && before?.since ? before.since : new Date(now()).toISOString(),
+        for: await this.audience(), ...(forced ? { forced } : {}) };
       await s3.put(STATE_KEY, Buffer.from(JSON.stringify(state)), { type: 'application/json' });
-      log(`preview: ${state.url} runs ${game} for Club Legends since ${state.since}`);
+      log(`preview: ${state.url} runs ${game} for ${state.for === 'admins' ? 'admins only' : 'Club Legends and admins'}${forced ? ` (CM_PREVIEW_FOR=${forced})` : ''} since ${state.since}`);
       return state;
     },
     // The main site: the preview that runs now, when its release is newer than this site's; else null. Read at most
@@ -118,7 +146,11 @@ export function createPreview({ s3 = null, channel = null, url = null, game = nu
         cachedAt = now();
       }
       if (!cache || cache.withdrawn || (await withdrawn()).includes(cache.game)) return null;
-      return isNewer(cache.game, game) && /^https:\/\//.test(cache.url ?? '') ? { url: cache.url, game: cache.game, since: cache.since ?? null } : null;
+      // For Club Legends: a newer release than this site's, not deployed --admins. Decided here from this site's own
+      // release, not from the state's `for` (written once, at the preview's start, maybe before preview/main.json was
+      // there: review C42). A promoted preview (the same release as this site's now) is offered no more.
+      const forLegends = cache.forced !== 'admins' && isNewer(cache.game, game);
+      return forLegends && /^https:\/\//.test(cache.url ?? '') ? { url: cache.url, game: cache.game, since: cache.since ?? null } : null;
     },
   };
 }

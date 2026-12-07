@@ -5,6 +5,8 @@
 // the game"), and takes it off when it closes (pagehide) or stops on its own (an error box, another tab). A mark that
 // the next visit finds is a sudden stop: the system closed the tab.
 
+import { cleanCrumb } from './breadcrumb.js';
+
 const KEY = 'cm0102-visit';
 const DAY = 86400e3;
 const MADE_AFTER = 120e3;                              // a new game alive this long after its last creation step is made
@@ -35,8 +37,8 @@ const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {} } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
-  let mark = null, base = {}, away = false, seen = null, doneAt = null;
-  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
+  let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null;
+  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(crumb ? { crumb } : {}), ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
@@ -50,7 +52,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       return last;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
-    begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
+    begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
     step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
@@ -74,11 +76,15 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       }
       write();
     },
+    // The memory breadcrumb (breadcrumb.js): written at once, kept with the mark through its steps and heartbeats, and
+    // only its own fields (numbers and the phase: cleanCrumb), so the next visit's report has the memory at the stop.
+    crumb(c) { if (!mark || mark.hidden) return; crumb = cleanCrumb(c); write(); },
     // A new game is being made (its first creation step): a stop from now on is a stop during a new game.
     newGame() { if (!mark || mark.hidden) return; base.newGame = true; mark = { ...mark, newGame: true }; write(); },
     // Its last creation step is done: still alive MADE_AFTER later (alive), the new game counts as made.
     newGameDone() { if (mark?.newGame) doneAt = now(); },
     get active() { return Boolean(mark) && !mark.hidden; },
+    get currentStep() { return mark?.step ?? null; },
   };
 }
 

@@ -160,7 +160,7 @@
   .draw-card .row a { margin-left: 4px; }
   #draw label.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
   #draw select { width: 100%; margin: 4px 0 8px; }
-  /* The move card (loader.js, moveStep): above the start box, in the middle, the first thing seen. */
+  /* The move card (loader.js, moveStep): at the top, in the middle. */
   .move-card { left: 50%; top: 16px; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); max-width: none; z-index: 7; }
 
   /* The boxes over the game: start, progress, errors. */
@@ -327,6 +327,37 @@
   a.button { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: var(--r); text-decoration: none; }
   a.button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 650; transition: background-color var(--ease); }
   @media (hover: hover) and (pointer: fine) { a.button.primary:hover { background: var(--accent-hi); color: var(--accent-ink); } }
+  /* One card at a time (cards.js): the others wait. */
+  .card-wait { display: none !important; }
+  /* What's new (whatsnew.js): a panel once for each release, and from Help; the dot on Help until it is seen. */
+  #whatsnew { width: min(560px, calc(100vw - 24px)); }
+  #whatsnew h3 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #whatsnew section:first-of-type h3 { margin-top: 6px; }
+  #whatsnew .wn-date { margin: -2px 0 0; color: var(--muted); }
+  #whatsnew .wn-box { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r);
+    background: color-mix(in srgb, var(--accent) 8%, transparent); line-height: 1.45; }
+  #whatsnew .wn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  #whatsnew .wn-list li { display: flex; align-items: center; gap: 10px; }
+  #whatsnew .wn-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); }
+  #whatsnew .wn-icon svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #whatsnew .wn-what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; }
+  #whatsnew .wn-what .small { flex-basis: 100%; color: var(--muted); margin-top: 2px; }
+  #whatsnew .wn-show { flex: none; }
+  #whatsnew .wn-fixed, #whatsnew .wn-soon { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.5; }
+  #whatsnew .wn-soon + p { margin: 8px 0 0; color: var(--muted); }
+  #whatsnew .wn-day { color: var(--text); font-weight: 600; }
+  @media (max-width: 480px) { #whatsnew .wn-list li { flex-wrap: wrap; } #whatsnew .wn-show { margin-left: 44px; } }
+  .new-pill { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--accent); color: var(--accent-ink); vertical-align: 1px; }
+  .new-pill[hidden] { display: none; }
+  /* The preview site (CM_CHANNEL=preview): Beta beside the name, so a player knows which site this is. */
+  #beta { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; letter-spacing: .02em;
+    border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
+  #beta[hidden] { display: none; }
+  #help-version { color: var(--muted); }
+  #help-version[hidden] { display: none; }
+  #help-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
+  #help-open.on .dot { display: inline-block; }
   #account-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
   #account-open.on .dot { display: inline-block; }
   .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -381,7 +412,8 @@
   #saves-list:has(tr + tr + tr + tr + tr + tr + tr + tr) { min-height: min(46vh, 360px); }
   /* Little room left in the browser for saves (saves.js, lowOnSpace): a mark on the bar's button. */
   /* A save only in this browser while Cloud Saves is on (loader.js, drawBehind). */
-  #cloud-behind, #cloud-elsewhere { color: var(--warn); border-color: var(--warn); }
+  #cloud-behind, #cloud-elsewhere, #cloud-reload { color: var(--warn); border-color: var(--warn); }
+  #saves-reload p { margin: 0.2em 0; color: var(--warn); }
   #saves-elsewhere p { margin: 0.2em 0; color: var(--warn); }
   #saves-open.low::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
   /* A row's ⋯ menu (saves.js moreHtml): Edit in Squad Hub and Delete, last and in red. Fixed to its button. */
@@ -392,6 +424,7 @@
   .more .menu[hidden] { display: none; }
   .more .menu button { background: none; border: 0; justify-content: flex-start; width: 100%; border-radius: var(--r-sm); }
   @media (hover: hover) and (pointer: fine) { .more .menu button:hover:not(:disabled) { background: var(--raised-hi); } }
+  .delete-member button.danger { color: var(--bad); border-color: var(--bad); }
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
   .lbl-short { display: none; }
   @media (max-width: 640px) {       /* a phone: the row's four buttons on one line under the name, ⋯ with them; the
@@ -455,6 +488,18 @@
   .ed-row { display: grid; grid-template-columns: 1fr auto; text-align: left; height: auto; padding: 7px 10px; gap: 0 8px; white-space: normal; }
   .ed-row b { font-weight: 600; } .ed-row span { grid-column: 1; color: var(--muted); font-size: 12px; }
   .ed-row i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* Create club (ownclub.js): the nation and league, the steps, the styles, a squad row with its ↻ as tall as the row. */
+  .ed-list { min-width: 0; }
+  .oc-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+  .oc-pick { display: flex; gap: 6px; } .oc-pick select { flex: 1 1 0; min-width: 0; }
+  .oc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .oc-squad-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: stretch; }
+  .oc-squad-row .oc-again { height: auto; padding: 0; display: grid; place-items: center; font-size: 18px; }
+  .oc-tools { display: flex; gap: 6px; } .oc-tools button { height: 32px; padding: 0 12px; }   /* the height of the panel's buttons (.ed-name) */
+  .oc-steps { margin: 4px 0 10px; } .oc-steps b { color: var(--text); }
+  .oc-styles { display: grid; gap: 8px; max-width: 640px; }
+  .oc-style { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .oc-style input { margin-top: 4px; } .oc-style > span > span { display: block; color: var(--muted); font-size: 12px; }
   .ed-row.on { border-color: var(--accent); } .ed-row.edited b::after { content: " ●"; color: var(--accent); }
   .ed-form { overflow: auto; min-height: 0; padding-right: 4px; }
   .ed-form .ed-title h3 { margin: 0; font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 650; }
@@ -687,6 +732,7 @@
 <div id="app">
   <header id="bar">
     <span class="brand"><img class="brand-logo" src="/icon.svg" alt="" width="22" height="22"><span class="brand-text">CM 01/02</span></span>
+    <span id="beta" hidden data-t>Beta</span>
     <span id="status" role="status">Loading…</span>
     <button id="kbd-open" hidden aria-pressed="false" aria-label="Keyboard" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Keyboard</span></button>
@@ -698,6 +744,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 9.5v5M12 17h.01"/></svg><span data-t>Not in the cloud yet</span></button>
     <button id="cloud-elsewhere" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 9.5v5M12 17h.01"/></svg><span data-t>On another device</span></button>
+    <button id="cloud-reload" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span data-t>Reload to sync</span></button>
     <button id="editor-open" hidden aria-label="Squad Hub" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/></svg><span data-t>Squad Hub</span></button>
     <button id="account-open" hidden aria-label="Sign in">
@@ -709,7 +757,7 @@
     <button id="settings-open" aria-label="Settings" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span data-t>Settings</span></button>
     <button id="help-open" aria-label="Help" data-t-attr="aria-label">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8M12 16.6h.01"/></svg><span data-t>Help</span></button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8M12 16.6h.01"/></svg><span data-t>Help</span><i class="dot" aria-hidden="true"></i></button>
     <button id="fullscreen" hidden aria-label="Full screen" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg><span data-t>Full screen</span></button>
     <button id="bar-fold" aria-expanded="true" aria-label="Hide these buttons" title="Hide these buttons" data-t-attr="aria-label,title">
@@ -752,6 +800,7 @@
     device or to play it on another one; upload a .sav file to play it here.</span></p>
     <p id="saves-risk" class="small warn"></p>
     <div id="saves-elsewhere" class="small" hidden></div>
+    <div id="saves-reload" class="small" hidden></div>
     <p id="saves-promo" class="small promo" hidden><span></span><button class="link" data-t>See Membership</button></p>
     <p id="saves-space" class="small"></p>
     <div id="saves-list" class="dlg-list"></div>
@@ -808,7 +857,9 @@
           <button type="button" role="tab" id="editor-tab-players" data-pane="players" aria-selected="true" aria-controls="editor-results" data-t>Players</button>
           <button type="button" role="tab" id="editor-tab-scout" data-pane="scout" aria-selected="false" aria-controls="editor-scout" tabindex="-1" data-t>Scout</button>
           <button type="button" role="tab" id="editor-tab-managers" data-pane="managers" aria-selected="false" aria-controls="editor-managers" tabindex="-1" data-t>Staff</button>
-          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button></div>
+          <button type="button" role="tab" id="editor-tab-clubs" data-pane="clubs" aria-selected="false" aria-controls="editor-clubs" tabindex="-1" data-t>Clubs</button>
+          <button type="button" role="tab" id="editor-tab-ownclub" data-pane="ownclub" aria-selected="false" aria-controls="editor-ownclub" tabindex="-1" hidden data-t>Create club</button>
+          <button type="button" role="tab" id="editor-tab-ownplayer" data-pane="ownplayer" aria-selected="false" aria-controls="editor-ownplayer" tabindex="-1" hidden data-t>Create player</button></div>
         <div class="ed-search"><input id="editor-search" type="search" placeholder="Search a player or a club" aria-label="Search a player or a club" data-t-attr="placeholder,aria-label" autocomplete="off" spellcheck="false">
         <button id="editor-add" type="button" hidden data-t>Add a player</button></div>
         <!-- The players' filters: Nationality (features.js 'nationality'), League and Club ('league-club'). -->
@@ -819,7 +870,9 @@
         <div id="editor-results" role="tabpanel" aria-labelledby="editor-tab-players"></div>
         <div id="editor-scout" role="tabpanel" aria-labelledby="editor-tab-scout" hidden><div id="scout-filters" class="scout-filters"></div><div id="scout-results"></div></div>
         <div id="editor-managers" role="tabpanel" aria-labelledby="editor-tab-managers" hidden></div>
-        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div></div>
+        <div id="editor-clubs" role="tabpanel" aria-labelledby="editor-tab-clubs" hidden></div>
+        <div id="editor-ownclub" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownclub" hidden></div>
+        <div id="editor-ownplayer" class="oc-box" role="tabpanel" aria-labelledby="editor-tab-ownplayer" hidden></div></div>
       <div class="ed-form" id="editor-form" data-t-attr="data-empty" data-empty="Pick a player from the list to change him."></div>
     </div>
     <datalist id="editor-clubs"></datalist>
@@ -906,6 +959,7 @@
       <button id="help-settings" class="link" data-t>Open Settings</button>
       <span id="help-colours-go-wrap" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
+    <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
     <p class="small" data-t>The game runs in this tab, on your device. The mouse and the keys work as in the game. On the tactics
     board, drag a player with the right button to give him a run. On a Mac, Control and a click is the right button, and
     Control and a drag the right-button drag.</p>
@@ -952,9 +1006,19 @@
       <p class="small"><span data-t>Send to the developer sends the engine log and, if you choose, a saved game, so the problem can be
       found.</span> <button id="help-report-open" class="link" data-t>Send to the developer</button></p>
     </div>
+    <div id="help-replay" hidden>
+      <p class="small"><b data-t>Replay the start</b> · <span data-t>Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.</span></p>
+      <p class="row"><button id="replay-returning" data-t>As a returning player</button><button id="replay-new" data-t>As a new player</button></p>
+    </div>
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="help-close" data-t>Close</button></div>
+  </dialog>
+
+  <dialog id="whatsnew" aria-labelledby="whatsnew-title">
+    <h2 id="whatsnew-title" data-t>What's new</h2>
+    <div class="dlg-body" id="whatsnew-body"></div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="whatsnew-ok" class="primary" data-t>Got it</button></div>
   </dialog>
 
   <dialog id="report" aria-labelledby="report-title">

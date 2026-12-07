@@ -112,7 +112,9 @@ export const BIG_EVERY_MS = 10 * 60000;
 // sent over: the engine here would read it wrong. A save here of the same name that changed (the game played here) is
 // set aside before the game starts (replace): renamed "<name> (main site).sav" and sent under that name ('aside'), so
 // both games stay. While the game runs it waits. Once this site runs that release, the cloud's save is like any other.
-export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true } = {}) {
+// unreadable: the saves here that the browser can no longer read (vault.js, unreadable: name -> { size, mtime }). Not in
+// local, but their records stay, and the failure may pass (review C45).
+export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true, unreadable = new Map() } = {}) {
   const jobs = [], settle = {}, forget = [], held = [];
   const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
@@ -138,6 +140,14 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       // for it. A save never sent (a kept copy whose first upload was cut: etag null) goes up.
       if (e && !localChanged && (e.removed || e.tooBig || e.etag)) { if (!e.removed) settle[name] = { ...e, removed: true }; continue; }
       jobs.push({ do: 'up', name, base: 'none', why: 'only here' });
+      continue;
+    }
+    // A save here that the browser cannot read now: the cloud's replaces it only when the record is the version the cloud
+    // has (the state's size and time); else the cloud's comes in beside it as "… (other device)" (copy), once, and the
+    // record stays: it may read again, with play that did not go up.
+    const u = !l ? unreadable.get(name) : null;
+    if (u && !(e && e.size === u.size && e.mtime === u.mtime)) {
+      if (!keptAs()) jobs.push({ do: 'copy', name, why: 'cannot be read here, and the one here may be newer than the cloud\'s: the cloud\'s comes in beside it' });
       continue;
     }
     if (!l) { jobs.push({ do: 'down', name, why: 'only in the cloud' }); continue; }        // a new save from elsewhere
@@ -199,7 +209,12 @@ function thisDevice() {
   return { id, name: deviceName(globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints ?? 0) };
 }
 
-export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice() }) {
+// game: the release of the engine this page loaded (files.json game, fixed for the tab's life). Each sync call names it
+// (x-cm-game); a server of another release (a promote of the preview while this tab stayed open) answers 409 reload,
+// and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
+// Download go on; what is not in the cloud goes after the reload.
+// unreadable(): the saves here the browser can no longer read, name -> { size, mtime } (vault.js, unreadable).
+export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null, unreadable = () => new Map() }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -212,6 +227,24 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const noted = new Set(), noting = new Set();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
+  let paused = null;                               // { game: the server's release } once it asked for a reload
+  const PAUSED = 'cloud sync paused until the page is reloaded';
+  // fetch for the sync's own calls to this server: with the tab's release; a 409 reload pauses the sync for good.
+  const call = async (url, opts = {}) => {
+    if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+    const own = typeof url === 'string' && url.startsWith('/');
+    const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
+    if (own && r.status === 409) {
+      const j = await r.clone().json().catch(() => null);
+      if (j?.error === 'reload') {
+        paused = { game: typeof j.game === 'string' ? j.game : null };
+        log(`page: cloud saves: the site runs ${paused.game ?? 'another release'} now and this page ${game ?? 'an older one'}: the sync waits for a reload`);
+        changed();
+        throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+      }
+    }
+    return r;
+  };
   const keep = () => { FS.writeFile(STATE, JSON.stringify(state)); sync(); };
   const inVault = (name) => { try { return Boolean(FS.lookupPath(`${SAVE_DIR}/${name}`).node?.vault); } catch { return false; } };
   const stat = (name) => {
@@ -315,9 +348,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Straight to the store (direct.js), or through the server when that is off.
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, signal, log, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
+      const d = await upDirect({ url: at(name), body, base, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
-      return d ?? fetch(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
+      return d ?? call(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
         ...(sha ? { 'x-save-sha256': sha } : {}) } });
     }, signal);
     if (r.status === 409) {
@@ -347,8 +380,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   async function down(name, file, signal) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
-      link = await downDirect({ url: at(name), signal, log });
-      return link?.response ?? fetch(at(name), { cache: 'no-store', signal });
+      link = await downDirect({ url: at(name), signal, log, send: call });
+      return link?.response ?? call(at(name), { cache: 'no-store', signal });
     }, signal);
     // The cloud's save is of a release this site holds (the preview sent it after the list, or its preview was
     // withdrawn): never into the user folder (review C30). The next list marks it, and planSync leaves it there.
@@ -413,8 +446,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // One sync with the cloud. replace: a save of the user folder may be replaced by a newer one of the cloud (not
   // while the game runs). onStep(text) tells what it does.
   async function once({ replace, signal, force = false, onStep = () => {} }) {
-    if (stopped) return;
-    const r = await fetch('/api/saves', { cache: 'no-store', signal });
+    if (stopped || paused) return;
+    const r = await call('/api/saves', { cache: 'no-store', signal });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return; }
     if (!r.ok) throw fail('the cloud list', r);
     const { saves, maxSaves, store, maxPacked = 0, maxRaw = 0, unsent = [] } = await r.json();
@@ -445,7 +478,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       const sha = await printFile(n).catch(() => null);
       if (sha) l.sha = sha;
     }
-    const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig });
+    const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig, unreadable: unreadable() });
     for (const job of plan.jobs) log(`page: cloud saves: ${job.name}: ${job.do === 'both' ? 'kept twice' : job.do} (${job.why})`);
     for (const n of Object.keys(plan.settle)) if (state.saves[n]?.etag !== plan.settle[n].etag && !plan.settle[n].removed) log(`page: cloud saves: ${n}: the cloud has this very file (sent from here), nothing to move`);
     held = new Set(plan.held);
@@ -467,6 +500,10 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
+        } else if (job.do === 'copy') {
+          const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloud.keys(), ...unreadable().keys()].map((n) => n.toLowerCase()));
+          const other = otherDeviceName(job.name, taken);
+          if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
           const u = await up(job.name, job.base, signal);
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
@@ -511,6 +548,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     run,
     stop() { stopped = true; changed(); },
     get stopped() { return stopped; },
+    // { game } once the server asked for a reload (another release than this page's): the sync waits for it.
+    get paused() { return paused; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     info: () => ({ last, count, max, full }),
     // How a save of the user folder stands: 'cloud', 'up' (on its way), 'later' (a large save that waits its time),
@@ -562,7 +601,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.
     keeps(name) { return heldInCloud(state.saves[name]); },
     async remove(name) {
-      const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
+      const r = await call(at(name), { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw fail(`${name} remove`, r);
       const f = listSaves(FS).saves.find((s) => s.name === name);
       state.saves[name] = f ? { etag: null, size: f.size, mtime: +f.mtime, removed: true } : undefined;
@@ -595,25 +634,6 @@ export const LEGAL_LINKS = ['pricing', 'terms', 'refunds', 'privacy'].map((p) =>
 export const legalLinks = () => (language() === 'en' ? LEGAL_LINKS : `${LEGAL_LINKS} <span>${esc(t('(English)'))}</span>`);
 const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
 
-// Paddle.js, loaded when a player buys, not before (no script of Paddle's on the page until then).
-let paddleLoad = null;
-function loadPaddle(cfg, onEvent) {
-  paddleLoad ??= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-    s.onload = () => {
-      try {
-        if (cfg.env === 'sandbox') window.Paddle.Environment.set('sandbox');
-        window.Paddle.Initialize({ token: cfg.token, eventCallback: onEvent });
-        resolve(window.Paddle);
-      } catch (e) { paddleLoad = null; reject(e); }
-    };
-    s.onerror = () => { paddleLoad = null; s.remove(); reject(Object.assign(new Error('the checkout did not load'), { key: 'the checkout did not load' })); };
-    document.head.appendChild(s);
-  });
-  return paddleLoad;
-}
-
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
 export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
@@ -621,7 +641,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
   let me = null, cloud = null;
   const listeners = new Set();
   const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'small bad' : 'small'; };
-  const buyable = () => Boolean(me?.offer?.coffee || me?.offer?.paddle || me?.offer?.url);
+  const buyable = () => Boolean(me?.offer?.coffee || me?.offer?.url);
 
   function render() {
     const u = me?.user, offer = me?.offer;
@@ -649,7 +669,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       ${u.admin ? `<button id="account-admin">${esc(t('Admin panel'))}</button>` : ''}</div>`;
     if (u.cloud) {
       const info = cloud?.info();
-      const term = u.cloudFrom === 'subscription' || u.cloudFrom === 'membership'
+      const term = u.cloudFrom === 'membership'
         ? (u.cancelAt ? esc(t('Canceled: your membership ends on {date}.', { date: day(u.cancelAt) }))
           : u.until ? esc(t('Renews by itself; paid until {date}.', { date: day(u.until) })) : '')
         : u.cloudFrom === 'prize' && u.prize ? esc(t('Won in the monthly draw: Club Legend until {date}.', { date: day(u.prize.until) }))
@@ -667,9 +687,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
         ? t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.', { count: info.count, max: info.max })
         : t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.'))}</p>
         <p class="small">${term} ${cloud?.stopped ? esc(t('Cloud saves stopped: sign in again.')) : info?.last ? esc(t('Last sync: {when}.', { when: when(info.last) })) : ''}</p>
-        ${u.manage ? `<div class="row"><button id="account-manage">${esc(t('Manage subscription'))}</button><span class="small">${esc(t('cancel, card, invoices'))}</span></div>` : ''}
         ${kept}${member}${own}${legal}`;
-      if (u.manage) $('account-manage').onclick = manage;
       for (const b of body.querySelectorAll('button[data-kept]')) b.onclick = () => {
         const name = keptNames[Number(b.dataset.kept)];
         if (!confirm(t('Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.', { name }))) return;
@@ -694,8 +712,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
         ${!buyable() ? `<p class="small">${esc(t('Membership is not on sale yet.'))}</p>`
           : offer.coffee ? `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>
           <p class="small">${t('You become a member on Buy Me a Coffee: join with this account\'s email, <b>{email}</b>, and Cloud Saves and the Scout turn on by themselves. Renews every month or year; cancel any time. A full refund within 14 days of any payment. Joined with another email? Send us a report (Help, Send to the developer) and we will link it.', { email: esc(u.email) })}</p>`
-          : `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>
-          <p class="small">${esc(t('Renews every month; cancel any time. A full refund within 14 days of any payment. Payment by Paddle.'))}</p>`}
+          : `<div class="row"><button class="primary" id="account-buy">${esc(t('Become a member · {price}', { price: priceText(offer.price) }))}</button></div>`}
         ${own}${legal}`;
       if (buyable()) $('account-buy').onclick = buy;
       if (kept) showKept();
@@ -766,17 +783,6 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     $('account-signin-leave').onclick = () => { leave(); location.href = `/auth/google/start?mode=page`; };
   }
 
-  // After the payment: Paddle tells the server (a webhook), the page asks until Cloud Saves are on.
-  async function waitForCloud() {
-    toast(t('Payment done. Turning on your membership…'), { ms: 5000 });
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, i < 10 ? 1500 : 3000));
-      await refresh();
-      if (me?.user?.cloud) { toast(t('You are a member: Cloud Saves are on, and the Scout shows all its matches.'), { ms: 7000 }); log('page: Cloud Saves on after the payment'); return; }
-    }
-    toast(t('The payment is done. Your membership turns on within a few minutes: reload the page if it does not.'), { kind: 'bad', ms: 10000 });
-  }
-
   // While the player joins on Buy Me a Coffee (another tab): Buy Me a Coffee tells the server, and the page asks every
   // few seconds for 20 minutes, and at once when the player comes back to this tab. legend: the player joins as a Club
   // Legend (an early thing's Become a Club Legend, early.js): the wait ends at that level, not at Membership.
@@ -810,36 +816,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       waitForMember();
       return;
     }
-    if (!offer?.paddle) { if (offer?.url) window.open(offer.url, '_blank', 'noopener'); return; }
-    say(t('Opening the checkout…'));
-    try {
-      const Paddle = await loadPaddle(offer.paddle, (ev) => {
-        if (ev?.name === 'checkout.completed') waitForCloud();
-        if (ev?.name === 'checkout.error') log(`page: checkout error: ${JSON.stringify(ev.data ?? ev).slice(0, 300)}`);
-      });
-      dialog.close();                          // the dialog would cover Paddle's overlay
-      Paddle.Checkout.open({
-        items: [{ priceId: offer.paddle.priceId, quantity: 1 }],
-        customer: { email: me.user.email },
-        customData: { account: me.user.ref },
-        settings: { displayMode: 'overlay', theme: 'dark', allowLogout: false },
-      });
-      log('page: checkout opened');
-    } catch (e) {
-      say(t('The checkout did not open: {why}. Try again in a moment.', { why: t(e.key ?? e.message, e.vars) }), true);
-      log(`page: checkout: ${e.message}`);
-    }
-  }
-
-  async function manage() {
-    const w = window.open('about:blank', '_blank');            // now, while the click counts; the address follows
-    const r = await fetch('/api/billing/portal', { method: 'POST', headers: CHANGE }).catch(() => null);
-    const j = await r?.json().catch(() => ({})) ?? {};
-    const url = j.url ?? (r?.status === 501 ? 'https://paddle.net' : null);
-    if (url && w) { w.location.href = url; return; }
-    w?.close();
-    if (url) location.href = url;
-    else say(t('The subscription page did not open: {why}. paddle.net has it too.', { why: j.error ?? t('no connection') }), true);
+    if (offer?.url) window.open(offer.url, '_blank', 'noopener');
   }
 
   async function signOut() {
@@ -849,8 +826,26 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     say(t('Signed out. Your saves stay in this browser.'));
   }
 
-  async function deleteAccount() {
-    if (!confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) return;
+  // Delete account. A member (Squad Player or Club Legend: paid, given or won) is told first what it ends, in the Account
+  // tab, with Sign out as the main choice and Delete account the last one: a member deleted the account twice to switch
+  // or start over, and lost what was given to it (7 December 2026). A paid membership that runs stays with its email
+  // (cloud.mjs deleteAccount). Everyone else: the question as before.
+  function deleteAccount() {
+    const level = { squad: 'Squad Player', legend: 'Club Legend' }[me?.user?.level];
+    if (!level) { if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); return; }
+    body.innerHTML = `<div class="delete-member" data-delete-member>
+      <p><b>${esc(t('You are a {level}. Deleting your account deletes its cloud saves and the level given to it here; signing in again later starts a new account.', { level }))}</b></p>
+      <p class="small">${esc(t('A membership paid on Buy Me a Coffee stays with your email and comes back when you sign in again.'))}</p>
+      <p>${esc(t('To use another Google account, choose Sign out.'))}</p>
+      <div class="row"><button class="primary" id="delete-signout">${esc(t('Sign out'))}</button><button id="delete-cancel">${esc(t('Cancel'))}</button>
+        <span class="spacer"></span><button class="danger" id="delete-confirm">${esc(t('Delete account'))}</button></div></div>`;
+    $('delete-signout').onclick = signOut;
+    $('delete-cancel').onclick = render;
+    $('delete-confirm').onclick = () => {
+      if (confirm(t('Delete your account and every save of it in the cloud? The saves in this browser stay.'))) reallyDelete(); else render();
+    };
+  }
+  async function reallyDelete() {
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();
@@ -935,6 +930,17 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       // The account's copy, in place: no account change for the rest of the page (Squad Hub would redraw).
       const kept = await r.json().catch(() => null);
       if (me?.user && kept?.options) me.user.options = kept.options;
+      return true;
+    },
+    // What the account saw (whatsnew.js; cloud.mjs setShown): { news: release id } and/or { tour: true }. Kept in place,
+    // as the options: true when the server took it.
+    async setShown(seen) {
+      if (!me?.user) return false;
+      const r = await fetch('/api/account/shown', { method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(seen) }).catch(() => null);
+      if (!r?.ok) return false;
+      const kept = await r.json().catch(() => null);
+      if (me?.user && kept?.shown) me.user.shown = kept.shown;
       return true;
     },
     // The player opened Become a Club Legend (early.js): ask the server until the level comes.

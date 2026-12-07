@@ -15,7 +15,7 @@ import { createCloud } from '../cloud.mjs';
 import { createLibrary } from '../library.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createS3 } from '../s3.mjs';
-import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, paddleEvent, signCoffee, signPaddle } from './fakes.mjs';
+import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, signCoffee } from './fakes.mjs';
 import { writeZip } from '../zip.js';
 
 const require = createRequire(import.meta.url);
@@ -43,15 +43,7 @@ const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKe
 const logs = [];
 const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40),
   cloudUsers: ['player@example.com'], maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), price: '$5 a month',
-  isAdmin: (email) => email === 'player@example.com', storeTtl: 0,
-  paddle: { env: 'sandbox', clientToken: 'test_token', priceIds: ['pri_cloud_month'], webhookSecret: 'pdl_ntfset_check', apiKey: null, apiBase: null } });
-// Paddle.js, as far as the page uses it: Initialize, and a checkout that completes at once. The test then sends the
-// webhook that Paddle would send.
-const FAKE_PADDLE = `window.Paddle = {
-  Environment: { set(e) { window.__paddleEnv = e; } },
-  Initialize(o) { window.__paddleInit = o; },
-  Checkout: { open(o) { window.__paddleOpen = o; setTimeout(() => window.__paddleInit.eventCallback({ name: 'checkout.completed', data: {} }), 200); } },
-};`;
+  isAdmin: (email) => email === 'player@example.com', storeTtl: 0 });
 const library = createLibrary({ s3, presign: (m, k, o) => cloud.presign(m, k, o), isDirect: () => cloud.isDirect(), log: (t) => logs.push(t) });
 const server = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats({ store: statsStore(s3) }), statsMode: 'optout', library,
   admins: ['player@example.com'] });
@@ -68,10 +60,21 @@ const putFromElsewhere = (name, raw, saved = Date.now()) => s3.put(keyOf(name), 
 const localBytes = (page, name) => page.evaluate((n) => { try { return Array.from(window.Module.FS.readFile(`/user/${n}`)); } catch { return null; } }, name);
 const localNames = (page) => page.evaluate(() => window.Module.FS.readdir('/user').filter((n) => n.endsWith('.sav')).sort());
 const same = (arr, buf) => Array.isArray(arr) && Buffer.from(arr).equals(buf);
-const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+// The messages a page showed so far (they come one at a time, ui.js: one may wait for another), noted as they show.
+const toasts = (page) => page.evaluate(() => [...(window.__toasts ?? []), ...[...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent)]
+  .filter((x, i, all) => all.indexOf(x) === i).join(' | '));
+const noteToasts = () => {
+  window.__toasts = [];
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__toasts.push(n.textContent); })
+    .observe(document, { childList: true, subtree: true });
+};
 const waitFor = async (what, fn, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } console.log(`  (waited ${ms} ms for ${what})`); return false; };
 
 const browser = await chromium.launch();
+{
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await newContext(o); await c.addInitScript(noteToasts); return c; };
+}
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `cloud-${name}.png`) }); } };
 try {
   google.user = PLAYER;
@@ -108,11 +111,15 @@ try {
     throw e;
   });
   check('before the game started, the cloud\'s save came into the user folder', same(await localBytes(a, 'From iPad.sav'), fromIpad));
+  await waitFor('the message', async () => /1 saved game came from the cloud/.test(await toasts(a)));
   check('and a message says so', /1 saved game came from the cloud/.test(await toasts(a)), await toasts(a));
   // The stand-in engine wrote "Harbour City 2001-07-14.sav" when it started, as the game saves.
   const harbour = 'Harbour City 2001-07-14.sav';
   await waitFor('the save to go up', () => cloudBytes(harbour) !== null);
   check('the game\'s save went up to the cloud', same(await localBytes(a, harbour), cloudBytes(harbour)));
+  // ?direct=done copies the upload into place and only then deletes it from incoming/: the save's key can exist while
+  // incoming/ still holds the upload (a race the review saw on main, 7 December 2026).
+  await waitFor('incoming/ to empty', () => ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')));
   check('straight to the store: the page sent it to incoming/ with a signed link, the server copied it in place',
     s3fake.requests.some((r) => /^PUT \/[^/]+\/incoming\/4000004\/\d+-[0-9a-f]{12}\.gz\?.*X-Amz-Signature=/.test(r))
       && ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')), s3fake.requests.filter((r) => r.startsWith('PUT')).slice(0, 3).join(' · ').slice(0, 300));
@@ -249,7 +256,7 @@ try {
   Object.assign(s3fake.faults, { failPuts: 1000, failMatch: new RegExp(Buffer.from(stuck).toString('base64url')) });
   await writeSave(stuck, fakeSaveBytes(45));
   await writeSave(fine, fakeSaveBytes(46));
-  await waitFor('the message about the save that waits', async () => /not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
+  await waitFor('the message about the save that waits', async () => /Stuck 2001-08-02\.sav is not in the cloud yet: the cloud did not take it this time/.test(await toasts(a)), 60000);
   check('one save the cloud does not take: the other goes up, and the message names the one that waits',
     cloudBytes(fine) !== null && cloudBytes(stuck) === null && /Stuck 2001-08-02\.sav is not in the cloud yet/.test(await toasts(a)), await toasts(a));
   check('and no "not reached" message: the cloud was reached', !/was not reached|no connection/.test(await toasts(a)));
@@ -402,10 +409,12 @@ try {
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
 
-  // ---- A free account buys Cloud Saves while its game runs: Paddle's checkout, the webhook, the saves go up. ----
+  // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
+  // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----
   google.user = { sub: '5000005', email: 'free@example.com', email_verified: true, name: 'Free Player' };
   const dctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  await dctx.route('https://cdn.paddle.com/paddle/v2/paddle.js', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_PADDLE }));
+  const outside = [];
+  dctx.on('request', (r) => { if (!r.url().startsWith(BASE)) outside.push(r.url()); });
   const d = await dctx.newPage();
   d.on('pageerror', (e) => errors.push(e.message));
   await d.goto(`${BASE}/auth/google/start?mode=page`);
@@ -416,32 +425,12 @@ try {
   await d.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await d.click('#account-open');
   const free = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free)
-    && (await d.textContent('#account-buy')) === 'Become a member · $5 a month', free.slice(0, 200));
-  check('and the refund and renewal terms by the button', /cancel any time\. A full refund within 14 days/.test(free));
+  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free), free.slice(0, 200));
+  check('nothing to buy on this server: said so, no buy button', /Membership is not on sale yet/.test(free) && await d.locator('#account-buy').count() === 0);
+  check('no payment provider\'s script loads', !outside.some((u) => /paddle/i.test(u)), outside.join(', '));
   await shot(d, 'free');
-  await d.click('#account-buy');
-  await d.waitForFunction(() => window.__paddleOpen, null, { timeout: 10000 });
-  const opened = await d.evaluate(() => ({ open: window.__paddleOpen, env: window.__paddleEnv, token: window.__paddleInit?.token, dialog: document.getElementById('account').open }));
-  check('the checkout opens with the price, the email and this account\'s mark; the dialog gives way to it',
-    opened.open.items[0].priceId === 'pri_cloud_month' && opened.open.customer.email === 'free@example.com' && /^5000005\./.test(opened.open.customData.account)
-      && opened.env === 'sandbox' && opened.token === 'test_token' && opened.dialog === false, JSON.stringify(opened).slice(0, 300));
-  // Paddle's webhook, a moment after the payment.
-  await new Promise((r) => setTimeout(r, 1500));
-  const raw = JSON.stringify(paddleEvent('subscription.created', { ref: opened.open.customData.account }));
-  const hooked = await fetch(`${BASE}/api/paddle/webhook`, { method: 'POST', body: raw, headers: { 'paddle-signature': signPaddle(raw, 'pdl_ntfset_check') } });
-  check('the webhook is taken', hooked.status === 200);
-  await waitFor('Membership on', async () => /You are a member: Cloud Saves are on/.test(await toasts(d)), 20000);
-  check('the page turns Membership on by itself', /Payment done/.test(await toasts(d)) && /You are a member: Cloud Saves are on/.test(await toasts(d)), await toasts(d));
-  const paidKey = `saves/5000005/${Buffer.from(harbour).toString('base64url')}.gz`;
-  await waitFor('the save to go up', () => s3fake.objects.has(paidKey));
-  check('the save of its running game goes up at once', s3fake.objects.has(paidKey));
-  await d.click('#account-open');
-  const paid = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('Account: Cloud Saves, renews, paid until, Manage subscription', /· Member\b/.test(paid) && /Renews by itself; paid until/.test(paid)
-    && await d.isVisible('#account-manage'), paid.slice(0, 220));
-  await shot(d, 'paid');
   await d.click('#account-close');
+  await dctx.close();
 
   // ---- An admin gives Cloud Saves to a free account (the admin page), and takes them back. ----
   google.user = { sub: '6000006', email: 'gift@example.com', email_verified: true, name: 'Gift Player' };
@@ -936,6 +925,10 @@ try {
     // This browser said No before: the No does not carry over to the account (the notice, then Help once more).
     await p.evaluate(() => localStorage.setItem('cm0102-stats', 'off'));
     await signInHere({ sub: '7300002', email: 'older@example.com', email_verified: true, name: 'Older' });
+    // The cards come once the game runs, not over the start box (cards.js).
+    check('the notice waits for the game: nothing over the start box', !(await p.evaluate(() => document.getElementById('stats-notice').offsetParent)));
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForSelector('#stats-notice:not([hidden])', { timeout: 10000 }).catch(() => {});
     const noticeText = await p.textContent('#stats-notice').catch(() => '');
     check('an older account: the notice, once, informative: OK only, and where to turn them off', await p.isVisible('#stats-notice') && /now counts for the usage statistics/.test(noticeText)
@@ -949,7 +942,9 @@ try {
     check('OK, after a No in this browser: the account is counted, the notice gone, Settings shows them on', await meStats() === 'on' && await p.isHidden('#stats-notice')
       && await p.evaluate(() => document.getElementById('help-stats-on').checked));
     await p.reload();
-    await p.waitForSelector('#go');
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
     await p.waitForTimeout(800);
     check('the notice does not come again', await p.isHidden('#stats-notice'));
     await p.click('#settings-open');
@@ -957,6 +952,124 @@ try {
     await waitFor('off', async () => (await meStats()) === 'off');
     check('Settings, Options turns the account off', await meStats() === 'off');
     await sctx.close();
+  }
+
+  // ---- A tab left open across a promote (web/deploy/README.md, Preview): the server answers 409 reload to its sync.
+  // The sync pauses, the bar and Saved games say so with Reload, and the game and its saves here go on. ----
+  {
+    const rctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const games = [];
+    await rctx.route('**/api/saves**', (r) => {
+      games.push(r.request().headers()['x-cm-game'] ?? null);
+      if (new URL(r.request().url()).searchParams.get('file') === '1') return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await rctx.newPage();
+    p.on('pageerror', (e) => errors.push(`reload: ${e.message}`));
+    p.on('dialog', (d) => d.accept());           // Reload with the game running asks first
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    const tabGame = await p.evaluate(async () => (await (await fetch('/files.json')).json()).game);
+    await waitFor('the pause', async () => p.isVisible('#cloud-reload'));
+    check('a tab of another release: the sync names the tab\'s release on each call', games.length > 0 && games.every((g) => g === tabGame), `${games.join(', ')} (tab ${tabGame})`);
+    check('the bar shows Reload to sync, its title the whole sentence', await p.isVisible('#cloud-reload')
+      && /Cloud sync is paused until you reload the page/.test(await p.getAttribute('#cloud-reload', 'title') ?? ''));
+    const asked = games.length;
+    // The saves here go on: the game writes a save, the page keeps it, and the sync asks nothing more.
+    await p.evaluate(() => window.Module.FS.writeFile('/user/Paused.sav', new Uint8Array([1, 2, 3])));
+    await p.evaluate(() => window.__cmCloudSave?.('Paused.sav'));
+    await p.waitForTimeout(1500);
+    check('while paused, a save made here stays here, and the sync asks nothing more', (await localNames(p)).includes('Paused.sav') && games.length === asked, `${games.length - asked} more`);
+    await p.click('#saves-open');
+    const line = (await p.textContent('#saves-reload').catch(() => '')) ?? '';
+    check('Saved games: the sentence and its Reload button; the saves are listed as before', /Your saves here are safe and still work/.test(line)
+      && await p.locator('#saves-reload button[data-reload]').count() === 1 && await p.locator('#saves-list').count() === 1, line.slice(0, 200));
+    await shot(p, 'reload-to-sync');
+    await p.locator('#saves-reload button[data-reload]').click();
+    await p.waitForTimeout(800);
+    check('Reload reloads the page', await p.evaluate(() => !window.__fake || performance.getEntriesByType('navigation')[0]?.type === 'reload'));
+    await rctx.close();
+  }
+
+  // ---- Review C41: a save in the cloud, then the server asks for a reload (a promote). Delete and Remove from the cloud
+  // say, in the player's words, to reload first; the save stays here, and the delete is not half done. ----
+  {
+    const c41 = fakeSaveBytes(41);
+    await putFromElsewhere('C41.sav', c41);
+    const dctx2 = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    let refuse = false, deletes = 0;
+    await dctx2.route('**/api/saves**', (r) => {
+      if (r.request().method() === 'DELETE') deletes++;
+      if (!refuse) return r.continue();
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'reload', game: '9.9.9', tab: '0.8.1' }) });
+    });
+    const p = await dctx2.newPage();
+    p.on('pageerror', (e) => errors.push(`C41: ${e.message}`));
+    p.on('dialog', (d) => d.accept());
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await waitFor('the cloud save here', async () => (await localNames(p)).includes('C41.sav'));
+    refuse = true;
+    await p.click('#saves-open');
+    const row = p.locator('#saves-list tr', { hasText: 'C41.sav' }).first();
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(800);
+    const said = (await p.textContent('#saves-note').catch(() => '')) ?? '';
+    check('C41: Delete of a save in the cloud while sync waits for a reload: a sentence of the tables, to reload first',
+      /Reload the page to delete C41\.sav: it is in the cloud/.test(said) && !/paused until the page is reloaded/.test(said), said);
+    check('C41: the save stays here (no half-done delete)', (await localNames(p)).includes('C41.sav'));
+    const before = deletes;
+    await row.locator('button[data-delete]').evaluate((b) => b.click());
+    await p.waitForTimeout(500);
+    check('C41: once paused, Delete asks the server nothing', deletes === before && (await localNames(p)).includes('C41.sav'), `${deletes - before} more`);
+    await dctx2.close();
+  }
+
+  // ---- Delete account (7 December 2026: a member deleted the account twice and lost the paid level): a member is told
+  // what it ends and pointed at Sign out, Delete account the last choice; a free account gets today's confirmation. ----
+  {
+    const ectx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await ectx.newPage();
+    p.on('pageerror', (e) => errors.push(`delete: ${e.message}`));
+    const asked = [];
+    p.on('dialog', (d) => { asked.push(d.message()); d.dismiss(); });
+    let deletes = 0;
+    await ectx.route('**/api/account', (r) => { if (r.request().method() === 'DELETE') deletes++; return r.continue(); });
+    google.user = PLAYER;                                  // a Club Legend here (an admin) with Cloud Saves
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    const box = (await p.textContent('#account-body').catch(() => '')) ?? '';
+    const order = await p.evaluate(() => [...document.querySelectorAll('[data-delete-member] button')].map((b) => `${b.id}${b.classList.contains('primary') ? '*' : ''}`));
+    check('Delete account, a member: told what it ends and to use Sign out for another Google account, no native question',
+      /You are a Club Legend\. Deleting your account/.test(box) && /To use another Google account, choose Sign out\./.test(box) && asked.length === 0, box.slice(0, 300));
+    check('Delete account, a member: Sign out first and the main choice, Delete account last', order.join(',') === 'delete-signout*,delete-cancel,delete-confirm', order.join(','));
+    await p.click('#delete-cancel');
+    check('Cancel: nothing deleted, the account as it was', deletes === 0 && await p.locator('#account-delete').count() === 1);
+    await p.click('#account-delete');
+    await p.click('#delete-signout');
+    await waitFor('signed out', async () => (await p.textContent('#account-open span')) === 'Sign in');
+    check('Sign out from there: signed out, nothing deleted', deletes === 0 && (await p.textContent('#account-open span')) === 'Sign in');
+    // A free account: today's confirmation, unchanged.
+    google.user = { sub: '7400001', email: 'free-delete@example.com', email_verified: true, name: 'Free' };
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-delete');
+    await p.click('#account-delete');
+    await p.waitForTimeout(300);
+    check('Delete account, a free account: today\'s confirmation', asked.at(-1) === 'Delete your account and every save of it in the cloud? The saves in this browser stay.'
+      && await p.locator('[data-delete-member]').count() === 0, asked.at(-1));
+    await ectx.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

@@ -2,7 +2,8 @@
 # Deploy from a Claude Code cloud session (web/deploy/README.md, "From a cloud session"): no Mac, no game folder.
 #
 #   web/deploy/cloud-deploy.sh [--dry-run] [--build-engine] [--from <commit>] [--app cm0102-web] [--site https://cm0102.app]
-#   web/deploy/cloud-deploy.sh --preview [--build-engine] [--dry-run]     the Club Legends preview (README.md, Preview)
+#   web/deploy/cloud-deploy.sh --preview [--legends|--admins] [--build-engine] [--dry-run]
+#                                                         the preview: Club Legends' (an update) or the owner's beta
 #   web/deploy/cloud-deploy.sh --promote [--now] [--dry-run]              the preview's image to everyone, no rebuild
 #   web/deploy/cloud-deploy.sh --stop-preview                             withdraw the preview without a promote
 #
@@ -25,6 +26,9 @@
 # deploy/main. --from <commit>: stage that commit instead of origin/main (a fix of the main site while a preview runs,
 # on a branch from deploy/main). Every main deploy moves deploy/main, the commit the main site runs. --promote also
 # refuses unless the preview's commit holds deploy/main (promote-guard.sh: a --from fix is not taken away, review C28).
+# The preview is for Club Legends and admins when it runs a newer release than the main site (a Bosman update), and for
+# admins only when it runs the main site's own release (the owner's beta); --legends or --admins says otherwise
+# (CM_PREVIEW_FOR). --promote waits 24 hours for a Bosman update only (promote-wait.sh).
 # --stop-preview withdraws a preview with no promote (review C29): CM_PREVIEW_STOPPED=1 on its app, whose server then
 # marks its release withdrawn in the bucket (the main site stops offering it; its saves stay held there, to download)
 # and sends every visitor to the main site; the branch deploy/preview goes, so nothing can promote it.
@@ -41,6 +45,7 @@ build_engine=0
 preview=0
 promote=0
 stop=0
+audience=""
 now_ok=0
 from=""
 while [[ $# -gt 0 ]]; do
@@ -51,10 +56,12 @@ while [[ $# -gt 0 ]]; do
     --promote) promote=1 ;;
     --now) now_ok=1 ;;
     --stop-preview) stop=1 ;;
+    --legends) audience=legends ;;
+    --admins) audience=admins ;;
     --from) from="${2:?}"; shift ;;
     --app) app="${2:?}"; shift ;;
     --site) site="${2:?}"; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "cloud-deploy: unknown option $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -62,6 +69,7 @@ done
 
 [[ $preview -eq 1 && $promote -eq 1 ]] && { echo "cloud-deploy: --preview or --promote, not both" >&2; exit 2; }
 [[ $preview -eq 1 && -n "$from" ]] && { echo "cloud-deploy: the preview deploys origin/main" >&2; exit 2; }
+[[ -n "$audience" && $preview -eq 0 ]] && { echo "cloud-deploy: --legends and --admins go with --preview" >&2; exit 2; }
 if [[ $preview -eq 1 ]]; then app="${app:-$preview_app}"; site="${site:-$preview_site}"; else app="${app:-$main_app}"; site="${site:-$main_site}"; fi
 # The game files and engines come from the main site, which answers everyone (the preview answers Club Legends only).
 src="$site"; [[ $preview -eq 1 ]] && src="$main_site"
@@ -145,10 +153,15 @@ if [[ $promote -eq 1 ]]; then
   # The preview must hold what the main site runs (a fix deployed with --from meanwhile): review C28.
   if git fetch -q origin deploy/main 2>/dev/null; then mainsha="$(git rev-parse FETCH_HEAD)"; else mainsha=""; fi
   web/deploy/promote-guard.sh "$mainsha" "$psha"
-  image="registry.fly.io/$main_app:preview-$short"
-  # How long the preview has run this image: its latest release (fly releases), which must be preview-<commit>.
+  # What the preview's machines run: its digest and its build's tag (review C49: a tag names a build, and a redeploy
+  # whose fly deploy failed may have moved it; the digest is what Club Legends or the owner played).
+  read -r digest tag < <("$repo/web/deploy/preview-image.sh" running "$fly" "$preview_app")
+  [[ "$digest" == sha256:* ]] || { echo "what the preview runs is not known (fly image show)" >&2; exit 1; }
+  echo "the preview runs $digest ($tag)"
+  [[ "$tag" == "preview-$short"* ]] || { echo "the preview runs $tag, not a build of deploy/preview ($short): deploy the preview again" >&2; exit 1; }
+  # How long it has run that build: its release (fly releases) of that tag, the latest that completed.
   "$fly" releases -a "$preview_app" --json > "$work/preview-releases.json"
-  python3 -I - "$work/preview-releases.json" "preview-$short" "$now_ok" <<'PY'
+  python3 -I - "$work/preview-releases.json" "$tag" "$now_ok" <<'PY'
 import json, sys, datetime
 rel, label, now_ok = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3] == '1'
 rel = rel if isinstance(rel, list) else rel.get('releases', [])
@@ -156,16 +169,22 @@ def get(r, *names):
     for k, v in r.items():
         if k.lower().replace('_', '') in names: return v
 key = lambda r: str(get(r, 'createdat') or '')
-last = max(rel, key=key) if rel else None
-if not last: sys.exit('the preview app has no release')
-image, at = str(get(last, 'imageref', 'image') or ''), key(last)
-print(f'the preview runs {image or "an image"} since {at}')
-if label not in image: sys.exit(f'the preview runs another image than {label}: deploy the preview again, or promote what it runs')
+mine = [r for r in rel if str(get(r, 'imageref', 'image') or '').endswith(':' + label) and str(get(r, 'status') or 'complete') == 'complete']
+if not mine: sys.exit(f'no completed release of the preview runs {label}: deploy the preview again')
+first = min(mine, key=key)                          # since when this very build runs (a later release of it: a restart)
+at = key(first)
+print(f'the preview runs {label} since {at}')
 ran = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(at.replace('Z', '+00:00'))
 print(f'for {ran.total_seconds() / 3600:.1f} hours')
-if ran < datetime.timedelta(hours=24) and not now_ok: sys.exit('Club Legends play it at least a day first (--now to promote anyway, the owner\'s call)')
+open(sys.argv[1] + '.hours', 'w').write(f'{ran.total_seconds() / 3600:.2f}')
 PY
-  if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $image to $main_app"; exit 0; fi
+  # The wait: 24 hours for a Bosman update, none for the owner's beta (the main site's own release): promote-wait.sh.
+  pgame="$(git show "$psha:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  mgame="$(curl -fsS -m 30 "$main_site/files.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("game") or "")' || true)"
+  web/deploy/promote-wait.sh "$pgame" "$mgame" "$(cat "$work/preview-releases.json.hours")" "$now_ok"
+  if [[ $dry -eq 1 ]]; then echo "== dry run: would deploy $digest ($tag) to $main_app"; exit 0; fi
+  # That digest under the main app (pulled by digest, checked after the push), and the main app deployed by digest.
+  image="$("$repo/web/deploy/preview-image.sh" copy "$preview_app" "$main_app" "$digest" "$tag" | tail -1)"
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
   "$fly" deploy --wg=false -a "$main_app" --image "$image"
@@ -222,6 +241,11 @@ else echo "no branch deploy/engine: the commit the live engines were built from 
 if [[ -n "$from" ]]; then git fetch -q origin "$from" 2>/dev/null || true; head="$(git rev-parse --verify "$from^{commit}")"
 else head="$(git rev-parse origin/main)"; fi
 build="$dl/build-web"; asyncify="$dl/build-web-asyncify"
+# --legends only for a newer release than the main site's (preview-audience.sh, review d), before any build.
+if [[ $preview -eq 1 ]]; then
+  pgame="$(git show "$head:docs/web-port/bosman-base.txt" 2>/dev/null | grep -v '^#' | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  web/deploy/preview-audience.sh "$audience" "$pgame" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("game") or "")' "$work/files.json")"
+fi
 # A Bosman Edition update goes to the preview first (web/deploy/README.md, Preview).
 if [[ $preview -eq 0 && "$app" == "$main_app" ]] && ! web/deploy/bosman-guard.sh "$base" "$head"; then
   echo "or, to put a fix on the main site meanwhile: --from <a commit on a branch from deploy/main>" >&2
@@ -267,10 +291,13 @@ echo "== deploy"
 if [[ $preview -eq 1 ]]; then
   # A preview withdrawn before (--stop-preview) runs again with this deploy.
   "$fly" secrets unset -a "$app" CM_PREVIEW_STOPPED --stage >/dev/null 2>&1 || true
-  "$fly" deploy --local-only --wg=false -a "$app" --image-label "preview-$short"
-  # The same image in the main app's registry, so --promote deploys exactly what Club Legends played, without a rebuild.
-  docker tag "registry.fly.io/$app:preview-$short" "registry.fly.io/$main_app:preview-$short"
-  docker push -q "registry.fly.io/$main_app:preview-$short"
+  # Who it is for (preview.mjs audience): by itself, Club Legends for a Bosman update, admins only for the owner's beta
+  # (the main site's release); --legends or --admins says otherwise for this deploy.
+  if [[ -n "$audience" ]]; then "$fly" secrets set -a "$app" "CM_PREVIEW_FOR=$audience" --stage >/dev/null
+  else "$fly" secrets unset -a "$app" CM_PREVIEW_FOR --stage >/dev/null 2>&1 || true; fi
+  # Built here and deployed by its tag (preview-image.sh: `fly deploy --local-only --image-label` left no local tag,
+  # 7 December 2026). The copy to the main app's registry comes last, after the check and deploy/preview.
+  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short-$(date -u +%Y%m%dT%H%M%S)"
 else
   "$fly" deploy --local-only --wg=false -a "$app"
 fi
@@ -283,7 +310,9 @@ check_site "$site" "$([[ $preview -eq 1 ]] && echo preview || echo main)" || fai
 if [[ $preview -eq 1 ]]; then
   # The preview runs $head; --promote takes its image to everyone.
   git -C "$repo" push -q origin "$head:refs/heads/deploy/preview"
-  echo "== the preview runs $short: Club Legends at $site; after a day: web/deploy/cloud-deploy.sh --promote"
+  echo "== the preview runs $short at $site"
+  # No copy to the main app's registry here: --promote copies the digest the preview's machines run then (review C49).
+  echo "== then, when it may go to everyone: web/deploy/cloud-deploy.sh --promote"
   exit 0
 fi
 # The engines and season tables now live are those of $head (unchanged by it, or built from it with --build-engine).

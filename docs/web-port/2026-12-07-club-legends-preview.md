@@ -49,7 +49,7 @@ App `cm0102-web-preview`: the same image, built from the commit to preview, with
 - **Reports.** The preview's server writes `channel: 'preview'` and `game` into every report and heartbeat; the admin
   page's Errors tab shows a Preview tag and filters by it. Its statistics count apart ("preview visits").
 - **Jobs.** With `CM_CHANNEL=preview` the server runs no scheduled work and takes no webhooks (the draw, the Cloud
-  Saves end mails, the Buy Me a Coffee and Paddle webhooks, the move), so nothing is sent twice.
+  Saves end mails, the Buy Me a Coffee webhook, the move; Paddle was removed on 7 December 2026), so nothing is sent twice.
 - **Promote without a rebuild.** The preview deploy pushes the same image to the main app's registry as well
   (`registry.fly.io/cm0102-web:preview-<sha>`, no deploy). The promote is `fly deploy -a cm0102-web --image <that
   tag>`, then the usual site check, and `deploy/engine` moves to the preview's commit. The image holds nothing of the
