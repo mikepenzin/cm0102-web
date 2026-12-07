@@ -60,8 +60,8 @@ Settled with Mike on 6 December 2026, confirmed on 7 December 2026 ("All as writ
 ## Where to start
 
 The build, in parts (sizes from the research): the club takeover in the data-set writer (M), the squad generator (M),
-the writer of new player rows (S), the Squad Hub screens (pick a league and a club, make the club, choose a style,
-generate and make again, edit; create a player by hand) (M), editor wording (S), the checks (M). Overall L, no engine change.
+the writer of new player rows (S), the Squad Hub screens: a tab of its own, "Create club" (Mike, 7 December 2026: pick a league and a club,
+make the club, choose a style, generate and make again, edit), and the "Create player" tab (M), editor wording (S), the checks (M). Overall L, no engine change.
 
 Start from the two research notes and `web/dataset.js`, `web/savedit.js`, the Squad Hub (`web/README.md`). Every text a
 player reads in ten languages (skill `web-languages`); before pushing, skill `web-checks`.
