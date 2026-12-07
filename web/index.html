@@ -350,6 +350,12 @@
   .new-pill { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
     background: var(--accent); color: var(--accent-ink); vertical-align: 1px; }
   .new-pill[hidden] { display: none; }
+  /* The preview site (CM_CHANNEL=preview): Beta beside the name, so a player knows which site this is. */
+  #beta { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; letter-spacing: .02em;
+    border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
+  #beta[hidden] { display: none; }
+  #help-version { color: var(--muted); }
+  #help-version[hidden] { display: none; }
   #help-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
   #help-open.on .dot { display: inline-block; }
   #account-open .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: -2px; }
@@ -714,6 +720,7 @@
 <div id="app">
   <header id="bar">
     <span class="brand"><img class="brand-logo" src="/icon.svg" alt="" width="22" height="22"><span class="brand-text">CM 01/02</span></span>
+    <span id="beta" hidden data-t>Beta</span>
     <span id="status" role="status">Loading…</span>
     <button id="kbd-open" hidden aria-pressed="false" aria-label="Keyboard" data-t-attr="aria-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Keyboard</span></button>
@@ -936,7 +943,7 @@
       <button id="help-settings" class="link" data-t>Open Settings</button>
       <span id="help-colours-go-wrap" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
-    <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span></p>
+    <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
     <p class="small" data-t>The game runs in this tab, on your device. The mouse and the keys work as in the game. On the tactics
     board, drag a player with the right button to give him a run. On a Mac, Control and a click is the right button, and
     Control and a drag the right-button drag.</p>
@@ -982,6 +989,10 @@
       <h3 data-t>Something wrong?</h3>
       <p class="small"><span data-t>Send to the developer sends the engine log and, if you choose, a saved game, so the problem can be
       found.</span> <button id="help-report-open" class="link" data-t>Send to the developer</button></p>
+    </div>
+    <div id="help-replay" hidden>
+      <p class="small"><b data-t>Replay the start</b> · <span data-t>Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.</span></p>
+      <p class="row"><button id="replay-returning" data-t>As a returning player</button><button id="replay-new" data-t>As a new player</button></p>
     </div>
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>

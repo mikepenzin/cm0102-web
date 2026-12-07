@@ -1326,6 +1326,22 @@ without its `title`, `line` and `where` are not on the list (`listed` in `whatsn
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
 latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
 
+The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
+this tab loaded (no build id), so a player can tell support which version they are on; with no release known, nothing.
+On the preview site (`CM_CHANNEL=preview`, files.json `channel`, or its box for a player it is not for) the bar shows
+Beta beside the name; never on the main site. Information, not a feature: no key in `features.js`, so every player
+sees it at once. `test/early-check.mjs` checks both.
+
+**Replay the start** (the owner's beta): on the preview, Help shows an admin (and no one else) two buttons, As a
+returning player and As a new player. Each sets `cm0102-replay` in sessionStorage and loads the page again, for one
+visit. As a returning player is exactly a returning player who reloads: only What's new's markers go
+(`cm0102-news-seen` and its accounts' keys), the account reads as having seen only the release before the latest, and
+the tour stays seen, so the visit gives What's new, the start box and the cards, and no tour. As a new player clears
+every marker of the start (also `cm0102-tour-seen`, `cm0102-draw-seen`, `cm0102-home-hint-seen`, and the account's
+tour reads as not seen): no panel, and the tour once the game runs. `whatsnew.js` and the tour send nothing to the
+server meanwhile, so it can be repeated; saves, game files and settings are left alone. The main site drops it.
+Checked by `test/early-check.mjs`.
+
 ## Cards and toasts
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
