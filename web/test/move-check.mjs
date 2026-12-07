@@ -186,11 +186,13 @@ try {
     // The new icon, with nothing in it yet: where the saves are, and how they come in.
     const fresh = await ctx.newPage();
     await fresh.goto(home.NEW);
-    await gameOn(fresh);
+    // At the start box, before Start downloads the game into the new icon: the player learns first that the saves come by hand.
+    await fresh.waitForSelector('#go', { timeout: 30000 }).catch(() => {});
     await fresh.waitForSelector('#move-card', { state: 'visible', timeout: 20000 }).catch(() => {});
     const freshText = await fresh.textContent('#move-card').catch(() => '');
-    check('the new Home Screen icon with no saves: bring them from the old icon (Files, Upload a save)',
-      /old icon/.test(freshText) && /Upload a save/.test(freshText), freshText.slice(0, 400));
+    check('the new Home Screen icon with no saves: at the start box, before the download, bring them from the old icon (Files, Upload a save)',
+      /old icon/.test(freshText) && /Upload a save/.test(freshText) && await fresh.locator('#move-card').isVisible() && await fresh.locator('#go').isVisible(),
+      freshText.slice(0, 400));
     await shot(fresh, 'home-screen-new');
     await fresh.click('#move-ok');
     await fresh.reload();

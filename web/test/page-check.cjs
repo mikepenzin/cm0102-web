@@ -55,7 +55,7 @@ const PORT = 8097;
       await pg.waitForSelector('#go, .box.error');
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-      const result = { box, start: await pg.locator('#go').count(), asked };
+      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent') };
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
@@ -79,6 +79,8 @@ const PORT = 8097;
     check('an engine the browser cannot compile stops the download of the game files',
       /cannot compile the engine/.test(g.box) && /download of the game files was stopped/.test(g.box) && gameAsked < rows.length / 2,
       `${gameAsked} of ${rows.length} game files asked for`);
+    // The statistics' question waits for the game; a start that stops before it asks it with the error box, as before.
+    check('a start that stops before the game still asks the statistics\' question', g.consent, JSON.stringify({ consent: g.consent }));
     g = await gate('touch only', { ctx: { hasTouch: true, isMobile: true } });
     check('the start box has no Made with line: it is the page\'s footer', !/Made with/.test(g.box), g.box.slice(-80));
     check('a touch device is told the gestures and may start', /tap to click, long press for the right button \(keep the finger down to drag with it\), two fingers to scroll/.test(g.box) && g.start === 1, g.box.slice(0, 200));
