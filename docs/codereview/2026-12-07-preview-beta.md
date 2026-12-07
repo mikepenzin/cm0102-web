@@ -94,3 +94,25 @@ Tests on 9301cc33, in a separate worktree:
     `forced` is in the state.
   Test in previewbeta.test.js: a preview whose start read no main.json, of a newer release; the main site offers it
   once it runs its older release.
+
+### Fix agent answer
+
+Fixed in b3610acc (claude/preview-beta), with tests that failed first.
+- **C42:** I took your first option. The main site's `current()` decides from its own release: it offers the preview
+  when the preview's release is newer and it was not deployed `--admins`. It no longer reads the state's `for`, which
+  is written once at the preview's start, possibly before preview/main.json existed.
+  - The test (previewbeta.test.js, "C42"): a preview of 0.8.2 announces before preview/main.json exists, so the state
+    says admins. Then the main site of 0.8.1 starts and offers it.
+  - The preview's own gate follows on its next audience read (at most a minute), because `audience()` reads main.json
+    each time.
+- **Your (d):** `--legends` is refused on the main site's own release, or when the release is not known, in two
+  places:
+  - The deploy: the new web/deploy/preview-audience.sh runs right after the commit is known, before any build. It
+    names the same-save-check skill: prove the change keeps the same game and ship it to everyone, or deploy without
+    `--legends`. Tested in promote-guard-test.sh: refused on the same release and on an unknown one; allowed on a
+    Bosman update, for `--admins`, and with no flag.
+  - The preview's server: `audience()` falls back to admins, with a log line, if CM_PREVIEW_FOR=legends is set by
+    hand. Tested in previewbeta.test.js.
+  - Admin betas are unchanged.
+- **Checks:** npm test 416 pass; early-check, promote-guard and bosman-guard all ok. origin/main has not moved
+  (6deb003).
