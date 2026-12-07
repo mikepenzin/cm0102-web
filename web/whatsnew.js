@@ -56,15 +56,6 @@ export function accountTag(email) {
   h.update(new TextEncoder().encode(String(email ?? '').toLowerCase()));
   return h.hex().slice(0, 16);
 }
-// Whether this browser keeps a marker of What's new for anyone (the guest's or an account's).
-function anyMarker(storage) {
-  try {
-    if (!storage) return false;
-    for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k === NEWS_KEY || k?.startsWith(`${NEWS_KEY}:`)) return true; }
-  } catch { /* storage off */ }
-  return false;
-}
-
 // The icons of where a feature lives, as the bar's own buttons draw them (index.html).
 const ICON = {
   'squad-hub': '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14 8 2 2"/>',
@@ -168,13 +159,12 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     // returning: this browser played here before (game files kept, the tour seen).
     async atStart({ returning = false } = {}) {
       if (!latest || !dialog) return false;
-      // A brand-new browser (no marker of anyone, no game files, no tour): everything out counts as seen, kept at once
-      // for the guest (a reload a moment later is not a return). The account signed in on it takes it only when that
-      // account has seen nothing anywhere (a new account, or its first browser): one that saw an older release on
-      // another device keeps it, so that device still shows the news.
-      if (!returning && !anyMarker(storage)) {
-        log('page: what\'s new: a new player, everything out counts as seen');
-        put(NEWS_KEY, latest);
+      // A browser that has not played here (no game files, no tour seen): no panel. Everything out counts as seen,
+      // kept at once for the guest (a reload a moment later is not a return); the account signed in on it takes it only
+      // when that account has seen no release anywhere (a new account): one that saw an older release on another device
+      // keeps it, so that device still shows the news.
+      if (!returning) {
+        if (!get(NEWS_KEY)) { log('page: what\'s new: a new player, everything out counts as seen'); put(NEWS_KEY, latest); }
         mark();
         account.ready?.then(() => { if (user() && !server() && !local()) markSeen(latest); }).catch(() => {});
         return false;

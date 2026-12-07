@@ -1189,10 +1189,13 @@ out when empty:
   a Club Legend.
 
 A release is an entry at the top of `news.js` (`id`, a day YYYY-MM-DD, and `date`, `game`, `fixed`); with several
-releases not seen, the panel holds them all. A brand-new browser (no game files, no tour seen, no release seen) sees none: everything already out counts as seen,
-and the latest release is marked seen at once (its account too, when that has seen none).
-What was seen is kept in localStorage `cm0102-news-seen` and, signed in, with the account (`POST /api/account/shown`
-`{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`), so a new device shows nothing seen already.
+releases not seen, the panel holds them all. A browser that has not played here (no game files, no tour seen) sees none: everything already out counts as seen,
+and the latest release is marked seen at once (its account too, when that has seen no release anywhere).
+What was seen is kept per person: signed out, in localStorage `cm0102-news-seen` (the guest's); signed in, with the
+account (`POST /api/account/shown` `{ news }`, cloud.mjs `setShown`, only forward; `/api/me` `user.shown`) and in the
+account's own key in this browser, `cm0102-news-seen:<a hash of its email>`, so a new device shows nothing seen
+already. One never becomes another's: Alice's Got it does not mark Bob's account when Bob signs in on the same
+browser, and a guest's does not mark the account that signs in after it (we cannot tell they are the same person).
 Help's first line, What's new, opens the panel at any time; a New mark there and a dot on Help's button show until the
 latest release is seen. `test/whatsnew-check.mjs` runs the flow; `test/whatsnew.test.js` the content rules.
 

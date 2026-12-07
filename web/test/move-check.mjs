@@ -60,6 +60,12 @@ const READ = async () => {
 };
 
 const browser = await chromium.launch();
+// The cards wait for the game (cards.js): the start box's Start the game, then the game.
+const gameOn = async (p) => {
+  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+  if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+  await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+};
 try {
   // ---- The notice period: both addresses run; the old one shows the card ----
   const site = await startDemoSite({ move: { start: today } });
@@ -74,7 +80,13 @@ try {
     await old.goto(BASE);
     await old.evaluate(SEED);
     await old.reload();
-    await old.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    // The notice waits for the game, as the other cards (cards.js): nothing over the start box.
+    await old.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    check('the old address: the notice waits for the game', !(await old.evaluate(() => document.getElementById('move-card').offsetParent)));
+    old.on('dialog', (d) => d.accept().catch(() => {}));     // Move my saves with a game in play asks first
+    if (await old.locator('#go').isVisible().catch(() => false)) await old.click('#go');
+    await old.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await old.waitForSelector('#move-card', { state: 'visible', timeout: 20000 }).catch(() => {});
     const cardText = await old.textContent('#move-card').catch(() => '');
     check('the old address: the card, with Move my saves, Later and the last day', /We've moved to localhost/.test(cardText) && /Move my saves/.test(cardText)
       && /Later/.test(cardText) && /works until/.test(cardText), cardText.slice(0, 300));
@@ -102,7 +114,8 @@ try {
       && there.local['cm0102-shortlist-manager:Alpha.sav'] === '[1,2]' && there.local['cm0102-moved'] === undefined, JSON.stringify(there.local));
     check('the old address keeps its copies; a partial move is not remembered as a move', here.idbfs['/user/Alpha.sav']?.size === 1000 && !here.local['cm0102-moved']);
     await old.reload();
-    await old.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    await gameOn(old);
+    await old.waitForSelector('#move-card', { state: 'visible', timeout: 20000 }).catch(() => {});
     await old.waitForTimeout(1000);
     check('after a partial move the old address asks again, and does not open the new one by itself',
       await old.locator('#move-go').count() === 1 && await old.locator('#move-stay').count() === 0 && new URL(old.url()).origin === BASE, await old.textContent('#move-card'));
@@ -160,7 +173,8 @@ try {
     await old.goto(home.BASE);
     await old.evaluate(SEED);
     await old.reload();
-    await old.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    await gameOn(old);
+    await old.waitForSelector('#move-card', { state: 'visible', timeout: 20000 }).catch(() => {});
     const text = await old.textContent('#move-card').catch(() => '');
     check('the old Home Screen icon: no Move my saves (it would reach Safari, not a new icon); Download all, and the steps',
       await old.locator('#move-go').count() === 0 && await old.locator('#move-card #move-download').count() === 1
@@ -172,18 +186,21 @@ try {
     // The new icon, with nothing in it yet: where the saves are, and how they come in.
     const fresh = await ctx.newPage();
     await fresh.goto(home.NEW);
-    await fresh.waitForSelector('#move-card:not([hidden])', { timeout: 20000 }).catch(() => {});
+    await gameOn(fresh);
+    await fresh.waitForSelector('#move-card', { state: 'visible', timeout: 20000 }).catch(() => {});
     const freshText = await fresh.textContent('#move-card').catch(() => '');
     check('the new Home Screen icon with no saves: bring them from the old icon (Files, Upload a save)',
       /old icon/.test(freshText) && /Upload a save/.test(freshText), freshText.slice(0, 400));
     await shot(fresh, 'home-screen-new');
     await fresh.click('#move-ok');
     await fresh.reload();
+    await gameOn(fresh);
     await fresh.waitForTimeout(2500);
     check('said once', await fresh.isHidden('#move-card'));
     // In Safari (not the Home Screen) the new address says nothing of it.
     const safari = await (await browser.newContext()).newPage();
     await safari.goto(home.NEW);
+    await gameOn(safari);
     await safari.waitForTimeout(2500);
     check('not in a browser tab', await safari.isHidden('#move-card'));
     check('no page errors (Home Screen)', errors.length === 0, errors.join('; '));
