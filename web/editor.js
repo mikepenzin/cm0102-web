@@ -1259,6 +1259,7 @@ export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, 
         other: 'Saved: {n} players changed in {name}. The file as it was is in Saved games, Older copies.',
       }, { name: file }) + (running ? ` ${t('Load the save in the game to play with the changes.')}` : ''));
       edited = new Set();
+      onActivity({ phase: 'editor open', players: playerCount });   // written: open again
       dirty();
       redrawList();
       onSaved(name);
@@ -1350,6 +1351,7 @@ export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, 
     model = null;
     index = null;
   };
+  dialog.addEventListener('close', () => onActivity(null));   // Escape and the Close button alike
   dialog.addEventListener('cancel', (e) => { if (edited.size) { e.preventDefault(); $('editor-close').click(); } });
   // A new language: what the open editor shows, rendered again (the typed values of an open player kept).
   onLanguage(() => {
