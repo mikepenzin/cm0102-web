@@ -207,6 +207,14 @@ const WEB = path.resolve(__dirname, '..');
         await vault.readForGame(sn, 5 * MB - 10, 30);
         const piece = new Uint8Array(30);
         out.streamPiece = { state: sn.vault, n: sn.stream_ops.read({ node: sn }, piece, 0, 30, 5 * MB - 10), same: piece.every((b, i) => b === streamed[5 * MB - 10 + i]) };
+        // Its Blob fails at a read (as WebKit's did for a game file, an iPad, 7 December 2026): read again from its record.
+        sn.vaultBlob.slice = () => ({ arrayBuffer: () => Promise.reject(Object.assign(new Error('The object can not be found here.'), { name: 'NotFoundError' })) });
+        let serr = null;
+        try { await vault.readForGame(sn, 1 * MB + 5, 40); } catch (e) { serr = e.message; }
+        const spiece = new Uint8Array(40);
+        let sn2 = -1;
+        try { sn2 = sn.stream_ops.read({ node: sn }, spiece, 0, 40, 1 * MB + 5); } catch (e) { serr = serr ?? e.message; }
+        out.streamReadAgain = { n: sn2, same: spiece.every((b, i) => b === streamed[1 * MB + 5 + i]), serr };
         vault.settle(sn);
         // A rename keeps its parts; an older copy shares them.
         FS.rename('/user/Streamed.sav', '/user/Streamed 2.sav');
@@ -460,6 +468,8 @@ const WEB = path.resolve(__dirname, '..');
     check('a game file is a placeholder of its size: nothing of it in memory', r.gamePlaceholder?.state === 'out' && r.gamePlaceholder.inMemory === 0 && r.gamePlaceholder.size === 9 * MB + 77, JSON.stringify(r.gamePlaceholder));
     check('the game reads it in pieces from its source (the cache), across two pieces, never whole',
       r.gameRead?.n === 100 && r.gameRead.same && r.gameRead.largest <= 4 * MB && r.gameRead.state === 'lazy' && r.gameRead.sourced === 1, JSON.stringify(r.gameRead));
+  check('a save whose Blob fails at a read is read again from its record', r.streamReadAgain?.n === 40 && r.streamReadAgain.same
+    && !r.streamReadAgain.serr, JSON.stringify(r.streamReadAgain));
   check('a game file whose Blob fails at a read is read again from a fresh copy of its source (an iPad, 7 December 2026)',
     r.gameReadAgain?.n === 64 && r.gameReadAgain.same && JSON.stringify(r.gameReadAgain.asked) === '[false,true]' && !r.gameReadAgain.berr,
     JSON.stringify(r.gameReadAgain));
