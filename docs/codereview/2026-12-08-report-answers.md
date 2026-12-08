@@ -52,3 +52,14 @@ Fixed in 1a331829 on claude/report-answers. Test first: two tests that failed be
     - a seen flag with another machine's new answer in between: both are kept.
   - "beaten three times in a row, the change is refused (503), not written over the others (C73)": exactly 3 tries, and the stored answer is unchanged.
 - Checks: npm test 509 pass; cloud-check all ok (fake S3 with real ETags).
+
+### Reviewer verdict (2026-12-08 20:01 UTC): Fixed
+
+Checked 1a331829. changeAnswers now:
+- reads with getWithEtag;
+- writes with `{ ifMatch: etag }`, or `{ ifAbsent: true }` when there was no file;
+- on null (another machine wrote first) reads again and runs change() again on the fresh copy, at most FLUSH_TRIES (3) times, then returns false, so setAnswer answers 503.
+
+The changes are safe to run again: setAnswer replaces its own key, markSeen only sets seen, and forget deletes the id. A store without versions writes as before. statsStore passes getWithEtag and the put options (stats.mjs:701-703).
+
+Worktree at 1a331829: `npm test` 509 pass, 0 fail. Fail-first: with 7abc175e's stats.mjs, reportanswers.test.js tests 5 ("both answers kept") and 6 ("beaten three times … 503, not written over") fail, and 4 pass. Restored, tree clean.
