@@ -387,7 +387,15 @@ Each write reads the object again and adds what its machine counted since (`merg
 
 `/admin` has five tabs (the address's `#overview`, `#people`, `#members`, `#errors`, `#library` opens one). Members:
 every Buy Me a Coffee membership the webhook told the server of, signed in or not (`members/`), and the last
-notification with what came of it (`coffee/last.json`, no email). Overview: what to look
+notification with what came of it (`coffee/last.json`, no email); each row names the account whose Google email is
+the membership's (Account) and the one an admin linked it to (Linked to). **Link** gives a supporter who pays Buy Me a
+Coffee with another email than their Google sign-in the membership's level: the admin pastes the account id (People,
+`g:…`); the link is a file of its own, `links/<id>.json` `{ sub, member: the hash of the membership's key, by, at }`, no
+email (`cloud.linkMember`, `POST /api/admin/member-link`). `planOf` counts a linked membership that runs as the
+account's paid level, so its renewals and its end follow, as an own one's do (a gift did not). One account per
+membership (a second is refused with 409, naming the first), one membership per account (a new link replaces it);
+Unlink takes it away. The 6-hourly sweep keeps a linked record that is over; deleting the account removes its link and
+keeps the membership record (and, as for its own, refuses while a linked membership renews). Overview: what to look
 at (reports sent by players, reports in the last 24 hours, a message that comes again, databases with no picture), the
 totals (people, accounts and anonymous, active today, in 7 and 30 days, hours played, saves, older copies, data sets,
 errors) and four charts of the last 7, 30 or 90 days (people active a day, hours played, new people, error reports),

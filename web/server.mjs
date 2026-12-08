@@ -386,6 +386,22 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     json(res, plan ? 200 : 404, plan ? { id: body.id, plan } : { error: 'no such account: it signs in once first' });
     return;
   }
+  if (path === '/api/admin/member-link' && req.method === 'POST') {
+    // Links a Buy Me a Coffee membership (by the hash of its key, from the Members tab) to an account, or (member null)
+    // takes the link away (cloud.mjs linkMember). Only from the admin page, or a script with the token.
+    const from = req.headers.origin;
+    if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
+      req.resume(); json(res, 403, { error: 'not from this site' }); return;
+    }
+    const body = await readJson(req, 4 << 10);
+    const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(body.id ?? ''))?.[1];
+    const member = body.member === null ? null : /^[0-9a-f]{64}$/.test(String(body.member ?? '')) ? String(body.member) : undefined;
+    if (!sub || member === undefined) { json(res, 400, { error: 'id (g:…) and member (the membership\'s key, or null to unlink)' }); return; }
+    if (!cloud?.linkMember) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
+    const r = await cloud.linkMember(sub, member, user ? 'the admin page' : 'the admin token');   // no email in the link
+    json(res, r.status ?? 200, r.error ? { error: r.error } : { id: body.id, plan: r.plan });
+    return;
+  }
   if (path === '/api/admin/library' || path.startsWith('/api/admin/library/')) {
     // The database library (library.mjs): a change only from the admin page (or a script with the token).
     if (!library) { req.resume(); json(res, 404, { error: 'the library needs the store (BUCKET_NAME and its key)' }); return; }

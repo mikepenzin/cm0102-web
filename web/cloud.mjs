@@ -14,6 +14,8 @@
 //                                        legend; one kept before levels (no level) is squad
 //   members/<sha256 of the email>.json   { email, on, until, cancelAt, id, status, level, levelId, eventAt, event, at }:
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
+//   links/<google id>.json               { sub, member, by, at }: a membership (member: the hash of its members/ key) an
+//                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { randomBytes } from 'node:crypto';
@@ -361,17 +363,50 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return g;
   }
 
-  // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record.
+  // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record,
+  // by its key in the store (a link, below, names a membership by that key only).
   const members = new Map();
   async function member(email, fresh = false) {
     const e = normalEmail(email);
     if (!coffee || !e) return null;
-    const c = members.get(e);
+    return memberAt(memberKey(e), fresh);
+  }
+  async function memberAt(key, fresh = false) {
+    if (!coffee) return null;
+    const c = members.get(key);
     if (!fresh && c && Date.now() - c.at < 60000) return c.member;
-    const buf = await s3.getBuffer(memberKey(e));
+    const buf = await s3.getBuffer(key);
     const m = buf ? JSON.parse(buf.toString()) : null;
-    members.set(e, { member: m, at: Date.now() });
+    members.set(key, { member: m, at: Date.now() });
     return m;
+  }
+
+  // A membership an admin linked to an account (the admin page, Members): a supporter who pays Buy Me a Coffee with
+  // another email than their Google sign-in. links/<google id>.json { sub, member: the hash of members/<hash>.json, by,
+  // at }: no email. Its own file, as a gift is (the sign-in writes the account record). One membership per account, one
+  // account per membership. planOf counts a linked membership that runs as the account's paid level, so its renewals
+  // and its end follow by themselves.
+  const linkKey = (sub) => `links/${sub}.json`;
+  const memberKeyOf = (hash) => `members/${hash}.json`;
+  const hashOf = (key) => /^members\/([0-9a-f]{64})\.json$/.exec(key)?.[1] ?? null;
+  const memberLinks = new Map();
+  async function memberLink(sub, fresh = false) {
+    const c = memberLinks.get(sub);
+    if (!fresh && c && Date.now() - c.at < 60000) return c.link;
+    const buf = await s3.getBuffer(linkKey(sub));
+    const l = buf ? JSON.parse(buf.toString()) : null;
+    memberLinks.set(sub, { link: l, at: Date.now() });
+    return l;
+  }
+  async function allLinks() {
+    const keys = (await s3.list('links/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
+    const list = [];
+    for (let i = 0; i < keys.length; i += 8) {
+      list.push(...await Promise.all(keys.slice(i, i + 8).map(async (k) => {
+        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
+      })));
+    }
+    return list.filter((l) => l && l.sub && /^[0-9a-f]{64}$/.test(l.member ?? ''));
   }
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
   // Membership (Squad Player and up).
@@ -409,6 +444,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
     }
+    // A membership an admin linked to this account (another email at Buy Me a Coffee): the same, as its paid level.
+    let lm = null;
+    try {
+      const l = await memberLink(user.sub, fresh);
+      lm = l ? await memberAt(memberKeyOf(l.member), fresh) : null;
+    } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
+    if (running(lm)) {
+      const pl = memberLevel(lm);
+      if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: lm.until, cancelAt: lm.cancelAt, linked: true };
+    }
     try { g = await grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
     try { won = await prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
@@ -420,7 +465,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
       : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize' : 'given';
-    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, prize: won };
+    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -452,6 +497,32 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     log(`cloud: account ${sub}: ${level ? `${level} given` : 'the gift taken back'} by an admin`);
     return planOfSub(sub);
+  }
+  // The admin page: links the membership members/<hash>.json to account sub, or (hash null) takes the link away.
+  // { status, error } when it cannot: no such account or membership (404), linked to another account (409, the admin
+  // unlinks it there first), else the account's plan (planOfSub).
+  async function linkMember(sub, hash, by) {
+    const a = await account(sub, true);
+    if (!a) return { status: 404, error: 'no such account: it signs in once first' };
+    if (hash === null) {
+      await s3.delete(linkKey(sub));
+      memberLinks.set(sub, { link: null, at: Date.now() });
+      log(`cloud: account ${sub}: the linked membership taken away by an admin`);
+      return { plan: await planOfSub(sub) };
+    }
+    const m = await memberAt(memberKeyOf(hash), true);
+    if (!m?.email) return { status: 404, error: 'no such membership' };
+    const other = (await allLinks()).find((l) => l.member === hash && l.sub !== sub);
+    if (other) return { status: 409, error: `this membership is linked to g:${other.sub}: unlink it there first` };
+    // The account of the membership's own email has it already (planOf): a link elsewhere would give two accounts the
+    // level (review C71).
+    const own = (await allAccounts()).find((x) => x.sub !== sub && normalEmail(x.email) === normalEmail(m.email));
+    if (own) return { status: 409, error: `the account g:${own.sub} signs in with this membership's own email and has it already` };
+    const l = { sub, member: hash, by: String(by ?? 'admin').slice(0, 200), at: new Date().toISOString() };
+    await s3.put(linkKey(sub), Buffer.from(JSON.stringify(l)), { type: 'application/json' });
+    memberLinks.set(sub, { link: l, at: Date.now() });
+    log(`cloud: account ${sub}: a membership linked by an admin`);
+    return { plan: await planOfSub(sub) };
   }
   const hasCloud = async (user) => (await planOf(user)).cloud;
 
@@ -689,7 +760,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const next = applyMembership(had, event);
     if (!next) { await noteLast(type, 'older than the last event of that membership: nothing to do'); send(res, 200, { ignored: 'older than the last event' }); return; }
     await s3.put(memberKey(email), Buffer.from(JSON.stringify(next)), { type: 'application/json' });
-    members.set(email, { member: next, at: Date.now() });
+    members.set(memberKey(email), { member: next, at: Date.now() });
     const pl = memberLevel(next), label = LEVEL_NAMES[pl.level];
     if (!pl.known) log(`cloud: membership ${next.id}: the level ${next.level ?? next.levelId ?? '?'} is not in CM_LEVELS: counted as Supporter`);
     log(`cloud: membership ${next.id} (${next.level ?? 'no level'}: ${label}): ${type}, ${next.status}, Cloud Saves ${memberOn(next) ? `on until ${next.until}` : 'off'}`);
@@ -761,7 +832,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     try {
       const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
       if (!keys.length) return 0;
-      let held = null, gone = 0, kept = 0;
+      let held = null, linked = null, gone = 0, kept = 0;
       for (const key of keys) {
         let got, m;
         try { got = await s3.getWithEtag(key); m = got ? JSON.parse(got.body.toString()) : null; } catch { continue; }
@@ -783,12 +854,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         if (!m || running(m)) continue;
         held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
         if (held.has(normalEmail(m.email))) continue;
+        linked ??= new Set((await allLinks()).map((l) => memberKeyOf(l.member)));
+        if (linked.has(key)) continue;                               // an admin linked it to an account
         let removed = false;
         try {
           removed = await removeMemberAt(key, got.etag);
         } catch (err) { log(`cloud: a membership record not swept (${err.message}): kept`); }
         if (!removed) { kept++; continue; }                         // written meanwhile (a renewal): it stays, and its cache
-        members.delete(normalEmail(m.email));
+        members.delete(key);
         gone++;
       }
       if (gone) log(`cloud: ${gone} membership record(s) over, with no account, removed`);
@@ -812,8 +885,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       })));
     }
     const last = await s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null);
+    // Which account has each: the one an admin linked it to, and the one whose Google email is the membership's.
+    const linkedTo = new Map((await allLinks().catch(() => [])).map((l) => [l.member, `g:${l.sub}`]));
+    const byEmail = new Map((await allAccounts().catch(() => [])).map((a) => [normalEmail(a.email), `g:${a.sub}`]));
     return { on: true, levels: coffee.levels, last,
-      members: list.filter(Boolean).map((m) => ({ email: m.email, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
+      members: list.filter(Boolean).map((m) => ({ email: m.email, key: hashOf(memberKey(m.email)), linkedTo: linkedTo.get(hashOf(memberKey(m.email))) ?? null,
+        account: byEmail.get(normalEmail(m.email)) ?? null, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
         status: m.status, cloud: memberOn(m), levelGives: levelGives(m),
         until: m.until, cancelAt: m.cancelAt, event: m.event, at: m.at })).sort((a, b) => String(b.at).localeCompare(String(a.at))) };
   }
@@ -1228,6 +1305,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     };
     let cur;
     try { cur = await read(); } catch (err) { unread(err); return; }
+    // A membership an admin linked to this account (another email): one that renews would be paid for an account that is
+    // gone, as its own would. It stays with its email either way; the link goes with the account.
+    let linked;
+    try {
+      const l = await memberLink(user.sub, true);
+      linked = l ? await memberAt(memberKeyOf(l.member), true) : null;
+    } catch (err) { unread(err); return; }
+    if (renews(linked)) {
+      send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
+      return;
+    }
     for (let i = 0; ; i++) {
       if (renews(cur.m)) {
         send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
@@ -1249,11 +1337,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         send(res, 503, { error: 'the account was not deleted: try again in a minute' });
         return;
       }
-      if (removed) { members.delete(normalEmail(user.email)); break; }
+      if (removed) { members.delete(key); break; }
       try { cur = await read(); } catch (err) { unread(err); return; }   // written meanwhile: read again, check again
     }
     await dropCloudFiles(user.sub);
     await s3.delete(grantKey(user.sub));
+    await s3.delete(linkKey(user.sub));
+    memberLinks.delete(user.sub);
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
     setCookie(res, SESSION, null, { secure: secure(req) });
@@ -1357,6 +1447,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOf,
     planOfSub,
     give,
+    linkMember,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
     deleteHonoursIfMatch,                          // tests

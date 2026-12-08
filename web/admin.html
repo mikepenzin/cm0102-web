@@ -1082,13 +1082,38 @@ function renderMembers() {
       : `Levels that give Membership: ${c.levels?.legacyCloud?.length ? c.levels.legacyCloud.map(esc).join(', ') : 'every level'} (BMC_CLOUD_LEVELS; CM_LEVELS replaces it and names Club Legend).`}
       A member gets it once they sign in here with Google using the same email as on Buy Me a Coffee. A one-off coffee is not a membership and is not listed.</p></div>
     <div class="panel"><h2>Memberships <span class="count">${c.members.length}</span></h2>
-    ${c.members.length ? `<table class="stack"><thead><tr><th>Email</th><th>Level</th><th>Counts as</th><th>Status</th><th>Membership</th><th>Signed in here</th><th>Last change</th></tr></thead><tbody>
+    ${c.members.length ? `<table class="stack"><thead><tr><th>Email</th><th>Level</th><th>Counts as</th><th>Status</th><th>Membership</th><th>Signed in here</th><th>Account</th><th>Linked to</th><th>Last change</th></tr></thead><tbody>
       ${c.members.map((m) => { const p = seen.get(String(m.email).toLowerCase());
         return `<tr><td><b style="font-weight:500">${esc(m.email)}</b></td><td data-label="Level">${esc(m.level ?? '–')}</td><td data-label="Counts as">${siteLevel(m)}</td><td data-label="Status">${esc(m.status ?? '–')}</td>
         <td data-label="Membership">${state(m)}</td><td data-label="Signed in here">${p ? `yes · ${esc(ago(p.last))}` : '<span class="muted" title="Not in People: not signed in yet, another Google email, or the statistics are off for them">not seen</span>'}</td>
+        <td class="small" data-label="Account" title="The account whose Google email is this membership's">${m.account ? esc(m.account) : '<span class="muted">none</span>'}</td>
+        <td class="small" data-label="Linked to">${m.linkedTo
+          ? `${esc(m.linkedTo)} <button class="small" data-unlink="${esc(m.key)}" data-account="${esc(m.linkedTo)}">Unlink</button>`
+          : `<input class="small" data-link-id="${esc(m.key)}" placeholder="g:… account id" size="14" aria-label="Account id to link"> <button class="small" data-link="${esc(m.key)}">Link</button>`}</td>
         <td class="small muted" data-label="Last change">${esc(m.event ?? '')} · ${esc(day(m.at))}</td></tr>`; }).join('')}
-    </tbody></table>` : '<p class="empty">No membership yet.</p>'}</div>`;
+    </tbody></table>
+    <p class="small muted">Linked to: a supporter who pays with another email than their Google sign-in. Paste their account id
+    (People, g:…) and Link: the account has the membership's level while it runs, with its renewals and its end. One
+    account per membership.</p>` : '<p class="empty">No membership yet.</p>'}</div>`;
 }
+// Links a membership (by its key) to an account, or takes the link away (cloud.mjs linkMember).
+async function linkMember(id, member) {
+  const r = await fetch('/api/admin/member-link', { method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ id, member }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(`Not changed: ${j.error ?? `the server answered ${r.status}`}`); return; }
+  await loadMembers();
+}
+$('view-members').addEventListener('click', (e) => {
+  const link = e.target.closest('[data-link]'), unlink = e.target.closest('[data-unlink]');
+  if (link) {
+    const id = String($('view-members').querySelector(`[data-link-id="${link.dataset.link}"]`)?.value ?? '').trim();
+    if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(id)) { alert('An account id, as People shows it: g: and its number.'); return; }
+    linkMember(id, link.dataset.link);
+  } else if (unlink && confirm(`Unlink this membership from ${unlink.dataset.account}? The account loses its level now.`)) {
+    linkMember(unlink.dataset.account, null);
+  }
+});
 
 // ---- Early access (early.mjs): each feature of features.js and each library database with a day, before which only
 // Club Legends have it. A day opens at 00:00 UTC; Open now writes today (a feature) or clears it (a database). ----
