@@ -175,7 +175,7 @@ try {
       infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
     }
     // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
-    const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'a match']
+    const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'About two or three times a match']
       .every((w) => infoText.includes(w)) && !/20/.test(infoText + names.join('')) && await tag.getAttribute('aria-expanded') === 'true';
     check(`${what}: the info tag opens what each level pauses for`, infoOk, `${tagThere} ${infoShut} ${infoText.slice(0, 120)}`);
     if (what.endsWith('a Club Legend')) {
