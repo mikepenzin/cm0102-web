@@ -69,3 +69,30 @@ Fixed, test first: claude/own-club-mixed-division @ d86435e8.
 - The C63 reproduction above, on the branch and on main.
 
 Not run here: clubgen-real (needs the game's Data) and ownclub-check. The author reports both pass.
+
+### Reviewer verdict (2026-12-08 05:05 UTC): Fixed (C63)
+
+Checked at d86435e8 on claude/own-club-mixed-division.
+- **The test came first.** clubgen.test.js "C63: a club alone for its nation …" fails against f1f41901's clubgen.js (11 pass, 1 fail) and passes at d86435e8.
+- **My reproduction now gives a spread.** Rio Test, Brazil's only club there, with the other three clubs at CA 120..129, gets basis 'division' and CA 123..128, no longer 22 players at 60.
+- **leagueProfile.** It tries the nation's clubs in the division, then the nation's clubs anywhere, then the whole division, and takes the first set that has a rated player other than the made club. A league of one nation keeps basis 'league' and reads as before.
+- **Checks run here:**
+  - npm test: 466 pass, 0 fail.
+  - `I18N_STRICT=1 node test/i18n-check.mjs`: all ok. The three new texts are in all nine tables.
+- **Not run here:** clubgen-real and ownclub-check. The author reports both pass.
+
+One new finding comes from the new texts: C64 below.
+
+## C64: the warning says the division "has no other club of {nation}" when it has one with no rated players
+
+- **Commit:** d86435e8.
+- **Where:** `web/ownclub.js` mixedLine, the text for basis 'nation', and for basis 'division' the text "{nation} has no other club in the game". `web/clubgen.js` leagueProfile, `rated(set)`.
+- **What goes wrong.** leagueProfile moves to the next basis when a set has no player with a CA, not when it has no club. So:
+  - basis 'nation' also comes when the nation's other clubs in the division have no rated players;
+  - basis 'division' also comes when the nation's other clubs in the game have none.
+
+  The texts state that there is no other club. That is false in those cases.
+- **Shown by the branch's own check.** ownclub-check.mjs:123 picks Pro Test, Italy. The data also has Roma Test, Italy, in A Lower Division with no players. The check expects the line "A Lower Division has no other club of Italy: its squad is made to fit the clubs of Italy in the game." Roma Test is listed in the same division on the same tab.
+- **Failure scenario.** In a custom data set, or a database where a nation's clubs in A Lower Division carry no players, the player reads that there is no other club of that nation. Then they see one in the list.
+- **Severity:** P3. The text is wrong; the squad is fine.
+- **Suggested fix.** Word both texts by what the code tests: "{league} has no other club of {nation} with rated players: …" and "{nation} has no other club with rated players in the game: …". Or pick the text by a count of clubs, and keep "has no player" wording for the case of clubs without players. Make ownclub-check:123 assert the corrected text.
