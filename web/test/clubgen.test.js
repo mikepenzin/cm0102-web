@@ -163,3 +163,50 @@ test('C55: making one player again fits the league the squad was fitted to (from
   }
   assert.equal(s[4].slot.from, 0, 'the slot names the club whose league it fits');
 });
+
+// A division of clubs of many nations (the game's "A Lower Division", 92 nations): its foreign share is read from the
+// clubs of the made club's own nation there (the owner, 8 December 2026); a league of one nation is read as before.
+function mixedLeague() {
+  const ds = new DataSet(fakeDataSet({ mixed: true }));
+  const add = (club, nation, k) => ds.add({ first: `M${club}x${k}`, second: `N${club}x${k}`, common: '', born: { year: 1978, month: 3, day: 1 + k }, nation, nation2: -2,
+    club, contractEnd: null, ca: 60 + k, pa: 90 + k, positions: [1, 1, 20, 1, 1, 1, 1, 1, 1, 1, 20, 1], attrs: Object.fromEntries(ATTRIBUTES.map((a) => [a.name, 10])) });
+  for (let k = 0; k < 10; k++) { add(3, k < 9 ? 0 : 1, k); add(4, 2, k); add(5, 3, k); add(6, 1, k); }   // Roma Test: 9 Italians and 1 Argentine
+  for (const [table, stem] of [[13, 'Nome'], [14, 'Cognome']]) {             // 30 names of Italy and of Argentina
+    for (const [nation, tag] of [[0, ''], [1, 'Ar']]) {
+      for (let k = 0; k < 30; k++) {
+        const r = new Uint8Array(60), dv = new DataView(r.buffer), text = `${stem}${tag}${k}`;
+        for (let c = 0; c < text.length; c++) r[c] = text.charCodeAt(c);
+        dv.setInt32(0x33, ds.count(table), true); dv.setInt32(0x37, nation, true); r[0x3b] = 1;
+        ds.append(table, r);
+      }
+    }
+  }
+  return new DataSet({ ...fakeDataSet({ mixed: true }), ...ds.output() });
+}
+
+test('a division of many nations: the league read from the clubs of the made club\'s nation there', () => {
+  const ds = mixedLeague();
+  const p = leagueProfile(ds, 2, { exclude: 2 });                     // Pro Test (Italy), A Lower Division
+  assert.equal(p.ca.length, 10, 'Roma Test\'s players only, not Rio, Paris and Plata Test\'s');
+  assert.ok(Math.abs(p.foreign - 0.1) < 1e-9, `foreign ${p.foreign}`);
+  assert.equal(p.mixed, true);
+  assert.equal(leagueProfile(ds, 0).mixed, false, 'Serie A, one nation: as before');
+  const s = makeSquad(ds, 2, { style: 'pro', seed: 3 });
+  assert.ok(s.filter((x) => x.nation === 0).length >= 16, `Italians ${s.filter((x) => x.nation === 0).length} of 22`);
+  assert.ok(s.every((x) => x.nation === 0 || x.nation === 1), 'foreigners of the nations of those clubs only');
+});
+
+test('C63: a club alone for its nation in a division of many nations: the nation\'s clubs elsewhere, else the whole division; never a flat CA 60', () => {
+  const ds = mixedLeague();
+  // Rio Test, Brazil's only club anywhere: the whole division (Roma, Paris and Plata Test's 30 players).
+  const rio = leagueProfile(ds, 4, { exclude: 4 });
+  assert.deepEqual([rio.basis, rio.ca.length], ['division', 30]);
+  const s = makeSquad(ds, 4, { style: 'pro', seed: 3 });
+  assert.ok(new Set(s.map((x) => x.ca)).size > 3, `a spread of CA, not 22 x 60: ${s.map((x) => x.ca)}`);
+  // Plata Test, Argentina's only club there, with Juventus made Argentine: the nation's clubs elsewhere.
+  new DataView(ds.row(0, 0).buffer, ds.row(0, 0).byteOffset).setInt32(0x53, 1, true);
+  const plata = leagueProfile(ds, 6, { exclude: 6 });
+  assert.deepEqual([plata.basis, plata.ca.length], ['nation', 2], 'Del Piero and Buffon');
+  assert.equal(leagueProfile(ds, 2, { exclude: 2 }).basis, 'nation-in-division', 'Pro Test: Roma Test, as before');
+  assert.equal(leagueProfile(ds, 1).basis, 'league');
+});

@@ -22,7 +22,7 @@ const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 
 // The game's data: Juventus with 40 more players (Serie A), names of Italy and Argentina; Milan (Serie B) empty.
 function gameData() {
-  const ds = new DataSet(fakeDataSet());
+  const ds = new DataSet(fakeDataSet({ mixed: true }));
   for (let k = 0; k < 40; k++) {
     ds.add({ first: `F${k}`, second: `S${k}`, common: '', born: { year: 1970 + (k % 14), month: 3, day: 1 + (k % 28) }, nation: k % 4 === 0 ? 1 : 0,
       nation2: -2, club: 0, contractEnd: null, ca: 52 + 2 * k, pa: 82 + 2 * k, positions: [k % 8 === 0 ? 20 : 1, 1, k % 8 === 0 ? 1 : 20, 1, 1, 1, 1, 1, 1, 1, 20, 1],
@@ -40,7 +40,7 @@ function gameData() {
   for (const n of SUR) nameRow(14, n, 0);
   for (const n of ['Diego', 'Pablo', 'Javier']) nameRow(13, n, 1);
   for (const n of ['Gomez', 'Lopez', 'Diaz']) nameRow(14, n, 1);
-  return { ...fakeDataSet(), ...ds.output() };
+  return { ...fakeDataSet({ mixed: true }), ...ds.output() };
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'cm0102-ownclub-check-'));
@@ -107,12 +107,34 @@ try {
       && await visible(p, '#editor-tab-players') && !(await visible(p, '#editor-tab-scout')) && !(await visible(p, '#editor-tab-clubs')));
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
+    await p.selectOption('#oc-league', { label: 'Italian Serie A' });
     const keyRow = p.locator('#editor-ownclub [data-oc-club]:has-text("Juventus")');
     check(`${label}: a key club is greyed and cannot be picked`, await keyRow.isDisabled()
       && /looks for this club/.test(await keyRow.textContent()));
+    // A division of clubs of many nations: the warning that a club made there plays no league fixtures.
+    await p.selectOption('#oc-nation', { label: 'Italy' });
+    await p.selectOption('#oc-league', { label: 'A Lower Division' });
+    await p.click('#editor-ownclub [data-oc-club]:has-text("Pro Test")');
+    await p.waitForSelector('#oc-next');
+    check(`${label}: a division of many nations warns that a club made there plays no league fixtures`,
+      /plays in no league/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
+    // Roma Test, the other Italian club there, has no players in this data: Italy's clubs anywhere (Juventus).
+    check(`${label}: … and says its squad fits Italy's clubs in the game (the other Italian club there has no players)`,
+      /A Lower Division has no other club of Italy with players: its squad is made to fit the clubs of Italy in the game/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
+    if (touch) await p.click('#editor-form .ed-back');
+    // C63: Rio Test is Brazil's only club anywhere: the squad fits the whole division, and the panel says so.
+    await p.selectOption('#oc-nation', { label: 'Brazil' });
+    await p.click('#editor-ownclub [data-oc-club]:has-text("Rio Test")');
+    await p.waitForSelector('#oc-next');
+    check(`${label}: a club alone for its nation there: its squad fits the whole division, and the panel says so (C63)`,
+      /Brazil has no other club with players in the game: its squad is made to fit the whole of A Lower Division/.test(await p.textContent('#editor-form')) && !/clubs of Brazil in it/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
+    if (touch) await p.click('#editor-form .ed-back');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     await p.click('#editor-ownclub [data-oc-club]:has-text("AC Milan")');
     await p.waitForSelector('#oc-next');
+    check(`${label}: a league of one nation has no such warning`, !/plays in no league/.test(await p.textContent('#editor-form')));
     check(`${label}: a Club Legend: the Early access badge on the panel`, await visible(p, '#editor-form .early-badge'));
     await shot(p, `own-club-1-${label}`);
     const nextAt = await boxes(p, '#oc-next');
@@ -204,6 +226,7 @@ try {
       && /Lee Hand/.test(await p.textContent('#editor-results')));
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     check(`${label}: the tab starts again; the made club is in its league under its name`, /Harbour Rovers/.test(await p.textContent('#editor-ownclub')));
     // Create player: the new-player form as Create player; a 16-year-old with potential 200 for the made club.
@@ -243,6 +266,7 @@ try {
     const { ctx, p } = await dataSetOn({ width: 1280, height: 820 }, false, ME.open);
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     await p.click('#editor-ownclub [data-oc-club]:not([disabled])');
     await p.waitForSelector('#oc-next');

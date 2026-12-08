@@ -95,15 +95,27 @@ function people(ds) {
 
 // The league of club `id` as the generator reads it: the CA and PA (above 0) of the players of the clubs of its
 // division, sorted, leaving out the players of club `exclude` (the made club: its own players, old or made, are not
-// the league it is fitted to); the share of them of another nation than the club's and those nations (most first); the
+// the league it is fitted to). A division whose clubs are of many nations (no nation holds half of them: the game's
+// data has two, "A Lower Division" of 92 nations and "A Premier Division" of 79, which gather the clubs of no league)
+// is read from the clubs of the club's own nation there (mixed: true; the owner, 8 December 2026), so its foreign
+// share is that nation's, as in a league; every other division of the data holds one nation, or one with 86% or more; the share of them of another nation than the club's and those nations (most first); the
 // reputations of its clubs. percentile(kind, q): the value at q (0..100) of 'ca' or 'pa'.
 export function leagueProfile(ds, id, { exclude = -1, people: all = people(ds) } = {}) {
   const club = ds.row(0, id), div = i32(club, 0x57), nation = i32(club, 0x53);
-  const clubs = new Set(), reputations = [];
-  for (let i = 0; i < ds.count(0); i++) {
-    const r = ds.row(0, i);
-    if (div >= 0 && i32(r, 0x57) === div) { clubs.add(i); reputations.push(i16(r, 0x80)); }
+  const rows = [];                                     // [club, its nation, its division, its reputation]
+  for (let i = 0; i < ds.count(0); i++) { const r = ds.row(0, i); rows.push([i, i32(r, 0x53), i32(r, 0x57), i16(r, 0x80)]); }
+  const inDiv = div >= 0 ? rows.filter((r) => r[2] === div) : [];
+  const mixed = mixedOf(inDiv.map((r) => r[1]));
+  // The clubs read (basis): the division (a league); in a division of many nations its clubs of the club's nation,
+  // else, when they have no player with an ability, the nation's clubs anywhere, else the whole division (code review
+  // C63: a club alone for its nation there had nothing to fit, and its squad came out at CA 60 throughout).
+  const rated = (set) => all.some((x) => set.has(x.club) && x.club !== exclude && x.ca > 0);
+  let basis = 'league', chosen = inDiv;
+  if (mixed) {
+    const tries = [['nation-in-division', inDiv.filter((r) => r[1] === nation)], ['nation', rows.filter((r) => r[1] === nation)], ['division', inDiv]];
+    [basis, chosen] = tries.find(([, set]) => rated(new Set(set.map((r) => r[0])))) ?? tries.at(-1);
   }
+  const clubs = new Set(chosen.map((r) => r[0])), reputations = chosen.map((r) => r[3]);
   const ca = [], pa = [], away = new Map();
   let total = 0;
   for (const x of all) {
@@ -121,7 +133,23 @@ export function leagueProfile(ds, id, { exclude = -1, people: all = people(ds) }
     const xs = lists[kind];
     return xs.length ? xs[Math.round(Math.max(0, Math.min(100, q)) / 100 * (xs.length - 1))] : 0;
   };
-  return { division: div, nation, ca, pa, reputations, foreign, foreignNations, foreignWeights: foreignNations.map((n) => away.get(n)), percentile };
+  return { division: div, nation, mixed, basis, ca, pa, reputations, foreign, foreignNations, foreignWeights: foreignNations.map((n) => away.get(n)), percentile };
+}
+
+// Whether clubs of these nations make a division of many nations: none of them holds half of the clubs.
+function mixedOf(nations) {
+  const count = new Map();
+  for (const n of nations) count.set(n, (count.get(n) ?? 0) + 1);
+  return nations.length > 0 && Math.max(...count.values()) * 2 < nations.length;
+}
+
+// Whether club `id`'s division gathers clubs of many nations (leagueProfile), for Create club's warning.
+export function mixedDivision(ds, id) {
+  const div = i32(ds.row(0, id), 0x57);
+  if (div < 0) return false;
+  const nations = [];
+  for (let i = 0; i < ds.count(0); i++) { const r = ds.row(0, i); if (i32(r, 0x57) === div) nations.push(i32(r, 0x53)); }
+  return mixedOf(nations);
 }
 
 // A name row of a nation (see the top). table: { count, text(i), nation(i), weight(i) }. first: the first names' rule.
