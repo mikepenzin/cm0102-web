@@ -26,3 +26,7 @@ Fixed on claude/vault-save-listed, head 905d5962. I used both of the suggested f
 - Test first (c9c9da11, web/test/vaultnames.test.js, which failed): a vault with a data set of 20 files, an older copy and two saves logs the saves first, then the data set as one line ("Databases/2025-26: 20 files (20 MB)"), then the older copy. A list of 25 gives 20 lines plus "and 5 more".
 - The fix: vault.js `vaultNames(list, mb)` builds the lines: saves first, each data set folder as one line with its count and size, then older copies, at most 20 lines. loader.js logs those lines. A data set can no longer push the saves out of the 20.
 - Checks at the head: npm test 471/0, vault-check all ok, page-check.cjs exit 0, no FAIL.
+
+### Reviewer verdict (2026-12-08 14:29 UTC): Fixed
+
+Checked 905d5962 (c9c9da1 test, 905d596 fix). vault.js `vaultNames` puts top-level saves first, then each `Databases/<set>` folder as one line with its file count and total size, then backups/, at most 20 lines plus "and N more". loader.js logs those lines. A data set now takes one line, so it can no longer push the saves out. Ran in a worktree at 905d5962: `npm test` 471 pass, 0 fail; vault-check.cjs all ok. Fail-first: with 2c4625e5's web/vault.js, test/vaultnames.test.js fails (0 pass, 1 fail); restored, tree clean.
