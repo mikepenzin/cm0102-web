@@ -1427,5 +1427,8 @@ export default {
   "Save ({n})": {"one":"Opslaan ({n})","other":"Opslaan ({n})"},
   "A made player of your club.": "Een gemaakte speler van je club.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Bij het begin van een nieuw spel bepaalt het spel het niveau van zijn attributen uit zijn huidige kwaliteit (CA): de attributen hier geven zijn profiel, zijn sterke en zwakke punten.",
-  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.": "{league} bevat clubs uit veel landen en is geen van de competities van het spel: een club die hier wordt gemaakt, speelt geen competitiewedstrijden. Zijn selectie wordt gemaakt naar de clubs uit {nation} daarin.",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} bevat clubs uit veel landen en is geen van de competities van het spel: een club die hier wordt gemaakt, speelt geen competitiewedstrijden.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Zijn selectie wordt gemaakt naar de clubs uit {nation} daarin.",
+  "{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.": "{league} heeft geen andere club uit {nation}: zijn selectie wordt gemaakt naar de clubs uit {nation} in het spel.",
+  "{nation} has no other club in the game: its squad is made to fit the whole of {league}.": "{nation} heeft geen andere club in het spel: zijn selectie wordt gemaakt naar heel {league}.",
 };

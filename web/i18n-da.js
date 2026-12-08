@@ -1427,5 +1427,8 @@ export default {
   "Save ({n})": {"one":"Gem ({n})","other":"Gem ({n})"},
   "A made player of your club.": "En lavet spiller i din klub.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Når et nyt spil starter, sætter spillet niveauet for hans egenskaber ud fra hans nuværende evne (CA): egenskaberne her giver hans profil, hans stærke og svage sider.",
-  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.": "{league} samler klubber fra mange nationer og er ikke en af spillets ligaer: en klub lavet her spiller ingen ligakampe. Dens trup laves efter klubberne fra {nation} i den.",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} samler klubber fra mange nationer og er ikke en af spillets ligaer: en klub lavet her spiller ingen ligakampe.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Dens trup laves efter klubberne fra {nation} i den.",
+  "{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.": "{league} har ingen anden klub fra {nation}: dens trup laves efter klubberne fra {nation} i spillet.",
+  "{nation} has no other club in the game: its squad is made to fit the whole of {league}.": "{nation} har ingen anden klub i spillet: dens trup laves efter hele {league}.",
 };

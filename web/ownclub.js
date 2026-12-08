@@ -134,9 +134,19 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
       <section><p>${esc(t('Your club takes the place of a club of the league you choose: its place in the league, its nation and its fixtures. You choose a style, make the club (name, ground, kits), and the page makes a squad of new players for it. Save, then start a new game on this data set.'))}</p>
       ${c ? `<h4 data-raw>${esc(c.name)}</h4><p class="small"><span data-raw>${esc(c.league)}</span> · ${esc(t('Reputation {reputation} · {n} players', { reputation: c.reputation.toLocaleString(language()), n: c.squad.length }))}${c.stadium ? ` · <span data-raw>${esc(c.stadium.name)}</span> (${c.stadium.capacity.toLocaleString(language())})` : ''}</p>
         <p class="small">${esc(t('Its {n} players become free agents: other clubs can sign them. The game\'s own data stays as it is; only this data set changes.', { n: c.squad.length }))}</p>
-        ${mixedDivision(ds, c.id) ? `<p class="small bad">${esc(t('{league} gathers clubs of many nations and is not one of the game\'s leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.', { league: c.league, nation: ds.nationName(c.nation) }))}</p>` : ''}` : `<p class="small">${esc(t('Pick a club in the list.'))}</p>`}
+        ${mixedDivision(ds, c.id) ? mixedLine(ds, c) : ''}` : `<p class="small">${esc(t('Pick a club in the list.'))}</p>`}
       <p class="small">${esc(t('Some clubs cannot be replaced: the game looks for them by name.'))}</p></section>`;
     if (c) body.classList.add('detail');
+  }
+
+  // A division of clubs of many nations: no league fixtures there, and what the squad is fitted to (leagueProfile's
+  // basis: the nation's clubs in it, else the nation's clubs anywhere, else the whole division; code review C63).
+  function mixedLine(ds, c) {
+    const vars = { league: c.league, nation: ds.nationName(c.nation) }, basis = leagueProfile(ds, c.id, { exclude: c.id }).basis;
+    const fit = basis === 'nation-in-division' ? t('Its squad is made to fit the clubs of {nation} in it.', vars)
+      : basis === 'nation' ? t('{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.', vars)
+        : t('{nation} has no other club in the game: its squad is made to fit the whole of {league}.', vars);
+    return `<p class="small bad">${esc(t('{league} gathers clubs of many nations and is not one of the game\'s leagues: a club made here plays in no league fixtures.', vars))} ${esc(fit)}</p>`;
   }
 
   function formStyle(ds) {

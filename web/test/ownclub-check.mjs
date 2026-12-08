@@ -119,6 +119,16 @@ try {
     await p.waitForSelector('#oc-next');
     check(`${label}: a division of many nations warns that a club made there plays no league fixtures`,
       /plays in no league/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
+    // Roma Test, the other Italian club there, has no players in this data: Italy's clubs anywhere (Juventus).
+    check(`${label}: … and says its squad fits Italy's clubs in the game (the other Italian club there has no players)`,
+      /fit the clubs of Italy in the game/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
+    if (touch) await p.click('#editor-form .ed-back');
+    // C63: Rio Test is Brazil's only club anywhere: the squad fits the whole division, and the panel says so.
+    await p.selectOption('#oc-nation', { label: 'Brazil' });
+    await p.click('#editor-ownclub [data-oc-club]:has-text("Rio Test")');
+    await p.waitForSelector('#oc-next');
+    check(`${label}: a club alone for its nation there: its squad fits the whole division, and the panel says so (C63)`,
+      /whole of A Lower Division/.test(await p.textContent('#editor-form')) && !/clubs of Brazil in it/.test(await p.textContent('#editor-form')), await p.textContent('#editor-form'));
     if (touch) await p.click('#editor-form .ed-back');
     await p.selectOption('#oc-nation', { label: 'Italy' });
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });

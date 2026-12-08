@@ -102,11 +102,20 @@ function people(ds) {
 // reputations of its clubs. percentile(kind, q): the value at q (0..100) of 'ca' or 'pa'.
 export function leagueProfile(ds, id, { exclude = -1, people: all = people(ds) } = {}) {
   const club = ds.row(0, id), div = i32(club, 0x57), nation = i32(club, 0x53);
-  const inDiv = [];
-  for (let i = 0; i < ds.count(0); i++) { const r = ds.row(0, i); if (div >= 0 && i32(r, 0x57) === div) inDiv.push([i, i32(r, 0x53), i16(r, 0x80)]); }
-  const mixed = mixedOf(inDiv.map(([, n]) => n));
-  const clubs = new Set(), reputations = [];
-  for (const [i, n, rep] of inDiv) if (!mixed || n === nation) { clubs.add(i); reputations.push(rep); }
+  const rows = [];                                     // [club, its nation, its division, its reputation]
+  for (let i = 0; i < ds.count(0); i++) { const r = ds.row(0, i); rows.push([i, i32(r, 0x53), i32(r, 0x57), i16(r, 0x80)]); }
+  const inDiv = div >= 0 ? rows.filter((r) => r[2] === div) : [];
+  const mixed = mixedOf(inDiv.map((r) => r[1]));
+  // The clubs read (basis): the division (a league); in a division of many nations its clubs of the club's nation,
+  // else, when they have no player with an ability, the nation's clubs anywhere, else the whole division (code review
+  // C63: a club alone for its nation there had nothing to fit, and its squad came out at CA 60 throughout).
+  const rated = (set) => all.some((x) => set.has(x.club) && x.club !== exclude && x.ca > 0);
+  let basis = 'league', chosen = inDiv;
+  if (mixed) {
+    const tries = [['nation-in-division', inDiv.filter((r) => r[1] === nation)], ['nation', rows.filter((r) => r[1] === nation)], ['division', inDiv]];
+    [basis, chosen] = tries.find(([, set]) => rated(new Set(set.map((r) => r[0])))) ?? tries.at(-1);
+  }
+  const clubs = new Set(chosen.map((r) => r[0])), reputations = chosen.map((r) => r[3]);
   const ca = [], pa = [], away = new Map();
   let total = 0;
   for (const x of all) {
@@ -124,7 +133,7 @@ export function leagueProfile(ds, id, { exclude = -1, people: all = people(ds) }
     const xs = lists[kind];
     return xs.length ? xs[Math.round(Math.max(0, Math.min(100, q)) / 100 * (xs.length - 1))] : 0;
   };
-  return { division: div, nation, mixed, ca, pa, reputations, foreign, foreignNations, foreignWeights: foreignNations.map((n) => away.get(n)), percentile };
+  return { division: div, nation, mixed, basis, ca, pa, reputations, foreign, foreignNations, foreignWeights: foreignNations.map((n) => away.get(n)), percentile };
 }
 
 // Whether clubs of these nations make a division of many nations: none of them holds half of the clubs.

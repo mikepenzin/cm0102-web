@@ -66,6 +66,12 @@ test('"A Lower Division" (clubs of 92 nations): a German club\'s squad is read f
   }
   assert.ok(german >= 3 * 15, `${german} Germans in three squads of 22`);
   assert.equal(named, german, 'every German with a German first name and surname');
+  // C63: Esbo Bollklubb is Finland's only club in A Lower Division; Finland has 237 clubs: the nation's clubs anywhere.
+  const esbo = ds.clubs().find((c) => c.name === 'Esbo Bollklubb').id, f = leagueProfile(ds, esbo, { exclude: esbo });
+  assert.equal(f.basis, 'nation');
+  assert.ok(f.ca.length > 100, `${f.ca.length} Finnish club players`);
+  const es = makeSquad(ds, esbo, { style: 'pro', seed: 1, attrs: ATTRIBUTES });
+  assert.ok(new Set(es.map((p) => p.ca)).size > 8, `a spread of CA: ${es.map((p) => p.ca)}`);
   const exeter = ds.clubs().find((c) => c.name === 'Exeter City').id, e = leagueProfile(ds, exeter, { exclude: exeter });
   assert.equal(e.mixed, false);
   assert.ok(e.foreign > 0.18 && e.foreign < 0.26, `English Third Division as before: ${e.foreign}`);

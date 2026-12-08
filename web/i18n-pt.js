@@ -1427,5 +1427,8 @@ export default {
   "Save ({n})": {"one":"Guardar ({n})","many":"Guardar ({n})","other":"Guardar ({n})"},
   "A made player of your club.": "Um jogador criado do teu clube.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Quando começa um jogo novo, o jogo define o nível dos seus atributos a partir da sua habilidade atual (CA): os atributos aqui dão o seu perfil, os seus pontos fortes e fracos.",
-  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.": "{league} junta clubes de muitos países e não é uma das ligas do jogo: um clube criado aqui não joga nenhum jogo de liga. O seu plantel é criado à medida dos clubes de {nation} que lá estão.",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} junta clubes de muitos países e não é uma das ligas do jogo: um clube criado aqui não joga nenhum jogo de liga.",
+  "Its squad is made to fit the clubs of {nation} in it.": "O seu plantel é criado à medida dos clubes de {nation} que lá estão.",
+  "{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.": "{league} não tem nenhum outro clube de {nation}: o seu plantel é criado à medida dos clubes de {nation} no jogo.",
+  "{nation} has no other club in the game: its squad is made to fit the whole of {league}.": "{nation} não tem nenhum outro clube no jogo: o seu plantel é criado à medida de toda a {league}.",
 };

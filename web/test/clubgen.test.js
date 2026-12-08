@@ -195,3 +195,18 @@ test('a division of many nations: the league read from the clubs of the made clu
   assert.ok(s.filter((x) => x.nation === 0).length >= 16, `Italians ${s.filter((x) => x.nation === 0).length} of 22`);
   assert.ok(s.every((x) => x.nation === 0 || x.nation === 1), 'foreigners of the nations of those clubs only');
 });
+
+test('C63: a club alone for its nation in a division of many nations: the nation\'s clubs elsewhere, else the whole division; never a flat CA 60', () => {
+  const ds = mixedLeague();
+  // Rio Test, Brazil's only club anywhere: the whole division (Roma, Paris and Plata Test's 30 players).
+  const rio = leagueProfile(ds, 4, { exclude: 4 });
+  assert.deepEqual([rio.basis, rio.ca.length], ['division', 30]);
+  const s = makeSquad(ds, 4, { style: 'pro', seed: 3 });
+  assert.ok(new Set(s.map((x) => x.ca)).size > 3, `a spread of CA, not 22 x 60: ${s.map((x) => x.ca)}`);
+  // Plata Test, Argentina's only club there, with Juventus made Argentine: the nation's clubs elsewhere.
+  new DataView(ds.row(0, 0).buffer, ds.row(0, 0).byteOffset).setInt32(0x53, 1, true);
+  const plata = leagueProfile(ds, 6, { exclude: 6 });
+  assert.deepEqual([plata.basis, plata.ca.length], ['nation', 2], 'Del Piero and Buffon');
+  assert.equal(leagueProfile(ds, 2, { exclude: 2 }).basis, 'nation-in-division', 'Pro Test: Roma Test, as before');
+  assert.equal(leagueProfile(ds, 1).basis, 'league');
+});
