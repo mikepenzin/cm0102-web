@@ -131,6 +131,56 @@ try {
     await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
     await c.close();
   }
+  // Pause on injury's levels (features.js 'pause-injury-levels'): Off and On were a switch for everyone, so a locked
+  // player keeps those two with the locked line under them; a value that waits (Every knock, chosen as a Club Legend)
+  // shows as On, as the engine runs it. A Club Legend has all four and the badge; open (no key), all four, no badge.
+  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'pause-injury-levels': soon } } };
+  for (const [what, me] of [['pause levels, a Club Legend', member(true, { 'pause-injury-levels': soon })],
+    ['pause levels, no Club Legend', member(false, { 'pause-injury-levels': soon })],
+    ['pause levels, signed out', pauseOut], ['pause levels, open', member(false, {})]]) {
+    const c = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await q.reload();
+    await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+    await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await q.evaluate(() => { window.__options.pause_minor_injury = 'every_knock'; });
+    await q.waitForTimeout(600);
+    await q.evaluate(() => document.getElementById('settings-open').click());
+    await q.waitForSelector('#account[open]');
+    await q.evaluate(() => document.getElementById('settings-tab-patches')?.click());
+    const sel = q.locator('#settings-patches select[data-option="pause_minor_injury"]');
+    const values = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value)).catch(() => []);
+    const chosen = await sel.inputValue().catch(() => '');
+    const row = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]');
+    const badge = await row.locator('.early-badge').count().catch(() => 0);
+    const after = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]/following-sibling::*[position()<=2][contains(@class,"early-locked")]');
+    const lockedLine = await after.count().catch(() => 0);
+    const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
+    const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
+    const all = 'off,on,knocks_20,every_knock';
+    if (what.endsWith('a Club Legend')) {
+      check(`${what}: four levels and the Early access badge`, values.join() === all && chosen === 'every_knock' && badge === 1 && lockedLine === 0 && locks.pause_minor_injury === 0,
+        `${values} ${chosen} badge ${badge} ${JSON.stringify(locks)}`);
+    } else if (what.endsWith('open')) {
+      check(`${what}: four levels, no badge`, values.join() === all && badge === 0 && lockedLine === 0, `${values} badge ${badge}`);
+    } else {
+      check(`${what}: Off and On stay, as On, with the locked line under them${what.endsWith('out') ? ' and Sign in' : ''}`,
+        values.join() === 'off,on' && chosen === 'on' && badge === 0 && lockedLine === 1 && (what.endsWith('out') ? signIn === 1 : signIn === 0)
+        && locks.pause_minor_injury === 1, `${values} ${chosen} line ${lockedLine} signin ${signIn} ${JSON.stringify(locks)}`);
+      // Off is still the player's to choose; a new level is not on offer, so no call can ask for one.
+      await sel.selectOption('off');
+      await q.waitForFunction(() => window.__optionCalls.some(([n, v]) => n === 'pause_minor_injury' && v === 'off'), null, { timeout: 5000 }).catch(() => {});
+      const calls = await q.evaluate(() => window.__optionCalls.filter(([n]) => n === 'pause_minor_injury'));
+      check(`${what}: Off still goes to the engine`, calls.length === 1 && calls[0][1] === 'off', JSON.stringify(calls));
+    }
+    await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
+    await c.close();
+  }
   // Help, Colours: a shortcut to the one Colours row of Settings, Options, on a narrow phone (the supporter email
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],

@@ -42,7 +42,8 @@ typedef enum {
     OPT_SQUAD_NUMBERS_99,      /* switch, off: squad numbers up to 99 (squad_numbers.c) */
     OPT_STAR_PLAYERS,          /* switch, on: a star beside the three best players of a squad list (star_players.c) */
     OPT_ANY_CLUB_FINANCES,     /* switch, on: the finances of any club (club_finances.c) */
-    OPT_PAUSE_MINOR_INJURY,    /* switch, off: a minor injury pauses the match (injury_pause.c) */
+    OPT_PAUSE_MINOR_INJURY,    /* choice, off: off|on|knocks_20|every_knock; an old switch word reads as off or on
+                                * (injury_pause.c) */
     OPT_POSITION_COLOURS,      /* switch, off: positions of the first eleven and Best XI names coloured by fit (position_views.c, best_xi.c) */
     OPT_KEY_ATTRIBUTES,        /* switch, off: the key attributes of a player's position stand out on his profile (position_views.c) */
     OPT_PLAN_INJURED,          /* switch, off: Best XI counts injured players as fit (picker.c planning) */
@@ -85,6 +86,11 @@ enum { HISTORY_APPS_SPLIT = 0, HISTORY_APPS_TOTAL = 1, HISTORY_APPS_LEAGUE = 2 }
 /* Values of OPT_ATTRIBUTE_COLOURS for options_enum (attr_scheme.h has the same numbers). Before 0.8.0 the option
  * was a switch: on in an old settings.txt reads as Bosman, off as Off. */
 enum { ATTRIBUTE_COLOURS_OFF = 0, ATTRIBUTE_COLOURS_BOSMAN = 1, ATTRIBUTE_COLOURS_CLASSIC = 2 };
+
+/* Values of OPT_PAUSE_MINOR_INJURY for options_enum. It was a switch up to the levels (on is the game's own knock
+ * warnings, the old behaviour); knocks_20 and every_knock add the knocks the game only records (injure_player
+ * 0x6d0980), and are early access with the first two open to everyone (options_lock_open). */
+enum { PAUSE_INJURY_OFF = 0, PAUSE_INJURY_GAME = 1, PAUSE_INJURY_KNOCKS_20 = 2, PAUSE_INJURY_EVERY_KNOCK = 3 };
 
 /* Values of OPT_DATABASE for options_enum. */
 enum { DATABASE_3968 = 0, DATABASE_3960 = 1, DATABASE_3965 = 2, DATABASE_CUSTOM = 3 };   /* custom: the value "folder:<name>", a folder in Databases */
@@ -133,6 +139,15 @@ int web_option_lock(const char *name, int locked);
  * when the lock changed. */
 int options_lock(OptionId id, int locked);
 int options_locked(OptionId id);
+/* A choice that was open to everyone before it gained values (pause_minor_injury) is locked in part: its first values
+ * stay open, and only the new ones wait. options_lock then keeps the player's value (no row is taken away),
+ * options_enum reads a new value as the last open one, and options_set, options_set_running and options_check refuse
+ * a new value. options_locked is 0 for such an option; this gives the number of values still open (0: none locked). */
+int options_lock_open(OptionId id);
+/* The values of an option that a lock leaves open (0: a lock takes the whole option), locked or not. */
+int options_open_values(OptionId id);
+/* 1 when value is one of the values a lock leaves open (or the option has no partial lock). */
+int options_open_value(OptionId id, const char *value);
 
 /* The option of a name in the file ("uncapped_attributes"), or -1. */
 int options_find(const char *name);

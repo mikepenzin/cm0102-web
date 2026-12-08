@@ -16,6 +16,7 @@ typedef struct {
     const char *def;           /* the default, as written in the file */
     const char *values;        /* KIND_ENUM: the values, separated by "|" */
     const char *comment;       /* the one comment line before the option in the file */
+    int open;                  /* KIND_ENUM: the values still open to everyone under the early-access lock (0: none) */
 } OptionDef;
 
 static const OptionDef defs[OPT_COUNT] = {
@@ -89,8 +90,10 @@ static const OptionDef defs[OPT_COUNT] = {
     [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "on", NULL,
 #endif
         "any_club_finances = on shows the finances of any club on its Info page, not only those of your own club. The club of another human manager stays private. It changes no money."},
-    [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_SWITCH, "off", NULL,
-        "pause_minor_injury = on pauses the match and opens your tactics after a minor injury of one of your players, at the next stop in play."},
+    [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_ENUM, "off", "off|on|knocks_20|every_knock",
+        "pause_minor_injury = on pauses the match and opens your tactics at the next stop in play after the game's own "
+        "knock warning for one of your players; knocks_20 also after a knock of 20 and up; every_knock after every knock "
+        "to one of your players. Off, on, knocks_20 or every_knock.", 2},
     /* 0.8.0 slice 20 (issues 75, 108, 79): display and planning views only. */
     [OPT_POSITION_COLOURS] = {"position_colours", KIND_SWITCH, "off", NULL,
         "position_colours = on colours the positions text of your first eleven in the squad list, and the names on the Best XI cards, by how well the player suits the position: green for 15 or more, amber for 10 to 14, red below 10. off keeps the original colours. It changes no game decision."},
@@ -198,10 +201,13 @@ static int parse_enum(const char *list, const char *v)
  * was a switch up to 0.7.x, so its on, yes and true read as bosman and its off, no and false as off. */
 static void legacy_word(int id, char *word)
 {
-    if (id != OPT_ATTRIBUTE_COLOURS) return;
+    if (id != OPT_ATTRIBUTE_COLOURS && id != OPT_PAUSE_MINOR_INJURY) return;
     int on = parse_switch(word);
-    if (on >= 0) snprintf(word, TEXT_MAX, "%s", on ? "bosman" : "off");
+    if (on >= 0) snprintf(word, TEXT_MAX, "%s", on ? (id == OPT_ATTRIBUTE_COLOURS ? "bosman" : "on") : "off");
 }
+
+/* Under a partial lock (options_lock_open), whether the word is one of the values still waiting. */
+static int lock_refuses(int id, const char *word);
 
 /* A rule option of off and on takes the words of a switch too. */
 static void rule_switch_word(const OptionDef *d, char *word)
@@ -294,7 +300,7 @@ void options_load(const char *path)
     load_file(path);
     for (int id = 0; id < OPT_COUNT; id++) {
         if (has_running[id]) snprintf(text_value[id], TEXT_MAX, "%s", running_value[id]);
-        if (lock_on[id]) {                                /* still locked (options_lock): the file's value aside */
+        if (lock_on[id] && !defs[id].open) {              /* still locked (options_lock): the file's value aside */
             snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
             snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
         }
@@ -385,7 +391,9 @@ int options_enum(OptionId id)
     if (!loaded) reset();
     if (id >= OPT_COUNT || defs[id].kind != KIND_ENUM) return 0;
     if (is_custom_database((int)id, text_value[id])) return DATABASE_CUSTOM;
-    return parse_enum(defs[id].values, text_value[id]);
+    int index = parse_enum(defs[id].values, text_value[id]);
+    if (lock_on[id] && defs[id].open && index >= defs[id].open) index = defs[id].open - 1;   /* waits: the last open */
+    return index;
 }
 
 /* The option name of a line, in lower case, or "" for a comment or another line. */
@@ -563,7 +571,7 @@ int options_set(OptionId id, const char *value)
     if (!loaded) reset();
     if (options_locked(id)) return 0;                     /* early access: not for this player yet */
     char word[TEXT_MAX];
-    if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
+    if (id >= OPT_COUNT || !normalise((int)id, value, word) || lock_refuses((int)id, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);       /* the running game has the value now */
     has_running[id] = 0;                                  /* the file's value counts again */
     int saved = write_option((int)id, word);
@@ -576,7 +584,7 @@ int options_set_running(OptionId id, const char *value)
     if (!loaded) reset();
     if (options_locked(id)) return 0;
     char word[TEXT_MAX];
-    if (id >= OPT_COUNT || !normalise((int)id, value, word)) return 0;
+    if (id >= OPT_COUNT || !normalise((int)id, value, word) || lock_refuses((int)id, word)) return 0;
     snprintf(text_value[id], TEXT_MAX, "%s", word);
     snprintf(running_value[id], TEXT_MAX, "%s", word);    /* kept over the next options_load */
     has_running[id] = 1;
@@ -593,6 +601,10 @@ int options_lock(OptionId id, int locked)
 {
     if (!loaded) reset();
     if (id >= OPT_COUNT || lock_on[id] == (locked != 0)) return 0;
+    if (defs[id].open) {                                  /* in part: the value stays, options_enum caps it */
+        lock_on[id] = locked != 0;
+        return 1;
+    }
     if (locked) {
         snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
         snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
@@ -603,7 +615,23 @@ int options_lock(OptionId id, int locked)
     return 1;
 }
 
-int options_locked(OptionId id) { return id < OPT_COUNT && lock_on[id]; }
+int options_locked(OptionId id) { return id < OPT_COUNT && lock_on[id] && !defs[id].open; }
+
+int options_lock_open(OptionId id) { return id < OPT_COUNT && lock_on[id] ? defs[id].open : 0; }
+
+int options_open_values(OptionId id) { return id < OPT_COUNT ? defs[id].open : 0; }
+
+int options_open_value(OptionId id, const char *value)
+{
+    char word[TEXT_MAX];
+    if (id >= OPT_COUNT || !defs[id].open) return 1;
+    return normalise((int)id, value, word) && parse_enum(defs[id].values, word) < defs[id].open;
+}
+
+static int lock_refuses(int id, const char *word)
+{
+    return lock_on[id] && defs[id].open && parse_enum(defs[id].values, word) >= defs[id].open;
+}
 
 int options_find(const char *name)
 {
@@ -615,7 +643,7 @@ int options_find(const char *name)
 int options_check(OptionId id, const char *value)
 {
     char word[TEXT_MAX];
-    return id < OPT_COUNT && value && normalise((int)id, value, word);
+    return id < OPT_COUNT && value && normalise((int)id, value, word) && !lock_refuses((int)id, word);
 }
 
 const char *options_name(OptionId id)
