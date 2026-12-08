@@ -94,3 +94,22 @@ test('a file of the wrong size is not taken or kept; the right version and size 
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(kept.get('/game/a?v=1'), '8 bytes!');
 });
+
+// Review C74: the Asyncify engine's limit (limitMs) is for the browser's cache only. A cache that never answers counts
+// as one that failed (opened again, then the server); a download from the server has no limit, however slow.
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`no answer in ${ms} ms`)), ms))]);
+test('limitMs: a cache that never answers goes to the server; a slow download from the server is not cut off', async () => {
+  const hung = { async match() { return new Promise(() => {}); }, async put() {} };
+  const io = ioOf({ cache: hung, server: 'server' });
+  const slowGet = io.get;
+  io.get = async (u) => { await new Promise((r) => setTimeout(r, 200)); return slowGet(u); };
+  const t0 = Date.now();
+  assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
+  assert.ok(Date.now() - t0 >= 250, 'the cache had its 50 ms twice (and again), the server its 200 ms');
+  assert.deepEqual([io.reopens, io.gets], [1, 1]);
+  assert.match(io.logs[0], /took more than/);
+  const fresh = ioOf({ cache: cacheOf(new Map()), server: 'server' });
+  const get = fresh.get;
+  fresh.get = async (u) => { await new Promise((r) => setTimeout(r, 200)); return get(u); };
+  assert.equal(await (await gameFileBlob(fresh, '/game/a?v=1', 'a', null, { fresh: true, limitMs: 50 })).text(), 'server');
+});
