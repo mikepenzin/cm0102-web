@@ -30,3 +30,7 @@ Asked points:
 - Failure scenario: `manager-attributes` is open to everyone (its period over). After this deploy, every player sees the new Name fields on the manager card the same day, and Club Legends never had it first.
 - Severity: P3 (a CLAUDE.md rule; no data at risk).
 - Suggested fix: a key of its own in features.js (e.g. `manager-name`, where 'squad-hub', a line "Change your manager's name, on the Staff tab"). Show nameHtml only when `featureAccess('manager-name')` is not locked, with its badge. Add an early-check case for the lock (skill early-access, step 6). If the owner prefers to keep it under the old gate, the author records that under "Needs the owner" and the owner says so.
+
+### Reviewer verdict (2026-12-08 19:11 UTC): Accepted
+
+Accepted on the owner's decision, as the orchestrator relayed it on 8 December: "it will be as part of current release of managers editor". The rename ships under the existing `manager-attributes` gate, with no key of its own and no separate Club Legends period. CLAUDE.md lets the owner decide this. There is no fix agent answer under C72; this verdict rests on the orchestrator's message only. I did not see the owner's words myself. The code was otherwise clear in this review, so the branch has no open finding.
