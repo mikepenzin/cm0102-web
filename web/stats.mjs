@@ -24,6 +24,7 @@ const KEEP_DAYS = 400;              // daily totals and people idle this long go
 const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
+const FLUSH_TRIES = 3;              // writes of the object that another writer can beat, a flush
 const KEEP_REPORTS = 200;           // reports listed in the object
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
@@ -473,22 +474,42 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     prune(t);
     data.today.ids = [...todayIds];
     dirty = false;
-    let theirs = null;
-    try {
-      const buf = await store.get(KEY);
-      theirs = buf ? JSON.parse(buf.toString()) : null;
-    } catch (e) { dirty = true; log(`stats: not read before the write: ${e.message}`); return false; }
-    // From here to the put nothing waits, so a beat that comes meanwhile lands in the merged object.
-    const merged = theirs ? mergeStats(base, data, theirs) : data;
-    data = merged;
-    base = clone(merged);
-    todayIds.clear();
-    if (data.today?.day === day(now())) for (const id of data.today.ids ?? []) todayIds.add(id);
-    try { await store.put(KEY, Buffer.from(JSON.stringify(merged))); return true; } catch (e) {
-      base = theirs ? clone(theirs) : clone({ ...merged, people: {}, days: {}, reports: [] });   // the changes count again next time
-      dirty = true;
-      log(`stats: not written: ${e.message}`);
-      return false;
+    // Written with If-Match on the version read (If-None-Match when there was none), so a write of another machine or
+    // of the one-off scrub of the reports (scrub-reports.mjs) between the read and the write is merged in, not written
+    // over: on a 412 the object is read again and merged again, a few times at most; then the changes wait for the next
+    // flush. A store without versions (the tests' memory store) is written as before.
+    const versioned = typeof store.getWithEtag === 'function';
+    for (let tries = 1; ; tries++) {
+      let theirs = null, etag = null;
+      try {
+        if (versioned) {
+          const got = await store.getWithEtag(KEY);
+          theirs = got ? JSON.parse(got.body.toString()) : null;
+          etag = got?.etag ?? null;
+        } else {
+          const buf = await store.get(KEY);
+          theirs = buf ? JSON.parse(buf.toString()) : null;
+        }
+      } catch (e) { dirty = true; log(`stats: not read before the write: ${e.message}`); return false; }
+      // From here to the put nothing waits, so a beat that comes meanwhile lands in the merged object.
+      const merged = theirs ? mergeStats(base, data, theirs) : data;
+      data = merged;
+      base = clone(merged);
+      todayIds.clear();
+      if (data.today?.day === day(now())) for (const id of data.today.ids ?? []) todayIds.add(id);
+      const lost = () => { base = theirs ? clone(theirs) : clone({ ...merged, people: {}, days: {}, reports: [] }); };   // the changes count again next time
+      let written;
+      try {
+        written = await store.put(KEY, Buffer.from(JSON.stringify(merged)), versioned ? (etag ? { ifMatch: etag } : { ifAbsent: true }) : undefined);
+      } catch (e) {
+        lost();
+        dirty = true;
+        log(`stats: not written: ${e.message}`);
+        return false;
+      }
+      if (!versioned || written !== null) return true;
+      lost();                                        // another writer came first: read again, merge again
+      if (tries >= FLUSH_TRIES) { dirty = true; log(`stats: not written: the object changed ${tries} times meanwhile; the next flush tries again`); return false; }
     }
   }
 
@@ -555,7 +576,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 // The store of an S3 client (s3.mjs): getBuffer and put; head and presign for the saves that players send.
 export function statsStore(s3) {
   if (!s3) return null;
-  return { get: (key) => s3.getBuffer(key), put: (key, buf) => s3.put(key, buf, { type: 'application/json' }),
+  return { get: (key) => s3.getBuffer(key), getWithEtag: (key) => s3.getWithEtag(key),
+    // ifMatch, ifAbsent (s3.mjs): null when another version is there
+    put: (key, buf, opts = {}) => s3.put(key, buf, { type: 'application/json', ...opts }),
     list: (prefix) => s3.list(prefix), delete: (key) => s3.delete(key), head: (key) => s3.head(key),
     putFile: (key, v, type) => (v?.path ? s3.putFile(key, v, { type }) : s3.put(key, v, { type })),
     ...(s3.presign ? { presign: (method, key, opts) => s3.presign(method, key, opts) } : {}) };

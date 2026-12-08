@@ -364,7 +364,8 @@ Reports stored before that are scrubbed once by `scrub-reports.mjs` on a machine
 /app/web/scrub-reports.mjs"`, a dry run that prints counts only; `--write` for the run): the message and log of each
 automatic report and its entry in `stats/stats.json`, with the patterns and, for an account, its cloud save and data set
 names; each object written with If-Match, nothing deleted, a second run changes nothing. A machine that still holds an
-entry as it was takes the stored one at its next write (`mergeStats`), so the names do not come back.
+entry as it was takes the stored one at its next write (`mergeStats`), and each write of the object is made with
+If-Match on the version it read (read again and merged again on a 412, 3 tries a flush), so the names do not come back.
 The game's own fatal errors show a box "Error" with only "v3.9.68 <source>..cpp <line>" and then exit with -1 (419
 sites in the original, each `gui_show_message_box` 0x5e8290 then `exit(-1)` 0x945934). The runtime logs every box of
 the game with its caller, and a fatal one with the return addresses on its stack (`waits.c`), and the page's error box
