@@ -30,7 +30,7 @@ import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.m
 import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
-import { moveDates, movePhase } from './move.js';
+import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
 import { createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
@@ -492,7 +492,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
-  const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;
+  const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
   const wwwHost = (() => { try { const h = new URL(canonical).host; return h && !h.startsWith('www.') ? `www.${h}` : null; } catch { return null; } })();
   const oldHosts = new Set((moveInfo?.from ?? []).map((o) => { try { return new URL(o).host; } catch { return null; } }).filter(Boolean));
@@ -872,12 +872,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
-  const moveDate = /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_MOVE_DATE ?? '') ? process.env.CM_MOVE_DATE : null;
-  const moveTo = (process.env.CM_MOVE_TO ?? process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
-  const moveOld = (process.env.CM_MOVE_OLD ? process.env.CM_MOVE_OLD.split(',') : [process.env.FLY_APP_NAME && `https://${process.env.FLY_APP_NAME}.fly.dev`])
-    .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
-  const move = !channel && moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
-  console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
+  const move = moveFromEnv(process.env, channel);
+  console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${move.start}; the old address runs the game until ${moveDates(move).stops}, sends visitors on ${moveDates(move).ends ?? 'never'} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store, exists: accountThere }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview, move });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);

@@ -1,7 +1,7 @@
 // The move to the new address (move.js): the dates of each step, which names a moved file takes, which settings go.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, movePhase, moveDates, planMove, movableSetting, moveSummary } from '../move.js';
+import { addMonths, movePhase, moveDates, moveFromEnv, planMove, movableSetting, moveSummary } from '../move.js';
 
 const move = { to: 'https://cm0102.app', from: ['https://cm0102-web.fly.dev'], start: '2026-12-01' };
 
@@ -108,6 +108,69 @@ test('the server: files.json names the move; after five months the old address s
     assert.equal(r.headers.get('location'), 'https://cm0102.app/pricing?x=1');
     assert.equal((await get('/', 'cm0102.app')).status, 200, 'the new address itself: served');
     assert.equal((await get('/healthz', 'old.example')).status, 200, 'Fly\'s check still answers');
+  } finally {
+    server.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// The owner's period (8 December 2026): the old address runs the game and Cloud Saves 12 months, then shows only the
+// card, and never sends visitors on (CM_MOVE_STOPS_MONTHS=12, CM_MOVE_ENDS_MONTHS=none).
+test('a longer period: CM_MOVE_STOPS_MONTHS and CM_MOVE_ENDS_MONTHS (none: never sent on)', () => {
+  const env = { CM_MOVE_DATE: '2026-11-29', CM_PUBLIC_URL: 'https://cm0102.app', FLY_APP_NAME: 'cm0102-web' };
+  const base = moveFromEnv(env);
+  assert.deepEqual(base, { to: 'https://cm0102.app', from: ['https://cm0102-web.fly.dev'], start: '2026-11-29' }, 'unset: as before');
+  assert.deepEqual(moveDates(base), { start: '2026-11-29', stops: '2027-02-28', ends: '2027-04-29' });
+  assert.equal(moveFromEnv(env, 'preview'), null, 'never on the preview');
+  assert.equal(moveFromEnv({ ...env, CM_MOVE_DATE: 'soon' }), null);
+  const long = moveFromEnv({ ...env, CM_MOVE_STOPS_MONTHS: '12', CM_MOVE_ENDS_MONTHS: 'none' });
+  assert.deepEqual(moveDates(long), { start: '2026-11-29', stops: '2027-11-29', ends: null });
+  const at = (d, m = long) => movePhase(m, 'https://cm0102-web.fly.dev', Date.parse(`${d}T12:00:00Z`));
+  assert.equal(at('2027-02-28'), 'notice', 'past the old 3 months: still the game');
+  assert.equal(at('2027-04-29'), 'notice', 'past the old 5 months: still the game, not sent on');
+  assert.equal(at('2027-11-28'), 'notice');
+  assert.equal(at('2027-11-29'), 'moveOnly', '12 months on: the card only');
+  assert.equal(at('2040-01-01'), 'moveOnly', 'never gone');
+  // The page gets the dates from files.json (ends null) and works the phase out from them the same way.
+  assert.equal(at('2040-01-01', { ...long, ...moveDates(long) }), 'moveOnly');
+  assert.equal(at('2027-06-01', { ...long, ...moveDates(long) }), 'notice');
+  // Ends as a number of months; a value that makes no sense is the default.
+  assert.equal(moveDates(moveFromEnv({ ...env, CM_MOVE_STOPS_MONTHS: '12', CM_MOVE_ENDS_MONTHS: '18' })).ends, '2028-05-29');
+  assert.deepEqual(moveDates(moveFromEnv({ ...env, CM_MOVE_STOPS_MONTHS: 'x', CM_MOVE_ENDS_MONTHS: '-1' })), moveDates(base));
+  assert.equal(moveDates(moveFromEnv({ ...env, CM_MOVE_STOPS_MONTHS: '12' })).ends, '2027-11-29', 'ends never before stops');
+});
+
+test('the server with the longer period: no 301 at any date; the card only after 12 months; the old address keeps Cloud Saves', async () => {
+  const { createApp } = await import('../server.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-move-long-'));
+  mkdirSync(join(tmp, 'game')); mkdirSync(join(tmp, 'build'));
+  writeFileSync(join(tmp, 'game', 'cm0102.exe'), 'MZ');
+  writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
+  let now = Date.parse('2026-12-10T00:00:00Z');
+  const move = moveFromEnv({ CM_MOVE_DATE: '2026-11-29', CM_PUBLIC_URL: 'https://cm0102.app', CM_MOVE_OLD: 'https://old.example',
+    CM_MOVE_STOPS_MONTHS: '12', CM_MOVE_ENDS_MONTHS: 'none' });
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), move, now: () => now });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { request } = await import('node:http');
+  const get = (path, host) => new Promise((ok, bad) => {
+    const r = request(`${base}${path}`, { headers: host ? { host } : {} }, (res) => {
+      let body = ''; res.on('data', (c) => { body += c; });
+      res.on('end', () => ok({ status: res.statusCode, json: async () => JSON.parse(body) }));
+    });
+    r.on('error', bad); r.end();
+  });
+  try {
+    const files = await (await get('/files.json')).json();
+    assert.deepEqual(files.move, { to: 'https://cm0102.app', from: ['https://old.example'], start: '2026-11-29', stops: '2027-11-29', ends: null });
+    for (const d of ['2026-12-10', '2027-04-30', '2027-11-30', '2031-01-01']) {
+      now = Date.parse(`${d}T12:00:00Z`);
+      assert.equal((await get('/pricing', 'old.example')).status, 200, `${d}: served, never sent on`);
+    }
+    assert.equal(movePhase(files.move, 'https://old.example', Date.parse('2027-12-01T00:00:00Z')), 'moveOnly', 'the page: the card only');
   } finally {
     server.close();
     rmSync(tmp, { recursive: true, force: true });

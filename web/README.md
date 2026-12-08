@@ -678,6 +678,8 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
 | `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
 | `CM_MOVE_OLD` | the old addresses, comma separated (default `https://<FLY_APP_NAME>.fly.dev`) |
+| `CM_MOVE_STOPS_MONTHS` | months the old address runs the game (and Cloud Saves) from `CM_MOVE_DATE`, then only the move card (default 3) |
+| `CM_MOVE_ENDS_MONTHS` | months after which the old address sends visitors on (301; default 5; `none`: never; never before the stop) |
 | `CM_CLOUD_USERS` | emails with cloud saves, comma-separated |
 | `CM_CLOUD_FOR` | `everyone`: every signed-in account has cloud saves |
 | `CM_PRICE` | the monthly price of the Squad Player level on Buy Me a Coffee, which the page and the pricing page name (default `$5 a month`). No page names another level's price, and the terms name no amount: each level's price is its own there |
@@ -1635,6 +1637,11 @@ page's choices stay at the old address until they are moved. One server serves b
 (YYYY-MM-DD) starts the move, `CM_MOVE_TO` (else `CM_PUBLIC_URL`) is the new address, `CM_MOVE_OLD` (else the app's
 fly.dev address) the old ones; `files.json` gives the page the move and its dates.
 
+The months below are the defaults; `CM_MOVE_STOPS_MONTHS` and `CM_MOVE_ENDS_MONTHS` (`none`: never sent on) change
+them, so the card's dates stay true (move.js `moveFromEnv`). The owner's period (8 December 2026): 12 months of the
+game and Cloud Saves at the old address, then the card only, never sent on (`CM_MOVE_STOPS_MONTHS=12`,
+`CM_MOVE_ENDS_MONTHS=none`).
+
 - From the day, for three months: both addresses run the game. The old one shows the move card above the start box:
   Move my saves (or Go to the new address when this browser keeps nothing), and Later (back after a day). The card
   names the last day.
@@ -1643,9 +1650,12 @@ fly.dev address) the old ones; `files.json` gives the page the move and its date
   Saves still left at the old address in a browser stay in that browser, out of the page's reach.
 - `www.` of the public address goes on to the address itself (the sign-in knows only that one).
 - Until then (8 December 2026) the old address is a site of its own for the cloud (cloud.mjs `origin`): a change from its
-  page (the Origin of the address the request came to, and `x-cm`) is taken, its sign-in comes back to it (its Google
-  callback stays registered until month 5) and its sign-out works, so a player there keeps Cloud Saves. Only the
-  addresses the move lists, from its day until month 5; any other Origin is refused as before. A refusal names the site
+  page (the Origin of the address the request came to, and `x-cm`) is taken, its sign-in comes back to it and its
+  sign-out works, so a player there keeps Cloud Saves. For that, its Google callback
+  (`https://<old address>/auth/google/callback`) stays registered in Google's console, and the bucket's CORS rules keep
+  its origin (`corsOrigins`: the fly.dev address is in them by default), for as long as the old address runs (with
+  `CM_MOVE_ENDS_MONTHS=none`: for good). Only the addresses the move lists, from its day until it sends visitors on;
+  any other Origin is refused as before. A refusal names the site
   (`site`, CM_PUBLIC_URL), and the page then says "Cloud Saves work at {site}: open the game there." in place of "sign
   in again" (account.js).
 

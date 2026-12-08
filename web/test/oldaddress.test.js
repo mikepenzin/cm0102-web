@@ -27,7 +27,7 @@ after(() => { for (const s of servers) s.close(); s3fake.close(); google.close()
 
 // A site whose new address is http://127.0.0.1:<port> and whose old one is http://localhost:<port>, the move started
 // on start (YYYY-MM-DD).
-async function site(start) {
+async function site(start, period = {}) {
   let app = null;
   const server = http.createServer((req, res) => app.emit('request', req, res));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -36,7 +36,7 @@ async function site(start) {
   const NEW = `http://127.0.0.1:${port}`, OLD = `http://localhost:${port}`;
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 's'.repeat(40), google: google.google,
-    publicUrl: NEW, cloudFor: 'everyone', log: () => {}, move: { to: NEW, from: [OLD], start } });
+    publicUrl: NEW, cloudFor: 'everyone', log: () => {}, move: { to: NEW, from: [OLD], start, ...period } });
   // The app without the move: after the end it would send the old address on (server.mjs) before the cloud sees it.
   app = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
   return { NEW, OLD };
@@ -104,6 +104,15 @@ test('the old address stays its own site while it runs only the card (month 3 to
   const { OLD } = await site(day(-100));
   const r = await fetch(`${OLD}/auth/logout`, { method: 'POST', headers: { 'x-cm': '1', origin: OLD } });
   assert.equal(r.status, 204);
+});
+
+test('with the owner\'s period (12 months, never sent on) the old address keeps Cloud Saves past the old 5 months, and after 12', async () => {
+  for (const start of [day(-200), day(-400)]) {
+    const { NEW, OLD } = await site(start, { stopsMonths: 12, endsMonths: null });
+    const { cookie } = await signIn(NEW, '9300031');
+    assert.equal((await change(OLD, cookie, { 'x-cm': '1', origin: OLD })).status, 200, start);
+    assert.equal((await change(OLD, cookie, { 'x-cm': '1', origin: 'https://elsewhere.example' })).status, 403, start);
+  }
 });
 
 test('the page: a sync refused as not from this site stops, says once where Cloud Saves work, and the saves here stay', async () => {
