@@ -290,6 +290,15 @@ try {
     check('signed in: only the change goes to the account, which keeps the ones it had', JSON.stringify(posted.at(-1)) === JSON.stringify({ school_wonderkids: 'on' })
       && JSON.stringify(kept) === JSON.stringify({ uncapped_attributes: 'on', school_wonderkids: 'on' }), `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     check('signed in: not kept in the browser instead', !(await w.evaluate(() => localStorage.getItem('cm0102-game-options'))));
+    // Pause on injury follows the account too (it was left out of KEPT_OPTIONS; 8 December 2026).
+    await w.click('#settings-open');
+    await w.click('#settings-tab-patches');
+    await w.waitForSelector('#settings-patches select[data-option="pause_minor_injury"]', { timeout: 10000 });
+    await w.selectOption('#settings-patches select[data-option="pause_minor_injury"]', 'every_knock');
+    await w.waitForTimeout(400);
+    await w.click('#account-close');
+    check('signed in: the pause level goes to the account', JSON.stringify(posted.at(-1)) === JSON.stringify({ pause_minor_injury: 'every_knock' })
+      && kept.pause_minor_injury === 'every_knock', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     // The server does not answer: the change waits in this account's queue; the reload starts with it and sends it again.
     serverUp = false;
     await w.click('#settings-open');
@@ -304,6 +313,7 @@ try {
     await startIn(w);
     await w.waitForTimeout(500);
     check('the reload starts the game with it', await w.evaluate(() => /^faster_days = off$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    check('and with the account\'s pause level', await w.evaluate(() => /^pause_minor_injury = every_knock$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();
