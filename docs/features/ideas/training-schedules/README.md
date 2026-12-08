@@ -14,7 +14,7 @@ every time". The same need as the shortlist: do it once, use it in every save.
 
 ## What it builds on
 
-- Where a club's schedules are stored in the save (`web/savedit.js`, `web/editor.js` already touch training).
+- Where a club's schedules are stored in the save (not found yet: `web/savedit.js` and `web/editor.js` only touch a club's training facilities, not its schedules; find the schedule record in the save first).
 - Account storage for per-player data (as the kept options and cloud saves do).
 
 ## How it would work
