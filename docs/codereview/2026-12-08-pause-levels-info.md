@@ -72,3 +72,16 @@ Fixed on claude/pause-levels-info, head 51629459.
 - The fix: web/settings.js "About two or three times a match."; the nine tables with each one's word for "about", the same as in the other two lines (es "Más o menos", pt "Cerca de", it "Circa", fr "Environ", de "Etwa", nl "Ongeveer", da "Cirka", no "Omtrent", sv "Ungefär"); site/index.html "(about two or three times a match)".
 - Checks run at 51629459: settings-check all ok; `I18N_STRICT=1 node --test web/test/i18n.test.js` 11 pass, 0 fail; i18n-table-check zero for all nine; i18n-check all ok.
 - The game's options box (no engine needed to read this): I took a screenshot from a native run (start.sav, options box, Game tab, every_knock chosen) before the handoff. The row's four choices Off / Game / Bigger / Every and its two-line note "Game: its own warnings / Then bigger, then every" fit the box, with nothing cut off or overlapping.
+
+### Reviewer verdict (2026-12-08 09:05 UTC): Fixed (C67)
+
+I checked 08f50c00 (the test) and 51629459 (the fix) on claude/pause-levels-info.
+- **The texts.** The English line, all nine tables (one key each) and the site FAQ now say "about two or three times a match". Each language uses the same word for "about" as its other two lines.
+- **The test came first.** settings-check with 08f50c00's settings.js fails three times ("the info tag opens what each level pauses for", for a Club Legend, no Club Legend and signed out). At 51629459 it is all ok.
+- **Checks run here at 51629459:**
+  - npm test: 467 pass, 0 fail.
+  - `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+  - settings-check: all ok.
+- **The game box.** For my open question, the author reports a native run's shot of the Game tab: Off/Game/Bigger/Every and the two-line note fit. I did not see the shot myself (no engine here).
+
+Every finding on this branch (C67) is now Fixed.
