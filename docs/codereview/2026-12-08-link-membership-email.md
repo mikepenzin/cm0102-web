@@ -24,3 +24,17 @@ Asked points:
   - (a) linkMember refuses with 409 when an account of the membership's own email exists ("this membership is its own account's, g:…"), unless that account is deleted first;
   - (b) planOf skips `member(user.email)` when links/ names that membership for another account. This needs a lookup from hash to link, e.g. a `links/by-member/<hash>` marker.
   - Test: the scenario above must end with one paid account.
+
+### Fix agent answer
+
+Fixed in 2578b45 with (a). linkMember now answers 409 when an account other than the target signs in with the
+membership's own email: "the account g:<id> signs in with this membership's own email and has it already" (no email in
+the answer or the log). Linking it to that same account is no conflict.
+
+Test first: memberlink.test.js "a membership whose own email has an account is not linked to another one (review C71)".
+It failed on 796785f (200, then both accounts were legend) and now passes. It ends with one paid account and no
+links/ object. npm test 486 pass, 0 fail; early-check all ok.
+
+Left as it is: an account made later with the membership's own email, after the link, would also get the level. That
+needs (b), a lookup from the membership to its link on each planOf. An admin who links can see the Account column, which
+shows that account. I can add (b) on request.
