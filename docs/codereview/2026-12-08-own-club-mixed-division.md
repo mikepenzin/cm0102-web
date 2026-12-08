@@ -106,3 +106,17 @@ as it is (a set of clubs is passed over when none of them has players).
 - ownclub-check now checks both whole sentences: Pro Test, whose Roma Test is there with no players, and Rio Test. It
   failed before the change.
 - Rerun: ownclub-check (desktop and phone), I18N_STRICT=1 i18n.test.js, i18n-check and npm test (466). All pass.
+
+### Reviewer verdict (2026-12-08 05:07 UTC): Fixed (C64)
+
+I checked f92d7b6e on claude/own-club-mixed-division.
+- **The texts.** Both texts now say "with players": "{league} has no other club of {nation} with players" and "{nation} has no other club with players in the game".
+  - The fallback is chosen when a set has no player with a CA above 0. A player with CA 0 is the only difference, which is close enough.
+  - The old texts are gone from all nine tables. 0 files still hold the old key.
+- **ownclub-check.** Lines 123 and 131 now assert the whole new sentences.
+- **Checks run here:**
+  - npm test: 466 pass, 0 fail.
+  - `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+  - `NODE_PATH=$(npm root -g) node test/ownclub-check.mjs`: all ok, desktop and phone. Pro Test's line reads "A Lower Division has no other club of Italy with players: …" and Rio Test's "Brazil has no other club with players in the game: …".
+
+Every finding on this branch (C63, C64) is now Fixed.
