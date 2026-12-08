@@ -60,6 +60,14 @@ test('a cache that fails again, or no longer has the file: it comes from the ser
   assert.equal(kept.get('/game/a?v=1'), 'server');
 });
 
+test('a fresh copy (the Blob the game read from failed: an iPad, 7 December 2026) skips the cache, and goes back in it', async () => {
+  const kept = new Map([['/game/a?v=1', 'cache']]), io = ioOf({ cache: cacheOf(kept), server: 'server' });
+  assert.equal(await (await gameFileBlob(io, '/game/a?v=1', 'Data/city.dat', null, { fresh: true })).text(), 'server');
+  assert.deepEqual([io.reopens, io.gets], [0, 1]);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.get('/game/a?v=1'), 'server');
+});
+
 test('no cache and no server: the error of a file the cache lost, with its key', async () => {
   const io = ioOf({ cache: cacheOf(new Map()) });
   await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'a'), (e) => e.key === 'the browser\'s cache no longer has the game file {path}: load the page again'
