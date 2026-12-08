@@ -35,3 +35,25 @@ test('the names of the user folder: saves, older copies and data sets', () => {
   assert.deepEqual(namesIn(FS).sort(), ['A b.sav', 'A b.sav.1', 'Set one'].sort());
   assert.deepEqual(namesIn(null), []);
 });
+
+// Review C70: the sudden stop's report goes before the game's files are there (no names known), as the server's scrub.
+test('with no names known: a name with brackets before .sav, a data set and a background set', () => {
+  assert.deepEqual(withoutNames([
+    'page: the vault: backups/X (before edit).sav (77 MB)',
+    'page: play Leeds (2).sav: the game opens it',
+    'page: data set My squads chosen for the next new game, 2001/02 (now)',
+    'page: backgrounds: 12 pictures (mine, background set Holiday snaps) for the game, 1280x800',
+  ], []), [
+    'page: the vault: backups/[a save] (77 MB)',
+    'page: [a save]: the game opens it',
+    'page: data set [a data set] chosen for the next new game, 2001/02 (now)',
+    'page: backgrounds: 12 pictures (mine, background set [a set]) for the game, 1280x800',
+  ]);
+});
+
+test('the log lines of a chosen data set and of the background pictures say what the name is', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(src('setspanel.js'), /log\(`page: data set \$\{set\.name\} chosen for the next new game/);
+  assert.match(src('backgrounds.js'), /background set \$\{set\.name\}/);
+});
