@@ -9,7 +9,7 @@ Player instead of Rotation) without starting the talk again.
 
 ## Why
 
-A Club Legend (Matt) asked twice, 8 December 2026. In the game today a refused offer makes the player cool off or
+A Club Legend asked twice, 8 December 2026. In the game today a refused offer makes the player cool off or
 ends the talk; players tell of a community patch that lets the manager go back and change the status.
 
 ## What it builds on
@@ -27,7 +27,7 @@ refusal with the status choice live, or a change of the refusal path.
 ## Where to start
 
 Read the refusal path of the original's contract offer and cite its address in the doc (CLAUDE.md: function map names
-are hints). Ask Matt which patch he means.
+are hints). Ask the player which patch they mean.
 
 ## Checks
 

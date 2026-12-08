@@ -9,7 +9,7 @@ schedule is not built by hand each time.
 
 ## Why
 
-A Club Legend (Matt) asked, 8 December 2026: "can you save training schedules and upload them. I gotta keep making it
+A Club Legend asked, 8 December 2026: "can you save training schedules and upload them. I gotta keep making it
 every time". The same need as the shortlist: do it once, use it in every save.
 
 ## What it builds on
