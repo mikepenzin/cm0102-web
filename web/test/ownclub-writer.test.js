@@ -184,3 +184,29 @@ test('an edit that keeps a player\'s names moves no name count (write)', () => {
   ds.write(0, f);
   assert.equal(ds.row(13, 4)[0x3b], 2);
 });
+
+test('the details applied again (keepSquad): the club\'s squad and its 20 selected stay, every player with it', () => {
+  const files = fakeDataSet({ grounds: 'own' }), ds = new DataSet(files);
+  ds.takeOver(1, made(), KEYS);
+  const a = ds.addMade(player()), b = ds.addMade(player({ names: { first: 1, second: 2, common: 0 } }));
+  const own = ds.addMade(player({ names: { first: 'Sam', second: 'Taylor', common: '' } }));      // Create player: himself
+  const c = ds.row(0, 1), dv = new DataView(c.buffer, c.byteOffset);
+  dv.setInt32(0x1e0, own, true); dv.setInt32(0x1e4, a, true);                                    // a selected line-up
+  const done = ds.takeOver(1, made({ cash: 1000000, kit: { ...made().kit, homeBack: 0 } }), KEYS, { keepSquad: true });
+  assert.deepEqual(done.released, []);
+  assert.deepEqual(squad(ds, 1).slice(0, 4), [a, b, own, -1]);
+  assert.deepEqual([dv.getInt32(0x1e0, true), dv.getInt32(0x1e4, true)], [own, a], 'the selected players stay');
+  assert.deepEqual([ds.read(own).club, ds.read(a).club, ds.row(6, own)[0x3d]], [1, 1, 11]);
+  assert.deepEqual([ds.club(1).cash, ds.club(1).kit.homeBack], [1000000, 0], 'the details are applied');
+});
+
+test('addMade on a full squad: refused before any name row is written; the data set as it was', () => {
+  const files = fakeDataSet(), ds = new DataSet(files);
+  const c = ds.row(0, 1), dv = new DataView(c.buffer, c.byteOffset);
+  for (let k = 0; k < 50; k++) dv.setInt32(0xd7 + 4 * k, 0, true);             // AC Milan's 50 places taken
+  ds.changedFiles.clear();
+  const counts = [13, 14, 15, 6, 10].map((t) => ds.count(t));
+  assert.throws(() => ds.addMade(player({ names: { first: 'Zebedee', second: 'Quaxley', common: '' } })), /50 players already/);
+  assert.deepEqual([13, 14, 15, 6, 10].map((t) => ds.count(t)), counts, 'no new name, staff or player row');
+  assert.deepEqual([...ds.changedFiles], [], 'no table touched');
+});

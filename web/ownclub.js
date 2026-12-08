@@ -242,9 +242,8 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
         for (const r of s.rows) changed(r);
         log(`page: Create club: ${f.name} in the place of ${s.replaced} (${s.style}, ${s.rows.length} players, ${released.length} released)`);
       } else {
-        // The details again: the club as made, its made players joined again (takeOver releases its squad).
-        ds.takeOver(s.club, f, keys);
-        for (const r of s.rows) rejoin(ds, r);
+        // The details again: the club's fields only; its squad stays, the made players and whoever joined it since.
+        ds.takeOver(s.club, f, keys, { keepSquad: true });
         changed(`club:${s.club}`);
       }
       clubsChanged();
@@ -256,14 +255,6 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     } catch (e) {
       say(() => { const why = t(e.key ?? String(e.message), e.vars); return why[0].toUpperCase() + why.slice(1); }, true);
     }
-  }
-
-  // A made player into the made club again, his name rows as they are (no name row counted again).
-  function rejoin(ds, row) {
-    const st = ds.row(6, row), f = ds.read(row);
-    f.names = { first: i32(st, 0x04), second: i32(st, 0x08), common: i32(st, 0x0c) };
-    f.club = s.club;
-    ds.write(row, f);
   }
 
   // The whole squad again: each made row written again in its place (a player made after the squad, with Create player

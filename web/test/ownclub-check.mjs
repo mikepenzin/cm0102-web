@@ -207,6 +207,21 @@ try {
     check(`${label}: Make the whole squad again: 16 players again`, again.length === 16 && again.join() !== after.join());
     check(`${label}: … also after a player was made with Create player, who stays (C62)`, !/only the last/.test(await p.textContent('#editor-note'))
       && (await p.evaluate(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent))), await p.textContent('#editor-note'));
+    // The details applied again with Lee Hand in the made club: he stays in it (its squad is not released again).
+    await p.evaluate(() => document.querySelector('[data-oc-back="details"]').click());   // the squad step's back link
+    await p.waitForSelector('[data-oc="cash"]');
+    await p.fill('[data-oc="cash"]', '4000000');
+    await p.press('[data-oc="cash"]', 'Tab');
+    await p.click('#oc-make');
+    await p.waitForSelector('.oc-squad-row');
+    await p.click('#editor-tab-ownplayer');                                     // the list drawn again, as the data set is now
+    await p.waitForSelector('#editor-ownplayer .ed-row', { state: 'attached' });   // a phone shows the form over the list
+    const lee = await p.evaluate(() => { const r = [...document.querySelectorAll('#editor-ownplayer .ed-row')].find((x) => /Lee Hand/.test(x.textContent)); return r?.textContent ?? ''; });
+    if (touch) await p.click('#editor-form .ed-back');
+    await p.click('#editor-tab-ownclub');
+    await p.waitForSelector('.oc-squad-row');
+    check(`${label}: the details applied again: Lee Hand stays at Harbour Rovers, the squad of 16 stays`, /Harbour Rovers/.test(lee)
+      && (await p.$$('.oc-squad-row')).length === 16 && !/free agent|No club/.test(lee), lee);
     // A made player in the player editor, with the line and Make him again.
     await p.click('.oc-squad-row:nth-child(2) .ed-row');
     await p.waitForSelector('#editor-form [data-f="ca"]');
