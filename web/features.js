@@ -75,7 +75,7 @@ export const FEATURES = [
   // the two new levels are Club Legends' first.
   { key: 'pause-injury-levels', name: 'Option: pause on injury levels',
     title: 'Pause on injury', where: 'patches',
-    line: 'The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.' },
+    line: 'The match can also pause for a bigger knock, or for every knock to one of your players. Off by default.' },
   { key: 'backgrounds', name: 'Backgrounds',
     title: 'Backgrounds', where: 'backgrounds',
     line: "The game's background pictures: a set, or your own." },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)

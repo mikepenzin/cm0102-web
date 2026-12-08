@@ -92,7 +92,7 @@ static const OptionDef defs[OPT_COUNT] = {
         "any_club_finances = on shows the finances of any club on its Info page, not only those of your own club. The club of another human manager stays private. It changes no money."},
     [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_ENUM, "off", "off|on|knocks_20|every_knock",
         "pause_minor_injury = on pauses the match and opens your tactics at the next stop in play after the game's own "
-        "knock warning for one of your players; knocks_20 also after a knock of 20 and up; every_knock after every knock "
+        "knock warning for one of your players; knocks_20 also after a bigger knock; every_knock after every knock "
         "to one of your players. Off, on, knocks_20 or every_knock.", 2},
     /* 0.8.0 slice 20 (issues 75, 108, 79): display and planning views only. */
     [OPT_POSITION_COLOURS] = {"position_colours", KIND_SWITCH, "off", NULL,

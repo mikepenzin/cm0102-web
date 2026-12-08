@@ -18,9 +18,10 @@ import { onLanguage, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// [option, label, note, choices, feature, open]: choices null is On / Off; feature: the option's own key in features.js
+// [option, label, note, choices, feature, open, info]: choices null is On / Off; feature: the option's own key in features.js
 // (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
-// how many of them stay open while the feature is locked (the rest show the locked line under them). The labels and
+// how many of them stay open while the feature is locked (the rest show the locked line under them); info: lines an
+// info tag (ⓘ after the choice) opens under the row, in plain words. The labels and
 // notes as the game's box has them.
 const GROUPS = () => [
   [t('Screen'), [
@@ -45,9 +46,16 @@ const GROUPS = () => [
     // Off and On were the game box's switch for everyone: they stay open under early access (the sixth field), and
     // only the two new levels wait (the engine's partial lock, options_lock_open).
     ['pause_minor_injury', t('Pause on injury'),
-      t('At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.'),
-      [['off', t('Off')], ['on', t('On')], ['knocks_20', t('Knocks of 20 and up')], ['every_knock', t('Every knock to my side')]],
-      'pause-injury-levels', 2],
+      t('At the next stop in play, your tactics open after a knock to one of your players.'),
+      [['off', t('Off')], ['on', t("Game's own warnings")], ['knocks_20', t('Bigger knocks')], ['every_knock', t('Every knock')]],
+      'pause-injury-levels', 2,
+      // The info tag (the owner, 8 December 2026). How often: a 75-day holiday from start.sav, 1014 matches with a knock,
+      // per side and match (bigger knocks: injure_player 0x6d0980 strength 20 and up, the player stays on).
+      [t('Off: the match stops only when one of your players has to come off injured, as it always has.'),
+        t("Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches."),
+        t('Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.'),
+        t('Every knock: after any knock to one of your players, even the lightest. Two or three times a match.'),
+        t('The match stops at the next stop in play and your tactics open, so you can see who was hurt.')]],
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
@@ -132,6 +140,13 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
   }
   // Options (the game's, in its groups) and Patches (the options this site added, one list), both from the engine.
   const drawGame = () => { applyLocks(); drawRows(gameBox, false); drawRows(patchBox, true); };
+  // An info tag (the seventh field of GROUPS): a button after the choice that opens its lines under the row; open stays
+  // open over a redraw (a change, the language).
+  const infoOpen = new Set();
+  const infoTag = (id) => `<button type="button" class="info-tag" data-info="${id}" aria-controls="info-${id}" aria-expanded="${infoOpen.has(id)}"
+    aria-label="${esc(t('What each choice does'))}" title="${esc(t('What each choice does'))}">ⓘ</button>`;
+  const infoText = (id, lines) => `<div class="small info-text" id="info-${id}" data-info-text="${id}"${infoOpen.has(id) ? '' : ' hidden'}>${
+    lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
   function drawRows(box, patches) {
     const a = accessOf();
     if (a.state === 'locked') { box.innerHTML = a.locked; return; }
@@ -145,7 +160,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
     box.innerHTML = badge + GROUPS().map(([group, all]) => [group, all.filter((r) => Boolean(r[4]) === patches && r[0] in v)]).filter(([, rows]) => rows.length)
-      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open]) => {
+      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open, info]) => {
       const own = feature ? accessOf(feature) : OPEN;
       const part = own.state === 'locked' && open > 0;                  // the open choices, the locked line under them
       if (own.state === 'locked' && !part) return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
@@ -154,11 +169,19 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const now = part && !opts.some(([w]) => w === v[id]) ? opts[opts.length - 1][0] : v[id];
       const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${part ? own.locked : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${info ? infoText(id, info) : ''}${part ? own.locked : ''}`;
     }).join('')}`).join('');
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
   }
   for (const box of boxes) box.addEventListener('click', (e) => {                // the locked line (early.js)
+    const tag = e.target.closest('button.info-tag');
+    if (tag) {                                                                    // the info tag: open or shut its text
+      const id = tag.dataset.info, text = box.querySelector(`[data-info-text="${id}"]`);
+      if (infoOpen.has(id)) infoOpen.delete(id); else infoOpen.add(id);
+      if (text) text.hidden = !infoOpen.has(id);
+      tag.setAttribute('aria-expanded', String(infoOpen.has(id)));
+      return;
+    }
     if (e.target.closest('[data-early-signin]')) show('account');
     else if (e.target.closest('.early-join')) joining();
   });

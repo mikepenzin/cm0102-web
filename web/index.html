@@ -441,6 +441,11 @@
   /* Season review (review.js): the seasons, a season's page, its picture. */
   dialog#review { width: min(760px, calc(100vw - 24px)); }
   #review h2 .early-badge { font-size: 11px; }
+  /* An info tag after a setting's choice (settings.js infoTag) and the lines it opens under the row. */
+  .info-tag { margin-left: 6px; padding: 0 6px; min-width: 24px; min-height: 24px; border-radius: 999px; font-size: 13px; line-height: 1;
+    background: none; border: 1px solid var(--muted); color: var(--muted); cursor: pointer; }
+  .info-tag[aria-expanded="true"] { color: inherit; border-color: currentColor; }
+  .info-text { margin: 2px 0 8px; } .info-text p { margin: 2px 0; }
   #review .rv-manager { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
   #review select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 6px; max-width: 100%; }
   #review .rv-seasons { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }

@@ -200,9 +200,10 @@ static const char *const cards_text[] = {"Normal", "Small"}, *const cards_word[]
 static const char *const squad_text[] = {"Two", "Three"}, *const squad_word[] = {"two", "three"};
 /* Player History's appearances (history_apps.c): the original's first. */
 static const char *const apps_text[] = {"Split", "Total", "League"}, *const apps_word[] = {"split", "total", "league"};
-/* Pause on injury (injury_pause.c): On is the switch's old on, the game's own knock warnings. Under early access only
- * Off and On show (options_lock_open). */
-static const char *const pause_text[] = {"Off", "On", "20+", "All"};
+/* Pause on injury (injury_pause.c): Game is the switch's old on, the game's own knock warnings. Under early access only
+ * Off and Game show (options_lock_open). */
+/* Short words for the four buttons (the owner, 8 December 2026: no number; knocks_20 is a strength of 20 and up inside). */
+static const char *const pause_text[] = {"Off", "Game", "Bigger", "Every"};
 static const char *const pause_word[] = {"off", "on", "knocks_20", "every_knock"};
 
 /* A label is at most as wide as "Space to continue" in font 3: the label column of classic mode cuts a wider one. */
@@ -232,7 +233,7 @@ static const Row rows[] = {
 #ifndef __EMSCRIPTEN__
     {2, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club finances", ""},
 #endif
-    {2, OPT_PAUSE_MINOR_INJURY, ROW_CHOICE4, "Pause on injury", "On: the game's warnings\n20+, All: your knocks", pause_text,
+    {2, OPT_PAUSE_MINOR_INJURY, ROW_CHOICE4, "Pause on injury", "Game: its own warnings\nThen bigger, then every", pause_text,
      pause_word},
     {2, OPT_CHANGING_RULES, ROW_SWITCH, "Changing rules", "Default for a new game\nSetup Game sets each game"},
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},

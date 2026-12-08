@@ -158,7 +158,7 @@ try {
     const chosen = await sel.inputValue().catch(() => '');
     const row = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]');
     const badge = await row.locator('.early-badge').count().catch(() => 0);
-    const after = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]/following-sibling::*[position()<=2][contains(@class,"early-locked")]');
+    const after = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]/following-sibling::*[position()<=3][contains(@class,"early-locked")]');
     const lockedLine = await after.count().catch(() => 0);
     const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
     const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
