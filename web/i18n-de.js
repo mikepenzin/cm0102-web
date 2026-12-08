@@ -1429,6 +1429,6 @@ export default {
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Wenn ein neues Spiel beginnt, setzt das Spiel das Niveau seiner Attribute aus seiner aktuellen Fähigkeit (CA): Die Attribute hier geben sein Profil, seine Stärken und Schwächen.",
   "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} sammelt Vereine vieler Nationen und ist keine der Ligen des Spiels: Ein hier erstellter Verein spielt keine Ligaspiele.",
   "Its squad is made to fit the clubs of {nation} in it.": "Sein Kader wird nach den Vereinen aus {nation} darin erstellt.",
-  "{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.": "{league} hat keinen anderen Verein aus {nation}: Sein Kader wird nach den Vereinen aus {nation} im Spiel erstellt.",
-  "{nation} has no other club in the game: its squad is made to fit the whole of {league}.": "{nation} hat keinen anderen Verein im Spiel: Sein Kader wird nach der ganzen {league} erstellt.",
+  "{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.": "{league} hat keinen anderen Verein aus {nation} mit Spielern: Sein Kader wird nach den Vereinen aus {nation} im Spiel erstellt.",
+  "{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.": "{nation} hat keinen anderen Verein mit Spielern im Spiel: Sein Kader wird nach der ganzen {league} erstellt.",
 };

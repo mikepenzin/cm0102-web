@@ -140,12 +140,13 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   }
 
   // A division of clubs of many nations: no league fixtures there, and what the squad is fitted to (leagueProfile's
-  // basis: the nation's clubs in it, else the nation's clubs anywhere, else the whole division; code review C63).
+  // basis: the nation's clubs in it, else the nation's clubs anywhere, else the whole division; code review C63). A set
+  // is passed over when it has no club with players (C64: a club of that nation may be there with none).
   function mixedLine(ds, c) {
     const vars = { league: c.league, nation: ds.nationName(c.nation) }, basis = leagueProfile(ds, c.id, { exclude: c.id }).basis;
     const fit = basis === 'nation-in-division' ? t('Its squad is made to fit the clubs of {nation} in it.', vars)
-      : basis === 'nation' ? t('{league} has no other club of {nation}: its squad is made to fit the clubs of {nation} in the game.', vars)
-        : t('{nation} has no other club in the game: its squad is made to fit the whole of {league}.', vars);
+      : basis === 'nation' ? t('{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.', vars)
+        : t('{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.', vars);
     return `<p class="small bad">${esc(t('{league} gathers clubs of many nations and is not one of the game\'s leagues: a club made here plays in no league fixtures.', vars))} ${esc(fit)}</p>`;
   }
 
