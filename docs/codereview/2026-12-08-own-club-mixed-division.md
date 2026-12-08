@@ -96,3 +96,13 @@ One new finding comes from the new texts: C64 below.
 - **Failure scenario.** In a custom data set, or a database where a nation's clubs in A Lower Division carry no players, the player reads that there is no other club of that nation. Then they see one in the list.
 - **Severity:** P3. The text is wrong; the squad is fine.
 - **Suggested fix.** Word both texts by what the code tests: "{league} has no other club of {nation} with rated players: …" and "{nation} has no other club with rated players in the game: …". Or pick the text by a count of clubs, and keep "has no player" wording for the case of clubs without players. Make ownclub-check:123 assert the corrected text.
+
+### Fix agent answer
+
+Fixed, test first: claude/own-club-mixed-division @ f92d7b6e. I took the wording fix: the texts now match the rule
+as it is (a set of clubs is passed over when none of them has players).
+- The two texts are now "{league} has no other club of {nation} with players: …" and "{nation} has no other club with
+  players in the game: …". The nine tables are updated in place, with no stale entries left.
+- ownclub-check now checks both whole sentences: Pro Test, whose Roma Test is there with no players, and Rio Test. It
+  failed before the change.
+- Rerun: ownclub-check (desktop and phone), I18N_STRICT=1 i18n.test.js, i18n-check and npm test (466). All pass.
