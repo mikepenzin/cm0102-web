@@ -34,6 +34,34 @@ So the warning agrees with the original's code. I did not run a game to see the 
 - **Suggested fix.** When the own-nation set less the made club has no players, fall back to a wider set. Either take the whole division for the CA and PA and the own nation only for the foreign share, or take the nation's clubs in its real leagues. Say so in the warning, or leave out its second sentence in that case.
 - **Test.** The case above: a club alone for its nation in a mixed division gets a CA spread from the division, not 22 times 60.
 
+### Fix agent answer
+
+Fixed, test first: claude/own-club-mixed-division @ d86435e8.
+
+- **The fallback.** In a division of many nations, leagueProfile now tries three sets of clubs, in order, and takes
+  the first with a player who has an ability (the made club left out):
+  1. the clubs of the made club's nation in the division;
+  2. that nation's clubs anywhere in the game;
+  3. the whole division.
+
+  It returns which one it used as `basis`. A real league is read as before (`basis` 'league').
+- **The warning.** Its one sentence is now two. The first says the division plays no league fixtures. The second names
+  the basis: the clubs of {nation} in it, or the clubs of {nation} in the game, or the whole of {league}. All three are
+  in ten languages.
+- **The real data.** "A Lower Division" has 11 clubs that are alone for their nation there. Esbo Bollklubb (Finland,
+  237 clubs in all) now fits Finland's clubs, with a spread of CA.
+- **Tests that failed before:**
+  - clubgen.test.js:
+    - Rio Test, Brazil's only club: the whole division (30 players) and a spread of CA, not 22 times 60.
+    - Plata Test, with an Argentine club elsewhere: the nation's clubs.
+    - Pro Test: its nation's clubs in the division, as before.
+  - clubgen-real.test.js: Esbo Bollklubb, basis 'nation', more than 100 players read, a spread of CA.
+  - ownclub-check:
+    - Rio Test's warning names the whole of A Lower Division.
+    - Pro Test's warning names Italy's clubs in the game, because the other Italian club there has no players in that data.
+- **Rerun:** ownclub-check, clubgen-real (with the 3.9.68 Data), npm test, strict i18n and i18n-check all pass.
+
+
 ## Checks run here (worktree at f1f41901)
 
 - npm test: 465 pass, 0 fail.
