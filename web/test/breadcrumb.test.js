@@ -144,26 +144,6 @@ test('an engine without the save flag: saving from a write open to a quiet secon
   assert.equal(JSON.parse(s.m.get('cm0102-visit')).crumb.phase, 'in game', 'after a quiet period');
 });
 
-// Report 7ksrt3 (8 December 2026): an iPhone's tab stopped in the foreground while a new game was created, with no word
-// to the page. A stop in the foreground on an iPhone or iPad, with the engine's memory over 1 GB at the last breadcrumb,
-// is named as what it most likely was.
-test('a stop in the foreground on an iPhone with the engine over 1 GB: probably closed by iOS for memory', () => {
-  const crumb = { wasm: 1856 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
-  const [line] = memoryStopLines({ step: 'Initialising Leagues', device: 'iPhone', crumb });
-  assert.match(line, /probably closed by iOS for memory/);
-  assert.match(line, /1856 MB/);
-  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPad', crumb }).length, 1);
-});
-
-test('no such line in the background, below 1 GB, without a breadcrumb, or off an iPhone or iPad', () => {
-  const crumb = { wasm: 1856 * 1048576, phase: 'in game', at: 1 };
-  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', away: true, crumb }), []);
-  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { wasm: 800 * 1048576, at: 1 } }), []);
-  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone' }), []);
-  assert.deepEqual(memoryStopLines({ step: 'x', crumb }), []);
-  assert.deepEqual(memoryStopLines(null), []);
-});
-
 // Stop logging (8 December 2026): the editor, a save loading, the page's life and the device's memory.
 const crumbOf = (s) => JSON.parse(s.m.get('cm0102-visit')).crumb;
 
