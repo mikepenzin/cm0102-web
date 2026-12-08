@@ -113,3 +113,13 @@ test('limitMs: a cache that never answers goes to the server; a slow download fr
   fresh.get = async (u) => { await new Promise((r) => setTimeout(r, 200)); return get(u); };
   assert.equal(await (await gameFileBlob(fresh, '/game/a?v=1', 'a', null, { fresh: true, limitMs: 50 })).text(), 'server');
 });
+
+// Review C75: the cache's open again (io.reopen, caches.open) has the same limit: a storage that answers neither the
+// match nor the open again still sends the game to the server.
+test('limitMs: a cache whose match and open again both never answer: the server\'s bytes', async () => {
+  const hung = { async match() { return new Promise(() => {}); }, async put() {} };
+  const io = ioOf({ cache: hung, server: 'server' });
+  io.reopen = () => { io.reopens++; return new Promise(() => {}); };
+  assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
+  assert.deepEqual([io.reopens, io.gets], [1, 1]);
+});
