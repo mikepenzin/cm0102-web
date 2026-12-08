@@ -1,0 +1,43 @@
+# Review: claude/own-club-mixed-division (f1f41901)
+
+Reviewed 2026-12-08 04:58 UTC against origin/main (998018c6). One commit: `web/clubgen.js` leagueProfile and mixedDivision, the warning in `web/ownclub.js`, its text in the nine languages, the README, and tests.
+
+What can a player no longer see or do? Nothing. The list of divisions is unchanged; only the squad's fit and a warning change.
+
+## The warning's claim against the game's code
+
+The question asked: does a club in "A Lower Division" or "A Premier Division" really play no league fixtures? Their key ids are [0x9cf764] and [0x9cf6b8], set by set_key_ids at 0x610153 and 0x60fb91. I read every reference to those two ids in the original cm0102.exe: 55 to the first and 4 to the second.
+- **No code builds a competition for either id.** The references are of four kinds:
+  - the resets at 0x60222d and 0x60232f;
+  - the missing-key checks at 0x6069f5 and 0x606d7c;
+  - set_key_ids itself;
+  - compares that treat the division as no division. For example, 0x839a40..0x839a4e takes a club in either division the same way as a club with none (0x839a3c). 0x5254d3 and 0x52553c do the same before a random chance (0x90cfc0).
+- **[0x9cf6b8] has no other use.** Its four references are the reset, the missing-key check, set_key_ids and the compare at 0x839a48.
+- **What the 55 sites do not show.** There is no compare against [0x9cf764] followed by an allocation and a constructor, the shape of a league class's creation.
+
+So the warning agrees with the original's code. I did not run a game to see the fixtures, since there is no game Data here.
+
+## C63: a club whose nation has no other club in the mixed division gets a flat squad of CA 60, and the warning says it fits clubs that are not there
+
+- **Commit:** f1f41901.
+- **Where:**
+  - `web/clubgen.js` leagueProfile, the line `for (const [i, n, rep] of inDiv) if (!mixed || n === nation)`. In a mixed division only the made club's own nation's clubs are read, and the made club itself is then left out (`exclude`).
+  - `web/clubgen.js` makePlayer, the lines `const caAt = (q) => (prof.ca.length ? prof.percentile('ca', q) : 60)` and the matching `paAt` (100).
+  - `web/ownclub.js`, the warning "Its squad is made to fit the clubs of {nation} in it."
+- **What goes wrong.** When the made club is its nation's only club in "A Lower Division" or "A Premier Division", the profile has no players. Every player of the squad then gets the fallback CA 60 and PA 100, whatever the style and the division's real level, and a foreign share of 0. The tab still says the squad fits the clubs of that nation there, and there are none.
+- **How likely.** These two divisions hold clubs of 92 and 79 nations, so some nations most likely have a single club there. I could not count them without the game's Data.
+- **Reproduced** (fakes.mjs `mixed: true`). In A Lower Division I gave Roma Test, Paris Test and Plata Test 10 players each of CA 120..129, and Rio Test (Brazil's only club there) 10 of CA 40.
+  - On this branch: `leagueProfile(ds, 4, { exclude: 4 })` gives mixed true, ca.length 0 and foreign 0. `makeSquad(ds, 4, { style: 'pro', seed: 3 })` makes 22 players, every one of CA 60.
+  - On main, with the same data: CA 123..128, fitted to the division, but all foreign, the bug this branch fixes.
+- **Failure scenario.** A player picks the only club of a small nation in A Lower Division and makes its squad. Every one of the 22 has CA 60, a flat squad with no spread. Make the whole squad again changes nothing about that. The tab tells them it fits that nation's clubs.
+- **Severity:** P3. It is early access, the squad is editable, and it does not break the game.
+- **Suggested fix.** When the own-nation set less the made club has no players, fall back to a wider set. Either take the whole division for the CA and PA and the own nation only for the foreign share, or take the nation's clubs in its real leagues. Say so in the warning, or leave out its second sentence in that case.
+- **Test.** The case above: a club alone for its nation in a mixed division gets a CA spread from the division, not 22 times 60.
+
+## Checks run here (worktree at f1f41901)
+
+- npm test: 465 pass, 0 fail.
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok. The warning is in all nine language tables.
+- The C63 reproduction above, on the branch and on main.
+
+Not run here: clubgen-real (needs the game's Data) and ownclub-check. The author reports both pass.
