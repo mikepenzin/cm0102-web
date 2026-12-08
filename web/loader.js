@@ -10,7 +10,7 @@ import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mou
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { engineUrl, hasJspi, pickEngine } from './engine.js';
+import { engineUrl, hasJspi, pickEngine, readsFromCache } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -1343,9 +1343,16 @@ function unreadableNotice() {
 // An engine whose open and read can wait for the browser's cache: JSPI where the browser has it, or Asyncify (an
 // Asyncify engine built before 8 December 2026 cannot: runEngine finds that out and reads every file into memory).
 // The Asyncify engine of an iPhone held all 467 MB of game files in memory, and iOS closed the tab while a new game was
-// created (report 7ksrt3, 8 December 2026).
-function lazyEngine(chosen) {
-  return chosen?.suspend === 'asyncify' || (chosen?.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function');
+// created (report 7ksrt3, 8 December 2026). The server says where the Asyncify engine reads them (CM_ASYNCIFY_READS,
+// files.json asyncifyReads): webkit (an iPhone, iPad or Safari: WebKit, where the tab's memory ran out), all, or memory
+// (every file in memory, as before: the switch back without a rebuild). A server from before says nothing: memory.
+function lazyEngine(info) {
+  return readsFromCache(info, { webkit: webkit() });
+}
+// Safari or any browser of an iPhone or iPad (all WebKit inside); not Chrome, Edge or Firefox on a computer.
+function webkit() {
+  const ua = navigator.userAgent;
+  return Boolean(appleMobile()) || (/AppleWebKit/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|Android/.test(ua));
 }
 function vaultWanted() {
   if (/[?&]vault=0\b/.test(location.search)) return false;
@@ -1418,7 +1425,7 @@ function runEngine(files, info) {
   // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending: saves and game files. On the
   // Asyncify engine it opens the game files lazily (readsHooked), and keeps no saves; otherwise (or turned off) it is
   // there only to give back what an earlier visit put in it (prepareVault: restore).
-  const lazy = vaultWanted() && lazyEngine(info.chosen);
+  const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
   let hooked = false;                                  // the engine's open and read go through the vault
@@ -2168,7 +2175,7 @@ async function start() {
   const compiled = engineCompiles(info).then((err) => { if (err) { compileError = err; abort.abort(); } });
   // Large game files stay in the cache (LAZY_MIN) when the game can read them from there: a JSPI engine or the Asyncify
   // one (lazyEngine), the vault wanted, and a cache. runEngine falls back to memory if its hook does not take.
-  const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info.chosen);
+  const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info);
   gameCache = cache;
   try {
     files = await download(info.files, cache, (n) => {

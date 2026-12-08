@@ -6,6 +6,10 @@
 // CM_GAME_DIR  the clean files: the free release with the official patch (tools/clean_files/make_clean_files.py),
 //              or the game folder of a Bosman Edition download, which holds the same files
 // CM_WEB_BUILD the browser build folder (default build-web): cm0102_recomp.js, .wasm and seasons/*.tsv
+// CM_ASYNCIFY_READS  how the Asyncify engine reads the large game files (web/README.md, "The game files out of
+//               memory"): webkit (the default: from the browser's cache on an iPhone, iPad or Safari, in memory elsewhere),
+//               all (from the cache on every browser), memory (all in memory, as before 8 December 2026). A switch back
+//               without a rebuild: the page reads it from files.json.
 // CM_WEB_BUILD_ASYNCIFY  a second build folder, of the Asyncify build (default build-web-asyncify, when it is there):
 //              the page of a browser without JSPI (Safari, every iPad browser) runs that one (web/engine.js)
 // PORT, HOST   default 8080 and 127.0.0.1
@@ -522,8 +526,10 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // an admin; mainUrl: the main site, where the others are sent back to. stopped: the preview withdrawn
 // (CM_PREVIEW_STOPPED, cloud-deploy.sh --stop-preview): every visitor goes to the main site. previewAudience(): who the
 // preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
+// CM_ASYNCIFY_READS: where the Asyncify engine's large game files are read from (loader.js, lazyEngine).
+export const ASYNCIFY_READS = ['webkit', 'all', 'memory'];
 export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -662,6 +668,7 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
           engineVersion: inv.engine.wasm ? Math.floor(inv.engine.wasm.mtime).toString(36) : null,
           suspend: inv.suspend,
           engines: inv.engines.map((e) => ({ base: e.base, suspend: e.suspend, version: e.version, bytes: e.wasm.size })),
+          asyncifyReads: ASYNCIFY_READS.includes(asyncifyReads) ? asyncifyReads : 'webkit',   // CM_ASYNCIFY_READS
           shell: SHELL,
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
@@ -871,6 +878,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const second = inv.engines.find((e) => e.dir === asyncifyDir);
   console.log(second ? `second engine, for browsers without JSPI: ${asyncifyDir}/cm0102_recomp.wasm (${mb(second.wasm.size)}, ${second.suspend ?? 'unknown'} build)`
     : 'second engine: none, so Safari and iPad browsers cannot play (web/README.md, "Other browsers")');
+  if (second) console.log(`the Asyncify engine's large game files: ${{ webkit: 'from the browser\'s cache on an iPhone, iPad or Safari, in memory elsewhere', all: 'from the browser\'s cache', memory: 'in memory' }[process.env.CM_ASYNCIFY_READS ?? 'webkit'] ?? 'from the browser\'s cache on an iPhone, iPad or Safari (CM_ASYNCIFY_READS is not webkit, all or memory)'} (CM_ASYNCIFY_READS)`);
   // Statistics: in the bucket when there is one (BUCKET_NAME and the keys), else in memory only. CM_STATS=off: none.
   // A notice to the developer for each report a player sends (notify.mjs): CM_REPORT_WEBHOOK. Its link to the admin page
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.
@@ -976,7 +984,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.

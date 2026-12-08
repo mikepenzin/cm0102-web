@@ -316,6 +316,56 @@ const WEB = path.resolve(__dirname, '..');
         await vault.persist();
         out.gameNotStored = !(await vault.records()).some((rec) => rec.key.startsWith('/game/'));
         out.gameCount = vault.gameFiles;
+        // The Asyncify engine (instantiate with its Asyncify) waits at most waitLimitMs for a read: a read the browser never
+        // ends tries a fresh copy once, then fails with a reason (the game gets EIO), never a hang; a slow read within the
+        // limit reads. Under JSPI (no instantiate with asyncify) there is no limit.
+        const slowVault = createVault({ FS, waitLimitMs: 300 });
+        const lim_A = { State: { Normal: 0, Unwinding: 1, Rewinding: 2 }, state: 0, currData: null, handleSleep() {} };
+        out.limitHooked = slowVault.instantiate({ env: { __syscall_openat: () => 0, fd_read: () => 0 } }, () => {}, 'data:application/wasm;base64,AGFzbQEAAAA=', { asyncify: () => lim_A });
+        const lim_hsize = 2 * MB, lim_hung = [];
+        const lim_never = { size: lim_hsize, slice: () => ({ arrayBuffer: () => new Promise(() => {}) }) };
+        slowVault.gameFile('/game/Data/hung.dat', lim_hsize, async (opts) => { lim_hung.push(opts?.fresh === true); return lim_never; });
+        const lim_hnode = FS.lookupPath('/game/Data/hung.dat').node;
+        const lim_hw = slowVault.openForGame(lim_hnode, 0);
+        if (lim_hw) await lim_hw;
+        const lim_t0 = performance.now();
+        let lim_herr = null;
+        try { const w = slowVault.readForGame(lim_hnode, 0, 64); if (w) await w; } catch (e) { lim_herr = e.message; }
+        out.hung = { ms: Math.round(performance.now() - lim_t0), herr: lim_herr, hung: lim_hung };
+        const lim_ssize = 2 * MB + 5, lim_sbytes = make(2).subarray(0, lim_ssize);
+        const lim_slowBlob = new Blob([lim_sbytes]), lim_sliceOf = lim_slowBlob.slice.bind(lim_slowBlob);
+        lim_slowBlob.slice = (...a) => { const part = lim_sliceOf(...a); return { arrayBuffer: () => new Promise((ok) => setTimeout(() => ok(part.arrayBuffer()), 100)) }; };
+        slowVault.gameFile('/game/Data/slow.dat', lim_ssize, async () => lim_slowBlob);
+        const lim_snode = FS.lookupPath('/game/Data/slow.dat').node;
+        const lim_sw = slowVault.openForGame(lim_snode, 0);
+        if (lim_sw) await lim_sw;
+        let slowErr = null;
+        try { const w = slowVault.readForGame(lim_snode, 1 * MB, 64); if (w) await w; } catch (e) { slowErr = e.message; }
+        const lim_sbuf = new Uint8Array(64), lim_sn = lim_snode.stream_ops.read({ node: lim_snode }, lim_sbuf, 0, 64, 1 * MB);
+        out.slow = { serr: slowErr, n: lim_sn, same: lim_sbuf.every((x, i) => x === pattern(1 * MB + i, 2)) };
+        // Review C74: the limit is for the browser's storage only, not for a download from the server. A fresh copy that
+        // comes slowly but steadily for longer than the limit (0.9 s at 0.3 s: a piece every 0.1 s), and an open whose
+        // source is such a download (the cache lost the file), read the right bytes.
+        const dlSize = 2 * MB + 9, dlBytes = make(4).subarray(0, dlSize);
+        const download = () => new Promise((ok) => { const parts = []; let k = 0; const t = setInterval(() => { parts.push(dlBytes.subarray(k * (dlSize / 9 | 0), k === 8 ? dlSize : (k + 1) * (dlSize / 9 | 0))); if (++k === 9) { clearInterval(t); ok(new Blob(parts)); } }, 100); });
+        const lostBlob = new Blob([dlBytes]);
+        lostBlob.slice = () => ({ arrayBuffer: () => Promise.reject(Object.assign(new Error('The object can not be found here.'), { name: 'NotFoundError' })) });
+        const dlAsked = [];
+        slowVault.gameFile('/game/Data/lost.dat', dlSize, async (opts) => { dlAsked.push(opts?.fresh === true); return opts?.fresh ? download() : lostBlob; });
+        const dlNode = FS.lookupPath('/game/Data/lost.dat').node;
+        const dlOpen = slowVault.openForGame(dlNode, 0);
+        if (dlOpen) await dlOpen;
+        let dlErr = null;
+        try { const w = slowVault.readForGame(dlNode, 1 * MB, 64); if (w) await w; } catch (x) { dlErr = x.message; }
+        const dlBuf = new Uint8Array(64);
+        let dlN = -1;
+        try { dlN = dlNode.stream_ops.read({ node: dlNode }, dlBuf, 0, 64, 1 * MB); } catch (x) { dlErr = dlErr ?? x.message; }
+        out.slowFresh = { dlErr, n: dlN, same: dlBuf.every((x, i) => x === pattern(1 * MB + i, 4)), dlAsked };
+        slowVault.gameFile('/game/Data/missed.dat', dlSize, async () => download());
+        const msNode = FS.lookupPath('/game/Data/missed.dat').node;
+        let msErr = null;
+        try { const w = slowVault.openForGame(msNode, 0); if (w) await w; } catch (x) { msErr = x.message; }
+        out.slowOpen = { msErr, state: msNode.vault };
         // Without the vault (an Asyncify engine): the file is in the user folder, in memory, as before.
         useVault(null);
         out.plainWhy = await storeSave(FS, 'Plain.sav', new Blob([save(1000, 1)]));
@@ -478,6 +528,14 @@ const WEB = path.resolve(__dirname, '..');
     JSON.stringify(r.gameReadAgain));
     check('the page reads it whole through the vault (the editor), and the vault\'s rounds and records leave it alone',
       r.gameBytes?.length === 9 * MB + 77 && r.gameBytes.same && r.gameNotStored === true && r.gameCount === 2, JSON.stringify([r.gameBytes, r.gameNotStored, r.gameCount]));
+    check('the Asyncify engine: a read the browser never ends fails after the limit, with one fresh try, and says why',
+      r.limitHooked === true && r.hung?.herr && /took more than 0.3 s/.test(r.hung.herr) && r.hung.ms >= 550 && r.hung.ms < 3000
+        && JSON.stringify(r.hung.hung) === '[false,true]', JSON.stringify([r.limitHooked, r.hung]));
+    check('the Asyncify engine: a fresh copy from the server that takes longer than the limit, bytes coming all along, is read (review C74)',
+      r.slowFresh && !r.slowFresh.dlErr && r.slowFresh.n === 64 && r.slowFresh.same && JSON.stringify(r.slowFresh.dlAsked) === '[false,true]', JSON.stringify(r.slowFresh));
+    check('the Asyncify engine: an open whose file comes from the server for longer than the limit opens (review C74)',
+      r.slowOpen && !r.slowOpen.msErr && r.slowOpen.state === 'lazy', JSON.stringify(r.slowOpen));
+    check('the Asyncify engine: a slow read within the limit reads the right bytes', r.slow && !r.slow.serr && r.slow.n === 64 && r.slow.same, JSON.stringify(r.slow));
     check('without the vault a save goes into the user folder in memory, as before', r.plainWhy === null && r.plain?.inMemory === 0x416ec + 1000 && r.plain.state === null, JSON.stringify([r.plainWhy, r.plain]));
   } finally {
     await browser.close();
