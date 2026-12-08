@@ -359,6 +359,12 @@ tab visible and an input in the last 5 minutes), how many saves, older copies an
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
 page needs). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
+An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
+Reports stored before that are scrubbed once by `scrub-reports.mjs` on a machine of the site (`fly ssh console -C "node
+/app/web/scrub-reports.mjs"`, a dry run that prints counts only; `--write` for the run): the message and log of each
+automatic report and its entry in `stats/stats.json`, with the patterns and, for an account, its cloud save and data set
+names; each object written with If-Match, nothing deleted, a second run changes nothing. A machine that still holds an
+entry as it was takes the stored one at its next write (`mergeStats`), so the names do not come back.
 The game's own fatal errors show a box "Error" with only "v3.9.68 <source>..cpp <line>" and then exit with -1 (419
 sites in the original, each `gui_show_message_box` 0x5e8290 then `exit(-1)` 0x945934). The runtime logs every box of
 the game with its caller, and a fatal one with the return addresses on its stack (`waits.c`), and the page's error box

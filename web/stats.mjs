@@ -82,7 +82,12 @@ export function mergeStats(base, mine, theirs) {
     ...(out.today?.day === today.day ? out.today.ids : [])])] };
   const kept = new Set((mine.reports ?? []).map((r) => r.key));
   const seen = new Set((base.reports ?? []).map((r) => r.key).filter((k) => !kept.has(k)));   // removed here (90 days)
-  out.reports = [...(mine.reports ?? []), ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key))
+  // An entry this machine has not changed since it read it gives way to the stored one (the one-off scrub of the names,
+  // scrub-reports.mjs, or a later change of another writer); a new one or one changed here stays.
+  const stored = new Map((out.reports ?? []).map((r) => [r.key, r]));
+  const before = new Map((base.reports ?? []).map((r) => [r.key, JSON.stringify(r)]));
+  const ours = (mine.reports ?? []).map((r) => (stored.has(r.key) && before.get(r.key) === JSON.stringify(r) ? stored.get(r.key) : r));
+  out.reports = [...ours, ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key))
     .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, KEEP_REPORTS);
   out.version = 1;
   return out;
