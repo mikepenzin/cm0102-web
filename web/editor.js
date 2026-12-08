@@ -66,7 +66,7 @@ export function dataSetNameProblem(name, taken) {
 // 'member', 'free', 'none'); invite: opens the Account dialog. onPageKey: keyboard.js's, for the tabs' arrow keys (its
 // guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
-export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
+export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -100,7 +100,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   let model = null, kind = null, name = null, edited = new Set(), current = null, backedUp = false, clubs = null, nations = null;
   // The Scout of a saved game: the pane shown ('players' or 'scout'), the players read once (scoutIndex), the filters
   // as typed (kept from one save to the next).
-  let pane = 'players', index = null;
+  let pane = 'players', index = null, playerCount = 0;
   // A saved game's Short Lists (shortlist.js): undefined until read, null when the save has none; the manager whose
   // list the buttons change (kept for the save in localStorage). shortlistAccess(): early access (early.js) of the
   // feature 'shortlist': { state 'open' | 'early' | 'locked', locked: its line, badge }; requestAccess() the same for
@@ -251,6 +251,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   // ---- The home: what can be edited ----
 
   function showHome() {
+    onActivity(null);
     model = null; kind = null; edited = new Set(); current = null; index = null; lists = undefined;
     title.textContent = t('Squad Hub');
     fileLabel.textContent = '';
@@ -341,6 +342,8 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
       model = await SaveGame.open(await readBlob(FS, `${dir}/${file}`));
       log(`page: ${file} opened in the editor: ${model.players().length} players`);
+      playerCount = model.players().length;
+      onActivity({ phase: 'editor open', players: playerCount });
       dirty();
       redrawList();                                   // the Scout, if it was chosen while the save opened
       if (pane === 'players') search.focus();
@@ -384,6 +387,8 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
       clubs = model.clubs();
       nations = model.nations();
       fillClubs();
+      playerCount = model.players().length;
+      onActivity({ phase: 'editor open', players: playerCount });
       log(`page: data set ${n} opened in the editor: ${model.players().length} players${model.shift ? `, its dates ${model.shift} years early (the data of ${model.season}/${String(model.season + 1).slice(2)})` : ''}`);
       if (model.shift) {
         const shift = model.shift, season = `${model.season}/${String(model.season + 1).slice(2)}`;
@@ -1212,8 +1217,12 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     await later();
     try {
       if (kind === 'set') {
+        onActivity({ phase: 'editor writing', players: playerCount });
         const out = model.output();
         let bytes = 0;
+        for (const b of Object.values(out)) bytes += b.length;
+        onActivity({ phase: 'editor writing', players: playerCount, bytes });
+        bytes = 0;
         for (const [f, b] of Object.entries(out)) { FS.writeFile(`${DB_DIR}/${name}/${f}`, b); bytes += b.length; }
         sync();
         const changed = edited.size;
@@ -1238,7 +1247,9 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
         await copyFile(FS, path, `${dir}/backups/${name.replace(/\.sav$/i, '')} (before edit).sav`);
         backedUp = true;
       }
-      const why = await storeSave(FS, name, model.toBlob());
+      const blob = model.toBlob();
+      onActivity({ phase: 'editor writing', players: playerCount, bytes: blob.size });
+      const why = await storeSave(FS, name, blob);
       if (why) throw new Error(why);
       sync();
       log(`page: ${name}: ${edited.size} player(s) edited`);
@@ -1252,6 +1263,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
       redrawList();
       onSaved(name);
     } catch (e) {
+      if (model) onActivity({ phase: 'editor open', players: playerCount });
       say(() => t('Nothing was written: {why}', { why: reason(e) }), true);
       dirty();
     }
@@ -1334,6 +1346,7 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
   $('editor-close').onclick = () => {
     if (edited.size && !confirm(tn(edited.size, { one: '{n} player changed and not saved. Close without saving?', other: '{n} players changed and not saved. Close without saving?' }))) return;
     dialog.close();
+    onActivity(null);
     model = null;
     index = null;
   };

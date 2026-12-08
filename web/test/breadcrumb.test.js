@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -162,4 +162,60 @@ test('no such line in the background, below 1 GB, without a breadcrumb, or off a
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone' }), []);
   assert.deepEqual(memoryStopLines({ step: 'x', crumb }), []);
   assert.deepEqual(memoryStopLines(null), []);
+});
+
+// Stop logging (8 December 2026): the editor, a save loading, the page's life and the device's memory.
+const crumbOf = (s) => JSON.parse(s.m.get('cm0102-visit')).crumb;
+
+test('the editor: the phase "editor open" and "editor writing", with the players and the bytes written', () => {
+  const s = store();
+  const visit = mountVisitMark({ storage: s, now: () => 1000 });
+  const tracker = createCrumbTracker({ visit, module: () => ({ _rt_web_memory_size: () => 1920 * MB }), now: () => 1000 });
+  visit.begin({ step: 'in the game' });
+  tracker.editor({ phase: 'editor open', players: 152000 });
+  assert.deepEqual([crumbOf(s).phase, crumbOf(s).players, crumbOf(s).editorBytes], ['editor open', 152000, undefined]);
+  tracker.editor({ phase: 'editor writing', players: 152000, bytes: 41 * MB });
+  assert.deepEqual([crumbOf(s).phase, crumbOf(s).players, crumbOf(s).editorBytes], ['editor writing', 152000, 41 * MB]);
+  tracker.editor(null);                                     // the editor closed
+  assert.equal(crumbOf(s).phase, 'in game');
+  assert.equal(crumbOf(s).players, undefined);
+  tracker.editor({ phase: 'Arsenal.sav', players: 1 });     // a phase of no known word is no editor
+  assert.equal(crumbOf(s).phase, 'in game');
+  // The report line has both numbers.
+  const line = crumbLines({ crumb: { wasm: 1920 * MB, phase: 'editor writing', players: 152000, editorBytes: 41 * MB, at: 1 } }, 1)[0];
+  assert.match(line, /\(editor writing[^)]*\)/);
+  assert.ok(line.includes('152000 players in the editor') && line.includes('editor writing 41 MB'), line);
+});
+
+test('a save loading: the phase "loading save" with its size, and one log line at the load', () => {
+  const s = store(), logged = [];
+  let step = 'starting the engine';
+  const visit = mountVisitMark({ storage: s, now: () => 1000 });
+  const module = { _rt_web_memory_size: () => 1920 * MB, FS: { stat: () => ({ size: 448.5 * MB }) } };
+  const tracker = createCrumbTracker({ visit, module: () => module, now: () => 1000, log: (l) => logged.push(l) });
+  visit.begin({ step });
+  visit.step('Loading game data');
+  tracker.opened('/user/Arsenal 2011.sav', 'r');            // the engine reads the save
+  tracker.tick();
+  tracker.tick();
+  assert.equal(crumbOf(s).phase, 'loading save');
+  assert.equal(crumbOf(s).loaded, 448.5 * MB);
+  assert.deepEqual(logged, ['page: loading a save of 448.5 MB'], 'once, without the save\'s name');
+  visit.step('in the game');
+  tracker.phaseMayChange();
+  assert.equal(crumbOf(s).phase, 'in game');
+  tracker.opened('/user/Arsenal 2011.sav', 'r');            // the page reads a save later (the cloud sync): not a load
+  tracker.tick();
+  assert.equal(crumbOf(s).phase, 'in game');
+  assert.equal(logged.length, 1);
+});
+
+test('the page\'s life and the device\'s memory in the log: numbers and words, no player data', () => {
+  assert.equal(lifecycleLine('pagehide', 123456), 'page: pagehide 123 s after the page started');
+  assert.equal(lifecycleLine('visibilitychange', 5400, 'hidden'), 'page: visibilitychange (hidden) 5 s after the page started');
+  assert.equal(lifecycleLine('freeze', 0), 'page: freeze 0 s after the page started');
+  assert.equal(deviceMemoryLine({ deviceMemory: 4 }), 'page: device memory 4 GB');
+  assert.equal(deviceMemoryLine({}), 'page: device memory not given');
+  assert.equal(deviceMemoryLine({ deviceMemory: 0 }), 'page: device memory not given');
+  assert.equal(deviceMemoryLine(null), 'page: device memory not given');
 });
