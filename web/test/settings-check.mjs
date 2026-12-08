@@ -163,7 +163,23 @@ try {
     const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
     const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
     const all = 'off,on,knocks_20,every_knock';
+    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens a text that says
+    // what each level pauses for and what a knock's strength of 20 is.
+    const names = await sel.locator('option').evaluateAll((o) => o.map((x) => x.textContent)).catch(() => []);
+    const tag = q.locator('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
+    const tagThere = await tag.count();
+    let infoText = '', infoShut = null;
+    if (tagThere) {
+      infoShut = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').isHidden();
+      await tag.click();
+      infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
+    }
+    // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
+    const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'a match']
+      .every((w) => infoText.includes(w)) && !/20/.test(infoText + names.join('')) && await tag.getAttribute('aria-expanded') === 'true';
+    check(`${what}: the info tag opens what each level pauses for`, infoOk, `${tagThere} ${infoShut} ${infoText.slice(0, 120)}`);
     if (what.endsWith('a Club Legend')) {
+      check(`${what}: the levels in plain words, the stored values as before`, names.join('|') === "Off|Game's own warnings|Bigger knocks|Every knock", names.join('|'));
       check(`${what}: four levels and the Early access badge`, values.join() === all && chosen === 'every_knock' && badge === 1 && lockedLine === 0 && locks.pause_minor_injury === 0,
         `${values} ${chosen} badge ${badge} ${JSON.stringify(locks)}`);
     } else if (what.endsWith('open')) {
