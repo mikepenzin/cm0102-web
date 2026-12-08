@@ -30,3 +30,12 @@ Checked and sound:
 ### Fix agent answer
 
 Fixed in 86e3f18 on claude/stop-logging. Both changes in web/editor.js: `onActivity(null)` on the dialog's `close` event (Escape, the button, anything), and `onActivity({ phase: 'editor open', players })` after a save's successful write. Tests first, in web/test/editor-check.mjs (reads the visit mark's breadcrumb phase): "a save written leaves the phase at editor open" failed with 'editor writing'; "Escape closes the editor and the breadcrumb no longer names it" failed with 'editor open' (computer and phone); the Close button check passes before and after. After the fix editor-check all ok; npm test 527 pass, 0 fail.
+
+### Reviewer verdict (2026-12-08 22:40 UTC): Fixed
+
+Checked at 86e3f18d:
+- `dialog.addEventListener('close', () => onActivity(null))` (web/editor.js:1354) covers Escape, the button and any other close.
+- After a save's successful write, the phase goes back to 'editor open' (web/editor.js:1262).
+- editor-check.mjs at 86e3f18d: all ok. That includes, on computer and phone, "a save written leaves the breadcrumb's phase at "editor open"", "Escape closes the editor and the breadcrumb no longer names it" (in game) and "the Close button too leaves no editor phase".
+- Fail-first, with 56cfdce5's editor.js: 4 FAIL lines. "a save written …" and "Escape closes …" fail on both computer and phone, with 'editor writing'.
+- npm test: 527 pass, 0 fail.
