@@ -17,7 +17,8 @@
  * ret 0x10) records every knock with a type of 0 or more (Injury::record_match_injury 0x62be00, call at 0x6d09ed) but
  * sets +0x1d, the mark 0x6d0b60 looks for, only when the condition drops below 5000 (0x6d0aa1) or stays under
  * attribute*25+7100 (0x6d0b02); a heavier knock that leaves him on (0x6d0ae1) and every lighter one have no mark and no
- * line. The levels knocks_20 and every_knock wrap 0x6d0980 and treat such a knock as the game's own (wait for the side):
+ * line. The levels knocks_20 and every_knock wrap 0x6d0980 and treat such a knock as the game's own (wait for the side),
+ * when the original applied it (it can drop one, review C65; injury_knock.c):
  * knocks_20 a severity of 20 and up, every_knock any. A knock that takes him off (+0x1c set) is the original's pause
  * (line 0x1f56). Only the human manager's side pauses (own).
  *
@@ -25,6 +26,7 @@
  * default: off, on (the game's warnings), knocks_20, every_knock. */
 #include "win.h"
 #include "options.h"
+#include "injury_knock.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -109,17 +111,29 @@ RT_WRAP(006d0b60, engine_injured)
     o_006d0b60();
 }
 
-/* A knock, thiscall (match: type, severity, player, culprit; ret 0x10): read before the original takes its arguments. */
+/* Injury::record_match_injury 0x62be00: the original applied a knock (0x6d09ed). Counted only; nothing changes. */
+static unsigned records;
+void o_0062be00(void);
+RT_WRAP(0062be00, knock_recorded)
+{
+    records++;
+    o_0062be00();
+}
+
+/* A knock, thiscall (match: type, severity, player, culprit; ret 0x10): read before the original takes its arguments.
+ * It pauses only when the original applied it (injury_knock.c). */
 RT_WRAP(006d0980, engine_knock)
 {
     uint32_t match = cpu.ecx, player = rt_arg(2);
     int type = (int8_t)rt_arg(0), severity = (int8_t)rt_arg(1), lv = level();
     int i = lv >= PAUSE_INJURY_KNOCKS_20 ? watched_at(match) : -1;
+    unsigned before = records;
     o_006d0980();
     uint32_t off = player - match - PLAYERS;
-    if (i < 0 || type < 0 || off >= 2 * 0x22d8u || (off % 0x22d8u) % 0x1beu) return;
-    if (lv == PAUSE_INJURY_KNOCKS_20 && severity < 20) return;
-    if ((int8_t)rd8(g_mem, player + 0x19) < 0 || rd8(g_mem, player + 0x1c)) return;   /* off the pitch, or taken off */
+    if (i < 0 || off >= 2 * 0x22d8u || (off % 0x22d8u) % 0x1beu) return;
+    if (!injury_knock_pauses(lv, type, severity, records != before, (int8_t)rd8(g_mem, player + 0x19) >= 0,
+                             rd8(g_mem, player + 0x1c)))
+        return;
     uint32_t side = off / 0x22d8u;
     watched[i].wait[side] = 1;
     watched[i].due[side] = 0;
