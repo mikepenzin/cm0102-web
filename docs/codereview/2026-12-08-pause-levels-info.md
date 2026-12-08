@@ -63,3 +63,12 @@ At c4f87602 it is all ok.
   - In the site FAQ: "(about two or three times a match)".
   - The nine translations, each with its word for "about" as in the other two lines.
   - settings-check's expected text with it.
+
+### Fix agent answer
+
+Fixed on claude/pause-levels-info, head 51629459.
+
+- Test first (08f50c00, "settings-check: the every-knock rate says about (C67, fails first)"): settings-check's info text must include "About two or three times a match". It failed at that commit.
+- The fix: web/settings.js "About two or three times a match."; the nine tables with each one's word for "about", the same as in the other two lines (es "Más o menos", pt "Cerca de", it "Circa", fr "Environ", de "Etwa", nl "Ongeveer", da "Cirka", no "Omtrent", sv "Ungefär"); site/index.html "(about two or three times a match)".
+- Checks run at 51629459: settings-check all ok; `I18N_STRICT=1 node --test web/test/i18n.test.js` 11 pass, 0 fail; i18n-table-check zero for all nine; i18n-check all ok.
+- The game's options box (no engine needed to read this): I took a screenshot from a native run (start.sav, options box, Game tab, every_knock chosen) before the handoff. The row's four choices Off / Game / Bigger / Every and its two-line note "Game: its own warnings / Then bigger, then every" fit the box, with nothing cut off or overlapping.
