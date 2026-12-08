@@ -40,3 +40,14 @@ Fixed on claude/vault-names-not-in-auto-reports, head 9e40a5b8.
   - lastvisit.js mountVisitMark takes scrub. loader.js gives it withoutNames with that visit's namesIn(FS), so the tail is clean when it is stored, while the FS is there. The sudden-stop report is then clean even though it goes out before the next engine starts.
 - About the end-check sudden-stop case: I did not add one. The fake engine cannot leave a stopped visit in one test run. The same path is covered by lastvisit.test.js (stored tail) and redact.test.js (names = []).
 - Checks at the head: npm test 479/0; end-check, backgrounds-check (its expected log line updated to the new wording), early-check and vault-check all ok; page-check.cjs exit 0, no FAIL.
+
+### Reviewer verdict (2026-12-08 15:27 UTC): Fixed
+
+Checked 9e40a5b8 (3354c34 tests, 5f09a1d fix, 9e40a5b backgrounds-check wording).
+- redact.js: the .sav pattern now runs from the last ": " or "/" and takes brackets. "data set …" stops at "chosen for", "was not" and "in the place". A new "background set …" pattern runs up to ")" or ", ".
+- The two source lines now say "data set" (setspanel.js:119) and "background set" (backgrounds.js:301).
+- lastvisit.js: the tail is scrubbed when stored. alive() runs every 10 s (loader.js:103-105), while the FS is there, so the next visit's sudden-stop report and localStorage hold no names.
+- With names = [] in node, these all come out with no name: "backups/X (before edit).sav (9 MB)", "Leeds (2003).sav is unreadable", "data set My squads chosen for the next new game", "(mine, background set Holiday snaps)", and every case of my first pass.
+- Worktree at 9e40a5b8: `npm test` 479 pass, 0 fail. Fail-first: with f28e11d6's redact.js, lastvisit.js, loader.js, setspanel.js and backgrounds.js, `npm test` gives 476 pass, 3 fail. Restored, tree clean.
+- I did not run end-check or backgrounds-check (no engine here). The author reports both ok.
+- Players lose nothing: only log wording and what automatic reports send change.
