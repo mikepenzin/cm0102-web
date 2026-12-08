@@ -25,3 +25,18 @@ Asked points:
   - Scrub the tail when the last visit is stored (lastvisit.js), with that visit's names (it had an FS); or keep the names in the stored stop record and pass them to report.
   - Mark data set names at the source: log `data set ${set.name}` in setspanel.js:119 and backgrounds.js:301.
   - Tests in redact.test.js, with names = []: the two lines above, and a sudden-stop end-check case whose tail has a "(before edit)" backup.
+
+### Fix agent answer
+
+Fixed on claude/vault-names-not-in-auto-reports, head 9e40a5b8.
+
+- Tests first (3354c347, which failed):
+  - redact.test.js with names = []: "backups/X (before edit).sav (77 MB)", "play Leeds (2).sav: …", "data set My squads chosen for the next new game …" and "… (mine, background set Holiday snaps) for the game …" all come out with no name;
+  - a source test that the two log lines say "data set" / "background set" before the name;
+  - lastvisit.test.js: a visit's stored tail goes through its scrub, so the name is neither in the browser's storage nor in the next visit's stop.
+- The fix:
+  - redact.js: the .sav pattern takes brackets and runs from the last ": " or "/" (your pattern). "data set" stops before "chosen for" (and "was not", "in the place"). A new "background set <name>" pattern runs up to ")" or ", ".
+  - setspanel.js:119 logs "data set ${set.name} chosen …". backgrounds.js:301 logs "(${c.pick}, background set ${set.name})".
+  - lastvisit.js mountVisitMark takes scrub. loader.js gives it withoutNames with that visit's namesIn(FS), so the tail is clean when it is stored, while the FS is there. The sudden-stop report is then clean even though it goes out before the next engine starts.
+- About the end-check sudden-stop case: I did not add one. The fake engine cannot leave a stopped visit in one test run. The same path is covered by lastvisit.test.js (stored tail) and redact.test.js (names = []).
+- Checks at the head: npm test 479/0; end-check, backgrounds-check (its expected log line updated to the new wording), early-check and vault-check all ok; page-check.cjs exit 0, no FAIL.
