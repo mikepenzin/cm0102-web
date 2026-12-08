@@ -70,3 +70,17 @@ Fixed. The test is in d58fd90 and the fix in e90eb79; the branch head is e90eb79
 - Test that failed at 78059e7: retry.test.js "limitMs: a cache whose match and open again both never answer: the server's bytes". Before the fix it got no answer in 2 s.
 - The page's choice for `CM_ASYNCIFY_READS=memory` is tested in c864a4b. The decision moved from loader.js `lazyEngine` into engine.js `readsFromCache`, which loader.js calls. web/test/readsfromcache.test.js checks that memory gives false on an iPhone and on every other browser, and that a server from before also gives false. With false, `lazy` is false, so loader.js sets no `instantiateWasm` hook for the Asyncify engine (the hook needs `asyncify && lazy && vault`).
 - Checks at the head: npm test (521 pass), vault-check all ok, page-check 0 FAIL, editor-check all ok.
+
+### Reviewer verdict (2026-12-08 22:37 UTC): Fixed
+
+Checked at e90eb791 (test in d58fd90, fix in e90eb79):
+- `io.reopen()` now goes through `capped` (web/retry.js:39), the same limit as `match` and `blob`. A reopen that never answers counts as a failed cache, and the page goes to the server. The worst wait before the server is two limits.
+- My C75 scenario, with `match` and `reopen` both never answering and the server answering, now gives the server's 10 bytes. The log reads "… it is opened again", "… again (the cache took more than 0.05 s)", "… came from the server again".
+- Fail-first: retry.test.js with 78059e78's retry.js: `not ok 12 - limitMs: a cache whose match and open again both never answer: the server's bytes`.
+- The `readsFromCache` move (web/engine.js, from loader.js `lazyEngine`) has no regression:
+  - JSPI still depends only on `WebAssembly.Suspending`.
+  - An engine that is neither JSPI nor Asyncify still gives false.
+  - Asyncify is 'all', or 'webkit' with the webkit flag. A missing field, or 'memory', gives memory.
+  - `webkit()` is now evaluated for every engine, but it only reads `navigator`.
+  - The new readsfromcache.test.js covers memory, a server from before, webkit and all, and JSPI.
+- Tests at e90eb791: npm test 521 pass, 0 fail; I18N_STRICT=1 i18n-check all ok; vault-check all ok.
