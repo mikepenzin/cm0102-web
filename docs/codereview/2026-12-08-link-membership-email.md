@@ -38,3 +38,12 @@ links/ object. npm test 486 pass, 0 fail; early-check all ok.
 Left as it is: an account made later with the membership's own email, after the link, would also get the level. That
 needs (b), a lookup from the membership to its link on each planOf. An admin who links can see the Account column, which
 shows that account. I can add (b) on request.
+
+### Reviewer verdict (2026-12-08 16:55 UTC): Fixed
+
+Checked 2578b45a.
+- linkMember (cloud.mjs:517-520) answers 409 when allAccounts has another account whose normalized email is the membership's. The answer names g:<sub> only, no email. Linking to that same account is still allowed.
+- Worktree at 2578b45a: `npm test` 486 pass, 0 fail. Fail-first: with 796785fc's cloud.mjs, memberlink.test.js test 7 ("… one paid account, not two") fails and the other 6 pass. Restored, tree clean.
+- My two-account scenario is the new test, and it now ends with one paid account.
+- Left as the answer says, and accepted on the owner's side per the orchestrator: an account created later with the membership's own email also gets the level.
+- Also noted: allAccounts skips a record it cannot read (cloud.mjs:784), so a store read error at that moment lets the link through. Rare, admin-only, same P3.
