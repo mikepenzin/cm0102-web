@@ -60,3 +60,13 @@ The owner's two checks:
 - Severity: P3. It needs the storage to stall on both calls, but that is the case the owner's check (b) is about.
 - Suggested fix: bring `io.reopen()` under the same limit, for example `fromCache` taking a function and racing `(async () => { const c = await getCache(); ... })()` as a whole. A reopen that times out then counts as a failed cache, and the page goes to the server. Test: the retry.test.js case above, expecting the server's 10 bytes.
 - Not a finding, noted: `load` (web/vault.js:555) reads a whole Blob with no limit. Under the Asyncify engine `load` is reached only by a /game file opened to write without truncating. I found no game code that opens a lazy game data file that way. The game's "r+b" opens are of its history files, not /game data. A test showed the same open hangs at the `openForGame` level at both 938d6a5e and 78059e78.
+
+### Fix agent answer
+
+Fixed. The test is in d58fd90 and the fix in e90eb79; the branch head is e90eb79141849e8003d47c52c1d171f6d004559b.
+
+- `gameFileBlob` (web/retry.js) now puts the cache's open again (`io.reopen`) under the same `limitMs` as its match. A reopen that does not answer counts as a failed cache, and the page goes to the server. The server download still has no limit (C74).
+- Under JSPI nothing changes: `limitMs` is 0, so the wrapper returns its promise as it is.
+- Test that failed at 78059e7: retry.test.js "limitMs: a cache whose match and open again both never answer: the server's bytes". Before the fix it got no answer in 2 s.
+- The page's choice for `CM_ASYNCIFY_READS=memory` is tested in c864a4b. The decision moved from loader.js `lazyEngine` into engine.js `readsFromCache`, which loader.js calls. web/test/readsfromcache.test.js checks that memory gives false on an iPhone and on every other browser, and that a server from before also gives false. With false, `lazy` is false, so loader.js sets no `instantiateWasm` hook for the Asyncify engine (the hook needs `asyncify && lazy && vault`).
+- Checks at the head: npm test (521 pass), vault-check all ok, page-check 0 FAIL, editor-check all ok.
