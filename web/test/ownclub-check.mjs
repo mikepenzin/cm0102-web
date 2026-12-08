@@ -240,6 +240,18 @@ try {
     await p.waitForSelector('.oc-squad-row');
     check(`${label}: the details applied again: Lee Hand stays at Harbour Rovers, the squad of 16 stays`, /Harbour Rovers/.test(lee)
       && (await p.$$('.oc-squad-row')).length === 16 && !/free agent|No club/.test(lee), lee);
+    // Another style on the made club keeps the Details as typed (the owner, 8 December 2026): Style, Amateur, Details.
+    const steps = touch ? '#editor-ownclub .oc-steps' : '#editor-form .oc-steps';
+    await p.click(`${steps} [data-oc-step="style"]`);
+    await p.waitForSelector('[name="oc-style"]');
+    await p.check('[name="oc-style"][value="amateur"]');
+    await p.click('#editor-form .oc-steps [data-oc-step="details"]');
+    await p.waitForSelector('[data-oc="cash"]');
+    check(`${label}: another style on a made club keeps the Details as typed`, (await p.inputValue('[data-oc="name"]')) === 'Harbour Rovers'
+      && (await p.inputValue('[data-oc="stadium"]')) === 'The Quay' && /4,000,000/.test(await p.inputValue('[data-oc="cash"]'))
+      && (await p.inputValue('[data-oc="status"]')) === '2', JSON.stringify([await p.inputValue('[data-oc="name"]'), await p.inputValue('[data-oc="cash"]'), await p.inputValue('[data-oc="status"]')]));
+    await p.click('#editor-form .oc-steps [data-oc-step="squad"]');
+    await p.waitForSelector('.oc-squad-row');
     // A made player in the player editor, with the line and Make him again.
     await p.click('.oc-squad-row:nth-child(2) .ed-row');
     await p.waitForSelector('#editor-form [data-f="ca"]');

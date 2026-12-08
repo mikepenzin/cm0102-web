@@ -177,7 +177,9 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
       <section><div class="ed-grid"><label><span>${esc(t('Players in the squad'))}</span><input type="number" inputmode="numeric" min="16" max="30" id="oc-size" value="${s.size}"></label></div>
       <p class="small">${esc(t('16 to 30. Three goalkeepers in 22.'))}</p></section>`;
     form.onchange = (e) => {
-      if (e.target.name === 'oc-style') { s.style = e.target.value; s.details = null; for (const l of form.querySelectorAll('.oc-style')) l.classList.toggle('on', l.querySelector('input').checked); }
+      // Another style sets the Details' starting money until the club is made; a made club keeps the Details as typed
+      // (the owner, 8 December 2026: Apply the details would otherwise write the style's defaults over them).
+      if (e.target.name === 'oc-style') { s.style = e.target.value; if (!s.made) s.details = null; for (const l of form.querySelectorAll('.oc-style')) l.classList.toggle('on', l.querySelector('input').checked); }
       if (e.target.id === 'oc-size') s.size = Math.max(16, Math.min(30, Math.round(Number(e.target.value)) || 22));
     };
     body.classList.add('detail');
