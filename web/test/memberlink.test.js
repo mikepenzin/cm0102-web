@@ -135,3 +135,18 @@ test('a linked membership that renews: the account is not deleted until it is ca
   await hook(coffeeEvent('membership.cancelled', { email: 'renews-linked@example.com', id: 841, status: 'canceled', created: now() + 5 }));
   assert.equal((await b.send('DELETE', '/api/account')).status, 204);
 });
+
+test('a membership whose own email has an account is not linked to another one (review C71): one paid account, not two', async () => {
+  await hook(coffeeEvent('membership.started', { email: 'own@example.com', id: 811, level: 'Club Legend', levelId: 811, created: now() }));
+  const a = await signIn({ sub: '9100071', email: 'own@example.com' });
+  const b = await signIn({ sub: '9100072', email: 'nolevel71@example.com' });
+  assert.equal((await a.me()).level, 'legend', 'the account of its own email has it');
+  const r = await link('g:9100072', hash('own@example.com'));
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /g:9100071/, 'names the account that has it');
+  assert.doesNotMatch(JSON.stringify(await (await link('g:9100072', hash('own@example.com'))).json()), /@/, 'no email in the answer');
+  assert.ok(!s3fake.objects.has('links/9100072.json'));
+  assert.deepEqual([(await a.me()).level, (await b.me()).level], ['legend', 'free'], 'one paid account');
+  // Linking it to the account of its own email changes nothing and is no conflict.
+  assert.equal((await link('g:9100071', hash('own@example.com'))).status, 200);
+});
