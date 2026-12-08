@@ -8,7 +8,7 @@
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, isAway } from './vault.js';
+import { createVault, isAway, vaultNames } from './vault.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
@@ -1298,9 +1298,7 @@ async function finishVault(FS) {
       useVault(vault);
       log(`page: the vault: ${m.files} files (${mb(m.bytes)}) stay in the browser's storage until the game opens them`);
       // Which ones: a player who finds a save gone (looin4, 7 December 2026) sent a report that told only the count.
-      const named = m.list ?? [];
-      for (const f of named.slice(0, 20)) log(`page: the vault: ${f.key.replace(/^\/user\//, '')} (${mb(f.size)})`);
-      if (named.length > 20) log(`page: the vault: and ${named.length - 20} more`);
+      for (const line of vaultNames(m.list ?? [], mb)) log(`page: the vault: ${line}`);
       unreadableNotice();
       return;
     } catch (e) {
