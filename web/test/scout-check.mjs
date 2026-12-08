@@ -494,6 +494,30 @@ try {
     await p.fill('#editor-form [data-hid="Attacking"]', '18');
     await p.locator('#editor-form [data-hid="Attacking"]').dispatchEvent('change');
     await p.selectOption('#editor-form [data-mf="formation"]', '6');
+    // A human manager's name (savedit.js writeManagerName): his own name rows; a blank one is refused.
+    const mn = (k) => p.inputValue(`#editor-form [data-mn="${k}"]`);
+    check('Managers: a human manager\'s name, first name and surname', (await mn('first')) === 'Mike' && (await mn('second')) === 'Penzin', `${await mn('first')} ${await mn('second')}`);
+    await p.fill('#editor-form [data-mn="second"]', '  ');
+    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    check('Managers: a blank surname is refused, the name as it was', (await mn('second')) === 'Penzin' && /first name and a surname/.test(await p.textContent('#editor-note')),
+      await p.textContent('#editor-note'));
+    await p.fill('#editor-form [data-mn="first"]', 'Jamie');
+    await p.locator('#editor-form [data-mn="first"]').dispatchEvent('change');
+    await p.fill('#editor-form [data-mn="second"]', 'Example');
+    await p.locator('#editor-form [data-mn="second"]').dispatchEvent('change');
+    check('Managers: renamed, the heading and his row say so', (await p.textContent('#editor-form h3')).trim() === 'Jamie Example'
+      && (await p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent))).join() === 'Jamie Example', await p.textContent('#editor-form h3'));
+    await p.click('#managers-results [data-mgr]');
+    await p.waitForSelector('#editor-form [data-mn="first"]');
+    check('Managers: opened again, the new name', (await mn('first')) === 'Jamie' && (await mn('second')) === 'Example');
+    // The staff search follows the rename at once, the save not read again (owner's review, 8 December 2026).
+    const staffFound = async (text) => { await p.fill('#managers-search', text); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
+    const byNew = await staffFound('jamie'), byOld = await staffFound('penzin'), other = await staffFound('kastelmann');
+    check('Managers: the staff search finds the new name, not the old one; the other manager as he was',
+      byNew.join() === 'Jamie Example' && byOld.length === 0 && other.join() === 'Klaus Kastelmann', JSON.stringify({ byNew, byOld, other }));
+    await p.fill('#managers-search', '');
+    await p.locator('#managers-search').dispatchEvent('input');
+    await p.selectOption('#managers-job', '');
     check('Managers: a change counts as a change of the save', /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('editor-note').textContent), null, { timeout: 15000 });
@@ -501,6 +525,12 @@ try {
     const { managerAttributes } = await import('../savedit.js');
     const saved = new SaveGame(new Uint8Array(bytes));
     check('Managers: saved, the file has the new Motivating', managerAttributes(saved, players.length + 2)?.attrs.find((x) => x.name === 'Motivating')?.value === 7);
+    const { managerName } = await import('../savedit.js');
+    check('Managers: saved, the file has his new name', JSON.stringify(managerName(saved, players.length + 2)) === JSON.stringify({ first: 'Jamie', second: 'Example' }),
+      JSON.stringify(managerName(saved, players.length + 2)));
+    const summary = (() => { const g = saved.file.read('general.dat'), at = 4 + 0x7e4 + (saved.staff.count - 1 - (players.length + 2)) * 0x78;
+      return String.fromCharCode(...g.subarray(at, at + 0x3c)).replace(/\0[\s\S]*$/, ''); })();
+    check('Managers: saved, the save summary (Save Game Info) has his new name too', summary === 'Jamie Example', summary);
     check('Managers: and his hidden Attacking and preferred formation', managerAttributes(saved, players.length + 2)?.hidden.find((x) => x.name === 'Attacking')?.value === 18
       && managerAttributes(saved, players.length + 2)?.formation === 6);
     await ctx.close();
@@ -509,7 +539,8 @@ try {
     await free.click('#editor-tabs [data-pane="managers"]');
     await free.waitForSelector('#editor-managers', { state: 'visible' });
     await free.waitForTimeout(400);
-    check('Managers, a free player: no values, the Membership invitation', await free.locator('#editor-managers [data-attr]').count() === 0
+    check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor-managers [data-attr]').count() === 0
+      && await free.locator('[data-mn]').count() === 0
       && await free.locator('#managers-invite').count() === 1);
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -518,7 +549,7 @@ try {
     await early.click('#editor-tabs [data-pane="managers"]');
     await early.waitForTimeout(600);
     check('Managers, early for a member who is no Club Legend: the locked line, no values', await early.locator('#editor-managers .early-locked').count() === 1
-      && await early.locator('#editor-managers [data-attr]').count() === 0);
+      && await early.locator('#editor-managers [data-attr]').count() === 0 && await early.locator('[data-mn]').count() === 0);
     await c3.close();
   }
   // ---- Nationality (savedit.js nationNames, search; scout.js nation): in the Players list and in the Scout ----

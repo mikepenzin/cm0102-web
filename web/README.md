@@ -1006,6 +1006,14 @@ as the Scout's potential; a free player sees the Membership invitation. A featur
 (`STAFF_JOBS`, the names of `database_get_job_name` 0x53ad0f) shows one job's staff, best first by current ability:
 the save's scouts, physios, chairmen and the rest; a row shows the club and the job.
 
+A human manager's card starts with his **Name** (`writeManagerName`, 8 December 2026), under the same gate: first name
+and surname, 25 letters each (the size of the game's Enter Name entry, 0x1a at 0x8210b7 and 0x8211b2), written in
+place into his own first and second name rows (the last rows of the name tables, load_database 0x52a9d3) and into his
+place in the save summary (build_save_game_summary 0x591f80, general.dat +4: 16 places of 0x78 bytes from +0x7e4,
+the full name then the club), which the game writes again at each save. Nothing else of his row changes; his common
+name stays blank, as Enter Name leaves it. Refused: a blank name, a letter the game cannot show (Latin-1 only), and
+name rows that are not his own (an edited data set). News keeps ids, not text, so old news shows the new name.
+
 Like GK's Edit Player/Staff screen for a non-player (docs/research/2026-11-26-manager-editor-fields.md): his home,
 current and world reputation (nonplayer.dat +0x08, +0x0a, +0x0c) and preferred formation (+0x43); the bytes the game
 keeps hidden, as a playing style (Attacking, Directness, Free Roles, Marking, Offsides, Pressing, Coaching Technique)

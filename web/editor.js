@@ -4,7 +4,7 @@
 //   backups/ first, so Load Game lists the edited save and Saved games the old one.
 // - A data set (dataset.js): a folder of Databases in the user folder with the 20 database files, which the game lists
 //   under Database when a new game starts (src/recomp_rt/win/dbfolders.h). A new one is a copy of the game's own data.
-import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, SaveGame, clubFinances, clubInfo, clubNationName, managerAttributes, nonPlayers, writeClub, writeManagerAttributes } from './savedit.js';
+import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, SaveGame, clubFinances, clubInfo, clubNationName, managerAttributes, managerName as ownManagerName, nonPlayers, writeClub, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
 import { copyFile, listSaves, readBlob, readBytes, storeSave } from './saves.js';
 import { noteSeason } from './datasets.js';
@@ -640,8 +640,14 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
     for (const b of managersBox.querySelectorAll('[data-mgr]')) b.classList.toggle('on', Number(b.dataset.mgr) === id);
     const box = (key, value, min, max, label, attr = '') => `<label><span>${esc(label)}</span><input type="number" inputmode="numeric" min="${min}" max="${max}" ${attr} value="${value}"${max === 20 ? ` data-band="${band(value)}"` : ''}></label>`;
     const more = moreHtml(model.readMore(id), ['Adaptability']);
+    // A human manager's name (savedit.js writeManagerName): his own name rows, as the game's Enter Name writes them.
+    const own = ownManagerName(model, id);
+    const nameHtml = own ? `<section><h4>${esc(t('Name'))}</h4><div class="ed-grid">
+        <label class="big"><span>${esc(t('First name'))}</span><input type="text" data-mn="first" maxlength="25" autocomplete="off" spellcheck="false" value="${esc(own.first)}"></label>
+        <label class="big"><span>${esc(t('Surname'))}</span><input type="text" data-mn="second" maxlength="25" autocomplete="off" spellcheck="false" value="${esc(own.second)}"></label></div>
+        <p class="small">${esc(t('Your manager\'s name in this save, as the game shows it everywhere, old news too.'))}</p></section>` : '';
     detailPanel(`<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Staff'))}</button><div class="ed-name"><h3 data-raw>${esc(name)}</h3></div></div>
-      ${tabsHtml('staff', [['attributes', t('Attributes'), `<section><h4>${esc(t('Ability'))}</h4><div class="ed-grid">${box('ca', a.ca, 1, 200, t('Current ability'), 'data-mf="ca"')}${box('pa', a.pa, 1, 200, t('Potential ability'), 'data-mf="pa"')}
+      ${tabsHtml('staff', [['attributes', t('Attributes'), `${nameHtml}<section><h4>${esc(t('Ability'))}</h4><div class="ed-grid">${box('ca', a.ca, 1, 200, t('Current ability'), 'data-mf="ca"')}${box('pa', a.pa, 1, 200, t('Potential ability'), 'data-mf="pa"')}
         ${['homeRep', 'currentRep', 'worldRep'].map((k, n) => box(k, a[k], 0, 10000, [t('Home reputation'), t('Current reputation'), t('World reputation')][n], `data-mf="${k}"`).replace('<label>', '<label class="big">')).join('')}
         <label class="choice"><span>${esc(t('Preferred formation'))}</span><select data-mf="formation">${[t('None'), ...FORMATIONS].map((l, k) => `<option value="${k}"${k === a.formation ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div></section>
       ${coloursHtml()}<div class="ed-attrs">${MGR_GROUPS.map((g) => `<section><h4>${esc(nm[g])}</h4><div class="ed-grid">${a.attrs.filter((y) => y.group === g)
@@ -652,6 +658,25 @@ export function mountEditor({ FS, sync, log, toast, dir, gameData = '/game/Data'
         ['contract', t('Contract'), more.contract], ['unhappiness', t('Unhappiness'), more.unhappiness]])}`);
     form.oninput = (e) => { const i = e.target.closest('[data-kind]'); if (i && !picks.has(i.value.trim())) offer(i.dataset.kind, i.value); };
     form.onchange = (e) => {
+      if (e.target.closest('[data-mn]')) {              // a human manager's name (writeManagerName)
+        const val = (k) => form.querySelector(`[data-mn="${k}"]`).value;
+        try { writeManagerName(model, id, { first: val('first'), second: val('second') }); } catch (err) {
+          const now = ownManagerName(model, id);
+          for (const k of ['first', 'second']) form.querySelector(`[data-mn="${k}"]`).value = now[k];
+          say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true);
+          return;
+        }
+        const now = ownManagerName(model, id), was = name;
+        name = `${now.first} ${now.second}`;
+        for (const k of ['first', 'second']) form.querySelector(`[data-mn="${k}"]`).value = now[k];
+        const h = form.querySelector('.ed-name h3'); if (h) h.textContent = name;
+        for (const m of lists?.managers ?? []) if (m.id === id) m.name = name;
+        const row = managersBox.querySelector(`[data-mgr="${id}"] b`); if (row) row.textContent = name;
+        edited.add(`mgr:${id}`);
+        dirty();
+        say(() => t('{was} is now {name}. Save the game file to keep the change.', { was, name }));
+        return;
+      }
       if (e.target.closest('[data-f]')) {               // details, personality, contract (savedit.js writeMore)
         try { model.writeMore(id, moreOf(model.readMore(id))); } catch (err) { say(() => t('{name} was not changed: {why}', { name, why: reason(err) }), true); return; }
         edited.add(`mgr:${id}`);
