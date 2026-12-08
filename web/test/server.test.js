@@ -54,6 +54,19 @@ test('files.json tells the page what to load and what is missing', async () => {
   assert.equal(info.files.some((f) => 'disk' in f), false, 'no server paths leave the server');
 });
 
+// CM_ASYNCIFY_READS (report 7ksrt3): where the Asyncify engine reads the large game files, the switch back without a
+// rebuild. The default is webkit (an iPhone, iPad or Safari); a value it does not know counts as the default.
+test('files.json says where the Asyncify engine reads its game files: webkit by default, all, memory', async () => {
+  assert.equal((await (await fetch(`${base}/files.json`)).json()).asyncifyReads, 'webkit');
+  for (const [given, want] of [['memory', 'memory'], ['all', 'all'], ['webkit', 'webkit'], ['nonsense', 'webkit']]) {
+    const app = createApp({ gameDir, buildDir, manifestPath, asyncifyReads: given });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    try {
+      assert.equal((await (await fetch(`http://127.0.0.1:${app.address().port}/files.json`)).json()).asyncifyReads, want, given);
+    } finally { await new Promise((r) => app.close(r)); }
+  }
+});
+
 test('a second, Asyncify build: listed in files.json, served under /engine/asyncify/, picked by a browser without JSPI', async () => {
   const asyncifyDir = join(tmp, 'build-web-asyncify');
   mkdirSync(asyncifyDir, { recursive: true });

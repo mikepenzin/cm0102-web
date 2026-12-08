@@ -52,6 +52,8 @@ const KEEP_PIECES = 12;                                 // the pieces kept in me
 // pieces). The page reads such a file with bytes, view or blob.
 export const isAway = (node) => node?.vault === 'out' || node?.vault === 'lazy';
 const STABLE = 1500;
+// The Asyncify engine's longest wait for an open or a read of the browser's storage (createVault waitLimitMs).
+export const WAIT_LIMIT = 30000;
 
 // The files that live in the vault: saves (*.sav) at the top of the user folder, every file in backups/ (older
 // copies) and the files of each data set folder in Databases/ (not its notes, which start with a dot). The save in
@@ -107,7 +109,7 @@ export function asyncifyImport(A, fn, failed) {
 }
 
 // log(text): the engine log. idb: indexedDB (a test can pass another).
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null }) {
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
@@ -296,7 +298,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (!missing.length) return null;
     let blob = node.vaultBlob, again = false;
     const size = node.usedBytes;
-    const piece = async (b, i) => new Uint8Array(await b.slice(i * PIECE, Math.min(size, (i + 1) * PIECE)).arrayBuffer());
+    const piece = async (b, i) => new Uint8Array(await limited(b.slice(i * PIECE, Math.min(size, (i + 1) * PIECE)).arrayBuffer(), nameOf(node)));
     return (async () => {
       for (const i of missing) {
         let bytes;
@@ -307,7 +309,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           if (again) throw e;
           again = true;
           log(`page: ${nameOf(node)}: a read failed (${e?.name ?? 'Error'}: ${e?.message ?? e}): read again from a fresh copy`);
-          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await blobOf(await get(node.vaultKey));
+          const fresh = await limited(node.vaultSource ? node.vaultSource({ fresh: true }) : get(node.vaultKey).then(blobOf), nameOf(node));
           if (fresh?.size !== size) throw e;
           blob = fresh;
           if (node.vaultBlobId === id) node.vaultBlob = fresh;
@@ -321,6 +323,16 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         if (!(kid === id && ki >= first && ki <= last)) pieces.delete(k);
       }
     })();
+  }
+  // The longest wait of the Asyncify engine's open or read (instantiate sets it; 0: none, as under JSPI). A wait that the
+  // browser never ends would hold the game for good: past this it fails, a read tries a fresh copy once (from the
+  // server for a game file), and then the game gets an error (EIO, ENOENT) and the log says why.
+  let waitLimit = 0;
+  function limited(promise, name) {
+    if (!waitLimit) return promise;
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${name}: the browser took more than ${waitLimit / 1000} s to read it`)), waitLimit); });
+    return Promise.race([promise, late]).finally(() => clearTimeout(timer));
   }
   // Whether an open or a read of the game would wait (for canWait in instantiate): an open to write loads the whole
   // file; an open to read takes the file's Blob the first time; a read needs the pieces it covers.
@@ -564,6 +576,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (typeof orig !== 'function') return false;
     const A = asyncify ? asyncify() : null;
     if (asyncify ? typeof A?.handleSleep !== 'function' || !A.State : typeof WebAssembly.Suspending !== 'function') return false;
+    if (A) waitLimit = waitLimitMs;
     // fn gives its answer, or a promise of it. failed: the answer when a wait cannot be (below).
     const wrap = A ? (fn, failed) => asyncifyImport(A, fn, failed) : (fn) => new WebAssembly.Suspending(fn);
     // Asyncify has one stack put away at a time: while the game sleeps, a call of the page into the engine (keyboard.js,
@@ -587,8 +600,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         try { return orig(dirfd, path, flags, varargs); } finally { gameOpens--; settle(node); }
       };
       if (!canWait() && (opensWhole(node, flags) || needsBlob(node))) { log(`page: ${p}: the engine cannot wait here; the open fails`); return -EIO; }
-      const wait = openForGame(node, flags);
+      let wait = openForGame(node, flags);
       if (!wait) return open();
+      if (A) wait = limited(wait, p);
       node.vaultPin = (node.vaultPin || 0) + 1;
       return wait.then(open, (e) => { log(`page: ${e.message}`); return -ENOENT; }).finally(() => { node.vaultPin--; });
     }, -EIO);
