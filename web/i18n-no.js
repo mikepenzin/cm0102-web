@@ -1432,4 +1432,8 @@ export default {
   "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Ved neste stopp i spillet åpnes taktikkene dine etter en smell til en av spillerne dine som blir på banen. På: når spillet varsler om den. Smeller på 20 eller mer: også enhver smell så hard. Hver smell til laget mitt: alle.",
   "Knocks of 20 and up": "Smeller på 20 eller mer",
   "Every knock to my side": "Hver smell til laget mitt",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} samler klubber fra mange nasjoner og er ikke en av spillets ligaer: en klubb laget her spiller ingen ligakamper.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Troppen lages etter klubbene fra {nation} i den.",
+  "{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.": "{league} har ingen annen klubb fra {nation} med spillere: troppen lages etter klubbene fra {nation} i spillet.",
+  "{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.": "{nation} har ingen annen klubb med spillere i spillet: troppen lages etter hele {league}.",
 };

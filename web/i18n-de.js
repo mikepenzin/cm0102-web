@@ -1432,4 +1432,8 @@ export default {
   "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Bei der nächsten Spielunterbrechung öffnen sich deine Taktiken nach einem Schlag gegen einen deiner Spieler, der weiterspielt. An: wenn das Spiel davor warnt. Schläge ab 20: auch jeder so starke Schlag. Jeder Schlag gegen mein Team: alle.",
   "Knocks of 20 and up": "Schläge ab 20",
   "Every knock to my side": "Jeder Schlag gegen mein Team",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} sammelt Vereine vieler Nationen und ist keine der Ligen des Spiels: Ein hier erstellter Verein spielt keine Ligaspiele.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Sein Kader wird nach den Vereinen aus {nation} darin erstellt.",
+  "{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.": "{league} hat keinen anderen Verein aus {nation} mit Spielern: Sein Kader wird nach den Vereinen aus {nation} im Spiel erstellt.",
+  "{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.": "{nation} hat keinen anderen Verein mit Spielern im Spiel: Sein Kader wird nach der ganzen {league} erstellt.",
 };

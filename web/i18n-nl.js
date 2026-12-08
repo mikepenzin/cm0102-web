@@ -1432,4 +1432,8 @@ export default {
   "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Bij de volgende spelonderbreking openen je tactieken na een tik voor een van je spelers die blijft spelen. Aan: als het spel ervoor waarschuwt. Tikken van 20 of meer: ook elke tik die zo hard is. Elke tik voor mijn team: allemaal.",
   "Knocks of 20 and up": "Tikken van 20 of meer",
   "Every knock to my side": "Elke tik voor mijn team",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} bevat clubs uit veel landen en is geen van de competities van het spel: een club die hier wordt gemaakt, speelt geen competitiewedstrijden.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Zijn selectie wordt gemaakt naar de clubs uit {nation} daarin.",
+  "{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.": "{league} heeft geen andere club uit {nation} met spelers: zijn selectie wordt gemaakt naar de clubs uit {nation} in het spel.",
+  "{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.": "{nation} heeft geen andere club met spelers in het spel: zijn selectie wordt gemaakt naar heel {league}.",
 };

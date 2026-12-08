@@ -1432,4 +1432,8 @@ export default {
   "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Vid nästa avbrott i spelet öppnas dina taktiker efter en smäll mot en av dina spelare som spelar vidare. På: när spelet varnar för den. Smällar på 20 eller mer: också varje så hård smäll. Varje smäll mot mitt lag: alla.",
   "Knocks of 20 and up": "Smällar på 20 eller mer",
   "Every knock to my side": "Varje smäll mot mitt lag",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures.": "{league} samlar klubbar från många nationer och är inte en av spelets ligor: en klubb skapad här spelar inga ligamatcher.",
+  "Its squad is made to fit the clubs of {nation} in it.": "Dess trupp skapas efter klubbarna från {nation} i den.",
+  "{league} has no other club of {nation} with players: its squad is made to fit the clubs of {nation} in the game.": "{league} har ingen annan klubb från {nation} med spelare: dess trupp skapas efter klubbarna från {nation} i spelet.",
+  "{nation} has no other club with players in the game: its squad is made to fit the whole of {league}.": "{nation} har ingen annan klubb med spelare i spelet: dess trupp skapas efter hela {league}.",
 };

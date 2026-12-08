@@ -45,3 +45,34 @@ test('every style in its band, in six leagues; names of the club\'s nation; attr
     assert.ok(d.cash < 1.5 * d.reputation ** 2);
   }
 });
+
+test('"A Lower Division" (clubs of 92 nations): a German club\'s squad is read from the German clubs there; a real league as before', { skip }, () => {
+  const data = join(dir, 'Data'), have = new Map(readdirSync(data).map((f) => [f.toLowerCase(), f]));
+  const ds = new DataSet(Object.fromEntries(DATA_SET_FILES.map((f) => [f, new Uint8Array(readFileSync(join(data, have.get(f))))])));
+  const germany = ds.nations().find((n) => n.name === 'Germany').id;
+  const club = ds.clubs().find((c) => c.name === '1.FC Bocholt').id;           // a German club of A Lower Division
+  const prof = leagueProfile(ds, club, { exclude: club });
+  assert.equal(prof.mixed, true);
+  assert.ok(prof.foreign > 0.12 && prof.foreign < 0.22, `foreign share ${prof.foreign} (the German clubs there: about 17%)`);
+  const i32 = (b, o) => new DataView(b.buffer, b.byteOffset).getInt32(o, true);
+  let german = 0, named = 0;
+  for (const seed of [1, 2, 3]) {
+    const s = makeSquad(ds, club, { style: 'pro', seed, attrs: ATTRIBUTES });
+    for (const p of s) {
+      if (p.nation !== germany) continue;
+      german++;
+      if (i32(ds.row(13, p.names.first), 0x37) === germany && i32(ds.row(14, p.names.second), 0x37) === germany) named++;
+    }
+  }
+  assert.ok(german >= 3 * 15, `${german} Germans in three squads of 22`);
+  assert.equal(named, german, 'every German with a German first name and surname');
+  // C63: Esbo Bollklubb is Finland's only club in A Lower Division; Finland has 237 clubs: the nation's clubs anywhere.
+  const esbo = ds.clubs().find((c) => c.name === 'Esbo Bollklubb').id, f = leagueProfile(ds, esbo, { exclude: esbo });
+  assert.equal(f.basis, 'nation');
+  assert.ok(f.ca.length > 100, `${f.ca.length} Finnish club players`);
+  const es = makeSquad(ds, esbo, { style: 'pro', seed: 1, attrs: ATTRIBUTES });
+  assert.ok(new Set(es.map((p) => p.ca)).size > 8, `a spread of CA: ${es.map((p) => p.ca)}`);
+  const exeter = ds.clubs().find((c) => c.name === 'Exeter City').id, e = leagueProfile(ds, exeter, { exclude: exeter });
+  assert.equal(e.mixed, false);
+  assert.ok(e.foreign > 0.18 && e.foreign < 0.26, `English Third Division as before: ${e.foreign}`);
+});
