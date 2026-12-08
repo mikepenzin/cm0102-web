@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -93,24 +93,27 @@ const visit = mountVisitMark({ storage: (() => { try { return localStorage; } ca
 // The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
 // of a saved game shows Loading game data and Processing, Please Wait, none of these.
 const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialising Leagues|Creating Shortlists)( took [\d.]+ s)?$/;
-addEventListener('pagehide', (e) => visit.end({ hide: e.persisted }));
+// The page's life in the log (breadcrumb.js lifecycleLine): pagehide, the page going to the background or coming back, and
+// the browser freezing it, with the time since the page started. A line of a hidden or frozen page is written into the
+// mark at once (alive): iOS may close it next, with no pagehide, and the report of that stop has the line.
+let visitBegan = 0;
+const aliveNow = () => { if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined }); };
+addEventListener('pagehide', (e) => { log(lifecycleLine('pagehide', performance.now(), e.persisted ? 'kept for the back button' : '')); visit.end({ hide: e.persisted }); });
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
 visit.away(document.hidden);
-document.addEventListener('visibilitychange', () => visit.away(document.hidden));
+document.addEventListener('visibilitychange', () => { visit.away(document.hidden); log(lifecycleLine('visibilitychange', performance.now(), document.visibilityState)); aliveNow(); });
+document.addEventListener('freeze', () => { log(lifecycleLine('freeze', performance.now())); aliveNow(); });
 // Every 10 s while marked, the mark takes the log's last lines, how long the visit has run and the device's memory
 // (Chrome tells it), so the report of a sudden stop says what the page did last (lastvisit.js, alive).
-let visitBegan = 0;
-setInterval(() => {
-  if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined });
-}, 10000);
+setInterval(aliveNow, 10000);
 // The memory breadcrumb (breadcrumb.js): every 5 s while marked, and at once when the phase changes (download,
 // initialising, in game, saving), the mark keeps the engine's memory, the guest heap's top, the JavaScript heap (where
 // the browser tells it) and the sizes of the save loaded and of one being written, so the report of a sudden stop says
 // how much memory the tab held. A few numbers read, no work per frame. The phase is saving for the whole save (the
 // engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
 // the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
-const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null });
+const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text) });
 for (const name of ['begin', 'step']) {
   const own = visit[name];
   visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
@@ -1601,7 +1604,7 @@ function runEngine(files, info) {
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
-      const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, isRunning: () => running, review: (name) => review.open(name),
+      const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
@@ -2013,6 +2016,7 @@ async function start() {
   catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
+  log(deviceMemoryLine());
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (info.missing.length) {
     fail({ key: '{n} game files are missing or of another size', vars: { n: info.missing.length } },

@@ -1212,6 +1212,12 @@ band in six leagues, three seeds each).
     Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
+  - More diagnostics (8 December 2026, nothing a player sees): the breadcrumb's phase is also "loading save" (the size of
+    the save the engine reads while the game says "Loading game data"; one log line at the load), "editor open" and
+    "editor writing" (Squad Hub: the players of the set or save open and the bytes written; `editor.js` `onActivity`).
+    The log gets a line at pagehide, visibilitychange (hidden or visible) and freeze, with the seconds since the page
+    started (`lifecycleLine`; the last two also write the mark's tail at once), and at the start the device's memory
+    (`navigator.deviceMemory`, "not given" where the browser lacks it: Safari). English log text, numbers only.
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.

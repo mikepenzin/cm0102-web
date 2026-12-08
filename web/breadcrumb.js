@@ -5,9 +5,10 @@
 // Numbers and the phase only: no save name, no path, no account (lastvisit.js crumb keeps only these fields).
 // Diagnostics, not a feature: no features.js key.
 
-export const PHASES = ['download', 'initialising', 'in game', 'saving'];
+export const PHASES = ['download', 'initialising', 'in game', 'saving', 'loading save', 'editor open', 'editor writing'];
 // The fields of a breadcrumb, each a number but the phase.
-export const CRUMB_FIELDS = ['wasm', 'heapTop', 'jsUsed', 'jsLimit', 'loaded', 'writing', 'phase', 'at'];
+// players, editorBytes: the data set or save open in the editor (players) and the bytes the editor writes (Squad Hub).
+export const CRUMB_FIELDS = ['wasm', 'heapTop', 'jsUsed', 'jsLimit', 'loaded', 'writing', 'players', 'editorBytes', 'phase', 'at'];
 
 // The phase of the visit mark's step (lastvisit.js): saving while the game writes a save.
 export function phaseOf(step, saving = false) {
@@ -21,7 +22,7 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 
 
 // A breadcrumb now. module: the engine's Module (or null before it exists); perf: performance (Chrome has .memory);
 // loaded, writing: the bytes of the save loaded last and of a save being written (0 or none: left out).
-export function memoryCrumb({ module = null, perf = globalThis.performance, phase, loaded, writing, now = Date.now() } = {}) {
+export function memoryCrumb({ module = null, perf = globalThis.performance, phase, loaded, writing, players, editorBytes, now = Date.now() } = {}) {
   const out = {};
   const put = (k, v) => { const n = num(v); if (n !== undefined && (n > 0 || k === 'at')) out[k] = n; };
   try { put('wasm', module?.HEAPU8?.buffer?.byteLength ?? (typeof module?._rt_web_memory_size === 'function' ? module._rt_web_memory_size() >>> 0 : undefined)); } catch { /* no engine yet */ }
@@ -34,6 +35,8 @@ export function memoryCrumb({ module = null, perf = globalThis.performance, phas
   try { if (typeof module?._rt_web_save_loaded === 'function') fromEngine = module._rt_web_save_loaded() >>> 0; } catch { /* an older engine */ }
   put('loaded', fromEngine || loaded);
   put('writing', writing);
+  put('players', players);
+  put('editorBytes', editorBytes);
   if (PHASES.includes(phase)) out.phase = phase;
   put('at', now);
   return out;
@@ -61,6 +64,8 @@ export function crumbLines(stop, now = Date.now()) {
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
   if (c.loaded) parts.push(`save loaded ${mb(c.loaded)}`);
   if (c.writing) parts.push(`save being written ${mb(c.writing)}`);
+  if (c.players) parts.push(`${c.players} players in the editor`);
+  if (c.editorBytes) parts.push(`editor writing ${mb(c.editorBytes)}`);
   const when = c.at ? `, ${Math.round((now - c.at) / 1000)} s before this visit` : '';
   return [`page: memory at the last breadcrumb (${c.phase ?? 'unknown phase'}${when}): ${parts.join(', ')}`];
 }
@@ -73,8 +78,8 @@ export const QUIET_MS = 3000;
 // phase is "saving" for the whole save: the engine's flag (rt_web_saving, season.c's wrap of save_game_data 0x82e430),
 // else from the first write open of a .sav to QUIET_MS after its last close. The mark is written when the phase changes
 // and on the timer (tick), not at each open or close of a save's file.
-export function createCrumbTracker({ visit, module = () => null, now = () => Date.now() }) {
-  let writing = null, open = false, lastClose = 0, phase = null;
+export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {} }) {
+  let writing = null, open = false, lastClose = 0, phase = null, editor = null, readSize = 0;
   const engineSaving = () => {
     const m = module();
     try { return typeof m?._rt_web_saving === 'function' ? Boolean(m._rt_web_saving()) : null; } catch { return null; }
@@ -84,28 +89,57 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
     if (e !== null) return e;
     return open || (lastClose > 0 && now() - lastClose < QUIET_MS);
   };
+  // The save the engine reads while the game says "Loading game data": the size of the last .sav opened for reading.
+  const loadingSave = () => readSize > 0 && /^(Loading game data|Processing)/i.test(String(visit.currentStep));
+  const phaseNow = () => {
+    if (saving()) return 'saving';
+    if (editor?.phase) return editor.phase;
+    return loadingSave() ? 'loading save' : phaseOf(visit.currentStep, false);
+  };
   const write = () => {
     if (!visit.active) return;
     const s = saving();
     if (!s) writing = null;
-    phase = phaseOf(visit.currentStep, s);
+    if (!loadingSave() && visit.currentStep === 'in the game') readSize = 0;
+    const was = phase;
+    phase = phaseNow();
+    if (phase === 'loading save' && was !== phase) log(`page: loading a save of ${mb(readSize)}`);
     let size;
     const m = module();
     if (s && writing) { try { size = m?.FS?.stat(writing).size; } catch { /* gone */ } }
-    visit.crumb(memoryCrumb({ module: m, phase, writing: size, now: now() }));
+    visit.crumb(memoryCrumb({ module: m, phase, writing: size, loaded: phase === 'loading save' ? readSize : undefined,
+      players: editor?.players, editorBytes: editor?.bytes, now: now() }));
   };
-  const onChange = () => { if (visit.active && phaseOf(visit.currentStep, saving()) !== phase) write(); };
+  const onChange = () => { if (visit.active && phaseNow() !== phase) write(); };
   return {
     tick: write,                                       // the timer (every 5 s)
     phaseMayChange: onChange,                          // a step of the visit
+    // The editor (Squad Hub): { phase: 'editor open' | 'editor writing', players, bytes }, or null when it is closed.
+    editor(state) { editor = state && PHASES.includes(state.phase) ? state : null; write(); },
     opened(path, flags) {                              // an open of a file by the engine
       if (typeof path !== 'string' || !/\.sav$/i.test(path)) return;
       const writes = typeof flags === 'string' ? /[wa+]/.test(flags) : (flags & 3) !== 0;
-      if (!writes) return;
+      if (!writes) {                                   // a save read: its size, for the phase "loading save"
+        try { readSize = module()?.FS?.stat(path).size || 0; } catch { readSize = 0; }
+        return;
+      }
       writing = path;
       open = true;
       onChange();
     },
     closed(path) { if (writing && path === writing) { open = false; lastClose = now(); onChange(); } },
   };
+}
+
+// The lines of the page's life, in the log (and, once written, the mark's tail): what the page did when the system
+// closed it or sent it to the background. event: 'pagehide', 'visibilitychange' (hidden or visible) or 'freeze'; ms: the
+// time since the page started (performance.now()). Numbers and words of the page, nothing of the player.
+export function lifecycleLine(event, ms, detail = '') {
+  return `page: ${event}${detail ? ` (${detail})` : ''} ${Math.round(ms / 1000)} s after the page started`;
+}
+
+// The device's memory in GB (navigator.deviceMemory: Chrome and Edge give it; Safari does not).
+export function deviceMemoryLine(nav = globalThis.navigator) {
+  const gb = nav?.deviceMemory;
+  return `page: device memory ${typeof gb === 'number' && gb > 0 ? `${gb} GB` : 'not given'}`;
 }
