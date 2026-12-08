@@ -302,10 +302,20 @@ export async function fakeSaveGame(players = [
       rows[o + 0x3d] = m.job ?? 5; rows.writeInt32LE(k, o + 0x69); rows[o + 0x56] = m.adaptability ?? 12; rows[o + 0x58] = m.determination ?? 14;   // non-player record k
     });
     const e = managers.length * 110;
+    // The reserved place's own name rows, blank, as the game makes the last places (0x52a9d3): each manager's name rows
+    // are then as far from the end of the name tables as his staff row from the end of the staff table.
+    first.push(''); second.push('');
     rows.writeInt32LE(firstId + managers.length, e); rows.writeInt32LE(-1, e + 0x39); rows.writeInt32LE(-1, e + 0x61);
     staff = Buffer.concat([staff, rows]);
     general = Buffer.alloc(4000, 7);
     writeDate(general, 0xf85, { year: 2001, month: 7, day: 14 });
+    // The save summary (build_save_game_summary 0x591f80, from general.dat +4): 16 places of 0x78 bytes from +0x7e4,
+    // place i for staff row count - 1 - i, its manager's full name (60 bytes) and then his club.
+    const rowsNow = staff.length / 110;
+    managers.forEach((m, k) => {
+      const at = 4 + 0x7e4 + (rowsNow - 1 - (firstId + k)) * 0x78;
+      general.fill(0, at, at + 0x78); general.write(`${m.first} ${m.second}`, at, 'latin1'); general.write('A Club', at + 0x3c, 'latin1');
+    });
     // A result as add_player 0x7af720 builds it: the row's names, id and date of birth, the date added, zeros, 0xff.
     const result = (i, removed) => {
       const r = Buffer.alloc(45), o = i * 110;
