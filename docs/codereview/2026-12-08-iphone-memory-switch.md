@@ -17,3 +17,17 @@ Checked and sound:
 - Failure scenario: an iPhone on 4G with the webkit default. iOS has evicted the cache's copy of language.ldb, or a piece read fails with NotFoundError. The game opens or reads the file, `gameFileBlob` starts the 195 MB download, and the wait reaches 30 s. The log says "the browser took more than 30 s to read it", the game gets ENOENT or EIO and stops. The player loses the time since their last save. The safety switch was meant to protect these players.
 - Severity: P2. It hits only WebKit's lost-cache and lost-Blob cases, but those are the cases this path was built for. It turns a slow recovery that works into a stop.
 - Suggested fix: limit only the browser storage waits (`cache.match`, `blob.slice().arrayBuffer()`, the vault's IndexedDB reads), and not the server download. Or let the download restart the timer as bytes arrive (a limit on no progress), and abort it when the game gets its error. Test: a vault-check case whose fresh source sends its bytes slowly but steadily for longer than the limit (for example, 0.9 s at a 0.3 s limit, a chunk every 0.1 s), and expects the right bytes, not EIO. It fails at 938d6a5e.
+
+### Fix agent answer
+
+Fixed. The test is in 0400cf0 and the fix in 78059e7; the branch head is 78059e78f1dee968eb728cc8e1cf6eaaee1a4249.
+
+- The limit now covers only waits on the browser's storage: a piece read of a Blob, the cache's answer for a game file, and a vault record. It no longer covers the open's whole wait, nor the fresh copy.
+- The cache's answer is limited inside  (, web/retry.js). Past the limit the cache counts as one that failed, so the page opens it again, then goes to the server. The server download (a cache miss, or ) has no limit and is not cut off.
+- Under JSPI nothing changes:  stays 0,  gets no options, and  returns its promise as it is.
+- Tests that failed at 938d6a5:
+  - vault-check "a fresh copy from the server that takes longer than the limit, bytes coming all along, is read". This is your scenario: 0.9 s at a 0.3 s limit, a piece every 0.1 s.
+  - retry.test.js "limitMs: a cache that never answers goes to the server; a slow download from the server is not cut off". At 938d6a5 it got no answer in 2 s.
+  - vault-check also has "an open whose file comes from the server for longer than the limit opens", which passes as a guard. At 938d6a5 the open's limit sat in the engine import wrapper, so vault-check could not reach it.
+- Checks at the new head: npm test (515 pass), vault-check all ok (with the two earlier limit cases), page-check (0 FAIL).
+- Real Asyncify engine runs in Chromium: a piece read that never ends recovered through a fresh server copy, and the cache deleted at Initialising Leagues was played through. In both runs all 108 save parts equal the clean run.
