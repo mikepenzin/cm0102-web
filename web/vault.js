@@ -366,6 +366,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   }
   async function mount() {
     let n = 0, bytes = 0;
+    const list = [];                            // { key, size } of each placeholder: the log names them
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
     for (const r of all) {
@@ -375,9 +376,10 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       mine.add(r.key);
       placeholder(r.key, r.size, r.mtime);
+      list.push({ key: r.key, size: r.size });
       n++; bytes += r.size;
     }
-    return { files: n, bytes };
+    return { files: n, bytes, list };
   }
   // A file from outside (an upload, a cloud download) straight into the vault: its Blob is stored as it is (the browser
   // copies it, not the page) and the user folder gets its placeholder, so it is never in the page's memory. A file of

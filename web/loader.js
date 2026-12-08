@@ -1297,6 +1297,10 @@ async function finishVault(FS) {
       vault.active = true;
       useVault(vault);
       log(`page: the vault: ${m.files} files (${mb(m.bytes)}) stay in the browser's storage until the game opens them`);
+      // Which ones: a player who finds a save gone (looin4, 7 December 2026) sent a report that told only the count.
+      const named = m.list ?? [];
+      for (const f of named.slice(0, 20)) log(`page: the vault: ${f.key.replace(/^\/user\//, '')} (${mb(f.size)})`);
+      if (named.length > 20) log(`page: the vault: and ${named.length - 20} more`);
       unreadableNotice();
       return;
     } catch (e) {
