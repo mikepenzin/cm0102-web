@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Av: kampen stopper bare når en av spillerne dine må ut skadet, som alltid.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Spillets egne varsler: også når spillet selv varsler om en lettere skade hos en av spillerne dine. Omtrent én gang hver tiende kamp.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Hardere smeller: også etter en hardere smell til en av spillerne dine, med eller uten varsel. Omtrent én gang per kamp.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Hver smell: etter enhver smell til en av spillerne dine, selv den letteste. To eller tre ganger per kamp.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Hver smell: etter enhver smell til en av spillerne dine, selv den letteste. Omtrent to eller tre ganger per kamp.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "Kampen stopper ved neste stopp i spillet og taktikkene dine åpnes, så du ser hvem som ble truffet.",
   "What each choice does": "Hva hvert valg gjør",
 };

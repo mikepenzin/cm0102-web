@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Fra: kampen stopper kun, når en af dine spillere må udgå skadet, som altid.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Spillets egne advarsler: også når spillet selv advarer om en lettere skade hos en af dine spillere. Cirka én gang hver tiende kamp.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Hårdere slag: også efter et hårdere slag til en af dine spillere, med eller uden advarsel. Cirka én gang pr. kamp.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Hvert slag: efter ethvert slag til en af dine spillere, selv det letteste. To eller tre gange pr. kamp.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Hvert slag: efter ethvert slag til en af dine spillere, selv det letteste. Cirka to eller tre gange pr. kamp.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "Kampen stopper ved næste stop i spillet, og dine taktikker åbner, så du kan se, hvem der blev ramt.",
   "What each choice does": "Hvad hvert valg gør",
 };

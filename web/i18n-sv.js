@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Av: matchen stannar bara när en av dina spelare måste gå av skadad, som alltid.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Spelets egna varningar: också när spelet självt varnar för en lättare skada hos en av dina spelare. Ungefär en gång var tionde match.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Hårdare smällar: också efter en hårdare smäll mot en av dina spelare, med eller utan varning. Ungefär en gång per match.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Varje smäll: efter varje smäll mot en av dina spelare, även den lättaste. Två eller tre gånger per match.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Varje smäll: efter varje smäll mot en av dina spelare, även den lättaste. Ungefär två eller tre gånger per match.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "Matchen stannar vid nästa avbrott i spelet och dina taktiker öppnas, så att du ser vem som blev träffad.",
   "What each choice does": "Vad varje val gör",
 };

@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Disattivato: la partita si ferma solo quando uno dei tuoi giocatori deve uscire infortunato, come sempre.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Avvisi del gioco: anche quando il gioco stesso segnala un infortunio lieve a uno dei tuoi giocatori. Circa una volta ogni dieci partite.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Colpi più forti: anche dopo un colpo più duro a uno dei tuoi giocatori, segnalato o no. Circa una volta a partita.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Ogni colpo: dopo qualsiasi colpo a uno dei tuoi giocatori, anche il più leggero. Due o tre volte a partita.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Ogni colpo: dopo qualsiasi colpo a uno dei tuoi giocatori, anche il più leggero. Circa due o tre volte a partita.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "La partita si ferma alla prossima interruzione di gioco e si aprono le tue tattiche, così vedi chi si è fatto male.",
   "What each choice does": "Cosa fa ogni scelta",
 };

@@ -54,7 +54,7 @@ const GROUPS = () => [
       [t('Off: the match stops only when one of your players has to come off injured, as it always has.'),
         t("Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches."),
         t('Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.'),
-        t('Every knock: after any knock to one of your players, even the lightest. Two or three times a match.'),
+        t('Every knock: after any knock to one of your players, even the lightest. About two or three times a match.'),
         t('The match stops at the next stop in play and your tactics open, so you can see who was hurt.')]],
   ]],
   [t('Squads'), [

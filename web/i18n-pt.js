@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Desligado: a partida só para quando um de seus jogadores precisa sair lesionado, como sempre.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Avisos do próprio jogo: também quando o próprio jogo avisa de uma lesão leve em um de seus jogadores. Cerca de uma vez a cada dez partidas.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Pancadas mais fortes: também após uma pancada mais dura em um de seus jogadores, com aviso ou não. Cerca de uma vez por partida.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Cada pancada: após qualquer pancada em um de seus jogadores, até a mais leve. Duas ou três vezes por partida.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Cada pancada: após qualquer pancada em um de seus jogadores, até a mais leve. Cerca de duas ou três vezes por partida.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "A partida para na próxima parada do jogo e suas táticas abrem, para você ver quem se machucou.",
   "What each choice does": "O que cada opção faz",
 };

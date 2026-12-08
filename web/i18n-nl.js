@@ -1440,7 +1440,7 @@ export default {
   "Off: the match stops only when one of your players has to come off injured, as it always has.": "Uit: de wedstrijd stopt alleen als een van je spelers geblesseerd naar de kant moet, zoals altijd.",
   "Game's own warnings: also when the game itself warns of a minor injury to one of your players. About once in ten matches.": "Waarschuwingen van het spel: ook als het spel zelf waarschuwt voor een lichte blessure van een van je spelers. Ongeveer eens per tien wedstrijden.",
   "Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.": "Hardere tikken: ook na een hardere tik voor een van je spelers, met of zonder waarschuwing. Ongeveer eens per wedstrijd.",
-  "Every knock: after any knock to one of your players, even the lightest. Two or three times a match.": "Elke tik: na elke tik voor een van je spelers, ook de lichtste. Twee of drie keer per wedstrijd.",
+  "Every knock: after any knock to one of your players, even the lightest. About two or three times a match.": "Elke tik: na elke tik voor een van je spelers, ook de lichtste. Ongeveer twee of drie keer per wedstrijd.",
   "The match stops at the next stop in play and your tactics open, so you can see who was hurt.": "De wedstrijd stopt bij de volgende spelonderbreking en je tactieken openen, zodat je ziet wie geraakt is.",
   "What each choice does": "Wat elke keuze doet",
 };
