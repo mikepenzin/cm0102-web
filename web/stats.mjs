@@ -16,6 +16,7 @@
 // the page sends it through this server (saveBody). Both go with the other report files after 90 days.
 import { randomBytes } from 'node:crypto';
 import { validSaveName } from './cloud.mjs';
+import { withoutNames } from './redact.js';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
@@ -227,8 +228,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     rollDay(t);
     const id = user ? `g:${user.sub}` : `a:${anon}`;
     const r = {
-      at: new Date(t).toISOString(), id, message: text(body.message, 500), engine: text(body.engine, 40), browser: browserOf(ua),
-      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)),
+      // No name of a save or a data set (redact.js), also from a page of before the page took them out itself.
+      at: new Date(t).toISOString(), id, message: withoutNames([text(body.message, 500)])[0], engine: text(body.engine, 40), browser: browserOf(ua),
+      where: text(body.where, 200), log: withoutNames((Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400))),
       ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...tagged,   // an account's only (review C40)
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
