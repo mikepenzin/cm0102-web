@@ -363,6 +363,7 @@ const WEB = path.resolve(__dirname, '..');
         await vault.open(); vault.active = true;
         const mounted = await vault.mount();
         out.mounted = mounted.files;
+        out.mountedList = (mounted.list ?? []).map((x) => `${x.key} ${x.size}`).sort();
         out.unreadable = vault.unreadable().map((x) => x.key).sort();
         out.unreadableSize = vault.unreadable().find((x) => x.key === '/user/Gone.sav')?.size;
         out.placeholders = [...FS.nodes.keys()].sort();
@@ -410,6 +411,8 @@ const WEB = path.resolve(__dirname, '..');
     check('unreadable records: no error', !u.error, u.error ?? '');
     check('a record the browser can no longer read gets no placeholder: the game never sees it; the others do',
       u.mounted === 2 && JSON.stringify(u.placeholders) === '["/user/Good.sav","/user/Later.sav"]', JSON.stringify([u.mounted, u.placeholders]));
+    check('the vault lists the records it mounted, with their size, for the log (looin4, 7 December 2026)',
+      JSON.stringify(u.mountedList) === '["/user/Good.sav 64","/user/Later.sav 64"]', JSON.stringify(u.mountedList));
     check('the vault names them, with their size', JSON.stringify(u.unreadable) === '["/user/Gone.sav","/user/Legia 2001-06-16.sav"]' && u.unreadableSize === 64, JSON.stringify([u.unreadable, u.unreadableSize]));
     check('nothing is deleted by itself: the vault\'s round keeps their records', JSON.stringify(u.keptAfterRound) === '["/user/Gone.sav","/user/Good.sav","/user/Later.sav","/user/Legia 2001-06-16.sav"]', JSON.stringify(u.keptAfterRound));
     check('one that becomes unreadable while the page runs: the game\'s open fails, it is named, and its placeholder goes',

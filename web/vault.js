@@ -59,6 +59,18 @@ export function isVaultFile(path) {
   return /^\/user\/[^/]+\.sav$/i.test(path) || /^\/user\/backups\/[^/]+$/.test(path)
     || /^\/user\/Databases\/[^/]+\/[^./][^/]*$/.test(path);
 }
+// The vault's files for the log, as lines (looin4, review C69): the saves first, then each data set folder as one line
+// (its files and their size), then older copies; at most 20 lines, the rest counted. list: [{ key, size }].
+export function vaultNames(list, mb) {
+  const saves = [], sets = new Map(), older = [];
+  for (const f of list) {
+    const set = /^\/user\/(Databases\/[^/]+)\//.exec(f.key);
+    if (set) { const s = sets.get(set[1]) ?? { n: 0, size: 0 }; s.n++; s.size += f.size; sets.set(set[1], s); }
+    else (/^\/user\/backups\//.test(f.key) ? older : saves).push(`${f.key.replace(/^\/user\//, '')} (${mb(f.size)})`);
+  }
+  const all = [...saves, ...[...sets].map(([d, s]) => `${d}: ${s.n} files (${mb(s.size)})`), ...older];
+  return all.length > 20 ? [...all.slice(0, 20), `and ${all.length - 20} more`] : all;
+}
 const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
 
 const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
@@ -366,6 +378,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   }
   async function mount() {
     let n = 0, bytes = 0;
+    const list = [];                            // { key, size } of each placeholder: the log names them
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
     for (const r of all) {
@@ -375,9 +388,10 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       mine.add(r.key);
       placeholder(r.key, r.size, r.mtime);
+      list.push({ key: r.key, size: r.size });
       n++; bytes += r.size;
     }
-    return { files: n, bytes };
+    return { files: n, bytes, list };
   }
   // A file from outside (an upload, a cloud download) straight into the vault: its Blob is stored as it is (the browser
   // copies it, not the page) and the user folder gets its placeholder, so it is never in the page's memory. A file of
