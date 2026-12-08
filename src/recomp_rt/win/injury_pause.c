@@ -26,6 +26,7 @@
 #include "win.h"
 #include "options.h"
 
+#include <stdio.h>
 #include <string.h>
 
 extern const uint32_t rt_site_match_line;
@@ -171,6 +172,8 @@ void injury_pause_after(uint32_t record)
         uint32_t club = rd32(g_mem, fixture + 0x1c + 4 * side);
         if (!own(club)) continue;
         watched[i].wait[side] = watched[i].due[side] = 0;
+        fprintf(stderr, "recomp: injury pause: %s, minute clock %d, your tactics at the next stop in play\n",
+                line ? "the game's knock warning" : "a knock", (int16_t)rd16(g_mem, match + CLOCK));
         uint32_t s[3] = {PAUSE_CLUB, club, 0};
         call_this(SET_SLOT, SCREENS, 3, s);
         return;
