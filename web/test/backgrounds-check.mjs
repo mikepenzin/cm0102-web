@@ -73,7 +73,7 @@ try {
     check('at the start: the set\'s two pictures as RGN of the screen (widescreen 1280x800)', fs.a === 48 + 1280 * 800 * 2 && fs.b === fs.a
       && fs.w === 1280 && fs.h === 800, JSON.stringify({ a: fs.a, w: fs.w, h: fs.h }));
     check('and the pool of pics.cfg names them', /\[NATIONS\]\nPool1: bg01\.rgn, bg02\.rgn\n/.test(fs.cfg), fs.cfg.slice(0, 200));
-    check('the log says so', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')));
+    check('the log says so', /backgrounds: 2 pictures \(set, background set Example grounds\)/.test(await p.textContent('#log')));
     // Apply with the game running: the page asks to restart it. No: kept for the next start; yes: the game restarts.
     await settings(p);
     await p.selectOption('#bg-pick', 'game');
@@ -88,7 +88,7 @@ try {
     await Promise.all([p.waitForEvent('load', { timeout: 90000 }), p.click('#bg-apply')]);
     await start(p);
     check('Yes: the game restarts with the new pictures', await kept() === 'set'
-      && /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')), (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
+      && /backgrounds: 2 pictures \(set, background set Example grounds\)/.test(await p.textContent('#log')), (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
     await ctx.close();
   }
   // A phone (touch): the set's pictures as 800x600 files, which the runtime scales to the screen (half the memory).
@@ -101,7 +101,7 @@ try {
     await start(p);
     const f = await p.evaluate(() => { try { const a = window.Module.FS.readFile('/game/Pictures/bg01.rgn'); const v = new DataView(a.buffer, a.byteOffset, 12); return { n: a.length, w: v.getUint32(0, true), h: v.getUint32(4, true) }; } catch { return null; } });
     check('on a phone: the set\'s pictures as 800x600 files (0.96 MB, not 2 MB)', f?.n === 48 + 800 * 600 * 2 && f.w === 800 && f.h === 600
-      && /backgrounds: 2 pictures \(set Example grounds\) for the game, 800x600/.test(await p.textContent('#log')), JSON.stringify(f));
+      && /backgrounds: 2 pictures \(set, background set Example grounds\) for the game, 800x600/.test(await p.textContent('#log')), JSON.stringify(f));
     await ctx.close();
   }
   // The game's pictures (the default): the start asks nothing of the network for backgrounds.
@@ -274,7 +274,7 @@ try {
     await p.click('#account-close');
     await p.reload();
     await start(p);
-    check('own pictures kept, a set chosen: the set\'s pictures at the start', /backgrounds: 2 pictures \(set Example grounds\)/.test(await p.textContent('#log')),
+    check('own pictures kept, a set chosen: the set\'s pictures at the start', /backgrounds: 2 pictures \(set, background set Example grounds\)/.test(await p.textContent('#log')),
       (await p.textContent('#log')).split('\n').filter((l) => /backgrounds/.test(l)).join(' | '));
     // My pictures and a set: all 12 of mine and all of the set's.
     await p.evaluate(async (set) => {
@@ -288,7 +288,7 @@ try {
     await start(p);
     const cfg = await p.evaluate(() => window.Module.FS.readFile('/game/Pictures/pics.cfg', { encoding: 'utf8' }));
     check('my 12 pictures and a set of 2: all 14 at the start, in lines of 12 names',
-      /backgrounds: 14 pictures \(mine\+set Example grounds\)/.test(await p.textContent('#log'))
+      /backgrounds: 14 pictures \(mine\+set, background set Example grounds\)/.test(await p.textContent('#log'))
       && await p.evaluate(() => { try { window.Module.FS.stat('/game/Pictures/bg14.rgn'); return true; } catch { return false; } })
       && /\nPool1: bg01\.rgn(, bg\d\d\.rgn){11}\nPool2: bg13\.rgn, bg14\.rgn\n/.test(cfg), cfg.slice(0, 300));
     await ctx.close();
