@@ -10,14 +10,17 @@ const CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 // box: Help's section; list: its list; helpOpen: Help's button (its dot); help: the Help dialog; who(): { anon } or {};
 // toast(text, opts); log(line).
 export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), toast = () => {}, log = () => {} }) {
-  let answers = [], told = false, asking = null;
+  // gen: the account the page asks for now; an answer to a request of an earlier one (signed out, another account
+  // since) is dropped, so one account's answers never show for another.
+  let answers = [], told = false, asking = null, gen = 0;
 
-  async function ask() {
+  async function ask(mine) {
     const { anon } = who() ?? {};
     try {
       const res = await fetch(`/api/report/answers${anon ? `?anon=${encodeURIComponent(anon)}` : ''}`, { credentials: 'same-origin', headers: { 'x-cm': '1' } });
-      if (!res.ok) return;                                   // no statistics on this server (404), or not now
+      if (mine !== gen || !res.ok) return;                   // another account since; no statistics here (404), or not now
       const got = (await res.json())?.answers;
+      if (mine !== gen) return;
       answers = Array.isArray(got) ? got.filter((a) => typeof a?.text === 'string' && typeof a?.key === 'string') : [];
     } catch { return; }
     draw();
@@ -61,9 +64,23 @@ export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), toas
 
   help?.addEventListener('toggle', () => { if (help.open) seen(); else draw(); });
   onLanguage(draw);
-  // refresh(): again (the start, a change of account); one at a time.
+  // refresh(): again, for the same account (one request at a time). accountChanged(): signed in, out, or another
+  // account: what was shown goes at once (the list, the dot; the toast may come again), and a new request is made.
+  const refresh = () => {
+    if (asking) return asking;
+    const mine = gen;
+    const run = ask(mine).finally(() => { if (asking === run) asking = null; });
+    asking = run;
+    return run;
+  };
   return {
-    refresh() { asking ??= ask().finally(() => { asking = null; }); return asking; },
+    refresh,
+    accountChanged() {
+      gen++;
+      answers = []; told = false; asking = null;
+      draw();
+      return refresh();
+    },
     get answers() { return answers; },
   };
 }

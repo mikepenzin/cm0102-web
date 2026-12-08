@@ -2050,8 +2050,14 @@ async function start() {
     // The developer's answers to this player's reports (answers.js): asked now and at each change of account.
     const answers = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), helpOpen: $('help-open'), help: $('help'),
       who: () => stats?.who?.() ?? {}, toast, log });
+    // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
+    // Membership or statistics changed): asked again.
+    let answersFor = account.me?.user?.email ?? null;
     answers.refresh();
-    account.onAccountChange(() => answers.refresh());
+    account.onAccountChange((me) => {
+      const now = (me ?? account.me)?.user?.email ?? null;
+      if (now !== answersFor) { answersFor = now; answers.accountChanged(); } else answers.refresh();
+    });
   }
   const { problems, warnings } = requirements(info);
   sweepDisk().then((n) => { if (n) log(`page: ${n} unfinished file${n > 1 ? 's' : ''} of an earlier visit removed from the browser's disk`); });

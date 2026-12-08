@@ -521,6 +521,14 @@ try {
     await waitFor('the account\'s toast', async () => /The developer answered your report/.test(await toasts(signed)));
     check('the account, signed in on another browser: the toast and the answer in Help', /The developer answered your report/.test(await toasts(signed))
       && (await signed.textContent('#help-answers-list')).includes('Yes: Settings, Options.'), await toasts(signed));
+    // Sign out: the account's answer goes from Help at once, and its dot (review of 8 December 2026).
+    await signed.click('#account-open');
+    await signed.click('#account-signout');
+    await waitFor('signed out', async () => (await signed.textContent('#account-open span')) === 'Sign in');
+    await signed.click('#account-close');
+    await waitFor('the answer gone', () => signed.evaluate(() => document.getElementById('help-answers').hidden));
+    check('signed out: the account\'s answer is gone from Help, with the dot', await signed.evaluate(() => document.getElementById('help-answers').hidden
+      && !document.getElementById('help-answers-list').textContent.includes('Yes: Settings') && !document.getElementById('help-open').classList.contains('answer')));
     await sctx.close();
   }
 
