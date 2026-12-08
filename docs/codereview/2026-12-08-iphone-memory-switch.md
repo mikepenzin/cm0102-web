@@ -31,3 +31,32 @@ Fixed. The test is in 0400cf0 and the fix in 78059e7; the branch head is 78059e7
   - vault-check also has "an open whose file comes from the server for longer than the limit opens", which passes as a guard. At 938d6a5 the open's limit sat in the engine import wrapper, so vault-check could not reach it.
 - Checks at the new head: npm test (515 pass), vault-check all ok (with the two earlier limit cases), page-check (0 FAIL).
 - Real Asyncify engine runs in Chromium: a piece read that never ends recovered through a fresh server copy, and the cache deleted at Initialising Leagues was played through. In both runs all 108 save parts equal the clean run.
+
+### Reviewer verdict (2026-12-08 22:11 UTC): Fixed
+
+Checked at 78059e78 (test in 0400cf0, fix in 78059e7):
+- The server download is no longer limited. The fresh copy (web/vault.js:312) awaits `node.vaultSource({ fresh: true })` with no limit. The open's wait is not limited either, since the `limited` in `__syscall_openat` is gone (web/vault.js:605). In `gameFileBlob` (web/retry.js:21) `limitMs` covers only `cache.match` and `r.blob()`. `io.get` and the server's `r.blob()` have no limit.
+- JSPI is unchanged. `waitLimit` is 0, so `sourceOf` passes no options and `limited` returns its promise as it is.
+- Tests at 78059e78: npm test 515 pass, 0 fail; I18N_STRICT=1 i18n-check all ok; vault-check all ok, including both C74 cases and the two earlier limit cases.
+- Fail-first:
+  - retry.test.js with 938d6a5e's retry.js: `not ok 11 - limitMs: a cache that never answers goes to the server; a slow download from the server is not cut off`.
+  - vault-check with 938d6a5e's vault.js and retry.js: FAIL "a fresh copy from the server that takes longer than the limit ... is read (review C74)" ("the browser took more than 0.3 s to read it").
+  - As the answer says, the open case passes at both heads.
+
+The owner's two checks:
+- (a) CM_ASYNCIFY_READS=memory: the server sends `asyncifyReads: 'memory'`, tested in server.test.js "files.json says where the Asyncify engine reads its game files: webkit by default, all, memory". In the page, `lazyEngine` (web/loader.js:1348) returns false for 'memory'. Then `lazyGame` is false (web/loader.js:2169), and `download` reads every file into memory (`{ lazy: lazyGame }`, web/loader.js:2177). `runEngine` sets no Asyncify `instantiateWasm` (`asyncify && lazy && vault`, web/loader.js:1430 and the Module spread), so the engine's open and read are not hooked. Files still come from the browser's cache at the start, as before 93f122dc. None is read from it during play. Only the server side has a test. The page's choice is covered by reading the code alone; no page or vault-check case runs `lazyEngine` with 'memory'.
+- (b) A stalled read cannot hang the game:
+  - It holds for a piece read. vault-check "a read the browser never ends fails after the limit, with one fresh try, and says why" ends in 0.6 s with a log line and one server try, then EIO.
+  - It holds for the cache's answer at an open, which goes to the server after the limit. See retry.test.js case 11 above.
+  - Saves do not take these paths under the Asyncify engine. `prepareVault(hooked && !asyncify)` (web/loader.js:1521) leaves the vault at 'restore', so `active` is false and only /game files reach `openForGame`.
+  - One gap remains: C75, a reopen of the cache that never answers.
+
+## C75: after the cache's answer times out, `io.reopen()` (caches.open) has no limit, so the game's open can still hang for good
+
+- Commit: 78059e7
+- Where: web/retry.js:38 (`fromCache(await io.reopen())`: `fromCache` limits `match` and `blob`, but not the `await io.reopen()` before them), web/loader.js:1122 (`reopen` is `openCache()`, web/loader.js:934, which is `caches.open(CACHE)` with no limit). web/vault.js:605: the open's own limit is gone in 78059e7.
+- What goes wrong: the limit takes effect when the browser's cache storage stops answering (`cache.match` never resolves). The next step asks that same storage to open the cache again. If `caches.open` never answers either, `gameFileBlob` never reaches the server. The Asyncify open waits for good, and the game freezes. The last log line is "... it is opened again". At 938d6a5e the open's whole wait was capped at 30 s.
+- Failure scenario (shown): `gameFileBlob(io, url, path, 10, { limitMs: 50 })` with `cache().match` and `reopen()` both never resolving, and `get` answering at once. It logs "the cache took more than 0.05 s: it is opened again" and is still waiting after 2 s. Scratch test at /tmp/claude-0/s/413452182938/scratchpad/c75/t.mjs, against 78059e78's retry.js. On an iPhone this is the cache stalling on a game file's first open; the game stops responding with no error box.
+- Severity: P3. It needs the storage to stall on both calls, but that is the case the owner's check (b) is about.
+- Suggested fix: bring `io.reopen()` under the same limit, for example `fromCache` taking a function and racing `(async () => { const c = await getCache(); ... })()` as a whole. A reopen that times out then counts as a failed cache, and the page goes to the server. Test: the retry.test.js case above, expecting the server's 10 bytes.
+- Not a finding, noted: `load` (web/vault.js:555) reads a whole Blob with no limit. Under the Asyncify engine `load` is reached only by a /game file opened to write without truncating. I found no game code that opens a lazy game data file that way. The game's "r+b" opens are of its history files, not /game data. A test showed the same open hangs at the `openForGame` level at both 938d6a5e and 78059e78.
