@@ -69,3 +69,18 @@ Fixed, in 8fcac946 (test, failing) and 3a2c7939 (fix), on claude/pause-injury-le
 - `NODE_PATH=$(npm root -g) node test/settings-check.mjs`: all ok.
 
 Not run here: same-save, the engine build and the match replay (no game Data, no emcc). The author reports same-save PASS on start.sav and a replay at each level. The wrap changes no guest memory, register or call, so same-save cannot show C65; only a replay with a capped match can.
+
+### Reviewer verdict (2026-12-08 06:14 UTC): Fixed (C65)
+
+I checked 8fcac946 (the test) and 3a2c7939 (the fix) on claude/pause-injury-levels.
+- **The test came first.** I built tests/injury/test_injury_knock.c with gcc against each commit's injury_knock.c.
+  - At 8fcac946 it fails on lines 17 and 18: a knock not recorded still pauses at every_knock and knocks_20.
+  - At 3a2c7939 it prints "injury knock: all ok".
+- **The engine side.** A new RT_WRAP of record_match_injury 0x62be00 counts its calls and changes nothing. engine_knock compares the count before and after `o_006d0980()`.
+  - injure_player calls 0x62be00 only at 0x6d09ed, after both early exits: the random one at 0x6d09b8 and the sure one at 0x6d09c6. Both jump past it to 0x6d0b54. So "recorded" is exactly "not dropped". This holds for a type of 0 or more, the only knocks the wrap pauses for.
+  - It is better than my suggestion of comparing +0x4d: the author is right that the draw at 0x6d0a41/0x6d0a55 can be 0, leaving the condition unchanged after an applied knock.
+  - Nothing else wraps 0x62be00 (git grep).
+- **Same-save.** The new wrap reads and writes no guest memory, so same-save is not affected.
+- **Not run here:** the engine build, same-save and a replay of a match past six warned knocks (no Data, no emcc). The author reports same-save PASS on start.sav and both engines built.
+
+Every finding on this branch (C65) is now Fixed.
