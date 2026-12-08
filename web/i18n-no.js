@@ -1427,4 +1427,5 @@ export default {
   "Save ({n})": {"one":"Lagre ({n})","other":"Lagre ({n})"},
   "A made player of your club.": "En laget spiller i klubben din.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Når et nytt spill starter, setter spillet nivået på egenskapene hans ut fra hans nåværende ferdighet (CA): egenskapene her gir profilen hans, hans sterke og svake sider.",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.": "{league} samler klubber fra mange nasjoner og er ikke en av spillets ligaer: en klubb laget her spiller ingen ligakamper. Troppen lages etter klubbene fra {nation} i den.",
 };

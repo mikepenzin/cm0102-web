@@ -1092,7 +1092,10 @@ Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 
 short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
 status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
 makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
-CA and Make him again. Back to Details after the squad: the details are applied again and the squad stays. Save the
+CA and Make him again. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
+no nation with half of its clubs) is listed under each of its nations with a warning that a club made there plays in no
+league fixtures, and its squad is fitted to the clubs of the made club's own nation in it (`clubgen.js`
+`mixedDivision`; the owner, 8 December 2026). Back to Details after the squad: the details are applied again and the squad stays. Save the
 data set (the bar's button) writes it all; the tab then starts again. The key clubs come from the player's own
 `cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
 `test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access); shots on the game's own

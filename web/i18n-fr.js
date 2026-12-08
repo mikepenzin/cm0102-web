@@ -1427,4 +1427,5 @@ export default {
   "Save ({n})": {"one":"Enregistrer ({n})","many":"Enregistrer ({n})","other":"Enregistrer ({n})"},
   "A made player of your club.": "Un joueur créé de ton club.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Au début d'une nouvelle partie, le jeu fixe le niveau de ses attributs d'après sa capacité actuelle (CA) : les attributs ici donnent son profil, ses points forts et faibles.",
+  "{league} gathers clubs of many nations and is not one of the game's leagues: a club made here plays in no league fixtures. Its squad is made to fit the clubs of {nation} in it.": "{league} regroupe des clubs de nombreux pays et n'est pas un des championnats du jeu : un club créé ici ne joue aucun match de championnat. Son effectif est créé à la mesure des clubs de {nation} qui en font partie.",
 };
