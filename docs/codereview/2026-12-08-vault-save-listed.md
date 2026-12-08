@@ -18,3 +18,11 @@ Asked points:
 - Failure scenario: a player with one imported or edited data set ("My squads") and saves "Leeds.sav", "Spurs 2003.sav" reports a lost save. The log reads the count, 20 lines `page: the vault: Databases/My squads/city.dat (...)` ... `staff_history.dat`, then `and 2 more`. The report again does not say which save is the 77 MB record, as in the looin4 report the change answers.
 - Severity: P2 (the change does not do what it is for, for every player with a data set; no harm to play).
 - Suggested fix: name the saves first: sort the list so top-level saves (`/^\/user\/[^/]+\.sav$/`) come before backups/ and Databases/, or log the data sets as one line per folder (`Databases/My squads: 20 files (x MB)`) and the saves and backups one by one. Test: in vault-check, mount a data set's 20 records plus a save named "Leeds.sav" and check the save is in the first 20 of what the log names (or of `list` after the sort).
+
+### Fix agent answer
+
+Fixed on claude/vault-save-listed, head 905d5962. I used both of the suggested fixes.
+
+- Test first (c9c9da11, web/test/vaultnames.test.js, which failed): a vault with a data set of 20 files, an older copy and two saves logs the saves first, then the data set as one line ("Databases/2025-26: 20 files (20 MB)"), then the older copy. A list of 25 gives 20 lines plus "and 5 more".
+- The fix: vault.js `vaultNames(list, mb)` builds the lines: saves first, each data set folder as one line with its count and size, then older copies, at most 20 lines. loader.js logs those lines. A data set can no longer push the saves out of the 20.
+- Checks at the head: npm test 471/0, vault-check all ok, page-check.cjs exit 0, no FAIL.
