@@ -462,6 +462,18 @@ and announced size) before it reads a byte of it. The
 admin page marks such a report "Sent by the player", shows the note and the save, and Download the save gets it from
 the bucket (a link for an hour) and unpacks it under its own name. Reports and saves go after 90 days.
 
+**Answers to reports (`answers.js`, `stats.mjs` `setAnswer`; 8 December 2026).** The admin page's Errors tab has an
+Answer button on each report: the text (2000 characters at most, English as written, no personal data: the box says
+so) goes to `reports/answers.json`, by the id the report itself carries (`g:<sub>` for an account, `a:<uuid>` for a
+browser); a report with no id (`a:unknown`) can't be answered. `PUT /api/admin/report-answer { key, text }` (an empty
+text takes it away) is the admin's only: the admin page (`x-cm`, same site) or the admin token, not the support token.
+The page asks `GET /api/report/answers` at its start and at each change of account: the signed-in account's answers by
+its session, and this browser's by its id (`?anon=`, sent only when the statistics are allowed, as the reports). An
+answer not seen yet gives a toast once a visit and the dot on Help's button; Help lists the answers (as text, never
+HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the page's own ids only). A new text is unseen
+again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
+deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
+
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there
 is a note, the save's name and size, and a link to the admin page (`CM_SITE_URL`, or the app's address on Fly; never the

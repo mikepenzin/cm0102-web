@@ -146,6 +146,8 @@
   .reports .message a:hover { color: var(--accent); text-decoration: underline; }
   .reports .message a { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .reports .note { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+  .reports .answered { font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: 6px; }
+  .reports .answer-box textarea { width: 100%; min-height: 70px; box-sizing: border-box; font: inherit; }
   .reports .actions { white-space: nowrap; text-align: right; }
   .linkish { background: none; border: 0; padding: 0; min-height: 0; color: inherit; text-align: left; text-decoration: underline dotted var(--line2); text-underline-offset: 3px;
     overflow-wrap: anywhere; white-space: normal; }
@@ -640,7 +642,7 @@ function renderPeople() {
 }
 
 // ---- Error reports ----
-let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25 };
+let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25, answering: null, draft: null };
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
 const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
@@ -680,11 +682,37 @@ $('reports').onchange = async (e) => {
   renderErrors();
 };
 $('errors-more').onclick = () => { errState.shown += 25; renderErrors(); };
+// What the admin types in an answer box stays when the list is drawn again (the page refreshes each minute).
+$('reports').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) errState.draft = e.target.value; });
+// The developer's answer to a report (PUT /api/admin/report-answer): the player whose id the report carries sees it in
+// Help on the page's next start. A report with no id (a:unknown) can't be answered.
+const answerable = (r) => /^g:/.test(r.id ?? '') || /^a:[0-9a-f-]{36}$/.test(r.id ?? '');
+async function saveAnswer(i, text) {
+  const r = data.reports[i], note = document.querySelector(`[data-answer-note="${i}"]`);
+  for (const b of document.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = true;
+  try {
+    const res = await fetch('/api/admin/report-answer', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, text }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+    if (body.answer) r.answer = body.answer; else delete r.answer;
+    errState.answering = null; errState.draft = null;
+    renderErrors();
+  } catch (err) {
+    if (note) note.textContent = `Not saved: ${err.message}`;
+    for (const b of document.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = false;
+  }
+}
 $('reports').onclick = (e) => {
   const open = e.target.closest('[data-report]');
   if (open) { e.preventDefault(); openReport(data.reports[Number(open.dataset.report)]); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { const r = data.reports[Number(cp.dataset.copy)]; copy(fullReport(r).then((f) => (f ? reportText(f) : Promise.reject(new Error('not in the store')))), cp); return; }
+  const ans = e.target.closest('[data-answer]');
+  if (ans) { const r = data.reports[Number(ans.dataset.answer)]; errState.answering = errState.answering === r.key ? null : r.key; errState.draft = null; renderErrors(); return; }
+  const save = e.target.closest('[data-answer-save]');
+  if (save) { const i = Number(save.dataset.answerSave); saveAnswer(i, document.querySelector(`[data-answer-text="${i}"]`).value); return; }
+  const remove = e.target.closest('[data-answer-remove]');
+  if (remove) { saveAnswer(Number(remove.dataset.answerRemove), ''); return; }
   const who = e.target.closest('[data-who]');
   if (who) { filter = who.dataset.who; $('filter').value = filter; kind = 'all'; showLinked = true; $('linked').checked = true; peopleShown = PAGE; renderPeople(); go('people'); }
 };
@@ -721,10 +749,18 @@ function renderErrors() {
     return `<tr class="rep"><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
       <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
       <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
-        r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}</td>
+        r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
+        r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
       <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
       <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
-        <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button></td></tr>`;
+        <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
+        <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>${
+      errState.answering === r.key ? `<tr class="answer-box"><td colspan="5"><label class="small" for="answer-text-${i}">Your answer to this report</label>
+        <textarea id="answer-text-${i}" data-answer-text="${i}" maxlength="2000">${esc(errState.draft ?? r.answer?.text ?? '')}</textarea>
+        <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
+          No personal data: no names, emails or saved game names. At most 2000 characters.</p>
+        <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
+          <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>` : ''}`;
   }).join('') : `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`;
   $('errors-more').innerHTML = list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '';
 }

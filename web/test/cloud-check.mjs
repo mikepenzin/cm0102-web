@@ -468,6 +468,62 @@ try {
   await adm.close();
   await gctx.close();
 
+  // ---- The developer's answer to a report (answers.js; web/README.md, "Answers to reports"): a guest's by the browser's
+  // id, an account's by its session; a toast and Help's dot until Help shows it; as text, never HTML. ----
+  {
+    const answer = (key, text) => a.evaluate(([k, x]) => fetch('/api/admin/report-answer', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+      body: JSON.stringify({ key: k, text: x }) }).then((r) => r.status), [key, text]);
+    const sendFrom = (page, note) => page.evaluate((n) => fetch('/api/report/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+      body: JSON.stringify({ note: n, log: ['x'], ...(localStorage.getItem('cm0102-anon') ? { anon: localStorage.getItem('cm0102-anon') } : {}) }) }).then((r) => r.json()), note);
+    const actx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const guest = await actx.newPage();
+    guest.on('pageerror', (e) => errors.push(e.message));
+    await guest.goto(BASE);
+    await guest.waitForSelector('#go');
+    await waitFor('the browser\'s id', () => guest.evaluate(() => Boolean(localStorage.getItem('cm0102-anon'))));
+    const { key } = await sendFrom(guest, 'It stopped');
+    check('the admin answers a guest\'s report', await answer(key, 'Fixed: <img src=x onerror="window.__xss=1"> start a new game.') === 200);
+    const other = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
+    await other.goto(BASE);
+    await other.waitForSelector('#go');
+    await guest.reload();
+    await guest.waitForSelector('#go');
+    await waitFor('the toast', async () => /The developer answered your report/.test(await toasts(guest)));
+    check('the guest: a toast says the developer answered', /The developer answered your report/.test(await toasts(guest)), await toasts(guest));
+    check('the guest: the dot on Help\'s button', await guest.evaluate(() => document.getElementById('help-open').classList.contains('answer')));
+    await guest.click('#help-open');
+    const shown = await guest.textContent('#help-answers-list');
+    check('Help: the answer, as text (no HTML)', shown.includes('Fixed: <img src=x onerror="window.__xss=1"> start a new game.')
+      && !(await guest.$('#help-answers-list img')) && !(await guest.evaluate(() => window.__xss)), shown);
+    await shot(guest, 'help-answer');
+    await waitFor('seen on the server', async () => (await guest.evaluate(() => fetch(`/api/report/answers?anon=${localStorage.getItem('cm0102-anon')}`, { headers: { 'x-cm': '1' } })
+      .then((r) => r.json()))).answers[0]?.seen === true);
+    check('Help shown: the answer is seen, the dot goes', !(await guest.evaluate(() => document.getElementById('help-open').classList.contains('answer'))));
+    await guest.click('#help-close');
+    await guest.reload();
+    await guest.waitForSelector('#go');
+    await guest.waitForTimeout(1500);
+    check('the next visit: no toast again, the answer still in Help', !/The developer answered/.test(await toasts(guest))
+      && (await guest.evaluate(() => !document.getElementById('help-answers').hidden)), await toasts(guest));
+    check('another browser gets no answer', await other.evaluate(() => document.getElementById('help-answers').hidden)
+      && !/The developer answered/.test(await toasts(other)));
+    await other.context().close();
+    await actx.close();
+    // An account: its answer by its session, also on another browser where it signs in.
+    const sent = await sendFrom(a, 'A question from my account');
+    check('the admin answers an account\'s report', await answer(sent.key, 'Yes: Settings, Options.') === 200);
+    google.user = PLAYER;
+    const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const signed = await sctx.newPage();
+    signed.on('pageerror', (e) => errors.push(e.message));
+    await signed.goto(`${BASE}/auth/google/start?mode=page`);
+    await signed.waitForSelector('#go');
+    await waitFor('the account\'s toast', async () => /The developer answered your report/.test(await toasts(signed)));
+    check('the account, signed in on another browser: the toast and the answer in Help', /The developer answered your report/.test(await toasts(signed))
+      && (await signed.textContent('#help-answers-list')).includes('Yes: Settings, Options.'), await toasts(signed));
+    await sctx.close();
+  }
+
   // ---- Send to the developer, from Help: the log, a note and a save; the save goes packed straight to the store. ----
   await a.click('#help-open');
   check('Help offers Send to the developer', await a.isVisible('#help-report-open'));

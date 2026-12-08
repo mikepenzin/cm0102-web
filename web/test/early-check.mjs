@@ -142,6 +142,43 @@ try {
   await a.waitForSelector('#view-overview .cards');
   const cards = (await a.textContent('#view-overview .cards')).replace(/\s+/g, ' ');
   check('Overview: the members card by level', /1 Squad Player/.test(cards), cards.slice(0, 400));
+  // Error reports: the developer's answer to a report (web/README.md, "Answers to reports"). A report with no id can't
+  // be answered.
+  {
+    const ANON = '11111111-2222-4333-8444-0000000000aa';
+    const send = (body) => fetch(`${BASE}/api/report/send`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(body) });
+    const sent = await send({ anon: ANON, note: 'The game stopped at the start', log: ['x'] });
+    check('Errors: a report sent', sent.ok, `${sent.status} ${await sent.text()}`);
+    await send({ note: 'No id here', log: ['y'] });
+    await a.goto(`${BASE}/admin#errors`);
+    await a.reload();                                     // the same page: its data again, with the two reports
+    await a.waitForSelector('#reports tr.rep');
+    const row = (text) => a.locator('#reports tr.rep', { hasText: text });
+    check('Errors: a report with no player id can\'t be answered', await row('No id here').locator('[data-answer]').isDisabled());
+    await row('The game stopped at the start').locator('[data-answer]').click();
+    const box = a.locator('#reports tr.answer-box');
+    const boxText = (await box.textContent()).replace(/\s+/g, ' ');
+    check('Errors: the answer box says no personal data, and who sees it', /No personal data/.test(boxText) && /in Help on their next visit/.test(boxText), boxText);
+    await box.locator('textarea').fill('Fixed: <b>start</b> a new game.');
+    await a.click('#refresh');                            // the page's own refresh (each minute) draws the list again
+    await a.waitForTimeout(800);
+    check('Errors: a refresh of the list keeps what the admin is typing', await a.locator('#reports tr.answer-box textarea').inputValue() === 'Fixed: <b>start</b> a new game.',
+      await a.locator('#reports tr.answer-box textarea').inputValue().catch((e) => e.message));
+    await box.locator('[data-answer-save]').click();
+    await a.waitForSelector('#reports [data-answered]');
+    const answered = (await row('The game stopped at the start').locator('[data-answered]').textContent()).replace(/\s+/g, ' ');
+    check('Errors: the answer under the report, not seen yet, as text', /not seen yet/.test(answered) && answered.includes('Fixed: <b>start</b> a new game.'), answered);
+    const mine = await (await fetch(`${BASE}/api/report/answers?anon=${ANON}`, { headers: { 'x-cm': '1' } })).json();
+    check('Errors: the answer reaches that browser', mine.answers?.[0]?.text === 'Fixed: <b>start</b> a new game.', JSON.stringify(mine));
+    await shot(a, 'errors-answer');
+    await a.reload();
+    await a.waitForSelector('#reports [data-answered]');
+    await row('The game stopped at the start').locator('[data-answer]').click();
+    await a.locator('#reports tr.answer-box [data-answer-remove]').click();
+    await a.waitForFunction(() => !document.querySelector('#reports [data-answered]'));
+    const gone = await (await fetch(`${BASE}/api/report/answers?anon=${ANON}`, { headers: { 'x-cm': '1' } })).json();
+    check('Errors: Remove the answer: gone for the player too', gone.answers?.length === 0, JSON.stringify(gone));
+  }
   await ctx.close();
 
   // ---- The game page: an early database (the demo library's newest, early for three days). ----

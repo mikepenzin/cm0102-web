@@ -23,6 +23,9 @@ const FLUSH = 120000;
 const KEEP_DAYS = 400;              // daily totals and people idle this long go (the privacy page says 13 months)
 const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
+const ANSWERS = 'reports/answers.json';           // the developer's answers, by the id of the report's player (setAnswer)
+export const MAX_ANSWER = 2000;                   // characters of an answer
+const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
 const FLUSH_TRIES = 3;              // writes of the object that another writer can beat, a flush
 const KEEP_REPORTS = 200;           // reports listed in the object
@@ -427,10 +430,100 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return done ? { key, state } : { error: 'the states could not be read; try again', status: 503 };
   }
 
-  // An account that was deleted: its record goes, and its browsers no longer point at it.
+  // The reports for the admin page's Errors tab (and the support token): each with its state and the developer's answer.
+  async function errorsList() {
+    await ready;
+    const [st, ans] = await Promise.all([states(), answers()]);
+    return (data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open', ...(ans[r.key] ? { answer: ans[r.key] } : {}) }));
+  }
+
+  // The developer's answers to reports (web/README.md, "Answers to reports"): reports/answers.json { id: [{ key, text, at,
+  // seen }] }, by the id the report itself carries (g:<sub> for an account, a:<uuid> for a browser), so an answer reaches
+  // only the page that holds that id. The text is the admin's, as written (no personal data: the admin box says so).
+  // Read fresh before each change and written at once, one change at a time here, as the states.
+  let answersCache = null, answersAt = 0, answersQueue = Promise.resolve();
+  async function readAnswers() {
+    const buf = await store.get(ANSWERS);
+    answersCache = buf ? JSON.parse(buf.toString()) : {};
+    answersAt = now();
+    return answersCache;
+  }
+  async function answersById() {
+    if (!store) return answersCache ??= {};
+    if (answersCache && now() - answersAt < 10000) return answersCache;
+    try { return await readAnswers(); } catch (e) { log(`stats: answers not read: ${e.message}`); return answersCache ?? {}; }
+  }
+  function changeAnswers(change) {
+    const run = answersQueue.then(async () => {
+      let all;
+      if (!store) all = answersCache ??= {};
+      else {
+        try { all = clone(await readAnswers()); } catch (e) { log(`stats: answers not read, not changed: ${e.message}`); return false; }
+      }
+      if (!change(all)) return true;
+      const oldest = new Date(now() - REPORT_DAYS * 86400000).toISOString();   // as the reports: 90 days
+      for (const id of Object.keys(all)) {
+        all[id] = all[id].filter((a) => a.at >= oldest).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
+        if (!all[id].length) delete all[id];
+      }
+      if (store) await store.put(ANSWERS, Buffer.from(JSON.stringify(all)));
+      answersCache = all; answersAt = now();
+      return true;
+    });
+    answersQueue = run.catch(() => {});
+    return run;
+  }
+  // { key: { text, at, seen } } for the admin's list.
+  async function answers() {
+    const out = {};
+    for (const list of Object.values(await answersById())) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
+    return out;
+  }
+  // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again.
+  async function setAnswer(key, textIn, by) {
+    const t = String(textIn ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+    if (t.length > MAX_ANSWER) return { error: `an answer may have ${MAX_ANSWER} characters at most`, status: 400 };
+    if (!REPORT_KEY.test(String(key)) || !store && !data.reports.some((r) => r.key === key)) return { error: 'no such report', status: 404 };
+    let id = data.reports.find((r) => r.key === key)?.id;
+    if (store) {
+      const buf = await store.get(key).catch(() => null);
+      if (!buf) return { error: 'no such report', status: 404 };
+      id = JSON.parse(buf.toString()).id;
+    }
+    if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(String(id)) && !(String(id).startsWith('a:') && ANON.test(String(id).slice(2)))) {
+      return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
+    }
+    const at = new Date(now()).toISOString();
+    const done = await changeAnswers((all) => {
+      const list = (all[id] ?? []).filter((a) => a.key !== key);
+      if (t) list.push({ key, text: t, at, seen: false, by: String(by ?? '') });
+      all[id] = list;
+      return true;
+    });
+    if (!done) return { error: 'the answers could not be read; try again', status: 503 };
+    return { key, answer: t ? { text: t, at, seen: false } : null };
+  }
+  // The answers of these ids (the page's own: its account, its browser), the newest first.
+  async function answersOf(ids) {
+    const all = await answersById(), out = [];
+    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
+    return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  // The page showed these answers: seen, for its own ids only.
+  async function markSeen(ids, keys) {
+    const want = new Set(keys.map(String));
+    return changeAnswers((all) => {
+      let changed = false;
+      for (const id of new Set(ids)) for (const a of (id && Object.hasOwn(all, id) ? all[id] : [])) if (want.has(a.key) && !a.seen) { a.seen = true; changed = true; }
+      return changed;
+    });
+  }
+
+  // An account that was deleted: its record goes, and its browsers no longer point at it; its answers go.
   async function forget(sub) {
     await ready;
     const id = `g:${sub}`;
+    await changeAnswers((all) => { if (!Object.hasOwn(all, id)) return false; delete all[id]; return true; }).catch(() => {});
     delete data.people[id];
     for (const p of Object.values(data.people)) if (p.account === id) delete p.account;
     dirty = true;
@@ -455,6 +548,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       }
     } catch (e) { log(`stats: old reports not removed: ${e.message}`); }
     data.reports = data.reports.filter((r) => r.at.slice(0, 10) >= oldest);
+    // Answers older than the reports go too (changeAnswers keeps the last 90 days).
+    const cut = new Date(t - REPORT_DAYS * 86400000).toISOString();
+    await changeAnswers((all) => Object.values(all).some((list) => list.some((a) => a.at < cut))).catch((e) => log(`stats: old answers not removed: ${e.message}`));
     // Their states go with them (the state, who set it and when).
     try {
       await changeStates((all) => {
@@ -551,7 +647,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       },
       days,
       people: people.sort((a, b) => b.last - a.last),
-      reports: await (async () => { const st = await states(); return data.reports.slice(0, 100).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' })); })(),
+      reports: (await errorsList()).slice(0, 100),
     };
   }
 
@@ -569,7 +665,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

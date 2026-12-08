@@ -42,7 +42,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
 export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
@@ -228,6 +228,27 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     await stats.choice(body.choice === 'on');
     json(res, 204, null);
     return;
+  }
+  if (path === '/api/report/answers' || path === '/api/report/answers/seen') {
+    // The developer's answers to this page's reports (stats.mjs answersOf): the signed-in account's by its session, and
+    // the browser's by its id (?anon=, sent only when the statistics are allowed, as the reports). From this site's page.
+    // POST /seen { anon, keys }: the page showed them.
+    const from = req.headers.origin;
+    if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
+    const idsOf = (anon) => [...(user ? [`g:${user.sub}`] : []), ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(anon ?? '')) ? [`a:${anon}`] : [])];
+    if (path === '/api/report/answers' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store');
+      json(res, 200, { answers: await stats.answersOf(idsOf(url.searchParams.get('anon'))) });
+      return;
+    }
+    if (path === '/api/report/answers/seen' && req.method === 'POST') {
+      const body = await readJson(req, 4 << 10);
+      if (!Array.isArray(body?.keys) || body.keys.length > 50) { json(res, 400, { error: 'keys: the answers shown (at most 50)' }); return; }
+      await stats.markSeen(idsOf(body.anon), body.keys);
+      json(res, 204, null);
+      return;
+    }
+    req.resume(); json(res, 405, { error: 'GET answers, POST answers/seen' }); return;
   }
   if (path === '/api/report/send' || path === '/api/report/save' || path === '/api/report/save-done' || path === '/api/report/save-body') {
     // A report the player sends (Send to the developer, report.js), and its save: from this site's page only. The save
@@ -440,10 +461,22 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const limit = limitArg === null ? Infinity : Number(limitArg);
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
-    await stats.ready;
-    const st = await stats.states();
-    const all = (stats.data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' }));
+    const all = await stats.errorsList();
     json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    return;
+  }
+  if (path === '/api/admin/report-answer') {
+    // PUT { key, text }: the developer's answer to a report (stats.mjs setAnswer; an empty text takes it away), from the
+    // admin page or the admin token; not the support token (above). The log names the report, not the text or the player.
+    if (req.method !== 'PUT') { req.resume(); json(res, 405, { error: 'PUT' }); return; }
+    const from = req.headers.origin;
+    if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
+      req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
+    }
+    const body = await readJson(req, 16 << 10);
+    const r = await stats.setAnswer(body?.key, body?.text, user?.email ?? 'admin token');
+    if (!r.error) log(`admin: ${r.answer ? 'an answer to' : 'the answer taken from'} report ${r.key}`);
+    json(res, r.error ? r.status ?? 400 : 200, r.error ? { error: r.error } : r);
     return;
   }
   if (path === '/api/admin/report-save') {

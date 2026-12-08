@@ -34,6 +34,7 @@ import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepA
 import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
+import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
 import { reloadForNewer, watchRelease } from './release.js';
@@ -2046,6 +2047,11 @@ async function start() {
     $('help-report-open').onclick = () => { $('help').close(); report.open({ where: 'Help' }); };
     $('help-machine-report').hidden = false;
     $('help-machine-report').onclick = () => { $('account').close(); report.open({ where: 'Settings, a better word' }); };
+    // The developer's answers to this player's reports (answers.js): asked now and at each change of account.
+    const answers = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), helpOpen: $('help-open'), help: $('help'),
+      who: () => stats?.who?.() ?? {}, toast, log });
+    answers.refresh();
+    account.onAccountChange(() => answers.refresh());
   }
   const { problems, warnings } = requirements(info);
   sweepDisk().then((n) => { if (n) log(`page: ${n} unfinished file${n > 1 ? 's' : ''} of an earlier visit removed from the browser's disk`); });
