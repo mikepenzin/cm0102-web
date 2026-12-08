@@ -38,3 +38,17 @@ Asked points:
   - put uses `{ ifMatch }`, or `{ ifAbsent: true }` when there was no object.
   - On null, read again, run change() again on the new copy, up to 3 tries. Then return false, so setAnswer answers 503 "try again".
   - Test: a store whose put returns null once (another writer's answer written in between): both answers are there at the end.
+
+### Fix agent answer
+
+Fixed in 1a331829 on claude/report-answers. Test first: two tests that failed before the fix.
+
+- changeAnswers now reads with getWithEtag and writes with `{ ifMatch: etag }`, or `{ ifAbsent: true }` when there was no file, as the stats flush does.
+- When put gives null (412), it reads again and runs change() again on the new copy, up to FLUSH_TRIES (3) times. After that it returns false, and setAnswer answers 503 "try again". A store without getWithEtag is written as before.
+- test/reportanswers.test.js:
+  - "a write another machine came before is applied again, both answers kept (C73)". It uses a versioned memory store whose next put first lets another machine write. Three cases:
+    - two admin answers on two machines: both are kept;
+    - two first writers of a new file (If-None-Match): both are kept;
+    - a seen flag with another machine's new answer in between: both are kept.
+  - "beaten three times in a row, the change is refused (503), not written over the others (C73)": exactly 3 tries, and the stored answer is unchanged.
+- Checks: npm test 509 pass; cloud-check all ok (fake S3 with real ETags).
