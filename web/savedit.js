@@ -303,6 +303,14 @@ export function writeManagerName(game, row, { first, second }) {
     t.list[t.row] = text;
     game.file.changed(t.file);
   }
+  // The staff list read before (nonPlayers, kept for the save): his name and search key as the list would read them now.
+  const p = nonPlayerLists.get(game)?.find((x) => x.id === row);
+  if (p) {
+    const common = (() => { const id = game.staff.dv.getInt32(row * STAFF_SIZE + 0x0c, true); return id >= 0 && id < game.commonNames.length ? game.commonNames[id] : ''; })();
+    const both = `${want[0]} ${want[1]}`;
+    p.name = common || both;
+    p.key = fold(`${both} ${common}`);
+  }
 }
 
 // The jobs of a staff row (+0x3d), as `database_get_job_name` 0x53ad0f names them (jump table 0x53b384; 14 none).

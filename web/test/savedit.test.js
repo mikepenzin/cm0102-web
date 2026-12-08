@@ -430,3 +430,19 @@ test('a human manager\'s name: a summary place that does not hold his old name i
   writeManagerName(g, 3, { first: 'Jamie', second: 'Example' });
   assert.ok(Buffer.from(g.file.read('general.dat')).equals(was), 'general.dat untouched');
 });
+
+test('a human manager\'s name: the staff list and its search follow a rename at once (no new read of the save)', async () => {
+  const { nonPlayers, writeManagerName } = await import('../savedit.js');
+  const g = new SaveGame(await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Example', job: 9 }] }));
+  const find = (word) => nonPlayers(g).filter((p) => p.key.includes(word)).map((p) => [p.id, p.name]);
+  assert.deepEqual(find('kastelmann'), [[3, 'Klaus Kastelmann']], 'read once, before the rename');
+  const other = JSON.stringify(nonPlayers(g).find((p) => p.id === 4));
+  writeManagerName(g, 3, { first: 'Jürgen', second: 'Neumann' });
+  assert.deepEqual(find('neumann'), [[3, 'Jürgen Neumann']], 'the new name is found');
+  assert.deepEqual(find('jurgen'), [[3, 'Jürgen Neumann']], 'folded, as the search folds');
+  assert.deepEqual(find('kastelmann'), [], 'the old name is not');
+  assert.equal(JSON.stringify(nonPlayers(g).find((p) => p.id === 4)), other, 'the other member of staff as he was');
+  writeManagerName(g, 3, { first: 'Klaus', second: 'Kastelmann' });
+  assert.deepEqual(find('kastelmann'), [[3, 'Klaus Kastelmann']], 'renamed back');
+  assert.deepEqual(find('neumann'), []);
+});

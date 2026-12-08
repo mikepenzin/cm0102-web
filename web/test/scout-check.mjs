@@ -510,6 +510,13 @@ try {
     await p.click('#managers-results [data-mgr]');
     await p.waitForSelector('#editor-form [data-mn="first"]');
     check('Managers: opened again, the new name', (await mn('first')) === 'Jamie' && (await mn('second')) === 'Example');
+    // The staff search follows the rename at once, the save not read again (owner's review, 8 December 2026).
+    const staffFound = async (text) => { await p.fill('#managers-search', text); return p.$$eval('#managers-results [data-mgr] b', (b) => b.map((x) => x.textContent)); };
+    const byNew = await staffFound('jamie'), byOld = await staffFound('penzin'), other = await staffFound('kastelmann');
+    check('Managers: the staff search finds the new name, not the old one; the other manager as he was',
+      byNew.join() === 'Jamie Example' && byOld.length === 0 && other.join() === 'Klaus Kastelmann', JSON.stringify({ byNew, byOld, other }));
+    await p.fill('#managers-search', '');
+    await p.locator('#managers-search').dispatchEvent('input');
     await p.selectOption('#managers-job', '');
     check('Managers: a change counts as a change of the save', /\(1 changed\)/.test(await p.textContent('#editor-save')), await p.textContent('#editor-save'));
     await p.click('#editor-save');
