@@ -453,25 +453,51 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     if (answersCache && now() - answersAt < 10000) return answersCache;
     try { return await readAnswers(); } catch (e) { log(`stats: answers not read: ${e.message}`); return answersCache ?? {}; }
   }
+  // A change, one at a time here. Two machines may change the file at once (an admin's answer, a player's seen): the
+  // write names the version it read (If-Match, or If-None-Match for a new file, as the stats flush), and a write that
+  // another came before reads the file again and applies its change again, FLUSH_TRIES times at most (review C73).
+  // false: not read, or beaten each time (the caller says so; nothing is written over the other's change).
   function changeAnswers(change) {
     const run = answersQueue.then(async () => {
-      let all;
-      if (!store) all = answersCache ??= {};
-      else {
-        try { all = clone(await readAnswers()); } catch (e) { log(`stats: answers not read, not changed: ${e.message}`); return false; }
+      if (!store) {
+        const all = answersCache ??= {};
+        if (change(all)) pruneAnswers(all);
+        return true;
       }
-      if (!change(all)) return true;
-      const oldest = new Date(now() - REPORT_DAYS * 86400000).toISOString();   // as the reports: 90 days
-      for (const id of Object.keys(all)) {
-        all[id] = all[id].filter((a) => a.at >= oldest).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
-        if (!all[id].length) delete all[id];
+      const versioned = typeof store.getWithEtag === 'function';
+      for (let tries = 1; tries <= FLUSH_TRIES; tries++) {
+        let all, etag = null;
+        try {
+          if (versioned) {
+            const got = await store.getWithEtag(ANSWERS);
+            all = got ? JSON.parse(got.body.toString()) : {};
+            etag = got?.etag ?? null;
+          } else {
+            const buf = await store.get(ANSWERS);
+            all = buf ? JSON.parse(buf.toString()) : {};
+          }
+        } catch (e) { log(`stats: answers not read, not changed: ${e.message}`); return false; }
+        answersCache = clone(all); answersAt = now();
+        if (!change(all)) return true;
+        pruneAnswers(all);
+        const written = await store.put(ANSWERS, Buffer.from(JSON.stringify(all)), versioned ? (etag ? { ifMatch: etag } : { ifAbsent: true }) : undefined);
+        if (versioned && written === null) continue;     // another machine wrote it first: read again, change again
+        answersCache = all; answersAt = now();
+        return true;
       }
-      if (store) await store.put(ANSWERS, Buffer.from(JSON.stringify(all)));
-      answersCache = all; answersAt = now();
-      return true;
+      log(`stats: answers not changed: the file changed ${FLUSH_TRIES} times meanwhile`);
+      return false;
     });
     answersQueue = run.catch(() => {});
     return run;
+  }
+  // The last 90 days (as the reports), the newest ANSWERS_A_PLAYER an id.
+  function pruneAnswers(all) {
+    const oldest = new Date(now() - REPORT_DAYS * 86400000).toISOString();
+    for (const id of Object.keys(all)) {
+      all[id] = all[id].filter((a) => a.at >= oldest).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
+      if (!all[id].length) delete all[id];
+    }
   }
   // { key: { text, at, seen } } for the admin's list.
   async function answers() {
@@ -500,7 +526,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       all[id] = list;
       return true;
     });
-    if (!done) return { error: 'the answers could not be read; try again', status: 503 };
+    if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
     return { key, answer: t ? { text: t, at, seen: false } : null };
   }
   // The answers of these ids (the page's own: its account, its browser), the newest first.

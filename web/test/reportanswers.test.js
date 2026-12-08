@@ -139,3 +139,70 @@ test('answers go with the reports after 90 days, at the daily clean-up, with no 
   await s.flush();
   assert.deepEqual(JSON.parse(store.m.get('reports/answers.json')), {}, 'gone from the store');
 });
+
+// Review C73: two machines change reports/answers.json at once. The write names the version it read (If-Match, or
+// If-None-Match for a new file); a write that another came before (412: the store's put gives null) reads again and
+// applies its change again, three times at most, then refuses (503) rather than drop the other's change.
+const versionedStore = () => {
+  const m = new Map(), etags = new Map();
+  let n = 0, beforePut = null;
+  const store = {
+    m,
+    get: async (k) => m.get(k) ?? null,
+    getWithEtag: async (k) => (m.has(k) ? { body: m.get(k), etag: etags.get(k) } : null),
+    put: async (k, v, opts = {}) => {
+      if (beforePut) { const f = beforePut; beforePut = null; await f(k); }
+      if (opts.ifMatch && etags.get(k) !== opts.ifMatch) return null;
+      if (opts.ifAbsent && m.has(k)) return null;
+      m.set(k, v); etags.set(k, `"${++n}"`);
+      return { etag: etags.get(k) };
+    },
+    list: async (p) => [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })), delete: async (k) => { m.delete(k); etags.delete(k); },
+    // f(key) runs just before the next put (another machine's write in between).
+    meanwhile(f) { beforePut = f; },
+  };
+  return store;
+};
+
+test('answers: a write another machine came before is applied again, both answers kept (C73)', async () => {
+  const store = versionedStore();
+  const t = Date.parse('2026-12-08T10:00:00Z');
+  const one = createStats({ store, now: () => t }), two = createStats({ store, now: () => t });
+  const a = await one.send({ anon: A, note: 'first' }, null), b = await two.send({ anon: B, note: 'second' }, null);
+  await one.setAnswer(a.key, 'Answer A.', 'admin');                       // the file exists: the next writes need If-Match
+  await two.answersOf([`a:${A}`]);                                        // the other machine has read it too
+  // While machine one writes its answer to B's report, machine two writes a new answer to A's report first.
+  store.meanwhile(async () => { await two.setAnswer(a.key, 'Answer A, again.', 'admin'); });
+  const r = await one.setAnswer(b.key, 'Answer B.', 'admin');
+  assert.equal(r.answer?.text, 'Answer B.');
+  const all = JSON.parse(store.m.get('reports/answers.json'));
+  assert.deepEqual([all[`a:${A}`]?.[0]?.text, all[`a:${B}`]?.[0]?.text], ['Answer A, again.', 'Answer B.'], 'both changes kept');
+  // A new file: two first writers; the second reads the first's and adds to it (If-None-Match).
+  const store2 = versionedStore();
+  const x = createStats({ store: store2, now: () => t }), y = createStats({ store: store2, now: () => t });
+  const ka = await x.send({ anon: A, note: '1' }, null), kb = await y.send({ anon: B, note: '2' }, null);
+  store2.meanwhile(async () => { await y.setAnswer(kb.key, 'From y.', 'admin'); });
+  await x.setAnswer(ka.key, 'From x.', 'admin');
+  const both = JSON.parse(store2.m.get('reports/answers.json'));
+  assert.deepEqual([both[`a:${A}`]?.[0]?.text, both[`a:${B}`]?.[0]?.text], ['From x.', 'From y.']);
+  // Seen, with another machine's answer written in between: the seen flag and the new answer both stay.
+  store.meanwhile(async () => { await two.setAnswer(b.key, 'Answer B, better.', 'admin'); });
+  await one.markSeen([`a:${A}`], [a.key]);
+  const after = JSON.parse(store.m.get('reports/answers.json'));
+  assert.deepEqual([after[`a:${A}`][0].seen, after[`a:${B}`][0].text], [true, 'Answer B, better.']);
+});
+
+test('answers: beaten three times in a row, the change is refused (503), not written over the others (C73)', async () => {
+  const store = versionedStore();
+  const t = Date.parse('2026-12-08T10:00:00Z');
+  const s = createStats({ store, now: () => t, log: () => {} });
+  const { key } = await s.send({ anon: A, note: 'x' }, null);
+  await s.setAnswer(key, 'First.', 'admin');
+  const put = store.put;
+  let tries = 0;
+  store.put = async (k, v, o) => { if (k === 'reports/answers.json') { tries++; return null; } return put(k, v, o); };
+  const r = await s.setAnswer(key, 'Second.', 'admin');
+  assert.equal(r.status, 503);
+  assert.equal(tries, 3);
+  assert.equal(JSON.parse(store.m.get('reports/answers.json'))[`a:${A}`][0].text, 'First.');
+});
