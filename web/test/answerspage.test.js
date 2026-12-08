@@ -35,7 +35,7 @@ const texts = (p) => p.list.items.map((li) => li.parts?.[1]?.textContent);
 
 function mount(p, toasts = []) {
   globalThis.document = { createElement: () => { const el = { className: '', textContent: '', parts: [], setAttribute() {}, append(...xs) { el.parts.push(...xs); } }; return el; } };
-  return mountAnswers({ box: p.box, list: p.list, helpOpen: p.helpOpen, help: p.help, toast: (t) => toasts.push(t) });
+  return mountAnswers({ box: p.box, list: p.list, helpOpen: p.helpOpen, help: p.help, toast: (t) => toasts.push(t), signedIn: () => true });   // an account
 }
 
 test('sign-out while the account\'s request is still on its way: its answers never show', async () => {
@@ -89,4 +89,25 @@ test('the same account asked again while a request is on its way: one request (n
   a.refresh();
   await s.fail(1);                                          // a failed refresh of the same account keeps what it showed
   assert.deepEqual(texts(p), ['One']);
+});
+
+// A guest who has not allowed the statistics has no id to ask with (who() gives no browser id), and no account: the
+// page asks nothing (page-check: before an answer about the statistics, nothing goes to /api/stats or /api/report).
+test('no account and no browser id (statistics not allowed): no request at all; one once there is an id', async () => {
+  const p = page(), s = server();
+  let anon = null, signedIn = false;
+  globalThis.document = { createElement: () => { const el = { className: '', textContent: '', parts: [], setAttribute() {}, append(...xs) { el.parts.push(...xs); } }; return el; } };
+  const a = mountAnswers({ box: p.box, list: p.list, helpOpen: p.helpOpen, help: p.help, who: () => (anon ? { anon } : {}), signedIn: () => signedIn });
+  await a.refresh();
+  assert.equal(s.calls.length, 0, 'nothing asked');
+  assert.equal(p.box.hidden, true);
+  anon = '11111111-2222-4333-8444-555555555555';      // the statistics allowed: the browser has its id
+  a.refresh();
+  assert.equal(s.calls.length, 1);
+  assert.match(s.calls[0].url, /\?anon=11111111-/);
+  await s.reply(0, []);
+  anon = null; signedIn = true;                          // signed in, statistics off: the account's own answers
+  a.accountChanged();
+  assert.equal(s.calls.length, 2);
+  assert.doesNotMatch(s.calls[1].url, /anon=/);
 });
