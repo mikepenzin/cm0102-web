@@ -1107,7 +1107,7 @@ function install(FS, files, gameFile) {
     FS.mkdirTree(full.slice(0, full.lastIndexOf('/')));
     if (isLazy(data)) {
       const { url, size } = data;
-      gameFile(full, size, () => gameFileBlob(lazyIo, url, path, size));
+      gameFile(full, size, (opts) => gameFileBlob(lazyIo, url, path, size, opts));
       lazy++; lazyBytes += size;
     } else FS.writeFile(full, data, { canOwn: true });
   }
