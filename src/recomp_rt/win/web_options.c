@@ -10,7 +10,9 @@
  *
  * Early access: rt_web_option_lock(name, locked) is the page's word on a new option that is still for Club Legends
  * only (web/features.js, the option's key on its row in settings.js): locked, the option runs at its default, the
- * page's change and a click in the options box cannot set it, and the box leaves its row out (options_lock).
+ * page's change and a click in the options box cannot set it, and the box leaves its row out (options_lock). An option
+ * locked in part (pause_minor_injury: its first values were open to everyone before) keeps those values open, and only
+ * the new ones wait (options_lock_open).
  *
  * Test switches: RECOMP_TEST_WEB_OPTION=name=value holds that change at the start, as a call of the page would;
  * RECOMP_TEST_OPTION_LOCK=name,name locks those options at the start. */
@@ -47,21 +49,24 @@ static void apply_locks(void)
         if (!lock_held[id]) continue;
         int locked = lock_held[id] == 1;
         lock_held[id] = 0;
-        if (locked) is_held[id] = 0;                      /* a change held before the lock is not taken */
+        int part = options_open_values((OptionId)id);
+        if (locked && !part) is_held[id] = 0;             /* a change held before the lock is not taken */
         if (options_lock((OptionId)id, locked))
             fprintf(stderr, "recomp: settings: %s %s (early access)\n", options_name((OptionId)id),
-                    locked ? "locked, at its default" : "unlocked");
+                    !locked ? "unlocked" : part ? "locked in part, its first values open" : "locked, at its default");
     }
 }
 
 int web_option_hold(const char *name, const char *value)
 {
     int id = options_find(name);
-    if (id >= 0 && (options_locked((OptionId)id) || lock_held[id] == 1)) {
+    int part = id >= 0 ? options_open_values((OptionId)id) : 0;
+    if (id >= 0 && (options_locked((OptionId)id) || (lock_held[id] == 1 && !part))) {
         fprintf(stderr, "recomp: settings: %s is locked (early access): %s not taken\n", name, value ? value : "(none)");
         return 0;
     }
-    if (id < 0 || !value || strlen(value) >= WORD_MAX || !options_check((OptionId)id, value)) {
+    if (id < 0 || !value || strlen(value) >= WORD_MAX || !options_check((OptionId)id, value) ||
+        (lock_held[id] == 1 && !options_open_value((OptionId)id, value))) {
         fprintf(stderr, "recomp: settings: %s = %s not taken\n", name ? name : "(none)", value ? value : "(none)");
         return 0;
     }

@@ -189,6 +189,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const pathOf = (node) => { try { return FS.getPath(node); } catch { return null; } };
   const alive = (node) => { const p = pathOf(node); return p && lookup(p) === node ? p : null; };
   const inUse = (node) => FS.streams.some((s) => s && s.node === node);
+  // A node's name in the log: a vault file's key, else its path (a game file has no key).
+  const nameOf = (node) => node?.vaultKey ?? pathOf(node) ?? 'a file';
   // The node is whole in memory again, or a file of its own: its reads are MEMFS's, and its Blob is not kept (the
   // record may change; the next open takes it anew, and with it other pieces).
   const release = (node) => { if (node.vaultOps) node.stream_ops = node.vaultOps; node.vaultBlob = null; };
@@ -266,9 +268,27 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (piece) { pieces.delete(k); pieces.set(k, piece); } else missing.push(i);
     }
     if (!missing.length) return null;
-    const blob = node.vaultBlob, size = node.usedBytes;
+    let blob = node.vaultBlob, again = false;
+    const size = node.usedBytes;
+    const piece = async (b, i) => new Uint8Array(await b.slice(i * PIECE, Math.min(size, (i + 1) * PIECE)).arrayBuffer());
     return (async () => {
-      for (const i of missing) pieces.set(`${id}:${i}`, new Uint8Array(await blob.slice(i * PIECE, Math.min(size, (i + 1) * PIECE)).arrayBuffer()));
+      for (const i of missing) {
+        let bytes;
+        try { bytes = await piece(blob, i); } catch (e) {
+          // WebKit can fail a read of a Blob it gave before, after the browser closed its storage (NotFoundError "The
+          // object can not be found here.": an iPad, 7 December 2026, then the game's Setup..cpp 1672). Once: a fresh
+          // copy from the file's source (a game file from the server, a save from its record), the same size.
+          if (again) throw e;
+          again = true;
+          log(`page: ${nameOf(node)}: a read failed (${e?.name ?? 'Error'}: ${e?.message ?? e}): read again from a fresh copy`);
+          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await blobOf(await get(node.vaultKey));
+          if (fresh?.size !== size) throw e;
+          blob = fresh;
+          if (node.vaultBlobId === id) node.vaultBlob = fresh;
+          bytes = await piece(blob, i);
+        }
+        pieces.set(`${id}:${i}`, bytes);
+      }
       for (const k of [...pieces.keys()]) {             // the oldest go, but none of this read
         if (pieces.size <= KEEP_PIECES) break;
         const [kid, ki] = k.split(':').map(Number);
@@ -532,7 +552,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         let length = 0;
         for (let i = 0; i < iovcnt >>> 0; i++) length += words[((iov >>> 0) + 8 * i + 4) >>> 2];
         const wait = readForGame(node, stream.position, length);
-        return wait ? wait.then(() => origRead(fd, iov, iovcnt, pnum), (e) => { log(`page: ${node.vaultKey}: ${e.message}`); return EIO; })
+        return wait ? wait.then(() => origRead(fd, iov, iovcnt, pnum), (e) => { log(`page: ${nameOf(node)}: ${e.message}`); return EIO; })
           : origRead(fd, iov, iovcnt, pnum);
       });
       wasi.fd_read = read;

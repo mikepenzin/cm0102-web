@@ -179,7 +179,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define MANAGERS 15
 #define LIST_BOTTOM 505             /* the Kick list ends above Close (509) */
 
-typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_COLOURS, ROW_CHOICE, ROW_CHOICE3 } RowKind;
+typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_COLOURS, ROW_CHOICE, ROW_CHOICE3, ROW_CHOICE4 } RowKind;
 
 typedef struct {
     int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads (5, Rules, has rule_rows) */
@@ -187,7 +187,8 @@ typedef struct {
     RowKind kind;
     const char *label;
     const char *note;
-    const char *const *texts;       /* ROW_CHOICE: the two buttons (ROW_CHOICE3: three), and the words that settings.txt gets */
+    const char *const *texts;       /* ROW_CHOICE: the two buttons (ROW_CHOICE3: three, ROW_CHOICE4: four), and the words
+                                     * that settings.txt gets */
     const char *const *words;
 } Row;
 
@@ -199,6 +200,10 @@ static const char *const cards_text[] = {"Normal", "Small"}, *const cards_word[]
 static const char *const squad_text[] = {"Two", "Three"}, *const squad_word[] = {"two", "three"};
 /* Player History's appearances (history_apps.c): the original's first. */
 static const char *const apps_text[] = {"Split", "Total", "League"}, *const apps_word[] = {"split", "total", "league"};
+/* Pause on injury (injury_pause.c): On is the switch's old on, the game's own knock warnings. Under early access only
+ * Off and On show (options_lock_open). */
+static const char *const pause_text[] = {"Off", "On", "20+", "All"};
+static const char *const pause_word[] = {"off", "on", "knocks_20", "every_knock"};
 
 /* A label is at most as wide as "Space to continue" in font 3: the label column of classic mode cuts a wider one. */
 static const Row rows[] = {
@@ -227,7 +232,8 @@ static const Row rows[] = {
 #ifndef __EMSCRIPTEN__
     {2, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club finances", ""},
 #endif
-    {2, OPT_PAUSE_MINOR_INJURY, ROW_SWITCH, "Pause on injury", "Minor injuries\nOpens your tactics"},
+    {2, OPT_PAUSE_MINOR_INJURY, ROW_CHOICE4, "Pause on injury", "On: the game's warnings\n20+, All: your knocks", pause_text,
+     pause_word},
     {2, OPT_CHANGING_RULES, ROW_SWITCH, "Changing rules", "Default for a new game\nSetup Game sets each game"},
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
     {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
@@ -431,7 +437,9 @@ static int open_save_folder(const char *dir)
 static int current_index(const Row *r)
 {
     if (r->kind == ROW_SWITCH) return options_bool(r->id) ? 0 : 1;
-    if (r->kind == ROW_DISPLAY || r->kind == ROW_COLOURS || r->kind == ROW_CHOICE || r->kind == ROW_CHOICE3) return options_enum(r->id);
+    if (r->kind == ROW_DISPLAY || r->kind == ROW_COLOURS || r->kind == ROW_CHOICE || r->kind == ROW_CHOICE3 ||
+        r->kind == ROW_CHOICE4)
+        return options_enum(r->id);
     return 0;
 }
 
@@ -446,6 +454,7 @@ static const char *value_text(const Row *r, int i)
  * column. */
 static const uint8_t weights_two[] = {38, 17, 17, 48};
 static const uint8_t weights_three[] = {32, 14, 14, 14, 32};   /* a row with three values */
+static const uint8_t weights_four[] = {30, 11, 11, 11, 11, 26}; /* four */
 static const uint8_t weights_path[] = {38, 17, 22, 43};
 /* This fork's rows in the browser, as its box of 0.7.3 had them: a label column wide enough for "Your manager's
  * attributes" in font 3 (about 225 pixels), the values, and the note. */
@@ -525,6 +534,17 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
             else choice(a, i + 1, texts[i], VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
         }
         note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : r->note, weights_three, 5, y1, y2, light);
+        return;
+    }
+    if (r->kind == ROW_CHOICE4) {
+        int open = options_lock_open(r->id), shown = open ? open : 4;   /* early access: the open values only */
+        int a = area(ROW_X1, y1, row_x2, y2, 6, weights_four, 1, 0);
+        plain(a, 0, r->label, 3, light);
+        for (int i = 0; i < shown; i++) {
+            if (i == cur) current(a, i + 1, r->texts[i]);
+            else choice(a, i + 1, r->texts[i], VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
+        }
+        note(index == failed_row ? "Not saved: settings.txt\ncannot be written" : r->note, weights_four, 6, y1, y2, light);
         return;
     }
     const uint8_t *weights = row_weights(r);
@@ -976,6 +996,7 @@ static void apply(const Row *r, int index, int value)
     if (r->kind == ROW_CHOICE && value < 2) word = r->words[value];
     if (r->kind == ROW_COLOURS && value < 3) word = colours_word[value];
     if (r->kind == ROW_CHOICE3 && value < 3) word = r->words[value];
+    if (r->kind == ROW_CHOICE4 && value < 4) word = r->words[value];
     if (!word) return;
     failed_row = options_screen_apply(r->id, word) ? -1 : index;
 }

@@ -67,7 +67,7 @@ static void check_defaults(void)
     CHECK(options_enum(OPT_ATTRIBUTE_COLOURS) == ATTRIBUTE_COLOURS_BOSMAN);
     CHECK(options_bool(OPT_STAR_PLAYERS) == 1);
     CHECK(options_bool(OPT_ANY_CLUB_FINANCES) == 1);
-    CHECK(options_bool(OPT_PAUSE_MINOR_INJURY) == 0);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_OFF && !strcmp(options_string(OPT_PAUSE_MINOR_INJURY), "off"));
     CHECK(options_bool(OPT_POSITION_COLOURS) == 0 && options_bool(OPT_KEY_ATTRIBUTES) == 0);   /* 0.8.0 slice 20: off */
     CHECK(options_bool(OPT_PLAN_INJURED) == 0 && options_bool(OPT_HIDE_GREY) == 0);
     CHECK(options_bool(OPT_FASTER_DAYS) == 1);
@@ -256,6 +256,53 @@ int main(void)
     CHECK(options_enum(OPT_ATTRIBUTE_COLOURS) == ATTRIBUTE_COLOURS_BOSMAN && strstr(get(), "attribute_colours = bosman\n"));
     CHECK(options_set(OPT_ATTRIBUTE_COLOURS, "off") == 1 && options_enum(OPT_ATTRIBUTE_COLOURS) == ATTRIBUTE_COLOURS_OFF);
     CHECK(options_set(OPT_ATTRIBUTE_COLOURS, "rainbow") == 0);
+
+    /* 5a1. pause_minor_injury, a switch up to 0.8.1, is a choice: off, on (the game's own knock warnings), knocks_20 and
+     * every_knock. The words of a switch read as on and off, so a file of 0.8.1 keeps its behaviour. */
+    put("pause_minor_injury = on\n");
+    options_load(path);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME);
+    put("pause_minor_injury = yes\n");
+    options_load(path);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME);
+    put("pause_minor_injury = no\n");
+    options_load(path);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_OFF);
+    put("pause_minor_injury = Every_Knock\n");
+    options_load(path);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_EVERY_KNOCK);
+    put("pause_minor_injury = sometimes\n");
+    options_load(path);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_OFF);
+    CHECK(options_check(OPT_PAUSE_MINOR_INJURY, "knocks_20") == 1 && options_check(OPT_PAUSE_MINOR_INJURY, "half") == 0);
+    CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "knocks_20") == 1);
+    CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_KNOCKS_20 && strstr(get(), "pause_minor_injury = knocks_20\n"));
+    CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "true") == 1 && strstr(get(), "pause_minor_injury = on\n"));
+    CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "off") == 1 && options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_OFF);
+    /* Its early access locks only the two new levels (options_lock with the option's open values): locked, they run as
+     * on, the file keeps the player's level, off and on can still be set and the new levels cannot; unlocked, the
+     * level is back. */
+    {
+        static char kept[16384];
+        CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "every_knock") == 1);
+        snprintf(kept, sizeof kept, "%s", get());
+        CHECK(options_lock(OPT_PAUSE_MINOR_INJURY, 1) == 1);
+        CHECK(options_lock_open(OPT_PAUSE_MINOR_INJURY) == 2 && !options_locked(OPT_PAUSE_MINOR_INJURY));
+        CHECK(options_open_values(OPT_PAUSE_MINOR_INJURY) == 2 && options_open_values(OPT_UNCAPPED_ATTRIBUTES) == 0);
+        CHECK(options_open_value(OPT_PAUSE_MINOR_INJURY, "yes") && !options_open_value(OPT_PAUSE_MINOR_INJURY, "Knocks_20"));
+        CHECK(options_open_value(OPT_UNCAPPED_ATTRIBUTES, "on"));
+        CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME && !strcmp(kept, get()));
+        CHECK(options_check(OPT_PAUSE_MINOR_INJURY, "knocks_20") == 0 && options_check(OPT_PAUSE_MINOR_INJURY, "off") == 1);
+        CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "knocks_20") == 0 && options_set_running(OPT_PAUSE_MINOR_INJURY, "every_knock") == 0);
+        CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "off") == 1 && options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_OFF);
+        CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "on") == 1 && options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME);
+        put("pause_minor_injury = every_knock\n");
+        options_load(path);
+        CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME);
+        CHECK(options_lock(OPT_PAUSE_MINOR_INJURY, 0) == 1 && options_lock_open(OPT_PAUSE_MINOR_INJURY) == 0);
+        CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_EVERY_KNOCK);
+        CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "off") == 1);
+    }
 
     /* 5a2. The slice 20 switches read their lines and write them with options_set. */
     put("position_colours = on\nkey_attributes = on\nplan_injured = on\nhide_grey = on\n");

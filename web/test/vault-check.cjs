@@ -207,6 +207,14 @@ const WEB = path.resolve(__dirname, '..');
         await vault.readForGame(sn, 5 * MB - 10, 30);
         const piece = new Uint8Array(30);
         out.streamPiece = { state: sn.vault, n: sn.stream_ops.read({ node: sn }, piece, 0, 30, 5 * MB - 10), same: piece.every((b, i) => b === streamed[5 * MB - 10 + i]) };
+        // Its Blob fails at a read (as WebKit's did for a game file, an iPad, 7 December 2026): read again from its record.
+        sn.vaultBlob.slice = () => ({ arrayBuffer: () => Promise.reject(Object.assign(new Error('The object can not be found here.'), { name: 'NotFoundError' })) });
+        let serr = null;
+        try { await vault.readForGame(sn, 1 * MB + 5, 40); } catch (e) { serr = e.message; }
+        const spiece = new Uint8Array(40);
+        let sn2 = -1;
+        try { sn2 = sn.stream_ops.read({ node: sn }, spiece, 0, 40, 1 * MB + 5); } catch (e) { serr = serr ?? e.message; }
+        out.streamReadAgain = { n: sn2, same: spiece.every((b, i) => b === streamed[1 * MB + 5 + i]), serr };
         vault.settle(sn);
         // A rename keeps its parts; an older copy shares them.
         FS.rename('/user/Streamed.sav', '/user/Streamed 2.sav');
@@ -285,6 +293,23 @@ const WEB = path.resolve(__dirname, '..');
         if (gwait) await gwait;
         const gbuf = new Uint8Array(100), gn = gnode.stream_ops.read({ node: gnode }, gbuf, 0, 100, 4 * MB - 50);
         out.gameRead = { n: gn, same: gbuf.every((x, i) => x === pattern(4 * MB - 50 + i, 9)), largest: Math.max(0, ...reads), state: gnode.vault, sourced };
+        // The Blob a game file was opened with fails at a read (WebKit, NotFoundError "The object can not be found here.",
+        // after the browser closed its storage: an iPad, 7 December 2026, then the game's Setup..cpp 1672): the read asks the
+        // source again for a fresh copy (not from the cache) and reads once more.
+        const bsize = 5 * MB + 3, bbytes = make(5).subarray(0, bsize), asked = [];
+        const broken = new Blob([bbytes]);
+        broken.slice = () => ({ arrayBuffer: () => Promise.reject(Object.assign(new Error('The object can not be found here.'), { name: 'NotFoundError' })) });
+        vault.gameFile('/game/Data/city.dat', bsize, async (opts) => { asked.push(opts?.fresh === true); return asked.length === 1 ? broken : new Blob([bbytes]); });
+        const bnode = FS.lookupPath('/game/Data/city.dat').node;
+        const bw = vault.openForGame(bnode, 0);
+        if (bw) await bw;
+        let berr = null;
+        try { const w = vault.readForGame(bnode, 3 * MB, 64); if (w) await w; } catch (e) { berr = e.message; }
+        const bbuf = new Uint8Array(64);
+        let bn = -1;
+        try { bn = bnode.stream_ops.read({ node: bnode }, bbuf, 0, 64, 3 * MB); } catch (e) { berr = berr ?? e.message; }
+        out.gameReadAgain = { n: bn, same: bbuf.every((x, i) => x === pattern(3 * MB + i, 5)), asked, berr };
+        vault.settle(bnode);
         vault.settle(gnode);
         const gb = await vault.bytes('/game/Data/language.ldb');
         out.gameBytes = { length: gb.length, same: gb.every((x, i) => x === pattern(i, 9)) };
@@ -443,8 +468,13 @@ const WEB = path.resolve(__dirname, '..');
     check('a game file is a placeholder of its size: nothing of it in memory', r.gamePlaceholder?.state === 'out' && r.gamePlaceholder.inMemory === 0 && r.gamePlaceholder.size === 9 * MB + 77, JSON.stringify(r.gamePlaceholder));
     check('the game reads it in pieces from its source (the cache), across two pieces, never whole',
       r.gameRead?.n === 100 && r.gameRead.same && r.gameRead.largest <= 4 * MB && r.gameRead.state === 'lazy' && r.gameRead.sourced === 1, JSON.stringify(r.gameRead));
+  check('a save whose Blob fails at a read is read again from its record', r.streamReadAgain?.n === 40 && r.streamReadAgain.same
+    && !r.streamReadAgain.serr, JSON.stringify(r.streamReadAgain));
+  check('a game file whose Blob fails at a read is read again from a fresh copy of its source (an iPad, 7 December 2026)',
+    r.gameReadAgain?.n === 64 && r.gameReadAgain.same && JSON.stringify(r.gameReadAgain.asked) === '[false,true]' && !r.gameReadAgain.berr,
+    JSON.stringify(r.gameReadAgain));
     check('the page reads it whole through the vault (the editor), and the vault\'s rounds and records leave it alone',
-      r.gameBytes?.length === 9 * MB + 77 && r.gameBytes.same && r.gameNotStored === true && r.gameCount === 1, JSON.stringify([r.gameBytes, r.gameNotStored, r.gameCount]));
+      r.gameBytes?.length === 9 * MB + 77 && r.gameBytes.same && r.gameNotStored === true && r.gameCount === 2, JSON.stringify([r.gameBytes, r.gameNotStored, r.gameCount]));
     check('without the vault a save goes into the user folder in memory, as before', r.plainWhy === null && r.plain?.inMemory === 0x416ec + 1000 && r.plain.state === null, JSON.stringify([r.plainWhy, r.plain]));
   } finally {
     await browser.close();
