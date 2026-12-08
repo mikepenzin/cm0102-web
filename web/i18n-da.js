@@ -37,6 +37,7 @@ export default {
   "on Buy Me a Coffee: change, pause or cancel it there": "på Buy Me a Coffee: ændr, sæt på pause eller opsig det der",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.": "Skylagring er slået til. Hvert spil, du gemmer her, sendes til skyen, og når spillet starter, får denne browser de spil, du har gemt andre steder. {count} af {max} gemte spil er i skyen.",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Skylagring er slået til. Hvert spil, du gemmer her, sendes til skyen, og når spillet starter, får denne browser de spil, du har gemt andre steder.",
+  "Cloud Saves work at {site}: open the game there.": "Skylagring virker på {site}: åbn spillet der.",
   "Cloud saves stopped: sign in again.": "Skylagring stoppede: log ind igen.",
   "Last sync: {when}.": "Sidst synkroniseret: {when}.",
   "Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.": "Hent {name} til denne enhed? Sidste forsøg lukkede fanen; hvis den lukker igen, efterlader spillet det i skyen endnu en gang.",

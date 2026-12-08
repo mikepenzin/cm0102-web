@@ -870,8 +870,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
+  // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
+  // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
+  const moveDate = /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_MOVE_DATE ?? '') ? process.env.CM_MOVE_DATE : null;
+  const moveTo = (process.env.CM_MOVE_TO ?? process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
+  const moveOld = (process.env.CM_MOVE_OLD ? process.env.CM_MOVE_OLD.split(',') : [process.env.FLY_APP_NAME && `https://${process.env.FLY_APP_NAME}.fly.dev`])
+    .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
+  const move = !channel && moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
+  console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store, exists: accountThere }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
-    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview });
+    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview, move });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const coffee = coffeeFromEnv(process.env);
   console.log(cloud ? `accounts and cloud saves: on${process.env.CM_CLOUD_FOR === 'everyone' ? ', for every account'
@@ -903,14 +911,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(shares ? 'share links: on (Season review, Share; /s/<id>)' : 'share links: off (they need the bucket and accounts)');
   console.log(backgrounds ? 'background pictures: on (admin page, Backgrounds; players: Settings, Backgrounds)' : 'background pictures: off (they need the bucket)');
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
-  // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
-  // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
-  const moveDate = /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_MOVE_DATE ?? '') ? process.env.CM_MOVE_DATE : null;
-  const moveTo = (process.env.CM_MOVE_TO ?? process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
-  const moveOld = (process.env.CM_MOVE_OLD ? process.env.CM_MOVE_OLD.split(',') : [process.env.FLY_APP_NAME && `https://${process.env.FLY_APP_NAME}.fly.dev`])
-    .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== moveTo);
-  const move = !channel && moveDate && moveTo && moveOld.length ? { to: moveTo, from: moveOld, start: moveDate } : null;
-  console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${moveDate} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
   // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });

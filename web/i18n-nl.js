@@ -37,6 +37,7 @@ export default {
   "on Buy Me a Coffee: change, pause or cancel it there": "op Buy Me a Coffee: wijzig, pauzeer of stop het daar",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.": "Cloudsaves staan aan. Elke save die je hier maakt, gaat naar de cloud, en als het spel start, krijgt deze browser de saves die je elders maakte. {count} van {max} saves staan in de cloud.",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Cloudsaves staan aan. Elke save die je hier maakt, gaat naar de cloud, en als het spel start, krijgt deze browser de saves die je elders maakte.",
+  "Cloud Saves work at {site}: open the game there.": "Cloudsaves werken op {site}: open het spel daar.",
   "Cloud saves stopped: sign in again.": "Cloudsaves gestopt: log opnieuw in.",
   "Last sync: {when}.": "Laatste synchronisatie: {when}.",
   "Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.": "{name} naar dit apparaat halen? De laatste poging sloot het tabblad; als het weer sluit, laat het spel hem opnieuw in de cloud.",

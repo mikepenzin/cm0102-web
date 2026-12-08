@@ -1642,6 +1642,12 @@ fly.dev address) the old ones; `files.json` gives the page the move and its date
 - After five months the server sends every request to the old address on to the new one (301), Fly's check aside.
   Saves still left at the old address in a browser stay in that browser, out of the page's reach.
 - `www.` of the public address goes on to the address itself (the sign-in knows only that one).
+- Until then (8 December 2026) the old address is a site of its own for the cloud (cloud.mjs `origin`): a change from its
+  page (the Origin of the address the request came to, and `x-cm`) is taken, its sign-in comes back to it (its Google
+  callback stays registered until month 5) and its sign-out works, so a player there keeps Cloud Saves. Only the
+  addresses the move lists, from its day until month 5; any other Origin is refused as before. A refusal names the site
+  (`site`, CM_PUBLIC_URL), and the page then says "Cloud Saves work at {site}: open the game there." in place of "sign
+  in again" (account.js).
 
 Move my saves opens the new address (`/?move=1`), and the two pages talk with postMessage, each checking the other's
 address (the new page takes records only from the old addresses and only from the page that opened it). The records go

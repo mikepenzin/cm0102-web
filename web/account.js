@@ -228,6 +228,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const listeners = new Set();
   const changed = () => { for (const f of listeners) f(); };
   let paused = null;                               // { game: the server's release } once it asked for a reload
+  let otherSite = null;                            // the site whose page changes the cloud, when the server refused this one
   const PAUSED = 'cloud sync paused until the page is reloaded';
   // fetch for the sync's own calls to this server: with the tab's release; a 409 reload pauses the sync for good.
   const call = async (url, opts = {}) => {
@@ -241,6 +242,17 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         log(`page: cloud saves: the site runs ${paused.game ?? 'another release'} now and this page ${game ?? 'an older one'}: the sync waits for a reload`);
         changed();
         throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
+      }
+    }
+    // Refused as not from this site (cloud.mjs): the server names the site whose page changes the cloud; when that is
+    // another address than this page's, the panel says to open the game there in place of "sign in again".
+    if (own && r.status === 403 && !otherSite) {
+      const j = await r.clone().json().catch(() => null);
+      const site = typeof j?.site === 'string' && /^https?:\/\/[^/\s]+$/.test(j.site) ? j.site : null;
+      if (j?.error === 'not from this site' && site && site !== (typeof location === 'undefined' ? '' : location.origin)) {
+        otherSite = site;
+        log(`page: cloud saves: refused here; they work at ${site}`);
+        toast(t('Cloud Saves work at {site}: open the game there.', { site: new URL(site).host }), { kind: 'bad', ms: 10000 });
       }
     }
     return r;
@@ -548,6 +560,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     run,
     stop() { stopped = true; changed(); },
     get stopped() { return stopped; },
+    // The address where Cloud Saves work, when this one was refused as not that site (the move: cloud.mjs).
+    get otherSite() { return otherSite; },
     // { game } once the server asked for a reload (another release than this page's): the sync waits for it.
     get paused() { return paused; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
@@ -686,7 +700,8 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       body.innerHTML = `${signedIn}${level}<p class="small">${esc(info?.count != null
         ? t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.', { count: info.count, max: info.max })
         : t('Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.'))}</p>
-        <p class="small">${term} ${cloud?.stopped ? esc(t('Cloud saves stopped: sign in again.')) : info?.last ? esc(t('Last sync: {when}.', { when: when(info.last) })) : ''}</p>
+        <p class="small">${term} ${cloud?.stopped && cloud.otherSite ? esc(t('Cloud Saves work at {site}: open the game there.', { site: new URL(cloud.otherSite).host }))
+          : cloud?.stopped ? esc(t('Cloud saves stopped: sign in again.')) : info?.last ? esc(t('Last sync: {when}.', { when: when(info.last) })) : ''}</p>
         ${kept}${member}${own}${legal}`;
       for (const b of body.querySelectorAll('button[data-kept]')) b.onclick = () => {
         const name = keptNames[Number(b.dataset.kept)];

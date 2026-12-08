@@ -30,6 +30,7 @@ export default {
   "on Buy Me a Coffee: change, pause or cancel it there": "su Buy Me a Coffee: lì puoi modificarlo, sospenderlo o annullarlo",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.": "I Salvataggi Cloud sono attivi. Ogni salvataggio che fai qui va nel cloud e, quando il gioco si avvia, questo browser riceve i salvataggi fatti altrove. {count} di {max} salvataggi sono nel cloud.",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "I Salvataggi Cloud sono attivi. Ogni salvataggio che fai qui va nel cloud e, quando il gioco si avvia, questo browser riceve i salvataggi fatti altrove.",
+  "Cloud Saves work at {site}: open the game there.": "I Salvataggi Cloud funzionano su {site}: apri il gioco lì.",
   "Cloud saves stopped: sign in again.": "Salvataggi cloud interrotti: accedi di nuovo.",
   "Last sync: {when}.": "Ultima sincronizzazione: {when}.",
   "Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.": "Portare {name} su questo dispositivo? L'ultimo tentativo ha chiuso la scheda; se si chiude di nuovo, il gioco lo lascia ancora nel cloud.",

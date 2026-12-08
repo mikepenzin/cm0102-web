@@ -37,6 +37,7 @@ export default {
   "on Buy Me a Coffee: change, pause or cancel it there": "på Buy Me a Coffee: ändra, pausa eller avsluta det där",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere. {count} of {max} saves are in the cloud.": "Molnsparning är på. Varje sparning du gör här går till molnet, och när spelet startar får den här webbläsaren sparfilerna du gjort på andra ställen. {count} av {max} sparfiler finns i molnet.",
   "Cloud Saves are on. Each save you make here goes to the cloud, and when the game starts, this browser gets the saves you made elsewhere.": "Molnsparning är på. Varje sparning du gör här går till molnet, och när spelet startar får den här webbläsaren sparfilerna du gjort på andra ställen.",
+  "Cloud Saves work at {site}: open the game there.": "Molnsparning fungerar på {site}: öppna spelet där.",
   "Cloud saves stopped: sign in again.": "Molnsparningen stoppades: logga in igen.",
   "Last sync: {when}.": "Senaste synk: {when}.",
   "Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.": "Hämta {name} till den här enheten? Förra försöket stängde fliken; om den stängs igen lämnar spelet den i molnet en gång till.",

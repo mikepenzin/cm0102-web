@@ -26,6 +26,7 @@ import { spool, unspool } from './spool.mjs';
 import { GOOGLE, SignInError, googleFinish, googleStart, readCookies, sealer, setCookie } from './auth.mjs';
 import { applyMembership, checkCoffeeSignature, memberKey, normalEmail } from './billing.mjs';
 import { S3Error, s3FromEnv } from './s3.mjs';
+import { movePhase } from './move.js';
 import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
 import { SAVE_HEADER, checkSave } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
@@ -148,7 +149,7 @@ const tabGameOf = (req) => {
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
-  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null }) {
+  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now() }) {
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
   // release (made on the preview) is never sent over and never brought into this site's user folder (account.js).
   // preview: preview.mjs, whose current() /api/me offers.
@@ -322,7 +323,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const users = new Set(cloudUsers.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const accounts = new Map();               // google id -> { account, at }: the record, read at most once a minute
 
-  const origin = (req) => publicUrl ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim()}://${req.headers.host}`;
+  // The site a request belongs to: CM_PUBLIC_URL, or, during the move to it (move.js: from its day until the old
+  // address sends visitors on, 'notice' and 'moveOnly'), the old address the request came to, as the move names it.
+  // The old address is then a site of its own: its page changes the cloud (the Origin check below), its sign-in comes
+  // back to it (Google keeps its callback until then: the move's spec), its sign-out works. Only an address in the
+  // move's list, so the Host header chooses nothing else.
+  const hostOf = (o) => { try { return new URL(o).host; } catch { return null; } };
+  const oldOrigin = (req) => {
+    const o = move?.from?.find((x) => hostOf(x) === req.headers.host);
+    const phase = o ? movePhase(move, o, clock()) : null;
+    return phase === 'notice' || phase === 'moveOnly' ? o : null;
+  };
+  const origin = (req) => oldOrigin(req) ?? publicUrl ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim()}://${req.headers.host}`;
   const secure = (req) => origin(req).startsWith('https:');
   const sessionOf = (req) => seal.open('s', readCookies(req)[SESSION]);
   // A session counts while its account is there. Every sign-in writes the account's record and deleting the account
@@ -1359,7 +1371,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // first, and the Origin of this site when the browser names one. The cookies are SameSite=Lax as well.
     if (method !== 'GET' && method !== 'HEAD') {
       const from = req.headers.origin;
-      if (req.headers['x-cm'] !== '1' || (from && from !== origin(req))) { req.resume(); send(res, 403, { error: 'not from this site' }); return; }
+      // site: where a page can change the cloud (account.js says so in place of "sign in again").
+      if (req.headers['x-cm'] !== '1' || (from && from !== origin(req))) { req.resume(); send(res, 403, { error: 'not from this site', ...(publicUrl ? { site: publicUrl } : {}) }); return; }
     }
     if (path === '/api/me' && method === 'GET') return me(req, res);
     if (path === '/auth/google/start' && method === 'GET') return signInStart(req, res, url);
@@ -1494,7 +1507,7 @@ export function corsOrigins(env = process.env) {
 
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
-export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null } = {}) {
+export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1514,7 +1527,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview,
+    game, preview, move,
   });
   return { cloud, missing };
 }
