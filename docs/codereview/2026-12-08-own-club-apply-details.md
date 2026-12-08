@@ -62,3 +62,19 @@ Fixed as the owner decided, test first: claude/own-club-apply-details @ af9574bb
   - Phone: the squad list's step line reaches Details by a real click.
 - **Rerun:** ownclub-check (desktop and phone), clubgen-real (3.9.68 Data), npm test (468), strict i18n and
   i18n-check. All pass.
+
+### Reviewer verdict (2026-12-08 08:30 UTC): Fixed (C66)
+
+I checked af9574bb on claude/own-club-apply-details.
+- **The step line.** step() now makes each reachable step a `data-oc-step` link: Club always, Style and Details once a club is picked, Squad once it is made. Both click handlers take it, and it only sets `s.step` and draws: nothing is written until a button.
+- **On a phone.** The squad list (drawSquadList, which the phone shows once the squad is made) carries the step line with `oc-steps-list`, shown only in the narrow layout (index.html).
+- **A made club cannot pick another club.** drawList still shows the squad list, not the clubs, once `s.made` (`if (s.made) { drawSquadList(ds); return; }`). So going to the Club step cannot lead to a takeOver of another club with keepSquad.
+- **The test came first.** With 6e3ffcb8's ownclub.js and index.html, ownclub-check fails: "FAIL desktop: the step line's earlier steps are links once the squad is made (C66)". At af9574bb it is all ok.
+- **Checks run here:**
+  - npm test: 468 pass, 0 fail.
+  - `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+  - `NODE_PATH=$(npm root -g) node test/ownclub-check.mjs`: all ok, desktop and phone.
+
+Note, not a finding (it was already so on a phone through "← Style"): on a made club's Style step, picking another style sets `s.details = null`. The Details form then shows the style's defaults, and Apply the details would write them over the made club's details. The squad stays in the style it was made in, while the squad list names the new style. Nothing changes until the button, and the player sees the form first. It may be worth keeping s.details for a made club, or saying so on the Style step.
+
+The other item for the owner is the author's: the phone's squad list now shows the step line at its top.
