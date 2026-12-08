@@ -184,8 +184,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   }
   // A placeholder's Blob: a game file's from its source (the cache), a vault file's from its record.
   async function sourceOf(node) {
-    if (node.vaultSource) return node.vaultSource();
-    const rec = await get(node.vaultKey);
+    if (node.vaultSource) return node.vaultSource(waitLimit ? { limitMs: waitLimit } : undefined);
+    const rec = await limited(get(node.vaultKey), node.vaultKey);
     if (!rec) throw Object.assign(new Error(`the browser's storage has no ${node.vaultKey}`), { key: 'the browser\'s storage has no {name}', vars: { name: node.vaultKey } });
     return blobOf(rec);
   }
@@ -309,7 +309,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           if (again) throw e;
           again = true;
           log(`page: ${nameOf(node)}: a read failed (${e?.name ?? 'Error'}: ${e?.message ?? e}): read again from a fresh copy`);
-          const fresh = await limited(node.vaultSource ? node.vaultSource({ fresh: true }) : get(node.vaultKey).then(blobOf), nameOf(node));
+          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await limited(get(node.vaultKey).then(blobOf), nameOf(node));
           if (fresh?.size !== size) throw e;
           blob = fresh;
           if (node.vaultBlobId === id) node.vaultBlob = fresh;
@@ -324,9 +324,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       }
     })();
   }
-  // The longest wait of the Asyncify engine's open or read (instantiate sets it; 0: none, as under JSPI). A wait that the
-  // browser never ends would hold the game for good: past this it fails, a read tries a fresh copy once (from the
-  // server for a game file), and then the game gets an error (EIO, ENOENT) and the log says why.
+  // The longest wait of the Asyncify engine for the browser's storage (instantiate sets it; 0: none, as under JSPI): a
+  // piece of a Blob, the cache's answer for a game file (gameFileBlob limitMs), a record of the vault. A wait that the
+  // browser never ends would hold the game for good: past this a read tries a fresh copy once (from the server for a
+  // game file), the cache's answer counts as a failed cache (then the server), and else the game gets an error (EIO,
+  // ENOENT) and the log says why. A download from the server has no limit (review C74: 195 MB on mobile data).
   let waitLimit = 0;
   function limited(promise, name) {
     if (!waitLimit) return promise;
@@ -600,9 +602,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         try { return orig(dirfd, path, flags, varargs); } finally { gameOpens--; settle(node); }
       };
       if (!canWait() && (opensWhole(node, flags) || needsBlob(node))) { log(`page: ${p}: the engine cannot wait here; the open fails`); return -EIO; }
-      let wait = openForGame(node, flags);
+      const wait = openForGame(node, flags);
       if (!wait) return open();
-      if (A) wait = limited(wait, p);
       node.vaultPin = (node.vaultPin || 0) + 1;
       return wait.then(open, (e) => { log(`page: ${e.message}`); return -ENOENT; }).finally(() => { node.vaultPin--; });
     }, -EIO);

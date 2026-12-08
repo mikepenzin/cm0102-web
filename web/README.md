@@ -207,8 +207,10 @@ files: the saves stay in memory on that engine (no vault, below). An Asyncify en
 `asyncifyReads`): `webkit` by default (an iPhone, iPad or Safari, where the tab's memory ran out; Firefox and other
 browsers without JSPI keep every file in memory), `all`, or `memory` (every file in memory, as before: the way back,
 with no rebuild, a restart of the server). A player's own way back is `?vault=0` (below). On that engine a wait for
-the browser has a limit (`WAIT_LIMIT`, 30 s): past it a read tries a fresh copy of the file once (from the server),
-then the game gets a read error and the log says why, so a read the browser never ends cannot hold the game for good.
+the browser's storage has a limit (`WAIT_LIMIT`, 30 s): a piece that does not come tries a fresh copy of the file once
+(from the server), a cache that does not answer counts as one that lost the file (the server again), and else the game
+gets a read error and the log says why, so a read the browser never ends cannot hold the game for good. A download
+from the server has no limit: 195 MB of language.ldb on mobile data takes minutes (review C74).
 A server from before (no `asyncifyReads`) means `memory`. Without a cache (an http address that is not this computer), or when the engine's
 reads could not be hooked, every file comes into memory as before.
 

@@ -18,10 +18,16 @@ export function retryable(e) {
 // io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list. fresh: the Blob given before
 // failed at a read (vault.js readForGame: WebKit's NotFoundError after the browser closed its storage, an iPad, 7 December
 // 2026), so the file comes from the server, not the cache, and replaces the cache's copy.
-export async function gameFileBlob(io, url, path, size = null, { fresh = false } = {}) {
+// limitMs (the Asyncify engine, vault.js WAIT_LIMIT): the longest wait for the browser's cache, which then counts as one
+// that failed. Only the cache: a download from the server may take as long as it takes (195 MB of language.ldb on
+// mobile data; review C74, 8 December 2026).
+export async function gameFileBlob(io, url, path, size = null, { fresh = false, limitMs = 0 } = {}) {
   const fromCache = async (cache) => {
-    const r = await cache?.match(url);
-    return r ? r.blob() : null;
+    const read = (async () => { const r = await cache?.match(url); return r ? r.blob() : null; })();
+    if (!limitMs) return read;
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`the cache took more than ${limitMs / 1000} s`)), limitMs); });
+    return Promise.race([read, late]).finally(() => clearTimeout(timer));
   };
   if (!fresh) try {
     const b = await fromCache(io.cache());
