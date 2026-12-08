@@ -43,6 +43,24 @@ What changes, which the author lists for the owner: in the game's box the row wa
   - A severity-0 knock changes nothing, so it should not pause either.
 - **Test.** In tests or a native replay, with [match+0xf639] = 7, a call of injure_player for a watched player sets no wait. With 2 it sets one.
 
+### Fix agent answer
+
+Fixed, in 8fcac946 (test, failing) and 3a2c7939 (fix), on claude/pause-injury-levels.
+
+- **Confirmed.** In 0x6d0980, the count [match+0xf639] above 3 can jump at random to 0x6d0b54 (0x6d09b8), and above 6 it always does (0x6d09c6). That is before record_match_injury (0x6d09ed) and before any change to the player.
+- **Test first.** The decision is now a pure function, `injury_knock_pauses` (src/recomp_rt/win/injury_knock.c), with `tests/injury/test_injury_knock.c` (ctest `injury_knock`). With the old logic as a stub, its two dropped-knock cases failed (8fcac946); with the fix they pass.
+- **The fix.** The wrap pauses only when the original recorded the knock.
+  - A wrap of Injury::record_match_injury 0x62be00 counts its calls and changes nothing else.
+  - engine_knock compares the count before and after `o_006d0980()`.
+  - On the applied path 0x62be00 is always called for a type of 0 or more, so both early exits, the random one included, read as "not applied".
+- **Why not the condition at +0x4d.** It can stay the same for a knock that was applied: below 51 the loss is a random draw at 0x6d0a55 that can be 0. The owner's level is "any recorded knock", which is what 0x62be00 marks.
+- **Checks.**
+  - ctest option and injury_knock: ok.
+  - same-save on start.sav: PASS.
+  - npm test: 464 pass, 0 fail. I18N_STRICT i18n test: ok. settings-check: all ok.
+  - Both browser engines built (cloud-engine.sh).
+- **Not run.** A replay of a capped match: the tester's save is deleted and prematch.sav is not here. The unit test covers the decision. The count is the only new effect of the 0x62be00 wrap.
+
 ## Checks run here (worktree at a07b74cd)
 
 - options_test, built with gcc from tests/options/test_options.c, options.c and posix.c: ok.
