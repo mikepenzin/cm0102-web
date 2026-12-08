@@ -1427,4 +1427,9 @@ export default {
   "Save ({n})": {"one":"Spara ({n})","other":"Spara ({n})"},
   "A made player of your club.": "En skapad spelare i din klubb.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "När ett nytt spel börjar sätter spelet nivån på hans egenskaper utifrån hans nuvarande förmåga (CA): egenskaperna här ger hans profil, hans starka och svaga sidor.",
+  "Pause on injury": "Paus vid skada",
+  "The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.": "Matchen kan också pausas vid en smäll på 20 eller mer, eller vid varje smäll mot en av dina spelare. Av som standard.",
+  "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Vid nästa avbrott i spelet öppnas dina taktiker efter en smäll mot en av dina spelare som spelar vidare. På: när spelet varnar för den. Smällar på 20 eller mer: också varje så hård smäll. Varje smäll mot mitt lag: alla.",
+  "Knocks of 20 and up": "Smällar på 20 eller mer",
+  "Every knock to my side": "Varje smäll mot mitt lag",
 };

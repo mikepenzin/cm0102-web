@@ -1427,4 +1427,9 @@ export default {
   "Save ({n})": {"one":"Gem ({n})","other":"Gem ({n})"},
   "A made player of your club.": "En lavet spiller i din klub.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Når et nyt spil starter, sætter spillet niveauet for hans egenskaber ud fra hans nuværende evne (CA): egenskaberne her giver hans profil, hans stærke og svage sider.",
+  "Pause on injury": "Pause ved skade",
+  "The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.": "Kampen kan også holde pause ved et slag på 20 eller mere, eller ved hvert slag til en af dine spillere. Fra som standard.",
+  "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Ved næste stop i spillet åbner dine taktikker efter et slag til en af dine spillere, der bliver på banen. Til: når spillet advarer om det. Slag på 20 eller mere: også ethvert så hårdt slag. Hvert slag til mit hold: dem alle.",
+  "Knocks of 20 and up": "Slag på 20 eller mere",
+  "Every knock to my side": "Hvert slag til mit hold",
 };

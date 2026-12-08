@@ -71,6 +71,11 @@ export const FEATURES = [
   { key: 'history-appearances', name: 'Option: history appearances',
     title: 'History appearances', where: 'patches',
     line: "A player's appearances on Player History as one number, or league games only. Starts (subs) by default." },
+  // Pause on injury gains levels: Off and On stay open to everyone (the engine locks it in part, options_lock_open),
+  // the two new levels are Club Legends' first.
+  { key: 'pause-injury-levels', name: 'Option: pause on injury levels',
+    title: 'Pause on injury', where: 'patches',
+    line: 'The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.' },
   { key: 'backgrounds', name: 'Backgrounds',
     title: 'Backgrounds', where: 'backgrounds',
     line: "The game's background pictures: a set, or your own." },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)

@@ -1427,4 +1427,9 @@ export default {
   "Save ({n})": {"one":"Lagre ({n})","other":"Lagre ({n})"},
   "A made player of your club.": "En laget spiller i klubben din.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Når et nytt spill starter, setter spillet nivået på egenskapene hans ut fra hans nåværende ferdighet (CA): egenskapene her gir profilen hans, hans sterke og svake sider.",
+  "Pause on injury": "Pause ved skade",
+  "The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.": "Kampen kan også pause ved en smell på 20 eller mer, eller ved hver smell til en av spillerne dine. Av som standard.",
+  "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "Ved neste stopp i spillet åpnes taktikkene dine etter en smell til en av spillerne dine som blir på banen. På: når spillet varsler om den. Smeller på 20 eller mer: også enhver smell så hard. Hver smell til laget mitt: alle.",
+  "Knocks of 20 and up": "Smeller på 20 eller mer",
+  "Every knock to my side": "Hver smell til laget mitt",
 };

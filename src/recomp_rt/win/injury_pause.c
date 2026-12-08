@@ -13,8 +13,16 @@
  * nothing. The club goes in slot 0x15 when the line 0x1f58 shows. Without a line, it goes there when the lines of that
  * step are done: no line in the step, or the next call of the engine (0x6b98c0), which runs only when no line waits.
  *
+ * The game warns of only some knocks. Its injure_player 0x6d0980 (thiscall match: type, severity, player, culprit;
+ * ret 0x10) records every knock with a type of 0 or more (Injury::record_match_injury 0x62be00, call at 0x6d09ed) but
+ * sets +0x1d, the mark 0x6d0b60 looks for, only when the condition drops below 5000 (0x6d0aa1) or stays under
+ * attribute*25+7100 (0x6d0b02); a heavier knock that leaves him on (0x6d0ae1) and every lighter one have no mark and no
+ * line. The levels knocks_20 and every_knock wrap 0x6d0980 and treat such a knock as the game's own (wait for the side):
+ * knocks_20 a severity of 20 and up, every_knock any. A knock that takes him off (+0x1c set) is the original's pause
+ * (line 0x1f56). Only the human manager's side pauses (own).
+ *
  * A step of the match engine, a random number and an event do not change. Option pause_minor_injury, off by
- * default. */
+ * default: off, on (the game's warnings), knocks_20, every_knock. */
 #include "win.h"
 #include "options.h"
 
@@ -59,6 +67,10 @@ static int newest;
 
 void o_006d0b60(void);
 void o_006b98c0(void);
+void o_006d0980(void);
+
+/* The level of the option: PAUSE_INJURY_OFF (0) to PAUSE_INJURY_EVERY_KNOCK. */
+static int level(void) { return options_enum(OPT_PAUSE_MINOR_INJURY); }
 
 static int watched_at(uint32_t match)
 {
@@ -85,7 +97,7 @@ static int watch(uint32_t match)
 RT_WRAP(006d0b60, engine_injured)
 {
     uint32_t match = cpu.ecx;
-    int i = options_bool(OPT_PAUSE_MINOR_INJURY) ? watched_at(match) : -1;
+    int i = level() >= PAUSE_INJURY_GAME ? watched_at(match) : -1;
     for (uint32_t side = 0; i >= 0 && side < 2; side++)
         for (uint32_t k = 0; k < 20; k++) {
             uint32_t p = match + PLAYERS + side * 0x22d8u + k * 0x1beu;
@@ -94,6 +106,22 @@ RT_WRAP(006d0b60, engine_injured)
             watched[i].due[side] = 0;
         }
     o_006d0b60();
+}
+
+/* A knock, thiscall (match: type, severity, player, culprit; ret 0x10): read before the original takes its arguments. */
+RT_WRAP(006d0980, engine_knock)
+{
+    uint32_t match = cpu.ecx, player = rt_arg(2);
+    int type = (int8_t)rt_arg(0), severity = (int8_t)rt_arg(1), lv = level();
+    int i = lv >= PAUSE_INJURY_KNOCKS_20 ? watched_at(match) : -1;
+    o_006d0980();
+    uint32_t off = player - match - PLAYERS;
+    if (i < 0 || type < 0 || off >= 2 * 0x22d8u || (off % 0x22d8u) % 0x1beu) return;
+    if (lv == PAUSE_INJURY_KNOCKS_20 && severity < 20) return;
+    if ((int8_t)rd8(g_mem, player + 0x19) < 0 || rd8(g_mem, player + 0x1c)) return;   /* off the pitch, or taken off */
+    uint32_t side = off / 0x22d8u;
+    watched[i].wait[side] = 1;
+    watched[i].due[side] = 0;
 }
 
 /* The steps of the engine, thiscall (match, count): for a watched match, no line waits. */
@@ -108,7 +136,7 @@ RT_WRAP(006b98c0, engine_steps)
 /* The commentary step wrap (commentary.c), before: the human game record of the match screen's call, else 0. */
 uint32_t injury_pause_before(void)
 {
-    if (rd32(g_mem, cpu.esp) != rt_site_match_line || !options_bool(OPT_PAUSE_MINOR_INJURY)) return 0;
+    if (rd32(g_mem, cpu.esp) != rt_site_match_line || level() < PAUSE_INJURY_GAME) return 0;
     uint32_t record = rt_arg(0), match = record ? rd32(g_mem, record + 0x57) : 0;
     if (!match) return 0;
     watch(match);

@@ -1427,4 +1427,9 @@ export default {
   "Save ({n})": {"one":"Guardar ({n})","many":"Guardar ({n})","other":"Guardar ({n})"},
   "A made player of your club.": "Un jugador creado de tu club.",
   "When a new game starts, the game sets the level of his attributes from his current ability (CA): the attributes here give his shape, his strong and weak points.": "Al empezar una partida nueva, el juego fija el nivel de sus atributos a partir de su habilidad actual (CA): los atributos de aquí dan su perfil, sus puntos fuertes y débiles.",
+  "Pause on injury": "Pausa por lesión",
+  "The match can also pause for a knock of 20 and up, or for every knock to one of your players. Off by default.": "El partido también puede pausarse con un golpe de 20 o más, o con cada golpe a uno de tus jugadores. Desactivado por defecto.",
+  "At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.": "En la siguiente interrupción del juego se abren tus tácticas tras un golpe a uno de tus jugadores que sigue en el campo. Activado: cuando el juego avisa de él. Golpes de 20 o más: también cualquier golpe así de fuerte. Cada golpe a mi equipo: todos.",
+  "Knocks of 20 and up": "Golpes de 20 o más",
+  "Every knock to my side": "Cada golpe a mi equipo",
 };

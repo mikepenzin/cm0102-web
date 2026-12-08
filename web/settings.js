@@ -18,8 +18,10 @@ import { onLanguage, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// [option, label, note, choices, feature]: choices null is On / Off; feature: the option's own key in features.js (every
-// new option has one: it is Club Legends' first, as any new feature). The labels and notes as the game's box has them.
+// [option, label, note, choices, feature, open]: choices null is On / Off; feature: the option's own key in features.js
+// (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
+// how many of them stay open while the feature is locked (the rest show the locked line under them). The labels and
+// notes as the game's box has them.
 const GROUPS = () => [
   [t('Screen'), [
     ['display', t('Display mode'), t('When the page loads again'), [['widescreen', t('Widescreen')], ['classic', t('Classic')]]],
@@ -40,6 +42,12 @@ const GROUPS = () => [
     ['faster_days', t('Faster holidays'), ''],
     ['save_backups', t('Save backups'), ''],
     ['changing_rules', t('Changing rules'), t('Default for a new game: Setup Game sets each game')],
+    // Off and On were the game box's switch for everyone: they stay open under early access (the sixth field), and
+    // only the two new levels wait (the engine's partial lock, options_lock_open).
+    ['pause_minor_injury', t('Pause on injury'),
+      t('At the next stop in play, your tactics open after a knock to one of your players who stays on. On: when the game warns of it. Knocks of 20 and up: also any knock that strong. Every knock to my side: all of them.'),
+      [['off', t('Off')], ['on', t('On')], ['knocks_20', t('Knocks of 20 and up')], ['every_knock', t('Every knock to my side')]],
+      'pause-injury-levels', 2],
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
@@ -137,13 +145,16 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
     box.innerHTML = badge + GROUPS().map(([group, all]) => [group, all.filter((r) => Boolean(r[4]) === patches && r[0] in v)]).filter(([, rows]) => rows.length)
-      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature]) => {
+      .map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open]) => {
       const own = feature ? accessOf(feature) : OPEN;
-      if (own.state === 'locked') return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
-      const opts = choices ?? [['on', t('On')], ['off', t('Off')]];
+      const part = own.state === 'locked' && open > 0;                  // the open choices, the locked line under them
+      if (own.state === 'locked' && !part) return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
+      const opts = (choices ?? [['on', t('On')], ['off', t('Off')]]).slice(0, part ? open : undefined);
+      // A value that waits (the player chose it as a Club Legend) runs as the last open one (options_enum).
+      const now = part && !opts.some(([w]) => w === v[id]) ? opts[opts.length - 1][0] : v[id];
       const hint = held.has(id) ? t('Applies when the game next waits for you') : note;
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === v[id] ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${part ? own.locked : ''}`;
     }).join('')}`).join('');
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();
   }
