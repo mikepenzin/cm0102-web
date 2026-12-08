@@ -37,6 +37,47 @@ try {
         : reports.length > 0 && await p.locator('#fail-report').count() === 1, `${reports.length} reports`);
     await ctx.close();
   }
+  // A guest who allowed the statistics (the vault's names, 8 December 2026): the automatic report of an error carries no
+  // name of a save or a data set (privacy.html: "Without an account, no saved game and no name of one is sent"), only
+  // counts and sizes; the report the player sends from the error box keeps the log as it is (they see and choose it).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await ctx.newPage();
+    const auto = [], sent = [];
+    p.on('request', (r) => {
+      if (r.method() !== 'POST') return;
+      if (r.url().endsWith('/api/report')) auto.push(r.postData() ?? '');
+      if (r.url().endsWith('/api/report/send')) sent.push(r.postData() ?? '');
+    });
+    await p.goto(site.BASE);
+    await p.evaluate(() => { localStorage.setItem('cm0102-stats', 'on'); });
+    await p.reload();
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fakeEnd, null, { timeout: 30000 });
+    await p.evaluate(() => {
+      const FS = window.Module.FS;
+      FS.mkdirTree('/user/Databases/My squads');
+      FS.writeFile('/user/Leeds United 2003.sav', new Uint8Array(10));
+      FS.writeFile('/user/Databases/My squads/staff.dat', new Uint8Array(10));
+    });
+    await p.evaluate(() => window.__fakeEnd(['page: the vault: Leeds United 2003.sav (77 MB)', 'page: the vault: Databases/My squads: 20 files (20 MB)',
+      'page: play Leeds United 2003.sav: the game opens it from its start screen', 'page: data set My squads came from the cloud',
+      'recomp: load /user/Gone Away.sav', 'page: season review of /user/backups/Old Times.sav: no',
+      'recomp: message box from 0x5a1234: Error: v3.9.68 Match.cpp 99'], -1));
+    await p.waitForSelector('#fail-report', { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    const body = auto.join('\n');
+    check('a guest\'s automatic report goes, with the browser id', auto.length > 0 && /"anon":"[0-9a-f-]{36}"/.test(body), body.slice(0, 200));
+    check('it names no save and no data set', !/Leeds|My squads|Gone Away|Old Times|\.sav/.test(body), body.slice(0, 600));
+    check('it keeps the counts and sizes', /77 MB/.test(body) && /20 files \(20 MB\)/.test(body), body.slice(0, 600));
+    await p.click('#fail-report');
+    await p.waitForSelector('#report-send', { timeout: 10000 });
+    await p.click('#report-send');
+    await p.waitForFunction(() => /sent|Sent/.test(document.getElementById('report-state')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+    check('the report the player sends keeps the names', sent.some((b) => /Leeds United 2003\.sav/.test(b) && /My squads/.test(b)), sent.join(' | ').slice(0, 300));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await site.close();
