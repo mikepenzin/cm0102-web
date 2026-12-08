@@ -1,6 +1,7 @@
 // The developer's answers to this player's reports (web/README.md, "Answers to reports"). At the start and at each change
 // of account the page asks the server for them (GET /api/report/answers): the signed-in account's by its session, and
-// this browser's by its id, which goes only when the statistics are allowed (who(), as the reports). An answer not seen
+// this browser's by its id, which goes only when the statistics are allowed (who(), as the reports); with neither,
+// nothing is asked. An answer not seen
 // yet: a toast once a visit, and the dot on Help's button; Help lists the answers, and opening it marks them seen.
 // The answer is the developer's text as written (English), shown as text, never as HTML.
 import { onLanguage, t } from './i18n.js';
@@ -9,13 +10,15 @@ const CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 
 // box: Help's section; list: its list; helpOpen: Help's button (its dot); help: the Help dialog; who(): { anon } or {};
 // toast(text, opts); log(line).
-export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), toast = () => {}, log = () => {} }) {
+// signedIn(): an account is signed in (its answers come by its session). With none and no browser id, nothing is asked.
+export function mountAnswers({ box, list, helpOpen, help, who = () => ({}), signedIn = () => false, toast = () => {}, log = () => {} }) {
   // gen: the account the page asks for now; an answer to a request of an earlier one (signed out, another account
   // since) is dropped, so one account's answers never show for another.
   let answers = [], told = false, asking = null, gen = 0;
 
   async function ask(mine) {
     const { anon } = who() ?? {};
+    if (!anon && !signedIn()) return;                        // no id to ask with: a guest without the statistics
     try {
       const res = await fetch(`/api/report/answers${anon ? `?anon=${encodeURIComponent(anon)}` : ''}`, { credentials: 'same-origin', headers: { 'x-cm': '1' } });
       if (mine !== gen || !res.ok) return;                   // another account since; no statistics here (404), or not now

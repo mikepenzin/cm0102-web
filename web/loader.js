@@ -187,7 +187,7 @@ function mountStatsChoice(info) {
     setStatsAllowed(on, { tell: true });
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
     show();
-    if (on) stats?.allowed();
+    if (on) { stats?.allowed(); answersPanel?.refresh(); }   // the browser has its id now: its answers, if any
   };
   // Signed in: the account's answer, kept on the server. Off is off in this browser too.
   const answerAccount = async (on) => {
@@ -398,6 +398,7 @@ function userFolderSizes(FS) {
 // copies, data sets) in memory while the game runs.
 const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
 let stats = null;                                    // stats.js, once files.json told the server's mode
+let answersPanel = null;                               // the developer's answers (answers.js), when the server takes reports
 let report = null, saveInPlay = () => null;          // Send to the developer (report.js), when the server takes reports
 // title and detail: texts as english() and shown() take them; the statistics and the report get their English.
 // quiet: a stop that is no error to look at (a save the game refused, endtext.js): no error report goes, and the box
@@ -2064,8 +2065,8 @@ async function start() {
     $('help-machine-report').hidden = false;
     $('help-machine-report').onclick = () => { $('account').close(); report.open({ where: 'Settings, a better word' }); };
     // The developer's answers to this player's reports (answers.js): asked now and at each change of account.
-    const answers = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), helpOpen: $('help-open'), help: $('help'),
-      who: () => stats?.who?.() ?? {}, toast, log });
+    const answers = answersPanel = mountAnswers({ box: $('help-answers'), list: $('help-answers-list'), helpOpen: $('help-open'), help: $('help'),
+      who: () => stats?.who?.() ?? {}, signedIn: () => Boolean(account.me?.user), toast, log });
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
     let answersFor = account.me?.user?.email ?? null;
