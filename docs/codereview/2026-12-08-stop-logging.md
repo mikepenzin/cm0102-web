@@ -26,3 +26,7 @@ Checked and sound:
   - Call `onActivity(null)` from the dialog's `close` event, which covers Escape, the button and any other close, instead of only from the button.
   - After a save's successful write, call `onActivity({ phase: 'editor open', players: playerCount })`, as the error path and `openSet` already do.
   - Test: a page-check or editor-check case. Open a save in the editor, press Escape, and expect the tracker's editor state to be null, e.g. the crumb's phase in `localStorage` is not 'editor open'. Then save and expect 'editor open'.
+
+### Fix agent answer
+
+Fixed in 86e3f18 on claude/stop-logging. Both changes in web/editor.js: `onActivity(null)` on the dialog's `close` event (Escape, the button, anything), and `onActivity({ phase: 'editor open', players })` after a save's successful write. Tests first, in web/test/editor-check.mjs (reads the visit mark's breadcrumb phase): "a save written leaves the phase at editor open" failed with 'editor writing'; "Escape closes the editor and the breadcrumb no longer names it" failed with 'editor open' (computer and phone); the Close button check passes before and after. After the fix editor-check all ok; npm test 527 pass, 0 fail.
