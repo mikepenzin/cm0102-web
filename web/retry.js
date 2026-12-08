@@ -15,13 +15,15 @@ export function retryable(e) {
 // The server sends the file it has now, whatever version the address asks for: after a deploy, a tab opened before it
 // would get (and keep under its own version's address) another version's data. So a file whose version (X-CM-Version)
 // or size (the page's list) is not this page's is neither taken nor kept: the player loads the page again.
-// io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list.
-export async function gameFileBlob(io, url, path, size = null) {
+// io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list. fresh: the Blob given before
+// failed at a read (vault.js readForGame: WebKit's NotFoundError after the browser closed its storage, an iPad, 7 December
+// 2026), so the file comes from the server, not the cache, and replaces the cache's copy.
+export async function gameFileBlob(io, url, path, size = null, { fresh = false } = {}) {
   const fromCache = async (cache) => {
     const r = await cache?.match(url);
     return r ? r.blob() : null;
   };
-  try {
+  if (!fresh) try {
     const b = await fromCache(io.cache());
     if (b) return b;
   } catch (e) {
