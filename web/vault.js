@@ -25,8 +25,9 @@
 // 2026). Such a placeholder has a source (node.vaultSource: its Blob, from the cache) and no record: nothing of the
 // vault's store, rounds or IDBFS touches it.
 // The rest of the user folder (settings.txt, game.cfg, the fitted .lng files, the notes of the data sets) stays with
-// IDBFS. Without JSPI (an Asyncify build, an old browser) the vault is off and the page works as before; files that an
-// earlier visit put in the vault then come back into the user folder (materialize).
+// IDBFS. Without JSPI (an Asyncify build, an old browser) the vault keeps no saves; files that an earlier visit put in
+// it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
+// (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
 export const VAULT_DB = 'cm0102-vault';
 // Version 2 shuts out the pages from before one tab at a time (loader.js, myTurn): such a page takes no turn, and its
@@ -92,6 +93,19 @@ export function openDB(idb, name, version, upgrade, onBlocked = null) {
 }
 
 // FS: the engine's FS (Module.FS), or a function that gives it (the engine is instantiated before its FS is there).
+// An import of an Asyncify engine that may wait (vault.instantiate): fn gives its answer, or a promise of it. A promise
+// unwinds the engine's stack (Asyncify.handleSleep, as its sleep does); when it settles, the stack is rewound, which
+// calls the import again with the same arguments: that call gives the answer kept, and fn does not run twice. failed:
+// the answer if the promise fails (it should not: fn's promises give their errors as answers).
+export function asyncifyImport(A, fn, failed) {
+  return (...args) => {
+    if (A.state === A.State.Rewinding) return A.handleSleep(() => {});
+    const r = fn(...args);
+    if (typeof r?.then !== 'function') return r;
+    return A.handleSleep((wake) => { r.then(wake, () => wake(failed)); });
+  };
+}
+
 // log(text): the engine log. idb: indexedDB (a test can pass another).
 export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
@@ -307,6 +321,15 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         if (!(kid === id && ki >= first && ki <= last)) pieces.delete(k);
       }
     })();
+  }
+  // Whether an open or a read of the game would wait (for canWait in instantiate): an open to write loads the whole
+  // file; an open to read takes the file's Blob the first time; a read needs the pieces it covers.
+  const opensWhole = (node, flags) => !(flags & O_TRUNC) && (flags & O_ACCMODE) !== 0;
+  const needsBlob = (node) => node.vault !== 'lazy' && !node.vaultBlob;
+  function piecesThere(node, position, length) {
+    const end = Math.min(node.usedBytes, position + length);
+    for (let i = Math.floor(position / PIECE); position < end && i <= Math.floor((end - 1) / PIECE); i++) if (!pieces.has(`${node.vaultBlobId}:${i}`)) return false;
+    return true;
   }
   // After a close (or an open that failed): a node read in pieces with no stream left is a plain placeholder again.
   // Its Blob and its pieces stay for the next open.
@@ -528,22 +551,32 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   }
 
   // Module.instantiateWasm: the engine's open (__syscall_openat) and read (fd_read: the runtime reads with read(),
-  // host/posix.c) can wait for the browser's storage. Returns false when this engine or browser cannot (no JSPI): the
-  // caller then instantiates as Emscripten does.
+  // host/posix.c) can wait for the browser's storage. Under JSPI they become Suspending imports. asyncify: a function
+  // that gives the Asyncify engine's Asyncify (Module.Asyncify, which only an engine built with these two imports in
+  // ASYNCIFY_IMPORTS gives, web/web.cmake): a wait then unwinds the game's stack as its sleep does, and the import,
+  // called again when the stack is rewound, gives the answer (asyncifyImport). Returns false when this engine or browser
+  // cannot: the caller then instantiates as Emscripten does.
   let gameOpens = 0;                            // the engine's own opens in progress: FS.open lets those through
   let gameFiles = 0;                            // game files made placeholders (gameFile)
-  function instantiate(info, receive, wasmUrl) {
+  function instantiate(info, receive, wasmUrl, { asyncify = null } = {}) {
     const env = info?.env, orig = env?.__syscall_openat;
     const wasi = info?.wasi_snapshot_preview1 ?? env, origRead = wasi?.fd_read;
-    if (typeof WebAssembly.Suspending !== 'function' || typeof orig !== 'function') return false;
+    if (typeof orig !== 'function') return false;
+    const A = asyncify ? asyncify() : null;
+    if (asyncify ? typeof A?.handleSleep !== 'function' || !A.State : typeof WebAssembly.Suspending !== 'function') return false;
+    // fn gives its answer, or a promise of it. failed: the answer when a wait cannot be (below).
+    const wrap = A ? (fn, failed) => asyncifyImport(A, fn, failed) : (fn) => new WebAssembly.Suspending(fn);
+    // Asyncify has one stack put away at a time: while the game sleeps, a call of the page into the engine (keyboard.js,
+    // settings.js) cannot wait as well. None of those opens a game file (under JSPI such a wait stops the game too).
+    const canWait = A ? () => A.state === A.State.Normal && !A.currData : () => true;
     const decoder = new TextDecoder();
     const cstr = (ptr) => {
       const b = new Uint8Array(memory.buffer);
-      let e = ptr;
+      let e = ptr >>> 0;
       while (b[e]) e++;
-      return decoder.decode(b.subarray(ptr, e));
+      return decoder.decode(b.subarray(ptr >>> 0, e));
     };
-    env.__syscall_openat = new WebAssembly.Suspending((dirfd, path, flags, varargs) => {
+    env.__syscall_openat = wrap((dirfd, path, flags, varargs) => {
       if (!memory || (!active && !gameFiles)) return orig(dirfd, path, flags, varargs);
       let p = cstr(path);
       if (!p.startsWith('/')) p = `${FS.cwd().replace(/\/$/, '')}/${p}`;
@@ -553,22 +586,24 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
         gameOpens++;
         try { return orig(dirfd, path, flags, varargs); } finally { gameOpens--; settle(node); }
       };
+      if (!canWait() && (opensWhole(node, flags) || needsBlob(node))) { log(`page: ${p}: the engine cannot wait here; the open fails`); return -EIO; }
       const wait = openForGame(node, flags);
       if (!wait) return open();
       node.vaultPin = (node.vaultPin || 0) + 1;
       return wait.then(open, (e) => { log(`page: ${e.message}`); return -ENOENT; }).finally(() => { node.vaultPin--; });
-    });
+    }, -EIO);
     if (typeof origRead === 'function') {
-      const read = new WebAssembly.Suspending((fd, iov, iovcnt, pnum) => {
+      const read = wrap((fd, iov, iovcnt, pnum) => {
         const stream = (active || gameFiles) && memory ? FS.streams[fd] : null, node = stream?.node;
         if (node?.vault !== 'lazy') return origRead(fd, iov, iovcnt, pnum);
         const words = new Uint32Array(memory.buffer);
         let length = 0;
         for (let i = 0; i < iovcnt >>> 0; i++) length += words[((iov >>> 0) + 8 * i + 4) >>> 2];
+        if (!canWait() && !piecesThere(node, stream.position, length)) { log(`page: ${nameOf(node)}: the engine cannot wait here; the read fails`); return EIO; }
         const wait = readForGame(node, stream.position, length);
         return wait ? wait.then(() => origRead(fd, iov, iovcnt, pnum), (e) => { log(`page: ${nameOf(node)}: ${e.message}`); return EIO; })
           : origRead(fd, iov, iovcnt, pnum);
-      });
+      }, EIO);
       wasi.fd_read = read;
       if (env !== wasi && env.fd_read === origRead) env.fd_read = read;
     }

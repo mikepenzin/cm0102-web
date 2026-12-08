@@ -65,6 +65,18 @@ export function crumbLines(stop, now = Date.now()) {
   return [`page: memory at the last breadcrumb (${c.phase ?? 'unknown phase'}${when}): ${parts.join(', ')}`];
 }
 
+// The line of the sudden-stop report when the stop was most likely iOS closing the tab for its memory: an iPhone or iPad,
+// in the foreground (a stop in the background is the system freeing memory for another app), and the engine's memory
+// over MEMORY_STOP at the last breadcrumb. iOS says nothing to the page (report 7ksrt3, 8 December 2026: Chrome on an
+// iPhone, the Asyncify engine, a new game stopped after "Initialising Leagues"). The engine's memory is its reserve
+// (1,856 MB once the game runs, web/README.md, Browser requirements), not what the tab used: "probably".
+export const MEMORY_STOP = 1024 * 1048576;
+export function memoryStopLines(stop) {
+  const c = cleanCrumb(stop?.crumb);
+  if (!stop || stop.away || !/^(iPhone|iPad)$/.test(String(stop.device)) || !(c.wasm > MEMORY_STOP)) return [];
+  return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
+}
+
 // How long after the last close of a save file the page counts the save as over, with an engine that does not tell
 // (no rt_web_saving): one save opens temp_save_file.sav about 138 times (review C48).
 export const QUIET_MS = 3000;

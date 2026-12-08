@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, memoryStopLines } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
@@ -1339,6 +1339,13 @@ function unreadableNotice() {
 
 // The vault is on, unless asked to be off: ?vault=0 in the address, or localStorage cm0102-vault = off (a way back if a
 // browser does not take it; the files already in it then come back into the user folder).
+// An engine whose open and read can wait for the browser's cache: JSPI where the browser has it, or Asyncify (an
+// Asyncify engine built before 8 December 2026 cannot: runEngine finds that out and reads every file into memory).
+// The Asyncify engine of an iPhone held all 467 MB of game files in memory, and iOS closed the tab while a new game was
+// created (report 7ksrt3, 8 December 2026).
+function lazyEngine(chosen) {
+  return chosen?.suspend === 'asyncify' || (chosen?.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function');
+}
 function vaultWanted() {
   if (/[?&]vault=0\b/.test(location.search)) return false;
   try { return localStorage.getItem('cm0102-vault') !== 'off'; } catch { return true; }
@@ -1407,11 +1414,13 @@ addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.
 
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
-  // The vault opens files lazily only on a JSPI engine in a browser with WebAssembly.Suspending; otherwise (or turned
-  // off) it is there only to give back what an earlier visit put in it (prepareVault: restore).
-  const lazy = vaultWanted() && info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
+  // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending: saves and game files. On the
+  // Asyncify engine it opens the game files lazily (readsHooked), and keeps no saves; otherwise (or turned off) it is
+  // there only to give back what an earlier visit put in it (prepareVault: restore).
+  const lazy = vaultWanted() && lazyEngine(info.chosen);
+  const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
-  let hooked = false;
+  let hooked = false;                                  // the engine's open and read go through the vault
   const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
     .catch(async () => receive((await WebAssembly.instantiate(await (await fetch(wasmUrl)).arrayBuffer(), imports)).instance));
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
@@ -1421,6 +1430,13 @@ function runEngine(files, info) {
     ...(jspi ? { instantiateWasm: (imports, receive) => {
       if (!stoppableSleep(imports, unwatch)) log('page: this engine\'s sleep cannot be ended: a reload of the page keeps its memory');
       hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl) : false;
+      if (!hooked) plainInstantiate(imports, receive);
+      return {};
+    } } : {}),
+    // The Asyncify engine: its open and read wait for the cache through its Asyncify (an engine built before gives none:
+    // vault.instantiate says no, and every game file comes into memory).
+    ...(asyncify && lazy && vault ? { instantiateWasm: (imports, receive) => {
+      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify });
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),
@@ -1492,7 +1508,7 @@ function runEngine(files, info) {
       M.ENV.RECOMP_USER_DIR = '/user';                  // main.c: every write of the game goes there
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
-      prepareVault(hooked).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
+      prepareVault(hooked && !asyncify).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
         else folderRead = true;
         if (turnGone) return;                            // handed over while it started: the start ends here
@@ -2069,7 +2085,7 @@ async function start() {
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
-    for (const line of crumbLines(lastStop)) { log(line); seen.push(line); }
+    for (const line of [...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
     // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
@@ -2138,9 +2154,9 @@ async function start() {
   let got = 0, compileError = null, files;
   // The engine is checked while the files load; if this browser cannot compile it, the download stops.
   const compiled = engineCompiles(info).then((err) => { if (err) { compileError = err; abort.abort(); } });
-  // Large game files stay in the cache (LAZY_MIN) when the game can read them from there: a JSPI engine, the vault
-  // wanted, and a cache. runEngine falls back to memory if its hook does not take.
-  const lazyGame = Boolean(cache) && vaultWanted() && info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
+  // Large game files stay in the cache (LAZY_MIN) when the game can read them from there: a JSPI engine or the Asyncify
+  // one (lazyEngine), the vault wanted, and a cache. runEngine falls back to memory if its hook does not take.
+  const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info.chosen);
   gameCache = cache;
   try {
     files = await download(info.files, cache, (n) => {
