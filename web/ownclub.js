@@ -58,8 +58,13 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     return out;
   }
 
+  // The step line: each step that can be reached is a link to it (the owner, 8 December 2026, C66: once the squad is
+  // made, a computer reaches Details here; a phone has the back links too). Club always; Style and Details once a club
+  // is picked; Squad once it is made. Going to a step only shows it: nothing changes before its button is pressed.
+  const reachable = (k) => k === 'club' || (k === 'squad' ? s.made : s.club !== null);
   const step = (on) => `<p class="small oc-steps">${[['club', t('1 Club')], ['style', t('2 Style')], ['details', t('3 Details')], ['squad', t('4 Squad')]]
-    .map(([k, l]) => (k === on ? `<b>${esc(l)}</b>` : esc(l))).join(' <span aria-hidden="true">›</span> ')}</p>`;
+    .map(([k, l]) => (k === on ? `<b>${esc(l)}</b>` : reachable(k) ? `<button type="button" class="link" data-oc-step="${k}">${esc(l)}</button>` : esc(l)))
+    .join(' <span aria-hidden="true">›</span> ')}</p>`;
   // The panel's head: its back link, title, badge and the step's button, always in the same place (the owner, 7 December).
   const head = (back, title, button = '') => `<div class="ed-title">${back ? `<button class="link ed-back" type="button" data-oc-back="${back[0]}">${esc(back[1])}</button>` : ''}
     <div class="ed-name"><h3>${esc(title)}</h3>${access().badge}<span class="spacer"></span>${button}</div></div>`;
@@ -99,7 +104,9 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   function drawSquadList(ds) {
     const byRow = new Map(ds.players().map((p) => [p.row, p]));
     const club = ds.club(s.club);
-    box.innerHTML = `<div class="row oc-tools"><button type="button" id="oc-again-all">${esc(t('Make the whole squad again'))}</button></div>
+    // A phone shows this list, not the panel, once the squad is made: its step line is here too (index.html shows it on a
+    // phone only), so Details is reached there as on a computer.
+    box.innerHTML = `${step('squad').replace('class="small oc-steps"', 'class="small oc-steps oc-steps-list"')}<div class="row oc-tools"><button type="button" id="oc-again-all">${esc(t('Make the whole squad again'))}</button></div>
       <p class="small"><span data-raw>${esc(club.name)}</span> · ${esc(styleName(s.style))} · ${esc(t('{n} players', { n: s.rows.length }))}. ${esc(t('Pick a player to change him, or ↻ to make him again.'))}</p>
       <div class="oc-list">${s.rows.map((r, k) => {
         const p = byRow.get(r);
@@ -133,7 +140,8 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     form.innerHTML = `${head(['list', t('← Clubs')], t('Create your own club'), c ? primary('oc-next', t('Next: the style')) : '')}${step('club')}
       <section><p>${esc(t('Your club takes the place of a club of the league you choose: its place in the league, its nation and its fixtures. You choose a style, make the club (name, ground, kits), and the page makes a squad of new players for it. Save, then start a new game on this data set.'))}</p>
       ${c ? `<h4 data-raw>${esc(c.name)}</h4><p class="small"><span data-raw>${esc(c.league)}</span> · ${esc(t('Reputation {reputation} · {n} players', { reputation: c.reputation.toLocaleString(language()), n: c.squad.length }))}${c.stadium ? ` · <span data-raw>${esc(c.stadium.name)}</span> (${c.stadium.capacity.toLocaleString(language())})` : ''}</p>
-        <p class="small">${esc(t('Its {n} players become free agents: other clubs can sign them. The game\'s own data stays as it is; only this data set changes.', { n: c.squad.length }))}</p>
+        <p class="small">${esc(s.made ? t('{club} takes the place of {old} in this data set, with {n} new players.', { club: c.name, old: s.replaced, n: s.rows.length })
+          : t('Its {n} players become free agents: other clubs can sign them. The game\'s own data stays as it is; only this data set changes.', { n: c.squad.length }))}</p>
         ${mixedDivision(ds, c.id) ? mixedLine(ds, c) : ''}` : `<p class="small">${esc(t('Pick a club in the list.'))}</p>`}
       <p class="small">${esc(t('Some clubs cannot be replaced: the game looks for them by name.'))}</p></section>`;
     if (c) body.classList.add('detail');
@@ -295,6 +303,8 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   }
 
   box.addEventListener('click', (e) => {
+    const to = e.target.closest('[data-oc-step]');
+    if (to) { s.step = to.dataset.ocStep; drawForm(); if (s.step !== 'squad') body.classList.add('detail'); return; }
     const c = e.target.closest('[data-oc-club]');
     if (c && !c.disabled) { pickClub(Number(c.dataset.ocClub)); return; }
     if (e.target.closest('#oc-again-all')) { againAll(); return; }
@@ -307,6 +317,8 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   });
   form.addEventListener('click', (e) => {
     if (!model() || access().state === 'locked') return;
+    const to = e.target.closest('[data-oc-step]');
+    if (to) { s.step = to.dataset.ocStep; drawForm(); if (s.step === 'squad') body.classList.remove('detail'); return; }
     const back = e.target.closest('[data-oc-back]');
     if (back) {
       if (back.dataset.ocBack === 'list') { body.classList.remove('detail'); return; }      // a phone: the clubs' list again

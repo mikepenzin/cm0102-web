@@ -208,7 +208,25 @@ try {
     check(`${label}: … also after a player was made with Create player, who stays (C62)`, !/only the last/.test(await p.textContent('#editor-note'))
       && (await p.evaluate(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent))), await p.textContent('#editor-note'));
     // The details applied again with Lee Hand in the made club: he stays in it (its squad is not released again).
-    await p.evaluate(() => document.querySelector('[data-oc-back="details"]').click());   // the squad step's back link
+    // The way back to Details (C66): a computer clicks the step line's "3 Details", a phone its back link. Going there
+    // changes nothing; Squad in the step line goes back with nothing changed.
+    const savedBefore = await p.textContent('#editor-save');
+    if (touch) await p.click('#editor-ownclub .oc-steps [data-oc-step="details"]');   // a phone: the squad list's step line
+    else {
+      check(`${label}: the step line's earlier steps are links once the squad is made (C66)`,
+        await visible(p, '#editor-form .oc-steps [data-oc-step="club"]') && await visible(p, '#editor-form .oc-steps [data-oc-step="style"]') && await visible(p, '#editor-form .oc-steps [data-oc-step="details"]'));
+      await p.click('#editor-form .oc-steps [data-oc-step="details"]');
+    }
+    await p.waitForSelector('[data-oc="cash"]');
+    check(`${label}: Details shows the club as made, and going there changed nothing`, (await p.inputValue('[data-oc="name"]')) === 'Harbour Rovers'
+      && (await p.textContent('#editor-save')) === savedBefore && (await p.textContent('#oc-make')) === 'Apply the details');
+    if (!touch) {
+      await p.click('#editor-form .oc-steps [data-oc-step="squad"]');
+      await p.waitForSelector('.oc-squad-row');
+      check(`${label}: Squad in the step line goes back to the squad, nothing changed`, (await p.textContent('#editor-save')) === savedBefore
+        && (await p.$$('.oc-squad-row')).length === 16);
+      await p.click('#editor-form .oc-steps [data-oc-step="details"]');
+    }
     await p.waitForSelector('[data-oc="cash"]');
     await p.fill('[data-oc="cash"]', '4000000');
     await p.press('[data-oc="cash"]', 'Tab');
