@@ -452,8 +452,9 @@ export class DataSet {
   // refused take over writes nothing. The club keeps its row, nation and division; its players are released (out of
   // the squad and the 20 selected, no club, no job: free agents at a new game, CONTRACT_MANAGER 0x4c7832..0x4c7837).
   // A ground that another club or national team names too is left to them: the club gets a copy of its own. Returns
-  // { released: [staff ids], stadium: its stadium row }.
-  takeOver(id, f, keys) {
+  // { released: [staff ids], stadium: its stadium row }. keepSquad: the made club's details applied again (Create club,
+  // Apply the details): its squad and its 20 selected stay as they are, whoever has joined it since.
+  takeOver(id, f, keys, { keepSquad = false } = {}) {
     const p = this.takeOverProblem(id, keys);
     if (p) refuse(p);
     const c = this.club(id);
@@ -503,6 +504,7 @@ export class DataSet {
     set32(g, 0x40, Math.min(i32(g, 0x40), capacity));
     set32(g, 0x44, Math.max(i32(g, 0x44), capacity));
     this.touch(STADIUM);
+    if (keepSquad) { this.touch(0); return { released: [], stadium: st }; }
     // The old squad: released.
     for (const sid of c.squad) {
       if (sid >= this.count(6)) continue;
@@ -522,6 +524,14 @@ export class DataSet {
   // A name may also be given as its text (Create player): the row of that text, its count unchanged, or a new row
   // when the tables lack it (nameId with count false).
   addMade(f) {
+    // A full club refuses him before a name row is written (a new name would otherwise stay in the tables).
+    const club = Number(f.club);
+    if (club >= 0 && club < this.count(0)) {
+      const c = this.row(0, club);
+      let used = 0;
+      for (let k = 0; k < SQUAD_SLOTS; k++) if (i32(c, SQUAD + 4 * k) >= 0) used++;
+      if (used >= SQUAD_SLOTS) refuse({ key: '{club} has {count} players already: the game takes no more', vars: { club: this.clubName(club), count: SQUAD_SLOTS } });
+    }
     const given = f.names ?? {}, n = {};
     for (const [k, table] of [['first', 13], ['second', 14], ['common', 15]]) {
       if (typeof given[k] === 'string') { nameBytes(given[k]); continue; }
