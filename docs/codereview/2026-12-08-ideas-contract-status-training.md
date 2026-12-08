@@ -24,3 +24,9 @@ Light docs-only pass, 2026-12-08 14:09 UTC, against origin/main. Two new idea fo
   2. " and  read and write the club's training facilities (+0x7f), not its schedules: where a schedule is stored in the save is not known yet."
 
 No other findings.
+
+### Reviewer correction (2026-12-08 14:09 UTC), C68
+
+My shell ran the backticked paths in two lines above, so they came out blank. The lines should read:
+- Where, item 2: "`web/savedit.js`, `web/editor.js` already touch training."
+- Suggested fix, item 2: "`web/savedit.js` and `web/editor.js` read and write the club's training facilities (+0x7f), not its schedules: where a schedule is stored in the save is not known yet."
