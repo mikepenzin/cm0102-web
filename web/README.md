@@ -197,8 +197,13 @@ The page's own reads of them (the editor copies the game's database for New data
 (`readBytes`). Measured with the live engine and the real files (21 November 2026): the first screen with a JS heap of
 30 MB instead of 497 MB and the tab's process 504 MB instead of 936 MB; a new game and a holiday 792 MB at the most
 instead of 1151 MB; a start from the cache 1.7 s, its files ready in 0.4 s instead of being read. With `-seed 7` the
-game's own dump of its first news screen is the same, byte for byte, as before. Without JSPI (the Asyncify engine of
-Safari and the iPad, before JSPI), without a cache (an http address that is not this computer), or when the engine's
+game's own dump of its first news screen is the same, byte for byte, as before. The Asyncify engine (Safari and every
+iPhone and iPad browser before iOS 27) does the same since 8 December 2026: its open and read are Asyncify imports
+(`ASYNCIFY_IMPORTS` in `web.cmake`), so a wait for the cache unwinds the game's stack as its sleep does, and the page
+hooks them through the engine's `Module.Asyncify` (`vault.js`, `asyncifyImport`). An iPhone's tab (Chrome, the Asyncify
+engine) held all 467 MB of game files and iOS closed it while a new game was created (report 7ksrt3). Only the game
+files: the saves stay in memory on that engine (no vault, below). An Asyncify engine built before has no
+`Module.Asyncify` and is not hooked. Without a cache (an http address that is not this computer), or when the engine's
 reads could not be hooked, every file comes into memory as before.
 
 **Where the saves live (the vault, `vault.js`).** IDBFS keeps every file of the user folder in memory and reads all of
@@ -1212,6 +1217,11 @@ band in six leagues, three seeds each).
     Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
+  - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
+    memory over 1 GB adds "page: probably closed by iOS for memory: …" to the report (`memoryStopLines`; report 7ksrt3,
+    8 December 2026). The engine's memory is its reserve, 1,856 MB once the game runs, so on those devices nearly every
+    foreground stop after the start gets the line: it names the likely cause, it does not measure it. Numbers only, no
+    save name.
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.
@@ -1735,8 +1745,8 @@ What to know about the Asyncify engine:
 
 - It is larger and slower: Asyncify adds code to every function that may be on the stack when the game hands time
   to the page, and in the recompiled game that is nearly every function. The build takes longer too.
-- It has no vault (the vault opens a file while the game waits, which needs JSPI): every save, older copy and data
-  set file is in memory, as before the vault. A player with many saves can run the tab out of memory; Saved games,
+- It has no vault for the saves: every save, older copy and data set file is in memory, as before the vault. The
+  game files are read from the browser's cache in pieces, as with JSPI (The game files out of memory). A player with many saves can run the tab out of memory; Saved games,
   Download all and Delete keep the folder small.
 - The engine needs 1,856 MB of memory (Browser requirements). An iPad with little memory refuses it, and the page
   says so before it downloads anything. Try it on a real iPad before you tell players it works there.

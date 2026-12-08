@@ -120,10 +120,13 @@
     }
     return undefined;
   };
-  // A JSPI build gets its imports through the loader's instantiateWasm, the sleep as a WebAssembly.Suspending.
+  // A build gets its imports through the loader's instantiateWasm when the loader gives one, as Emscripten does: a JSPI
+  // build, its sleep as a WebAssembly.Suspending, and the Asyncify build (the loader hooks its open and read, which this
+  // stand-in does not have, so it plays an Asyncify engine built before 8 December 2026: every game file in memory).
+  // main parks only in a wasm that has one (the page check's JSPI case).
   let parked = null;
   window.__sleeps = 0;
-  const jspi = typeof M.instantiateWasm === 'function' && typeof WebAssembly.Suspending === 'function';
+  const viaLoader = typeof M.instantiateWasm === 'function';
   // The runtime's keyboard calls (rt_web_type, rt_web_key in user32.c), recorded; and SDL's window key listener,
   // which counts the keys it sees (keyboard.js must keep the keys of its field away from it).
   window.__typed = [];
@@ -173,10 +176,11 @@
   fetch(M.locateFile('cm0102_recomp.wasm')).then((r) => {
     window.__wasmType = r.headers.get('content-type');
     for (const f of M.preRun) f();
-    if (jspi) {
+    if (viaLoader) {
       deps++;
-      const imports = { env: { emscripten_sleep: new WebAssembly.Suspending((ms) => { window.__sleeps++; return new Promise((ok) => setTimeout(ok, ms)); }) } };
-      M.instantiateWasm(imports, (instance) => { parked = instance; M.removeRunDependency('wasm'); });
+      const sleep = (ms) => { window.__sleeps++; return new Promise((ok) => setTimeout(ok, ms)); };
+      const imports = { env: { emscripten_sleep: typeof WebAssembly.Suspending === 'function' ? new WebAssembly.Suspending(sleep) : sleep } };
+      M.instantiateWasm(imports, (instance) => { parked = instance?.exports?.main ? instance : null; M.removeRunDependency('wasm'); });
     }
     if (deps === 0) init();
   });
