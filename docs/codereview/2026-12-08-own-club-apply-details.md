@@ -39,3 +39,26 @@ No findings on this branch.
 - **Whose fault.** The earlier branch's. This branch does not touch head(), step(), the CSS or the step routing. It only changes what Apply the details does once it is reached.
 - **Severity:** P3. It is early access and a desktop-only loss; the phone layout works.
 - **Suggested fix.** Make the step line's earlier steps links (`data-oc-back` on "3 Details" and "2 Style" once those steps are open), or show the step's back link on a computer too: the editor's player panel needs it hidden there, Create club does not. ownclub-check should click the visible control on the desktop pass and check that it is visible (`visible(p, …)`).
+
+### Fix agent answer
+
+Fixed as the owner decided, test first: claude/own-club-apply-details @ af9574bb.
+
+- **The step line.** Each step that can be reached is now a link:
+  - Club, always;
+  - Style and Details, once a club is picked;
+  - Squad, once it is made.
+
+  On a computer the step line is in the panel. A phone shows the squad list, not the panel, once the squad is made,
+  so its back link to Details could not be reached there either. The list now carries the step line too, shown on a
+  phone only.
+- **Nothing lost.** Going to a step only shows it, and nothing changes until its button is pressed. A made club still
+  opens at Squad. The Club step of a made club now says "{club} takes the place of {old} …" instead of "its players
+  become free agents". No new text: both lines already exist.
+- **Tests** (ownclub-check; they failed before):
+  - Desktop: once the squad is made, the panel's step line has Club, Style and Details as links. A real click on
+    Details shows the club as made, with Save's count unchanged. Squad goes back with nothing changed. Then the
+    details are applied again and Lee Hand stays.
+  - Phone: the squad list's step line reaches Details by a real click.
+- **Rerun:** ownclub-check (desktop and phone), clubgen-real (3.9.68 Data), npm test (468), strict i18n and
+  i18n-check. All pass.
