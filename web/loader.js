@@ -10,7 +10,7 @@ import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mou
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { engineUrl, hasJspi, pickEngine } from './engine.js';
+import { engineUrl, hasJspi, pickEngine, readsFromCache } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -1346,10 +1346,7 @@ function unreadableNotice() {
 // files.json asyncifyReads): webkit (an iPhone, iPad or Safari: WebKit, where the tab's memory ran out), all, or memory
 // (every file in memory, as before: the switch back without a rebuild). A server from before says nothing: memory.
 function lazyEngine(info) {
-  const chosen = info?.chosen;
-  if (chosen?.suspend === 'jspi') return typeof WebAssembly.Suspending === 'function';
-  if (chosen?.suspend !== 'asyncify') return false;
-  return info.asyncifyReads === 'all' || (info.asyncifyReads === 'webkit' && webkit());
+  return readsFromCache(info, { webkit: webkit() });
 }
 // Safari or any browser of an iPhone or iPad (all WebKit inside); not Chrome, Edge or Firefox on a computer.
 function webkit() {

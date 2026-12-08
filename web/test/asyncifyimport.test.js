@@ -92,3 +92,40 @@ test('instantiate: no Asyncify from the engine, no hook; with it, the open and r
     assert.ok(!(typeof WebAssembly.Suspending === 'function' && fresh.env.fd_read instanceof WebAssembly.Suspending));
   } finally { globalThis.fetch = realFetch; }
 });
+
+// A read of the game that the browser never ends cannot hold the game (review C74 follow-up, report 7ksrt3): the hooked
+// fd_read of the Asyncify engine waits at most the limit for the piece, tries a fresh copy once, then gives the game EIO
+// (its own error box follows) and the log says why. The engine's side is the stand-in Asyncify above.
+test('a read that never returns: the game gets EIO at the limit (twice: the fresh copy too), with a log line', async () => {
+  const { createVault } = await import('../vault.js');
+  // (module (memory (export "memory") 1)): the engine's memory, where the read's iovec lies
+  const wasm = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 5, 3, 1, 0, 1, 7, 10, 1, 6, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 2, 0]);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(wasm, { headers: { 'content-type': 'application/wasm' } });
+  try {
+    const logs = [], nodes = {};
+    const FS = { streams: [], mkdirTree() {}, writeFile(p) { nodes[p] = { stream_ops: {} }; }, lookupPath(p) { return { node: nodes[p] }; } };
+    const vault = createVault({ FS, idb: null, log: (t) => logs.push(t), waitLimitMs: 100 });
+    const A = fakeAsyncify();
+    const env = { __syscall_openat: () => 3, fd_read: () => 0 };
+    let memory;
+    await new Promise((ok) => { vault.instantiate({ env, wasi_snapshot_preview1: env }, (instance) => { memory = instance.exports.memory; ok(); }, '/engine.wasm', { asyncify: () => A }); });
+    // a game file being read in pieces whose Blob never gives its bytes, nor does a fresh copy
+    const never = { size: 8 << 20, slice: () => ({ arrayBuffer: () => new Promise(() => {}) }) };
+    const sources = [];
+    vault.gameFile('/game/Data/language.ldb', 8 << 20, async (o) => { sources.push(o?.fresh === true); return never; });
+    const node = nodes['/game/Data/language.ldb'];
+    Object.assign(node, { vault: 'lazy', vaultBlob: never, vaultBlobId: 1 });
+    FS.streams[3] = { node, position: 0 };
+    const words = new Uint32Array(memory.buffer);
+    words[256 >> 2] = 1024; words[260 >> 2] = 4096;            // one iovec at 256: 4096 bytes to 1024
+    const t0 = Date.now();
+    const answer = await A.call(env.fd_read, [3, 256, 1, 300]);
+    const ms = Date.now() - t0;
+    assert.equal(answer, 29, 'EIO');
+    assert.ok(ms >= 190 && ms < 2000, `ended at the limit twice, in ${ms} ms`);
+    assert.deepEqual(sources, [true], 'one fresh copy asked for');
+    assert.ok(logs.some((l) => /took more than 0\.1 s/.test(l)), logs.join(' | '));
+    assert.equal(A.state, A.State.Normal);
+  } finally { globalThis.fetch = realFetch; }
+});
