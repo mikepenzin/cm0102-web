@@ -9,7 +9,7 @@ import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway, vaultNames } from './vault.js';
-import { namesIn } from './redact.js';
+import { namesIn, withoutNames } from './redact.js';
 import { engineUrl, hasJspi, pickEngine } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
@@ -87,7 +87,8 @@ let progress = null;                                   // the game's long jobs i
 // game is made.
 const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
 const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })(),
-  onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); } });
+  onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); },
+  scrub: (tail) => withoutNames(tail, namesIn(window.Module?.FS)) });   // the next visit's automatic report (review C70)
 // The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
 // of a saved game shows Loading game data and Processing, Please Wait, none of these.
 const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialising Leagues|Creating Shortlists)( took [\d.]+ s)?$/;

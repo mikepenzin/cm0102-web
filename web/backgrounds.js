@@ -298,7 +298,7 @@ export function mountBackgrounds({ me, access, signIn = () => {}, joining = () =
       let cfg = '';
       try { cfg = FS.readFile('/game/Pictures/pics.cfg', { encoding: 'utf8' }); } catch { /* none: the pool only */ }
       FS.writeFile('/game/Pictures/pics.cfg', picsCfgWith(cfg, names, { keepGame: c.pick === 'mine+game' }));
-      log(`page: backgrounds: ${names.length} pictures (${c.pick}${set ? ` ${set.name}` : ''}) for the game, ${w}x${h}`);
+      log(`page: backgrounds: ${names.length} pictures (${c.pick}${set ? `, background set ${set.name}` : ''}) for the game, ${w}x${h}`);
       return names.length;
     },
   };

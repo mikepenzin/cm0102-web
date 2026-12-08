@@ -32,9 +32,11 @@ export function withoutNames(lines, names = []) {
     let s = String(line);
     for (const [n, as] of known) s = s.replace(word(n), as);
     // Names the page does not know (a save gone, one in the cloud only): any "….sav" after a separator.
-    s = s.replace(/([/\\:(]\s?|^)([^/\\:()\n[\]]*?\.sav(?:\.\d+)?)(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${SAVE}`);
+    // A name may hold brackets ("X (before edit).sav"): it runs from the last separator before ".sav".
+    s = s.replace(/([/\\:]\s?|^)([^/\\:\n[\]]*?\.sav(?:\.\d+)?)(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${SAVE}`);
     s = s.replace(/Databases\/(?!\[a data set\])[^/:\n]+/g, `Databases/${SET}`);
-    s = s.replace(/\bdata set (?!\[a data set\])(.+?)(?= is in the cloud| came from the cloud| opened in the editor|: |$)/g, `data set ${SET}`);
+    s = s.replace(/\bdata set (?!\[a data set\])(.+?)(?= is in the cloud| came from the cloud| opened in the editor| chosen for| was not| in the place|: |$)/g, `data set ${SET}`);
+    s = s.replace(/\bbackground set (?!\[a set\])(.+?)(?=\)|, |: |$)/g, 'background set [a set]');
     return s;
   });
 }

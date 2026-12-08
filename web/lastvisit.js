@@ -35,7 +35,8 @@ function foldTail(lines, n) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
-export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {} } = {}) {
+// scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
+export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null;
   const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(crumb ? { crumb } : {}), ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
@@ -67,7 +68,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // 2026: three stops in the game with an empty log). seenAt: when it was last alive.
     alive(lines = [], extra = {}) {
       if (!mark || mark.hidden) return;
-      seen = { ...extra, seenAt: now(), tail: foldTail(Array.from(lines), TAIL) };
+      seen = { ...extra, seenAt: now(), tail: scrub(foldTail(Array.from(lines), TAIL)) };
       if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
         doneAt = null;
         delete base.newGame;
