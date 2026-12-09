@@ -1458,22 +1458,30 @@ function runEngine(files, info) {
   const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
   let hooked = false;                                  // the engine's open and read go through the vault
+  // The engine that does not compile or instantiate here, streamed nor from its bytes: the page says so, as the trial
+  // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
+  const engineFailed = (e) => {
+    const error = e?.message ?? String(e);
+    log(`page: the engine does not compile here: ${error}`);
+    fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
+  };
   const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
-    .catch(async () => receive((await WebAssembly.instantiate(await (await fetch(wasmUrl)).arrayBuffer(), imports)).instance));
+    .catch(async () => receive((await WebAssembly.instantiate(await (await fetch(wasmUrl)).arrayBuffer(), imports)).instance))
+    .catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
   window.Module = {
     canvas,
     ...(jspi ? { instantiateWasm: (imports, receive) => {
       if (!stoppableSleep(imports, unwatch)) log('page: this engine\'s sleep cannot be ended: a reload of the page keeps its memory');
-      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl) : false;
+      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl, { failed: engineFailed }) : false;
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),
     // The Asyncify engine: its open and read wait for the cache through its Asyncify (an engine built before gives none:
     // vault.instantiate says no, and every game file comes into memory).
     ...(asyncify && lazy && vault ? { instantiateWasm: (imports, receive) => {
-      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify });
+      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify, failed: engineFailed });
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),

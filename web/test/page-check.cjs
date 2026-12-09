@@ -122,6 +122,26 @@ const PORT = 8097;
       await c.close();
     }
 
+    // An iPhone has no trial compile (webkitCuts): an engine that does not compile there is told when the engine starts,
+    // after the download, with the same box, not left on "Starting the engine" (review C77, 9 December 2026).
+    {
+      const good = fs.readFileSync(path.join(build, 'cm0102_recomp.wasm'));
+      fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), Buffer.from('this is not WebAssembly'));
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
+      const pg = await c.newPage();
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      await pg.waitForSelector('.box.error', { timeout: 180000 }).catch(() => {});
+      const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+      const mark = await pg.evaluate(() => localStorage.getItem('cm0102-visit'));
+      check('an iPhone with an engine that does not compile: the error box after the download, not "Starting the engine" for good',
+        /This browser cannot compile the engine/.test(box) && mark === null, box.slice(0, 160));
+      await c.close();
+      fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
+    }
+
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
     // Start again, which loads the page again.
     {

@@ -569,10 +569,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // that gives the Asyncify engine's Asyncify (Module.Asyncify, which only an engine built with these two imports in
   // ASYNCIFY_IMPORTS gives, web/web.cmake): a wait then unwinds the game's stack as its sleep does, and the import,
   // called again when the stack is rewound, gives the answer (asyncifyImport). Returns false when this engine or browser
-  // cannot: the caller then instantiates as Emscripten does.
+  // cannot: the caller then instantiates as Emscripten does. failed(error): the engine did not compile or instantiate,
+  // streamed nor from its bytes (the page says so: without it Emscripten waits for receive for good).
   let gameOpens = 0;                            // the engine's own opens in progress: FS.open lets those through
   let gameFiles = 0;                            // game files made placeholders (gameFile)
-  function instantiate(info, receive, wasmUrl, { asyncify = null } = {}) {
+  function instantiate(info, receive, wasmUrl, { asyncify = null, failed = () => {} } = {}) {
     const env = info?.env, orig = env?.__syscall_openat;
     const wasi = info?.wasi_snapshot_preview1 ?? env, origRead = wasi?.fd_read;
     if (typeof orig !== 'function') return false;
@@ -626,7 +627,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     WebAssembly.instantiateStreaming(fetch(wasmUrl), info).then(go).catch(async () => {
       const bytes = await (await fetch(wasmUrl)).arrayBuffer();
       go(await WebAssembly.instantiate(bytes, info));
-    });
+    }).catch(failed);
     return true;
   }
 
