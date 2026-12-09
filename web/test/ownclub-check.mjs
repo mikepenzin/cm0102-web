@@ -3,8 +3,13 @@
 // a made player in the player editor, Save, and the data set read again; early access (a Club Legend, a member before
 // the day, signed out, open). The game's data: the small data set of fakes.mjs with a league of 40 players and names of
 // Italy; cm0102.exe: fakeExe, with Juventus a key club.
+// The whole check runs three times (docs/research/2026-12-09-update-team-create.md): on data in the game's own layout
+// (format 1), in the Update Team's (format 2: also its Add a player behind the gate), and in a layout the page does not
+// know (format 2 with a short preferences table: one line in place of the clubs and the forms, nothing made). The first
+// run starts the other two (OWNCLUB_FORMAT=2, OWNCLUB_FORMAT=unknown).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/ownclub-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -19,10 +24,12 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+const FORMAT = process.env.OWNCLUB_FORMAT ?? '1', LAYOUT = /This data set's layout is not supported yet, so clubs and players cannot be made in it\./;
+const fmt = FORMAT === '1' ? 1 : 2;
 
 // The game's data: Juventus with 40 more players (Serie A), names of Italy and Argentina; Milan (Serie B) empty.
 function gameData() {
-  const ds = new DataSet(fakeDataSet({ mixed: true }));
+  const ds = new DataSet(fakeDataSet({ mixed: true, format: fmt }));
   for (let k = 0; k < 40; k++) {
     ds.add({ first: `F${k}`, second: `S${k}`, common: '', born: { year: 1970 + (k % 14), month: 3, day: 1 + (k % 28) }, nation: k % 4 === 0 ? 1 : 0,
       nation2: -2, club: 0, contractEnd: null, ca: 52 + 2 * k, pa: 82 + 2 * k, positions: [k % 8 === 0 ? 20 : 1, 1, k % 8 === 0 ? 1 : 20, 1, 1, 1, 1, 1, 1, 1, 20, 1],
@@ -40,7 +47,12 @@ function gameData() {
   for (const n of SUR) nameRow(14, n, 0);
   for (const n of ['Diego', 'Pablo', 'Javier']) nameRow(13, n, 1);
   for (const n of ['Gomez', 'Lopez', 'Diaz']) nameRow(14, n, 1);
-  return { ...fakeDataSet({ mixed: true }), ...ds.output() };
+  const out = { ...fakeDataSet({ mixed: true, format: fmt }), ...ds.output() };
+  if (FORMAT === 'unknown') {                                    // the preferences table one row short
+    const ix = out['index.dat'], dv = new DataView(ix.buffer, ix.byteOffset);
+    for (let k = 0; k < 22; k++) if (dv.getInt32(8 + k * 0x43 + 0x33, true) === 22) dv.setInt32(8 + k * 0x43 + 0x37, dv.getInt32(8 + k * 0x43 + 0x37, true) - 1, true);
+  }
+  return out;
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'cm0102-ownclub-check-'));
@@ -101,7 +113,31 @@ const visible = (p, sel) => p.locator(sel).first().isVisible().catch(() => false
 const boxes = (p, sel) => p.$$eval(sel, (els) => els.filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right }; }));
 
 try {
-  for (const [label, viewport, touch] of [['desktop', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
+  if (FORMAT === 'unknown') {
+    for (const [label, viewport, touch] of [['desktop', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
+      const { ctx, p } = await dataSetOn(viewport, touch, ME.legend);
+      await p.click('#editor-tab-ownclub');
+      await p.waitForSelector('#oc-layout');
+      check(`unknown layout, ${label}: Create club: the one line, no club to pick`, LAYOUT.test(await p.textContent('#editor-ownclub'))
+        && !(await p.$('#editor-ownclub [data-oc-club]')) && (await p.$$('#editor-ownclub p')).length === 1);
+      await p.click('#editor-tab-ownplayer');
+      await p.waitForSelector('#op-layout');
+      check(`unknown layout, ${label}: Create player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-ownplayer')) && !(await p.$('#editor-form [data-f="first"]')));
+      await p.click('#editor-tab-players');
+      await p.click('#editor-add');
+      await p.waitForSelector('#editor-layout');
+      check(`unknown layout, ${label}: Add a player: the one line, no form`, LAYOUT.test(await p.textContent('#editor-form')) && !(await p.$('#editor-form [data-f="first"]')));
+      if (touch) await p.click('#editor-form .ed-back');
+      // Editing a player stays as it was.
+      await p.click('#editor-results .ed-row');
+      await p.waitForSelector('#editor-form [data-f="ca"]');
+      check(`unknown layout, ${label}: a player still opens to be edited`, await visible(p, '#editor-form [data-f="ca"]'));
+      check(`unknown layout, ${label}: no line saying "format of the game's own data only"`, !/own data only/.test(await p.textContent('#editor')));
+      await shot(p, `own-club-unknown-${label}`);
+      await ctx.close();
+    }
+  }
+  for (const [label, viewport, touch] of FORMAT === 'unknown' ? [] :  [['desktop', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const { ctx, p } = await dataSetOn(viewport, touch, ME.legend, SHOTS ? 2 : 1);
     check(`${label}: a data set has the tabs Players and Create club, not the saved game's`, await visible(p, '#editor-tab-ownclub')
       && await visible(p, '#editor-tab-players') && !(await visible(p, '#editor-tab-scout')) && !(await visible(p, '#editor-tab-clubs')));
@@ -297,7 +333,7 @@ try {
   }
 
   // Early access: a member before the day, signed out, and the feature open to everyone.
-  for (const [who, me] of [['a member before the day', ME.member], ['signed out', ME.out]]) {
+  for (const [who, me] of FORMAT === 'unknown' ? [] : [['a member before the day', ME.member], ['signed out', ME.out]]) {
     const { ctx, p } = await dataSetOn({ width: 1280, height: 820 }, false, me);
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub .early-locked');
@@ -305,9 +341,20 @@ try {
     await p.click('#editor-tab-ownplayer');
     await p.waitForSelector('#editor-ownplayer .early-locked');
     check(`${who}: Create player: the locked line, no form`, !(await p.$('#editor-form [data-f="first"]')));
+    // The Players tab's Add a player: in format 2 it shares Create club's writer and its gate; in the game's own layout
+    // it is open to everyone, as before.
+    await p.click('#editor-tab-players');
+    await p.click('#editor-add');
+    if (fmt === 2) {
+      await p.waitForSelector('#editor-form .early-locked');
+      check(`${who}, format 2: Add a player: the locked line, no form`, !(await p.$('#editor-form [data-f="first"]')));
+    } else {
+      await p.waitForSelector('#editor-form [data-f="first"]');
+      check(`${who}, format 1: Add a player: the form, as before`, await visible(p, '#editor-apply'));
+    }
     await ctx.close();
   }
-  {
+  if (FORMAT !== 'unknown') {
     const { ctx, p } = await dataSetOn({ width: 1280, height: 820 }, false, ME.open);
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#editor-ownclub [data-oc-club]');
@@ -323,5 +370,13 @@ try {
   await browser.close();
   server.close();
 }
-console.log(ok ? 'own club check: all ok' : 'own club check: FAILED');
+if (FORMAT === '1') {
+  for (const f of ['2', 'unknown']) {
+    console.log(`-- data in format ${f}`);
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, OWNCLUB_FORMAT: f } });
+    ok &&= r.status === 0;
+  }
+}
+const named = FORMAT === '1' ? '' : ` (format ${FORMAT})`;
+console.log(ok ? `own club check${named}: all ok` : `own club check${named}: FAILED`);
 process.exit(ok ? 0 : 1);

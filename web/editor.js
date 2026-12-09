@@ -1024,6 +1024,22 @@ export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, 
     current = row;
     if (row !== null && needMore(() => { if (current === row) show(row); })) { /* drawn now without them, again when read */ }
     const set = kind === 'set';
+    // A new player in a data set: only in a layout the page knows (dataset.js layoutProblem: one line, nothing
+    // written), and in format 2 (the Update Team's data sets) behind Create club's early access (features.js
+    // 'own-club'), whose writer it shares (docs/research/2026-12-09-update-team-create.md).
+    if (row === null && set) {
+      const problem = model.layoutProblem(), acc = model.format === 2 && pane !== 'ownplayer' ? ownClubAccess() : null;
+      const line = problem ? `<p class="small" id="editor-layout">${esc(t(problem.key))}</p>` : acc?.state === 'locked' ? acc.locked : '';
+      if (line) {
+        detailPanel(`<div class="ed-title"><button class="link ed-back" type="button">${esc(t('← Players'))}</button><div class="ed-name"><h3>${esc(t('A new player'))}</h3></div></div>${line}`);
+        form.onclick = (e) => {
+          if (e.target.closest('[data-early-signin]')) invite();
+          else if (e.target.closest('.early-join')) joining();
+        };
+        return;
+      }
+    }
+    form.onclick = null;
     const attrs = set ? DATA_ATTRIBUTES : ATTRIBUTES;
     const groupName = groupNames(), attrName = attributeNames(), posName = positionNames();
     const f = row === null ? newPlayer() : model.read(row);
