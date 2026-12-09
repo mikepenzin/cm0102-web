@@ -167,3 +167,29 @@ No new key. Create club and Create player are `own-club` (features.js; both tabs
 and this widens them to more data sets, which the early-access skill does not list as a feature of its own. The
 format 2 sets follow the `own-club` day: Club Legends while it is early, everyone after. If `own-club`'s day has passed
 when this ships, every player gets it at once (Needs the owner).
+
+## Engine run (9 December 2026)
+
+A native build of this branch (`cmake -DCM0102_EXE=<clean cm0102.exe>`, Linux, SDL dummy drivers) with the clean game
+folder (all 762 files of `tools/clean_files/manifest.tsv`, checked). In each data set `tools/web/make_club_set.mjs`
+made a club as the page does (`takeOver`, `makeSquad` style pro, 22 `addMade`, and one Create player with no club):
+the club of England's second tier with the most players that the game does not look for. Then
+`tests/smoke/made_club_season.py`: a new game on the data set (England's leagues, the smoke run's steps), holiday,
+the save 345 game days later, past the end of the season. In the save the made club ("Test Rovers", found by name: the
+save keeps the loaded nations' clubs only, with ids of its own) has its season in its records (club records.dat: one
+node a club that played a season in a league), as every other club of the loaded leagues, and its made players in its
+squad (October 2026: 20 of the 22 still there, the others sold in the season, and the club's own signings).
+
+| Data set | Format | Club replaced | Result | Seconds |
+|---|---|---|---|---|
+| the game's own data (control) | 1 | Coventry City | ok, squad 38 | ~300 |
+| Original 3.9.60 (Swedish fix) | 2 | Coventry City | ok, squad 39 | 311 |
+| October 2003 Sawczuk | 2 | Coventry City | ok, squad 38 | 332 |
+| September 2005 Helvete | 2 | Plymouth Argyle | ok, squad 35 | 330 |
+| September 2010 ODB | 2 | Queens Park Rangers | ok, squad 32 | 316 |
+| October 2016 | 2 | Sheffield Wednesday | ok, squad 40 | 338 |
+| Winter 2025 | 2 | Norwich City | ok, squad 30 | 386 |
+| October 2026 | 2 | Millwall | ok, squad 29 | ~600 |
+
+Not run here: the browser build (Emscripten) and the same-save checks of the skill, which need Max's fixture saves; the
+change is in the page, not the engine, so the game's decisions with the same data are unchanged.
