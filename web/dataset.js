@@ -12,6 +12,11 @@
 //   nation +0x1a, second nation +0x1e, club +0x39, job +0x3d, joined +0x3e, contract end +0x46, flags +0x5f,
 //   preferences +0x61..+0x90, player row +0x91, non-player row +0x99); format 2 rows are 110 (the same up to +0x60,
 //   player +0x61, preferences +0x65, non-player +0x69). Player rows are 70 bytes; attributes are 0..20, 0 random.
+// - Format 2 staff (every Update Team data set, and the 3.9.60/3.9.65 originals) is the game's own 110-byte record,
+//   read as it is (0x54e630 at 0x52c224: format 2 or the game stops, then fread of 0x6e bytes a row); the favourite
+//   clubs and people are then table 22 in staff.dat after the players, 52 bytes a row: id, 6 clubs, 6 people (0x54fc10
+//   at 0x52c2e4: format 1 or the game stops, then fread of 0x34). A new person needs a row there too
+//   (docs/research/2026-12-09-update-team-create.md).
 // - A club (581 bytes) lists its squad in 50 slots at +0xd7, -1 when empty, used slots first.
 // - A name row (60 bytes): the name (51), its id +0x33, a nation +0x37, a count byte +0x3b.
 import { ATTRIBUTES as SAVE_ATTRIBUTES, POSITIONS, clubsOfPlayers, filterPlayers, leagueNamesOf, positionText, readDate, writeDate } from './savedit.js';
@@ -27,6 +32,8 @@ const NO_DATE = { day: 31, year: 1900, leap: 1 };               // the data's "n
 const GAME_START = { year: 2001, month: 7, day: 1 };            // joined, for a new player or a new club
 const SQUAD = 0xd7, SQUAD_SLOTS = 50, TEAM = 0x1e0, TEAM_SLOTS = 20, CLUB_NATION = 0x53;
 const PLAYER_JOB = 11;
+const PREFS = 22, PREFS_ROW = 52;
+const LAYOUT = { key: 'This data set\'s layout is not supported yet, so clubs and players cannot be made in it.', vars: {} };
 const KIT = ['homeText', 'homeBack', 'awayText', 'awayBack', 'thirdText', 'thirdBack'];   // club +0x83.. (0x53b6ec)
 const STADIUM = 5, COLOUR = 2;
 
@@ -121,6 +128,7 @@ export class DataSet {
     }
     const staff = this.entry(6);
     if (staff.format !== 1 && staff.format !== 2) throw Object.assign(new DataSetError(`the staff table has format ${staff.format}`), { key: 'the staff table has format {format}', vars: { format: staff.format } });
+    this.format = staff.format;
     this.staffSize = staff.format === 1 ? 157 : 110;
     this.link = staff.format === 1 ? { player: 0x91, nonPlayer: 0x99 } : { player: 0x61, nonPlayer: 0x69 };
     for (const e of this.entries) {
@@ -136,6 +144,32 @@ export class DataSet {
     this.nameIndex = {};
     this.list = null;
     this.made = new Set();              // the staff rows that addMade wrote in this session
+    this.layout = undefined;            // layoutProblem's answer, once
+  }
+
+  // Why new people cannot be added to this data set's layout, or null. Format 1: the game's own (convert_staff
+  // 0x52caa1 makes the preferences of each row). Format 2: the one shape of the 25 format 2 data sets of the Library
+  // (the research note above): table 22 in format 1 (0x54fc10 needs it), the staff, non-player, player and preferences
+  // tables in staff.dat, one preferences row for each staff row, every id its row and every staff row's preferences its
+  // own row, player links inside the player table. Anything else: nothing is added (the game would read the rows of a
+  // shape the page does not know). The rows of the files are checked, once.
+  layoutProblem() {
+    if (this.layout !== undefined) return this.layout;
+    this.layout = this.format === 1 ? null : this.format2Problem() ? LAYOUT : null;
+    return this.layout;
+  }
+
+  format2Problem() {
+    const prefs = this.entries.find((e) => e.table === PREFS), staff = this.entry(6), players = this.entry(10);
+    if (this.format !== 2 || !prefs || prefs.format !== 1 || prefs.count !== staff.count) return true;
+    if (![staff, this.entry(9), players, prefs].every((e) => e.file === 'staff.dat')) return true;
+    const sb = this.files.get('staff.dat').bytes, dv = new DataView(sb.buffer, sb.byteOffset, sb.byteLength);
+    for (let i = 0; i < staff.count; i++) {
+      const o = staff.offset + i * 110, pl = dv.getInt32(o + 0x61, true);
+      if (dv.getInt32(o, true) !== i || dv.getInt32(o + 0x65, true) !== i || pl >= players.count) return true;
+      if (dv.getInt32(prefs.offset + i * PREFS_ROW, true) !== i) return true;
+    }
+    return false;
   }
 
   entry(table) {
@@ -386,7 +420,8 @@ export class DataSet {
     set32(s, 0x0c, ids ? ids.common : named(15, 0x0c, f.common));
     if (f.born) { const b = this.bornIn(f.born); writeDate(s, 0x10, b); set16(s, 0x18, b.year); }
     set32(s, 0x1a, nation);
-    set32(s, 0x1e, f.nation2 >= 0 ? clamp(f.nation2, 0, this.count(4) - 1) : -2);
+    // No second nation: what the row has (-2 in the game's own data, -1 in format 2), -2 for a row that had one.
+    set32(s, 0x1e, f.nation2 >= 0 ? clamp(f.nation2, 0, this.count(4) - 1) : i32(s, 0x1e) < 0 ? i32(s, 0x1e) : -2);
     if (f.contractEnd) writeDate(s, 0x46, this.endIn(f.contractEnd));
     else writeRaw(s, 0x46, NO_DATE);
     set16(p, 5, clamp(f.ca, 0, 200));
@@ -399,35 +434,60 @@ export class DataSet {
 
   // A new player: a staff row and a player row at the ends of their tables, the defaults of most players of the data
   // (no second nation, no national team, no caps, value and wage 0, personality 0), then the fields. Returns its row.
+  // Format 2: the 110-byte row (none is -1 there, as in the data's players; +0x60 and +0x6d 0, as the game's own reserve
+  // rows, 0x52a1c2), its player, its preferences row (+0x65) and no non-player row, and a preferences row of no
+  // favourites at the end of table 22. A refused add takes its rows out again: the files stay as they were.
   add(f) {
-    if (this.entry(6).format !== 1) throw Object.assign(new DataSetError('players can be added to data sets in the format of the game\'s own data only'), { key: 'players can be added to data sets in the format of the game\'s own data only' });
-
+    const problem = this.layoutProblem();
+    if (problem) refuse(problem);
+    const two = this.format === 2, none = two ? -1 : -2;
     const id = this.count(6), data = this.count(10);
     const s = new Uint8Array(this.staffSize), p = new Uint8Array(70);
     set32(s, 0x00, id);
     writeRaw(s, 0x10, NO_DATE);
-    set32(s, 0x1a, -2); set32(s, 0x1e, -2); set32(s, 0x24, -2); set32(s, 0x39, -1);
+    set32(s, 0x1a, none); set32(s, 0x1e, none); set32(s, 0x24, none); set32(s, 0x39, -1);
     writeRaw(s, 0x31, NO_DATE);
     writeRaw(s, 0x3e, NO_DATE);
     writeRaw(s, 0x46, NO_DATE);
     s[0x5e] = 1;                                               // as 122,683 of the 138,477 players of 3.9.68
     s[0x5f] = 2;                                               // player data, no non-player data
-    for (let k = 0; k < 12; k++) set32(s, 0x61 + 4 * k, -1);   // no favourite clubs or people
-    set32(s, 0x91, data);
-    set32(s, 0x95, -1);
-    set32(s, 0x99, -1);
+    let prefs = null;
+    if (two) {
+      const pr = this.count(PREFS);
+      set32(s, 0x61, data);
+      set32(s, 0x65, pr);
+      set32(s, 0x69, -1);
+      prefs = new Uint8Array(PREFS_ROW);
+      set32(prefs, 0, pr);
+      for (let k = 0; k < 12; k++) set32(prefs, 4 + 4 * k, -1);   // no favourite clubs or people
+    } else {
+      for (let k = 0; k < 12; k++) set32(s, 0x61 + 4 * k, -1);   // no favourite clubs or people
+      set32(s, 0x91, data);
+      set32(s, 0x95, -1);
+      set32(s, 0x99, -1);
+    }
     set32(p, 0, data);
+    const changed = new Set(this.changedFiles);
     this.append(6, s);
     this.append(10, p);
+    if (prefs) this.append(PREFS, prefs);
     try {
       this.write(id, f);                                       // the club: the row starts with none, so it joins
     } catch (err) {                                            // a refused add leaves no row behind
-      this.added.get(6).pop();
-      this.added.get(10).pop();
+      this.dropRows(prefs ? [6, 10, PREFS] : [6, 10]);
+      this.changedFiles = changed;
       this.list = null;
       throw err;
     }
     return id;
+  }
+
+  // Takes the last added row of each table out (add, dropMade).
+  dropRows(tables) {
+    for (const t of tables) {
+      this.added.get(t).pop();
+      if (this.added.get(t).length === 0) this.added.delete(t);
+    }
   }
 
   // ---- Create your own club (docs/features/ideas/create-your-own-club/README.md) ----
@@ -435,12 +495,13 @@ export class DataSet {
   // Why a club cannot be taken over, or null. keys: the folded names of the key clubs (keyclubs.js, keyClubNames).
   // A key club keeps its name (the game looks for it by name at every new game and load: set_key_ids 0x601a40,
   // match_club_key_id 0x6146b0); a club with no division plays in no league; made players need staff rows of the
-  // game's own format (add).
+  // layout the page knows (add, layoutProblem).
   takeOverProblem(id, keys) {
     if (!(keys instanceof Set)) refuse({ key: 'the list of key clubs is needed' });
     const c = this.club(id);
     if (!c) return { key: 'no such club', vars: {} };
-    if (this.entry(6).format !== 1) return { key: 'clubs can be made in data sets in the format of the game\'s own data only', vars: {} };
+    const layout = this.layoutProblem();
+    if (layout) return layout;
     if (keys.has(keyFold(c.name))) return { key: '{club} is a club the game itself looks for: it cannot be replaced', vars: { club: c.name } };
     if (!c.league) return { key: '{club} plays in no league', vars: { club: c.name } };
     return null;
@@ -524,6 +585,8 @@ export class DataSet {
   // A name may also be given as its text (Create player): the row of that text, its count unchanged, or a new row
   // when the tables lack it (nameId with count false).
   addMade(f) {
+    const layout = this.layoutProblem();                      // before a name row is written
+    if (layout) refuse(layout);
     // A full club refuses him before a name row is written (a new name would otherwise stay in the tables).
     const club = Number(f.club);
     if (club >= 0 && club < this.count(0)) {
@@ -558,12 +621,11 @@ export class DataSet {
     for (const r of list) {
       const s = this.row(6, r);
       if (i32(s, this.link.player) !== this.count(10) - 1) refuse({ key: 'only the last made players can be taken out' });
+      if (this.format === 2 && i32(s, 0x65) !== this.count(PREFS) - 1) refuse({ key: 'only the last made players can be taken out' });
       this.leaveClub(i32(s, 0x39), r);
-      this.added.get(6).pop();
-      this.added.get(10).pop();
+      this.dropRows(this.format === 2 ? [6, 10, PREFS] : [6, 10]);
       this.made.delete(r);
     }
-    for (const t of [6, 10]) if (this.added.get(t)?.length === 0) this.added.delete(t);
     this.touch(6);
   }
 

@@ -153,12 +153,12 @@ test('make again: the made players are taken out again, from the ends of the tab
   assert.throws(() => new DataSet(files).dropMade([3]), /made in this session/, 'a row of the data is never cut');
 });
 
-test('a data set in the Update Team format: no made players', () => {
+test('a staff table in format 2 without the Update Team\'s preferences table: a layout the page does not know', () => {
   const files = fakeDataSet({ grounds: 'own' }), index = files['index.dat'].slice();
   const o = 8 + 7 * 0x43;                                       // the staff table's entry
   new DataView(index.buffer).setInt32(o + 0x3f, 2, true);
   const ds = new DataSet({ ...files, 'index.dat': index });
-  assert.equal(ds.takeOverProblem(1, KEYS).key, 'clubs can be made in data sets in the format of the game\'s own data only');
+  assert.equal(ds.takeOverProblem(1, KEYS).key, 'This data set\'s layout is not supported yet, so clubs and players cannot be made in it.');
 });
 
 test('C61: addMade with names as text: an existing row by its id, its count unchanged; a new name a new row (no nation, count 1)', () => {
