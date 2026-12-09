@@ -1137,8 +1137,14 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 - With Cloud Saves, the data sets go to the cloud too (zips in Tigris, `CM_CLOUD_MAX_SETS`, 5 by default, 48 MB each
   at most) and come to the other devices once their game is up; a data set changed on two devices is kept twice.
 
-Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
-code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
+Players are added to data sets in the game's own layout (format 1: the game's data and copies of it) and in the Update
+Team's (format 2: every Update Team data set of the Library, and its 3.9.60 and 3.9.65 originals): there a new person
+also gets a preferences row (table 22), and adding one is behind Create club's early access (`own-club`), whose writer
+it shares. `DataSet.layoutProblem` reads the layout first; a layout the page does not know gets one line ("This data
+set's layout is not supported yet …") in place of Create club, Create player and Add a player, and nothing is written;
+its players can still be edited. The facts, with the game's code addresses and the checks:
+`docs/research/2026-11-10-data-set-editor.md` and `docs/research/2026-12-09-update-team-create.md`; on real Library data
+sets: `test/ownclub-format2-real.test.js` (`CM_UT_DIR`).
 
 **Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** A data set's tab in Squad Hub, beside
 Players (`docs/features/ideas/create-your-own-club/README.md`; the owner approved the screens on 7 December 2026). Four
@@ -1157,7 +1163,8 @@ once it is made), on a computer in the panel and on a phone above the squad list
 nothing until its button is pressed. Back to Details after the squad: the details are applied again and the squad stays. Save the
 data set (the bar's button) writes it all; the tab then starts again. The key clubs come from the player's own
 `cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
-`test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access); shots on the game's own
+`test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access; run again on data in format 2
+and in a layout the page does not know); shots on the game's own
 data: `test/ownclub-shots.mjs <game folder> <out>`.
 
 **Create player (`ownclub.js` `mountOwnPlayer`; the same key `own-club`).** A data set's tab beside Create club (the
@@ -1179,7 +1186,9 @@ made players out again (Make again). Key clubs: `keyClubNames` reads the 366 nam
 the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key_ids_table.c`; a test keeps them
 equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
 `CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
-unchanged).
+unchanged). Format 2: `test/dataset-format2.test.js` (the new rows, Make again, layouts the page does not know: nothing
+written); on Library data sets `CM_GAME_DIR=… CM_UT_DIR=<set>[:<set>…] node --test test/ownclub-format2-real.test.js`
+(a club taken over with 22 made players and one Create player in each: every other byte unchanged, Make again undoes it).
 **Create your own club: the squad generator (`clubgen.js`).** Built in parts
 (`docs/features/ideas/create-your-own-club/README.md`). `makeSquad(ds, club, { style,
 size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in

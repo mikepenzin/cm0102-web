@@ -48,7 +48,9 @@ Settled with Mike on 6 December 2026, confirmed on 7 December 2026 ("All as writ
    within the game's limit (the money needs the reputation to count).
 6. The replaced club's players are released as free agents.
 7. Never replace a key club (the game's own table); warn (or refuse) where a season's club list would move the club.
-8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later.
+8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later (done
+   9 December 2026, the owner's "for all DBs": any data set in a layout the page knows, format 1 or the Update Team's
+   format 2; `docs/research/2026-12-09-update-team-create.md`).
 9. A data set, never a change to a save. Club Legends first (skill `early-access`).
 10. Create a new player (added 6 December 2026, from the same supporter: "I could add myself as a 16 year old with
     200 potential into the new club just created"): a player made by hand, not generated: name, date of birth,
@@ -96,4 +98,4 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 ## Open questions
 
 - The supporter who asked (Ant, Buy Me a Coffee) offered to test it: Mike promised to tell him when it is ready to try.
-- Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
+- Later: a "Galacticos" style; a truly new club record (season_records.c), not a replaced one.
