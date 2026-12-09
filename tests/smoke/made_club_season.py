@@ -9,7 +9,8 @@ does). The run copies it into Databases of a new user folder, sets database = fo
 steps of smoke_run.py (England's leagues, the first club of Select Team), goes on holiday and saves the game n game days
 later (RECOMP_SAVE_AFTER_DAYS, 345 by default: past the end of the season). It passes when the game ends with the save
 and, in the save, the made club has a season in its records (club records.dat, tools/save/club_history.py: a club gets a
-node at the end of each season it played in a league) and its made players are its squad.
+node at the end of each season it played in a league) and its made players are its squad (the clubs that played a season in a league each have one node, the
+season's year).
 """
 import argparse
 import os
@@ -37,7 +38,10 @@ def main():
     ap.add_argument("--days", type=int, default=345)
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--keep", help="a folder to keep the save in")
+    ap.add_argument("--save", help="only read this save of an earlier run")
     a = ap.parse_args()
+    if a.save:
+        return verdict(a, a.save, os.path.basename(os.path.normpath(a.data_set)), 0)
     steps = [s for s in smoke_run.STEPS if " dump " not in s and not s.endswith(" quit")]
     name = os.path.basename(os.path.normpath(a.data_set))
     with tempfile.TemporaryDirectory(prefix="cm0102-madeclub-") as work:
@@ -61,17 +65,28 @@ def main():
         if a.keep:
             os.makedirs(a.keep, exist_ok=True)
             shutil.copy(saves[0], os.path.join(a.keep, f"{name}.sav"))
+        return verdict(a, saves[0], name, took)
+
+
+def verdict(a, save, name, took):
+    """Reads the save: the made club, its season in its records, its squad."""
+    if True:
+        saves = [save]
         sav = Sav(saves[0])
-        entries = club_history.clubs(sav.read_member("club records.dat"))
-        seasons = entries[a.club][2] if a.club < len(entries) else -1
-        # The made club in the save's club table: its name and its squad's first ids (club.dat of the save, 581 bytes).
+        # The save keeps the clubs of the loaded nations only, with ids of its own: the made club by its name (club.dat
+        # of the save, 581 bytes a row, the name at +4; its id at +0).
         clubs = sav.read_member("club.dat")
-        row = clubs[a.club * 581:(a.club + 1) * 581]
+        rows = [clubs[i:i + 581] for i in range(0, len(clubs) - 580, 581)]
+        found = [r for r in rows if r[4:4 + 51].split(b"\0")[0] == b"Test Rovers"]
+        row = found[0] if found else bytes(581)
         cname = row[4:4 + 51].split(b"\0")[0].decode("latin1")
+        cid = struct.unpack_from("<i", row, 0)[0]
+        years = club_history.lists(saves[0])[1]
+        seasons = years[cid] if found and 0 <= cid < len(years) and years[cid] else []
         squad = [struct.unpack_from("<i", row, 0xd7 + 4 * k)[0] for k in range(50)]
         squad = [s for s in squad if s >= 0]
-        ok = seasons >= 1 and cname == "Test Rovers" and len(squad) >= 11
-        print(f"{'ok  ' if ok else 'FAIL'} {name}: {took:.0f} s, club {a.club} '{cname}', seasons in its records {seasons}, "
+        ok = len(seasons) >= 1 and cname == "Test Rovers" and len(squad) >= 11
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {took:.0f} s, club {a.club} (in the save {cid}) '{cname}', seasons in its records {seasons}, clubs with a season {sum(1 for y in years if y)}, "
               f"squad {len(squad)}")
         return 0 if ok else 1
 
