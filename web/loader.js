@@ -10,7 +10,7 @@ import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mou
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { engineUrl, hasJspi, pickEngine, readsFromCache } from './engine.js';
+import { engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -2041,7 +2041,8 @@ async function start() {
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());
-  log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${hasJspi() ? '' : '; this browser has no JSPI'}`);
+  log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? '; chosen with ?engine=asyncify' : hasJspi() ? '' : '; this browser has no JSPI'}`);
+  if (forcedEngine() && !info.chosen.forced) log('page: ?engine=asyncify asked for, but this server has no Asyncify build: the normal engine runs');
   if (info.missing.length) {
     fail({ key: '{n} game files are missing or of another size', vars: { n: info.missing.length } },
       { key: 'First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).', vars: { files: info.missing.slice(0, 6).map((m) => m.path).join(', ') } });
