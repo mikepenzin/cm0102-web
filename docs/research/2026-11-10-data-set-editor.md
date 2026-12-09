@@ -141,6 +141,6 @@ with that data Yamal is born in 2006: the editor shows the data's own season, 20
 ## Not done
 
 Clubs, non-playing staff, the personality bytes other than Determination, and the three i16 of the player row are not
-edited. Players were added only to data in format 1 at first; since 9 December 2026 also to the Update Team's format 2,
-with a preferences row in table 22 (`docs/research/2026-12-09-update-team-create.md`). Data sets go to other browsers as
+edited. A player is added only to data in format 1 (the game's own data and copies of it); Update Team data sets keep
+staff in format 2 and preferences in table 22, which a new row would need too. Data sets go to other browsers as
 zips (Download, Upload) and, with Cloud Saves, through the cloud.
