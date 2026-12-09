@@ -82,6 +82,47 @@ export function memoryStopLines(stop) {
   return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
 
+// The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit
+// mark and written at once at each change (a phase, a large file begun or done, the trial compile) and at most once a
+// second for the bytes, so the report of a stop during the download or the engine's start says where it was (the
+// owner's iPhone, 9 December 2026: restarts in the first download, then "stopped while starting the engine" with an
+// empty log). Numbers, the phase, and the paths of game files being fetched (the server's list: no player's data).
+export const DL_PHASES = ['download', 'engine load', 'files install', 'user folder', 'engine main'];
+export const COMPILE_STATES = ['running', 'done', 'skipped', 'failed'];
+const DL_NUMS = ['got', 'total', 'done', 'files', 'conns', 'at'];
+const gamePath = (p) => typeof p === 'string' && /^[\w .()/+-]{1,120}$/.test(p) && !p.includes('..');
+
+// Only the download breadcrumb's own fields: numbers, a phase of DL_PHASES, a compile state, and at most 8 files in
+// flight ({ path, got, size }).
+export function cleanDownload(d) {
+  const out = {};
+  if (!d || typeof d !== 'object') return out;
+  if (DL_PHASES.includes(d.phase)) out.phase = d.phase;
+  if (COMPILE_STATES.includes(d.compile)) out.compile = d.compile;
+  for (const k of DL_NUMS) if (num(d[k]) !== undefined) out[k] = d[k];
+  if (Array.isArray(d.open)) {
+    const open = d.open.filter((f) => gamePath(f?.path)).slice(0, 8)
+      .map((f) => ({ path: f.path, got: num(f.got) ?? 0, size: num(f.size) ?? 0 }));
+    if (open.length) out.open = open;
+  }
+  return out;
+}
+
+// The lines of the sudden-stop report for the last visit's download breadcrumb (none: no line).
+export function downloadLines(stop, now = Date.now()) {
+  const d = cleanDownload(stop?.dl);
+  if (!d.phase) return [];
+  const parts = [`phase ${d.phase}`];
+  if (d.total) parts.push(`${mb(d.got ?? 0)} of ${mb(d.total)}`);
+  if (d.files) parts.push(`${d.done ?? 0} of ${d.files} files`);
+  if (d.conns) parts.push(`${d.conns} connection${d.conns > 1 ? 's' : ''}`);
+  if (d.compile) parts.push(`trial compile ${d.compile}`);
+  const when = d.at ? `, ${Math.round((now - d.at) / 1000)} s before this visit` : '';
+  const lines = [`page: the start at the last download breadcrumb${when}: ${parts.join(', ')}`];
+  for (const f of d.open ?? []) lines.push(`page:   in flight: ${f.path}, ${mb(f.got)} of ${mb(f.size)}`);
+  return lines;
+}
+
 // How long after the last close of a save file the page counts the save as over, with an engine that does not tell
 // (no rt_web_saving): one save opens temp_save_file.sav about 138 times (review C48).
 export const QUIET_MS = 3000;

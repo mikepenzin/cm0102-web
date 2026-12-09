@@ -1250,6 +1250,17 @@ band in six leagues, three seeds each).
     The log gets a line at pagehide, visibilitychange (hidden or visible) and freeze, with the seconds since the page
     started (`lifecycleLine`; the last two also write the mark's tail at once), and at the start the device's memory
     (`navigator.deviceMemory`, "not given" where the browser lacks it: Safari). English log text, numbers only.
+  - The download breadcrumb (9 December 2026, the owner's iPhone: restarts in the first download, then "stopped while
+    starting the engine" with an empty log): from Start to the game's first step the mark also keeps where the start
+    was (`dl`: the phase, download, engine load, files install, user folder or engine main; the bytes; the files done;
+    the game files in flight with their bytes; the connections; the trial compile: running, done, skipped or failed),
+    written at once on a change of phase, a large file begun or done and the compile's end (with the log's last lines,
+    as the heartbeat does), else at most once a second. The next visit's report says it ("page: the start at the last download breadcrumb …", `downloadLines`).
+    Numbers and the paths of game files only.
+  - WebKit (Safari, every browser of an iPhone or iPad; `webkitCuts` in `loader.js`): the game files come on two
+    connections instead of six, language.ldb (204 MB) on its own with no other file at the same time, and an iPhone or
+    iPad skips the trial compile of the engine (a second copy of the 58 MB Asyncify engine in the tab's memory). The
+    engine log says so ("page: WebKit: 2 connections, …"). The same files and the same engine: only how they come.
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.
@@ -1745,7 +1756,8 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
 no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (the page tries the engine's own plan:
 768 MB, grown to 1,856 MB, with a 4 GB maximum). After Start it compiles the engine once, before the game files
-download, so a browser that lacks a WebAssembly feature of the engine stops there. A device with no mouse, or a
+download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
+memory: there such a browser stops at the engine's start). A device with no mouse, or a
 browser that keeps no data (a private window), gets a warning but may start.
 
 ## Other browsers

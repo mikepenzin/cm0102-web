@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -218,4 +218,45 @@ test('the page\'s life and the device\'s memory in the log: numbers and words, n
   assert.equal(deviceMemoryLine({}), 'page: device memory not given');
   assert.equal(deviceMemoryLine({ deviceMemory: 0 }), 'page: device memory not given');
   assert.equal(deviceMemoryLine(null), 'page: device memory not given');
+});
+
+// The download breadcrumb (breadcrumb.js cleanDownload, downloadLines; lastvisit.js download): where the start was when
+// the tab stopped, before the game ran (the owner's iPhone, 9 December 2026).
+test('the download breadcrumb keeps its own fields only, and the report says where the start was', () => {
+  const d = cleanDownload({ phase: 'download', got: 300 * MB, total: 467 * MB, done: 250, files: 1700, conns: 2, compile: 'skipped',
+    at: 1000, email: 'someone@example.com', open: [{ path: 'Data/language.ldb', got: 120 * MB, size: 204 * MB, extra: 1 }, { path: '../x', got: 1, size: 2 }] });
+  assert.deepEqual(d, { phase: 'download', compile: 'skipped', got: 300 * MB, total: 467 * MB, done: 250, files: 1700, conns: 2, at: 1000,
+    open: [{ path: 'Data/language.ldb', got: 120 * MB, size: 204 * MB }] });
+  assert.deepEqual(cleanDownload({ phase: 'somewhere', compile: 'maybe' }), {});
+  assert.deepEqual(downloadLines({ dl: d }, 11000), [
+    'page: the start at the last download breadcrumb, 10 s before this visit: phase download, 300 MB of 467 MB, 250 of 1700 files, 2 connections, trial compile skipped',
+    'page:   in flight: Data/language.ldb, 120 MB of 204 MB',
+  ]);
+  assert.deepEqual(downloadLines({ dl: { phase: 'engine load', conns: 6, compile: 'done' } }), [
+    'page: the start at the last download breadcrumb: phase engine load, 6 connections, trial compile done']);
+  assert.deepEqual(downloadLines({}), []);
+  assert.deepEqual(downloadLines(null), []);
+});
+
+test('the download breadcrumb stays with the visit mark through its steps, and goes when taken off', () => {
+  const s = store();
+  let t = 0;
+  const now = () => t;
+  const a = mountVisitMark({ storage: s, now, id: 'a' });
+  a.download({ phase: 'download' });                   // before begin: nothing is marked
+  assert.equal(s.getItem('cm0102-visit'), null);
+  a.begin({ step: 'downloading the game files', device: 'iPhone' });
+  a.download({ phase: 'download', got: 5 * MB, total: 467 * MB, conns: 2, compile: 'skipped' });
+  a.step('starting the engine');
+  a.download({ phase: 'engine load', got: 467 * MB, total: 467 * MB, conns: 2, compile: 'skipped' });
+  t = 1000;
+  const stop = mountVisitMark({ storage: s, now, id: 'b' }).takeLastStop();
+  assert.equal(stop.step, 'starting the engine');
+  assert.deepEqual(stop.dl, { phase: 'engine load', compile: 'skipped', got: 467 * MB, total: 467 * MB, conns: 2 });
+  // Taken off (the game runs): the mark has no download breadcrumb.
+  const c = mountVisitMark({ storage: s, now, id: 'c' });
+  c.begin({ step: 'downloading the game files' });
+  c.download({ phase: 'download' });
+  c.download(null);
+  assert.equal(JSON.parse(s.getItem('cm0102-visit')).dl, undefined);
 });

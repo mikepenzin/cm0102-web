@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -61,6 +61,8 @@ const english = (m) => (isMsg(m) ? fillIn(m.key, varsOf(m.vars, english)) : Stri
 const shown = (m) => (typeof m === 'function' ? m() : isMsg(m) ? t(m.key, varsOf(m.vars, shown)) : String(m));
 const errorMsg = (e) => (isMsg(e) ? { key: e.key, vars: e.vars } : String(e?.message ?? e));
 const CONNECTIONS = 6;
+// WebKit (Safari, every browser of an iPhone or iPad): two connections, for the tab's memory (download, webkitCuts).
+const WEBKIT_CONNECTIONS = 2;
 const TOUCH = hasTouch();
 // The pinch to zoom option (Settings, Options): on unless the player turned it off in this browser.
 const PINCH_KEY = 'cm0102-pinch-zoom';
@@ -119,6 +121,21 @@ for (const name of ['begin', 'step']) {
   visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
 }
 setInterval(() => crumbs.tick(), 5000);
+// The download breadcrumb (breadcrumb.js downloadLines): from the click on Start to the game's first step, the visit mark
+// keeps the phase of the start, the bytes, the files in flight, the connections and the trial compile. Written at once on
+// a change of phase, a large file begun or done and the compile's end, else at most once a second.
+let dlState = null, dlWritten = 0;
+const dlOpen = new Map();                             // the files in flight: path -> { path, got, size }
+function dlNote(patch = {}, now = false) {
+  if (!dlState) return;
+  Object.assign(dlState, patch);
+  const at = Date.now();
+  if (!now && at - dlWritten < 1000) return;
+  dlWritten = at;
+  if (now) aliveNow();                                 // the log's last lines too: a stop between heartbeats had none
+  visit.download({ ...dlState, open: [...dlOpen.values()], at });
+}
+function dlEnd() { if (dlState) { dlState = null; dlOpen.clear(); visit.download(null); } }
 
 function log(text) {
   progress?.line(String(text));
@@ -127,6 +144,7 @@ function log(text) {
   if (making && !making[2]) visit.newGame();
   if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
+  if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
   $('log').textContent = lines.join('\n');
@@ -984,9 +1002,11 @@ const isLazy = (v) => Boolean(v?.lazy);
 // on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them.
 const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Editor\/.+)$/i.test(path);
 
-async function download(files, cache, onBytes, counts, signal, { lazy = false } = {}) {
+// conns: the connections at once. alone(f): a file fetched with no other at the same time (WebKit: language.ldb, 204 MB,
+// whose copy for the cache the browser may hold in memory while the page reads the other). onFile(f, 'start' | 'done'):
+// for the download breadcrumb. onBytes(n, fromCache, f): the bytes as they come, and the file they are of.
+async function download(files, cache, onBytes, counts, signal, { lazy = false, conns = CONNECTIONS, alone = () => false, onFile = () => {} } = {}) {
   const out = new Map();
-  let next = 0;
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {
     // An empty file: the browser's cache gives its copy with no body at all (the stand-in game's empty .dat files made a
@@ -1004,7 +1024,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
       if (at + value.length > f.size) throw Object.assign(new Error(`${f.path}: more than ${f.size} bytes`), { key: '{path}: more than {size} bytes', vars: { path: f.path, size: f.size } });
       buf.set(value, at);
       at += value.length;
-      onBytes(value.length, fromCache);
+      onBytes(value.length, fromCache, f);
       got(value.length);
     }
     if (at !== f.size) throw Object.assign(new Error(`${f.path}: ${at} of ${f.size} bytes`), { again: true, key: '{path}: {got} of {size} bytes', vars: { path: f.path, got: at, size: f.size } });
@@ -1016,7 +1036,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
       const kept = cache ? await cache.match(url) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
       let buf, refused = false;
-      if (kept && leave) { onBytes(f.size, true); buf = lazyFile(f); }
+      if (kept && leave) { onBytes(f.size, true, f); buf = lazyFile(f); }
       else if (kept) buf = await readAll(kept, f, true);
       else if (leave) {
         // Into the cache as it comes (the response as the server sent it: a new Response with its headers and the
@@ -1035,7 +1055,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
               const { done, value } = await reader.read();
               if (done) break;
               got += value.length;
-              onBytes(value.length, false);
+              onBytes(value.length, false, f);
             }
             const refusal = await storing;
             if (refusal) throw refusal;
@@ -1046,7 +1066,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
             buf = lazyFile(f);
             break;
           } catch (e) {
-            if (got) onBytes(-got, false);
+            if (got) onBytes(-got, false, f);
             // The cache refuses the file (a Chromebook, 4 December 2026: "Cache.put() encountered a network error" on
             // the 204 MB language.ldb, four tries): it is read into memory for this visit below, and the log says how
             // full the browser's storage is.
@@ -1074,7 +1094,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
             if (storing) await storing;
             break;
           } catch (e) {
-            if (got) onBytes(-got, false);                 // the bytes of the try that failed come again
+            if (got) onBytes(-got, false, f);              // the bytes of the try that failed come again
             const again = retryable(e);
             if (!again || i >= FILE_TRIES.length || signal?.aborted) throw e;
             log(`page: ${f.path}: ${e.message}; asked for again in ${FILE_TRIES[i] / 1000} s`);
@@ -1088,19 +1108,24 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false } 
   }
   // A program of the game folder that the browser's game never opens (unusedFile) may fail: the start goes on
   // without it.
-  async function one() {
-    while (next < files.length) {
-      const f = files[next++];
+  // The files fetched alone first, one at a time, then the others on conns connections.
+  const solo = files.filter((f) => alone(f)), rest = files.filter((f) => !alone(f));
+  async function one(list) {
+    while (list.length) {
+      const f = list.shift();
+      onFile(f, 'start');
       try {
         await oneFile(f);
       } catch (e) {
         if (!unusedFile(f.path) || signal?.aborted) throw e;
         log(`page: ${f.path} did not come (${e.message}); the game does not use it, so the start goes on without it`);
-        onBytes(f.size, true);
+        onBytes(f.size, true, f);
       }
+      onFile(f, 'done');
     }
   }
-  await Promise.all(Array.from({ length: CONNECTIONS }, one));
+  if (solo.length) await one(solo);
+  await Promise.all(Array.from({ length: Math.max(1, conns) }, () => one(rest)));
   return out;
 }
 
@@ -1472,6 +1497,7 @@ function runEngine(files, info) {
     locateFile: (name) => engineUrl(info.chosen, name),
     preRun: [() => {
       const M = window.Module, FS = M.FS;
+      dlNote({ phase: 'files install' }, true);
       // The background pictures (backgrounds.js): written once the game files are in (pics.cfg among them) and the user
       // folder is read (the display mode of settings.txt), before the game reads pics.cfg.
       let filesIn, folderIn;
@@ -1520,6 +1546,7 @@ function runEngine(files, info) {
       M.ENV.RECOMP_USER_DIR = '/user';                  // main.c: every write of the game goes there
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
+      dlNote({ phase: 'user folder' }, true);
       prepareVault(hooked && !asyncify).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
         else folderRead = true;
@@ -1585,6 +1612,8 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
+      dlNote({ phase: 'engine main' }, true);
+      setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');
       canvas.dataset.engine = '1';
       $('fullscreen').hidden = !layout.canFullscreen || isFullAlready();
@@ -1858,6 +1887,16 @@ function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
       : t('It runs in Chrome 137 or later, and in Safari 27 or later: on an iPhone or iPad with iOS or iPadOS 27, in Safari or Chrome.')} ${esc(shown(note))}</p>`, 'error');
 }
 
+// The download's cuts for WebKit (Safari, every browser of an iPhone or iPad), where the tab's memory runs out first
+// (the owner's iPhone, 9 December 2026: restarts in the first download, then a stop while the engine started): two
+// connections instead of six, language.ldb fetched on its own, and on an iPhone or iPad no trial compile of the engine.
+// The game files and the engine are the same; only how they come changes.
+const ALONE = /(^|\/)language\.ldb$/i;
+function webkitCuts() {
+  const wk = webkit();
+  return { webkit: wk, conns: wk ? WEBKIT_CONNECTIONS : CONNECTIONS, trialCompile: !appleMobile() };
+}
+
 // The engine file itself, compiled once while the game files download: a browser that lacks a WebAssembly feature the
 // engine uses fails here, and the download of the game files stops.
 async function engineCompiles(info) {
@@ -2110,7 +2149,7 @@ async function start() {
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
-    for (const line of [...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
+    for (const line of [...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
     // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
@@ -2177,19 +2216,37 @@ async function start() {
   startAbort = abort;                                  // another tab takes the game meanwhile: the download stops
   const speed = meter(info.totalBytes);
   let got = 0, compileError = null, files;
-  // The engine is checked while the files load; if this browser cannot compile it, the download stops.
-  const compiled = engineCompiles(info).then((err) => { if (err) { compileError = err; abort.abort(); } });
+  const cuts = webkitCuts();
+  dlState = { phase: 'download', got: 0, total: info.totalBytes, done: 0, files: info.files.length, conns: cuts.conns,
+    compile: cuts.trialCompile ? 'running' : 'skipped' };
+  dlOpen.clear();
+  dlNote({}, true);
+  if (cuts.webkit) log(`page: WebKit: ${cuts.conns} connections, language.ldb on its own${cuts.trialCompile ? '' : ', no trial compile of the engine (an iPhone or iPad: its memory)'}`);
+  // The engine is checked while the files load; if this browser cannot compile it, the download stops. Not on an iPhone
+  // or iPad (webkitCuts): there the compile of the 58 MB Asyncify engine is a second copy of it in the tab's memory, and
+  // a browser that cannot compile it stops at the engine's start instead.
+  const compiled = cuts.trialCompile
+    ? engineCompiles(info).then((err) => { dlNote({ compile: err ? 'failed' : 'done' }, true); if (err) { compileError = err; abort.abort(); } })
+    : Promise.resolve();
   // Large game files stay in the cache (LAZY_MIN) when the game can read them from there: a JSPI engine or the Asyncify
   // one (lazyEngine), the vault wanted, and a cache. runEngine falls back to memory if its hook does not take.
   const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info);
   gameCache = cache;
   try {
-    files = await download(info.files, cache, (n) => {
+    files = await download(info.files, cache, (n, _fromCache, f) => {
       got += n;
+      const o = f && dlOpen.get(f.path);
+      if (o) o.got += n;
+      dlNote({ got });
       if (!$('bar-fill')) return;                       // the box shows something else now (a file failed)
       $('bar-fill').style.width = `${(100 * got / info.totalBytes).toFixed(1)}%`;
       $('bytes').textContent = `${t('{got} of {total}', { got: mb(got), total: mb(info.totalBytes) })}${toGet > 0 ? speed(got) : ''}`;
-    }, counts, abort.signal, { lazy: lazyGame });
+    }, counts, abort.signal, { lazy: lazyGame, conns: cuts.conns, alone: (f) => cuts.webkit && ALONE.test(f.path),
+      onFile: (f, what) => {
+        if (what === 'start') dlOpen.set(f.path, { path: f.path, got: 0, size: f.size });
+        else { dlOpen.delete(f.path); dlState && dlState.done++; }
+        dlNote({}, f.size > LAZY_MIN);
+      } });
     await compiled;
   } catch (e) {
     await compiled;
@@ -2219,6 +2276,8 @@ async function start() {
   overlay(startingBox);
   status(() => t('Starting the engine…'));
   visit.step('starting the engine');
+  dlOpen.clear();
+  dlNote({ phase: 'engine load' }, true);
   runEngine(files, info);
 }
 
