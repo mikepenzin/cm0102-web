@@ -426,7 +426,10 @@ export async function fakeSaveGame(players = [
 // mixed: a division of clubs of four nations, "A Lower Division" (club_comp row 2), as the game's data has one: Pro
 // Test and Roma Test (Italy), Rio Test (Brazil, nation 2), Paris Test (France, nation 3) and Plata Test (Argentina),
 // clubs 2 to 6, with no players; Italy holds 2 of its 5 clubs.
-export function fakeDataSet({ grounds = null, mixed = false } = {}) {
+// format: 2 for a data set in the Update Team's layout (docs/research/2026-12-09-update-team-create.md): 110-byte staff
+// rows (player +0x61, preferences +0x65, non-player +0x69, none -1), and table 22 (one 52-byte row a person) after the
+// players in staff.dat, in place of the empty table 8.
+export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) {
   const NAMES = (list, nation = 0) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(nation, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', 'Alessandro', 'Gianluigi', 'Carlo', 'Mario'], second = ['', 'Del Piero', 'Buffon', 'Ancelotti', 'Rossi'];
   const people = [
@@ -435,17 +438,23 @@ export function fakeDataSet({ grounds = null, mixed = false } = {}) {
     { f: 3, s: 3, club: 1, nonPlayer: 0, born: [1959, 6, 10] },
     { f: 4, s: 4, club: -1, player: 2, born: [1980, 3, 3], ca: 60, pa: 120, gk: 1, nation: 1 },
   ];
-  const staff = Buffer.alloc(people.length * 157), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(3 * 70);
+  const two = format === 2, R = two ? 110 : 157;
+  const staff = Buffer.alloc(people.length * R), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(3 * 70);
   const date = (b, o, [y, m, d]) => { const leap = y % 4 === 0; const t = leap ? [-1, 30, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334] : [-1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333]; b.writeInt16LE(t[m - 1] + d, o); b.writeUInt16LE(y, o + 2); b.writeUInt32LE(leap ? 1 : 0, o + 4); };
   const none = (b, o) => { b.writeInt16LE(31, o); b.writeUInt16LE(1900, o + 2); b.writeUInt32LE(1, o + 4); };
   people.forEach((p, i) => {
-    const o = i * 157;
+    const o = i * R;
     staff.writeInt32LE(i, o); staff.writeInt32LE(p.f, o + 4); staff.writeInt32LE(p.s, o + 8); staff.writeInt32LE(0, o + 12);
     date(staff, o + 0x10, p.born); staff.writeUInt16LE(p.born[0], o + 0x18); staff.writeInt32LE(p.nation ?? 0, o + 0x1a); staff.writeInt32LE(-2, o + 0x1e);
-    staff.writeInt32LE(-2, o + 0x24); none(staff, o + 0x31); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = p.player !== undefined ? 11 : 9;
+    staff.writeInt32LE(two ? -1 : -2, o + 0x1e); staff.writeInt32LE(two ? -1 : -2, o + 0x24); none(staff, o + 0x31); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = p.player !== undefined ? 11 : 9;
     date(staff, o + 0x3e, [1996, 1, 2]); none(staff, o + 0x46); staff[o + 0x5e] = 1; staff[o + 0x5f] = p.player !== undefined ? 2 : 1; staff[o + 0x58] = 14;
-    for (let k = 0; k < 12; k++) staff.writeInt32LE(-1, o + 0x61 + 4 * k);
-    staff.writeInt32LE(p.player ?? -1, o + 0x91); staff.writeInt32LE(-1, o + 0x95); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x99);
+    if (two) {
+      staff[o + 0x60] = 255;                                  // as most players of the Update Team's data
+      staff.writeInt32LE(p.player ?? -1, o + 0x61); staff.writeInt32LE(i, o + 0x65); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x69);
+    } else {
+      for (let k = 0; k < 12; k++) staff.writeInt32LE(-1, o + 0x61 + 4 * k);
+      staff.writeInt32LE(p.player ?? -1, o + 0x91); staff.writeInt32LE(-1, o + 0x95); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x99);
+    }
     if (p.player !== undefined) {
       const q = p.player * 70;
       players.writeInt32LE(p.player, q); players.writeInt16LE(p.ca, q + 5); players.writeInt16LE(p.pa, q + 7);
@@ -468,7 +477,10 @@ export function fakeDataSet({ grounds = null, mixed = false } = {}) {
   const nationList = ['Italy', 'Argentina', ...(mixed ? ['Brazil', 'France'] : [])];
   const nations = Buffer.alloc(nationList.length * 290);
   nationList.forEach((n, k) => { nations.writeInt32LE(k, k * 290); nations.write(n, k * 290 + 4, 'latin1'); });
-  const staffFile = Buffer.concat([staff, nonPlayers, players]);
+  const prefs = Buffer.alloc(two ? people.length * 52 : 0);
+  for (let i = 0; two && i < people.length; i++) { prefs.writeInt32LE(i, i * 52); for (let k = 0; k < 12; k++) prefs.writeInt32LE(-1, i * 52 + 4 + 4 * k); }
+  if (two) prefs.writeInt32LE(0, 4);                              // the first person's first favourite club: Juventus
+  const staffFile = Buffer.concat([staff, nonPlayers, players, prefs]);
   const files = { 'club.dat': clubs, 'nat_club.dat': natClub, 'nation.dat': nations, 'staff.dat': staffFile,
     'first_names.dat': NAMES(first), 'second_names.dat': NAMES(second), 'common_names.dat': NAMES(['']) };
   const compList = ['Italian Serie A', 'Italian Serie B', ...(mixed ? ['A Lower Division'] : [])];
@@ -495,8 +507,8 @@ export function fakeDataSet({ grounds = null, mixed = false } = {}) {
     });
   }
   const entries = [['club.dat', 0, clubList.length, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, nColours, 0, 1], ['continent.dat', 3, 0, 0, 1],
-    ['nation.dat', 4, nationList.length, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, nStadiums, 0, 1], ['staff.dat', 6, people.length, 0, 1],
-    ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
+    ['nation.dat', 4, nationList.length, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, nStadiums, 0, 1], ['staff.dat', 6, people.length, 0, format],
+    two ? ['staff.dat', 22, people.length, staff.length + 68 + 3 * 70, 1] : ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
     ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, grounds ? 1 : 0, 0, 1], ['club_comp.dat', 12, compList.length, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
     ['first_names.dat', 13, first.length, 0, 1], ['second_names.dat', 14, second.length, 0, 1], ['common_names.dat', 15, 1, 0, 1],
     ['staff_history.dat', 17, 0, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
