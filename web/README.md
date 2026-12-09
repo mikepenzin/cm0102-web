@@ -11,9 +11,10 @@ Chrome tab: web/loader.js ─ downloads ─▶ the game files into the engine's 
 web/server.mjs: serves the page, the engine and the clean files, nothing else
 ```
 
-Code map: `docs/CODEMAP-web.md` (this folder: file, comment, declarations with line numbers) and `docs/CODEMAP-engine.md`
-(the C), made by `node web/codemap.mjs`; `node web/codemap.mjs --check` fails when they are stale (regenerate after a
-change that moves a declaration; the unit test `test/codemap.test.js` covers the scanner). Read the web one first.
+Code map: run `node web/codemap.mjs` (0.1 s), then read `docs/CODEMAP-web.md` (this folder: file, comment, declarations
+with line numbers; read it first) and `docs/CODEMAP-engine.md` (the C). They are generated per session and git-ignored,
+not committed: any edit of a file moves its line numbers, so regenerate before reading. `test/codemap.test.js` covers
+the scanner.
 
 ## Run it on a Mac, step by step
 
