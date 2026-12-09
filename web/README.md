@@ -11,6 +11,10 @@ Chrome tab: web/loader.js ─ downloads ─▶ the game files into the engine's 
 web/server.mjs: serves the page, the engine and the clean files, nothing else
 ```
 
+Code map: `docs/CODEMAP-web.md` (this folder: file, comment, declarations with line numbers) and `docs/CODEMAP-engine.md`
+(the C), made by `node web/codemap.mjs`; `node web/codemap.mjs --check` fails when they are stale (regenerate after a
+change that moves a declaration; the unit test `test/codemap.test.js` covers the scanner). Read the web one first.
+
 ## Run it on a Mac, step by step
 
 You need the CM 01/02 Bosman Edition app in Applications (its game folder holds the clean files), Homebrew, and
