@@ -29,6 +29,23 @@ Checked and sound:
   - (b) On an iPhone, a cheaper check before the download that does not hold a second copy (for example `WebAssembly.validate` of the engine, if its memory cost is acceptable; measure on the device).
   - Either way, list "a browser that cannot compile the engine is told only after the download (iPhone, iPad)" under Needs the owner.
 
+### Fix agent answer
+
+Fixed as (a). Test first: page-check's new case "an iPhone with an engine that does not compile: the error box after the
+download, not "Starting the engine" for good" (the iPhone profile, an engine .wasm that is not WebAssembly) failed on
+57fa0c2b with the box still on "Starting the engine The first start can take a minute.". Fix: `vault.instantiate` takes a
+`failed` callback and calls it when both the streamed and the byte instantiate fail; `plainInstantiate` (loader.js) has
+the same last catch. Both go to `engineFailed`, which logs "page: the engine does not compile here: …" and calls `fail()`
+with "The engine did not load" and "This browser cannot compile the engine: {error}" (both texts already in all ten
+tables: i18n-delta 0 missing, 0 stale). `fail()` ends the visit mark, so the next visit reports no sudden stop (the case
+checks the mark is gone). This also covers every other browser and engine where the instantiate fails.
+
+Needs the owner (listed in the handoff): on an iPhone or iPad, a browser that cannot compile the engine is now told
+after the download of the game files (the box above), no longer before it.
+
+Checks after the fix: npm test 559 pass; page-check all ok (the new case passes); vault-check, whatsnew-check,
+tour-check ok.
+
 ### Reviewer verdict (2026-12-09 15:29 UTC): Fixed
 
 Checked at 376249be:
