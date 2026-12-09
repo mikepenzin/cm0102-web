@@ -78,6 +78,9 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     const acc = access();
     if (acc.state === 'locked') { box.innerHTML = acc.locked; return; }
     if (s.made) { drawSquadList(ds); return; }
+    // A layout the page does not know (dataset.js layoutProblem): one line in place of the clubs, nothing is written.
+    const layout = ds.layoutProblem();
+    if (layout) { box.innerHTML = `<p class="small" id="oc-layout">${esc(t(layout.key, layout.vars))}</p>`; return; }
     if (keysError) { box.innerHTML = `<p class="small bad">${esc(t('Create club cannot read the game\'s program (cm0102.exe), which names the clubs it must not replace.'))}</p>`; return; }
     if (!keys) { box.innerHTML = `<p class="small">${esc(t('Reading the clubs…'))}</p>`; readKeys().then(() => { if (model() === ds) { drawList(); drawForm(); } }); return; }
     const all = leagueClubs(ds);
@@ -129,6 +132,7 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
     const ds = model();
     if (!ds || access().state === 'locked') return;
     form.onchange = null; form.oninput = null;
+    if (ds.layoutProblem()) { form.innerHTML = head(null, t('Create your own club')); return; }   // the line is in the list
     if (s.made && s.step === 'squad') { formSquad(ds); return; }
     if (s.step === 'style' && s.club !== null) { formStyle(ds); return; }
     if (s.step === 'details' && s.club !== null) { formDetails(ds); return; }
@@ -361,6 +365,9 @@ export function mountOwnPlayer({ box, form, body, model, access, showNew, showPl
     if (!ds) { box.innerHTML = ''; return; }
     const acc = access();
     if (acc.state === 'locked') { box.innerHTML = acc.locked; form.innerHTML = ''; return; }
+    // A layout the page does not know (dataset.js layoutProblem): one line in place of the list and of the form.
+    const layout = ds.layoutProblem();
+    if (layout) { box.innerHTML = `<p class="small" id="op-layout">${esc(t(layout.key, layout.vars))}</p>`; return; }
     const byRow = new Map(ds.players().map((p) => [p.row, p]));
     box.innerHTML = `<div class="row oc-tools"><button type="button" id="op-new">${esc(t('A new player'))}</button></div>
       <p class="small">${esc(t('A player made by hand: you as a 16-year-old wonderkid, for example. He joins the club you choose: your made club or any club of the data set.'))}</p>
@@ -370,6 +377,7 @@ export function mountOwnPlayer({ box, form, body, model, access, showNew, showPl
   // The new-player form as Create player: its title, the badge, its button and a line.
   function drawForm() {
     if (!model() || access().state === 'locked') return;
+    if (model().layoutProblem()) { form.innerHTML = ''; return; }
     showNew();
     const h = form.querySelector('.ed-name h3');
     if (h) { h.textContent = t('Create player'); h.insertAdjacentHTML('afterend', access().badge); }
