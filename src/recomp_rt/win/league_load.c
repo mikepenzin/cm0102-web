@@ -4,7 +4,9 @@
  * 0x68c827..0x68c83c), with fread 0x945bfe at 0x68c88d, and stops at the box when fread does not give 1 (0x68c895,
  * 0x68c898). A league of one club has 0 matches per club: the save writes 0 bytes for its row (0x6897af..0x6897c4),
  * and the read of 0 bytes gives 0. So for a read of 0 bytes the load goes on. The original never makes such a
- * league, so every other load takes the original's jump. The test switch RECOMP_BOX_FIXES=off turns the fix off
+ * league, so every other load takes the original's jump. League::load_from_temp_file 0x687b10 has the same read and
+ * box (league..cpp 4836: fread at 0x688c8d, cmp at 0x688c95, jne 0x688cea at 0x688c98), reached by a Gold Cup table of
+ * one team saved before its draw (report 8mrr5t); the same test serves it (esi is the League there too). The test switch RECOMP_BOX_FIXES=off turns the fix off
  * (as call_up_news.c and euro_finals.c). */
 #include "win.h"
 #include "../rt.h"
