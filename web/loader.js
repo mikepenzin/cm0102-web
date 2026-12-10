@@ -1340,7 +1340,9 @@ async function prepareVault(hooked) {
 // The download breadcrumb before the user folder is read from the browser's storage (IDBFS reads every file of it whole):
 // how much the site's storage holds (the game files' cache included), where the browser tells it.
 async function noteStored() {
-  const est = await Promise.resolve(navigator.storage?.estimate?.()).catch(() => null);
+  // At most 2 s: a browser whose estimate never answers must not hold the start (review C83).
+  const est = await Promise.race([Promise.resolve(navigator.storage?.estimate?.()).catch(() => null),
+    new Promise((ok) => setTimeout(() => ok(null), 2000))]);
   dlNote({ phase: 'user folder read', ...(est?.usage ? { stored: est.usage } : {}) }, true);
 }
 // The files and bytes under a folder of the engine's file system (the breadcrumb's user folder read).

@@ -190,6 +190,20 @@ const PORT = 8097;
         /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
     }
 
+    // A browser whose storage estimate never answers (review C83): the breadcrumb's estimate before the user folder is
+    // read does not hold the start.
+    {
+      const c = await b.newContext({ viewport: { width: 1000, height: 700 } });
+      await c.addInitScript(() => { if (navigator.storage) navigator.storage.estimate = () => new Promise(() => {}); });
+      const pg = await c.newPage();
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 }).then(() => true, () => false);
+      check('a storage estimate that never answers does not hold the start', started, (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120));
+      await c.close();
+    }
+
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
     // Start again, which loads the page again.
     {
