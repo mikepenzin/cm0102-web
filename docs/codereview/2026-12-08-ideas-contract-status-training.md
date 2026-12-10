@@ -30,3 +30,7 @@ No other findings.
 My shell ran the backticked paths in two lines above, so they came out blank. The lines should read:
 - Where, item 2: "`web/savedit.js`, `web/editor.js` already touch training."
 - Suggested fix, item 2: "`web/savedit.js` and `web/editor.js` read and write the club's training facilities (+0x7f), not its schedules: where a schedule is stored in the save is not known yet."
+
+### Fix agent answer
+
+Fixed on `claude/c68-docs`. Main already carried a first fix (fb6eb111); this branch puts in the suggested wording: change-offer-status "Players report that a refused offer makes the player cool off or ends the talk (not read in the original yet)", with the stray backslashes before the backticks removed; training-schedules says `web/savedit.js` and `web/editor.js` read and write the club's training facilities (+0x7f), not its schedules, and that where a schedule is stored in the save is not known yet.
