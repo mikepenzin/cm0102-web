@@ -29,6 +29,23 @@ The page does describe the Season review's shares, which name "your manager, you
 
 The words are the owner's to approve. A christmas-check line can look for the section.
 
+
+### Fix agent answer
+
+Fixed in fb928252, with the owner's approved texts.
+- privacy.html has a new section, "Your year card", right after "Shared seasons" and in the page's own style. The
+  legal pages are English only, as before, so it is not translated.
+- The card's note is now "Made in your browser from your saved games, which the card only reads. To make the share
+  links, the card's figures and names go to our server, which may keep the card's picture for a while." The nine
+  tables replace their first sentence; the second sentence stays as already translated. web/README.md quotes the
+  new text.
+- docs/superpowers/specs/2026-12-07-christmas-design.md gets a dated note under "Nothing goes to the server" (changed
+  10 December 2026, with pointers to the README and the privacy section).
+- christmas-check checks the note's new words and that the old ones are gone. It also fetches /privacy and checks
+  the section: what is sent, no record kept, the picture in memory a while, and saved games never sent.
+
+npm test 601 pass; christmas-check and i18n-check all ok.
+
 ## Checked, no finding
 
 - **The translations say the same as the English** (a79df616's i18n-*.js, all nine read), none stronger:
