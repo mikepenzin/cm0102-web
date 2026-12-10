@@ -89,7 +89,9 @@ export async function renderCard(f, { log = () => {}, wide = true } = {}) {
   const lang = f?.l ?? 'en';
   const c = lib.createCanvas(10, 10);
   drawCardArt(c, f, { t: tOf(lang), tn: tnOf(lang), fee: feeOf(lang), font, wide });
-  return c.toBuffer('image/png');
+  // encode, not toBuffer: the synchronous one left about 3 MB of native memory a drawing that V8 does not see (120
+  // in a row took the process to about 480 MB; review C87).
+  return Buffer.from(await c.encode('png'));
 }
 
 // The words of the preview (its title and description), in the card's language.

@@ -222,3 +222,11 @@ test('C87: an IPv6 /64 counts as one address; the addresses are pruned by age, n
     assert.ok(st.addresses <= 5001 && st.addresses >= 4000, `the old ones pruned first, the recent kept: ${st.addresses}`);
   } finally { s.close(); }
 });
+
+test('C87: 120 real drawings in a row stay within the machine\'s memory (encode, not toBuffer)', async () => {
+  await renderCard(cardFigures(SUMMARY, 'en'));                     // the module and the font loaded first
+  const before = process.memoryUsage().rss;
+  for (let i = 0; i < 120; i++) await renderCard({ ...cardFigures(SUMMARY, 'en'), s: i });
+  const grown = (process.memoryUsage().rss - before) / 1048576;
+  assert.ok(grown < 150, `rss grew ${grown.toFixed(0)} MB over 120 drawings (the machine has 512 MB)`);
+});
