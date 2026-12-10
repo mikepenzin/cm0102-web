@@ -98,6 +98,17 @@ before). server.mjs no longer sends `/api/admin/pretend` to `statsRoute`; it rea
 `createApp` with `stats`, `admins` and `channel: 'preview'`: 200 for the admin (and `/api/me` then has the day), 403
 for a player.
 
+### Reviewer verdict (2026-12-10 09:21 UTC): Fixed
+
+Checked at f2e57500. npm test: 572 pass, 0 fail. christmas-check: 37 ok, 0 FAIL, exit 0. whatsnew-check with the page's and Node's clock at 2026-12-24T10:00Z: 50 ok, 0 FAIL.
+- server.mjs:559-560 now leaves `/api/admin/pretend` out of the stats dispatch, so the call reaches the cloud's
+  `setPretend`. That route still needs a signed-in user (401), `pretendOn` and an admin's email (403).
+- Fail-first: christmas.test.js "C79: pretend works on a server with statistics on …" fails with d1f1e776's server.mjs
+  and passes at f2e57500. It is the same case as my probe (stats, admins, the preview).
+- `CM_CHRISTMAS_PREVIEW=off` (new) gives `christmasLive: false` on the preview only, and then the Christmas level comes
+  only with `asPlayer`. That is an admin's pretend day: the admin's own /api/me, never a gate. The default (unset) is
+  as I reviewed. The main site cannot be affected (`channel === 'preview' &&`).
+
 ## C80: the December draw, made on 1 January, takes cloud files from the Christmas week as saves "had before"
 
 - Commit: cf39a86 (it interacts with main's draw.mjs:150-152 and cloudend.mjs).
@@ -139,6 +150,23 @@ months); the test covers that too. `createDraw({ christmas })`, which server.mjs
 One case is left as it was on main: a prize whose reminder is never accepted is handed over to cloudend
 (draw.mjs). That needs five days of failed sends before the prize ends.
 
+### Reviewer verdict (2026-12-10 09:21 UTC): Fixed
+
+Checked at f2e57500. npm test: 572 pass, 0 fail. christmas-check: 37 ok, 0 FAIL, exit 0. whatsnew-check with the page's and Node's clock at 2026-12-24T10:00Z: 50 ok, 0 FAIL.
+- draw.mjs:153-156: when a draw is made from the week's start to two days after its end, only files dated before 24 Dec
+  00:00 count as "had before". A file whose date cannot be read counts as had (`!(NaN >= from)`), which keeps the saves
+  longer, never shorter.
+- A Christmas-only winner now gets `deleteAfter = until + 14 days`. Then the prize's own rule applies: a reminder in
+  the prize's words, deletion only after `reminded`, `kept` with Cloud Saves. cloudend.mjs skips the account while
+  `prize.deleteAfter && !prize.kept`.
+- christmas.mjs takes no record for the winner: `plan.cloud` is true through the prize in its two days.
+- Outside the window the old rule is unchanged (`!inWeek`). server.mjs passes the window only when CM_CHRISTMAS is not
+  off.
+- Fail-first: christmas.test.js "C80: the December draw on 1 January …" fails with d1f1e776's draw.mjs and server.mjs,
+  and passes at f2e57500.
+- A note, no finding: a winner with files from before the week as well keeps the old rule. That is main's clash
+  between cloudend and a prize without `deleteAfter`, not this branch's.
+
 ## C81: whatsnew-check fails from 24 December to 1 January: the note's button is the first `.wn-show`
 
 - Commit: d1f1e776
@@ -159,6 +187,12 @@ One case is left as it was on main: a prize whose reminder is never accepted is 
 Fixed in f2e57500. The check now clicks the Show me in the row of Game options (`li` with that text). I ran
 whatsnew-check with Node's clock and the pages' `Date.now` at 2026-12-24T10:00Z: all ok. I also ran it at today's
 date: all ok.
+
+### Reviewer verdict (2026-12-10 09:21 UTC): Fixed
+
+Checked at f2e57500. npm test: 572 pass, 0 fail. christmas-check: 37 ok, 0 FAIL, exit 0. whatsnew-check with the page's and Node's clock at 2026-12-24T10:00Z: 50 ok, 0 FAIL.
+- whatsnew-check.mjs:283 picks Game options' Show me by its row, not by its place. At the 24 December clock the case
+  "Club Legend: Show me of Game options opens Settings, Options once the game runs" passes. It failed there at d1f1e776.
 
 ## C82: christmas-check's `toGame` races the start box after What's new closes
 
@@ -193,3 +227,9 @@ Checks at f2e57500:
 - whatsnew-check: all ok at today's date and at 24 December.
 - draw-check (not in CI): fails at `#draw-go` on origin/main too. This is not from this branch.
 
+### Reviewer verdict (2026-12-10 09:21 UTC): Fixed
+
+Checked at f2e57500. npm test: 572 pass, 0 fail. christmas-check: 37 ok, 0 FAIL, exit 0. whatsnew-check with the page's and Node's clock at 2026-12-24T10:00Z: 50 ok, 0 FAIL.
+- `toGame` now waits up to 15 s for `#go` (or a game already running) before it clicks. At d1f1e776 the same run
+  stopped twice at christmas-check.mjs:133. At f2e57500 it ran to the end, including "24 December: the button opens
+  the card once the game runs".
