@@ -1096,6 +1096,15 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
 - On a phone the head's Save button reads "Save (23)" (the full label is its title), so Close stays in view (the owner,
   7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
+- **A large data set on an iPhone or iPad** (`bigset.js`; the triage of 10 December 2026, 3d: iOS closed the tab when
+  a data set of 152,479 players opened beside the running engine of 1,920 MB). A data set of 100,000 players or more
+  (index.dat's player count) does not open beside a running game there: the page asks (save your game first), then
+  waits for a save being written, stores the user folder and loads again with the editor on its own (a note in
+  `sessionStorage`, taken off as it is read). That visit is a normal start (user folder, vault, cloud saves) without
+  the game's `main`, so the engine's memory stays at its first 768 MB; its step is "in the editor on its own". Back
+  to the game (the editor's head, or the box behind it), or any later load, starts the game. Smaller data sets, the
+  game not running, and other devices: in place, as before. `test/editor-check.mjs` checks it with a stand-in data set
+  of 120,000 players.
 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
 for a season: the Databases tab of Saved games lists them under "Available to download" (name, season, size, note), and **Get** brings one
