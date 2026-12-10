@@ -33,6 +33,14 @@ button and Close is inside the dialog and that the page does not scroll sideways
 `flex-wrap: nowrap` now applies only from 360 px wide. Narrower, the row wraps: Download goes to the second line, and
 everything stays inside the dialog. The one-line check stays for the iPhone 13 and the laptops.
 
+
+### Fix agent answer (second)
+
+Fixed in 114b888f. The `nowrap` rule is gone: the row wraps at every width. It stays on one line wherever it
+fits (English on an iPhone 13; the existing one-line check still passes). Where it doesn't fit, it wraps inside the
+dialog. I wrote the test first: christmas-check has Portuguese at 360 x 740 and at 390 x 844, and checks every button
+inside the dialog with no sideways scroll. 360 failed first; both pass now, and so does 320.
+
 ## Checked, no finding
 
 - **Copy image removed:** the owner approved it (per the handoff). The `copy()` function stays for Share…'s no-share-sheet fallback, which christmas-check still covers ("with no share sheet, Share… copies the picture").
