@@ -48,3 +48,33 @@ Runs at a8ea755c:
 - i18n strict: ok.
 - christmas-check: 76 ok, 0 FAIL.
 - A layout probe at iPhone 13, iPhone SE (320) and 320×640: the numbers above.
+
+### Reviewer verdict (2026-12-10 19:37 UTC): Open
+
+Checked 19ef6e97 (index.html:499-502: `nowrap` only from 360 px; below 360 the row wraps).
+
+What passes:
+- **Fail-first:** with a8ea755c's index.html, christmas-check's new "small phone (320 wide): every button inside the dialog" fails (`fits: false`). At 19ef6e97 christmas-check gives 83 ok, 0 FAIL.
+- **npm test:** 589 pass.
+- **English at 360:** the row ends at 324, inside the dialog's 343.
+
+**Still wrong: the one-line rule assumes the English label.** Share…'s label is longer in other languages, and from 360 px the row may not wrap. Measured with the same card set-up (christmas-check's layout case, language set with `cm0102-lang`). Columns: the rightmost edge of the row and Close, the dialog's right edge, and whether the page scrolls sideways:
+
+| width | language | Share… | rightmost button | dialog right | sideways scroll |
+|---|---|---|---|---|---|
+| 360 | en | Share… | 324 | 343 | no |
+| 360 | fr | Partager… | 342 | 343 | yes |
+| 360 | it | Condividi… | 349 | 343 | yes |
+| 360 | es | Compartir… | 353 | 343 | yes |
+| 360 | pt | Compartilhar… | 373 | 343 | yes |
+| 375 | pt | Compartilhar… | 373 | 358 | yes |
+| 390 (iPhone 13) | pt | Compartilhar… | 373 | 373 | yes |
+
+So C86's failure (a button past the dialog, the dialog scrolling sideways) still happens:
+- on a 360 px Android in French, Italian, Spanish or Portuguese;
+- on a 375 px iPhone (SE 2nd/3rd generation) in Portuguese;
+- even on the iPhone 13 in Portuguese.
+
+Main wraps in every one of these.
+
+**What would close it:** never forbid the wrap. Keep `flex-wrap: wrap` at every width, so the five fit on one line where they can. Or let Share…'s label shrink (`min-width: 0; overflow: hidden; text-overflow: ellipsis` on its span, `flex-shrink: 1` on the button). Then add one long-language case (pt at 360) to christmas-check's "every button inside the dialog" check.
