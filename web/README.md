@@ -1769,7 +1769,11 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     names itself. The main site must not get a page that makes short links before its server serves `/y/<id>`. Until the link is back, or if it fails, a share carries the bare
     `https://cm0102.app`; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
   - Kept 90 days: older is gone on read already, and deleted by a sweep once a day on the main site (`sweep`, by the
-    store's time of the record; the preview shares the bucket and runs none).
+    store's time of the record; the preview shares the bucket and runs none). It deletes only the version it listed
+    (If-Match on the listed ETag): a card opened again between the list and the delete rewrites the record, the
+    store answers 412 and the refreshed link stays. Tigris's docs say a DELETE with a failed condition answers 412
+    but list If-Match only for PutObject; a store that ignores it deletes as before (`cloud.mjs` logs which, "the store
+    honours If-Match on DELETE").
   - `GET /y/<id>`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
     `/y/<id>.png`, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
     on to the game (302 `/`). An unknown or expired id, or no id at all: everyone to the site (302 `/`, so a bot sees
