@@ -65,3 +65,5 @@ compile on an iPhone or iPad) the next reports from iPhones say whether the stop
 2. If stops stay at "engine load" or later on the Asyncify engine: try point 3 (INITIAL_MEMORY 1,856 MB on the Asyncify
    build only) on the preview, with the same-save check, and/or the cheaper `requirements()` check on iPhones.
 3. Moving the guest's regions (point 1) only with the owner's yes and the full same-save check.
+
+Done 10 December 2026 (branch `claude/iphone-light-check`): step 2's lighter check on iPhones and iPads.

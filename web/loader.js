@@ -417,6 +417,8 @@ function userFolderSizes(FS) {
 
 // The browser had no memory for the page: it keeps the game files and everything of the user folder (saves, older
 // copies, data sets) in memory while the game runs.
+// The engine's own refusal of memory (host/web.c ensure), as the runtime logs it before it exits with 70.
+const MEMORY_FATAL = /^recomp: (the browser gave no more memory: .+)$/;
 const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
 let stats = null;                                    // stats.js, once files.json told the server's mode
 let answersPanel = null;                               // the developer's answers (answers.js), when the server takes reports
@@ -1462,6 +1464,7 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
+    if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
     log(`page: the engine does not compile here: ${error}`);
     fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
   };
@@ -1794,6 +1797,8 @@ function runEngine(files, info) {
           status(() => t('The game ended'));
           overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again. Your saves stay in this browser.')}</p>`);
         });
+      } else if (lines.slice(-20).some((l) => MEMORY_FATAL.test(l))) {
+        memoryRefused(lines.slice(-20).map((l) => MEMORY_FATAL.exec(l)).filter(Boolean).pop()[1]);
       } else if (refusedLoad(lines)) {
         // The game refused a save (incomplete, or a damaged season part) and, as the original does after a failed
         // load from Restore Saved Game, ended (endtext.js): said plainly, with what to do.
@@ -1862,6 +1867,18 @@ function appleMobile() {
   return null;
 }
 
+// The words for a browser that does not give the engine its memory: the check before the download, and the engine's own
+// refusal after it (an iPhone or iPad, whose check is light).
+const memoryProblem = (error) => ({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
+  vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error } });
+// The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
+// the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
+function memoryRefused(error) {
+  const p = memoryProblem(error);
+  log(`page: blocked late: ${english(p)}`);
+  fail({ key: 'This browser cannot run the game' }, p);
+}
+
 // Each problem and warning is a text as english() and shown() take them: the log and the statistics get the English.
 function requirements(info) {
   const problems = [], warnings = [];
@@ -1874,12 +1891,14 @@ function requirements(info) {
       ? { key: 'The engine needs JSPI, a WebAssembly feature that this {device} does not have yet. {system} 27 has it, in every browser (Safari and Chrome alike): update in Settings, General, Software Update, then open the game again.',
         vars: { device: appleMobile(), system: appleMobile() === 'iPad' ? 'iPadOS' : 'iOS' } }
       : { key: 'The engine needs JSPI, a WebAssembly feature that this browser lacks, and this server has no engine for other browsers. Chrome 137 or later has it, and Safari 27 (iOS and iPadOS 27, in every browser of an iPhone or iPad).' });
-  try {                                              // the engine's own memory plan, on a memory that is then dropped
-    const m = new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES });
-    m.grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
+  // The engine's own memory plan, on a memory that is then dropped. An iPhone or iPad gets a light check: a memory of one
+  // page with the engine's maximum, not grown, as a second 1,856 MB memory before the download costs a tab there what
+  // iOS counts (the owner's go, 10 December 2026); the engine's own refusal later gets the same words (memoryRefused).
+  try {
+    if (appleMobile()) new WebAssembly.Memory({ initial: 1, maximum: ENGINE_MAX_PAGES });
+    else new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES }).grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
   } catch (e) {
-    problems.push({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
-      vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error: e.message } });
+    problems.push(memoryProblem(e.message));
   }
   if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
   return { problems, warnings };

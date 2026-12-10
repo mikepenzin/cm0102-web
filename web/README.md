@@ -1755,7 +1755,9 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
 no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (the page tries the engine's own plan:
-768 MB, grown to 1,856 MB, with a 4 GB maximum). After Start it compiles the engine once, before the game files
+768 MB, grown to 1,856 MB, with a 4 GB maximum; on an iPhone or iPad only a memory of one page with that maximum,
+as a second 1,856 MB memory before the download costs the tab there, and an engine refused its memory later gets the
+same words, "This browser cannot run the game", after the download). After Start it compiles the engine once, before the game files
 download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
 memory: there such a browser stops at the engine's start). A device with no mouse, or a
 browser that keeps no data (a private window), gets a warning but may start.
