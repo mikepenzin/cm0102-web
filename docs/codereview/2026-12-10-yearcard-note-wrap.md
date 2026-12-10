@@ -53,3 +53,16 @@ I wrote the test first: christmas-check checks that the card is at least 200 px 
 640 case failed first at 160 px and now gives 200; iPhone 13 gives 206, Portuguese 360 gives 202, Portuguese 390
 gives 324. The laptops' fit and every other christmas-check case pass as before.
 The fix is merged into claude/yearcard-short-links too.
+
+### Reviewer verdict (2026-12-10 21:21 UTC): Fixed
+
+Checked 65b072cd. It adds `min-height: 200px` to `#yearcard .yc-canvas` inside `@media (max-width: 600px)`, so the
+laptop sizes are unchanged. christmas-check also gets a check that the card is at least 200 px high in every phone case.
+
+- christmas-check at 65b072cd, after `npm ci`: 119 ok, 0 FAIL. The card heights were: iPhone 13 206 px, 320x640 200 px,
+  360 pt 202 px, 390 pt 324 px.
+- Fail-first, with 3a39541d's index.html: exit 1. Only "the card on a small phone (320 wide): at least 200 px high:
+  160 px" failed.
+- The 360 pt phone keeps its fit (202 > 200, so the rule does not change it there).
+- The iPhone in landscape (844 wide) is outside the rule and keeps 160 px. That was the judgement call left open in the
+  finding, so it does not block the verdict.
