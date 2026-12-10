@@ -485,8 +485,11 @@
   .santa-hat { position: absolute; left: -7px; top: -9px; width: 20px; height: 18px; transform: rotate(-18deg); pointer-events: none; }
   .santa-hat svg { display: block; width: 100%; height: 100%; }
   /* The card shrinks to the window's height, so the footer's Share stays in view without scrolling. */
-  #yearcard .yc-canvas { display: block; height: min(450px, calc(100dvh - 340px)); min-height: 220px; width: auto; max-width: 100%; aspect-ratio: 4 / 5;
-    object-fit: contain; margin: 12px auto; border-radius: var(--r); border: 1px solid var(--line); }
+  /* The card takes the height that is left (a flex item of the dialog's body, which may shrink to 160 px): the facts
+     above it and the note under it always show whole, however long a career's names run (the owner's Mac, 10
+     December 2026: a fixed height pushed the note's second line out of view). */
+  #yearcard .yc-canvas { display: block; flex: 0 1 450px; min-height: 160px; height: auto; max-height: 450px; width: auto; max-width: 100%;
+    aspect-ratio: 4 / 5; object-fit: contain; margin: 12px auto; border-radius: var(--r); border: 1px solid var(--line); }
   #yearcard .yc-actions { gap: 8px; flex-wrap: wrap; align-items: center; }
   #yearcard .dlg-foot { align-items: center; }
   #yearcard .yc-share { display: inline-flex; align-items: center; gap: 6px; }
@@ -499,7 +502,8 @@
   /* A phone: the row on one line wherever it fits (English on an iPhone), else it wraps, never past the dialog (review
      C86: a longer Share… in another language, a narrow phone). */
   @media (max-width: 600px) { #yearcard .yc-actions { gap: 6px; } #yearcard .yc-social { width: 38px; } }
-  @media (max-width: 600px) { #yearcard .yc-canvas { height: min(450px, calc(100dvh - 520px)); min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
+  /* A phone: the card keeps 200 px at least (the body scrolls there, as before; review C89). */
+  @media (max-width: 600px) { #yearcard .yc-canvas { min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
