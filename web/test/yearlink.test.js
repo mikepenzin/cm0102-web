@@ -314,3 +314,61 @@ test('short links: the signing route\'s limits hold; without a store, no short l
     assert.match(html, /og:image" content="[^"]*\/y\/2026\.png\?d=/, 'a signed link made on the preview before: still the player\'s card');
   } finally { none.close(); }
 });
+
+test('C91: unknown ids cost a store read only within the address\'s budget (60 a minute)', async () => {
+  const store = memStore();
+  let reads = 0;
+  const get = store.getBuffer;
+  store.getBuffer = async (k) => { reads++; return get(k); };
+  let t = 0;
+  const s = await serve({ s3: store, now: () => t });
+  try {
+    const id = (i) => `R${String(i).padStart(10, '0')}`;
+    for (let i = 0; i < 61; i++) await s.getFrom(`/y/${id(i)}`, '198.51.100.7');
+    assert.equal(reads, 60, 'the 61st unknown id from one address: no store read');
+    const r = await s.getFrom(`/y/${id(99)}.png`, '198.51.100.7');
+    assert.equal(r.status, 404, 'over the budget: what an unknown id gets');
+    await s.getFrom(`/y/${id(100)}`, '198.51.100.8');
+    assert.equal(reads, 61, 'another address: its own budget');
+    t += 61000;
+    await s.getFrom(`/y/${id(101)}`, '198.51.100.7');
+    assert.equal(reads, 62, 'a minute later: read again');
+  } finally { s.close(); }
+});
+
+test('the sweep keeps a record whose time it cannot read (fail-safe)', async () => {
+  const store = memStore();
+  store.objects.set('yearcards/AAAAAAAAAAA.json', { body: Buffer.from('{}'), modified: 'not a date' });
+  store.objects.set('yearcards/BBBBBBBBBBB.json', { body: Buffer.from('{}'), modified: '2020-01-01T00:00:00.000Z' });
+  const s = await serve({ s3: store, now: () => Date.parse('2026-12-21T00:00:00Z') });
+  try {
+    assert.deepEqual(await s.link.sweep(), { deleted: 1 });
+    assert.deepEqual([...store.objects.keys()], ['yearcards/AAAAAAAAAAA.json']);
+  } finally { s.close(); }
+});
+
+test('C90: the preview serves its short links to bots and people without a sign-in (the link names the preview)', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createApp } = await import('../server.mjs');
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-yearlink-preview-'));
+  mkdirSync(join(tmp, 'game'));
+  writeFileSync(join(tmp, 'manifest.tsv'), '');
+  const store = memStore();
+  const server = createApp({ channel: 'preview', gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
+    yearLink: createYearLink({ site: () => 'https://preview.cm0102.app', secret: SECRET, s3: store, render: async () => Buffer.from('card') }) });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const { url } = await (await fetch(`${base}/api/yearcard/link`, { method: 'POST', body: JSON.stringify(cardFigures(SUMMARY, 'en')), headers: { 'x-cm': '1' } })).json();
+    assert.match(url, /^https:\/\/preview\.cm0102\.app\/y\/[A-Za-z0-9_-]{11}$/);
+    const id = url.split('/').pop();
+    const bot = await fetch(`${base}/y/${id}`, { headers: { 'user-agent': FB } });
+    assert.equal(bot.status, 200, 'a bot, signed out');
+    assert.match(await bot.text(), new RegExp(`og:image" content="https://preview\\.cm0102\\.app/y/${id}\\.png"`));
+    assert.equal((await fetch(`${base}/y/${id}.png`)).status, 200, 'the picture, signed out');
+    const person = await fetch(`${base}/y/${id}`, { redirect: 'manual', headers: { 'user-agent': CHROME } });
+    assert.deepEqual([person.status, person.headers.get('location')], [302, '/'], 'a person: to the preview\'s start (its own box for who it is for)');
+  } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
+});

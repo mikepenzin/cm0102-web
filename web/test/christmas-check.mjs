@@ -52,8 +52,9 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
     if (link === 'fail') { await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }); return; }
     if (link === 'slow') await new Promise((ok) => setTimeout(ok, 2500));
     const d = Buffer.from(r.request().postData() ?? '').toString('base64url');
-    // A short link, as the server makes it (here from the preview's address: the page puts the main site's in its place).
-    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? 'https://preview.cm0102.app/y/Sh0rtL1nk_9' : null }) }).catch(() => {});
+    // A short link, as the server makes it, on another address than the page's: the page shares its own site's address
+    // with the id (review C90: a link made on the preview names the preview).
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? 'https://elsewhere.example/y/Sh0rtL1nk_9' : null }) }).catch(() => {});
   });
   await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
   if (channel) {
@@ -221,8 +222,8 @@ try {
       return { label: d.getAttribute('aria-label'), title: d.title, icon: Boolean(d.querySelector('svg')), text: d.textContent.trim(), sameSize: Math.abs(b.width - f.width) < 1 && Math.abs(b.height - f.height) < 1 }; });
     check('the card: Download is an icon button, named Download, the size of the social icons', dl.label === 'Download' && dl.title === 'Download' && dl.icon && !dl.text && dl.sameSize, JSON.stringify(dl));
     const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => a.href));
-    check('the card: each site\'s share page with the line and cm0102.app', hrefs.length === 3 && hrefs.every((h) => /cm0102\.app/.test(decodeURIComponent(h)))
-      && hrefs.every((h) => /https:\/\/cm0102\.app\/y\/Sh0rtL1nk_9(?![\w?])/.test(decodeURIComponent(h)))
+    check('the card: each site\'s share page with the line and the short link', hrefs.length === 3
+      && hrefs.every((h) => decodeURIComponent(h).includes(`${site.BASE}/y/Sh0rtL1nk_9`))
       && /^https:\/\/www\.facebook\.com\/sharer/.test(hrefs[0]) && /^https:\/\/x\.com\/intent\/post/.test(hrefs[1]) && /^https:\/\/wa\.me\//.test(hrefs[2]), hrefs.join(' '));
     // No share sheet in this browser: Share… copies the picture.
     await p.evaluate(() => navigator.clipboard.writeText('-'));
@@ -293,7 +294,7 @@ try {
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');
     const shared = await p.waitForFunction(() => window.__shared.length, null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
-    check(`the card on ${name}: Share gives the share sheet the PNG and the site`, /\.png image\/png/.test(shared?.files?.[0] ?? '') && /cm0102\.app/.test(shared?.text ?? ''), JSON.stringify(shared));
+    check(`the card on ${name}: Share gives the share sheet the PNG and the site`, /\.png image\/png/.test(shared?.files?.[0] ?? '') && (shared?.text ?? '').includes(`${site.BASE}/y/Sh0rtL1nk_9`), JSON.stringify(shared));
     await ctx.close();
   }
   // The switch stays off on the next visit: no snow, no hat.
@@ -373,7 +374,7 @@ try {
     await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
     await p.click('#yearcard-share');
     const d = await p.waitForFunction(() => window.__shared[0], null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
-    check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === 'https://cm0102.app/y/Sh0rtL1nk_9' && /2026/.test(d.text), JSON.stringify(d));
+    check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === `${site.BASE}/y/Sh0rtL1nk_9` && /2026/.test(d.text), JSON.stringify(d));
     await ctx.close();
   }
   // The signed link: asked for as the card is drawn. Failed: the shares carry the bare address. Slow: an icon tapped
@@ -393,7 +394,7 @@ try {
       await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'x' }));
       const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), p.click('[data-post="x"]')]);
       const went = await popup.waitForURL(/x\.com\/intent\/post/, { timeout: 8000 }).then(() => decodeURIComponent(popup.url()), () => popup.url());
-      check('the signed link slow: the icon\'s window opens on the tap, then goes to the share page with the signed link', /url=https:\/\/cm0102\.app\/y\/Sh0rtL1nk_9/.test(went), went);
+      check('the signed link slow: the icon\'s window opens on the tap, then goes to the share page with the signed link', went.includes(`url=${site.BASE}/y/Sh0rtL1nk_9`), went);
     }
     await ctx.close();
   }

@@ -1763,8 +1763,10 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     `yearcards/<id>.json` `{ f, at }`: the figures and the day, no account and no address. `<id>` is 11 url-safe
     characters (66 bits), a keyed hash of the figures (HMAC-SHA256, a key derived from `CM_YEARCARD_SECRET`, the same on
     the main site and the preview, else `CM_SESSION_SECRET`): the same card gets the same link, kept 90 days from the
-    last time it was made. Without the store or a secret: 503. The page shares the main site's address with the id
-    (the store is shared with the preview). Until the link is back, or if it fails, a share carries the bare
+    last time it was made. Without the store or a secret: 503. The page shares the address of the site that made the
+    link (its own origin with the id, review C90): a link made on the preview names the preview, which serves `/y/`
+    to bots and people without a sign-in (its gate covers only the game's files); after the promote the main site
+    names itself. The main site must not get a page that makes short links before its server serves `/y/<id>`. Until the link is back, or if it fails, a share carries the bare
     `https://cm0102.app`; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
   - Kept 90 days: older is gone on read already, and deleted by a sweep once a day on the main site (`sweep`, by the
     store's time of the record; the preview shares the bucket and runs none).

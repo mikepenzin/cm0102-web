@@ -35,11 +35,12 @@ function askLink(f, log) {
     .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
     // Always the main site's address (a link made on the preview keeps its query: it holds on the main site when both
     // share the secret).
-    // The short link (/y/<id>) on the main site's address, whichever site made it (the store is shared).
+    // The short link (/y/<id>) on the address of the site that made it, this page's (review C90: a link made on the
+    // preview names the preview, which serves it; after the promote the main site names itself).
     .then((url) => {
       let path = null;
       try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; } catch { /* none */ }
-      if (mine === asking) { signed = path ? `${SITE_URL}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
+      if (mine === asking) { signed = path ? `${location.origin}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
       return signed;
     });
   return mine;

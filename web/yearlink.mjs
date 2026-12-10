@@ -28,6 +28,7 @@ export const CRAWLER = /facebookexternalhit|facebookcatalog|Facebot|Twitterbot|W
 // most 4 waiting, at most 120 drawings a minute in all (then the plain card), 30 an address (an IPv6 /64 is one), the
 // addresses' counts kept 5000 at most, the oldest dropped first.
 const KEEP_MS = 90 * 86400000;                   // a short link's figures are kept 90 days (the owner, 10 December 2026)
+const LOOKUPS = 60;                                // store reads for ids not cached: a minute, an address (review C91)
 const CACHE_BYTES = 24 << 20, RATE = 30, RATE_MS = 60000, ALL_RATE = 120, WAITING = 4, ADDRESSES = 5000, LINKS = 20, MAX_BODY = 4096;
 // An address's key: an IPv4 as it is (also in its IPv6 form), an IPv6 by its /64.
 export function addressKey(a) {
@@ -132,6 +133,7 @@ export function createYearLink({ site = () => '', secret = null, s3 = null, log 
   let cacheBytes = 0, drawing = Promise.resolve(), waiting = 0, all = { from: -Infinity, n: 0 };
   const rates = new Map();                          // address -> { from, n }
   const linkRates = new Map();                      // address -> { from, n }, the signing route's
+  const lookupRates = new Map();                    // address -> { from, n }, store reads for ids not cached
   let fallback = defaultPng;
   const plain = () => { try { fallback ??= readFileSync(DEFAULT_PNG); } catch { fallback = Buffer.alloc(0); } return fallback; };
   const addressOf = (req) => addressKey(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '');
@@ -214,7 +216,9 @@ export function createYearLink({ site = () => '', secret = null, s3 = null, log 
     if (short || (path !== `/y/${YEAR}` && path !== `/y/${YEAR}.png`)) {
       // A short link. Unknown, older than 90 days, or no link at all: everyone to the site (its own preview), and no
       // picture (the owner, 10 December 2026).
-      const rec = short ? await record(short[1]) : null;
+      // An id not cached costs a store read: within the address's budget only (over it, what an unknown id gets).
+      const cached = short && records.has(short[1]) && now() - records.get(short[1]).read < 60000;
+      const rec = short && (cached || allowed(req, lookupRates, LOOKUPS)) ? await record(short[1]) : null;
       if (!rec) {
         if (path.endsWith('.png')) { res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=300' }); res.end('not found'); }
         else { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); res.end(); }
@@ -289,7 +293,7 @@ export function createYearLink({ site = () => '', secret = null, s3 = null, log 
     if (!s3) return { deleted: 0 };
     let deleted = 0;
     for (const o of await s3.list('yearcards/')) {
-      if (now() - Date.parse(o.modified) < KEEP_MS) continue;
+      if (!(now() - Date.parse(o.modified) >= KEEP_MS)) continue;     // a time not read: kept (fail-safe)
       await s3.delete(o.key);
       records.delete(o.key.slice('yearcards/'.length, -'.json'.length));
       deleted++;
