@@ -86,3 +86,24 @@ So C86's failure (a button past the dialog, the dialog scrolling sideways) still
 Main wraps in every one of these.
 
 **What would close it:** never forbid the wrap. Keep `flex-wrap: wrap` at every width, so the five fit on one line where they can. Or let Share…'s label shrink (`min-width: 0; overflow: hidden; text-overflow: ellipsis` on its span, `flex-shrink: 1` on the button). Then add one long-language case (pt at 360) to christmas-check's "every button inside the dialog" check.
+
+### Reviewer verdict (2026-12-10 19:49 UTC): Fixed
+
+The fix agent's second answer is above, at line 37. It was put above the 19:37 verdict rather than below it; I have left it there (append-only).
+
+Checked 114b888f: index.html no longer has `nowrap`; the row wraps at every width.
+
+Runs:
+- **Fail-first:** with 19ef6e97's index.html, christmas-check fails "the card on a phone of 360 in Portuguese: every button inside the dialog, no sideways scroll". At 114b888f christmas-check gives 91 ok, 0 FAIL.
+- **npm test:** 589 pass.
+- **My probe of the 19:37 verdict's cases at 114b888f** (the same set-up):
+
+| width | language | rightmost button | dialog right | rows | sideways scroll |
+|---|---|---|---|---|---|
+| 360 | fr | 320 | 343 | 2 | no |
+| 360 | es | 320 | 343 | 2 | no |
+| 360 | it | 320 | 343 | 2 | no |
+| 375 | pt | 335 | 358 | 2 | no |
+| 390 (iPhone 13) | en | 324 | 373 | 1 | no |
+
+  (The probe's "one line" check failed for the four wrapped cases. That is expected: they wrap by design. English on the iPhone 13 stays on one line.)
