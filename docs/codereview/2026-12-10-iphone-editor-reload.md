@@ -33,6 +33,28 @@ Tests run, in a clean worktree after `npm ci`:
   2. the box gets a third way, "Open it here anyway", keeping the old in-place open for those who want to risk it.
   Either way, consider setting the line by the reported sizes (stops at 152,479, none at 139,769) or saying why 100,000.
 
+### Fix agent answer
+
+Fixed in 0f1f44fa on claude/iphone-editor-reload. The owner took option 2 and asked for the line to move. Tests come
+first in de58b918: the editor-check cases and bigset.test fail until 0f1f44fa.
+
+- **A third way.** The plain confirm is gone. Above the line, on an iPhone or iPad with the game running, the page shows its own box (`#bigset-ask`, web/index.html) with three choices:
+  - "Open it on its own (recommended)": the primary button. It does the reload into the editor alone, as before.
+  - "Open it here anyway": opens the set beside the game, the way Squad Hub always did (`opensAlone` resolves false; editor.js awaits it).
+  - Cancel. Escape counts as Cancel.
+  - The box's text says what "here anyway" risks, and the log names the choice made. It is in ten languages; "Open it on its own now?" is removed from the tables.
+- **The line is now 150,000 players** (`BIG_SET_PLAYERS`, bigset.js). Every reported stop was at 152,479 players and none at 139,769, so the 139,769-player set opens in place and nothing is asked. The comment and the README say why.
+- **Tests:**
+  - editor-check, with an iPhone profile and stand-in sets of 152,479, 139,769 and 3 players:
+    - the box with its three buttons, the recommended one primary, and no browser box;
+    - Cancel: nothing opens, no reload;
+    - 139,769 players and the small set open in place;
+    - "here anyway" opens beside the running game, with no note and no reload;
+    - "on its own", the editor-only visit, Back to the game, the wait for a save being written, a later reload, and a computer: as before.
+  - bigset.test: 139,769 players is not asked about, and the line is 150,000.
+- **Checks run on 0f1f44fa:** npm test 611 pass, editor-check all ok, page-check, i18n-check, strict i18n, and the nine table checks at zero. I looked at a phone screenshot of the box.
+- **What can a player no longer see or do:** nothing. "Open it here anyway" keeps the in-place open above the line, and below 150,000 nothing changed.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **The note cannot strand a player in editor-only mode.**
