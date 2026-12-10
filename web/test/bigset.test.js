@@ -23,6 +23,8 @@ test('only an iPhone or iPad, with the game running, and a large data set opens 
   assert.equal(editorAloneNeeded({ device: 'iPad', running: true, players: big }), true);
   assert.equal(editorAloneNeeded({ device: 'iPhone', running: true, players: big - 1 }), false);
   assert.equal(editorAloneNeeded({ device: 'iPhone', running: true, players: small }), false, 'the game\'s own data opens in place');
+  assert.equal(editorAloneNeeded({ device: 'iPhone', running: true, players: 139769 }), false, 'the 139,769-player set of the reports: in place (C92)');
+  assert.equal(BIG_SET_PLAYERS, 150000);
   assert.equal(editorAloneNeeded({ device: null, running: true, players: 152479 }), false, 'a computer or Android: as before');
   assert.equal(editorAloneNeeded({ device: 'iPhone', running: false, players: 152479 }), false, 'no game running: opens in place');
 });
