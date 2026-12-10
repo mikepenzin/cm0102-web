@@ -31,7 +31,7 @@ import { mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
-import { mountVisitMark, newGameStops } from './lastvisit.js';
+import { mountVisitMark, newGameStops, stopKind } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -99,7 +99,7 @@ const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialisi
 // the browser freezing it, with the time since the page started. A line of a hidden or frozen page is written into the
 // mark at once (alive): iOS may close it next, with no pagehide, and the report of that stop has the line.
 let visitBegan = 0;
-const aliveNow = () => { if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined }); };
+const aliveNow = () => { if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined, hidden: document.hidden }); };
 addEventListener('pagehide', (e) => { log(lifecycleLine('pagehide', performance.now(), e.persisted ? 'kept for the back button' : '')); visit.end({ hide: e.persisted }); });
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
@@ -2168,8 +2168,13 @@ async function start() {
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
-  if (lastStop?.away && !lastStop.cloudFile) {
+  const stopIs = stopKind(lastStop);
+  if (stopIs === 'away') {
     log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
+  } else if (stopIs === 'stale') {
+    // A tab put away (lastvisit.js stopKind): the log keeps it, no report.
+    const seenAgo = Math.round((Date.now() - Math.max(Number(lastStop.at) || 0, Number(lastStop.seenAt) || 0)) / 60000);
+    log(`page: the last visit was last alive ${seenAgo} min ago, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): a tab put away, not a sudden stop`);
   } else if (lastStop) {
     log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's

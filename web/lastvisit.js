@@ -35,6 +35,21 @@ function foldTail(lines, n) {
 // for hours) keeps its first at; only seenAt moves.
 const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 
+// What the next visit does with the last visit's mark (takeLastStop): 'report' (a sudden stop), 'away' (its page was
+// hidden: the system freed a tab nobody looked at) or 'stale' (no sign of life for STALE_MS before this visit). A live
+// page writes its mark every 10 s (alive), and a hidden one at least once a minute (Chrome's throttled timers), so an
+// hour with none is a tab put away, frozen or discarded, not a crash the player saw: a player whose tab stops comes back
+// within minutes (one iPhone six times in ten minutes, newGameStops). The owner's go, 10 December 2026, from a Chrome
+// Android report last alive 20 hours before the next visit. A cloud save coming when it closed is always reported (and
+// kept in the cloud by the page).
+export const STALE_MS = 60 * 60e3;
+export function stopKind(stop, now = Date.now()) {
+  if (!stop) return null;
+  if (stop.cloudFile) return 'report';
+  if (stop.away) return 'away';
+  return now - lastSeen(stop) > STALE_MS ? 'stale' : 'report';
+}
+
 // scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
@@ -66,8 +81,10 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The page is alive (every few seconds while marked): the last lines of its log and what goes with them ({ ran,
     // memory }) go with the mark, so the report of a sudden stop says what the page did last (reports of 4 December
     // 2026: three stops in the game with an empty log). seenAt: when it was last alive.
-    alive(lines = [], extra = {}) {
+    // hidden (document.hidden at the heartbeat): kept as away, as a visibilitychange does.
+    alive(lines = [], { hidden, ...extra } = {}) {
       if (!mark || mark.hidden) return;
+      if (typeof hidden === 'boolean') away = hidden;
       seen = { ...extra, seenAt: now(), tail: scrub(foldTail(Array.from(lines), TAIL)) };
       if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
         doneAt = null;

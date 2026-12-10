@@ -185,6 +185,30 @@ const PORT = 8097;
         /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
     }
 
+    // A tab put away (lastvisit.js stopKind, the owner's go of 10 December 2026): the next visit reports a mark as a
+    // sudden stop only when its page was on screen and alive less than an hour before; a stale or hidden one is a log
+    // line, not a report.
+    {
+      const lastVisit = async (mark) => {
+        const c = await b.newContext({ viewport: { width: 1000, height: 700 } });
+        await c.addInitScript((m) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('cm0102-visit', JSON.stringify({ ...m, at: Date.now() - m.ago, seenAt: Date.now() - m.ago })); } }, mark);
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.waitForSelector('#go, .box.error');
+        const log = await pg.textContent('#log');
+        await c.close();
+        return { reported: /page: the last visit stopped without the page closing/.test(log), quiet: /not a sudden stop/.test(log),
+          line: log.split('\n').find((l) => /the last visit/.test(l)) ?? '' };
+      };
+      const base = { step: 'in the game', id: 'gone', engine: 'jspi', ran: 120, tail: ['page: x'] };
+      let r = await lastVisit({ ...base, ago: 20 * 3600e3 });
+      check('a mark last alive 20 hours before this visit (a tab put away) is not reported as a sudden stop', !r.reported && r.quiet, r.line);
+      r = await lastVisit({ ...base, ago: 30e3, away: true });
+      check('a mark left hidden is not reported as a sudden stop', !r.reported && r.quiet, r.line);
+      r = await lastVisit({ ...base, ago: 30e3 });
+      check('a mark on screen, alive 30 s before this visit, is still a sudden stop', r.reported && !r.quiet, r.line);
+    }
+
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
     // Start again, which loads the page again.
     {

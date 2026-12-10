@@ -1,7 +1,7 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountVisitMark } from '../lastvisit.js';
+import { mountVisitMark, stopKind, STALE_MS } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -211,4 +211,41 @@ test('the last lines are kept without the names of saves (scrub: redact.js, revi
   first.alive(['page: play Leeds.sav: Ok pressed']);
   assert.ok(!s.m.get([...s.m.keys()][0]).includes('Leeds'), 'not in the browser\'s storage either');
   assert.deepEqual(mountVisitMark({ storage: s, now: () => 2000 }).takeLastStop().tail, ['page: play [a save]: Ok pressed']);
+});
+
+// A tab put away (the owner's go, 10 December 2026: a Chrome Android report whose page was last alive 20 hours before the
+// next visit, 2 minutes after it began loading, no error): not a sudden stop. A stop seconds after the last sign of life
+// on screen still is.
+test('the next visit reports a fresh stop on screen, not a stale mark nor one left hidden', () => {
+  const s = store();
+  let t = 0;
+  const a = mountVisitMark({ storage: s, now: () => t, id: 'a' });
+  a.begin({ step: 'in the game', device: 'iPhone' });
+  t = 120e3;
+  a.alive(['page: x'], { ran: 120, hidden: false });
+  t += 5e3;
+  const fresh = mountVisitMark({ storage: s, now: () => t, id: 'b' }).takeLastStop();
+  assert.equal(stopKind(fresh, t), 'report', 'seconds after the last heartbeat, on screen');
+  assert.equal(fresh.away, undefined);
+
+  const c = mountVisitMark({ storage: s, now: () => t, id: 'c' });
+  c.begin({ step: 'in the game' });
+  t += 10e3;
+  c.alive([], { ran: 10, hidden: true });            // the heartbeat of a hidden page marks it away
+  const hidden = mountVisitMark({ storage: s, now: () => t, id: 'd' }).takeLastStop();
+  assert.equal(hidden.away, true);
+  assert.equal(stopKind(hidden, t), 'away');
+
+  const e = mountVisitMark({ storage: s, now: () => t, id: 'e' });
+  e.begin({ step: 'in the game' });
+  e.alive([], { ran: 1, hidden: false });
+  const seen = t;
+  t += STALE_MS + 1000;                              // the next visit comes more than an hour after its last sign of life
+  const stale = mountVisitMark({ storage: s, now: () => t, id: 'f' }).takeLastStop();
+  assert.equal(stopKind(stale, t), 'stale');
+  assert.equal(stopKind({ step: 'in the game', at: seen }, seen + STALE_MS - 1000), 'report', 'just under the hour: still a stop');
+  // A cloud save coming when the tab closed is still reported (and kept in the cloud), away or stale.
+  assert.equal(stopKind({ step: 'getting a.sav from the cloud', at: 0, away: true, cloudFile: 'a.sav' }, 10), 'report');
+  assert.equal(stopKind({ step: 'getting a.sav from the cloud', at: 0, cloudFile: 'a.sav' }, STALE_MS * 2), 'report');
+  assert.equal(stopKind(null, 0), null);
 });

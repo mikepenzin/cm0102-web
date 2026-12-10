@@ -1235,7 +1235,10 @@ band in six leagues, three seeds each).
   - The mark also says when the page is in the background
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
-    report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    report. The heartbeat records it too (`document.hidden`, every 10 s). A mark whose last sign of life is more than an hour
+    before the next visit (`STALE_MS`, `stopKind`) is a tab put away, frozen or discarded, not a stop the player saw
+    (10 December 2026: a Chrome Android tab last alive 20 hours before): a log line ("a tab put away, not a sudden
+    stop"), no report. A mark on screen, alive less than an hour before, is still a sudden stop. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
     Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
