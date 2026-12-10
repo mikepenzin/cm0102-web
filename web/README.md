@@ -1766,7 +1766,9 @@ every player, not a feature of the game: no early access (the year story has its
   - **The controls**: full screen on a phone, a phone-shaped frame on a laptop; a tap on the right goes on, on the left
     (30%) back, a hold pauses, a swipe sideways goes on or back; each slide goes on by itself after 6 seconds
     (`SLIDE_MS`), its bar at the top filling; the arrows go on and back. The X at the top right (44 px, named Close),
-    Escape and a swipe down on a touch screen close it; "Skip to your card" goes to the card. With
+    Escape, a swipe down on a touch screen and a click outside the frame (the backdrop, only for a press that began
+    there: review C93) close it; the focus is on the X when it opens and goes back to Help's button when it closes.
+    "Skip to your card" goes to the card. With
     prefers-reduced-motion nothing moves and no slide goes on by itself (a tap does).
   - **A slide shared**: each slide but the card has a small share button: the slide as a picture, 1080 x 1920
     (`yearcardart.js` `drawSlideArt`), to the system's share sheet with the card's short link, else saved.
@@ -1776,8 +1778,8 @@ every player, not a feature of the game: no early access (the year story has its
     system's share sheet with the PNG wherever it takes a file, a computer included; with the line and the link where
     it takes none; with no share sheet, the picture to the clipboard, "Copied"), Facebook (#1877F2), X (black, a light
     border) and WhatsApp (#25D366) with white marks (their share pages with a line and the short link, drawn inline: no
-    script of theirs; they cannot carry the picture), and Download, an icon. On a phone too narrow for one line Share…
-    takes a line of its own. No list of facts above the card and no Close at the bottom (the owner, 10 December 2026).
+    script of theirs; they cannot carry the picture), and Download, an icon, each at least 44 px. One row where it fits;
+    else (a narrow phone, a longer Share…) Share… takes the first row and the four icons the second, spread evenly. No list of facts above the card and no Close at the bottom (the owner, 10 December 2026).
     The saves stay on the device; the card's figures and names go to the server for the share link (below). Help has it
     while it is on, and the note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game
     to run). A first small piece of the Career diary (`docs/features/ideas/career-diary`).
@@ -1797,7 +1799,11 @@ every player, not a feature of the game: no early access (the year story has its
     names itself. The main site must not get a page that makes short links before its server serves `/y/<id>`. Until the link is back, or if it fails, a share carries the bare
     `https://cm0102.app`; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
   - Kept 90 days: older is gone on read already, and deleted by a sweep once a day on the main site (`sweep`, by the
-    store's time of the record; the preview shares the bucket and runs none).
+    store's time of the record; the preview shares the bucket and runs none). It deletes only the version it listed
+    (If-Match on the listed ETag): a card opened again between the list and the delete rewrites the record, the
+    store answers 412 and the refreshed link stays. Tigris's docs say a DELETE with a failed condition answers 412
+    but list If-Match only for PutObject; a store that ignores it deletes as before (`cloud.mjs` logs which, "the store
+    honours If-Match on DELETE").
   - `GET /y/<id>`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
     `/y/<id>.png`, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
     on to the game (302 `/`). An unknown or expired id, or no id at all: everyone to the site (302 `/`, so a bot sees

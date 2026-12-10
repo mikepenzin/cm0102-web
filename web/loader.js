@@ -981,7 +981,7 @@ const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.q
 account.ready?.then(() => snow.redraw()).catch(() => {});
 snowBusy = () => snow.gameBusy();
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
-$('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
+$('help-yearcard').onclick = () => { $('help').close(); yearCard?.open({ from: $('help-open') }); };
 account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,

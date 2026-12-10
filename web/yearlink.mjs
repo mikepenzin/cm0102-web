@@ -291,7 +291,9 @@ export function createYearLink({ site = () => '', secret = null, s3 = null, log 
     let deleted = 0;
     for (const o of await s3.list('yearcards/')) {
       if (!(now() - Date.parse(o.modified) >= KEEP_MS)) continue;     // a time not read: kept (fail-safe)
-      await s3.delete(o.key);
+      // Only the version listed (If-Match on its ETag): a card opened again meanwhile rewrites the record, and the
+      // store's 412 (false) keeps that refreshed link. A store that ignores If-Match on a DELETE deletes as before.
+      if (!(await s3.delete(o.key, o.etag ? { ifMatch: o.etag } : {}))) continue;
       records.delete(o.key.slice('yearcards/'.length, -'.json'.length));
       deleted++;
     }

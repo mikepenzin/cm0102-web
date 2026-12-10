@@ -276,14 +276,19 @@ test('C87: 120 real drawings in a row stay within the machine\'s memory (encode,
 });
 
 // Short links (the owner, 10 December 2026): /y/<id>, the figures kept in the store 90 days, then deleted.
-// A store as s3.mjs's, in memory: { key: { body, modified } }.
+// A store as s3.mjs's, in memory: { key: { body, modified, etag } }; each write a new ETag, a DELETE with ifMatch only
+// at that ETag (false otherwise: the store's 412).
 function memStore() {
   const objects = new Map();
+  let n = 0;
   return { objects,
     getBuffer: async (k) => objects.get(k)?.body ?? null,
-    put: async (k, b) => { objects.set(k, { body: Buffer.from(b), modified: new Date(memStore.now ?? Date.now()).toISOString() }); return true; },
-    list: async (p) => [...objects].filter(([k]) => k.startsWith(p)).map(([key, o]) => ({ key, size: o.body.length, modified: o.modified })),
-    delete: async (k) => { objects.delete(k); } };
+    put: async (k, b) => { objects.set(k, { body: Buffer.from(b), modified: new Date(memStore.now ?? Date.now()).toISOString(), etag: `"e${++n}"` }); return true; },
+    list: async (p) => [...objects].filter(([k]) => k.startsWith(p)).map(([key, o]) => ({ key, size: o.body.length, etag: o.etag, modified: o.modified })),
+    delete: async (k, { ifMatch = null } = {}) => {
+      if (ifMatch && objects.has(k) && objects.get(k).etag !== ifMatch) return false;
+      objects.delete(k); return true;
+    } };
 }
 const DAY = 86400000;
 
@@ -390,6 +395,37 @@ test('the sweep keeps a record whose time it cannot read (fail-safe)', async () 
   try {
     assert.deepEqual(await s.link.sweep(), { deleted: 1 });
     assert.deepEqual([...store.objects.keys()], ['yearcards/AAAAAAAAAAA.json']);
+  } finally { s.close(); }
+});
+
+test('the sweep deletes only the version it listed: a card reopened between the list and the delete keeps its link', async () => {
+  let t = Date.parse('2026-12-21T10:00:00Z');
+  memStore.now = t;
+  const store = memStore();
+  const s = await serve({ s3: store, now: () => t, render: async () => Buffer.from('card') });
+  try {
+    const figures = cardFigures(SUMMARY, 'en');
+    const { url } = await (await s.sign(figures)).json();
+    const id = url.split('/').pop();
+    t += 91 * DAY;
+    memStore.now = t;
+    // The player opens the same card again just after the sweep listed the record (old) and before its DELETE.
+    const del = store.delete;
+    let reopened = false;
+    store.delete = async (k, opts) => {
+      if (!reopened) { reopened = true; assert.equal((await (await s.sign(figures)).json()).url, url, 'the same figures: the same link'); }
+      return del(k, opts);
+    };
+    assert.deepEqual(await s.link.sweep(), { deleted: 0 }, 'the record changed after the listing: kept, no error');
+    assert.ok(reopened);
+    assert.ok(store.objects.has(`yearcards/${id}.json`), 'the refreshed record stays');
+    assert.equal((await s.get(`/y/${id}`)).status, 200, 'and the link still works');
+    t += 89 * DAY;
+    assert.equal((await s.get(`/y/${id}`)).status, 200, '89 days after the reopen: still there');
+    t += 2 * DAY;
+    memStore.now = t;
+    store.delete = del;
+    assert.deepEqual(await s.link.sweep(), { deleted: 1 }, 'unchanged and old: deleted at the next sweep');
   } finally { s.close(); }
 });
 

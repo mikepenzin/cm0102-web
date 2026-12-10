@@ -227,7 +227,19 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   const paused = () => held || sharing || document.hidden;
   const close = () => { if (dialog.open) dialog.close(); };
   $('yearcard-x').onclick = close;
-  dialog.addEventListener('close', () => { request++; cancelAnimationFrame(raf); raf = 0; });
+  // On close, the focus goes back to what opened it, or where that is gone (Help closes as the story opens) to returnTo
+  // (Help's button). A click outside the frame (on a laptop, the dialog's dark sides: its backdrop) closes it, only
+  // for a press that began there too: a text drag from the note out onto it keeps it open (review C93).
+  let opener = null, returnTo = null, pressedOutside = false;
+  const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
+  dialog.addEventListener('close', () => {
+    request++; cancelAnimationFrame(raf); raf = 0;
+    const to = [opener, returnTo].find(shown);
+    opener = returnTo = null;
+    if (to) setTimeout(() => to.focus({ preventScroll: true }));
+  });
+  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
+  dialog.addEventListener('click', (e) => { const out = pressedOutside && e.target === dialog; pressedOutside = false; if (out) close(); });
   const num = (n) => Number(n).toLocaleString(language() === 'en' ? 'en-GB' : language());
   const view = (kind) => slideView(kind, summary, { t, tn, fee: feeText, num });
 
@@ -343,7 +355,10 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     });
   }
   onLanguage(() => { if (dialog.open) draw(); });
-  addEventListener('resize', () => { if (dialog.open) stackRow(); });
+  // Fitted again at each change of the frame's width (a turned phone, a resized window) and once the fonts are in.
+  let fitWidth = 0;
+  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; if (dialog.open) stackRow(); } }).observe(frame);
+  document.fonts?.ready?.then(() => { if (dialog.open) stackRow(); }).catch(() => {});
 
   // A slide as a picture to share (9:16): the slide's own words, the story's title and the site; the card's link.
   slideShare.onclick = async () => {
@@ -442,15 +457,17 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   onPageKey((e) => { if (document.querySelector('dialog[open]') === dialog) onKey(e); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-  async function open() {
+  async function open({ from = null } = {}) {
     if (busy) return;
     busy = true;
+    if (!dialog.open) { opener = document.activeElement; returnTo = from; }
     const mine = ++request;
     summary = null; slides = []; at = 0;
     bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
     delete body.dataset.slide;
     body.innerHTML = `<div class="ys-slide ys-bg-green"><p class="ys-p">${esc(t('Reading your saved games…'))}</p></div>`;
     if (!dialog.open) dialog.showModal();
+    $('yearcard-x').focus({ preventScroll: true });
     try {
       const careers = [];
       for (const f of listSaves(FS).saves) {

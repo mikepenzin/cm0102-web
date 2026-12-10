@@ -301,7 +301,6 @@ try {
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
     check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
-    if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     check(`the card on ${name}: the whole card, the note and the buttons in view, nothing scrolled`, seen2.noteSeen, JSON.stringify(seen2));
     // Review C89: on a phone the card keeps at least 200 px of height (it scrolls with the body there, as before).
@@ -310,6 +309,25 @@ try {
       check(`the card on ${name}: at least 200 px high`, h >= 199, `${h} px`);
     }
     check(`the card on ${name}: Share (main) and the X in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    // The owner, 10 December 2026: the footer is one row (Share… and the four icons, 8 px apart), or where that does not
+    // fit, Share… the whole first row and the four icons spread evenly over the second: never a lone orphan. Every
+    // target at least 44 px, the icons square.
+    const foot = await p.evaluate(() => {
+      const items = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => ({ id: e.id || e.dataset.post, b: e.getBoundingClientRect() }));
+      const a = document.getElementById('yearcard-actions').getBoundingClientRect(), rows = [];
+      for (const it of items) { const mid = (b) => (b.top + b.bottom) / 2, row = rows.find((r) => Math.abs(mid(r[0].b) - mid(it.b)) < 3); if (row) row.push(it); else rows.push([it]); }
+      const gaps = rows.flatMap((r) => r.slice(1).map((it, i) => Math.round(it.b.left - r[i].b.right)));
+      const small = [...items, { id: 'x', b: document.getElementById('yearcard-x').getBoundingClientRect() }].filter((it) => it.b.width < 43.5 || it.b.height < 43.5).map((it) => it.id);
+      const ws = (rows[1] ?? []).map((it) => it.b.width);
+      return { rows: rows.map((r) => r.map((it) => it.id)), gaps, small,
+        layout: rows.length === 1 ? 'one row' : rows.length === 2 && rows[0].length === 1 && rows[0][0].id === 'yearcard-share' && Math.abs(rows[0][0].b.width - a.width) < 1.5
+          && rows[1].length === 4 && Math.max(...ws) - Math.min(...ws) < 1.5 && Math.abs(rows[1][0].b.left - a.left) < 1.5 && Math.abs(rows[1][3].b.right - a.right) < 1.5
+          && (() => { const g = rows[1].slice(1).map((it, i) => it.b.left - rows[1][i].b.right); return Math.max(...g) - Math.min(...g) < 1.5; })() ? 'Share…, then the four icons' : 'other',
+        square: items.filter((it) => it.id !== 'yearcard-share').every((it) => Math.abs(it.b.width - it.b.height) < 1) };
+    });
+    check(`the card on ${name}: the footer one row, or Share… then the four square icons spread evenly (no orphan), 8 px apart on one row`, foot.layout !== 'other' && (foot.layout !== 'one row' || foot.gaps.every((g) => g === 8)) && foot.square, JSON.stringify(foot));
+    check(`the card on ${name}: every button at least 44 px`, foot.small.length === 0, JSON.stringify(foot.small));
+    if (!/phone|600/.test(name)) check(`the card on ${name}: Share… and the four icons on one row`, foot.layout === 'one row', JSON.stringify(foot.rows));
     check(`the card on ${name}: an X at the top right, 44 px to tap, named Close, on top`,
       seen2.x.w >= 44 && seen2.x.h >= 44 && seen2.x.label === (lang === 'pt' ? 'Fechar' : 'Close') && seen2.x.topRight && seen2.x.onTop, JSON.stringify(seen2.x));
     if (SHOTS) await p.waitForTimeout(450);
@@ -320,13 +338,30 @@ try {
     await (view.hasTouch ? p.tap('#yearcard-x') : p.click('#yearcard-x'));
     check(`the card on ${name}: the X closes it`, await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
     if (/1440 x 900/.test(name)) {
-      // Keyboard: Escape closes; the X first in the tab order (top right, as read), then the card's buttons; no Close.
+      // Keyboard: the focus on the X when it opens; the X first in the tab order (top right, as read), then the card's
+      // buttons; no Close. Escape closes, and the focus goes back to Help's button (it was opened from there).
+      await p.waitForSelector('#canvas[data-engine="1"]', { timeout: 120000 }).catch(() => {});
       await openStory(p);
+      const first = await p.evaluate(() => document.activeElement?.id);
       await toCard(p);
       const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]') && !e.hidden).map((e) => e.id || e.dataset.post));
-      check('the card: the tab order is the X, then the share row', order[0] === 'yearcard-x' && order.indexOf('yearcard-share') === 1 && order.at(-1) === 'yearcard-download', JSON.stringify(order));
+      check('the card: the focus on the X when it opens; the tab order the X, Share…, the icons', first === 'yearcard-x'
+        && JSON.stringify(order) === JSON.stringify(['yearcard-x', 'yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download']), `${first} ${JSON.stringify(order)}`);
       await p.keyboard.press('Escape');
-      check('the card: Escape closes it', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+      const closed = () => p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false);
+      check('the card: Escape closes it', await closed());
+      const back = await p.evaluate(() => document.activeElement?.id);
+      check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
+      // A click outside the story's frame (the backdrop) closes it; one inside does not; a text drag from the note out
+      // onto it keeps it open (review C93).
+      await openStory(p);
+      await toCard(p);
+      const f = await p.evaluate(() => { const b = document.getElementById('yearcard-frame').getBoundingClientRect(), n = document.querySelector('#yearcard .yc-note').getBoundingClientRect();
+        return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, nx: n.left + 10, ny: (n.top + n.bottom) / 2 }; });
+      await p.mouse.move(f.nx, f.ny); await p.mouse.down(); await p.mouse.move(f.right + 60, f.ny, { steps: 5 }); await p.mouse.up();
+      check('the card: a text drag from the note out onto the backdrop keeps it open (C93)', await p.evaluate(() => document.getElementById('yearcard').open));
+      await p.mouse.click(Math.max(4, f.left - 60), (f.top + f.bottom) / 2);
+      check('the card: a click on the backdrop closes it', await closed());
     }
     await ctx.close();
   }
@@ -366,8 +401,8 @@ try {
     const kept = sent && decodeFigures(encodeFigures(sent));
     const serverPng = kept && await renderCard(kept, { wide: false });
     if (SHOTS && serverPng) { const { writeFileSync } = await import('node:fs'); writeFileSync(join(SHOTS, 'card-page.png'), pagePng); writeFileSync(join(SHOTS, 'card-server.png'), serverPng); }
-    // The two differ only in their font (the page's own, the server's bundled DejaVu): a small mean difference of the
-    // pictures shrunk to 54 x 68, well under the one from another card's (the same card without its biggest win and type).
+    // The server's PNG differs from the page's only in its font (the page's own, the server's bundled DejaVu): a small
+    // mean difference of the pictures shrunk to 54 x 68.
     const { createCanvas, loadImage } = await import('@napi-rs/canvas');
     const small = async (buf) => { const c = createCanvas(54, 68), g = c.getContext('2d'); g.drawImage(await loadImage(buf), 0, 0, 54, 68); return g.getImageData(0, 0, 54, 68).data; };
     const meanDiff = async (x, y) => {
@@ -377,9 +412,16 @@ try {
       return sum / (a.length / 4);
     };
     const diff = serverPng ? await meanDiff(pagePng, serverPng) : 999;
-    const other = serverPng ? await meanDiff(pagePng, await renderCard({ ...kept, bw: null, mt: null, sc: null }, { wide: false })) : 0;
+    // The page draws again from the figures the server keeps (the one drawing, yearcardart.js): the very same picture.
+    const again = kept && await p.evaluate(async (f) => {
+      const [art, i18n, review] = await Promise.all([import('/yearcardart.js'), import('/i18n.js'), import('/review.js')]);
+      const c = document.createElement('canvas');
+      art.drawCardArt(c, f, { t: i18n.t, tn: i18n.tn, fee: review.feeText, font: (z, w = 400) => `${w} ${z}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` });
+      return c.toDataURL('image/png') === document.getElementById('yearcard-canvas').toDataURL('image/png');
+    }, kept);
+    check('the card from the figures the server keeps: the page\'s very picture', again === true);
     check('the card PNG from the server = the page\'s: the figures kept whole, the same picture', kept && JSON.stringify(kept) === JSON.stringify(sent) && sent.w === 96 && sent.mt === 'winner'
-      && sent.bw?.o === 'Manchester United' && diff < 14 && other > diff * 1.5, `mean difference ${diff.toFixed?.(2)} of 255 (another card: ${other.toFixed?.(2)}); ${posted.at(-1)?.slice(0, 120)}`);
+      && sent.bw?.o === 'Manchester United' && diff < 14, `mean difference ${diff.toFixed?.(2)} of 255; ${posted.at(-1)?.slice(0, 120)}`);
     // A tap on the left: back. The arrows too.
     await p.tap('#yearcard-frame', { position: { x: Math.round(W * 0.1), y: Math.round(H / 2) } });
     check('the story: a tap on the left goes back a slide', await slideOf(p) === 'type');
