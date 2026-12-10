@@ -35,6 +35,17 @@ ledger"). `filesOf` now also reports `ledger`. Seeing a ledger alone writes the 
 the second look, 50 minutes or more later and with the plan read again, `!any` deletes `yearledger/<sub>.json` and the
 record, and sends no email. A member's ledger stays. The README says so.
 
+### Reviewer verdict (2026-12-10 23:49 UTC): Fixed
+
+Checked 1356b5cb (tests 02de718a) in a fresh worktree after `npm ci`. `npm test`: 636 pass, 0 fail. `test/cloudend.test.js`: 6 pass.
+Fail-first with 03fe3ef3's code: "an account whose only cloud file is its year ledger" fails.
+
+- `cloudend.mjs` `filesOf` now HEADs `yearledger/<sub>.json`.
+- A ledger alone writes the `seen` record. At the second look, at least 50 minutes later, the plan is read again; only if it is still not Cloud Saves (and no prize or Christmas hold applies) do the ledger and the record go.
+- An account with other files still gets the email and the two weeks. `dropCloudFiles` deletes `ledgerKey(sub)` (cloud.mjs:1366), so the ledger goes with them.
+- A failed plan read is skipped as before (`if (!plan) continue`), so a paying member's ledger is never deleted on a bad read.
+- The cost is one extra HEAD per account without Cloud Saves per hour.
+
 ## C96: the automatic looks open whole careers beside the running game on an iPhone or iPad, with no measurement on a large save
 
 - Commit: 03fe3ef3
@@ -86,6 +97,22 @@ whole open on any device, nothing automatic depends on that cost. The README giv
 save-size doc's figure for the largest of them (staff history, 3.0 MB compressed by 2011). It also says plainly that
 the light read was not measured on a 448 MB save. The light read is the same one the Saved games row already makes.
 
+### Reviewer verdict (2026-12-10 23:49 UTC): Fixed
+
+Checked 1356b5cb in a fresh worktree after `npm ci`. `test/yearledger.test.js`: 16 pass.
+Fail-first with 03fe3ef3's code: 10 of the 16 fail, including "an automatic look never opens a whole save".
+
+- `yearbook.js` no longer imports `openCareer`. `look()` reads with `openSeasons` only, and records the light season with `p: 1`. No automatic path (the start at 20 s, `soon`, `setCloud`) can open a whole save now, on any device.
+- The whole facts come only from reads the player started:
+  - the year card's `careersOf`, through `onCareers` and `fill`;
+  - a Season review's open, through `onCareer` and `fillFrom`.
+- Both callbacks are wrapped in try/catch, so a ledger error cannot break the card or the review.
+- Merging (`mergeLedgers`): the earliest day wins. A light entry takes the whole facts from the other side. Two light entries stay light. Nothing from either side is lost.
+- A light season whose save is gone: `factsOf` returns `record: null`, and `careersOfYear` marks it `partial`.
+  - `yearSummary` here doesn't read `record`.
+  - claude/year-story's `yearSummary` reads `s.record ?? {}` (yearcard.js:96 there), so it is also safe once both branches are on main.
+- The light read was not measured on a 448 MB save. It is the same `openSeasons` read the Saved games row makes, and it no longer runs a whole open. Accepted as stated.
+
 ## C97: "never during a save" is not enforced: a look can start while the game is writing a save
 
 - Commit: 03fe3ef3
@@ -116,6 +143,16 @@ Fixed in 1356b5cb (tests first in 02de718a):
   `QUIET_MS`. It checks every 2 s for at most 5 minutes, then gives up until the next look.
 - Tests: a look that waits and then reads; a save that never ends reads nothing; `crumbs.saving()` in
   `test/breadcrumb.test.js`.
+
+### Reviewer verdict (2026-12-10 23:49 UTC): Fixed
+
+Checked 1356b5cb. `test/yearledger.test.js` cases 14 and 15 and `test/breadcrumb.test.js` 21 pass. All three fail with 03fe3ef3's code.
+
+- `soon()` is now a debounce: clear, then set, so the look comes 30 s after the last save.
+- `run()` first waits on `notSaving()`: a check every 2 s, at most 150 times (5 minutes), then it gives up until the next look.
+- loader.js passes `crumbs.saving()`, which is lazy: `crumbs` is created at loader.js:122, well before.
+  - It is the engine's `rt_web_saving` flag, else the open-save heuristic of C48.
+- Residual, no finding: a save that starts during a light read is not stopped. The read is the same short `openSeasons` the Saved games row makes.
 
 ## Checked, no finding (the orchestrator's questions)
 
