@@ -46,6 +46,36 @@ Tests run, in a clean worktree after `npm ci`:
   Add to christmas-check: on an iPhone in landscape and at 1280x600, no element of any slide past the slide's bottom
   (the probe's measure), and the card at least about 120 px tall.
 
+### Fix agent answer
+
+Fixed in d6b684f4 (claude/year-story; head bd95c8f6 with the screenshots).
+
+- **Test first:** christmas-check, "C94, … every slide whole in its frame, nothing past its bottom or side" and "C94, …
+  the card at least 200 px tall", on an iPhone 13 in landscape, 1280 x 600, and 320 x 568 in English and in German. Each
+  walks every slide and lists any element of the slide whose box runs past the slide's bottom or right side. On 103ff257
+  it failed as the probe found: in landscape intro, work, night, hero, money, cabinet, hurt and type were clipped and the
+  card was 51 px; at 1280 x 600 work and cabinet were clipped; 320 x 568 in German had a 188 px card.
+- **Fix:**
+  - yearcard.js `fitSlide`: each slide's content sits in `.ys-in`. Where its last element ends below the slide's bottom
+    padding or past its side, it is shrunk with CSS zoom, by the ratio that fits, up to eight times. It runs on each
+    slide, on any change of the frame's size, and once the fonts are in.
+  - index.html: in landscape on a phone (max-height 520 px) the frame is up to 780 px wide, and the card's screen is two
+    columns: the card on the left at the frame's height, the words and buttons on the right. A frame under 640 px high
+    has a tighter card screen (title, note and gaps).
+  - Results: landscape card 272 px, 1280 x 600 card 347 px, 320 x 568 card 245 px (en and de). Nothing clipped anywhere.
+- **The type slide** now shows the numbers that earned the title, in the other slides' stats style, after its line:
+  - The Serial Winner: trophies, win rate, seasons.
+  - The Big Spender: biggest signing, win rate, seasons.
+  - The Attacker: goals scored, goals a match, win rate.
+  - The Builder: seasons, wins, trophies.
+  - A number the saves lack is left out (no matches: no win rate). The slide's picture draws them too.
+  - Two new texts, "win rate" and "goals a match", in ten languages. Unit-tested in yearcard.test.
+- **Screenshots:** iPhone 13, portrait and landscape, are in `docs/design/year-story/shots/` on the branch:
+  `iphone13-02-work.png`, `iphone13-08-type.png`, `iphone13-landscape-work.png`, `iphone13-landscape-type.png`,
+  `iphone13-landscape-final.png`.
+- **Checks on d6b684f4:** christmas-check 203 ok, 0 FAIL; `npm test` 628 pass, 0 fail; `I18N_STRICT=1` i18n.test 0 fail;
+  i18n-check all ok.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **Old records and old links still draw:**
