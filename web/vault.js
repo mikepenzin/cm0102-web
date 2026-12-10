@@ -96,6 +96,23 @@ export function openDB(idb, name, version, upgrade, onBlocked = null) {
   });
 }
 
+// The engine's file as bytes, after its streamed instantiate failed. A fetch that does not come (the network, or a
+// service worker whose own fetch failed: an iPhone back on the tab, "FetchEvent.respondWith received an error: Load
+// failed", 10 December 2026) or an answer that is not ok is asked for once more after againMs, as the engine's script
+// is (loader.js load). A second failure is thrown with notLoaded set: the page then says the engine did not load.
+export async function engineBytes(url, { againMs = 2000, log = () => {} } = {}) {
+  const once = async () => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.arrayBuffer();
+  };
+  try { return await once(); } catch (e) {
+    log(`page: the engine's file did not come (${e?.message ?? e}): asked for again in ${againMs / 1000} s`);
+    await new Promise((ok) => setTimeout(ok, againMs));
+    try { return await once(); } catch (e2) { throw Object.assign(e2 instanceof Error ? e2 : new Error(String(e2)), { notLoaded: true }); }
+  }
+}
+
 // FS: the engine's FS (Module.FS), or a function that gives it (the engine is instantiated before its FS is there).
 // An import of an Asyncify engine that may wait (vault.instantiate): fn gives its answer, or a promise of it. A promise
 // unwinds the engine's stack (Asyncify.handleSleep, as its sleep does); when it settles, the stack is rewound, which
@@ -627,7 +644,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     }
     const go = (r) => { memory = r.instance.exports.memory; exportsOf = r.instance.exports; receive(r.instance, r.module); };
     WebAssembly.instantiateStreaming(fetch(wasmUrl), info).then(go).catch(async () => {
-      const bytes = await (await fetch(wasmUrl)).arrayBuffer();
+      const bytes = await engineBytes(wasmUrl, { log });
       go(await WebAssembly.instantiate(bytes, info));
     }).catch(failed);
     return true;

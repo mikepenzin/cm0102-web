@@ -1823,7 +1823,11 @@ no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers);
 as a second 1,856 MB memory before the download costs the tab there, and an engine refused its memory later gets the
 same words, "This browser cannot run the game", after the download). After Start it compiles the engine once, before the game files
 download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
-memory: there such a browser stops at the engine's start). A device with no mouse, or a
+memory: there such a browser stops at the engine's start). The engine's file is asked for again once after 2 s when it does not come (the network,
+or the service worker's own fetch: an iPhone back on the tab, 10 December 2026); a second failure says "The engine did
+not load: The server did not give …", not that the browser cannot compile it (`engineBytes`, vault.js). After a save's
+load the log has one line with the engine's memory and the guest heap's high-water ("page: after Loading game data: …"),
+to compare the two engines. A device with no mouse, or a
 browser that keeps no data (a private window), gets a warning but may start.
 
 ## Other browsers

@@ -103,3 +103,5 @@ Smallest fixes (page code, for the owner's go):
    script already loads this way (`load(2)`). Emscripten waits for `receive`, so a later instantiate is fine.
 3. Optional: `primeOffline` keeps both engines' files once each has run. That costs up to 111 MB of the kept copy on a
    device that runs both.
+
+Built on this branch (the owner's go, 10 December 2026): fixes 1 and 2 of part 3, and the memory line of part 2 (point 1).
