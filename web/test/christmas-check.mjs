@@ -242,6 +242,8 @@ try {
   }
   // The card's buttons stay in view on a 13" laptop and a phone, beside Close; Share with the system's share sheet.
   for (const [name, view, lang] of [['a 13" laptop (1440 x 900)', { viewport: { width: 1440, height: 900 } }], ['a laptop of 800 high', { viewport: { width: 1280, height: 800 } }],
+    // A Mac's Chrome at 1440 x 900 leaves about 760 for the page (its bars): the note was cut there after one line.
+    ['Chrome on a 13" Mac (1440 x 760)', { viewport: { width: 1440, height: 760 } }], ['a laptop of 700 high', { viewport: { width: 1280, height: 700 } }], ['a short window (1280 x 600)', { viewport: { width: 1280, height: 600 } }],
     ['a phone', { ...devices['iPhone 13'] }], ['a small phone (320 wide)', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }],
     // Review C86: a longer Share… (Portuguese "Compartilhar…") at 360 and 390 wide.
     ['a phone of 360 in Portuguese', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }, 'pt'],
@@ -262,12 +264,25 @@ try {
           return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-close')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
             && document.documentElement.scrollWidth <= innerWidth; })(),
         oneLine: (() => { const m = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max(...m) - Math.min(...m) < 3; })(),
+        noteSeen: (() => { const body = document.getElementById('yearcard-body'), n = body.querySelector('.yc-note'), b = body.getBoundingClientRect(), nb = n.getBoundingClientRect();
+          return body.scrollHeight <= body.clientHeight + 1 && nb.top >= b.top - 1 && nb.bottom <= b.bottom + 1 && nb.height > 20; })(),
         note: (() => { const n = document.querySelector('#yearcard-body .yc-note'), b = document.getElementById('yearcard-body').getBoundingClientRect(), nb = n.getBoundingClientRect();
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
     check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
     if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
+    if (!/phone/.test(name)) check(`the card on ${name}: the whole note in view, the dialog's body not scrolled`, seen2.noteSeen, JSON.stringify(seen2));
+    if (/Mac/.test(name)) {
+      // A real career's facts run longer (long names, several trophies): four more lines, and the note still in view.
+      const tall = await p.evaluate(() => {
+        const ul = document.querySelector('#yearcard-body .yc-facts');
+        for (let i = 0; i < 4; i++) { const li = document.createElement('li'); li.textContent = 'Biggest signing: Alessandro Nesta Pellegrini Bernardini, Internazionale Milano (£25.5m) and more words that wrap'; ul.append(li); }
+        const body = document.getElementById('yearcard-body'), b = body.getBoundingClientRect(), nb = body.querySelector('.yc-note').getBoundingClientRect();
+        return { scrolls: body.scrollHeight > body.clientHeight + 1, noteBottom: Math.round(nb.bottom), bodyBottom: Math.round(b.bottom), canvas: Math.round(document.getElementById('yearcard-canvas').getBoundingClientRect().height) };
+      });
+      check(`the card on ${name}, with longer facts: the card shrinks, the whole note stays in view`, !tall.scrolls && tall.noteBottom <= tall.bodyBottom + 1, JSON.stringify(tall));
+    }
     check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');
