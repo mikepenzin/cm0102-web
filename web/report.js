@@ -18,9 +18,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
 const size = (n) => (n < 1048576 ? `${n === 0 ? 0 : Math.max(1, Math.round(n / 1024))} KB` : mb(n));
-// What the report says of the page: its size, the device's memory (Chrome tells it, rounded), touch or mouse.
-const pageInfo = () => `${innerWidth}x${innerHeight}, ${navigator.deviceMemory ? `${navigator.deviceMemory} GB of memory` : 'memory not told'}${
-  matchMedia('(pointer: coarse)').matches ? ', touch' : ''}`;
+// What the report says of the page: its size, the device's memory (Chrome tells it, rounded), touch or mouse, and the release
+// the page runs (files.json), so a report can be matched to a build.
+export const pageInfo = ({ width = 0, height = 0, memory = 0, touch = false, release = '' } = {}) =>
+  `${width}x${height}, ${memory ? `${memory} GB of memory` : 'memory not told'}${touch ? ', touch' : ''}, page ${release || 'not told'}`;
+const pageNow = (release) => pageInfo({ width: innerWidth, height: innerHeight, memory: navigator.deviceMemory, touch: matchMedia('(pointer: coarse)').matches, release: release() });
 
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
@@ -88,7 +90,7 @@ export function watchSaveInPlay(FS) {
 // open({ message, where, files, shown }): files are Files the player gave the page that it refused (an upload): they are
 // offered first, so the file that did not load can go to the developer as it is. message goes in the report as it is
 // (English); shown(), when given, is the same in the page's language, for the dialog.
-export function mountReport({ FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, log = () => {} }) {
+export function mountReport({ release = () => '', FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, log = () => {} }) {
   const dialog = $('report'), note = $('report-note'), choice = $('report-save'), state = $('report-state');
   const sendBtn = $('report-send');
   let context = { message: '', where: '' }, sending = false, offered = [];
@@ -149,7 +151,7 @@ export function mountReport({ FS = () => null, lines = () => [], who = () => ({}
       if (!sent) {
         say(() => t('Sending the log…'));
         // Each line as the server keeps it: a log of long lines (a stack is one) would not fit the request whole.
-        sent = await post('/api/report/send', { ...who(), message: context.message, where: [context.where, pageInfo()].filter(Boolean).join('; '), note: note.value,
+        sent = await post('/api/report/send', { ...who(), message: context.message, where: [context.where, pageNow(release)].filter(Boolean).join('; '), note: note.value,
           log: lines().slice(-REPORT_LOG_LINES).map((l) => String(l).slice(0, LINE_MAX)) });
         log(`page: report sent (${sent.key})`);
       }
