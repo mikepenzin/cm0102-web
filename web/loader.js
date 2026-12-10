@@ -10,7 +10,7 @@ import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mou
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { createVault, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache } from './engine.js';
+import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -1548,9 +1548,9 @@ addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.
 
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
-  // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending: saves and game files. On the
-  // Asyncify engine it opens the game files lazily (readsHooked), and keeps no saves; otherwise (or turned off) it is
-  // there only to give back what an earlier visit put in it (prepareVault: restore).
+  // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
+  // gives the page its Asyncify: saves and game files (engine.js savesInVault). Otherwise (or turned off) it is there only
+  // to give back what an earlier visit put in it (prepareVault: restore).
   const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
@@ -1656,7 +1656,7 @@ function runEngine(files, info) {
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
       dlNote({ phase: 'user folder' }, true);
-      prepareVault(hooked && !asyncify).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
+      prepareVault(savesInVault(info.chosen, hooked)).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
         else folderRead = true;
         const read = folderBytes(FS, '/user');
@@ -1733,7 +1733,7 @@ function runEngine(files, info) {
       $('right-click').hidden = !TOUCH;
       canvas.focus({ preventScroll: true });
       setInterval(sync, 15000);
-      if (vault?.active && typeof vault.exports?.rt_web_choose_data_set === 'function' && typeof WebAssembly.promising === 'function') {
+      if (typeof vault?.exports?.rt_web_choose_data_set === 'function' && choicePromising(info.chosen, { vaultActive: vault?.active, promising: typeof WebAssembly.promising === 'function' })) {
         M._rt_web_choose_data_set = WebAssembly.promising(vault.exports.rt_web_choose_data_set);
         M.chooseAsync = true;                            // datasets.js: ccall's async form
       }

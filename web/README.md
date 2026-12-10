@@ -1838,14 +1838,16 @@ A test switch: `?engine=asyncify` in the address (or localStorage `cm0102-engine
 has JSPI run the Asyncify build too, when the server offers one; `?engine=jspi` (or `?engine=`) is the normal choice
 again, and the address beats the stored value. Like `?vault=0` it keeps nothing: the address is read at each load. A
 forced Asyncify engine reads the game files from the browser's cache (as an iPhone does by default), also on a
-computer and whatever `asyncifyReads` says; it keeps no saves vault, as the Asyncify build never does. The engine log
+computer and whatever `asyncifyReads` says, and keeps the saves in the vault, as JSPI does. The engine log
 says `chosen with ?engine=asyncify`. Without the option nothing changes.
 
 Test plan on an iPhone (iOS 27, Safari has JSPI): open the page with `?engine=asyncify` after the address; the Engine
 log (Help, Send report) starts with `page: engine /engine/asyncify/ (asyncify build, version …); chosen with
 ?engine=asyncify`, and the report's engine field says `asyncify …`. Start, then create a new game (the step where iOS
-closed the tab); the log must say the game files are read from the cache, not held in memory. Saves of the vault move
-into the user folder for this visit (as with `?vault=0`) and come back into the vault on a visit without the option.
+closed the tab); the log must say the game files are read from the cache, not held in memory, and "the vault: N files
+(…) stay in the browser's storage until the game opens them". The saves of the vault stay there; saves an earlier
+Asyncify visit kept in the user folder move into the vault ("N files of the user folder moved to the browser's storage
+(the vault)").
 
 ```bash
 cd ~/Projects/cm0102-web
@@ -1864,9 +1866,16 @@ What to know about the Asyncify engine:
 
 - It is larger and slower: Asyncify adds code to every function that may be on the stack when the game hands time
   to the page, and in the recompiled game that is nearly every function. The build takes longer too.
-- It has no vault for the saves: every save, older copy and data set file is in memory, as before the vault. The
-  game files are read from the browser's cache in pieces, as with JSPI (The game files out of memory). A player with many saves can run the tab out of memory; Saved games,
-  Download all and Delete keep the folder small.
+- Its saves are in the vault, as with JSPI (10 December 2026, the owner's go): an iPhone on the Asyncify engine read
+  every stored save into memory at the start (IDBFS, or the vault's restore), and iOS closed the tab in a loop. The
+  engine's open and read wait for the browser's storage through its Asyncify, as for the game files (The game files out
+  of memory): a save is read in pieces of 4 MB, one wait for its Blob and one per piece, not one per open; a save
+  opened to be written comes in whole, as with JSPI. A call of the page into the engine while the game sleeps (keys,
+  options, Play, the data set choice) cannot wait: none of them opens a save, and one that did would get EIO, not a
+  hang. The data set choice is a plain call there (`choicePromising`). An Asyncify engine built before 8 December 2026
+  (no Asyncify for the page) or `asyncifyReads` = memory keeps every save, older copy and data set file in memory, as
+  before: a player with many saves can run the tab out of memory; Saved games, Download all and Delete keep the folder
+  small.
 - The engine needs 1,856 MB of memory (Browser requirements). An iPad with little memory refuses it, and the page
   says so before it downloads anything. Try it on a real iPad before you tell players it works there.
 
