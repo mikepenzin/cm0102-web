@@ -1570,22 +1570,43 @@ addEventListener('pagehide', () => { letEngineGo(); });
 addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.reload(); });
 
 // ---- A large data set on an iPhone or iPad (bigset.js; docs/research/2026-12-10-report-triage.md, 3d) ----
-// The editor's open of a data set (editor.js opensAlone): a large one while the game runs on an iPhone or iPad is not
-// opened beside the game (iOS closed the tab). The player is asked; on yes the page stores the user folder and loads
-// again with the editor on its own. True when the page took the open over (asked, whatever the answer).
-function opensAlone({ name, players }) {
+// The editor's open of a data set (editor.js opensAlone): a large one while the game runs on an iPhone or iPad (iOS
+// closed the tab) is asked about first, in the page's own box (#bigset-ask), with three ways (the owner, review C92):
+// on its own (recommended: the page stores the user folder and loads again with the editor alone), here anyway
+// (beside the game, as it always opened), or Cancel (Escape too). Resolves true when the page took the open over.
+async function opensAlone({ name, players }) {
   const device = appleMobile();
   if (!editorAloneNeeded({ device, running, players })) return false;
   const M = window.Module;
   const inGame = typeof M?._rt_web_in_game === 'function' ? Boolean(M._rt_web_in_game()) : true;
-  log(`page: data set ${name}: ${players} players on an ${device} while the game runs: the editor would open it on its own`);
-  const n = new Intl.NumberFormat(language()).format(players);
-  const ask = [t('{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.', { name, n }),
-    ...(inGame ? [t('Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.')] : []),
-    t('Open it on its own now?')].join(' ');
-  if (!confirm(ask)) { log(`page: data set ${name}: not opened on its own (the player chose Cancel)`); return true; }
-  reloadForEditor(name);
+  log(`page: data set ${name}: ${players} players on an ${device} while the game runs: the player is asked`);
+  const way = await askBigSet({ name, players, inGame });
+  log(`page: data set ${name}: ${{ alone: 'opened on its own', here: 'opened here anyway, beside the game', cancel: 'not opened (Cancel)' }[way]}`);
+  if (way === 'here') return false;
+  if (way === 'alone') reloadForEditor(name);
   return true;
+}
+// The box: 'alone', 'here' or 'cancel'. Its words follow a change of language while it is open.
+function askBigSet({ name, players, inGame }) {
+  const box = $('bigset-ask');
+  const draw = () => {
+    const n = new Intl.NumberFormat(language()).format(players);
+    $('bigset-ask-text').textContent = [t('{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.', { name, n }),
+      ...(inGame ? [t('Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.')] : []),
+      t('Open it here anyway opens it beside the game, as before; the browser may then close the tab.')].join(' ');
+  };
+  return new Promise((done) => {
+    let answered = false;
+    const off = onLanguage(draw);
+    const answer = (way) => { if (answered) return; answered = true; off(); if (box.open) box.close(); done(way); };
+    draw();
+    $('bigset-alone').onclick = () => answer('alone');
+    $('bigset-here').onclick = () => answer('here');
+    $('bigset-cancel').onclick = () => answer('cancel');
+    box.onclose = () => answer('cancel');               // Escape
+    box.showModal();
+    $('bigset-alone').focus();
+  });
 }
 // A save being written finishes first (the engine's flag, or the save file's open and close: breadcrumb.js), then the
 // user folder goes to the browser's storage (as Restart Game), then the page loads again. A save that does not finish in

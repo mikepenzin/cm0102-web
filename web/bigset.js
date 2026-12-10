@@ -1,16 +1,17 @@
 // A large data set on an iPhone or iPad while the game runs (docs/research/2026-12-10-report-triage.md, 3d): the editor
-// reads the whole data set into the tab beside an engine of 1,920 MB, and iOS closes the tab. The editor then opens it
-// on its own instead: the player is asked to save, the page loads again with the editor only (the game's main is not
+// reads the whole data set into the tab beside an engine of 1,920 MB, and iOS closes the tab. The editor can then open it
+// on its own instead: the player is asked (save first), the page loads again with the editor only (the game's main is not
 // called, so the engine's memory stays at its first 768 MB, most of it never written), and Back to the game loads the
 // page again as a normal visit. Small data sets, and every other device, open in place as before.
 //
-// The line: 100,000 players (BIG_SET_PLAYERS). Measured on stand-in data sets of the game's format (test/fakes.mjs,
-// fakeDataSet extra), the editor's open (a copy of the files, the model, the game's own data for the dates, the lists)
-// peaks at about 66 MB for 74,185 players (the game's own data) and 106 MB for 152,479 (the 2025/26 data of the
-// reports); the real files weigh more (their name tables), so the real peak is higher. Every reported stop was at
-// 152,479 players; none with the game's own data (74,185 players), which keeps opening in place. The newer data sets of
-// the reports (139,769 and 152,479 players) are above the line.
-export const BIG_SET_PLAYERS = 100000;
+// The line: 150,000 players (BIG_SET_PLAYERS; the owner's decision on review C92, 10 December 2026). Every reported stop
+// was at 152,479 players (the 2025/26 data); none at 139,769, whose players kept editing it beside their game, so that
+// set opens in place, unasked. Measured on stand-in data sets of the game's format (test/fakes.mjs, fakeDataSet extra),
+// the editor's open (a copy of the files, the model, the game's own data for the dates, the lists) peaks at about 66 MB
+// for 74,185 players (the game's own data) and 106 MB for 152,479; the real files weigh more (their name tables).
+// Above the line the page asks (loader.js opensAlone): on its own (recommended), here anyway (beside the game, as
+// before this line existed), or Cancel. Nothing is taken away: here anyway keeps the old open.
+export const BIG_SET_PLAYERS = 150000;
 
 // The players of a data set by its index.dat alone (1.5 KB; dataset.js has the layout: 8 bytes, then 22 entries of
 // 0x43 bytes, the table at +0x33 and its count at +0x37): table 10, the players. 0 when it cannot be read.

@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Compartilhar…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} é um banco de dados grande ({n} jogadores). Num iPhone ou iPad, o jogo e o editor juntos precisam de mais memória do que o navegador dá a esta aba, então o editor o abre sozinho: a página carrega de novo sem o jogo, e Voltar ao jogo inicia o jogo outra vez depois.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Salve seu jogo primeiro: o que você fez desde o último save é perdido. Para salvar agora, toque em Cancelar e salve no jogo.",
-  "Open it on its own now?": "Abrir sozinho agora?",
   "Opening the editor on its own…": "Abrindo o editor sozinho…",
   "The game is still saving. Try again in a moment.": "O jogo ainda está salvando. Tente de novo em um momento.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Este navegador não deixa a página guardar uma nota para o recarregamento, então o editor não pode abrir sozinho aqui.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "O editor, sozinho",
   "The game is not running in this tab, so a large data set has the memory it needs.": "O jogo não está rodando nesta aba, então um banco de dados grande tem a memória de que precisa.",
   "Back to the game": "Voltar ao jogo",
+  "A large data set": "Um banco de dados grande",
+  "Open it here anyway": "Abrir aqui mesmo assim",
+  "Open it on its own (recommended)": "Abrir sozinho (recomendado)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "Abrir aqui mesmo assim o abre ao lado do jogo, como antes; o navegador pode então fechar a aba.",
 };

@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Delen…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} is een grote dataset ({n} spelers). Op een iPhone of iPad hebben het spel en de editor samen meer geheugen nodig dan de browser dit tabblad geeft, dus opent de editor hem apart: de pagina laadt opnieuw zonder het spel, en Terug naar het spel start het spel daarna weer.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Sla eerst je spel op: wat je sinds je laatste save deed, gaat verloren. Om nu op te slaan, tik op Annuleren en sla op in het spel.",
-  "Open it on its own now?": "Nu apart openen?",
   "Opening the editor on its own…": "De editor opent apart…",
   "The game is still saving. Try again in a moment.": "Het spel slaat nog op. Probeer het zo nog eens.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Deze browser laat de pagina geen notitie bewaren voor het opnieuw laden, dus de editor kan hier niet apart openen.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "De editor, apart",
   "The game is not running in this tab, so a large data set has the memory it needs.": "Het spel draait niet in dit tabblad, dus een grote dataset heeft het geheugen dat hij nodig heeft.",
   "Back to the game": "Terug naar het spel",
+  "A large data set": "Een grote dataset",
+  "Open it here anyway": "Toch hier openen",
+  "Open it on its own (recommended)": "Apart openen (aanbevolen)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "Toch hier openen opent hem naast het spel, zoals voorheen; de browser kan het tabblad dan sluiten.",
 };

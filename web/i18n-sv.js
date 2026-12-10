@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Dela…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} är ett stort dataset ({n} spelare). På en iPhone eller iPad behöver spelet och editorn tillsammans mer minne än webbläsaren ger den här fliken, så editorn öppnar det ensamt: sidan laddas om utan spelet, och Tillbaka till spelet startar spelet igen efteråt.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Spara ditt spel först: det du gjort sedan din senaste sparning går förlorat. För att spara nu, tryck på Avbryt och spara i spelet.",
-  "Open it on its own now?": "Öppna det ensamt nu?",
   "Opening the editor on its own…": "Editorn öppnas ensam…",
   "The game is still saving. Try again in a moment.": "Spelet sparar fortfarande. Försök igen om en stund.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Den här webbläsaren låter inte sidan spara en anteckning för omladdningen, så editorn kan inte öppnas ensam här.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "Editorn, ensam",
   "The game is not running in this tab, so a large data set has the memory it needs.": "Spelet körs inte i den här fliken, så ett stort dataset har det minne det behöver.",
   "Back to the game": "Tillbaka till spelet",
+  "A large data set": "Ett stort dataset",
+  "Open it here anyway": "Öppna det här ändå",
+  "Open it on its own (recommended)": "Öppna det ensamt (rekommenderas)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "Öppna det här ändå öppnar det bredvid spelet, som förut; webbläsaren kan då stänga fliken.",
 };

@@ -67,8 +67,8 @@ export function dataSetNameProblem(name, taken) {
 // 'member', 'free', 'none'); invite: opens the Account dialog. onPageKey: keyboard.js's, for the tabs' arrow keys (its
 // guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
-// opensAlone({ name, players }): true when the page takes a data set's opening over (bigset.js: a large one on an iPhone
-// or iPad while the game runs opens with the editor on its own); backToGame(): the editor runs on its own (no game), and
+// opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
+// an iPhone or iPad while the game runs: the player chose the editor on its own, or Cancel), false to open it here; backToGame(): the editor runs on its own (no game), and
 // its head's Back to the game loads the game again; or null.
 export function mountEditor({ opensAlone = () => false, backToGame = null, FS, sync, log, toast, dir, onActivity = () => {}, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
@@ -379,7 +379,7 @@ export function mountEditor({ opensAlone = () => false, backToGame = null, FS, s
   }
 
   async function openSet(n) {
-    if (opensAlone({ name: n, players: await playersOf(n) })) return;
+    if (await opensAlone({ name: n, players: await playersOf(n) })) return;
     kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
     ownClub.reset(); ownPlayer.reset();
     if (!dialog.open) dialog.showModal();

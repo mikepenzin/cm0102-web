@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Del…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} er et stort datasæt ({n} spillere). På en iPhone eller iPad kræver spillet og editoren tilsammen mere hukommelse, end browseren giver denne fane, så editoren åbner det alene: siden indlæses igen uden spillet, og Tilbage til spillet starter spillet igen bagefter.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Gem dit spil først: det, du har gjort siden din sidste gemning, går tabt. For at gemme nu, tryk på Annuller og gem i spillet.",
-  "Open it on its own now?": "Åbn det alene nu?",
   "Opening the editor on its own…": "Editoren åbner alene…",
   "The game is still saving. Try again in a moment.": "Spillet gemmer stadig. Prøv igen om et øjeblik.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Denne browser lader ikke siden gemme en note til genindlæsningen, så editoren kan ikke åbne alene her.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "Editoren, alene",
   "The game is not running in this tab, so a large data set has the memory it needs.": "Spillet kører ikke i denne fane, så et stort datasæt har den hukommelse, det har brug for.",
   "Back to the game": "Tilbage til spillet",
+  "A large data set": "Et stort datasæt",
+  "Open it here anyway": "Åbn det her alligevel",
+  "Open it on its own (recommended)": "Åbn det alene (anbefalet)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "Åbn det her alligevel åbner det ved siden af spillet, som før; browseren kan så lukke fanen.",
 };

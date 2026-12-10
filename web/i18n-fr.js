@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Partager…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} est une grande base de données ({n} joueurs). Sur un iPhone ou un iPad, le jeu et l'éditeur ensemble demandent plus de mémoire que le navigateur n'en donne à cet onglet, donc l'éditeur l'ouvre seul : la page se recharge sans le jeu, et Retour au jeu relance le jeu ensuite.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Sauvegardez d'abord votre partie : ce que vous avez fait depuis votre dernière sauvegarde est perdu. Pour sauvegarder maintenant, appuyez sur Annuler et sauvegardez dans le jeu.",
-  "Open it on its own now?": "L'ouvrir seul maintenant ?",
   "Opening the editor on its own…": "Ouverture de l'éditeur seul…",
   "The game is still saving. Try again in a moment.": "Le jeu sauvegarde encore. Réessayez dans un instant.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Ce navigateur ne laisse pas la page garder une note pour le rechargement, donc l'éditeur ne peut pas s'ouvrir seul ici.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "L'éditeur, seul",
   "The game is not running in this tab, so a large data set has the memory it needs.": "Le jeu ne tourne pas dans cet onglet, donc une grande base de données a la mémoire qu'il lui faut.",
   "Back to the game": "Retour au jeu",
+  "A large data set": "Une grande base de données",
+  "Open it here anyway": "L'ouvrir ici quand même",
+  "Open it on its own (recommended)": "L'ouvrir seul (recommandé)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "L'ouvrir ici quand même l'ouvre à côté du jeu, comme avant ; le navigateur peut alors fermer l'onglet.",
 };

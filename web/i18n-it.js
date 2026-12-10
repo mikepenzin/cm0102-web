@@ -1495,7 +1495,6 @@ export default {
   "Share…": "Condividi…",
   "{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.": "{name} è un set di dati grande ({n} giocatori). Su un iPhone o iPad, il gioco e l'editor insieme richiedono più memoria di quella che il browser dà a questa scheda, quindi l'editor lo apre da solo: la pagina si ricarica senza il gioco, e Torna al gioco avvia di nuovo il gioco dopo.",
   "Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.": "Salva prima la partita: quello che hai fatto dall'ultimo salvataggio va perso. Per salvare ora, premi Annulla e salva nel gioco.",
-  "Open it on its own now?": "Aprirlo da solo ora?",
   "Opening the editor on its own…": "Apertura dell'editor da solo…",
   "The game is still saving. Try again in a moment.": "Il gioco sta ancora salvando. Riprova tra un momento.",
   "This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.": "Questo browser non permette alla pagina di tenere una nota per il ricaricamento, quindi qui l'editor non può aprirsi da solo.",
@@ -1503,4 +1502,8 @@ export default {
   "The editor, on its own": "L'editor, da solo",
   "The game is not running in this tab, so a large data set has the memory it needs.": "Il gioco non è in esecuzione in questa scheda, quindi un set di dati grande ha la memoria che gli serve.",
   "Back to the game": "Torna al gioco",
+  "A large data set": "Un set di dati grande",
+  "Open it here anyway": "Aprilo qui comunque",
+  "Open it on its own (recommended)": "Aprilo da solo (consigliato)",
+  "Open it here anyway opens it beside the game, as before; the browser may then close the tab.": "Aprilo qui comunque lo apre accanto al gioco, come prima; il browser potrebbe allora chiudere la scheda.",
 };

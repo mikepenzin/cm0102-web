@@ -331,6 +331,8 @@
   .card-wait { display: none !important; }
   /* What's new (whatsnew.js): a panel once for each release, and from Help; the dot on Help until it is seen. */
   #whatsnew { width: min(560px, calc(100vw - 24px)); }
+  #bigset-ask { width: min(520px, calc(100vw - 24px)); }
+  #bigset-ask .dlg-foot { flex-wrap: wrap; gap: 8px; }
   #whatsnew h3 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #whatsnew section:first-of-type h3 { margin-top: 6px; }
   #whatsnew .wn-date { margin: -2px 0 0; color: var(--muted); }
@@ -1068,6 +1070,14 @@
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="help-close" data-t>Close</button></div>
+  </dialog>
+
+  <!-- A large data set on an iPhone or iPad while the game runs (bigset.js, loader.js opensAlone): three ways. -->
+  <dialog id="bigset-ask" aria-labelledby="bigset-ask-title">
+    <h2 id="bigset-ask-title" data-t>A large data set</h2>
+    <div class="dlg-body"><p id="bigset-ask-text"></p></div>
+    <div class="row dlg-foot"><button id="bigset-cancel" type="button" data-t>Cancel</button><span class="spacer"></span>
+      <button id="bigset-here" type="button" data-t>Open it here anyway</button><button id="bigset-alone" class="primary" type="button" data-t>Open it on its own (recommended)</button></div>
   </dialog>
 
   <dialog id="whatsnew" aria-labelledby="whatsnew-title">
