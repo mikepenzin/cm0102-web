@@ -199,7 +199,10 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
         press(first.x, first.y, 2);
         if (rightArmed) { rightArmed = false; onRightUsed(); }
       }, LONG_MS);
-    } else if (mode === 'pending' && e.touches.length === 2) {
+    }
+    // The second finger: in its own touchstart, or in the first one's (Firefox on iPhone sends both fingers in one
+    // touchstart, so the idle branch above has just made the first one pending). A drag already under way goes on.
+    if (mode === 'pending' && e.touches.length === 2) {
       clearTimeout(longTimer);
       holdEnd();
       const c = centre(e.touches);
