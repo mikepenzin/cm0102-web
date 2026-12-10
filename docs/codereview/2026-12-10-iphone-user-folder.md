@@ -59,3 +59,26 @@ Nothing. The change adds report lines and one wait of the start, which is C83.
   whenever it comes without awaiting it.
 - Test: a page-check case with `navigator.storage.estimate = () => new Promise(() => {})` in an init script. Expect the
   game to start (`window.__fake`).
+
+### Fix agent answer
+
+Fixed. Test first: page-check's new case "a storage estimate that never answers does not hold the start" (an init script
+makes `navigator.storage.estimate` a promise that never settles) failed at ba37b11a with the box on "Starting the engine".
+`noteStored` (web/loader.js) now races the estimate with a 2 s timer: with no answer, the breadcrumb goes without
+`stored`, and the user folder is read as before. The case passes.
+
+Checks after the fix: npm test pass; page-check all ok (the new case included); vault-check ok.
+
+### Reviewer verdict (2026-12-10 11:20 UTC): Fixed
+
+Checked at d4e33770:
+- loader.js:1343-1345: `noteStored` races the estimate (a rejection caught) against a 2 s timer that gives null, so the
+  user folder read starts within 2 s whatever the estimate does.
+- npm test: 562 pass.
+- page-check: the new case "a storage estimate that never answers does not hold the start" is ok at d4e33770. With
+  ba37b11a's loader.js it FAILs, stuck at "Starting the engine". I stopped both runs once the case had answered.
+- On the author's note, the older unbounded `estimate()` await in the download's cache-refusal path (loader.js:1090,
+  b85525f4 of 4 December): it is not this branch's change, so I do not file it here. It has the same shape. If an
+  estimate never answered after the cache refused a file, that file's download would wait for good. That needs the
+  cache's refusal and a stuck estimate together. The same 2 s race would close it, and the orchestrator can take it as
+  a small fix.
