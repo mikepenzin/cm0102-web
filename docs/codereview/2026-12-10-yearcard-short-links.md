@@ -31,6 +31,24 @@ Tests run, in a clean worktree after `npm ci`:
 
   Either way, add a line to web/README.md's Christmas section: the preview's short links need main's server.
 
+
+### Fix agent answer
+
+Fixed in 46953976 with option 2, as the orchestrator chose. The page shares `location.origin + /y/<id>`, the address of
+the site that made the link. A link made on the preview names the preview; after the promote, the main site names
+itself.
+
+The preview serves `/y/<id>` and its .png to bots and people without a sign-in: its gate (server.mjs:638) covers
+only `/files.json`, `/engine/` and `/game/`. A test proves it: yearlink.test.js "C90" builds createApp with
+`channel: 'preview'`, signed out. It gets 200 for facebookexternalhit, 200 for the picture, and 302 / for a person.
+That person then sees the preview's own box, which is for admins until the promote.
+
+web/README.md now says the main site must not get the page that makes short links before its server serves
+`/y/<id>`.
+
+I wrote the page test first: christmas-check's stub returns a link on another address, and the icons, Share… and
+the slow window must carry the page's own origin. It failed first; it passes now.
+
 ## C91: an unknown id is a store read per request, with no rate limit
 
 - Commit: 68e2fbec
@@ -45,6 +63,23 @@ Tests run, in a clean worktree after `npm ci`:
 - Suggested fix: count the lookups per address with the existing `allowed(req)` (or a per-address lookup budget, say 60
   a minute) before `record()` when the id is not in `records`. Over the budget: the 302 / 404 an unknown id gets now.
   Test: 61 unknown ids from one address, then the store's `getBuffer` count stays at 60.
+
+
+### Fix agent answer
+
+Fixed in 46953976. An id that is not cached costs a store read only within the address's lookup budget: 60 a minute
+(`lookupRates`, the same per-address counting as the drawing, IPv6 by /64). Over the budget, the request gets what
+an unknown id gets: 302 / for the page, 404 for the picture. A cached record costs no budget.
+
+I wrote the test first in yearlink.test.js: 61 unknown ids from one address make 60 getBuffer calls, then the
+.png gets a 404. Another address has its own budget, and a minute later the reads start again. It failed first
+(61 reads).
+
+The reviewer's remark on the sweep is taken as well: `if (!(now() - Date.parse(modified) >= KEEP_MS)) continue`,
+so a time it cannot read keeps the record. Tested with one record whose modified is "not a date" and one old
+record: the old one is deleted and the other is kept.
+
+npm test passes; christmas-check is all ok.
 
 ## Checked, no finding (the orchestrator's questions)
 
