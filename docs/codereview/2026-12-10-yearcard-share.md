@@ -67,3 +67,24 @@ Runs at 428f237b:
 - christmas-check: 63 ok, 0 FAIL.
 - whatsnew-check: 50 ok, 0 FAIL.
 - draw-check: exit 1 after its first ok (a click timeout). It fails the same way on main 426e9339, so the failure is not from this branch.
+
+### Reviewer verdict (2026-12-10 18:51 UTC): Fixed
+
+Checked 7ca65536. snow.js clears the picture's box only when `isRunning()` (loader.js passes `() => running`).
+
+Runs:
+- **Fail-first:** with 428f237b's snow.js and loader.js, christmas-check fails "21 December, the start screen: snow over the game canvas's box too" (`lit: 0`), and the two new 20 s cases. At 7ca65536 christmas-check gives 70 ok, 0 FAIL (start screen `lit: 3235` over the 1168 px box).
+- **npm test:** 584 pass. `I18N_STRICT=1` i18n-check: all ok.
+
+## The delta 428f237b..7ca65536 (4842194, 7ca6553): no finding
+
+- **The 20 s light snow over the picture (snow.js gameShows / gameBusy; loader.js:178, 1751):**
+  - It is once a visit: `overDone` is set by the fade's end or by gameBusy.
+  - It is at most 40 flakes, clipped to the picture's box, and fades over 2 s.
+  - The first engine progress line stops it at once: a save's "Loading game data" or "Processing, Please Wait", or a new game's step (`making`). So it is never over a load or a match. christmas-check measured 420 lit pixels before the load and 0 after.
+  - With the snow off or reduced motion there is no snow canvas, so gameShows does nothing.
+  - A progress line before the game shows would set `overDone` first. That only means no light snow, never snow over a job.
+- **The draw's winner news (drawui.js:43):** it is no longer shown to a paying Club Legend; Leave the draw in Account is kept. christmas-check covers free, paying Squad Player and paying Club Legend (in the draw and not). draw.mjs:143/185 was not re-read: the change is page-side only.
+- **What can a player no longer see or do?** A paying Club Legend no longer sees who won the draw. That is the owner's stated choice ("no need to tell Club Legends others get it free"); nothing else.
+
+Every finding on this branch (C85) is now Fixed.
