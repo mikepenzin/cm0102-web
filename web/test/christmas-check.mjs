@@ -274,6 +274,11 @@ try {
     if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     if (!/phone/.test(name)) check(`the card on ${name}: the whole note in view, the dialog's body not scrolled`, seen2.noteSeen, JSON.stringify(seen2));
+    // Review C89: on a phone the card keeps at least 200 px of height (it scrolls with the body there, as before).
+    if (/phone/.test(name)) {
+      const h = await p.evaluate(() => Math.round(document.getElementById('yearcard-canvas').getBoundingClientRect().height));
+      check(`the card on ${name}: at least 200 px high`, h >= 199, `${h} px`);
+    }
     if (/Mac/.test(name)) {
       // A real career's facts run longer (long names, several trophies): four more lines, and the note still in view.
       const tall = await p.evaluate(() => {

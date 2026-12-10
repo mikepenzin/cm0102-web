@@ -502,7 +502,8 @@
   /* A phone: the row on one line wherever it fits (English on an iPhone), else it wraps, never past the dialog (review
      C86: a longer Share… in another language, a narrow phone). */
   @media (max-width: 600px) { #yearcard .yc-actions { gap: 6px; } #yearcard .yc-social { width: 38px; } }
-  @media (max-width: 600px) { #yearcard .yc-facts { font-size: 13px; } }
+  /* A phone: the card keeps 200 px at least (the body scrolls there, as before; review C89). */
+  @media (max-width: 600px) { #yearcard .yc-canvas { min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
