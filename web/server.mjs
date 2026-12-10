@@ -1012,7 +1012,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null,
-    // A shared year card's link preview (yearlink.mjs): drawn from the link, nothing kept; no store or account needed.
+    // A shared year card's link preview (yearlink.mjs): drawn from the link, no record kept (pictures cached in memory a while); no store or account needed.
     yearLink: createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: yearLinkSecret(process.env),
       log: (t) => console.log(t) }) });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));

@@ -3,7 +3,8 @@
 // from the player's own saves (the user folder: local saves and the cloud saves the page has brought here), and a PNG
 // of it to share. The saves never leave the browser and are only read (career.js, as the Season review reads them).
 // When the card is drawn, its figures alone (yearcardart.js: the numbers and names on the card) go to the server to be
-// signed into the share link (POST /api/yearcard/link, yearlink.mjs), which keeps nothing.
+// signed into the share link (POST /api/yearcard/link, yearlink.mjs); the server keeps no record of them, and may keep
+// the card's picture in its memory for a while (yearlink.mjs, the cache).
 // For every player, no early access: a gift. A first small piece of the Career diary (docs/features/ideas/career-diary).
 //
 // What it tells is only what the saves can tell truthfully: the careers, the finished seasons, the trophies won, the
@@ -120,7 +121,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small yc-note">${esc(t('Made in your browser from your saved games: nothing is stored.'))}</p>`;
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names go to our server, which may keep the card\'s picture for a while.'))}</p>`;
     const canvas = $('yearcard-canvas');
     figures = cardFigures(s, language());
     drawCard(canvas, s);

@@ -38,6 +38,10 @@ Anti-goals: anything that reads as a paywall or a goodbye; touching the game eng
 - A card made in the browser from the player's own saves (local and cloud ones the page already has): seasons played,
   trophies, best signing, top scorer, hours played (whatever the saves can tell truthfully; leave out what they cannot).
 - "Share as image" (a PNG of the card). Nothing goes to the server.
+  *Changed 10 December 2026 (the owner): the card is shared with signed links whose previews the server draws, so
+  the card's figures and names go to the server when the card is drawn (no record kept; the picture may stay in its
+  memory a while). The saves never leave the browser. See web/README.md, "Christmas 2026", and privacy.html, "Your
+  year card".*
 - From 20 December to 6 January, for everyone, no early access. Reached from Help and from What's new on 24 December.
 - A first small piece of the Career diary (docs/features/ideas/career-diary), which comes after "Create your own club".
 

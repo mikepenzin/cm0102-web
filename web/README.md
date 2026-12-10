@@ -1751,7 +1751,7 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   with the line and the link where it takes none; with no share sheet, the picture to the clipboard, "Copied"),
   Facebook, X and WhatsApp (their share pages with a line and cm0102.app, their marks drawn inline: no script of
   theirs; they cannot carry the picture), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
-  picture where there is no share sheet). On a phone they fit one line. Nothing goes to the server. Help has it while it is on, and the
+  picture where there is no share sheet). On a phone they fit one line. The saves stay on the device; the card's figures and names go to the server to sign the share link (below). Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X
@@ -1761,7 +1761,7 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
   hash of `d` (HMAC-SHA256 with a key derived under its own label from `CM_YEARCARD_SECRET`, the same value on the
   main site and the preview so a link made on one holds on the other, else from `CM_SESSION_SECRET`; 22 url-safe characters):
-  only links the site made show names; a missing or wrong `k` is the plain card. Nothing is stored.
+  only links the site made show names; a missing or wrong `k` is the plain card. No record is kept (the pictures are cached in memory a while).
   - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
     minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
     site's address with the link's query (a link made on the preview holds on the main site with the same
@@ -1782,7 +1782,7 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     cloud session, whose proxy and CA do not reach into `docker build` (the preview deploy of 10 December 2026).
     `--no-deps` stages without it. Without it (not installed, or it fails to load) the server starts as before and the
     picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
-  - The card's line says "Made in your browser from your saved games: nothing is stored."
+  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,

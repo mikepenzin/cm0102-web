@@ -1,6 +1,6 @@
 // The link of a shared "Your 2026 in CM" card (yearcard.js; web/README.md, "Christmas 2026"): Facebook, X and
 // WhatsApp show the player's own card as the link's preview. The link carries only the card's figures
-// (yearcardart.js, ?d=…); the server keeps nothing: it draws the picture from the link each time it is asked (with a
+// (yearcardart.js, ?d=…); the server keeps no record: it draws the picture from the link when it is asked (with a
 // small cache), with the page's own drawing (yearcardart.js drawCardArt) on @napi-rs/canvas and a bundled font.
 //
 //   GET /y/2026?d=…       a crawler (the apps' preview bots): a small page with the Open Graph and Twitter tags;
@@ -10,7 +10,7 @@
 //                         card from the file yearcard-default.png.
 //   POST /api/yearcard/link  the page, as the card is drawn: its figures (JSON) → { url } with k, a keyed hash of d
 //                         (the owner, 10 December 2026: only links the site made show names). Checked as /y/2026
-//                         checks them; 20 a minute an address; nothing kept, the figures never logged.
+//                         checks them; 20 a minute an address; no record kept, the figures never logged.
 // A d without its k, or with a wrong one, is the plain card. No outside fetch, no store, no account.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
