@@ -657,6 +657,23 @@ const PORT = 8097;
     await p.waitForTimeout(600);
     check('a long job of the game shows in the bar with its share and time, and goes when it ends',
       /^Player histories 45% · 0:0\d$/.test(during) && (await p.textContent('#status')) === '', `${during} | ${await p.textContent('#status')}`);
+    // The game's Open folder button (Load Game, the options box's Save folder row; options_screen.c open_save_folder):
+    // the browser has no file manager, so the engine logs "failed" and the page opens Saved games on its Saves tab,
+    // whichever tab the player chose last. A second press while it is open leaves it open, once.
+    await p.evaluate(() => { document.getElementById('saves').dataset.tab = 'tactics'; });
+    await p.evaluate(() => window.Module.printErr('recomp: open folder /user: failed'));
+    await p.waitForFunction(() => document.getElementById('saves').open, null, { timeout: 3000 }).catch(() => {});
+    const folderTab = await p.evaluate(() => document.getElementById('saves').dataset.tab);
+    const folderOpen = await p.evaluate(() => document.getElementById('saves').open);
+    await p.evaluate(() => window.Module.printErr('recomp: open folder /user: failed'));
+    await p.waitForTimeout(200);
+    check('the game\'s Open folder opens Saved games on its Saves tab', folderOpen && folderTab === 'saves'
+      && (await p.evaluate(() => document.getElementById('saves').open)), `${folderOpen} ${folderTab}`);
+    await p.evaluate(() => document.getElementById('saves').close());
+    // Another line of the engine that names a folder opens nothing.
+    await p.evaluate(() => window.Module.printErr('recomp: open folder list of /user: 3'));
+    await p.waitForTimeout(200);
+    check('only the Open folder line opens Saved games', !(await p.evaluate(() => document.getElementById('saves').open)));
     // A new version (release.js): the server names another release; the page shows New version when it comes back
     // into view, and the button loads the page again the way Restart Game does.
     const release = await p.evaluate(() => fetch('/version.json').then((r) => r.json()).then((j) => j.release));
