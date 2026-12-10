@@ -231,9 +231,12 @@ try {
     await ctx.close();
   }
   // The card's buttons stay in view on a 13" laptop and a phone, beside Close; Share with the system's share sheet.
-  for (const [name, view] of [['a 13" laptop (1440 x 900)', { viewport: { width: 1440, height: 900 } }], ['a laptop of 800 high', { viewport: { width: 1280, height: 800 } }],
-    ['a phone', { ...devices['iPhone 13'] }], ['a small phone (320 wide)', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }]]) {
-    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view, share: true });
+  for (const [name, view, lang] of [['a 13" laptop (1440 x 900)', { viewport: { width: 1440, height: 900 } }], ['a laptop of 800 high', { viewport: { width: 1280, height: 800 } }],
+    ['a phone', { ...devices['iPhone 13'] }], ['a small phone (320 wide)', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }],
+    // Review C86: a longer Share… (Portuguese "Compartilhar…") at 360 and 390 wide.
+    ['a phone of 360 in Portuguese', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }, 'pt'],
+    ['a phone of 390 in Portuguese', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'pt']]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, ...(lang ? { 'cm0102-lang': lang } : {}) }, view, share: true });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await p.click('#help-open');
@@ -253,7 +256,7 @@ try {
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
     check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
-    if (!/320/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
+    if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
