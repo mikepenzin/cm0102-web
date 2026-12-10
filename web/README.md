@@ -1439,6 +1439,8 @@ beginning: before the start box and before the game starts. Got it closes it; it
 release. For every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left
 out when empty:
 
+- **A note** from the site to every player (`news.js` `note`, with a button where `show` says: the note of 24 December
+  2026 and Your 2026 in CM, "Christmas 2026"). An entry of `news.js` shows from its `date` until its `until`.
 - **Game update**: the Bosman Edition release in it, in one line (`news.js`).
 - **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's
   days: `/api/me` `early.opened`, the features opened in the last 90 days, `early.mjs` `opened`), and for a Club
@@ -1691,12 +1693,65 @@ cloud saves kept until the day, Join again; the two weeks start only when Resend
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
-no reminder sent goes to this rule instead). Until the files go, the account can list and download its own saves left
+no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
 and until when, and lists each save with its own Download, and Download all, which downloads every save one after the other (the
 .sav file of each, unpacked as it comes: no zip, so no 4 GB limit; the browser may ask once to allow several downloads;
 Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 (`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
+
+## Christmas 2026
+
+The design: `docs/superpowers/specs/2026-12-07-christmas-design.md` (agreed with the owner on 7 December 2026). A gift to
+every player, not a feature of the game: no `features.js` key, no early access. Every date is in `christmas.js`
+(`CHRISTMAS`), for the page and the server alike; each window is from its first moment to the next day's 00:00 UTC.
+
+- **Christmas week as a Club Legend** (24 December 2026 00:00 to 1 January 2027 24:00 UTC): every signed-in account is
+  a Club Legend. The server decides (cloud.mjs `planOf`, a date window: `createCloud({ christmas })`, which server.mjs
+  passes unless `CM_CHRISTMAS=off`; the tests' sites have none). A higher level stays and none goes down: the level is
+  the highest of the account's own, a prize's and Christmas's. `from` is `'christmas'` while Cloud Saves come only
+  from it, and `/api/me` `user.christmas` `{ until }` while Christmas raises the level, so Account names it "Christmas
+  Club Legend until 1 January". `cloudOwn` and `ownLevel` leave Christmas out (the draw's rules read them).
+- **The end** (`christmas.mjs`, each hour, the main site only, like the draw): the cloud saves of an account that had
+  Cloud Saves only through Christmas follow the draw prize's rules, never `cloudend.mjs`'s goodbye. A day before the
+  start, `christmas/2026/had.json` lists the accounts with cloud files from before (by the files' dates, so a list made
+  late is right): theirs keep the rule for every account. From the end, for two days, each other account with cloud
+  files and no Cloud Saves of its own (no prize with its own two weeks) gets `christmas/2026/<id>.json` and the
+  reminder email (`drawmail.js` `christmasMail`, the prize's warm words: "Hope you enjoyed Christmas as a Club Legend.
+  Your cloud saves stay until {date}: download them, or keep them with a membership."). `deleteAfter` is set only
+  when the email is accepted: two weeks after the end (16 January 2027 00:00, "until 15 January"), never less than 13
+  whole days after the email; a failed send is tried each hour and nothing is deleted without it. At `deleteAfter` an
+  account with Cloud Saves then keeps them; else its cloud files go. `cloudend.mjs` asks `covers(sub)` and leaves those
+  accounts alone. The page: Account's line with the saves to download (read only, as today), and the same line once
+  as a toast at the page's start (never over a game). The records hold the account's id only; an account deleted
+  loses its record (server.mjs `forgetSteps`).
+- **Pretend the date is …** (Help, an admin on the preview only: `createCloud({ pretendOn })`, `channel === 'preview'`):
+  20 December, 24 December, 2 January, 15 January or Today. `POST /api/admin/pretend { day }` sets a cookie; `/api/me`
+  then answers as of that day's noon, as for a player without a level of its own (`planOf(user, fresh, { at,
+  asPlayer })`), with `pretend: day`, and the page's clock for Christmas (`christmas.js` `pageNow`) follows it. The
+  server's own gates are untouched: the admin keeps every right. The page reloads at each change.
+- **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone): a card made in the browser from the
+  saves in the user folder (local ones and the cloud saves the page has brought here), read as the Season review reads
+  them (`career.js`): the careers (one in two saves counts once), finished seasons, trophies won, clubs, the biggest
+  signing and the best scorer of a season. Play time is not in a save, so it is left out. Share as image: a PNG of
+  1080 x 1350 (a phone's share sheet, else a download). Nothing goes to the server. Help has it while it is on, and the
+  note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
+  piece of the Career diary (`docs/features/ideas/career-diary`).
+- **The page at Christmas** (`snow.js`, 20 December to 1 January): light snow over the start screen (a canvas under the
+  start box, `pointer-events: none`) and a Santa hat on the badge. The snow stops for good once the game runs (never
+  over the game, never in a match); none with `prefers-reduced-motion` (the hat stays). Settings, Options has
+  "Christmas snow and hat" while it is on (this browser: localStorage `cm0102-christmas-off`). Not early access, no
+  `features.js` key (the spec: a gift, not a feature).
+- **The note of 24 December** in What's new (`news.js`: an entry with `note`, `show` and `until`). An entry of
+  `news.js` now shows from its `date` (the page's clock, an admin's pretend day included) until its `until`
+  (`whatsnew.js` `outOn`), so the note waits for 24 December and goes on 2 January. In ten languages; its English is the
+  owner's approved text.
+- Checks: `test/christmas.test.js` (the windows' edges, a higher level stays, the pretend, the end's rule with cloudend),
+  `test/yearcard.test.js` (the card's facts), `test/christmas-check.mjs` (CI: Account on each day, the warm line, the
+  pretend switch only for an admin on the preview, the card from Help with its PNG, the snow and hat on their days,
+  stopped by the game, off with reduced motion and with the switch, the note on 24 December and not on 23 December or
+  2 January). A CI run from 20 December to 6 January sees the snow, the hat and the note in the other checks too: they
+  are out of the way of every control (the snow is under the start box and lets clicks through).
 
 ## The move to a new address
 

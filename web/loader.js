@@ -27,7 +27,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour } from './tour.js';
 import { mountCards } from './cards.js';
-import { mountWhatsNew } from './whatsnew.js';
+import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
@@ -46,6 +46,9 @@ import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove,
 import { reserveSaveRoom } from './room.js';
 import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
+import { PRETEND_DAYS, cardOn } from './christmas.js';
+import { mountYearCard } from './yearcard.js';
+import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -568,6 +571,16 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+// After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
+// pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
+account.ready?.then((me) => {
+  const k = me?.user?.kept;
+  if (!k?.christmas || !k.until || running) return;
+  const key = `cm0102-christmas-end:${accountTag(me.user.email)}`;
+  try { if (!me.pretend && localStorage.getItem(key)) return; if (!me.pretend) localStorage.setItem(key, '1'); } catch { /* shown again next time */ }
+  const date = new Date(k.until).toLocaleDateString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeZone: 'UTC' });
+  toast(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date }), { ms: 12000 });
+}).catch(() => {});
 // A feature of features.js: its early-access state, its badge and its locked line (early.js).
 const featureAccess = (key) => {
   const state = earlyState(account.me, key);
@@ -879,6 +892,35 @@ function mountReplay(info) {
   account.ready?.then(draw).catch(() => {});
   account.onAccountChange?.(draw);
 }
+// Pretend the date is … (Christmas 2026, christmas.js): on the preview, an admin sees each stage of Christmas as a player
+// without a level would that day (the server's /api/admin/pretend, a cookie; /api/me then answers as of that day). The
+// page reloads, so What's new, the snow and the card follow the day. Never on the main site (the server refuses it).
+function mountPretend(info) {
+  const box = $('help-pretend'), row = $('pretend-days');
+  if (!box || !row) return;
+  const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(language() === 'en' ? 'en-GB' : language(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const draw = () => {
+    box.hidden = !(info?.channel === 'preview' && account.me?.user?.admin === true);
+    if (box.hidden) return;
+    const on = account.me?.pretend ?? null;
+    row.innerHTML = [...PRETEND_DAYS.map((d) => `<button data-pretend="${d}" aria-pressed="${on === d}">${label(d)}</button>`),
+      `<button data-pretend="" aria-pressed="${!on}">${t('Today')}</button>`].join('');
+    for (const b of row.querySelectorAll('[data-pretend]')) b.onclick = async () => {
+      const day = b.dataset.pretend || null;
+      const r = await fetch('/api/admin/pretend', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify({ day }) }).catch(() => null);
+      if (!r?.ok) { toast(t('Not changed: try again.'), { kind: 'bad' }); return; }
+      log(`page: pretend the date is ${day ?? 'today'}`);
+      location.reload();
+    };
+  };
+  draw();
+  onLanguage(draw);
+  account.ready?.then(() => {
+    draw();
+    if (account.me?.pretend) toast(t('Pretending the date is {date} (admins, the preview).', { date: label(account.me.pretend) }), { ms: 6000 });
+  }).catch(() => {});
+  account.onAccountChange?.(draw);
+}
 // The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
 // time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
@@ -897,8 +939,17 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
     const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      pinch: () => help('help-pinch') })[where]?.();
+      pinch: () => help('help-pinch'), yearcard: () => yearCard?.open() })[where]?.();
   } });
+// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
+// from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
+let yearCard = null;
+// The page at Christmas (snow.js): snow on the start screen and the hat, 20 December to 1 January; never over the game.
+const snow = mountSnow({ stage: $('stage'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
+account.ready?.then(() => snow.redraw()).catch(() => {});
+const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
+$('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
+account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
 // as before), nor over What's new or the tour (cards.js).
@@ -1620,6 +1671,7 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
+      snow.gameRuns();                                 // no snow over the game (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');
@@ -1661,6 +1713,8 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
+      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast });
+      yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
         signIn: () => account.open(), joining: () => account.waitForLegend() });
@@ -2080,6 +2134,7 @@ async function start() {
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
+    mountPretend(info);
     if (replay) log(`page: replaying the start as a ${replay} player`);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }

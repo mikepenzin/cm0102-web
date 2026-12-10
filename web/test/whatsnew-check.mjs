@@ -15,13 +15,15 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { NEWS } from '../news.js';
+import { outOn } from '../whatsnew.js';
 import { FEATURES } from '../features.js';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const LATEST = NEWS[0].id;
+// The latest release the page shows today (news.js: an entry shows from its date until its until).
+const LATEST = outOn(NEWS, new Date().toISOString().slice(0, 10))[0].id;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const site = await startDemoSite({ statsMode: 'optin', features: FEATURES.slice(0, 3) });
