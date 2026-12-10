@@ -165,14 +165,23 @@ try {
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
     check('the card: Download saves the PNG', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
-    check('the card: no share sheet here, so no Share, and Download is the main button',
-      !(await p.locator('#yearcard-share').count()) && await p.locator('#yearcard-download.primary').count() === 1);
+    check('the card: Share… is the main button, then Facebook, X and WhatsApp, Copy image and Download',
+      JSON.stringify(await p.$$eval('#yearcard-actions > *', (es) => es.map((e) => e.id || e.dataset.post))) === JSON.stringify(['yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-copy', 'yearcard-download'])
+      && await p.locator('#yearcard-share.primary').count() === 1);
+    const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => a.href));
+    check('the card: each site\'s share page with the line and cm0102.app', hrefs.length === 3 && hrefs.every((h) => /cm0102\.app/.test(decodeURIComponent(h)))
+      && /^https:\/\/www\.facebook\.com\/sharer/.test(hrefs[0]) && /^https:\/\/x\.com\/intent\/post/.test(hrefs[1]) && /^https:\/\/wa\.me\//.test(hrefs[2]), hrefs.join(' '));
+    // No share sheet in this browser: Share… copies the picture.
+    await p.evaluate(() => navigator.clipboard.writeText('-'));
+    const noSheet = await p.evaluate(() => typeof navigator.share !== 'function');
+    await p.click('#yearcard-share');
+    const viaShare = await p.waitForFunction(async () => (await navigator.clipboard.read()).some((i) => i.types.includes('image/png')), null, { timeout: 5000 }).then(() => true, () => false);
+    check('the card: with no share sheet, Share… copies the picture', !noSheet || viaShare, `share sheet here: ${!noSheet}`);
     await p.click('#yearcard-copy');
     const copied = await p.waitForFunction(() => /Copied/.test(document.body.innerText), null, { timeout: 5000 }).then(() => true, () => false);
     const types = await p.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types)).catch(() => []);
     check('the card: Copy image puts the PNG on the clipboard, and says Copied', copied && types.includes('image/png'), JSON.stringify(types));
-    const links = await p.$$eval('#yearcard-body .yc-links a', (as) => as.map((a) => a.textContent));
-    check('the card: post links to X, Facebook, WhatsApp and Reddit', links.join('|') === 'X|Facebook|WhatsApp|Reddit', links.join('|'));
+
     await p.click('#yearcard-close');
     // Settings' switch turns the hat (and the snow) off.
     await p.click('#settings-open').catch(() => p.click('#account-open'));
@@ -195,10 +204,11 @@ try {
     const seen2 = await p.evaluate(() => {
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const inView = (id) => { const b = r(id); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
-      return { share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
+      return { social: ['facebook', 'x', 'whatsapp'].every((k) => { const b = document.querySelector(`[data-post="${k}"]`).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }),
+        share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
         primary: document.getElementById('yearcard-share').classList.contains('primary') };
     });
-    check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');
     const shared = await p.waitForFunction(() => window.__shared.length, null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
@@ -247,6 +257,44 @@ try {
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     const card = await p.waitForSelector('#yearcard[open]', { timeout: 15000 }).then(() => true, () => false);
     check('24 December: the button opens the card once the game runs', card);
+    await ctx.close();
+  }
+  // A share sheet that takes no file: Share… gives it the line and the link.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+    await ctx.addInitScript(() => { window.__shared = []; navigator.canShare = () => false; navigator.share = async (d) => { window.__shared.push(d); }; });
+    await p.reload();
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await p.click('#help-open');
+    await p.click('#help-yearcard');
+    await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+    await p.click('#yearcard-share');
+    const d = await p.waitForFunction(() => window.__shared[0], null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
+    check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === 'https://cm0102.app' && /2026/.test(d.text), JSON.stringify(d));
+    await ctx.close();
+  }
+  // A paying player (Membership by payment): the note's thank-you, and Account's line, never the gift's words.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, cloudFrom: 'membership', paying: true, christmas: { until: '2027-01-02T00:00:00Z' }, shown: { tour: true, news: '2026-12-07' } }),
+      { clock: '2026-12-24T09:00:00Z', local: seen });
+    const opened = await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 15000 }).then(() => true, () => false);
+    const text = opened ? await p.locator('#whatsnew-body').innerText() : '';
+    check('a paying player, 24 December: the thank-you note, without "every signed-in player is a Club Legend" or Cloud Saves',
+      /and for supporting it/.test(text) && !/everything is yours/.test(text) && !/Cloud Saves/.test(text), text.slice(0, 200));
+    await p.locator('#whatsnew-ok').click();
+    const acc = await accountText(p);
+    check('a paying player: Account thanks, and says nothing of a gift to every player', /A Christmas thank-you for your support/.test(acc) && !/Our Christmas gift to you/.test(acc), acc.slice(0, 200));
+    await shot(p, 'account-paying-christmas');
+    await ctx.close();
+  }
+  // A paying player after Christmas, should a kept line ever reach the page: no warm line, no toast.
+  {
+    const { ctx, p } = await page(ME({ paying: true, kept: { count: 1, until: '2027-01-15T00:00:00.000Z', christmas: true } }));
+    await p.waitForTimeout(2500);
+    check('a paying player after Christmas: no warm toast', !(await p.evaluate(() => /Hope you enjoyed Christmas/.test(document.body.innerText))));
+    const acc = await accountText(p);
+    check('a paying player after Christmas: no warm line in Account', !/Hope you enjoyed Christmas/.test(acc));
     await ctx.close();
   }
   // 23 December: the note is not out yet.

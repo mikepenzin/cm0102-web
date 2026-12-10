@@ -602,7 +602,7 @@ const account = mountAccount({ log, toast, isRunning: () => running, isStandalon
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
   const k = me?.user?.kept;
-  if (!k?.christmas || !k.until || running) return;
+  if (!k?.christmas || !k.until || running || me.user.paying) return;      // never to a paying player
   const key = `cm0102-christmas-end:${accountTag(me.user.email)}`;
   try { if (!me.pretend && localStorage.getItem(key)) return; if (!me.pretend) localStorage.setItem(key, '1'); } catch { /* shown again next time */ }
   const date = new Date(k.until).toLocaleDateString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeZone: 'UTC' });

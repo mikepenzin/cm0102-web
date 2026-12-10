@@ -487,9 +487,14 @@
   /* The card shrinks to the window's height, so the footer's Share stays in view without scrolling. */
   #yearcard .yc-canvas { display: block; height: min(450px, calc(100dvh - 340px)); min-height: 220px; width: auto; max-width: 100%; aspect-ratio: 4 / 5;
     object-fit: contain; margin: 12px auto; border-radius: var(--r); border: 1px solid var(--line); }
-  #yearcard .yc-actions { gap: 8px; flex-wrap: wrap; }
+  #yearcard .yc-actions { gap: 8px; flex-wrap: wrap; align-items: center; }
+  #yearcard .dlg-foot { align-items: center; }
+  #yearcard .yc-share { display: inline-flex; align-items: center; gap: 6px; }
+  #yearcard .yc-social { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0; color: var(--text);
+    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
+  @media (hover: hover) and (pointer: fine) { #yearcard .yc-social:hover { border-color: var(--muted, #888); } }
+  #yearcard .yc-social svg { display: block; }
   @media (max-width: 600px) { #yearcard .yc-canvas { height: min(450px, calc(100dvh - 520px)); min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
-  #yearcard .yc-links { text-align: center; }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }

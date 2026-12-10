@@ -53,7 +53,7 @@ export function panelContent(me, { news = NEWS, features = FEATURES, seen = null
     game: shown.map((r) => r.game).filter(Boolean),
     fresh,
     fixed: shown.flatMap((r) => r.fixed ?? []),
-    note: shown.map((r) => r.note).filter(Boolean),
+    note: shown.map((r) => (me?.user?.paying && r.notePaying ? r.notePaying : r.note)).filter(Boolean),
     show: shown.find((r) => r.note && r.show)?.show ?? null,
     soon,
     join: !legend && soon.length && me?.offer?.url ? me.offer.url : null,

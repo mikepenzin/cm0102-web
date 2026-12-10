@@ -1489,7 +1489,9 @@ export default {
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Un peu de neige sur l'écran d'accueil et un bonnet de père Noël sur le logo, jusqu'au 1er janvier. Jamais pendant un match.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Joyeux Noël ! Merci d'avoir joué à CM 01/02 avec nous cette année. D'aujourd'hui au 1er janvier, tout est à vous : chaque joueur connecté est Club Legend, avec les Sauvegardes Cloud, le Recruteur complet et chaque nouvelle fonctionnalité en avant-première. Et jetez un œil à votre 2026 dans CM. Bonnes fêtes, et que votre course au titre aille jusqu'à la dernière journée. Mike",
   "My {year} in Championship Manager 01/02, played in the browser:": "Mon {year} dans Championship Manager 01/02, joué dans le navigateur :",
-  "Post it with the picture:": "Publiez-la avec l'image :",
   "Copy image": "Copier l'image",
   "The browser did not copy the picture: use Download.": "Le navigateur n'a pas copié l'image : utilisez Télécharger.",
+  "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend jusqu'au {date} : accès anticipé aux nouvelles saisons et fonctionnalités. Un merci de Noël pour votre soutien.",
+  "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Joyeux Noël ! Merci d'avoir joué à CM 01/02 avec nous cette année, et de le soutenir. Jetez un œil à votre 2026 dans CM. Bonnes fêtes, et que votre course au titre aille jusqu'à la dernière journée. Mike",
+  "Share…": "Partager…",
 };

@@ -479,8 +479,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
     const admin = isAdmin(email) ? 'legend' : 'free';
-    if (asPlayer) { paid = null; won = null; }
-    const own = asPlayer ? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
+    // asPlayer (an admin's pretend day): the account as its payment alone makes it, without a gift, a list, the admin
+    // or a prize; so an admin who pays sees what a paying player sees, one who does not what a free player sees.
+    if (asPlayer) won = null;
+    // A player who pays for Membership (Squad Player or Club Legend by payment, not by Christmas): the page leaves the
+    // Christmas gift's words about free Cloud Saves out for them.
+    const paying = Boolean(paid && atLeast(paid.level, 'squad'));
+    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
     // Christmas (christmas.js): every signed-in account a Club Legend in the week; a higher level stays, none goes down.
     const xmas = Boolean(christmas) && (christmasLive || asPlayer) && inWindow(christmas, at);   // christmasLive false: the pretend only
     const level = [own, won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
@@ -491,7 +496,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // The account dialog names it while Christmas raises the level: { until }.
     const xmasGift = xmas && !won && rank(own) < rank('legend') ? { until: christmas.until } : null;
     return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won,
-      christmas: xmasGift };
+      christmas: xmasGift, paying };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -772,6 +777,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       christmas: p.christmas,                       // Christmas Club Legend: { until } (christmas.js)
+      paying: p.paying,                             // pays for Membership: no Christmas words about free Cloud Saves
       kept: p.cloud ? null : pretend ? await pretendKept(user.sub, pretendTime(pretend)).catch(() => null) : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }

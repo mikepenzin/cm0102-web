@@ -1489,7 +1489,9 @@ export default {
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Litt snø på startskjermen og en nisselue på logoen, til 1. januar. Aldri under en kamp.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "God jul! Takk for at du har spilt CM 01/02 med oss i år. Fra i dag til 1. januar er alt ditt: alle spillere som er logget inn, er Club Legend, med Skylagring, hele Scout og alle nye funksjoner tidlig. Og ta en titt på ditt 2026 i CM. God jul og godt nyttår, og måtte tittelkampen din vare til siste serierunde. Mike",
   "My {year} in Championship Manager 01/02, played in the browser:": "Mitt {year} i Championship Manager 01/02, spilt i nettleseren:",
-  "Post it with the picture:": "Del det med bildet:",
   "Copy image": "Kopier bilde",
   "The browser did not copy the picture: use Download.": "Nettleseren kopierte ikke bildet: bruk Last ned.",
+  "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend til {date}: tidlig tilgang til nye sesonger og funksjoner. En juletakk for støtten din.",
+  "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "God jul! Takk for at du har spilt CM 01/02 med oss i år, og for støtten din. Ta en titt på ditt 2026 i CM. God jul og godt nyttår, og måtte tittelkampen din vare til siste serierunde. Mike",
+  "Share…": "Del…",
 };

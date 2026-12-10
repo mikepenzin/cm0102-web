@@ -680,7 +680,10 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     const signedIn = `<p>${u.cloud ? t('Signed in as <b>{email}</b> · Member', { email: esc(u.email) }) : t('Signed in as <b>{email}</b> · Free plan', { email: esc(u.email) })}</p>`;
     // The account's level (levels.mjs) and what it gives.
     // At Christmas (christmas.js) a level raised by it is named so, with its last day.
-    const levelText = { legend: u.christmas?.until
+    // A paying player (u.paying: Membership by payment) gets the thank-you, never the gift's words about free saves.
+    const levelText = { legend: u.christmas?.until && u.paying
+      ? t('Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.', { date: christmasDay(u.christmas.until) })
+      : u.christmas?.until
       ? t('Christmas Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout. Our Christmas gift to you.', { date: christmasDay(u.christmas.until) })
       : t('Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.'),
       squad: t('Squad Player: Cloud Saves and the full Scout.'), supporter: t('Supporter: thank you for the support.') }[u.level];
@@ -723,7 +726,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
       // Saves left in the cloud after Cloud Saves ended (cloud.mjs keptOf): download them before they go.
       // Each save on its own (a .sav file, unpacked as it comes): no zip, so no limit of size (a zip holds 4 GB).
       // After Christmas (christmas.mjs): the prize's warm words in place of the plain line.
-      const kept = u.kept?.count && u.kept.christmas && u.kept.until ? `<div class="kept" data-christmas-end><p class="small"><b>${esc(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: new Date(u.kept.until).toLocaleDateString(dateLocale(), { dateStyle: 'medium', timeZone: 'UTC' }) }))}</b>
+      const kept = u.kept?.count && u.kept.christmas && u.kept.until && !u.paying ? `<div class="kept" data-christmas-end><p class="small"><b>${esc(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: new Date(u.kept.until).toLocaleDateString(dateLocale(), { dateStyle: 'medium', timeZone: 'UTC' }) }))}</b>
         ${esc(t('Each one downloads on its own, as the .sav file the game reads (Saved games, Upload a save… takes it back).'))}</p>
         <div id="account-kept-list" class="small">${esc(t('Loading…'))}</div></div>`
         : u.kept?.count ? `<div class="kept"><p class="small"><b>${esc(u.kept.until

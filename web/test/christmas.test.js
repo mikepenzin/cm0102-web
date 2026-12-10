@@ -16,6 +16,8 @@ import { CHRISTMAS, cardOn, christmasLevel, pretendDay, snowOn } from '../christ
 import { christmasMail } from '../drawmail.js';
 import { createDraw } from '../draw.mjs';
 import { createStats } from '../stats.mjs';
+import { levelsFromEnv } from '../levels.mjs';
+import { memberKey } from '../billing.mjs';
 import { fakeGoogle, fakeS3 } from './fakes.mjs';
 
 const T = (iso) => Date.parse(iso);
@@ -34,7 +36,8 @@ after(() => { s3fake.close(); google.close(); rmSync(tmp, { recursive: true, for
 async function site({ pretendOn = false, christmas = CHRISTMAS.level, stats = null } = {}) {
   const clock = { t: T('2026-12-10T12:00:00Z') };
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 's'.repeat(40), google: google.google,
-    log: () => {}, isAdmin: (e) => e === 'boss@example.com', christmas, pretendOn, clock: () => clock.t });
+    log: () => {}, isAdmin: (e) => e === 'boss@example.com', christmas, pretendOn, clock: () => clock.t,
+    coffee: { secret: 'x', url: 'https://buymeacoffee.com/x/membership', levels: levelsFromEnv({}) } });
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud,
     ...(stats ? { stats, admins: ['boss@example.com'], channel: 'preview' } : {}) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -336,4 +339,43 @@ test('C80: the December draw on 1 January: cloud files of the Christmas week are
     const p8 = JSON.parse((await store.getBuffer('prizes/8.json')).toString());
     assert.equal(p8.deleteAfter, undefined);
   } finally { fake.close(); }
+});
+
+// A Buy Me a Coffee membership that runs, as the webhook writes it (members/<hash of the email>.json).
+const paidMember = (email, level) => s3fake.objects.set(memberKey(email), { body: Buffer.from(JSON.stringify({ id: 1, email, on: true, status: 'active', level,
+  until: '2099-01-01T00:00:00Z' })), etag: '"m"', type: 'application/json', meta: {}, modified: new Date().toISOString() });
+
+test('paying players: /api/me says so, from the payment alone (not Christmas, not a gift); no kept line after Christmas; an admin pretending keeps the real payment', async () => {
+  const s = await site({ pretendOn: true });
+  try {
+    s.at('2026-12-25T10:00:00Z');
+    paidMember('paysquad@example.com', 'Squad Player');
+    const squad = await s.signIn({ sub: '7500001', email: 'paysquad@example.com', name: 'Pays' });
+    let u = (await squad.me()).user;
+    assert.deepEqual([u.paying, u.level, u.cloudFrom], [true, 'legend', 'membership'], 'a paying Squad Player at Christmas');
+    assert.deepEqual(u.christmas, { until: '2027-01-02T00:00:00Z' }, 'raised by Christmas: the page names it in the paying words');
+    paidMember('paylegend@example.com', 'Club Legend');
+    const legend = await s.signIn({ sub: '7500002', email: 'paylegend@example.com', name: 'Legend' });
+    u = (await legend.me()).user;
+    assert.deepEqual([u.paying, u.christmas], [true, null], 'a paying Club Legend: no Christmas line at all');
+    const free = await s.signIn({ sub: '7500003', email: 'freeone@example.com', name: 'Free' });
+    assert.equal((await free.me()).user.paying, false, 'Christmas alone is not paying');
+    await s.cloud.give('7500003', 'squad', 'test');
+    assert.equal((await free.me()).user.paying, false, 'nor is a gift');
+    // After Christmas a paying player has Cloud Saves: no kept line, no warm line.
+    s3fake.objects.set('saves/7500001/a.gz', { body: Buffer.from('x'), etag: '"a"', type: 'application/gzip', meta: {}, modified: new Date().toISOString() });
+    s.at('2027-01-03T10:00:00Z');
+    u = (await squad.me()).user;
+    assert.deepEqual([u.paying, u.cloud, u.kept], [true, true, null]);
+    // An admin who pays, pretending 2 January: sees what a paying player sees (no kept line), and is paying.
+    paidMember('boss@example.com', 'Squad Player');
+    s3fake.objects.set('saves/7500009/a.gz', { body: Buffer.from('x'), etag: '"a"', type: 'application/gzip', meta: {}, modified: new Date().toISOString() });
+    const boss = await s.signIn({ sub: '7500009', email: 'boss@example.com', name: 'Boss' });
+    await boss.pretend('2027-01-02');
+    u = (await boss.me()).user;
+    assert.deepEqual([u.paying, u.cloud, u.kept, u.level], [true, true, null, 'squad'], 'the real payment, no admin level');
+    await boss.pretend('2026-12-24');
+    u = (await boss.me()).user;
+    assert.deepEqual([u.paying, u.level, u.christmas], [true, 'legend', { until: '2027-01-02T00:00:00Z' }]);
+  } finally { s.close(); }
 });
