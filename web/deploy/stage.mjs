@@ -45,7 +45,7 @@ export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) 
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(web, 'package.json'), join(dir, 'package.json'));
   writeFileSync(join(dir, 'package-lock.json'), lock);
-  execFileSync(npm[0], [...npm.slice(1), 'ci', '--omit=dev', '--no-audit', '--no-fund', '--os=linux', '--cpu=x64'], { cwd: dir, stdio: 'inherit' });
+  execFileSync(npm[0], [...npm.slice(1), 'ci', '--omit=dev', '--no-audit', '--no-fund', '--ignore-scripts', '--os=linux', '--cpu=x64'], { cwd: dir, stdio: 'inherit' });
   const scoped = join(modules, '@napi-rs');
   if (existsSync(scoped)) for (const n of readdirSync(scoped)) if (/-musl$/.test(n)) rmSync(join(scoped, n), { recursive: true, force: true });
   if (lock.includes('"node_modules/@napi-rs/canvas"') && !existsSync(join(scoped, 'canvas-linux-x64-gnu'))) {
@@ -179,7 +179,8 @@ export async function stage(opts) {
   // The server's dependencies (stageDeps); without them (--no-deps) an empty folder, which the Dockerfile copies all the
   // same, and the server runs without the year card's link preview.
   let deps = { installed: false, skipped: true };
-  if (opts.deps === false) { mkdirSync(join(opts.out, 'deps/node_modules'), { recursive: true }); writeFileSync(join(opts.out, 'deps/node_modules/.keep'), ''); }
+  // An earlier stage's installed modules and stamp go first: reusing the folder must not keep the native canvas module.
+  if (opts.deps === false) { rmSync(join(opts.out, 'deps'), { recursive: true, force: true }); mkdirSync(join(opts.out, 'deps/node_modules'), { recursive: true }); writeFileSync(join(opts.out, 'deps/node_modules/.keep'), ''); }
   else deps = stageDeps(opts.out, { npm: opts.npm });
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');

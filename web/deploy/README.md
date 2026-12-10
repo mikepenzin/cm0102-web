@@ -100,7 +100,10 @@ serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them
 **The server's dependency** (`web/package-lock.json`: `@napi-rs/canvas`, the year card's link preview) is installed by
 the stage itself, on the machine that stages (`npm ci` for linux x64, the image's platform, also on a Mac), into
 `stage/deps/node_modules`. The Dockerfile only copies it, so the image build needs no network. The stage needs npm 9.6
-or later (for `--os` and `--cpu`) and the npm registry, and installs again only when the lock changes.
+or later (for `--os` and `--cpu`) and the npm registry, and installs again only when the lock changes. It runs `npm ci
+--ignore-scripts`, so no package's script runs on the staging machine. `--no-deps` removes the dependencies of an
+earlier stage (modules and stamp) and leaves the empty folder. npm skips an optional package whose integrity is bad
+silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches it.
 
 ## From a cloud session
 
