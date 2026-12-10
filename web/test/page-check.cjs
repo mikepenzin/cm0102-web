@@ -177,6 +177,12 @@ const PORT = 8097;
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
         /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+      // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).
+      g = await gate('iPhone, out of executable memory', { click: true, ctx: IPHONE, init: () => {
+        const no = () => Promise.reject(new RangeError('Out of executable memory'));
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
+      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the 1,856 MB memory',
+        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
     }
 
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
