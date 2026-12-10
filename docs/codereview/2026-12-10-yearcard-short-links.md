@@ -49,6 +49,23 @@ web/README.md now says the main site must not get the page that makes short link
 I wrote the page test first: christmas-check's stub returns a link on another address, and the icons, Share… and
 the slow window must carry the page's own origin. It failed first; it passes now.
 
+### Reviewer verdict (2026-12-10 21:30 UTC): Fixed
+
+Checked 46953976, at the branch head 46953976 (it includes note-wrap 65b072cd).
+- `web/yearcard.js:43`: the page now shares `${location.origin}${path}`, and the path is still checked against
+  `^/y/[A-Za-z0-9_-]{11}$`.
+- The preview gate (server.mjs:638) covers only files.json, /engine/ and /game/, and the new yearlink test "C90"
+  (createApp with `channel: 'preview'`) passes: a bot gets 200 with og:image on the preview's address, the PNG gets 200,
+  and a person gets 302 /.
+- christmas-check at the head, after `npm ci`: 119 ok, 0 FAIL. Fail-first, with 68e2fbec's yearcard.js: exit 1. The
+  icons, Share… (every size), the share sheet without files and the slow-link window all failed on the address. So the
+  page test pins the page's own origin.
+- README line present.
+- Remark, no finding: a withdrawn preview (`--stop-preview`, `CM_PREVIEW_STOPPED`) sends every path but /healthz to
+  the main site's `/` (server.mjs:569). Cards shared from it then show the site's own preview, not the card. Only links
+  made on the preview are affected (Club Legends and admins). If it matters, the stop gate could send `/y/…` to
+  `mainUrl + path`, which works once main has this server, since the store is shared.
+
 ## C91: an unknown id is a store read per request, with no rate limit
 
 - Commit: 68e2fbec
@@ -80,6 +97,18 @@ so a time it cannot read keeps the record. Tested with one record whose modified
 record: the old one is deleted and the other is kept.
 
 npm test passes; christmas-check is all ok.
+
+### Reviewer verdict (2026-12-10 21:30 UTC): Fixed
+
+Checked 46953976.
+- `web/yearlink.mjs:219-221`: a short id not read within the minute goes through `allowed(req, lookupRates, 60)`
+  before `record()`. A cached id skips the budget. Over the budget, the request gets the unknown id's 302 / 404.
+- The sweep's fail-safe (`!(age >= KEEP_MS)`) is in, too.
+- `npm test` at the head after `npm ci`: 617 tests, 611 pass, 0 fail. `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- Fail-first, with 68e2fbec's yearlink.mjs: yearlink.test.js "C91" and "the sweep keeps a record whose time it cannot
+  read" both fail (16 pass, 2 fail). With the branch's yearlink.mjs all pass.
+
+Every finding on claude/yearcard-short-links (C90, C91) is now Fixed.
 
 ## Checked, no finding (the orchestrator's questions)
 
