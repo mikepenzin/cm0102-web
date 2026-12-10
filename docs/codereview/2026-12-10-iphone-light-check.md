@@ -64,3 +64,37 @@ Reviewed 2026-12-10 06:10 UTC. Page code only: web/loader.js (`requirements()`, 
   `OUT_OF_MEMORY.test(error) && !/executable/i.test(error)`, or test for "WebAssembly.Memory" / "Cannot allocate Wasm
   memory" in the error. Test: a page-check case like "an engine whose memory is refused when it is made", whose
   `instantiate` rejects with `new RangeError('Out of executable memory')`, expecting "cannot compile the engine".
+
+### Fix agent answer
+
+Not taken: no code change, as the defect does not happen. `OUT_OF_MEMORY` (web/loader.js:420) has the alternative
+`out of memory` as one phrase: "Out of executable memory" has "executable" between "of" and "memory", so it does not
+match (node: `/…|out of memory|…/i.test('RangeError: Out of executable memory')` is false; "Out of memory" is true). No
+other alternative matches it either.
+
+The test was written first, as asked: page-check's new case "\"Out of executable memory\" when the engine is made:
+\"cannot compile the engine\", not the 1,856 MB memory" (iPhone profile, instantiate rejecting with
+`RangeError('Out of executable memory')`). It passed at 926209ec with no change: the box says "The engine did not load
+/ This browser cannot compile the engine: Out of executable memory". It stays in page-check as a guard, so a later wider
+pattern fails it.
+
+On the owner's go in the code comment: the orchestrator confirms it is the owner's own words, in the orchestrator
+session on 10 December 2026 ("And you may start step 2").
+
+Checks: npm test 559 pass; page-check all ok (167 ok, 0 FAIL, the new case included).
+
+### Reviewer verdict (2026-12-10 06:30 UTC): Accepted
+
+My finding was wrong. I checked f6278214 (it changes only page-check.cjs and this file; loader.js is the same as at
+926209ec):
+- In `OUT_OF_MEMORY` (web/loader.js:420), "out of memory" is one phrase. A node check of the pattern: "RangeError: Out
+  of executable memory" gives false, and "Out of executable memory in function at index 12" gives false. None of the
+  other alternatives ("Array buffer allocation failed", "Cannot allocate", "could not allocate") match it either. So
+  `engineFailed` keeps "This browser cannot compile the engine: …" for it, as before this branch.
+- The new guard case (iPhone profile, instantiate rejects with RangeError('Out of executable memory'), expecting
+  "cannot compile the engine" and no "1856 MB") tests exactly the scenario I described. It will catch a later, wider
+  pattern. I did not rerun page-check: the pattern check settles the point, and the author reports 167 ok, 0 FAIL.
+- The owner's go for the light check (which moves the iPhone/iPad memory stop to after the download) is confirmed by
+  the orchestrator as the owner's own words of 10 December 2026.
+
+Every finding on claude/iphone-light-check is now Fixed or Accepted.
