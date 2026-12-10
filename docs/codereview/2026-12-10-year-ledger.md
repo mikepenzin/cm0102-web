@@ -1,0 +1,103 @@
+# Review: claude/year-ledger @ 03fe3ef3 (base main), 2026-12-10 23:18 UTC
+
+Full review (cloud sync, a new server route, a background job on the page).
+
+Tests run, in a clean worktree after `npm ci`:
+- `npm test`: 637 tests, 631 pass, 0 fail.
+- `node --test test/yearledger.test.js`: 13 pass.
+- `node --test test/cloud.test.js`: 39 pass, including "the year ledger in the cloud…".
+
+## C95: an account whose only cloud file is its year ledger keeps it after Cloud Saves end
+
+- Commit: 03fe3ef3
+- Files:
+  - web/cloudend.mjs:34-40 (`filesOf`: `any` counts saves, sets, tactics and pictures, not `yearledger/<sub>.json`);
+  - web/cloudend.mjs:63-65 and 69-71 (with `!any`, no record, or the record deleted, and `dropCloudFiles` never runs);
+  - web/privacy.html:123-126.
+- What goes wrong: when an account has no saves, data sets, tactics or pictures left in the cloud but has a ledger
+  (the ledger is written at every look, and the player deleted their cloud saves), the hourly sweep sees `any: false`
+  and never reaches `dropCloudFiles`. So `yearledger/<sub>.json` stays in the bucket after Cloud Saves end, with no
+  end date. privacy.html says the list is kept "with them in your account, where it is deleted with them". The account's
+  own deletion (cloud.mjs:1431 → `dropCloudFiles`) is fine.
+- Scenario: a member plays with Cloud Saves, deletes their cloud saves, and lets the plan lapse. Their seasons, clubs,
+  trophies and results stay in the bucket under their sub.
+- Severity: P3 (privacy promise; small data).
+- Suggested fix: in cloudend's `!f.any` branches, delete `yearledger/<sub>.json` too (no email is needed for a ledger
+  alone, but keep the same 50-minute second read of the plan before it). Alternatively count the ledger in `any` and
+  leave it out of the email's count. Test: an account with only a ledger and no Cloud Saves loses its ledger at the
+  sweep.
+
+## C96: the automatic looks open whole careers beside the running game on an iPhone or iPad, with no measurement on a large save
+
+- Commit: 03fe3ef3
+- Files:
+  - web/yearbook.js:55-75 (`look`: for each save with a season not yet recorded, `open(blob)` = career.js `openCareer`);
+  - web/loader.js (the look 20 s after start, `soon()` 30 s after a save);
+  - web/career.js:29-30 and :85-89 (`openCareer` reads `CAREER_MEMBERS` and every `fixtures_*` member).
+- What goes wrong: until now the page opened a whole career only when the player asked (Season review, the year card).
+  Now it does so by itself, a while after the game starts and after a save that finishes a season, on the main thread,
+  beside the engine.
+  - On the first look after this update that means every save with a finished season. After that, every save whose
+    newest season just finished.
+  - What `openCareer` reads grows with the career. docs/research/2026-12-07-save-size.md measures, for an England game
+    by 2011, 10.8 MB compressed for player stats history and 4.2 MB for the fixtures. The owner's save is 448.5 MB.
+  - On an iPhone, the engine holds 1,920 MB. bigset.js (claude/iphone-editor-reload) records that about 106 MB of
+    editor data beside it was enough for iOS to close the tab.
+  - The README gives a cost only for the light read ("a few MB"). The handoff names no measurement for the whole open on
+    a large save, though the orchestrator asked about the 451 MB case.
+- Scenario: an iPhone player with a long career updates the page. Twenty seconds into their game, the ledger opens the
+  save's histories while the engine runs. iOS closes the tab, and the player sees a sudden stop that nothing they did
+  explains. On a computer, the same parse on the main thread is a hitch in the game.
+- Severity: P2 (iOS closes the tab; game time lost since the last save).
+- Suggested fix, one of:
+  1. on an iPhone or iPad (`appleMobile()`), take only the light read at the automatic looks: record the season's key
+     and day, which is what the ledger needs to date it. Fill its facts when the player opens the card or a Season
+     review, which already open the career.
+  2. measure the whole open's peak on the largest save available (as bigset.js did for data sets) and keep the
+     automatic open under a stated line.
+
+  Either way, say the measured cost in the README.
+
+## C97: "never during a save" is not enforced: a look can start while the game is writing a save
+
+- Commit: 03fe3ef3
+- Files:
+  - web/yearbook.js:116 (`soon()` sets its 30 s timer only if none is set, and never moves it);
+  - web/loader.js (the 20 s start look, and `openYearCard` → `refresh()`);
+  - web/yearbook.js:41-75 (`look` reads every changed save with `readBlob`, with no check of a save in progress).
+- What goes wrong:
+  - The README says looks happen "never during the save". But `soon()` is not a debounce: a save at t sets the look for
+    t+30 s, and a second save at t+29 s finds the timer set. The look then reads the saves 1 s into the second save.
+  - The 20-s start look and the card's look have no check at all.
+  - A look during a save reads a file being written. `openSeasons` then fails, caught: the save is marked looked under
+    its listed size and time and read again next time, so no data is lost. But it adds a save-sized read and parse at
+    the moment of the game's own memory peak (the save).
+- Severity: P3.
+- Suggested fix: make `soon()` move its timer on each call (a true debounce). Before each look, wait while
+  `crumbs.saving()` (breadcrumb.js: the engine's `rt_web_saving` flag) is true, as reloadForEditor does. Test: two saves
+  29 s apart give one look, 30 s after the second.
+
+## Checked, no finding (the orchestrator's questions)
+
+- **The route's auth:** `/api/yearledger` needs a signed-in user (401) with Cloud Saves (403). The key is
+  `yearledger/${user.sub}.json`, from the session's own sub, never from the request, so no account can read or write
+  another's. PUT goes through the cloud's guard (cloud.mjs:1448-1452: `x-cm: 1` and the site's Origin).
+- **Size and input:**
+  - `readBody(req, MAX_LEDGER)` caps the body at 1 MB (413).
+  - `cleanLedger` rebuilds the ledger from known fields only, cut to 200 careers, 1,500 seasons, 60-character names,
+    keys of 200/100 characters and valid days; anything else is dropped. It runs on PUT and on GET.
+  - Remark: 1,500 seasons with 20 trophies each would clean to more than 1 MB, so the page's PUT would get a 413 and the
+    sync would retry at every look. Not realistic; an explicit byte check after cleaning would make it certain.
+- **Deletion:** the account's deletion (cloud.mjs:1431) and the end of Cloud Saves both go through `dropCloudFiles`,
+  which now deletes the ledger. Exception: C95.
+- **The merge (`mergeLedgers`):** per season the earliest day wins, with its facts; running seasons the same way.
+  `syncCloud` merges both ways, writes over the read version only (`x-base-etag`), and on a 409 reads and merges again (3
+  rounds). That is the tactics pattern, with the same head-then-put window as tactics.
+- **31 Dec vs 1 Jan UTC:** `dayOf` is the UTC day. `inYear` gives the first year (2026) every day up to its end, and a
+  later year only its own. yearledger.test covers both sides of midnight.
+- **privacy.html:** it names what is stored (season, club, trophies, results, the day first seen), and those match
+  `factsOf` (the facts also hold the top scorer, player of the season and biggest signing and sale, under "results"
+  loosely). It says the list is in the browser and in the account with Cloud Saves. Exception: "deleted with them",
+  C95.
+- **What can a player no longer see or do:** nothing. It shows nothing, the card still reads the saves, and
+  hasSeasonReview is the same code moved into `openSeasons`.
