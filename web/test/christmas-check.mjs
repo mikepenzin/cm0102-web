@@ -1,0 +1,254 @@
+// Christmas 2026 on screen (christmas.js; docs/superpowers/specs/2026-12-07-christmas-design.md; web/README.md,
+// "Christmas 2026"), on the stand-in site with /api/me played as the server answers on each day:
+//   - 24 December: the account dialog names "Christmas Club Legend until 1 January"; on other days the plain line;
+//   - after Christmas: the warm line in Account and once as a toast, with the saves to download; never the goodbye;
+//   - Help's "Pretend the date is …": for an admin on the preview only (not a player, not the main site);
+//   - "Your 2026 in CM" (yearcard.js), 20 December to 6 January: from Help, its facts from the saves, a PNG to save;
+//   - snow on the start screen and the Santa hat (snow.js), 20 December to 1 January: the snow stops once the game runs,
+//     none with prefers-reduced-motion, and Settings' switch turns both off;
+//   - the note of 24 December in What's new, with its button to the card; not before, not after 1 January;
+//   - the admin page's People at Christmas: the account's own level, the Christmas line, and Give still there.
+// The page's clock is set by a stand-in Date.now (christmas.js pageNow reads it).
+//   NODE_PATH=$(npm root -g) node web/test/christmas-check.mjs [folder for screenshots]
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { startDemoSite } from './demo-site.mjs';
+import { careerSave } from './career-fake.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let ok = true;
+const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+const TOKEN = 'an-admin-token-of-16-chars-x';
+const site = await startDemoSite({ adminToken: TOKEN });
+const browser = await chromium.launch();
+const errors = [];
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`) }); };
+
+// /api/me as the server answers: a signed-in player, with what the day gives.
+const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/club', coffee: true }, maxSaves: 30,
+  early: { legend: user.level === 'legend', features: {}, opened: {} }, ...more,
+  user: { email: 'player@example.com', name: 'P', level: 'free', cloud: false, cloudFrom: null, stats: 'off', options: {}, shown: { tour: true, news: '2099-01-01' },
+    prize: null, christmas: null, kept: null, admin: false, ...user } });
+
+// A page with /api/me played (and files.json's channel, for the preview).
+async function page(me, { channel = null, clock = null, local = {}, reduced = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
+  if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
+  await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+  await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
+  await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
+  if (channel) {
+    await ctx.route('**/files.json', async (r) => {
+      try {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: { ...(await res.json()), channel } });
+      } catch { /* the page went meanwhile (a reload, the context closed) */ }
+    });
+  }
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(site.BASE);
+  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake || document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
+  return { ctx, p };
+}
+const accountText = async (p) => {
+  await p.click('#account-open');
+  await p.waitForSelector('#account[open] #account-body p');
+  const text = await p.locator('#account-body').innerText();
+  return text;
+};
+
+try {
+  // 24 December: a Christmas Club Legend.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, cloudFrom: 'christmas', christmas: { until: '2027-01-02T00:00:00Z' } }));
+    const text = await accountText(p);
+    check('24 December: the account dialog names the Christmas Club Legend until 1 January', /Christmas Club Legend until (1 January|January 1):/.test(text), text.slice(0, 200));
+    check('24 December: no "Given to this account"', !/Given to this account/.test(text));
+    await shot(p, 'account-christmas');
+    await ctx.close();
+  }
+  // A Club Legend of its own at Christmas, and any other day: the plain line.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, cloudFrom: 'given' }));
+    const text = await accountText(p);
+    check('a Club Legend of its own: the plain line', /Club Legend: early access/.test(text) && !/Christmas/.test(text));
+    await ctx.close();
+  }
+  // After Christmas: the warm line, and the saves to download.
+  {
+    const me = ME({ kept: { count: 1, until: '2027-01-15T00:00:00.000Z', christmas: true } });
+    const { ctx, p } = await page(me);
+    const toast = await p.waitForFunction(() => [...document.querySelectorAll('.toast, #toasts *')].map((e) => e.textContent).join(' ').match(/Hope you enjoyed Christmas/), null, { timeout: 8000 })
+      .then(() => true).catch(() => false);
+    check('after Christmas: the warm line once, as the page starts', toast);
+    const text = await accountText(p);
+    check('after Christmas: Account has the warm line with the day', /Hope you enjoyed Christmas as a Club Legend\. Your cloud saves stay until (15 Jan 2027|Jan 15, 2027): download them, or keep them with a membership\./.test(text), text.slice(0, 300));
+    check('after Christmas: never the goodbye', !/sorry to see you go/i.test(text));
+    await shot(p, 'account-after-christmas');
+    await p.reload();
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    await p.waitForTimeout(2500);
+    const again = await p.evaluate(() => /Hope you enjoyed Christmas/.test(document.body.innerText) && !document.getElementById('account').open);
+    check('after Christmas: the toast once in this browser', !again);
+    await ctx.close();
+  }
+  // Pretend the date is …: an admin on the preview only.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, admin: true }), { channel: 'preview' });
+    await p.click('#help-open');
+    const shown = await p.locator('#help-pretend').isVisible();
+    const days = await p.locator('#pretend-days button').allInnerTexts();
+    check('pretend: an admin on the preview has the switch', shown);
+    check('pretend: 20 December, 24 December, 2 January, 15 January and Today', days.join('|') === '20 December|24 December|2 January|15 January|Today', days.join('|'));
+    await shot(p, 'help-pretend');
+    let asked = null;
+    await ctx.route('**/api/admin/pretend', (r) => { asked = JSON.parse(r.request().postData()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ pretend: asked.day }) }); });
+    await Promise.all([p.waitForEvent('load'), p.locator('#pretend-days button', { hasText: '24 December' }).click()]);
+    check('pretend: a day goes to the server, and the page reloads', asked?.day === '2026-12-24');
+    await ctx.close();
+  }
+  for (const [name, me, channel] of [['a player on the preview', ME(), 'preview'], ['an admin on the main site', ME({ admin: true }), null]]) {
+    const { ctx, p } = await page(me, { channel });
+    await p.click('#help-open');
+    check(`pretend: never for ${name}`, !(await p.locator('#help-pretend').isVisible()));
+    await ctx.close();
+  }
+  // While an admin pretends: the toast says so.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, admin: true, cloudFrom: 'christmas', christmas: { until: '2027-01-02T00:00:00Z' } }, { pretend: '2026-12-24' }), { channel: 'preview' });
+    const said = await p.waitForFunction(() => /Pretending the date is 24 December/.test(document.body.innerText), null, { timeout: 8000 }).then(() => true).catch(() => false);
+    check('pretend: the page says the day it pretends', said);
+    await ctx.close();
+  }
+  // ---- The card, the snow and the note, on their days. ----
+  const withCareer = await careerSave();
+  const toGame = async (p) => {
+    // The start box comes a moment after What's new closes: wait for it, unless the game runs already (review C82).
+    const go = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 15000 }).then(() => true, () => false);
+    if (go && await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake && window.Module?.FS, null, { timeout: 30000 });
+  };
+  const seen = { 'cm0102-news-seen': '2026-12-07' };
+  // 21 December: the snow and the hat on the start screen; the snow stops once the game runs; the card from Help.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+    await p.waitForTimeout(400);
+    const start = await p.evaluate(() => ({ snow: Boolean(document.getElementById('snow')), hat: Boolean(document.querySelector('.brand .santa-hat')),
+      go: Boolean(document.getElementById('go')?.offsetParent) }));
+    check('21 December: snow on the start screen, and the hat on the badge', start.snow && start.hat, JSON.stringify(start));
+    await shot(p, 'snow-start');
+    await toGame(p);
+    await p.waitForTimeout(300);
+    const game = await p.evaluate(() => ({ snow: Boolean(document.getElementById('snow')), hat: Boolean(document.querySelector('.brand .santa-hat')) }));
+    check('21 December: no snow once the game runs (never over the game); the hat stays on the badge', !game.snow && game.hat, JSON.stringify(game));
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await p.click('#help-open');
+    check('21 December: Help has Your 2026 in CM', await p.locator('#help-yearcard-row').isVisible());
+    await p.click('#help-yearcard');
+    await p.waitForSelector('#yearcard[open] #yearcard-canvas', { timeout: 30000 });
+    const card = await p.evaluate(() => ({ text: document.getElementById('yearcard-body').innerText, w: document.getElementById('yearcard-canvas').width }));
+    check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
+    check('the card: a picture of 1080 by 1350', card.w === 1080);
+    check('the card: says nothing is sent anywhere', /nothing is sent anywhere/.test(card.text));
+    await shot(p, 'yearcard');
+    const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-share')]);
+    check('the card: Share as image saves a PNG on a computer', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
+    await p.click('#yearcard-close');
+    // Settings' switch turns the hat (and the snow) off.
+    await p.click('#settings-open').catch(() => p.click('#account-open'));
+    await p.click('#settings-tab-options').catch(() => {});
+    const option = await p.locator('#snow-option').isVisible();
+    check('21 December: Settings, Options has the Christmas switch', option);
+    if (option) await p.uncheck('#snow-on');
+    check('the switch off: no hat', !(await p.evaluate(() => Boolean(document.querySelector('.brand .santa-hat')))));
+    await ctx.close();
+  }
+  // The switch stays off on the next visit: no snow, no hat.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, 'cm0102-christmas-off': '1' } });
+    await p.waitForTimeout(400);
+    check('the switch off, the next visit: no snow, no hat', await p.evaluate(() => !document.getElementById('snow') && !document.querySelector('.brand .santa-hat')));
+    await ctx.close();
+  }
+  // Reduced motion: no falling snow; the hat stays.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, reduced: true });
+    await p.waitForTimeout(400);
+    check('prefers-reduced-motion: no falling snow, the hat stays', await p.evaluate(() => !document.getElementById('snow') && Boolean(document.querySelector('.brand .santa-hat'))));
+    await ctx.close();
+  }
+  // Outside the days: none of it.
+  for (const [day, cardToo] of [['2026-12-19T23:00:00Z', false], ['2027-01-02T10:00:00Z', true], ['2027-01-07T10:00:00Z', false]]) {
+    const { ctx, p } = await page(ME(), { clock: day, local: seen });
+    await p.waitForTimeout(400);
+    const out = await p.evaluate(() => ({ snow: Boolean(document.getElementById('snow')), hat: Boolean(document.querySelector('.brand .santa-hat')),
+      panel: document.getElementById('whatsnew').open }));
+    check(`${day.slice(0, 10)}: no snow, no hat, no Christmas note`, !out.snow && !out.hat && !out.panel, JSON.stringify(out));
+    await toGame(p);
+    await p.click('#help-open');
+    const row = await p.locator('#help-yearcard-row').isVisible();
+    check(`${day.slice(0, 10)}: Your 2026 in CM ${cardToo ? 'still in Help (until 6 January)' : 'not in Help'}`, row === cardToo);
+    await ctx.close();
+  }
+  // 24 December: the note in What's new, before the start box, with its button to the card.
+  {
+    const { ctx, p } = await page(ME({ level: 'legend', cloud: true, cloudFrom: 'christmas', christmas: { until: '2027-01-02T00:00:00Z' }, shown: { tour: true, news: '2026-12-07' } }),
+      { clock: '2026-12-24T09:00:00Z', local: seen });
+    const opened = await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 15000 }).then(() => true, () => false);
+    const text = opened ? await p.locator('#whatsnew-body').innerText() : '';
+    check('24 December: What\'s new opens with the note', opened && /Merry Christmas! Thank you for playing CM 01\/02 with us this year\./.test(text) && /Mike/.test(text), text.slice(0, 160));
+    await shot(p, 'whatsnew-24-december');
+    const button = p.locator('#whatsnew-body .wn-show[data-where="yearcard"]');
+    check('24 December: the note\'s button to Your 2026 in CM', await button.isVisible());
+    await button.click();
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    const card = await p.waitForSelector('#yearcard[open]', { timeout: 15000 }).then(() => true, () => false);
+    check('24 December: the button opens the card once the game runs', card);
+    await ctx.close();
+  }
+  // 23 December: the note is not out yet.
+  {
+    const { ctx, p } = await page(ME({ shown: { tour: true, news: '2026-12-07' } }), { clock: '2026-12-23T23:00:00Z', local: seen });
+    await p.waitForTimeout(1500);
+    check('23 December: no note yet', !(await p.evaluate(() => document.getElementById('whatsnew').open)));
+    await ctx.close();
+  }
+  // The admin page at Christmas: a free account shows its own level and the Christmas line, and can still be given one.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { authorization: `Bearer ${TOKEN}` } });
+    await ctx.route('**/api/admin/stats*', async (r) => {
+      try {
+        const res = await r.fetch(), data = await res.json();
+        data.accountsOn = true;
+        data.people = [{ id: 'g:7700001', kind: 'account', email: 'xmas@example.com', name: 'Xmas', first: Date.now(), last: Date.now(), seconds: 0, sessions: 0, days: 0, reports: 0,
+          plan: { level: 'legend', cloud: true, from: 'christmas', given: false, givenLevel: null, paidLevel: null, admin: false, christmasUntil: '2027-01-02T00:00:00Z',
+            cloudOwn: false, ownLevel: 'free', readFailed: false } }, ...(data.people ?? [])];
+        data.totals.people = data.people.length;
+        await r.fulfill({ response: res, json: data });
+      } catch { /* the page went */ }
+    });
+    const a = await ctx.newPage();
+    a.on('pageerror', (e) => errors.push(e.message));
+    await a.goto(`${site.BASE}/admin#people`);
+    await a.waitForSelector('#people tr.person');
+    const row = a.locator('#people tr.person', { hasText: 'xmas@example.com' });
+    const text = (await row.locator('.plan').textContent()).replace(/\s+/g, ' ').trim();
+    check('admin, People at Christmas: the Christmas line and the account\'s own level', /Club Legend · Christmas, to (1 Jan 2027|Jan 1, 2027)/.test(text) && /Free/.test(text), text);
+    check('admin, People at Christmas: Give Squad Player and Give Club Legend are still there', await row.locator('[data-give-level="legend"]').count() === 1
+      && await row.locator('[data-give-level="squad"]').count() === 1);
+    await ctx.close();
+  }
+  check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close();
+  await site.close();
+}
+console.log(ok ? 'christmas check: all ok' : 'christmas check: FAILED');
+process.exit(ok ? 0 : 1);

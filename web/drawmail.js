@@ -186,3 +186,20 @@ export function signupMail(t, { name, email, site, joinUrl, contact }) {
       note: ask, sign, footer, preheader: lead }),
   };
 }
+
+// Christmas 2026 (christmas.mjs): after the Christmas week as a Club Legend, to an account whose cloud saves came only
+// through Christmas. The prize's warm words, never a goodbye: the saves stay until a day, download them, or keep them
+// with a membership. until: the last day they stay.
+export function christmasMail(t, { until, email, site, joinUrl }) {
+  const title = t('Hope you enjoyed Christmas as a Club Legend');
+  const body = t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: until });
+  const how = t('Saved games and Account download them, one save at a time, as the .sav files the game reads. The saves in your browsers stay as they are.');
+  const keep = t('To keep them in the cloud, become a member on Buy Me a Coffee with this account\'s email, {email}: Cloud Saves turn on by themselves, and your cloud saves stay.', { email });
+  const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you have cloud saves on {site}.', { site });
+  return {
+    subject: title,
+    text: [body, how, `${keep}\n${joinUrl}`, site, sign].join('\n\n'),
+    html: card({ emblem: '🎄', title, paras: [body, how], cta: keep, button: { label: t('Open CM 01/02'), href: site },
+      button2: joinUrl && joinUrl !== site ? { label: t('Become a member'), href: joinUrl } : null, sign, footer, preheader: body }),
+  };
+}

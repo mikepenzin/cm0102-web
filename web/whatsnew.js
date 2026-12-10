@@ -11,10 +11,13 @@ import { badgeHtml, earlyDate } from './early.js';
 import { FEATURES } from './features.js';
 import { NEWS } from './news.js';
 import { createSha256 } from './sha256.js';
+import { cardOn, pageDay } from './christmas.js';
 
 export const NEWS_KEY = 'cm0102-news-seen';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => pageDay();
+// The releases out on day (news.js: from its date, until its until).
+export const outOn = (news, day = today()) => news.filter((r) => r.date <= day && (!r.until || day < r.until));
 const later = (a, b) => (!a ? b ?? null : !b ? a : a > b ? a : b);
 
 // The releases a player who saw `seen` has not seen (newest first); a player who saw none: the latest only.
@@ -50,6 +53,8 @@ export function panelContent(me, { news = NEWS, features = FEATURES, seen = null
     game: shown.map((r) => r.game).filter(Boolean),
     fresh,
     fixed: shown.flatMap((r) => r.fixed ?? []),
+    note: shown.map((r) => r.note).filter(Boolean),
+    show: shown.find((r) => r.note && r.show)?.show ?? null,
     soon,
     join: !legend && soon.length && me?.offer?.url ? me.offer.url : null,
   };
@@ -79,10 +84,13 @@ const icon = (where) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[wher
 // replay(): 'returning' or 'new' while an admin replays the start on the preview (loader.js, Help): the account's server
 // marker reads as the release before the latest ('returning') or none ('new'), and nothing goes up to the server.
 export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true, onChange = () => {}, storage = null, log = () => {},
-  news = NEWS, features = FEATURES, doc = document, replay = () => null } = {}) {
+  news: allNews = NEWS, features = FEATURES, doc = document, replay = () => null } = {}) {
   const dialog = doc.getElementById('whatsnew'), body = doc.getElementById('whatsnew-body');
   const helpOpen = doc.getElementById('help-open'), helpNew = doc.getElementById('help-news-new');
-  const latest = news[0]?.id ?? null;
+  // The releases out today, on the page's clock (an admin's pretend day reads at each use, so a reload is not needed).
+  const out = () => outOn(allNews);
+  let news = out(), latest = news[0]?.id ?? null;
+  const update = () => { news = out(); latest = news[0]?.id ?? null; };
   let pending = null, closed = null, content = null;
   // Whose marker: a signed-in account has its own in this browser (NEWS_KEY:<a hash of its email>) beside its server's,
   // and a guest (signed out) the plain NEWS_KEY. One never becomes another's: a dismissal by Alice, or by a guest, does
@@ -114,7 +122,9 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     const c = content;
     const section = (cls, title, html) => (html ? `<section class="wn-part-${cls}"><h3>${esc(title)}</h3>${html}</section>` : '');
     const soonDays = [...new Set(c.soon.map((f) => f.day))];
+    const card = c.show === 'yearcard' && cardOn() ? `<div class="row"><button type="button" class="wn-show primary" data-where="yearcard">${esc(t('Your 2026 in CM'))}</button></div>` : '';
     body.innerHTML = `<p class="small wn-date">${esc(t('Updated {date}', { date: earlyDate(c.date) }))}</p>
+      ${section('note', t('Merry Christmas'), c.note.length ? c.note.map((n) => `<p class="wn-box">${esc(t(n))}</p>`).join('') + card : '')}
       ${section('game', t('Game update'), c.game.map((g) => `<p class="wn-box">${esc(t(g))}</p>`).join(''))}
       ${section('fresh', t('New for you'), c.fresh.length ? `<ul class="wn-list">${c.fresh.map((f) => `<li>
         <span class="wn-icon">${icon(f.where)}</span>
@@ -152,6 +162,7 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   // The account changed: the signed-in account's own marker here follows its server's, and its own marker of this
   // browser (kept while the server could not be reached) goes up. Nothing of the guest's or of another account's.
   account.onAccountChange?.(() => {
+    update();                                      // an admin's pretend day came with the account (/api/me pretend)
     if (user()) {
       const s = server(), l = local();
       if (s && (!l || l < s)) put(key(), s);
@@ -165,6 +176,7 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
     // The start of a visit, before the start box: the panel for a returning player who has not seen the latest release.
     // returning: this browser played here before (game files kept, the tour seen).
     async atStart({ returning = false } = {}) {
+      update();
       if (!latest || !dialog) return false;
       // A browser that has not played here (no game files, no tour seen): no panel. Everything out counts as seen,
       // kept at once for the guest (a reload a moment later is not a return); the account signed in on it takes it only
@@ -181,16 +193,18 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
       const answered = await Promise.race([Promise.resolve(account.ready).then(() => true, () => true),
         new Promise((r) => setTimeout(() => r(false), 3000))]);
       if (!answered) { log('page: what\'s new: the account did not answer within 3 s; decided at a later visit'); return false; }
+      update();                                    // the account (and an admin's pretend day) has answered now
       const s = seen();
       if (s && s >= latest) { markSeen(s); return false; }
       const c = panelContent(account.me, { news, features, seen: s });
-      if (!c || (!c.game.length && !c.fresh.length && !c.fixed.length)) { markSeen(latest); return false; }
+      if (!c || (!c.game.length && !c.fresh.length && !c.fixed.length && !c.note.length)) { markSeen(latest); return false; }
       log(`page: what's new: ${latest} (seen ${s ?? 'none'})`);
       await open(c);
       return true;
     },
     // Help's "What's new": the latest release's panel.
     openFromHelp() {
+      update();
       const c = panelContent(account.me, { news, features, seen: latest });
       if (c) open(c);
     },
