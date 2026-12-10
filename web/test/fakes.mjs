@@ -429,7 +429,9 @@ export async function fakeSaveGame(players = [
 // format: 2 for a data set in the Update Team's layout (docs/research/2026-12-09-update-team-create.md): 110-byte staff
 // rows (player +0x61, preferences +0x65, non-player +0x69, none -1), and table 22 (one 52-byte row a person) after the
 // players in staff.dat, in place of the empty table 8.
-export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) {
+// extra: free agents added after the four people (a large stand-in data set: the iPhone's big-set check, bigset.js);
+// history: rows of staff_history.dat (17 bytes each, all zero), so the files weigh as a real data set's do.
+export function fakeDataSet({ grounds = null, mixed = false, format = 1, extra = 0, history = 0 } = {}) {
   const NAMES = (list, nation = 0) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(nation, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', 'Alessandro', 'Gianluigi', 'Carlo', 'Mario'], second = ['', 'Del Piero', 'Buffon', 'Ancelotti', 'Rossi'];
   const people = [
@@ -438,8 +440,10 @@ export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) 
     { f: 3, s: 3, club: 1, nonPlayer: 0, born: [1959, 6, 10] },
     { f: 4, s: 4, club: -1, player: 2, born: [1980, 3, 3], ca: 60, pa: 120, gk: 1, nation: 1 },
   ];
+  for (let k = 0; k < extra; k++) people.push({ f: 4, s: 4, club: -1, player: 3 + k, born: [1990, 1, 1], ca: 100, pa: 120, gk: 1, nation: 1 });
+  const nPlayers = 3 + extra;
   const two = format === 2, R = two ? 110 : 157;
-  const staff = Buffer.alloc(people.length * R), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(3 * 70);
+  const staff = Buffer.alloc(people.length * R), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(nPlayers * 70);
   const date = (b, o, [y, m, d]) => { const leap = y % 4 === 0; const t = leap ? [-1, 30, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334] : [-1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333]; b.writeInt16LE(t[m - 1] + d, o); b.writeUInt16LE(y, o + 2); b.writeUInt32LE(leap ? 1 : 0, o + 4); };
   const none = (b, o) => { b.writeInt16LE(31, o); b.writeUInt16LE(1900, o + 2); b.writeUInt32LE(1, o + 4); };
   people.forEach((p, i) => {
@@ -489,6 +493,7 @@ export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) 
   for (const f of ['city.dat', 'club_comp_history.dat', 'colour.dat', 'continent.dat', 'nation_comp.dat',
     'nation_comp_history.dat', 'officials.dat', 'stadium.dat', 'staff_comp.dat', 'staff_comp_history.dat', 'staff_history.dat']) files[f] = Buffer.alloc(0);
   files['club_comp.dat'] = comps;
+  files['staff_history.dat'] = Buffer.alloc(history * 17);
   let nStadiums = 0, nColours = 0;
   if (grounds) {
     const names = grounds === 'own' ? ['Stadio delle Alpi', 'San Siro'] : ['Stadio delle Alpi'];
@@ -508,10 +513,10 @@ export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) 
   }
   const entries = [['club.dat', 0, clubList.length, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, nColours, 0, 1], ['continent.dat', 3, 0, 0, 1],
     ['nation.dat', 4, nationList.length, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, nStadiums, 0, 1], ['staff.dat', 6, people.length, 0, format],
-    two ? ['staff.dat', 22, people.length, staff.length + 68 + 3 * 70, 1] : ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
+    two ? ['staff.dat', 22, people.length, staff.length + 68 + nPlayers * 70, 1] : ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, nPlayers, staff.length + 68, 2],
     ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, grounds ? 1 : 0, 0, 1], ['club_comp.dat', 12, compList.length, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
     ['first_names.dat', 13, first.length, 0, 1], ['second_names.dat', 14, second.length, 0, 1], ['common_names.dat', 15, 1, 0, 1],
-    ['staff_history.dat', 17, 0, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
+    ['staff_history.dat', 17, history, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
     ['nation_comp_history.dat', 20, 0, 0, 1]];
   const index = Buffer.alloc(8 + 22 * 0x43);
   entries.forEach(([name, table, count, offset, format], k) => {
