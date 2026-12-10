@@ -148,6 +148,18 @@ try {
     const start = await p.evaluate(() => ({ snow: Boolean(document.getElementById('snow')), hat: Boolean(document.querySelector('.brand .santa-hat')),
       go: Boolean(document.getElementById('go')?.offsetParent) }));
     check('21 December: snow on the start screen, and the hat on the badge', start.snow && start.hat, JSON.stringify(start));
+    // C85: before the game runs the start screen snows everywhere, the game canvas's box too (it is laid out already).
+    await p.waitForTimeout(1500);
+    const startBox = await p.evaluate(() => {
+      const snow = document.getElementById('snow'), g = document.getElementById('canvas').getBoundingClientRect();
+      if (!snow || g.width < 10 || g.height < 10) return { lit: -1, w: g.width };
+      const s0 = snow.getBoundingClientRect();
+      const d = snow.getContext('2d').getImageData(Math.ceil(g.left - s0.left), Math.ceil(g.top - s0.top), Math.floor(g.width), Math.floor(g.height)).data;
+      let lit = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) lit++;
+      return { lit, w: Math.round(g.width) };
+    });
+    check('21 December, the start screen: snow over the game canvas\'s box too (it is only cleared while the game runs)', startBox.lit > 400 || startBox.lit === -1, JSON.stringify(startBox));
     await shot(p, 'snow-start');
     await toGame(p);
     await p.waitForTimeout(300);
@@ -366,6 +378,25 @@ try {
       const text = (await p.locator('#account-draw').innerText()).trim();
       check(`the draw, ${name}: Account ${line ? `has ${line.source}` : 'has no draw line'}`, line ? line.test(text) : text === '', text);
       if (!line || /Leave/.test(line.source)) check(`the draw, ${name}: no invitation in Account`, !/Win a month/.test(text));
+      await ctx.close();
+    }
+  }
+  // The draw's news of a winner ("… won a month of Club Legend … free to join"): never to a player who pays for Club
+  // Legend, in the draw or not; a free player and a paying Squad Player get it.
+  {
+    const NEWS = (joined) => ({ on: true, month: '2026-12', joined, drawOn: '2027-01-01', entries: 3, last: { month: '2026-11', shown: 'Ana S.' } });
+    for (const [name, user, joined, shows] of [
+      ['a free player', {}, false, true],
+      ['a paying Squad Player', { paying: true, paidLevel: 'squad', level: 'squad', cloud: true, cloudFrom: 'membership' }, false, true],
+      ['a paying Club Legend', { paying: true, paidLevel: 'legend', level: 'legend', cloud: true, cloudFrom: 'membership' }, false, false],
+      ['a paying Club Legend in the draw', { paying: true, paidLevel: 'legend', level: 'legend', cloud: true, cloudFrom: 'membership' }, true, false],
+    ]) {
+      const { ctx, p } = await page(ME(user), { clock: '2026-12-10T10:00:00Z', local: { ...seen, 'cm0102-christmas-off': '1' }, draw: NEWS(joined) });
+      await toGame(p);
+      const news = await p.waitForFunction(() => /won a month of Club Legend/.test(document.getElementById('draw-card')?.textContent ?? '')
+        && !document.getElementById('draw-card').hidden, null, { timeout: 6000 }).then(() => true, () => false);
+      const any = await p.evaluate(() => !document.getElementById('draw-card').hidden && /free to join|Free to join/.test(document.getElementById('draw-card').textContent));
+      check(`the draw's winner news, ${name}: ${shows ? 'shows' : 'not shown, nor any card saying it is free'}`, news === shows && (shows || !any));
       await ctx.close();
     }
   }

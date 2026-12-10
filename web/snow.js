@@ -22,7 +22,9 @@ const HAT = '<svg viewBox="0 0 32 28" aria-hidden="true"><path d="M3 21c3-11 10-
 
 // stage: the element the snow falls over (#stage); game: the game's canvas (#canvas), whose box is never snowed on;
 // brand: the badge (.brand); option: Settings' row (#snow-option, with #snow-on).
-export function mountSnow({ stage, game = null, brand, option = null, log = () => {}, win = window }) {
+// isRunning(): whether the game runs: only then is the picture's box kept clear (before it, the start screen snows
+// everywhere, though the game canvas is laid out already: review C85).
+export function mountSnow({ stage, game = null, brand, option = null, isRunning = () => false, log = () => {}, win = window }) {
   let canvas = null, frame = 0, flakes = [], hat = null, last = 0;
   const OVER_MS = 20000, FADE_MS = 2000;
   let over = null, overDone = false;                    // the snow over the picture: { from, flakes }, once a visit
@@ -66,7 +68,7 @@ export function mountSnow({ stage, game = null, brand, option = null, log = () =
       }
       // Never over the game picture: its box (as shown now: resized, full screen, pinch-zoomed) is cleared; only the
       // light snow of the first 20 seconds falls there.
-      if (game && game.offsetParent !== null) {
+      if (game && isRunning() && game.offsetParent !== null) {
         const g = game.getBoundingClientRect(), s0 = stage.getBoundingClientRect();
         const bx = Math.floor(g.left - s0.left) - 1, by = Math.floor(g.top - s0.top) - 1, bw = Math.ceil(g.width) + 2, bh = Math.ceil(g.height) + 2;
         c.clearRect(bx, by, bw, bh);

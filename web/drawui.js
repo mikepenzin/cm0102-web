@@ -39,10 +39,10 @@ export function mountDraw({ account, toast, log = () => {} }) {
     // The news of a draw held this month, to everyone once in this browser (not the winner: the card above): who won, the
     // next draw, Join the draw (or that the player is in it), and Become a Club Legend for one who is not one.
     const last = st.last;
-    if (st.on && last && !last.you && heldIn(last.month) === st.month && get(WINNER_KEY) !== last.month) {
+    // Not to a player who pays for Club Legend: it says others win it free (the owner, 10 December 2026).
+    if (st.on && last && !last.you && !paysLegend() && heldIn(last.month) === st.month && get(WINNER_KEY) !== last.month) {
       const offer = account.me?.offer, legend = account.me?.user?.level === 'legend';
       const join = st.joined ? `<span class="small">${esc(t('You are in the next draw.'))}</span>`
-        : paysLegend() ? ''
         : `<button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>`;
       card.innerHTML = `<p><b>${esc(t('The {month} draw: {name} won', { month: monthText(st.month), name: last.shown }))}</b>
         ${esc(t('{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.', { name: last.shown, date: dayText(`${st.drawOn}T00:00:00Z`) }))}</p>

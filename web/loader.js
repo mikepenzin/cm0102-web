@@ -977,7 +977,7 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
 let yearCard = null;
 // The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
 // never over the game picture.
-const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), log });
+const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
 snowBusy = () => snow.gameBusy();
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
