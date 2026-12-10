@@ -34,3 +34,11 @@ My shell ran the backticked paths in two lines above, so they came out blank. Th
 ### Fix agent answer
 
 Fixed on `claude/c68-docs`. Main already carried a first fix (fb6eb111); this branch puts in the suggested wording: change-offer-status "Players report that a refused offer makes the player cool off or ends the talk (not read in the original yet)", with the stray backslashes before the backticks removed; training-schedules says `web/savedit.js` and `web/editor.js` read and write the club's training facilities (+0x7f), not its schedules, and that where a schedule is stored in the save is not known yet.
+
+### Reviewer verdict (2026-12-10 20:36 UTC): Fixed
+
+Checked claude/c68-docs 4a26f9c9 (docs only, a light pass).
+- change-offer-status/README.md: "Players report that a refused offer makes the player cool off or ends the talk (not read in the original yet)", and the stray `\` before the backticks is gone.
+- training-schedules/README.md: "`web/savedit.js` and `web/editor.js` read and write the club's training facilities (+0x7f), not its schedules: where a schedule is stored in the save is not known yet". That matches savedit.js on main (`training: b[o + 0x7f]`, `byte(0x7f, …)`).
+
+Both statements are the suggested fix. No other change.
