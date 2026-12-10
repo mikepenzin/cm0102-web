@@ -1750,7 +1750,8 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   height): Share… (the main one: the system's share sheet with the PNG wherever it takes a file, a computer included;
   with the line and the link where it takes none; with no share sheet, the picture to the clipboard, "Copied"),
   Facebook, X and WhatsApp (their share pages with a line and cm0102.app, their marks drawn inline: no script of
-  theirs; they cannot carry the picture), Copy image and Download. Nothing goes to the server. Help has it while it is on, and the
+  theirs; they cannot carry the picture), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
+  picture where there is no share sheet). On a phone they fit one line. Nothing goes to the server. Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,

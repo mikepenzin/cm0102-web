@@ -204,9 +204,12 @@ try {
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
     check('the card: Download saves the PNG', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
-    check('the card: Share… is the main button, then Facebook, X and WhatsApp, Copy image and Download',
-      JSON.stringify(await p.$$eval('#yearcard-actions > *', (es) => es.map((e) => e.id || e.dataset.post))) === JSON.stringify(['yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-copy', 'yearcard-download'])
-      && await p.locator('#yearcard-share.primary').count() === 1);
+    check('the card: Share… is the main button, then Facebook, X, WhatsApp and Download (an icon); no Copy image',
+      JSON.stringify(await p.$$eval('#yearcard-actions > *', (es) => es.map((e) => e.id || e.dataset.post))) === JSON.stringify(['yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download'])
+      && await p.locator('#yearcard-share.primary').count() === 1 && await p.locator('#yearcard-copy').count() === 0);
+    const dl = await p.evaluate(() => { const d = document.getElementById('yearcard-download'), f = document.querySelector('[data-post="facebook"]').getBoundingClientRect(), b = d.getBoundingClientRect();
+      return { label: d.getAttribute('aria-label'), title: d.title, icon: Boolean(d.querySelector('svg')), text: d.textContent.trim(), sameSize: Math.abs(b.width - f.width) < 1 && Math.abs(b.height - f.height) < 1 }; });
+    check('the card: Download is an icon button, named Download, the size of the social icons', dl.label === 'Download' && dl.title === 'Download' && dl.icon && !dl.text && dl.sameSize, JSON.stringify(dl));
     const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => a.href));
     check('the card: each site\'s share page with the line and cm0102.app', hrefs.length === 3 && hrefs.every((h) => /cm0102\.app/.test(decodeURIComponent(h)))
       && /^https:\/\/www\.facebook\.com\/sharer/.test(hrefs[0]) && /^https:\/\/x\.com\/intent\/post/.test(hrefs[1]) && /^https:\/\/wa\.me\//.test(hrefs[2]), hrefs.join(' '));
@@ -216,10 +219,6 @@ try {
     await p.click('#yearcard-share');
     const viaShare = await p.waitForFunction(async () => (await navigator.clipboard.read()).some((i) => i.types.includes('image/png')), null, { timeout: 5000 }).then(() => true, () => false);
     check('the card: with no share sheet, Share… copies the picture', !noSheet || viaShare, `share sheet here: ${!noSheet}`);
-    await p.click('#yearcard-copy');
-    const copied = await p.waitForFunction(() => /Copied/.test(document.body.innerText), null, { timeout: 5000 }).then(() => true, () => false);
-    const types = await p.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types)).catch(() => []);
-    check('the card: Copy image puts the PNG on the clipboard, and says Copied', copied && types.includes('image/png'), JSON.stringify(types));
 
     await p.click('#yearcard-close');
     // Settings' switch turns the hat (and the snow) off.
@@ -245,8 +244,13 @@ try {
       const inView = (id) => { const b = r(id); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
       return { social: ['facebook', 'x', 'whatsapp'].every((k) => { const b = document.querySelector(`[data-post="${k}"]`).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }),
         share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
-        primary: document.getElementById('yearcard-share').classList.contains('primary') };
+        primary: document.getElementById('yearcard-share').classList.contains('primary'),
+        oneLine: (() => { const m = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max(...m) - Math.min(...m) < 3; })(),
+        note: (() => { const n = document.querySelector('#yearcard-body .yc-note'), b = document.getElementById('yearcard-body').getBoundingClientRect(), nb = n.getBoundingClientRect();
+          return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
+    check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
+    check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');

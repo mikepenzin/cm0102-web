@@ -494,6 +494,10 @@
     background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
   @media (hover: hover) and (pointer: fine) { #yearcard .yc-social:hover { border-color: var(--muted, #888); } }
   #yearcard .yc-social svg { display: block; }
+  /* The note under the card wraps (an iPhone cut it at "nothing is sent"). */
+  #yearcard .yc-note { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+  /* A phone: Share… and the four icons on one line, Close under them. */
+  @media (max-width: 600px) { #yearcard .yc-actions { flex-wrap: nowrap; gap: 6px; } #yearcard .yc-social { width: 38px; } }
   @media (max-width: 600px) { #yearcard .yc-canvas { height: min(450px, calc(100dvh - 520px)); min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }

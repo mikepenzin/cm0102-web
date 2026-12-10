@@ -32,6 +32,7 @@ const POSTS = [
     + '<path fill="#fff" d="M17.3 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.6-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.8.4 3.5 3.5 0 0 0-1.1 2.6c0 1.5 1.1 3 1.3 3.2.2.2 2.2 3.3 5.2 4.6 1.9.8 2.7.9 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3Z"/>'],
 ];
 const SHARE_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
+const DOWNLOAD_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/>';
 const svg = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
@@ -141,28 +142,27 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>`;
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>`;
     const canvas = $('yearcard-canvas');
     drawCard(canvas, s);
     canvas.setAttribute('aria-label', t('My {year} in CM', { year: YEAR }));
     showActions(canvas);
   }
 
-  // The footer's buttons (index.html #yearcard-actions), always in view beside Close: Share… (the main one), Facebook,
-  // X and WhatsApp (their share pages, with a line and the site's address), then Copy image (where the clipboard takes
-  // a PNG) and Download.
+  // The footer's buttons (index.html #yearcard-actions), always in view beside Close, on one line on a phone: Share… (the
+  // main one, the only one that carries the picture), Facebook, X and WhatsApp (their share pages, with a line and the
+  // site's address), and Download as an icon (the owner, 10 December 2026: no Copy image button; Share… still copies
+  // the picture where there is no share sheet).
   const actions = $('yearcard-actions');
   const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
   function showActions(canvas) {
     actions.innerHTML = `<button type="button" class="primary yc-share" id="yearcard-share">${svg(SHARE_ICON)}<span>${esc(t('Share…'))}</span></button>
       ${POSTS.map(([key, name, url, icon]) => `<a class="button yc-social" data-post="${key}" href="${esc(url(postText(), SITE_URL))}" target="_blank" rel="noopener"
         aria-label="${esc(name)}" title="${esc(name)}">${svg(icon)}</a>`).join('')}
-      ${canCopy() ? `<button type="button" id="yearcard-copy">${esc(t('Copy image'))}</button>` : ''}
-      <button type="button" id="yearcard-download">${esc(t('Download'))}</button>`;
+      <button type="button" class="yc-social" id="yearcard-download" aria-label="${esc(t('Download'))}" title="${esc(t('Download'))}">${svg(DOWNLOAD_ICON)}</button>`;
     actions.hidden = false;
     const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
     $('yearcard-share').onclick = () => share(png);
-    $('yearcard-copy')?.addEventListener('click', () => copy(png));
     $('yearcard-download').onclick = () => download(png);
     for (const a of actions.querySelectorAll('[data-post]')) a.addEventListener('click', () => log(`page: year card: shared to ${a.dataset.post}`));
   }
