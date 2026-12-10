@@ -1542,4 +1542,6 @@ export default {
   "{trophies} trophies in {n} season. Nobody saw you coming.": {"one":"{trophies} trofei in {n} stagione. Nessuno ti ha visto arrivare.","many":"{trophies} trofei in {n} stagioni. Nessuno ti ha visto arrivare.","other":"{trophies} trofei in {n} stagioni. Nessuno ti ha visto arrivare."},
   "{name} · {n} goal": {"one":"{name} · {n} gol","many":"{name} · {n} gol","other":"{name} · {n} gol"},
   "win": {"one":"vittoria","many":"vittorie","other":"vittorie"},
+  "win rate": "vittorie",
+  "goals a match": "gol a partita",
 };

@@ -312,16 +312,20 @@ export function drawSlideArt(canvas, v, { t, font }) {
     y += 90; c.font = font(40, 400); c.fillStyle = 'rgba(255,255,255,0.85)';
     c.fillText(v.bar.labels[0], X, y); c.textAlign = 'center'; c.fillText(v.bar.labels[1], W / 2, y); c.textAlign = 'right'; c.fillText(v.bar.labels[2], W - X, y); c.textAlign = 'left';
   }
-  if (v.stats?.length) {
+  // The stats in a row (a new row where one would run past the side).
+  const stats = () => {
     y += 170; let x = X;
     for (const [n, label] of v.stats) {
+      c.font = font(120, 900); const w1 = c.measureText(String(n)).width; spaced(c, 3); c.font = font(34, 400); const w2 = c.measureText(label.toUpperCase()).width; spaced(c, 0);
+      const w = Math.max(w1, w2);
+      if (x > X && x + w > W - X) { x = X; y += 190; }
       c.fillStyle = '#ffffff'; c.font = font(120, 900); c.fillText(String(n), x, y);
       spaced(c, 3); c.font = font(34, 400); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillText(label.toUpperCase(), x, y + 56); spaced(c, 0);
-      c.font = font(120, 900); const w1 = c.measureText(String(n)).width; c.font = font(34, 400);
-      x += Math.max(w1, c.measureText(label.toUpperCase()).width) + 70;
+      x += w + 70;
     }
     y += 60;
-  }
+  };
+  if (v.stats?.length && !v.type) stats();
   if (v.chips?.length) {
     y += 60; let x = X;
     for (const chip of [...v.chips, ...(v.more ? [v.more] : [])]) {
@@ -336,6 +340,7 @@ export function drawSlideArt(canvas, v, { t, font }) {
   }
   if (v.type) { y += 90; kick(t('You are')); y += 130; c.font = font(130, 900); for (const l of wrap(c, v.type, MAXW)) { typeText(c, l, X, y, 130, font, MAXW); y += 136; } }
   if (v.line) { y += 24; para(v.line, 50, 400, 'rgba(255,255,255,0.85)', 1.35); }
+  if (v.stats?.length && v.type) { y += 40; stats(); }
   if (v.foot) { c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = font(42, 400); c.fillText(v.foot, X, H - 260); }
   // The picture's own foot: the story's title and the site.
   c.fillStyle = 'rgba(255,255,255,0.85)'; fit(c, font, t('My {year} in CM', { year: YEAR }), 40, 600, W / 2); c.fillText(t('My {year} in CM', { year: YEAR }), X, H - 110);

@@ -201,7 +201,17 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
         attacker: () => t('{goals} goals in {matches} matches. Defending was optional.', { goals: num(s.record.gf), matches: num(s.record.p) }),
         builder: () => t('Season by season, brick by brick. That is how it is done.'),
       }[s.type]();
-      return { back: 'purple', kicker: t('Your manager type'), type: typeName(s.type, t), line };
+      // The numbers that earned the title (review C94's note: the slide was empty under its line).
+      const r = s.record, rate = r.p ? [`${Math.round((100 * r.w) / r.p)}%`, t('win rate')] : null;
+      const trophies = [num(s.trophies.length), tn(s.trophies.length, { one: 'trophy', other: 'trophies' })];
+      const seasons = [num(s.seasons), tn(s.seasons, { one: 'season', other: 'seasons' })];
+      const stats = {
+        winner: [trophies, rate, seasons],
+        spender: [s.signing ? [fee(s.signing.fee), t('Biggest signing')] : null, rate, seasons],
+        attacker: [[num(r.gf), t('goals scored')], r.p ? [(r.gf / r.p).toLocaleString(language() === 'en' ? 'en-GB' : language(), { maximumFractionDigits: 1 }), t('goals a match')] : null, rate],
+        builder: [seasons, r.p ? [num(r.w), tn(r.w, { one: 'win', other: 'wins' })] : null, trophies],
+      }[s.type].filter(Boolean);
+      return { back: 'purple', kicker: t('Your manager type'), type: typeName(s.type, t), line, stats };
     }
     default: return { back: 'green' };
   }
@@ -283,9 +293,27 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const stats = v.stats ? `<div class="ys-stats">${v.stats.map(([n, l]) => `<div><b>${esc(n)}</b>${esc(l)}</div>`).join('')}</div>` : '';
     const chips = v.chips ? `<div class="ys-chips">${v.chips.map((c) => `<span>${v.chipsRaw ? raw(c) : esc(c)}</span>`).join('')}${v.more ? `<span>${esc(v.more)}</span>` : ''}</div>` : '';
     const type = v.type ? `<div class="ys-k ys-you">${esc(t('You are'))}</div><div class="ys-type">${esc(v.type)}</div>` : '';
-    return `<div class="ys-slide ys-s-${kind} ys-bg-${v.back}${v.snow ? ' ys-snow' : ''}" data-slide="${kind}">
-      ${p('ys-k', v.kicker)}${v.bigFirst ? big + head : head + big}${score}${p('ys-teams', v.teams)}${p('ys-p', v.sub, v.subRaw)}${bar}${stats}${chips}${type}${p('ys-p', v.line)}
-      ${v.foot ? `<div class="ys-foot-line">${esc(v.foot)}</div>` : ''}</div>`;
+    return `<div class="ys-slide ys-s-${kind} ys-bg-${v.back}${v.snow ? ' ys-snow' : ''}" data-slide="${kind}"><div class="ys-in">
+      ${p('ys-k', v.kicker)}${v.bigFirst ? big + head : head + big}${score}${p('ys-teams', v.teams)}${p('ys-p', v.sub, v.subRaw)}${bar}${v.type ? '' : stats}${chips}${type}${p('ys-p', v.line)}${v.type ? stats : ''}
+      ${v.foot ? `<div class="ys-foot-line">${esc(v.foot)}</div>` : ''}</div></div>`;
+  }
+
+  // A slide is laid out for a tall frame; in a short one (a phone in landscape, a low window) its words and numbers are
+  // shrunk together (CSS zoom) until the last of them ends above the slide's bottom and inside its side (review C94).
+  function fitSlide() {
+    const slide = body.querySelector('.ys-slide'), inner = slide?.querySelector('.ys-in');
+    if (!inner) return;
+    inner.style.zoom = '';
+    const pad = (side) => parseFloat(getComputedStyle(slide)[`padding${side}`]) || 0;
+    for (let i = 0, z = 1; i < 8; i++) {
+      const b = slide.getBoundingClientRect(), top = inner.getBoundingClientRect().top, left = inner.getBoundingClientRect().left;
+      const bottom = b.bottom - pad('Bottom'), right = b.right - pad('Right');
+      const kids = [...inner.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
+      const low = Math.max(top, ...kids.map((r) => r.bottom)), wide = Math.max(left, ...kids.map((r) => r.right));
+      if (low <= bottom + 0.5 && wide <= right + 0.5) break;
+      z *= Math.max(0.4, Math.min((bottom - top) / Math.max(1, low - top), (right - left) / Math.max(1, wide - left))) * 0.98;
+      inner.style.zoom = String(z);
+    }
   }
 
   function draw() {
@@ -305,7 +333,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const final = kind === 'final';
     skip.hidden = final; slideShare.hidden = final;
     frame.classList.toggle('ys-on-final', final);
-    if (!final) { body.innerHTML = slideHtml(kind); return; }
+    if (!final) { body.innerHTML = slideHtml(kind); fitSlide(); return; }
     body.innerHTML = `<div class="ys-slide ys-bg-green ys-final" data-slide="final">
       <div class="ys-k">${esc(t('That was your year'))}</div><div class="ys-t">${esc(t('Show it off.'))}</div>
       <div class="ys-cardbox"><canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas></div>
@@ -357,8 +385,12 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   onLanguage(() => { if (dialog.open) draw(); });
   // Fitted again at each change of the frame's width (a turned phone, a resized window) and once the fonts are in.
   let fitWidth = 0;
-  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; if (dialog.open) stackRow(); } }).observe(frame);
-  document.fonts?.ready?.then(() => { if (dialog.open) stackRow(); }).catch(() => {});
+  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => {
+    if (!dialog.open) return;
+    fitSlide();
+    const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; stackRow(); }
+  }).observe(frame);
+  document.fonts?.ready?.then(() => { if (dialog.open) { stackRow(); fitSlide(); } }).catch(() => {});
 
   // A slide as a picture to share (9:16): the slide's own words, the story's title and the site; the card's link.
   slideShare.onclick = async () => {

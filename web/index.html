@@ -505,6 +505,9 @@
   #yearcard .ys-slide { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
     padding: calc(max(14px, env(safe-area-inset-top)) + 62px) 28px calc(64px + env(safe-area-inset-bottom)); }
   #yearcard .ys-slide > * { flex: none; position: relative; }
+  /* The slide's words and numbers, shrunk together where the frame is short (yearcard.js fitSlide; review C94). */
+  #yearcard .ys-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #yearcard .ys-in > * { flex: none; position: relative; }
   @media (prefers-reduced-motion: no-preference) {
     #yearcard .ys-slide { animation: ys-in .35s ease-out both; }
     @keyframes ys-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -536,7 +539,8 @@
   #yearcard .ys-bar { height: 14px; border-radius: 7px; background: rgba(255,255,255,.15); margin-top: 22px; overflow: hidden; display: flex; }
   #yearcard .ys-bar i:nth-child(1) { background: #3ddc84; } #yearcard .ys-bar i:nth-child(2) { background: #9aa; } #yearcard .ys-bar i:nth-child(3) { background: #e5484d; }
   #yearcard .ys-row { display: flex; justify-content: space-between; font-size: 15px; margin-top: 8px; opacity: .85; }
-  #yearcard .ys-stats { display: flex; gap: 24px; margin-top: 20px; }
+  #yearcard .ys-stats { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; }
+  #yearcard .ys-s-type .ys-stats { margin-top: 28px; }
   #yearcard .ys-stats div { font-size: 13px; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
   #yearcard .ys-stats b { display: block; font-size: 44px; font-weight: 900; letter-spacing: 0; opacity: 1; }
   #yearcard .ys-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
@@ -566,6 +570,25 @@
   #yearcard .yc-social { width: 48px; color: #fff; border: 0; }
   #yearcard .yc-stack { justify-content: space-between; }
   #yearcard .yc-stack .yc-share { flex-basis: 100%; }
+  /* A short frame (review C94): the card's screen tighter; a phone in landscape: a wider frame, and the card's screen in
+     two columns, the card on the left at the frame's height, the words and buttons on the right. */
+  @media (max-height: 640px) {
+    #yearcard .ys-final { padding-top: calc(max(14px, env(safe-area-inset-top)) + 50px); }
+    #yearcard .ys-t { font-size: 24px; margin: 2px 0 8px; }
+    #yearcard .yc-note { font-size: 11px; margin-top: 8px; line-height: 1.3; }
+    #yearcard .yc-actions { margin-top: 10px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #yearcard .ys-frame { width: min(100%, 780px); }
+    #yearcard .ys-slide { padding-top: calc(max(14px, env(safe-area-inset-top)) + 34px); padding-bottom: calc(50px + env(safe-area-inset-bottom)); padding-right: 64px; }
+    #yearcard .ys-s-intro .ys-h { margin-top: 8px; }
+    #yearcard .ys-final { display: grid; grid-template-columns: calc((100dvh - 70px) * 0.8) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto;
+      column-gap: 24px; align-items: start; padding: calc(max(14px, env(safe-area-inset-top)) + 40px) 24px 16px; }
+    #yearcard .ys-final .ys-cardbox { grid-column: 1; grid-row: 1 / -1; height: 100%; }
+    #yearcard .ys-final > :not(.ys-cardbox) { grid-column: 2; }
+    #yearcard .ys-final .yc-note { text-align: left; margin: 8px 0 0; align-self: end; }
+    #yearcard .ys-final .yc-actions { align-self: end; }
+  }
   #yearcard .yc-social:focus-visible, #yearcard .yc-share:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #yearcard .yc-post-facebook { background: #1877F2; } #yearcard .yc-post-x { background: #000; border: 1px solid #444; }
   #yearcard .yc-post-whatsapp { background: #25D366; } #yearcard .yc-download { background: #1f2630; }

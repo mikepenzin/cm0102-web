@@ -454,6 +454,35 @@ try {
     check('the story: no page errors', !errors.length, errors.join(' | '));
     await ctx.close();
   }
+  // Review C94: every slide fits its frame, whatever its shape: on a phone in landscape, a short laptop window and a
+  // small phone, no element of any slide past the slide's bottom or its side, and the card at least 200 px tall.
+  for (const [name, view, lang] of [['an iPhone 13 in landscape', { ...devices['iPhone 13 landscape'] }], ['a laptop window of 1280 x 600', { viewport: { width: 1280, height: 600 } }],
+    ['a small phone (320 x 568)', { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ['a small phone (320 x 568) in German', { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }, 'de']]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, ...(lang ? { 'cm0102-lang': lang } : {}) }, view, rich: true, reduced: true });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    const out = [];
+    let card = 0, kinds = [];
+    for (let i = 0; i < 12; i++) {
+      await p.waitForTimeout(120);
+      const m = await p.evaluate(() => {
+        const slide = document.querySelector('#yearcard-body .ys-slide'), b = slide.getBoundingClientRect();
+        const past = [...slide.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && (r.bottom > b.bottom + 0.5 || r.right > b.right + 0.5); })
+          .map((e) => e.className || e.tagName);
+        const c = document.getElementById('yearcard-canvas');
+        return { slide: slide.dataset.slide, past: [...new Set(past)].slice(0, 6), card: c ? Math.round(c.getBoundingClientRect().height) : 0 };
+      });
+      kinds.push(m.slide);
+      if (SHOTS && /iPhone/.test(name) && ['work', 'type', 'final'].includes(m.slide)) await shot(p, `story-landscape-${m.slide}`);
+      if (m.past.length) out.push(`${m.slide}: ${m.past.join(', ')}`);
+      if (m.slide === 'final') { card = m.card; break; }
+      await p.keyboard.press('ArrowRight');
+    }
+    check(`C94, ${name}: every slide whole in its frame, nothing past its bottom or side`, kinds.length === 10 && !out.length, JSON.stringify(out));
+    check(`C94, ${name}: the card at least 200 px tall`, card >= 200, `${card} px`);
+    await ctx.close();
+  }
   // The story in the ten languages: each slide's words are its language's (none left in English, names aside), and
   // nothing runs off the side of a phone.
   {

@@ -1542,4 +1542,6 @@ export default {
   "{trophies} trophies in {n} season. Nobody saw you coming.": {"one":"{trophies} troféus em {n} temporada. Ninguém viu você chegando.","many":"{trophies} troféus em {n} temporadas. Ninguém viu você chegando.","other":"{trophies} troféus em {n} temporadas. Ninguém viu você chegando."},
   "{name} · {n} goal": {"one":"{name} · {n} gol","many":"{name} · {n} gols","other":"{name} · {n} gols"},
   "win": {"one":"vitória","many":"vitórias","other":"vitórias"},
+  "win rate": "aproveitamento",
+  "goals a match": "gols por jogo",
 };

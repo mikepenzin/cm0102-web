@@ -1542,4 +1542,6 @@ export default {
   "{trophies} trophies in {n} season. Nobody saw you coming.": {"one":"{trophies} prijzen in {n} seizoen. Niemand zag je aankomen.","other":"{trophies} prijzen in {n} seizoenen. Niemand zag je aankomen."},
   "{name} · {n} goal": {"one":"{name} · {n} doelpunt","other":"{name} · {n} doelpunten"},
   "win": {"one":"overwinning","other":"overwinningen"},
+  "win rate": "winstpercentage",
+  "goals a match": "goals per wedstrijd",
 };

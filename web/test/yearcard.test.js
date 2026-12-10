@@ -88,6 +88,16 @@ test('the story: every slide in the owner\'s order when the saves have it all, t
   assert.equal(slideView('night', s, i18n).teams, 'Liverpool v Manchester United');
   assert.equal(slideView('cabinet', s, i18n).chips[0], '🏆 English Premier Division ×2');
   assert.equal(slideView('type', s, i18n).type, 'The Serial Winner');
+  assert.deepEqual(slideView('type', s, i18n).stats, [['6', 'trophies'], ['65%', 'win rate'], ['3', 'seasons']], 'the numbers that earned the title (C94)');
+});
+
+test('the type slide\'s numbers for each type, none for what the saves lack', () => {
+  const base = { careers: 1, seasons: 2, trophies: [], signing: { fee: 20e6 }, record: rec(20, 10, 5, 5, 50, 20), clubs: ['X'] };
+  const v = (type, more = {}) => slideView('type', { ...base, ...more, type }, i18n).stats.map(([, l]) => l);
+  assert.deepEqual(v('spender'), ['Biggest signing', 'win rate', 'seasons']);
+  assert.deepEqual(v('attacker'), ['goals scored', 'goals a match', 'win rate']);
+  assert.deepEqual(v('builder'), ['seasons', 'wins', 'trophies']);
+  assert.deepEqual(v('builder', { record: rec(0, 0, 0, 0, 0, 0) }), ['seasons', 'trophies'], 'no matches: no wins');
 });
 
 test('the story skips a slide the saves have nothing for; no career: no slides', () => {

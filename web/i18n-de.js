@@ -1542,4 +1542,6 @@ export default {
   "{trophies} trophies in {n} season. Nobody saw you coming.": {"one":"{trophies} Titel in {n} Saison. Keiner hat dich kommen sehen.","other":"{trophies} Titel in {n} Saisons. Keiner hat dich kommen sehen."},
   "{name} · {n} goal": {"one":"{name} · {n} Tor","other":"{name} · {n} Tore"},
   "win": {"one":"Sieg","other":"Siege"},
+  "win rate": "Siegquote",
+  "goals a match": "Tore pro Spiel",
 };

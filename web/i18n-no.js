@@ -1542,4 +1542,6 @@ export default {
   "{trophies} trophies in {n} season. Nobody saw you coming.": {"one":"{trophies} troféer på {n} sesong. Ingen så deg komme.","other":"{trophies} troféer på {n} sesonger. Ingen så deg komme."},
   "{name} · {n} goal": {"one":"{name} · {n} mål","other":"{name} · {n} mål"},
   "win": {"one":"seier","other":"seire"},
+  "win rate": "seiersprosent",
+  "goals a match": "mål per kamp",
 };
