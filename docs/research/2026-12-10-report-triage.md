@@ -12,7 +12,82 @@ Where an "open" report (not marked "ask Claude") shows the same cause, it is nam
 Engine versions are base-36 build times: mxc65lds 6 Dec 18:22, mxd77jrc 7 Dec 11:40, mxdgzz9c 7 Dec 16:14,
 mxe8s014 8 Dec 05:12, mxeha108 8 Dec 09:10 (the live JSPI engine), mxehdqhs 8 Dec 09:12 (live Asyncify), all UTC.
 
-GROUP1_PLACEHOLDER
+## 1. Game errors "ended with code 70": league..cpp 3215 and Cup..cpp 1139
+
+### Evidence
+
+- 2026-12-09/1796795112962-8mrr5t (ChromeOS, mxeha108, save sent): boxes `league..cpp 3214` (at 0x685e5e) and
+  `league..cpp 3215` (at 0x685ebe), then `bad call to 0 from 0x48e1b5, day 189 of 2003` (9 July 2003). The same visit
+  had shown `league..cpp 4836` (at 0x6890d6) while the save loaded. Two "open" reports of the same player give the same
+  box: 2026-12-09/1796795092794-3swovq and 2026-12-09/1796780603845-cebo64.
+- 2026-12-08/1796751328957-4amle8 (Android, mxeha108, save sent): box `Cup..cpp 1139` (at 0x51a261), then
+  `bad call to 0x83828180 from 0x48e1b5, day 42 of 2003` (12 February 2003).
+- Both games: 2001/02 with changing rules on, in 2003, and the load made the new competitions
+  new_concacaf_gold_cup, new_goldcup_qual, new_acn_qual and new_asian_qual for 2003 (this fork's
+  season_comps/season_gold_cup code). The Cup game logged, just before its box, "national fill" lines for the
+  under-21 squads of the United States, Trinidad and Tobago, Jamaica and Mexico (CONCACAF).
+
+### What the original checks (code read in cm0102.exe 3.9.68, sha256 of the manifest)
+
+- **League::add_result 0x685d30** (league.cpp). `esi` = the League, `edi` = the Fixture. At 0x685dc4 it reads the
+  League's +0x44 (the index of this object as a stage; 0xff = the competition itself). If 0xff and the fixture's stage
+  byte +0x42 is not 0xff, then at 0x685ddb–0x685de7: `movsx ecx, byte [fixture+0x42]; cmp ecx, [league+0x30]; jg
+  error; test al, al; jl error`. In range, it passes the fixture to `stage[+0xc][index]`'s vtable +4 (0x685dfa). Out of
+  range: two boxes, lines 0xc8e = 3214 and 0xc8f = 3215 (0x685e31, 0x685e91), and returns 0.
+- **Cup::process_fixture 0x51a150** (Cup.cpp): the same test on the Cup object, 0x51a1cd–0x51a1ed (`[ebp+0x44] ==
+  0xff`, fixture +0x42 against `[ebp+0x30]`), box line 0x473 = 1139 (0x51a235).
+- So both asserts say the same: **a played fixture names a stage of its competition that is past the competition's
+  current stage (+0x30) or negative.** +0x30 is the index of the last stage the competition has made: this fork's
+  `season_intl_copa.c:797` writes it when it makes the Gold Cup's knockout; the count of the stage array is +0x2c
+  (`rt_intl_copa_stages`, `season_intl_copa.c:232-245`).
+- **Then the crash:** Comp::get_fixture_match_importance 0x48e190 does no range test: `movsx eax, byte [fixture+0x42];
+  mov ecx, [comp+0xc]; mov ecx, [ecx+eax*4]` and calls that stage's vtable +0x54 (0x48e1b2, return 0x48e1b5). A stage
+  slot never made is 0 ("bad call to 0", the League game); an index past the array reads whatever follows it ("bad
+  call to 0x83828180", the Cup game). That is the code 70.
+- **The load box league..cpp 4836**: in the League load path after League::load_from_temp_file 0x687b10 (not named in
+  the map), 0x689034–0x6890d1 reads two words into +0x38 and +0x36; when +0x36 is not 0 it allocates
+  `(short)[+0x38] * 6` bytes (0x689061, 0x689067) and asserts at 0x6890d1 if that gives nothing, i.e. +0x38 is 0 or
+  negative while +0x36 is not. The save itself already held a League with inconsistent counts. Its stack words hold
+  0x5e0708 (inside the copa_america constructor 0x5e0660), the class of the Gold Cup.
+
+### Cause (best hypothesis, medium)
+
+This fork's international competitions of 2003, the Gold Cup above all. The original's copa_america class holds 3
+groups (stage index 2 is the knockout); this fork gives the 2002 and 2003 Gold Cups 4 groups of 3
+(`season_gold_cup.c` header, `season_intl_copa.c` gold_brackets, docs/research/2026-10-18-gold-cup-class.md item 1:
+"It cannot hold the 2002 and 2003 editions"), changes the stage count and array at the season start
+(`rt_intl_copa_stages`) and writes +0x30 itself. A fixture of a group or knockout stage whose index is above the
+object's +0x30, or a stage slot left 0, gives exactly these boxes and this crash. 9 July 2003 is the week of the 2003
+Gold Cup (12-27 July, moved by the fork's date shift). The same family shows on the live engine in group 2 (the Gold
+Cup of 2005 "no bracket" then memory access out of bounds). For the Cup game (12 February 2003) the competition is not
+known: it is a Cup-class object with stages; the CONCACAF under-21 lines just before point at one of the new 2003
+competitions (Gold Cup qualifying), not proven. Not caused by the Bosman options (none of these is a gated option) or
+by the real new players. The base game (changing rules off) never makes these objects.
+
+### Reproduction
+
+- Built the native engine of main (be3ab07) here, with the clean files, and loaded both sent saves headless
+  (`tests/fixtures/fixtures.py`'s load steps, `-seed 1`, test clock).
+- Save of 8mrr5t (26 June 2003): **the box league..cpp 4836 at 0x6890d6 reproduces at every load**, with the same
+  stack as the player's.
+- Neither run reached the failing day: the script's Space and Return did not move the loaded game on (the first-news
+  wait timed out; the game wanted a click on Continue Game). What is needed: a step file that clicks Continue Game (or
+  Go on Holiday from the loaded screen) for 15 days (8mrr5t) and 6 days (4amle8), with `RECOMP_SEASON_INTL_LOG=1`, and
+  a log line in League::add_result / Cup::process_fixture's error path naming the competition (record name at +4) and
+  the fixture's stage byte against +0x2c and +0x30. Both saves are in the bucket with their reports; nothing to ask the
+  players.
+
+### Proposed fix
+
+1. Diagnosis first (small, engine code, strongest model): the log line above, and the reproduction to the day.
+2. Then the fix where the stage goes wrong (likely `season_intl_copa.c` / `season_gold_cup.c`: +0x30 and the array of
+   a 4-group edition, kept and reloaded the same way), with a test that plays a changing-rules game through the 2003
+   Gold Cup. Medium size; risk high (game code, saves already written with the bad state: the fix must also accept a
+   save like 8mrr5t's, whose League already fails the 4836 load test).
+3. Optional guard (small): Comp::get_fixture_match_importance with a stage index outside +0x2c, or a 0 slot, falls back
+   to the competition itself instead of calling through garbage. It turns a crash into the original's box only; it
+   changes no game decision of a sound game, but it is game code (same-save check).
+Needs the owner: no (a crash fix). Players affected so far: two, plus the Android one of group 2.
 
 ## 2. "The game stopped: RuntimeError: memory access out of bounds"
 
@@ -166,3 +241,18 @@ Two different crashes, not one:
 - **Proposed:** a check run, page only: Playwright at 1280x593, Classic, a new game's first screens and a click on
   each; then Widescreen in Settings and a reload. Small (Sonnet). If Classic does not answer clicks at that size, a
   fix in layout.js / touch.js. No answer to the player until then.
+
+## Summary for the orchestrator
+
+| Group | Cause | Confidence | Next step |
+|---|---|---|---|
+| 1 code 70 | a fixture's stage past its competition's stage; this fork's 2003 Gold Cup (4 groups) | medium | diagnosis log + reproduction to the day from the two sent saves, then the fix (engine, strongest model) |
+| 2a OOB, Cup ties, Windows | unknown; this fork's cup tie move just before | low-medium | holiday test into November 2002 with changing rules |
+| 2b OOB, match engine, Mac | unknown; not seen since mxdgzz9c | low | keep open |
+| 2 on mxeha108 (Android) | Gold Cup 2005 "no bracket" | medium | with group 1 |
+| 3a Firefox "ended without an error" | Firefox ends the engine on memory (7 reports, Firefox only) | low-medium | memory numbers in that log line; then Asyncify or a smaller reserve on Firefox (owner) |
+| 3b Android sudden stops | background tab discarded | high (2), low (1) | wording of the sudden stop; match grid lines to their author |
+| 3c ChromeOS 2 GB | memory | high | device-memory warning for 2 GB and less |
+| 3d Safari 27 iPhone | editor of a 152k-player data set beside the engine | high | editor on iPhone/iPad: refuse or free the engine first (owner) |
+| 4 looin4 | save likely still in the vault | medium | an answer to the player (owner sends) |
+| 4 zmussj | unknown; display mode applies on reload | low | Playwright check at 1280x593 Classic |
