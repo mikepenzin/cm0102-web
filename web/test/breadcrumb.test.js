@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, closedInBackground } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -276,4 +276,20 @@ test('the download breadcrumb names the user folder\'s sub-steps and what came i
   for (const phase of ['files into memory', 'vault open', 'vault restore', 'user folder read', 'cloud saves']) assert.equal(cleanDownload({ phase }).phase, phase);
   assert.equal(cleanDownload({ hooked: 'yes' }).hooked, undefined);
   assert.match(downloadLines({ dl: { phase: 'vault open', hooked: true } })[0], /the engine's reads hooked/);
+});
+
+test('closedInBackground: an Android visit that was in the background when it stopped (the phone freed its memory)', () => {
+  assert.equal(closedInBackground({ step: 'in the game', away: true, android: true }), true);
+  assert.equal(closedInBackground({ step: 'in the game', android: true }), false, 'in front: a real stop');
+  assert.equal(closedInBackground({ step: 'in the game', away: true }), false, 'a computer: no such word');
+  assert.equal(closedInBackground({ step: 'in the game', away: true, device: 'iPhone' }), false, 'iOS has its own line');
+  assert.equal(closedInBackground(null), false);
+});
+
+test('the visit mark keeps that the device was an Android phone, and that it went to the background', () => {
+  const storage = store(), a = mountVisitMark({ storage, id: 'a' });
+  a.begin({ step: 'in the game', android: true });
+  a.away(true);
+  const last = mountVisitMark({ storage, id: 'b' }).takeLastStop();
+  assert.equal(closedInBackground(last), true);
 });

@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, closedInBackground, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -2297,6 +2297,12 @@ async function start() {
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
+  // The phone says nothing to the page: an Android phone's visit that was in the background is told in plain words (the
+  // report still goes, as before).
+  if (closedInBackground(lastStop)) {
+    log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
+    warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
+  }
   if (lastStop?.away && !lastStop.cloudFile) {
     log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
   } else if (lastStop) {
@@ -2363,7 +2369,7 @@ async function start() {
   }
   if (!await myTurn()) return;
   visitBegan = Date.now();
-  visit.begin({ step: toGet > 0 ? 'downloading the game files' : 'reading the game files', device: appleMobile() ?? undefined, engine: info.chosen.suspend ?? undefined });
+  visit.begin({ step: toGet > 0 ? 'downloading the game files' : 'reading the game files', device: appleMobile() ?? undefined, android: /Android/.test(navigator.userAgent) || undefined, engine: info.chosen.suspend ?? undefined });
   overlay(() => `<h1>${toGet > 0 ? t('Loading the game files') : t('Starting')}</h1><div class="bar"><i id="bar-fill"></i></div><div class="small" id="bytes"></div>`);
   status(() => t('Loading the game files…'));
   const t0 = performance.now();
