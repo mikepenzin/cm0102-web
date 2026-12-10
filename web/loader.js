@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -1901,7 +1901,10 @@ function runEngine(files, info) {
           r.catch((e) => {
             if (quiet(e)) return;
             running = false;
-            if (e === undefined || e === null) log(`page: the engine's run ended with ${e} and no error (no stack: the browser gave none)`);
+            if (e === undefined || e === null) {
+              log(`page: the engine's run ended with ${e} and no error (no stack: the browser gave none)`);
+              log(memoryNowLine({ module: window.Module ?? null }));     // Firefox: was memory high? (the log keeps only the last lines)
+            }
             logStack(e);
             fail({ key: 'The game stopped' }, e === undefined || e === null
               ? { key: 'the engine ended without an error message. Send to the developer: the log says what it did last.' } : String(e));

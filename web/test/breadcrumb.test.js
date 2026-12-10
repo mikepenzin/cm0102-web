@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -276,4 +276,11 @@ test('the download breadcrumb names the user folder\'s sub-steps and what came i
   for (const phase of ['files into memory', 'vault open', 'vault restore', 'user folder read', 'cloud saves']) assert.equal(cleanDownload({ phase }).phase, phase);
   assert.equal(cleanDownload({ hooked: 'yes' }).hooked, undefined);
   assert.match(downloadLines({ dl: { phase: 'vault open', hooked: true } })[0], /the engine's reads hooked/);
+});
+
+test('memoryNowLine: the numbers of the moment the engine ended with no error (Firefox), numbers only', () => {
+  assert.equal(memoryNowLine({ module: engine, perf }), 'page: memory when the engine ended: engine memory 1920 MB, guest heap high-water 1264 MB, JavaScript heap 80 of 4096 MB');
+  assert.equal(memoryNowLine({ module: engine, perf: {} }), 'page: memory when the engine ended: engine memory 1920 MB, guest heap high-water 1264 MB', 'Firefox has no performance.memory');
+  assert.equal(memoryNowLine({ module: null, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)');
+  assert.equal(memoryNowLine({ module: { get HEAPU8() { throw new Error('gone'); } }, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)', 'a dead engine does not throw');
 });
