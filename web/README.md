@@ -1775,9 +1775,13 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     cached by their bytes (24 MB at most), one drawing at a time (at most 4 waiting), at most 120 drawings a minute in
     all and 30 from one address (an IPv6 /64 counts as one; the counts kept for 5000 addresses at most, the oldest
     dropped first); over any of these, the plain card from `yearcard-default.png`.
-  - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes, installed
-    in the image by `npm ci --omit=dev` (Dockerfile: its own layer, about 65 MB). Without it (not installed, or it
-    fails to load) the server starts as before and the picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
+  - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes. The stage
+    installs it on the host (`deploy/stage.mjs` `stageDeps`: `npm ci --omit=dev --os=linux --cpu=x64` into
+    `stage/deps/node_modules`, again only when the lock changes, the musl build dropped), and the Dockerfile only
+    copies it to `/app/node_modules` (its own layer, about 36 MB): the image build needs no network. It failed in a
+    cloud session, whose proxy and CA do not reach into `docker build` (the preview deploy of 10 December 2026).
+    `--no-deps` stages without it. Without it (not installed, or it fails to load) the server starts as before and the
+    picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
   - The card's line says "Made in your browser from your saved games: nothing is stored."
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).

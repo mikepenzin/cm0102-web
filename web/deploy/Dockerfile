@@ -14,10 +14,10 @@ COPY tools/ /app/tools/
 COPY build-web/ /app/build-web/
 # The Asyncify engine, for browsers without JSPI (empty when the stage had none).
 COPY build-web-asyncify/ /app/build-web-asyncify/
-# The server's one dependency (@napi-rs/canvas: the year card's link preview, yearlink.mjs), exactly as package-lock.json
-# pins it with its integrity hashes; its own layer, rebuilt only when the lock changes.
-COPY web/package.json web/package-lock.json /app/web/
-RUN cd /app/web && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# The server's one dependency (@napi-rs/canvas: the year card's link preview, yearlink.mjs), installed by the stage on the
+# host (stage.mjs stageDeps: npm ci against package-lock.json, linux x64), so this build needs no network. Node finds
+# /app/node_modules from /app/web. Its own layer, which changes only with the lock.
+COPY deps/node_modules/ /app/node_modules/
 COPY web/ /app/web/
 USER node
 CMD ["node", "web/server.mjs"]

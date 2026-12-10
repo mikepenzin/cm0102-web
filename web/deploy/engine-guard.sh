@@ -14,9 +14,9 @@ base="${1:?base commit}"; head="${2:?head commit}"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo"
 # Files the deploy may ship with the old engines: web/ except build files, the site, the agents' skills, docs except
-# docs/research/ (rules, clubs, function map: inputs of the season tables and the engine), tools/research/, and the
-# top-level .md files.
-ok='^(web/.*|site/.*|\.claude/.*|docs/.*|tools/research/.*|[^/]+\.md)$'
+# docs/research/ (rules, clubs, function map: inputs of the season tables and the engine), tools/research/, the
+# top-level .md files, .gitignore and the CI workflows (.github/: they build nothing the site serves).
+ok='^(web/.*|site/.*|\.claude/.*|docs/.*|tools/research/.*|[^/]+\.md|\.gitignore|\.github/.*)$'
 not_ok='^(web/.*\.cmake|web/.*CMakeLists\.txt|docs/research/.*)$'
 
 inputs="$(git show "$head:CMakeLists.txt" "$head:web/web.cmake" 2>/dev/null \

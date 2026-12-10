@@ -26,6 +26,8 @@ expect 1 'older-dated engine commit arriving by fast-forward stops' "$built" HEA
 git reset -q --hard "$built"
 echo b > web/page.js && c '2026-01-01T14:00:00Z' page
 expect 0 'a page change passes' "$built" HEAD
+mkdir -p .github/workflows && echo b > .github/workflows/web.yml && echo node_modules/ > .gitignore && git add -A && c '2026-01-01T14:30:00Z' ci
+expect 0 'the CI workflow and .gitignore pass (they build nothing: the 10 December 2026 preview deploy rebuilt for them)' "$built" HEAD
 echo b > docs/research/rules/x.tsv && c '2026-01-01T15:00:00Z' rules
 expect 1 'a season rules change stops (C7)' "$built" HEAD
 git reset -q --hard HEAD~1 && echo 'set(F 2)' > web/web.cmake && c '2026-01-01T15:00:00Z' cmake

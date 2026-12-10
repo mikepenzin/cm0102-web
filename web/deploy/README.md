@@ -96,6 +96,12 @@ engine `release.sh` and `stage.mjs` stop (a deploy without it locked those playe
 a player's report of 29 November 2026). `--jspi-only`, on either, deploys without it on purpose. To see what a live site
 serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them `/engine/asyncify/`.
 
+
+**The server's dependency** (`web/package-lock.json`: `@napi-rs/canvas`, the year card's link preview) is installed by
+the stage itself, on the machine that stages (`npm ci` for linux x64, the image's platform, also on a Mac), into
+`stage/deps/node_modules`. The Dockerfile only copies it, so the image build needs no network. The stage needs npm 9.6
+or later (for `--os` and `--cpu`) and the npm registry, and installs again only when the lock changes.
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and

@@ -9,7 +9,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
-import { stage } from '../deploy/stage.mjs';
+import { stage, stageDeps } from '../deploy/stage.mjs';
 
 let tmp, opts;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -31,7 +31,7 @@ before(() => {
   for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(build, 'seasons', `${t}.tsv`), `${t}\n`);
   writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=jspi\n');
   // Without an Asyncify build the stage stops unless told (--jspi-only): these tests stage the JSPI engine alone.
-  opts = { game, build, out: join(tmp, 'stage'), manifest, jspiOnly: true };
+  opts = { game, build, out: join(tmp, 'stage'), manifest, jspiOnly: true, deps: false };
 });
 
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -152,4 +152,41 @@ test('the stage refuses a game file that is not the clean file, and a missing en
 test('the stage names the folder problem: no folder, or the files one level deeper', async () => {
   await assert.rejects(stage({ ...opts, game: join(tmp, 'nowhere') }), /nowhere does not exist/);
   await assert.rejects(stage({ ...opts, game: tmp }), (err) => err.message.includes(`but ${join(tmp, 'game')} has`));
+});
+
+// The server's dependencies (stageDeps): installed on the host into deps/node_modules for the image (linux x64), so the
+// image build needs no network; again only when the lock changes; the musl build dropped. A stand-in npm writes what npm
+// ci would, and notes its arguments.
+test('the dependencies: npm ci for linux x64 on the host, into deps/, again only when the lock changes', () => {
+  const web = join(tmp, 'deps-web'), out = join(tmp, 'deps-stage'), calls = join(tmp, 'npm-calls.txt');
+  mkdirSync(web, { recursive: true });
+  writeFileSync(join(web, 'package.json'), '{"dependencies":{"@napi-rs/canvas":"1.1.1"}}');
+  writeFileSync(join(web, 'package-lock.json'), '{"packages":{"node_modules/@napi-rs/canvas":{}}}');
+  const fake = join(tmp, 'fake-npm.mjs');
+  writeFileSync(fake, `import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');
+for (const p of ['canvas', 'canvas-linux-x64-gnu', 'canvas-linux-x64-musl']) { mkdirSync('node_modules/@napi-rs/' + p, { recursive: true }); writeFileSync('node_modules/@napi-rs/' + p + '/package.json', '{}'); }
+`);
+  const npm = [process.execPath, fake];
+  assert.deepEqual(stageDeps(out, { npm, web }), { installed: true });
+  assert.match(readFileSync(calls, 'utf8'), /^ci --omit=dev --no-audit --no-fund --os=linux --cpu=x64$/m, 'the image\'s platform, the lock\'s versions');
+  assert.ok(existsSync(join(out, 'deps/node_modules/@napi-rs/canvas-linux-x64-gnu/package.json')));
+  assert.equal(existsSync(join(out, 'deps/node_modules/@napi-rs/canvas-linux-x64-musl')), false, 'the musl build dropped');
+  assert.deepEqual(stageDeps(out, { npm, web }), { installed: false }, 'the same lock: nothing to do');
+  assert.equal(readFileSync(calls, 'utf8').trim().split('\n').length, 1);
+  writeFileSync(join(web, 'package-lock.json'), '{"packages":{"node_modules/@napi-rs/canvas":{"v":2}}}');
+  assert.deepEqual(stageDeps(out, { npm, web }), { installed: true }, 'a new lock: installed again');
+  // A host whose npm took no linux build: refused, rather than an image without the year card's drawing.
+  const bad = join(tmp, 'bad-npm.mjs');
+  writeFileSync(bad, "import { mkdirSync } from 'node:fs'; mkdirSync('node_modules/@napi-rs/canvas-darwin-arm64', { recursive: true });\n");
+  writeFileSync(join(web, 'package-lock.json'), '{"packages":{"node_modules/@napi-rs/canvas":{"v":3}}}');
+  assert.throws(() => stageDeps(out, { npm: [process.execPath, bad], web }), /no linux-x64-gnu build/);
+});
+
+test('the Dockerfile copies the staged dependencies and runs no npm (no network in the image build)', () => {
+  const docker = readFileSync(join(opts.out, 'Dockerfile'), 'utf8');
+  assert.match(docker, /^COPY deps\/node_modules\/ \/app\/node_modules\/$/m);
+  assert.doesNotMatch(docker, /^RUN .*npm/m);
+  assert.ok(docker.indexOf('COPY deps/node_modules/') < docker.indexOf('COPY web/'), 'its own layer, before the page');
+  assert.ok(existsSync(join(opts.out, 'deps/node_modules')), 'without dependencies (--no-deps) the folder is there, empty, for the COPY');
 });
