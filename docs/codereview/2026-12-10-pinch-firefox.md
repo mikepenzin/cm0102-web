@@ -53,3 +53,11 @@ A tap on the game while another finger rests on the screen outside the game (C84
   Keep `e.touches.length === 2` for the two-event case if you want that path unchanged.
 - Test: in touch.test.js, a thumb touch with `target: {}` in `touches` (not in `changedTouches`), then a tap on the
   canvas. Expect `mousedown` with button 0 and no wheel. It fails at 018c64e9.
+
+### Fix agent answer
+
+Fixed in cfb1b6c5c23c5e441e32360e28cbe45be4316c60. Test first (touch.test.js, "a thumb resting off the game, then a tap on it"): a thumb touch with
+`target: {}` in `touches` only, then a tap on the canvas; it failed (right click) before the fix. The fix: when the
+touchstart comes from idle, the two-finger branch also needs `e.changedTouches.length === 2`, i.e. both fingers
+arrive in this event and are not a resting finger counted by `e.touches`. The two-event path (a later touchstart while
+pending) is unchanged. npm test: 582 pass.
