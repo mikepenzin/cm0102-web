@@ -205,12 +205,14 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
       const r = s.record, rate = r.p ? [`${Math.round((100 * r.w) / r.p)}%`, t('win rate')] : null;
       const trophies = [num(s.trophies.length), tn(s.trophies.length, { one: 'trophy', other: 'trophies' })];
       const seasons = [num(s.seasons), tn(s.seasons, { one: 'season', other: 'seasons' })];
+      // None repeats a number its line says already (the reviewer's remark on C94).
+      const wins = r.p ? [num(r.w), tn(r.w, { one: 'win', other: 'wins' })] : null;
       const stats = {
-        winner: [trophies, rate, seasons],
-        spender: [s.signing ? [fee(s.signing.fee), t('Biggest signing')] : null, rate, seasons],
-        attacker: [[num(r.gf), t('goals scored')], r.p ? [(r.gf / r.p).toLocaleString(language() === 'en' ? 'en-GB' : language(), { maximumFractionDigits: 1 }), t('goals a match')] : null, rate],
-        builder: [seasons, r.p ? [num(r.w), tn(r.w, { one: 'win', other: 'wins' })] : null, trophies],
-      }[s.type].filter(Boolean);
+        winner: [rate, wins, r.p ? [num(r.gf), t('goals scored')] : null],
+        spender: [s.sale ? [fee(s.sale.fee), t('Biggest sale')] : null, rate, s.sale ? null : wins, seasons],
+        attacker: [r.p ? [(r.gf / r.p).toLocaleString(language() === 'en' ? 'en-GB' : language(), { maximumFractionDigits: 1 }), t('goals a match')] : null, rate, wins],
+        builder: [seasons, wins, trophies],
+      }[s.type].filter(Boolean).slice(0, 3);
       return { back: 'purple', kicker: t('Your manager type'), type: typeName(s.type, t), line, stats };
     }
     default: return { back: 'green' };

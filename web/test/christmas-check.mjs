@@ -347,11 +347,18 @@ try {
       const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]') && !e.hidden).map((e) => e.id || e.dataset.post));
       check('the card: the focus on the X when it opens; the tab order the X, Share…, the icons', first === 'yearcard-x'
         && JSON.stringify(order) === JSON.stringify(['yearcard-x', 'yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download']), `${first} ${JSON.stringify(order)}`);
+      // Every element that takes the focus once the card has closed, in order: the game may still take it for itself
+      // as its start ends (loader.js focuses its canvas), which is the game's, not the card's; the card's part is that
+      // Help's button gets it back.
+      await p.evaluate(() => {
+        window.__focusAfter = [];
+        document.addEventListener('focusin', (e) => { if (!document.getElementById('yearcard').open) window.__focusAfter.push(e.target.id || e.target.tagName); }, true);
+      });
       await p.keyboard.press('Escape');
       const closed = () => p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false);
       check('the card: Escape closes it', await closed());
-      const back = await p.evaluate(() => document.activeElement?.id);
-      check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
+      const back = await p.waitForFunction(() => window.__focusAfter.includes('help-open'), null, { timeout: 3000 }).then(() => true, () => false);
+      check('the card: on close, the focus back on Help (it was opened from there)', back, JSON.stringify(await p.evaluate(() => window.__focusAfter)));
       // A click outside the story's frame (the backdrop) closes it; one inside does not; a text drag from the note out
       // onto it keeps it open (review C93).
       await openStory(p);
@@ -463,7 +470,7 @@ try {
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await openStory(p);
     const out = [];
-    let card = 0, kinds = [];
+    let card = 0, kinds = [], workZoom = 1;
     for (let i = 0; i < 12; i++) {
       await p.waitForTimeout(120);
       const m = await p.evaluate(() => {
@@ -474,6 +481,7 @@ try {
         return { slide: slide.dataset.slide, past: [...new Set(past)].slice(0, 6), card: c ? Math.round(c.getBoundingClientRect().height) : 0 };
       });
       kinds.push(m.slide);
+      if (/iPhone/.test(name) && m.slide === 'work') workZoom = await p.evaluate(() => Number(document.querySelector('#yearcard-body .ys-in').style.zoom || 1));
       if (SHOTS && /iPhone/.test(name) && ['work', 'type', 'final'].includes(m.slide)) await shot(p, `story-landscape-${m.slide}`);
       if (m.past.length) out.push(`${m.slide}: ${m.past.join(', ')}`);
       if (m.slide === 'final') { card = m.card; break; }
@@ -481,6 +489,8 @@ try {
     }
     check(`C94, ${name}: every slide whole in its frame, nothing past its bottom or side`, kinds.length === 10 && !out.length, JSON.stringify(out));
     check(`C94, ${name}: the card at least 200 px tall`, card >= 200, `${card} px`);
+    // The reviewer's remark on C94: in landscape the work slide's big number sits beside its line, so it is shrunk little.
+    if (/iPhone/.test(name)) check(`C94, ${name}: the work slide shrunk to 0.68 at the least`, workZoom >= 0.68, String(workZoom));
     await ctx.close();
   }
   // The story in the ten languages: each slide's words are its language's (none left in English, names aside), and

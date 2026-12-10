@@ -584,6 +584,16 @@
     #yearcard .ys-frame { width: min(100%, 780px); }
     #yearcard .ys-slide { padding-top: calc(max(14px, env(safe-area-inset-top)) + 34px); padding-bottom: calc(50px + env(safe-area-inset-bottom)); padding-right: 64px; }
     #yearcard .ys-s-intro .ys-h { margin-top: 8px; }
+    /* The work slide: the big number of wins beside its line, so the slide is shrunk little (the reviewer's remark on C94). */
+    #yearcard .ys-s-work .ys-in { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-content: start; }
+    #yearcard .ys-s-work .ys-in > * { grid-column: 1 / -1; }
+    #yearcard .ys-s-work .ys-in > .ys-k { grid-row: 1; }
+    #yearcard .ys-s-work .ys-in > .ys-h { grid-row: 2; }
+    #yearcard .ys-s-work .ys-in > .ys-big { grid-column: 1; grid-row: 3 / span 2; margin-top: 10px; align-self: center; }
+    #yearcard .ys-s-work .ys-in > .ys-p { grid-column: 2; grid-row: 3; align-self: end; margin: 10px 0 0; }
+    #yearcard .ys-s-work .ys-in > .ys-stats { grid-column: 2; grid-row: 4; margin-top: 8px; }
+    #yearcard .ys-s-work .ys-in > .ys-bar { grid-row: 5; margin-top: 16px; }
+    #yearcard .ys-s-work .ys-in > .ys-row { grid-row: 6; }
     #yearcard .ys-final { display: grid; grid-template-columns: calc((100dvh - 70px) * 0.8) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto;
       column-gap: 24px; align-items: start; padding: calc(max(14px, env(safe-area-inset-top)) + 40px) 24px 16px; }
     #yearcard .ys-final .ys-cardbox { grid-column: 1; grid-row: 1 / -1; height: 100%; }
