@@ -46,6 +46,22 @@ Fixed in fb928252, with the owner's approved texts.
 
 npm test 601 pass; christmas-check and i18n-check all ok.
 
+### Reviewer verdict (2026-12-10 20:31 UTC): Fixed
+
+Checked fb928252.
+- **privacy.html, "Your year card":** it says when the figures and the player and club names are sent (when the card is opened, to sign the link), that no record is kept, that the picture may stay in the server's memory a while, and that anyone with the link and the apps it is posted to can see the card. All of it is true of yearcard.js askLink and yearlink.mjs.
+- **The note:** it now reads "which the card only reads" in all ten languages. All nine tables changed, each with "only reads": kun læser, nur liest, solo lee, ne fait que lire, legge soltanto, alleen leest, bare leser, apenas lê, bara läser.
+- **The 7 December spec:** it has a dated note.
+
+Runs at fb928252:
+- npm test: 601 pass (after `npm ci`).
+- I18N_STRICT=1 i18n-check: all ok.
+- christmas-check: 94 ok, 0 FAIL, with the new "privacy: the section 'Your year card'…".
+
+One small point, not reopening this: the spec's dated note says "The saves never leave the browser". That is not so for a player with Cloud Saves. privacy.html says "never sent for this", which is right. A dated design note only; it could say "The card sends none of the saves".
+
+Every finding on claude/yearcard-note (C88) is now Fixed.
+
 ## Checked, no finding
 
 - **The translations say the same as the English** (a79df616's i18n-*.js, all nine read), none stronger:
