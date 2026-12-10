@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { cardFigures, decodeFigures, encodeFigures } from '../yearcardart.js';
-import { createYearLink, renderCard } from '../yearlink.mjs';
+import { createYearLink, linkTag, renderCard } from '../yearlink.mjs';
 
 const SUMMARY = { careers: 1, seasons: 3, running: 0, clubs: ['Juventus', 'Watford'], trophies: [{ compName: 'Serie A' }, { compName: 'Serie A' }, { compName: 'Coppa Italia' }],
   signing: { name: 'Gianluigi Buffon', fee: 32000000, clubName: 'Juventus' }, scorer: { name: 'Alessandro Del Piero', goals: 27, clubName: 'Juventus', year: 2003 } };
@@ -39,28 +39,35 @@ test('the PNG: 1200 x 630, the player\'s card for good figures, the plain card f
   assert.notDeepEqual(card, plain);
 });
 
+const SECRET = 's'.repeat(40);
+// A signed query of figures f, as the signing route makes it.
+const signed = (f, secret = SECRET) => { const d = encodeFigures(f); return `d=${d}&k=${linkTag(secret, d)}`; };
 async function serve(opts = {}) {
-  const link = createYearLink({ site: () => 'https://cm0102.app', ...opts });
+  const link = createYearLink({ site: () => 'https://cm0102.app', secret: SECRET, ...opts });
   const server = http.createServer((req, res) => { const url = new URL(req.url, 'http://x'); link.handle(req, res, url).then((mine) => { if (!mine) { res.writeHead(404); res.end(); } }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { get: (path, ua = FB) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': ua } }), close: () => server.close() };
+  return { get: (path, ua = FB) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': ua } }),
+    sign: (body, headers = {}) => fetch(`${base}/api/yearcard/link`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'x-cm': '1', ...headers } }),
+    close: () => server.close() };
 }
 
 test('the page: the preview\'s tags for the apps\' bots, the picture of this card; a person goes on to the game', async () => {
   const s = await serve();
   try {
-    const d = encodeFigures(cardFigures(SUMMARY, 'fr'));
-    let r = await s.get(`/y/2026?d=${d}`);
+    const { url: link } = await (await s.sign(cardFigures(SUMMARY, 'fr'))).json();
+    const q = link.split('?')[1], d = new URLSearchParams(q).get('d');
+    let r = await s.get(`/y/2026?${q}`);
     assert.equal(r.status, 200);
     const html = await r.text();
-    assert.match(html, new RegExp(`<meta property="og:image" content="https://cm0102\\.app/y/2026\\.png\\?d=${d}">`));
+    assert.match(html, new RegExp(`<meta property="og:image" content="https://cm0102\\.app/y/2026\\.png\\?${q.replace('&', '&amp;')}">`));
     assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
     assert.match(html, /<meta property="og:image:width" content="1200">/);
     assert.match(html, /<meta property="og:title" content="Mon 2026 dans CM">/, 'in the card\'s language');
     assert.match(html, /<meta property="og:description" content="3 saisons terminées · 3 trophées gagnés\./);
-    for (const ua of ['Twitterbot/1.0', 'WhatsApp/2.23.20.0 A']) assert.equal((await s.get(`/y/2026?d=${d}`, ua)).status, 200, ua);
-    r = await s.get(`/y/2026?d=${d}`, CHROME);
+    for (const ua of ['Twitterbot/1.0', 'WhatsApp/2.23.20.0 A']) assert.equal((await s.get(`/y/2026?${q}`, ua)).status, 200, ua);
+    assert.ok(d);
+    r = await s.get(`/y/2026?${q}`, CHROME);
     assert.deepEqual([r.status, r.headers.get('location')], [302, '/'], 'a person: to the game');
     r = await s.get('/y/2026?d=%3Cscript%3E');
     const plain = await r.text();
@@ -78,18 +85,18 @@ test('the picture route: cached, rate-limited per address, and the plain card wi
   const s = await serve({ render: async () => { drawn++; return Buffer.from(`card-${drawn}`); }, defaultPng: DEFAULT, now: () => t });
   try {
     const d = encodeFigures(cardFigures(SUMMARY, 'en'));
-    const a = await s.get(`/y/2026.png?d=${d}`);
+    const a = await s.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`);
     assert.deepEqual([a.status, a.headers.get('content-type'), await a.text()], [200, 'image/png', 'card-1']);
-    assert.equal(await (await s.get(`/y/2026.png?d=${d}`)).text(), 'card-1', 'the second ask: the cache');
-    for (let i = 0; i < 40; i++) await s.get(`/y/2026.png?d=${encodeFigures({ ...cardFigures(SUMMARY, 'en'), s: i + 10 })}`);
+    assert.equal(await (await s.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`)).text(), 'card-1', 'the second ask: the cache');
+    for (let i = 0; i < 40; i++) await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: i + 10 })}`);
     assert.equal(drawn, 30, 'at most 30 drawings a minute from one address');
-    assert.equal(await (await s.get(`/y/2026.png?d=${encodeFigures({ ...cardFigures(SUMMARY, 'en'), s: 999 })}`)).text(), 'default', 'over the rate: the plain card');
+    assert.equal(await (await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 999 })}`)).text(), 'default', 'over the rate: the plain card');
     t += 60000;
-    assert.equal(await (await s.get(`/y/2026.png?d=${encodeFigures({ ...cardFigures(SUMMARY, 'en'), s: 998 })}`)).text(), 'card-31', 'a minute later: drawn again');
+    assert.equal(await (await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 998 })}`)).text(), 'card-31', 'a minute later: drawn again');
   } finally { s.close(); }
   const none = await serve({ render: async () => null, defaultPng: DEFAULT });
   try {
-    const r = await none.get(`/y/2026.png?d=${encodeFigures(cardFigures(SUMMARY, 'en'))}`);
+    const r = await none.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`);
     assert.deepEqual([r.status, await r.text()], [200, 'default'], 'no canvas module: the plain card from the file, the site goes on');
   } finally { none.close(); }
 });
@@ -103,15 +110,60 @@ test('the site: /y/2026 through createApp, with no store and no accounts', async
   mkdirSync(join(tmp, 'game'));
   writeFileSync(join(tmp, 'manifest.tsv'), '');
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
-    yearLink: createYearLink({ site: () => 'https://cm0102.app' }) });
+    yearLink: createYearLink({ site: () => 'https://cm0102.app', secret: SECRET }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    const d = encodeFigures(cardFigures(SUMMARY, 'en'));
-    const page = await fetch(`${base}/y/2026?d=${d}`, { headers: { 'user-agent': FB } });
+    const made = await fetch(`${base}/api/yearcard/link`, { method: 'POST', body: JSON.stringify(cardFigures(SUMMARY, 'en')), headers: { 'x-cm': '1' } });
+    const q = (await made.json()).url.split('?')[1];
+    const page = await fetch(`${base}/y/2026?${q}`, { headers: { 'user-agent': FB } });
     assert.match(await page.text(), /og:image/);
-    const png = await fetch(`${base}/y/2026.png?d=${d}`);
+    const png = await fetch(`${base}/y/2026.png?${q}`);
     assert.deepEqual(pngSize(Buffer.from(await png.arrayBuffer())), { png: true, w: 1200, h: 630 });
     assert.equal((await fetch(`${base}/y/nope`)).status, 404);
   } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('the tag: only links the server signed show the player\'s card; a tampered or missing tag shows the plain card', async () => {
+  const s = await serve();
+  try {
+    const { url } = await (await s.sign(cardFigures(SUMMARY, 'en'))).json();
+    assert.match(url, /^https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+&k=[A-Za-z0-9_-]{22}$/);
+    const p = new URLSearchParams(url.split('?')[1]), d = p.get('d'), k = p.get('k');
+    const title = async (q) => /<meta property="og:image" content="[^"]*\?d=/.test(await (await s.get(`/y/2026?${q}`)).text());
+    assert.equal(await title(`d=${d}&k=${k}`), true, 'good: the player\'s card');
+    const other = encodeFigures({ ...cardFigures(SUMMARY, 'en'), sg: { n: 'Someone Else', f: 1, c: 'Other' } });
+    assert.equal(await title(`d=${other}&k=${k}`), false, 'a tampered d');
+    assert.equal(await title(`d=${d}&k=${k.slice(0, -1)}${k.endsWith('A') ? 'B' : 'A'}`), false, 'a tampered tag');
+    assert.equal(await title(`d=${d}`), false, 'no tag');
+    const png = async (q) => (await (await s.get(`/y/2026.png?${q}`)).arrayBuffer()).byteLength;
+    assert.equal(await png(`d=${d}`), await png(''), 'no tag: the plain picture');
+  } finally { s.close(); }
+  const other = await serve({ secret: 't'.repeat(40) });
+  try {
+    const s2 = await serve();
+    const { url } = await (await s2.sign(cardFigures(SUMMARY, 'en'))).json();
+    s2.close();
+    assert.equal(/\?d=/.test(await (await other.get(`/y/2026?${url.split('?')[1]}`)).text().then((h) => h.match(/og:image" content="([^"]*)"/)[1])), false, 'another secret: plain');
+  } finally { other.close(); }
+});
+
+test('the signing route: only good figures, only from the page, a few a minute an address; nothing kept or logged', async () => {
+  const logs = [];
+  let t = 0;
+  const s = await serve({ log: (x) => logs.push(x), now: () => t });
+  try {
+    assert.equal((await s.sign(cardFigures(SUMMARY, 'en'), { 'x-cm': '' })).status, 403, 'not from the page');
+    assert.equal((await s.sign('not json')).status, 400);
+    assert.equal((await s.sign({ ...cardFigures(SUMMARY, 'en'), sg: { n: '<b>', f: 1, c: 'x' } })).status, 400, 'a field the card would refuse');
+    assert.equal((await s.sign('x'.repeat(5000))).status, 413, 'too big');
+    let ok = 0, limited = 0;
+    for (let i = 0; i < 25; i++) { const r = await s.sign({ ...cardFigures(SUMMARY, 'en'), s: i }); if (r.status === 200) ok++; else if (r.status === 429) limited++; }
+    assert.deepEqual([ok, limited], [20, 5], '20 links a minute from one address');
+    t += 60000;
+    assert.equal((await s.sign(cardFigures(SUMMARY, 'en'))).status, 200, 'a minute later');
+    assert.ok(logs.every((l) => !/Buffon|Juventus|Piero/.test(l)), 'no figures in the log');
+  } finally { s.close(); }
+  const none = await serve({ secret: null });
+  try { assert.equal((await none.sign(cardFigures(SUMMARY, 'en'))).status, 503, 'no secret: no links'); } finally { none.close(); }
 });

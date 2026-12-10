@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Clubes treinados",
   "Merry Christmas!": "Feliz Natal!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ainda não há nenhuma carreira nos seus jogos salvos: comece um jogo e o seu ano aparece aqui.",
-  "Made in your browser from your saved games: nothing is sent unless you share it.": "Feito no seu navegador a partir dos seus jogos salvos: nada é enviado, a menos que você compartilhe.",
+  "Made in your browser from your saved games: nothing is stored.": "Feito no seu navegador a partir dos seus jogos salvos: nada é armazenado.",
   "Reading your saved games…": "Lendo seus jogos salvos…",
   "season": {"one":"temporada","many":"temporadas","other":"temporadas"},
   "trophy": {"one":"troféu","many":"troféus","other":"troféus"},

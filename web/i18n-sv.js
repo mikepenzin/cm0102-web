@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Klubbar som manager",
   "Merry Christmas!": "God jul!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ingen karriär i dina sparade spel än: starta ett spel, så visas ditt år här.",
-  "Made in your browser from your saved games: nothing is sent unless you share it.": "Gjort i din webbläsare av dina sparade spel: inget skickas om du inte delar det.",
+  "Made in your browser from your saved games: nothing is stored.": "Gjort i din webbläsare av dina sparade spel: inget sparas.",
   "Reading your saved games…": "Läser dina sparade spel…",
   "season": {"one":"säsong","other":"säsonger"},
   "trophy": {"one":"trofé","other":"troféer"},

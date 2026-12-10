@@ -12,7 +12,7 @@ import { feeText, SITE } from './review.js';
 import { listSaves } from './saves.js';
 import { cardOn } from './christmas.js';
 import { language, onLanguage, t, tn } from './i18n.js';
-import { cardFigures, drawCardArt, encodeFigures, PORTRAIT } from './yearcardart.js';
+import { cardFigures, drawCardArt, PORTRAIT } from './yearcardart.js';
 const PAGE_FONT = (size, weight = 400) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 export const YEAR = 2026;
@@ -23,8 +23,20 @@ const raw = (s) => `<span data-raw>${esc(s)}</span>`;
 const SITE_URL = `https://${SITE}`;
 // The link of a share: the site's page of this card (yearlink.mjs), whose preview in Facebook, X and WhatsApp is the
 // card itself, drawn by the server from the card's figures in the link (the link holds them; nothing is kept).
-let figures = null;
-const cardLink = () => (figures ? `${SITE_URL}/y/${YEAR}?d=${encodeFigures(figures)}` : SITE_URL);
+// The link is signed by the server (POST /api/yearcard/link, yearlink.mjs; the owner, 10 December 2026): the page asks
+// for it as soon as the card is drawn, so it is ready on a tap. Until it is back (or if it fails) a share carries the
+// site's bare address; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
+let figures = null, signed = null, asking = null;
+const cardLink = () => signed ?? SITE_URL;
+function askLink(f, log) {
+  signed = null;
+  const mine = asking = fetch('/api/yearcard/link', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify(f) })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
+    // Always the main site's address (a link made on the preview keeps its query: it holds on the main site when both
+    // share the secret).
+    .then((url) => { const q = url?.split('?')[1]; if (mine === asking) { signed = q ? `${SITE_URL}/y/${YEAR}?${q}` : null; if (!q) log('page: year card: no signed link, the bare address'); } return signed; });
+  return mine;
+}
 // The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
 const postText = () => t('My {year} in Championship Manager 01/02, played in the browser:', { year: YEAR });
 // The sites' own share pages (a link: they cannot take the picture), with their marks drawn inline: no script of theirs.
@@ -107,7 +119,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small yc-note">${esc(t('Made in your browser from your saved games: nothing is sent unless you share it.'))}</p>`;
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games: nothing is stored.'))}</p>`;
     const canvas = $('yearcard-canvas');
     figures = cardFigures(s, language());
     drawCard(canvas, s);
@@ -130,7 +142,18 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
     $('yearcard-share').onclick = () => share(png);
     $('yearcard-download').onclick = () => download(png);
-    for (const a of actions.querySelectorAll('[data-post]')) a.addEventListener('click', () => log(`page: year card: shared to ${a.dataset.post}`));
+    const posts = [...actions.querySelectorAll('[data-post]')];
+    const hrefOf = (key) => POSTS.find((x) => x[0] === key)[2](postText(), cardLink());
+    askLink(figures, log).then(() => { for (const a of posts) a.href = hrefOf(a.dataset.post); });
+    for (const a of posts) a.addEventListener('click', (e) => {
+      log(`page: year card: shared to ${a.dataset.post}`);
+      if (signed || !asking) return;                         // the link is ready (or never coming): the href as it is
+      // Not back yet: the window opens on the tap (a later one would be blocked), and goes on when the link comes.
+      e.preventDefault();
+      const w = window.open('about:blank', '_blank');
+      if (w) w.opener = null;
+      asking.then(() => { const href = hrefOf(a.dataset.post); if (w) w.location.href = href; else window.open(href, '_blank', 'noopener'); });
+    });
   }
   const hideActions = () => { actions.hidden = true; actions.innerHTML = ''; };
   onLanguage(() => { if (dialog.open) draw(); });

@@ -8,18 +8,27 @@
 //   GET /y/2026.png?d=…   the card, 1200 x 630 PNG. A d that is missing, too long or not as the page writes it: the
 //                         plain card (no figures). Over the rate (per address) or without the canvas module: the plain
 //                         card from the file yearcard-default.png.
-// No outside fetch, no store, no account.
+//   POST /api/yearcard/link  the page, as the card is drawn: its figures (JSON) → { url } with k, a keyed hash of d
+//                         (the owner, 10 December 2026: only links the site made show names). Checked as /y/2026
+//                         checks them; 20 a minute an address; nothing kept, the figures never logged.
+// A d without its k, or with a wrong one, is the plain card. No outside fetch, no store, no account.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeFigures, drawCardArt, LANGS, SITE, YEAR } from './yearcardart.js';
+import { decodeFigures, drawCardArt, encodeFigures, LANGS, SITE, YEAR } from './yearcardart.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_PNG = join(HERE, 'yearcard-default.png');
 const FONT_FAMILY = 'CardSans';
 // The bots that read a link's preview. Anything else is a person.
 export const CRAWLER = /facebookexternalhit|facebookcatalog|Facebot|Twitterbot|WhatsApp|Slackbot|Discordbot|TelegramBot|LinkedInBot|Pinterest|redditbot|Applebot|SkypeUriPreview|vkShare|Embedly|Googlebot|bingbot|Iframely|MetaInspector|Mastodon/i;
-const CACHE_MAX = 300, RATE = 30, RATE_MS = 60000;
+const CACHE_MAX = 300, RATE = 30, RATE_MS = 60000, LINKS = 20, MAX_BODY = 4096;
+// The tag of d: an HMAC with a key of its own, derived from the server's secret (CM_SESSION_SECRET), 22 url-safe
+// characters (132 bits).
+const keyOf = (secret) => createHmac('sha256', String(secret)).update('cm0102 year card link v1').digest();
+export const linkTag = (secret, d) => createHmac('sha256', keyOf(secret)).update(String(d)).digest('base64url').slice(0, 22);
+const sameTag = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // The page's translation tables (i18n-<code>.js), as the server's emails read them.
 const tables = { en: {} };
@@ -77,17 +86,36 @@ export function previewText(f) {
 
 // site(): the site's address ('https://cm0102.app'), else the request's. now(): the clock (the tests'). render(f): the
 // PNG of figures f, or null (renderCard; the tests give their own, as for a server without the canvas module).
-export function createYearLink({ site = () => '', log = () => {}, now = () => Date.now(), defaultPng = null, render = (f) => renderCard(f, { log }) } = {}) {
+// secret: the server's (CM_SESSION_SECRET); without one no link is signed, and every card is the plain one.
+export function createYearLink({ site = () => '', secret = null, log = () => {}, now = () => Date.now(), defaultPng = null, render = (f) => renderCard(f, { log }) } = {}) {
   const cache = new Map();                          // d -> PNG, the most recent last
   const rates = new Map();                          // address -> { from, n }
+  const linkRates = new Map();                      // address -> { from, n }, the signing route's
   let fallback = defaultPng;
   const plain = () => { try { fallback ??= readFileSync(DEFAULT_PNG); } catch { fallback = Buffer.alloc(0); } return fallback; };
   const addressOf = (req) => String(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '');
-  function allowed(req) {
+  function allowed(req, map = rates, max = RATE) {
     const a = addressOf(req), t = now();
-    const r = rates.get(a);
-    if (!r || t - r.from >= RATE_MS) { rates.set(a, { from: t, n: 1 }); if (rates.size > 5000) rates.clear(); return true; }
-    return ++r.n <= RATE;
+    const r = map.get(a);
+    if (!r || t - r.from >= RATE_MS) { map.set(a, { from: t, n: 1 }); if (map.size > 5000) map.clear(); return true; }
+    return ++r.n <= max;
+  }
+  const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+  async function makeLink(req, res) {
+    if (req.headers['x-cm'] !== '1') { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
+    if (!secret) { req.resume(); json(res, 503, { error: 'no links here' }); return; }
+    const chunks = [];
+    let size = 0;
+    for await (const c of req) { size += c.length; if (size > MAX_BODY) { json(res, 413, { error: 'too big' }); return; } chunks.push(c); }
+    let body;
+    try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { json(res, 400, { error: 'not JSON' }); return; }
+    let f = null;
+    try { f = decodeFigures(encodeFigures(body)); } catch { f = null; }
+    if (!f) { json(res, 400, { error: 'not a card' }); return; }
+    if (!allowed(req, linkRates, LINKS)) { json(res, 429, { error: 'too many: try again in a minute' }); return; }
+    const d = encodeFigures(f);
+    log('yearlink: a link made');
+    json(res, 200, { url: `${origin(req).replace(/\/+$/, '')}/y/${YEAR}?d=${d}&k=${linkTag(secret, d)}` });
   }
   const origin = (req) => site() || `https://${req.headers.host ?? SITE}`;
 
@@ -100,10 +128,16 @@ export function createYearLink({ site = () => '', log = () => {}, now = () => Da
   // true when the request was one of these routes.
   async function handle(req, res, url) {
     const path = url.pathname;
+    if (path === '/api/yearcard/link') {
+      if (req.method !== 'POST') { req.resume(); res.writeHead(405, { Allow: 'POST' }); res.end(); return true; }
+      await makeLink(req, res);
+      return true;
+    }
     if (path !== `/y/${YEAR}` && path !== `/y/${YEAR}.png`) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true; }
-    const raw = url.searchParams.get('d') ?? '';
-    const f = decodeFigures(raw);
+    const raw = url.searchParams.get('d') ?? '', k = url.searchParams.get('k') ?? '';
+    const signedOk = Boolean(secret) && raw.length > 0 && sameTag(k, linkTag(secret, raw));
+    const f = signedOk ? decodeFigures(raw) : null;
     const d = f ? raw : '';
     if (path.endsWith('.png')) {
       if (cache.has(d)) { const b = cache.get(d); cache.delete(d); cache.set(d, b); sendPng(res, b, true); return true; }
@@ -123,7 +157,7 @@ export function createYearLink({ site = () => '', log = () => {}, now = () => Da
     }
     await loaded;
     const base = origin(req).replace(/\/+$/, '');
-    const q = d ? `?d=${d}` : '';
+    const q = d ? `?d=${d}&k=${k}` : '';
     const { title, description } = previewText(f);
     const page = `${base}/y/${YEAR}${q}`, image = `${base}/y/${YEAR}.png${q}`;
     const html = `<!doctype html>

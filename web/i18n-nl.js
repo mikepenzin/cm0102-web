@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Clubs getraind",
   "Merry Christmas!": "Vrolijk kerstfeest!",
   "No career in your saved games yet: start a game, and your year shows here.": "Nog geen carrière in je savegames: begin een spel, dan verschijnt je jaar hier.",
-  "Made in your browser from your saved games: nothing is sent unless you share it.": "Gemaakt in je browser uit je savegames: er wordt niets verstuurd, tenzij je hem deelt.",
+  "Made in your browser from your saved games: nothing is stored.": "Gemaakt in je browser uit je savegames: er wordt niets bewaard.",
   "Reading your saved games…": "Je savegames worden gelezen…",
   "season": {"one":"seizoen","other":"seizoenen"},
   "trophy": {"one":"prijs","other":"prijzen"},

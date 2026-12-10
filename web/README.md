@@ -1754,13 +1754,18 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   picture where there is no share sheet). On a phone they fit one line. Nothing goes to the server. Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
-- **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choice of 10 December 2026): Share…, Facebook, X
-  and WhatsApp share `https://cm0102.app/y/2026?d=…`, whose preview in those apps is the player's own card. `d` is the
-  card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
-  scorer, the language, the year), as url-safe base64 JSON. The server checks it field by field (at most 1200
-  characters, whole numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a
-  list); anything else is the plain card. It is not signed: anyone can make a link with other names in it, within those
-  limits (a signature would need the figures sent to the server before the share). Nothing is stored.
+- **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X
+  and WhatsApp share `https://cm0102.app/y/2026?d=…&k=…`, whose preview in those apps is the player's own card. `d` is
+  the card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
+  scorer, the language, the year), as url-safe base64 JSON, checked field by field (at most 1200 characters, whole
+  numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
+  hash of `d` (HMAC-SHA256 with a key derived from `CM_SESSION_SECRET` under its own label, 22 url-safe characters):
+  only links the site made show names; a missing or wrong `k` is the plain card. Nothing is stored.
+  - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
+    minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
+    site's address with the link's query (a link made on the preview holds on the main site when both share the
+    secret). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
+    meanwhile opens its window at once and sends it on when the link comes.
   - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
     the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
     on to the game (302 `/`).
@@ -1770,7 +1775,7 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes, installed
     in the image by `npm ci --omit=dev` (Dockerfile: its own layer, about 65 MB). Without it (not installed, or it
     fails to load) the server starts as before and the picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
-  - The card's line says "Made in your browser from your saved games: nothing is sent unless you share it."
+  - The card's line says "Made in your browser from your saved games: nothing is stored."
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
