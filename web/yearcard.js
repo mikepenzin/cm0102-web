@@ -111,11 +111,19 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   // The X at the top right is the one close (the owner, 10 December 2026), with Escape and a tap on the backdrop (a
   // click on the dialog element itself that lands outside its box). On close, the focus goes back to what opened it,
   // or where that is gone (Help closes as the card opens) to returnTo (Help's button).
+  // Only a press that began on the backdrop too: a text drag from the note out onto it keeps the card (review C93).
   $('yearcard-x').onclick = () => dialog.close();
-  dialog.addEventListener('click', (e) => {
-    if (e.target !== dialog) return;
+  const onBackdrop = (e) => {
+    if (e.target !== dialog) return false;
     const b = dialog.getBoundingClientRect();
-    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
+    return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
+  };
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', (e) => { pressedOnBackdrop = onBackdrop(e); });
+  dialog.addEventListener('click', (e) => {
+    const close = pressedOnBackdrop && onBackdrop(e);
+    pressedOnBackdrop = false;
+    if (close) dialog.close();
   });
   const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
   dialog.addEventListener('close', () => {

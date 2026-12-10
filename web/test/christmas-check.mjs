@@ -337,6 +337,8 @@ try {
     check(`the card on ${name}: the X closes it`, !x.missing && await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
     if (/1440 x 900/.test(name)) {
       // Keyboard: Escape still closes; the X first in the tab order (top right, as read), then the card's buttons, Close last.
+      // The game takes the focus as it starts (loader.js): wait for it, so the focus checked below is the card's.
+      await p.waitForSelector('#canvas[data-engine="1"]', { timeout: 120000 }).catch(() => {});
       if (!await p.locator('#help-yearcard').isVisible()) await p.click('#help-open');
       await p.click('#help-yearcard');
       await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
@@ -353,9 +355,16 @@ try {
       await p.click('#help-open');
       await p.click('#help-yearcard');
       await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
-      const d = await p.evaluate(() => { const b = document.getElementById('yearcard').getBoundingClientRect(); return { left: b.left, top: b.top, bottom: b.bottom }; });
+      const d = await p.evaluate(() => { const b = document.getElementById('yearcard').getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; });
       await p.mouse.click(d.left + 8, d.top + 8);
       check('the card: a click inside the dialog, off its buttons, keeps it open', await p.evaluate(() => document.getElementById('yearcard').open));
+      // Review C93: a drag that starts on the note (selecting its text) and ends on the backdrop keeps it open.
+      const n = await p.evaluate(() => { const b = document.querySelector('#yearcard .yc-note').getBoundingClientRect(); return { x: b.left + 10, y: (b.top + b.bottom) / 2 }; });
+      await p.mouse.move(n.x, n.y);
+      await p.mouse.down();
+      await p.mouse.move(d.right + 40, n.y, { steps: 5 });
+      await p.mouse.up();
+      check('the card: a text drag from the note out onto the backdrop keeps it open (C93)', await p.evaluate(() => document.getElementById('yearcard').open));
       await p.mouse.click(Math.max(4, d.left - 30), (d.top + d.bottom) / 2);
       check('the card: a click on the backdrop closes it', await closed());
     }
