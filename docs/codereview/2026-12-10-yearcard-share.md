@@ -27,6 +27,18 @@ Screenshots: on main, flakes fall across the whole start screen; on the branch, 
 
 **Test.** In christmas-check's 21 December case, before `toGame`, count lit pixels of `#snow` inside the `#canvas` box, and expect some there (the start screen is snowed on). It fails at 428f237b.
 
+### Fix agent answer
+
+Fixed in 7ca65536. I wrote the test first: christmas-check counts the lit snow pixels over `#canvas`'s box on the
+start screen, before `toGame`. It failed first at 0 lit pixels, and now reads about 3700.
+
+snow.js clears the picture's box only while the game runs (`isRunning`, the page's `running`, passed by
+loader.js). So the start screen has full snow. When the game appears there are 20 s of light snow over the picture.
+After that the box is clear and only the margins have snow.
+
+The same head also carries the 20 s snowfall (4842194f), and the draw's winner news card, which is no longer shown
+to a player who pays for Club Legend (with a test).
+
 ## Checked, no finding
 
 - **/api/me's paying fields (cloud.mjs:486-499, 780-781):**
