@@ -1755,22 +1755,28 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X
-  and WhatsApp share `https://cm0102.app/y/2026?d=…&k=…`, whose preview in those apps is the player's own card. `d` is
-  the card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
-  scorer, the language, the year), as url-safe base64 JSON, checked field by field (at most 1200 characters, whole
-  numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
-  hash of `d` (HMAC-SHA256 with a key derived under its own label from `CM_YEARCARD_SECRET`, the same value on the
-  main site and the preview so a link made on one holds on the other, else from `CM_SESSION_SECRET`; 22 url-safe characters):
-  only links the site made show names; a missing or wrong `k` is the plain card. No record is kept (the pictures are cached in memory a while).
-  - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
-    minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
-    site's address with the link's query (a link made on the preview holds on the main site with the same
-    `CM_YEARCARD_SECRET`). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
-    meanwhile opens its window at once and sends it on when the link comes.
-  - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
-    the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
-    on to the game (302 `/`).
-  - `GET /y/2026.png?d=…`: the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
+  and WhatsApp share a short link, `https://cm0102.app/y/<id>`, whose preview in those apps is the player's own card.
+  - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the card's figures only (seasons, trophies,
+    clubs, up to three trophy and club names, the biggest signing, the best scorer, the language, the year), checked
+    field by field (at most 4 KB; whole numbers in range; names of letters, digits and a few marks, at most 40 each, at
+    most three in a list), 20 a minute an address, never logged ("a link made"). They are kept in the store as
+    `yearcards/<id>.json` `{ f, at }`: the figures and the day, no account and no address. `<id>` is 11 url-safe
+    characters (66 bits), a keyed hash of the figures (HMAC-SHA256, a key derived from `CM_YEARCARD_SECRET`, the same on
+    the main site and the preview, else `CM_SESSION_SECRET`): the same card gets the same link, kept 90 days from the
+    last time it was made. Without the store or a secret: 503. The page shares the address of the site that made the
+    link (its own origin with the id, review C90): a link made on the preview names the preview, which serves `/y/`
+    to bots and people without a sign-in (its gate covers only the game's files); after the promote the main site
+    names itself. The main site must not get a page that makes short links before its server serves `/y/<id>`. Until the link is back, or if it fails, a share carries the bare
+    `https://cm0102.app`; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
+  - Kept 90 days: older is gone on read already, and deleted by a sweep once a day on the main site (`sweep`, by the
+    store's time of the record; the preview shares the bucket and runs none).
+  - `GET /y/<id>`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
+    `/y/<id>.png`, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
+    on to the game (302 `/`). An unknown or expired id, or no id at all: everyone to the site (302 `/`, so a bot sees
+    the site's own preview); its picture is a 404.
+  - The signed links of the first days on the preview (`/y/2026?d=…&k=…`, the figures in the link, `k` a keyed hash)
+    still show their card; nothing makes them any more.
+  - `GET /y/<id>.png` (and `/y/2026.png?d=…`): the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
     on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). Pictures
     cached by their bytes (24 MB at most), one drawing at a time (at most 4 waiting), at most 120 drawings a minute in
     all and 30 from one address (an IPv6 /64 counts as one; the counts kept for 5000 addresses at most, the oldest
@@ -1782,7 +1788,9 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     cloud session, whose proxy and CA do not reach into `docker build` (the preview deploy of 10 December 2026).
     `--no-deps` stages without it. Without it (not installed, or it fails to load) the server starts as before and the
     picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
-  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
+  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share
+    links, the card's figures and names are kept on our server for 90 days." privacy.html, "Your year card", says the
+    same at length.
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
