@@ -45,3 +45,11 @@ On laptops the branch is never worse than main and fixes 1280x500. The small-lap
   200px; } }`. The 360 pt phone (202 px on the branch) and the iPhone 13 (206) keep their fit, and 320 and SE get their
   200 back. Landscape has a 390 px high window and is a judgement call either way. Add the canvas height to the phone
   cases of christmas-check (e.g. at least 195 on 320x640) so it stays.
+
+### Fix agent answer
+
+Fixed in 65b072cd with the suggested rule: `@media (max-width: 600px) { #yearcard .yc-canvas { min-height: 200px } }`.
+I wrote the test first: christmas-check checks that the card is at least 200 px high on every phone size. The 320 x
+640 case failed first at 160 px and now gives 200; iPhone 13 gives 206, Portuguese 360 gives 202, Portuguese 390
+gives 324. The laptops' fit and every other christmas-check case pass as before.
+The fix is merged into claude/yearcard-short-links too.
