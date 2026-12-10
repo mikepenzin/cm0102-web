@@ -76,6 +76,41 @@ Fixed in d6b684f4 (claude/year-story; head bd95c8f6 with the screenshots).
 - **Checks on d6b684f4:** christmas-check 203 ok, 0 FAIL; `npm test` 628 pass, 0 fail; `I18N_STRICT=1` i18n.test 0 fail;
   i18n-check all ok.
 
+### Reviewer verdict (2026-12-10 23:30 UTC): Fixed
+
+Checked claude/year-story at bd95c8f6 (fix d6b684f4), against 103ff257, in a fresh worktree after `npm ci`.
+
+- `npm test`: 628 pass, 0 fail. `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- `christmas-check.mjs`: 203 ok, 0 FAIL, including the eight new C94 checks.
+  - iPhone 13 landscape: card 272 px. 1280x600: card 347 px. 320x568 en and de: card 245 px.
+- Fail-first: the C94 block failed with 103ff257's `yearcard.js` and `index.html`. That run gave four FAILs:
+  - iPhone 13 landscape clipped intro, work, night and more, with a 51 px card;
+  - 1280x600 clipped work's stats and cabinet's chips;
+  - 320x568 de had a 188 px card.
+- My own probe walked every slide and recorded the zoom, the smallest rendered text (font-size × zoom), anything past the slide's bottom or either side, and the card height.
+  - Nothing was past an edge at any of these sizes: iPhone 13 landscape (en, fr, and en with motion on), 1280x600, 320x568 pt, 375x667 de and 568x320 de.
+  - Zoom is below 1 only where the frame is short. 375x667 de is all at 1.
+
+Zoom per engine. `fitSlide` uses no fallback, but it doesn't need one:
+- In Chrome and Safari, `zoom` changes the computed lengths before layout. Each pass of the loop therefore measures the shrunk boxes, so the loop stops at the right zoom.
+- Firefox 126 and later support it the same way (the current ESR is 128 or later).
+- In a Firefox older than 126, `zoom` does nothing. The slides then clip as they did at 103ff257: no worse, and no error. The loop runs its 8 passes and stops.
+- Only Chromium is installed here, so the Safari and Firefox points come from how each engine implements zoom. They were not run here.
+
+The 0.6 zoom on the landscape work slide: it is 0.50 here on iPhone 13 landscape.
+- The smallest text, the W/D/L row and the GOALS SCORED and CONCEDED labels, is 6.5 CSS px. On a 3× screen that is about 20 device px. The screenshot (iPhone 13 landscape, work slide) reads clearly.
+- On a 568x320 landscape phone it drops to 0.43 (5.6 px), which is at the edge.
+- Remark, not a finding: in landscape the big "96" takes most of the height while the right half of the slide is empty. A landscape layout with the number beside the line would keep the work slide near 0.7.
+
+The type slide's new numbers are correct and kind.
+- Each one comes from the record: trophies, win rate (rounded w/p), seasons, the biggest signing, goals a match.
+- A number the saves lack is dropped (`yearcard.test.js`: no matches, so no wins and no rate).
+- The new keys "win rate" and "goals a match" are in all nine languages.
+- In the shared picture, the stats are drawn after the line. They wrap onto a new row before the edge and end well above the foot (at most about 1,500 of 1,920 px).
+- Remark: for The Serial Winner, two of the three numbers (6 trophies, 3 seasons) repeat the line above them.
+
+What can a player no longer see or do? Nothing. Every slide keeps its words, and the type slide gains its numbers. The final card keeps all its buttons in the two-column landscape layout.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **Old records and old links still draw:**
