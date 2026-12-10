@@ -25,7 +25,9 @@
 // 2026). Such a placeholder has a source (node.vaultSource: its Blob, from the cache) and no record: nothing of the
 // vault's store, rounds or IDBFS touches it.
 // The rest of the user folder (settings.txt, game.cfg, the fitted .lng files, the notes of the data sets) stays with
-// IDBFS. Without JSPI (an Asyncify build, an old browser) the vault keeps no saves; files that an earlier visit put in
+// IDBFS. An engine the vault cannot hook (an Asyncify build from before 8 December 2026, no JSPI) keeps no saves here; a
+// hooked Asyncify engine does, as JSPI (10 December 2026: an iPhone read every save into memory and iOS closed the tab
+// in a loop). Without it the files that an earlier visit put in
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 

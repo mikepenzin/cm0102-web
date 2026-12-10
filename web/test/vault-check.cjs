@@ -537,6 +537,201 @@ const WEB = path.resolve(__dirname, '..');
       r.slowOpen && !r.slowOpen.msErr && r.slowOpen.state === 'lazy', JSON.stringify(r.slowOpen));
     check('the Asyncify engine: a slow read within the limit reads the right bytes', r.slow && !r.slow.serr && r.slow.n === 64 && r.slow.same, JSON.stringify(r.slow));
     check('without the vault a save goes into the user folder in memory, as before', r.plainWhy === null && r.plain?.inMemory === 0x416ec + 1000 && r.plain.state === null, JSON.stringify([r.plainWhy, r.plain]));
+    // ---- The saves vault on the Asyncify engine (10 December 2026, the owner's go) ----
+    // An iPhone on the Asyncify engine read every stored save into memory at the start (IDBFS, or the vault's restore)
+    // and iOS closed the tab in a loop. A hooked Asyncify engine now keeps the saves in the vault as JSPI does. In a fresh
+    // browser context (its own IndexedDB): the saves IDBFS kept move into the vault one at a time (none lost, none twice,
+    // one a JSPI visit stored kept); the game reads a save through the Asyncify engine's hooked open and read (a stand-in
+    // of Emscripten's Asyncify, a real WebAssembly memory), one wait for its Blob and one per 4 MB piece, not one per
+    // open; a page call while the game sleeps cannot open a placeholder (EIO, no wait); an open to write brings the whole
+    // save in, and what the game writes is stored; a JSPI visit after it finds every save.
+    {
+      const ctx2 = await browser.newContext();
+      const page2 = await ctx2.newPage();
+      await page2.goto(`http://127.0.0.1:${server.address().port}/`);
+      const a = await page2.evaluate(async () => {
+        const { createVault } = await import('/vault.js');
+        const out = {}, logs = [];
+        const MB = 1 << 20, SIZE = 9 * MB + 77;
+        const pattern = (i, salt = 0) => (i * 7 + (i >>> 16) + salt) & 255;
+        const make = (salt) => { const b = new Uint8Array(SIZE); for (let i = 0; i < SIZE; i++) b[i] = pattern(i, salt); return b; };
+        const sameAs = (b, salt, from = 0) => b.every((x, i) => x === pattern(from + i, salt));
+        const memRead = (stream, buffer, offset, length, position) => {
+          const c = stream.node.contents, n = Math.max(0, Math.min(length, stream.node.usedBytes - position));
+          buffer.set(c.subarray(position, position + n), offset);
+          return n;
+        };
+        const makeFS = () => {
+          const nodes = new Map(), dirs = new Set(['/', '/user']);
+          const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });
+          const fs = { nodes, streams: [], cwd: () => '/',
+            mkdirTree: (p) => { let cur = ''; for (const part of p.split('/').filter(Boolean)) { cur += `/${part}`; dirs.add(cur); } },
+            modeStringToFlags: (m) => (m.includes('w') ? 577 : 0),
+            lookupPath(p) { if (nodes.has(p)) return { node: nodes.get(p) }; if (dirs.has(p)) return { node: { path: p } }; throw enoent(p); },
+            getPath: (n) => n.path,
+            writeFile(p, data) { const n = nodes.get(p) ?? { path: p, stream_ops: { read: memRead } }; nodes.set(p, n); n.contents = data; n.usedBytes = data.length; n.mtime = Date.now(); },
+            readFile(p) { const n = nodes.get(p); if (!n) throw enoent(p); return n.contents.slice(0, n.usedBytes); },
+            open(p) { const node = fs.lookupPath(p).node; const st = { node, position: 0 }; fs.streams.push(st); return st; },
+            close(st) { const i = fs.streams.indexOf(st); if (i >= 0) fs.streams[i] = null; },
+            unlink(p) { if (!nodes.delete(p)) throw enoent(p); },
+            rename(x, y) { const n = nodes.get(x); if (!n) throw enoent(x); nodes.delete(x); nodes.set(y, n); n.path = y; },
+            readdir(d) {
+              if (!dirs.has(d)) throw enoent(d);
+              const names = new Set(['.', '..']);
+              for (const p of [...nodes.keys(), ...dirs]) if (p.startsWith(`${d}/`)) names.add(p.slice(d.length + 1).split('/')[0]);
+              return [...names];
+            },
+            stat(p) {
+              if (nodes.has(p)) return { mode: 0o100644, size: nodes.get(p).usedBytes, mtime: new Date(nodes.get(p).mtime) };
+              if (dirs.has(p)) return { mode: 0o040755, size: 0, mtime: new Date(0) };
+              throw enoent(p);
+            },
+            isFile: (m) => (m & 0o170000) === 0o100000, isDir: (m) => (m & 0o170000) === 0o040000 };
+          return fs;
+        };
+        const idbOpen = () => new Promise((ok, bad) => {
+          const r = indexedDB.open('/user', 21);
+          r.onupgradeneeded = () => { const st = r.result.createObjectStore('FILE_DATA'); st.createIndex('timestamp', 'timestamp', { unique: false }); };
+          r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+        });
+        const idbPut = async (entries) => { const d = await idbOpen(); await new Promise((ok, bad) => { const t = d.transaction('FILE_DATA', 'readwrite'); for (const [k, v] of entries) t.objectStore('FILE_DATA').put(v, k); t.oncomplete = ok; t.onerror = () => bad(t.error); }); d.close(); };
+        const idbKeys = async () => { const d = await idbOpen(); const keys = await new Promise((ok) => { const q = d.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys(); q.onsuccess = () => ok(q.result); }); d.close(); return keys.sort(); };
+        try {
+          // A JSPI visit stored one save in the vault (the owner's case: a JSPI device, then ?engine=asyncify).
+          const FS0 = makeFS(), v0 = createVault({ FS: FS0, stable: 0 });
+          await v0.open(); v0.active = true; await v0.mount();
+          FS0.writeFile('/user/Jspi C.sav', make(3));
+          await v0.persist();
+          // An Asyncify visit before the vault kept two saves and the settings in IDBFS (Emscripten's format).
+          await idbPut([['/user', { timestamp: new Date(1000), mode: 0o040755 }],
+            ['/user/Old A.sav', { timestamp: new Date(2000), mode: 0o100644, contents: make(1) }],
+            ['/user/Old B.sav', { timestamp: new Date(3000), mode: 0o100644, contents: make(2) }],
+            ['/user/settings.txt', { timestamp: new Date(4000), mode: 0o100644, contents: new TextEncoder().encode('display = widescreen\n') }]]);
+          // This visit: a hooked Asyncify engine, the vault on (loader.js prepareVault: migrateFrom, then mount).
+          const FS = makeFS(), vault = createVault({ FS, stable: 0, log: (t) => logs.push(t) });
+          await vault.open();
+          out.moved = await vault.migrateFrom('/user');
+          out.idbfsLeft = await idbKeys();
+          vault.active = true;
+          const m = await vault.mount();
+          out.mounted = m.list.map((x) => `${x.key} ${x.size}`).sort();
+          out.inMemory = [...FS.nodes.values()].reduce((t, n) => t + (n.contents?.length ?? 0), 0);
+          // A visit that stopped between the vault's put and IDBFS's delete: the save is in both; the next one moves it again,
+          // over its record, and lists it once.
+          await idbPut([['/user/Old A.sav', { timestamp: new Date(2000), mode: 0o100644, contents: make(1) }]]);
+          const vAgain = createVault({ FS: makeFS(), stable: 0 });
+          await vAgain.open();
+          out.movedAgain = await vAgain.migrateFrom('/user');
+          out.recordsAfterAgain = (await vAgain.records()).map((x) => `${x.key} ${x.size}`).sort();
+
+          // The engine: a stand-in of Emscripten's Asyncify (as asyncifyimport.test.js), counting the unwinds.
+          const A = { State: { Normal: 0, Unwinding: 1, Rewinding: 2 }, state: 0, currData: null, value: 0, rewind: null, unwinds: 0 };
+          A.handleSleep = (start) => {
+            if (A.state === A.State.Normal) {
+              let reached = false, after = false;
+              start((v = 0) => { A.value = v; reached = true; if (!after) return; A.state = A.State.Rewinding; A.rewind(); });
+              after = true;
+              if (!reached) { A.state = A.State.Unwinding; A.currData = {}; A.unwinds++; }
+            } else if (A.state === A.State.Rewinding) { A.state = A.State.Normal; A.currData = null; } else throw new Error(`invalid state ${A.state}`);
+            return A.value;
+          };
+          A.call = (imp, args) => new Promise((resolve) => {
+            const r = imp(...args);
+            if (A.state !== A.State.Unwinding) { resolve(r); return; }
+            A.state = A.State.Normal;
+            A.rewind = () => resolve(imp(...args));
+          });
+          let mem = null;
+          const cstr = (ptr) => { const b = new Uint8Array(mem.buffer); let e = ptr; while (b[e]) e++; return new TextDecoder().decode(b.subarray(ptr, e)); };
+          const env = {
+            __syscall_openat(dirfd, path) {                 // the engine's own open (MEMFS): a stream on the node
+              let node;
+              try { node = FS.lookupPath(cstr(path)).node; } catch { return -44; }
+              FS.streams.push({ node, position: 0 });
+              return FS.streams.length - 1;
+            },
+            fd_read(fd, iov, iovcnt, pnum) {                // the engine's own read, through the node's stream_ops
+              const st = FS.streams[fd], words = new Uint32Array(mem.buffer);
+              let total = 0;
+              for (let i = 0; i < iovcnt; i++) {
+                const n = st.node.stream_ops.read(st, new Uint8Array(mem.buffer), words[(iov >> 2) + 2 * i], words[(iov >> 2) + 2 * i + 1], st.position);
+                st.position += n; total += n;
+              }
+              words[pnum >> 2] = total;
+              return 0;
+            },
+          };
+          const wasm = 'data:application/wasm;base64,' + btoa(String.fromCharCode(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 5, 3, 1, 0, 1, 7, 10, 1, 6, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 2, 0));
+          await new Promise((ok) => { out.hooked = vault.instantiate({ env, wasi_snapshot_preview1: env }, (inst) => { mem = inst.exports.memory; ok(); }, wasm, { asyncify: () => A }); });
+          const open = (path, flags = 0) => { new Uint8Array(mem.buffer).set([...new TextEncoder().encode(path), 0], 1024); return A.call(env.__syscall_openat, [-100, 1024, flags, 0]); };
+          vault.wrapFS();                                  // as loader.js prepareVault: the engine's close goes through the vault
+          const close = (fd) => FS.close(FS.streams[fd]);
+          const LEN = 32768;
+          const readAt = async (fd, position) => {
+            FS.streams[fd].position = position;
+            const words = new Uint32Array(mem.buffer);
+            words[256 >> 2] = 4096; words[260 >> 2] = LEN;
+            const answer = await A.call(env.fd_read, [fd, 256, 1, 300]);
+            const n = words[300 >> 2];
+            return { answer, n, same: sameAs(new Uint8Array(mem.buffer, 4096, n), 1, position) };
+          };
+          // A load: the game opens the save about 100 times, reading here and there.
+          const before = A.unwinds;
+          let all = true, opens = 0;
+          for (let k = 0; k < 100; k++) {
+            const fd = await open('/user/Old A.sav');
+            if (fd < 0) { all = false; break; }
+            opens++;
+            const at = (k * 93011) % (SIZE - LEN);
+            const x = await readAt(fd, at);
+            if (x.answer !== 0 || x.n !== LEN || !x.same) all = false;
+            close(fd);
+          }
+          const node = FS.lookupPath('/user/Old A.sav').node;
+          out.load = { opens, all, unwinds: A.unwinds - before, state: node.vault, inMemory: node.contents.length };
+          // A page call into the engine while the game sleeps (its stack put away): an open of a placeholder whose Blob is
+          // not there fails at once (EIO), with no wait and a log line; the game file it never opens is not affected.
+          A.currData = {};
+          const asleep = A.unwinds;
+          out.whileAsleep = { answer: env.__syscall_openat(-100, (() => { new Uint8Array(mem.buffer).set([...new TextEncoder().encode('/user/Old B.sav'), 0], 1024); return 1024; })(), 2, 0),
+            unwinds: A.unwinds - asleep, said: logs.some((l) => /Old B\.sav: the engine cannot wait here; the open fails/.test(l)) };
+          A.currData = null;
+          // Opened to be written (not emptied): the whole save comes in; the game writes it, closes it, and it is stored.
+          const wfd = await open('/user/Old B.sav', 2);
+          const wnode = FS.lookupPath('/user/Old B.sav').node;
+          out.write = { fd: wfd >= 0, state: wnode.vault, inMemory: wnode.contents.length, same: sameAs(wnode.contents, 2) };
+          wnode.contents = make(5); wnode.mtime = Date.now() - 5;   // what the game wrote into it
+          close(wfd);
+          await vault.persist();
+          // The next visit, on JSPI (or Asyncify): every save is there, the written one with its new bytes.
+          const FS2 = makeFS(), v2 = createVault({ FS: FS2, stable: 0 });
+          await v2.open(); v2.active = true;
+          const m2 = await v2.mount();
+          out.next = m2.list.map((x) => `${x.key} ${x.size}`).sort();
+          const b = await v2.bytes('/user/Old B.sav');
+          out.nextWritten = b.length === SIZE && sameAs(b, 5);
+          const c = await v2.bytes('/user/Jspi C.sav');
+          out.nextJspi = c.length === SIZE && sameAs(c, 3);
+        } catch (e) { out.error = e.stack ?? String(e); }
+        return out;
+      });
+      await ctx2.close();
+      const S = `${9 * 1048576 + 77}`;
+      check('Asyncify vault: no error', !a.error, a.error ?? '');
+      check('Asyncify vault: the two saves IDBFS kept move into the vault; IDBFS keeps only the folder and settings.txt',
+        a.moved === 2 && JSON.stringify(a.idbfsLeft) === '["/user","/user/settings.txt"]', JSON.stringify([a.moved, a.idbfsLeft]));
+      check('Asyncify vault: the user folder lists all three saves (one a JSPI visit stored), none in memory',
+        JSON.stringify(a.mounted) === JSON.stringify([`/user/Jspi C.sav ${S}`, `/user/Old A.sav ${S}`, `/user/Old B.sav ${S}`]) && a.inMemory === 0, JSON.stringify([a.mounted, a.inMemory]));
+      check('Asyncify vault: a save in both stores (a visit stopped mid-move) moves again and is listed once',
+        a.movedAgain === 1 && JSON.stringify(a.recordsAfterAgain) === JSON.stringify([`/user/Jspi C.sav ${S}`, `/user/Old A.sav ${S}`, `/user/Old B.sav ${S}`]), JSON.stringify([a.movedAgain, a.recordsAfterAgain]));
+      check('Asyncify vault: the engine is hooked, and a load of 100 opens reads the right bytes with one wait for the Blob and one per piece',
+        a.hooked === true && a.load?.opens === 100 && a.load.all && a.load.unwinds <= 4 && a.load.state === 'out' && a.load.inMemory === 0, JSON.stringify(a.load));
+      check('Asyncify vault: a page call while the game sleeps cannot open a save: EIO at once, no wait, a log line',
+        a.whileAsleep?.answer === -29 && a.whileAsleep.unwinds === 0 && a.whileAsleep.said, JSON.stringify(a.whileAsleep));
+      check('Asyncify vault: opened to be written, the whole save comes in with its bytes', a.write?.fd && a.write.state === 'in' && a.write.inMemory === 9 * 1048576 + 77 && a.write.same, JSON.stringify(a.write));
+      check('Asyncify vault: the next visit (JSPI or Asyncify) finds every save, the written one with what the game wrote',
+        JSON.stringify(a.next) === JSON.stringify([`/user/Jspi C.sav ${S}`, `/user/Old A.sav ${S}`, `/user/Old B.sav ${S}`]) && a.nextWritten && a.nextJspi, JSON.stringify([a.next, a.nextWritten, a.nextJspi]));
+    }
   } finally {
     await browser.close();
     server.close();
