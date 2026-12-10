@@ -55,6 +55,30 @@ first in de58b918: the editor-check cases and bigset.test fail until 0f1f44fa.
 - **Checks run on 0f1f44fa:** npm test 611 pass, editor-check all ok, page-check, i18n-check, strict i18n, and the nine table checks at zero. I looked at a phone screenshot of the box.
 - **What can a player no longer see or do:** nothing. "Open it here anyway" keeps the in-place open above the line, and below 150,000 nothing changed.
 
+### Reviewer verdict (2026-12-10 23:03 UTC): Fixed
+
+Checked 0f1f44fa (tests in de58b918), per the owner's decision relayed by the orchestrator: a third way, and the line at
+150,000 players.
+- loader.js `opensAlone` is async and asks in the page's own box (`#bigset-ask`). editor.js awaits it.
+  - "here" resolves false, so the set opens in place as before; "alone" reloads as before; Cancel opens nothing.
+  - Escape goes through `onclose`, which counts as Cancel. A button's own `close()` does not answer twice
+    (the `answered` flag).
+  - The language listener is removed on the answer (`onLanguage` returns its unsubscribe, i18n.js:34).
+- `BIG_SET_PLAYERS = 150000`. The reported 139,769-player set is under it and opens in place, unasked.
+- Tests at 0f1f44fa, after `npm ci`:
+  - `npm test`: 611 pass, 0 fail.
+  - `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+  - editor-check: 80 ok, 0 FAIL. This includes: the box with three ways and on its own primary; no browser box; Cancel
+    with no reload and no note; 139,769 opening in place unasked; "here anyway" opening beside the game with no reload;
+    and on its own, the save wait and Back to the game, as before.
+- Fail-first, with 61d4fd32's bigset.js, loader.js, editor.js and index.html under the new tests:
+  - bigset.test.js "only an iPhone or iPad … and a large data set" fails;
+  - editor-check stops with a TimeoutError waiting for `#bigset-ask[open]`.
+- What can a player no longer see or do: nothing. "Open it here anyway" keeps the old in-place open above the line, and
+  below 150,000 nothing changed.
+
+Every finding on claude/iphone-editor-reload is now Fixed.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **The note cannot strand a player in editor-only mode.**
