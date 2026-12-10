@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, lowMemoryDevice } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -276,4 +276,13 @@ test('the download breadcrumb names the user folder\'s sub-steps and what came i
   for (const phase of ['files into memory', 'vault open', 'vault restore', 'user folder read', 'cloud saves']) assert.equal(cleanDownload({ phase }).phase, phase);
   assert.equal(cleanDownload({ hooked: 'yes' }).hooked, undefined);
   assert.match(downloadLines({ dl: { phase: 'vault open', hooked: true } })[0], /the engine's reads hooked/);
+});
+
+test('lowMemoryDevice: a device that tells 2 GB or less (ChromeOS Chrome 103: 2 GB), not one that tells nothing', () => {
+  assert.equal(lowMemoryDevice({ deviceMemory: 2 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 0.5 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 4 }), false);
+  assert.equal(lowMemoryDevice({}), false, 'Safari and Firefox tell none: no warning');
+  assert.equal(lowMemoryDevice({ deviceMemory: 0 }), false, 'zero is no answer');
+  assert.equal(lowMemoryDevice(null), false);
 });

@@ -1493,4 +1493,5 @@ export default {
   "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend till {date}: tidig tillgång till nya säsonger och funktioner. Ett jultack för ditt stöd.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "God jul! Tack för att du spelat CM 01/02 med oss i år, och för ditt stöd. Ta en titt på ditt 2026 i CM. God jul och gott nytt år, och må din titelstrid hålla ända till sista omgången. Mike",
   "Share…": "Dela…",
+  "This device has little memory (2 GB or less), so the game may not fit in it and may stop. You can try anyway: save often.": "Den här enheten har lite minne (2 GB eller mindre), så spelet får kanske inte plats och kan stanna. Du kan försöka ändå: spara ofta.",
 };
