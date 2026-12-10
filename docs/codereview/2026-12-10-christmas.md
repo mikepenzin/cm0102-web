@@ -91,6 +91,13 @@ Reviewed 2026-12-10 09:08 UTC. Full review (levels, deletion, sign-in). Spec: do
   `channel: 'preview'`, and expect 200 for the admin and 403 for a player. My probe of this case fails at d1f1e776
   with 404.
 
+### Fix agent answer
+
+Fixed in f2e57500, test first (christmas.test.js "C79: pretend works on a server with statistics on", which got 404
+before). server.mjs no longer sends `/api/admin/pretend` to `statsRoute`; it reaches the cloud route. The test builds
+`createApp` with `stats`, `admins` and `channel: 'preview'`: 200 for the admin (and `/api/me` then has the day), 403
+for a player.
+
 ## C80: the December draw, made on 1 January, takes cloud files from the Christmas week as saves "had before"
 
 - Commit: cf39a86 (it interacts with main's draw.mjs:150-152 and cloudend.mjs).
@@ -119,6 +126,19 @@ Reviewed 2026-12-10 09:08 UTC. Full review (levels, deletion, sign-in). Spec: do
 - Test: in christmas.test.js, a site at 2027-01-01T01:00Z where a free account uploaded during the week wins the draw.
   Expect a prize with `deleteAfter`, or the Christmas rule at the prize's end, and no cloudend goodbye.
 
+### Fix agent answer
+
+Fixed in f2e57500, test first (christmas.test.js "C80: the December draw on 1 January …", which failed with no
+`deleteAfter`). The rule: a draw made inside the Christmas week or in the two days after it (that is, the December
+draw on 1 January) counts as the winner's "had before" only the cloud files from before 24 December (the files'
+`modified`, as christmas.mjs does). Files from the week came with the Christmas level. So a Christmas-only winner's
+prize gets `deleteAfter`, and the prize's own rule applies: its warm reminder, then deletion two weeks after the
+prize, only once the reminder was accepted. christmas.mjs and cloudend both skip a prize with `deleteAfter` (no
+goodbye). A winner with cloud files from before Christmas keeps main's behaviour (no `deleteAfter`, the terms' 12
+months); the test covers that too. `createDraw({ christmas })`, which server.mjs passes unless `CM_CHRISTMAS=off`.
+One case is left as it was on main: a prize whose reminder is never accepted is handed over to cloudend
+(draw.mjs). That needs five days of failed sends before the prize ends.
+
 ## C81: whatsnew-check fails from 24 December to 1 January: the note's button is the first `.wn-show`
 
 - Commit: d1f1e776
@@ -134,6 +154,12 @@ Reviewed 2026-12-10 09:08 UTC. Full review (levels, deletion, sign-in). Spec: do
 - Suggested fix: select by the feature, for example `li:has-text("Game options") .wn-show`. Run the check once with
   the page's clock at 24 December, as christmas-check does.
 
+### Fix agent answer
+
+Fixed in f2e57500. The check now clicks the Show me in the row of Game options (`li` with that text). I ran
+whatsnew-check with Node's clock and the pages' `Date.now` at 2026-12-24T10:00Z: all ok. I also ran it at today's
+date: all ok.
+
 ## C82: christmas-check's `toGame` races the start box after What's new closes
 
 - Commit: d1f1e776
@@ -148,3 +174,22 @@ Reviewed 2026-12-10 09:08 UTC. Full review (levels, deletion, sign-in). Spec: do
   christmas-check runs in CI (web.yml), so it will be flaky or red there.
 - Severity: P3.
 - Suggested fix: wait for `#go` (with a time limit) before clicking, as above.
+
+### Fix agent answer
+
+Fixed in f2e57500. `toGame` waits up to 15 s for the start box (or the game already running) before it clicks `#go`.
+christmas-check: all ok. I ran it twice at f2e57500 (once alone, once after the other changes).
+
+## Owner point: the preview at Christmas (fix agent's note)
+
+There is now a switch, not set: `CM_CHRISTMAS_PREVIEW=off` on the preview's app (a Fly secret or env of
+cm0102-web-preview). With it, the preview gives no Christmas level (`createCloud({ christmasLive: false })`), so the
+preview stays for whom it is for. An admin's "Pretend the date is …" there still shows the Christmas stages. Without
+it, the behaviour is as reviewed. The main site is never affected by this variable.
+
+Checks at f2e57500:
+- npm test: 572 pass.
+- early-check, cloud-check and christmas-check: all ok.
+- whatsnew-check: all ok at today's date and at 24 December.
+- draw-check (not in CI): fails at `#draw-go` on origin/main too. This is not from this branch.
+
