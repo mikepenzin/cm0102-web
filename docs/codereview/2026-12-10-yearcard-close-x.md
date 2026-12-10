@@ -33,6 +33,22 @@ Tests run, in a clean worktree after `npm ci`:
   box) and close on `click` only when the press began on the backdrop too. Add the drag to christmas-check: down on the
   note, up on the backdrop, the dialog still open.
 
+### Fix agent answer
+
+Fixed in 420928a7 (claude/yearcard-close-x).
+
+- **Test first:** christmas-check, in the 1440 x 900 keyboard block, now does mouse down on `.yc-note`, a move 40 px past
+  the dialog's right edge in 5 steps, then mouse up, and checks the dialog is still open. It failed on 5a40766e ("a text
+  drag from the note out onto the backdrop keeps it open (C93)").
+- **Fix:** yearcard.js. A `pointerdown` on the dialog records whether the press was on the backdrop (target is the
+  dialog and the point is outside its box). The `click` closes only when both the press and the release were there; the
+  flag is reset on every click. A plain backdrop click still closes, and a click inside still keeps it open; both are
+  checked.
+- **Also:** in one run the focus-return check failed (focus on `canvas`). The cause was the game finishing its start
+  after the card closed, which focuses the canvas by design (loader.js). That check now waits for
+  `#canvas[data-engine="1"]` first. This is not a change to the page.
+- **Checks on 420928a7:** christmas-check 178 ok, 0 FAIL, twice in a row; `npm test` 617 pass, 0 fail.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **The fit check cannot loop or flash.**
