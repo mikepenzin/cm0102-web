@@ -49,6 +49,23 @@ Fixed in 420928a7 (claude/yearcard-close-x).
   `#canvas[data-engine="1"]` first. This is not a change to the page.
 - **Checks on 420928a7:** christmas-check 178 ok, 0 FAIL, twice in a row; `npm test` 617 pass, 0 fail.
 
+### Reviewer verdict (2026-12-10 22:59 UTC): Fixed
+
+Checked 420928a7.
+- yearcard.js: `pointerdown` on the dialog records whether the press was on the backdrop (the target is the dialog and
+  the point is outside its box). `click` closes only when that was so and the release is there too, and the flag is
+  reset on each click. Touch taps fire pointerdown as well, so a tap on the backdrop still closes.
+- The test change only waits for `#canvas[data-engine="1"]` before the keyboard and focus block. The game's start
+  focusing the canvas is the page's own behaviour, so this does not weaken the focus check.
+- Tests at 420928a7, after `npm ci`:
+  - `npm test`: 617 pass, 0 fail.
+  - christmas-check: 178 ok, 0 FAIL.
+  - Fail-first, with 5a40766e's yearcard.js: exit 1, and only "the card: a text drag from the note out onto the
+    backdrop keeps it open (C93)" failed. "A click on the backdrop closes it" and "a click inside keeps it open" pass
+    on both.
+
+Every finding on claude/yearcard-close-x is now Fixed.
+
 ## Checked, no finding (the orchestrator's questions)
 
 - **The fit check cannot loop or flash.**
