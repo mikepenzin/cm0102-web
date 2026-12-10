@@ -92,6 +92,23 @@ I wrote the test first in yearlink.test.js: 120 real drawings in a row, after a 
 150 MB. It failed first, at 396 MB with toBuffer. It now passes; a direct run here measured about 72 MB of growth.
 npm test passes.
 
+### Reviewer verdict (2026-12-10 20:12 UTC): Fixed
+
+Checked be3ab070: renderCard returns `Buffer.from(await c.encode('png'))` (yearlink.mjs:94), with a test of 120 real drawings in a row.
+
+Runs:
+- **Fail-first:** with 4dc36df6's yearlink.mjs, the new test fails: "rss grew 345 MB over 120 drawings". At be3ab070, npm test gives 601 pass.
+- **The 20:08 verdict's burst** (the branch's renderCard, 120 distinct cards back to back), rss in MB:
+
+  | run | 20 | 40 | 60 | 80 | 100 | 120 | 3 s later |
+  |---|---|---|---|---|---|---|---|
+  | idle loop | 125 | 159 | 164 | 148 | 164 | 155 | 155 |
+  | busy loop | 141 | 139 | 139 | 139 | 139 | 139 | 139 |
+
+  At 4dc36df6 the same burst reached 483 MB.
+
+The 24 MB cache, one drawing at a time with at most 4 waiting, the 120-a-minute cap and the IPv6 /64 keys were checked at 4dc36df6 and are unchanged. Every finding on claude/yearcard-preview (C87) is now Fixed.
+
 ## Checked, no finding
 
 - **HTML and header injection (/y/2026):**
