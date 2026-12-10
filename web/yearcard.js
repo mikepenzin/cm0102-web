@@ -107,7 +107,7 @@ export function drawCard(canvas, s) {
 export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body');
   let summary = null, busy = false, request = 0;
-  $('yearcard-close').onclick = () => dialog.close();
+  $('yearcard-close').onclick = $('yearcard-x').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { request++; });
 
   function draw() {

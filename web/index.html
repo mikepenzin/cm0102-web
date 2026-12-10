@@ -505,6 +505,12 @@
   /* A phone: the card keeps 200 px at least (the body scrolls there, as before; review C89). */
   @media (max-width: 600px) { #yearcard .yc-canvas { min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
+  /* The X at the top right (the owner, 10 December 2026): a 44 px tap target; the title keeps clear of it. */
+  #yearcard #yearcard-title { padding-right: 34px; }
+  #yearcard .yc-x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 10px;
+    background: transparent; color: var(--muted, #888); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { #yearcard .yc-x:hover { color: var(--text); background: var(--line); } }
+  #yearcard .yc-x svg { display: block; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
   td.acts .btns button + button { margin-left: 0; }   /* the wrapper's gap spaces them */
@@ -886,6 +892,7 @@
 
   <dialog id="yearcard" aria-labelledby="yearcard-title">
     <h2 id="yearcard-title" data-t>Your 2026 in CM</h2>
+    <button type="button" id="yearcard-x" class="yc-x" aria-label="Close" title="Close" data-t-attr="aria-label,title"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
     <div class="dlg-body" id="yearcard-body"></div>
     <div class="row dlg-foot"><span id="yearcard-actions" class="row yc-actions" hidden></span><span class="spacer"></span><button id="yearcard-close" data-t>Close</button></div>
   </dialog>

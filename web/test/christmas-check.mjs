@@ -291,10 +291,39 @@ try {
       check(`the card on ${name}, with longer facts: the card shrinks, the whole note stays in view`, !tall.scrolls && tall.noteBottom <= tall.bodyBottom + 1, JSON.stringify(tall));
     }
     check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    // The owner, 10 December 2026 (an iPhone): an X at the dialog's top right closes it; a 44 px tap target, named
+    // Close in the page's language, in view, inside the dialog and clear of the title's text.
+    const x = await p.evaluate(() => {
+      const el = document.getElementById('yearcard-x'), d = document.getElementById('yearcard').getBoundingClientRect();
+      if (!el) return { missing: true };
+      const b = el.getBoundingClientRect(), range = document.createRange();
+      range.selectNodeContents(document.getElementById('yearcard-title'));
+      const title = [...range.getClientRects()];
+      const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+      return { w: Math.round(b.width), h: Math.round(b.height), label: el.getAttribute('aria-label'),
+        inView: b.top >= 0 && b.bottom <= innerHeight && b.left >= d.left - 0.5 && b.right <= d.right + 0.5,
+        topRight: b.top - d.top < 30 && d.right - b.right < 30,
+        clear: title.every((t) => t.right <= b.left || t.left >= b.right || t.bottom <= b.top || t.top >= b.bottom),
+        onTop: el.contains(hit) };
+    });
+    check(`the card on ${name}: an X at the top right, 44 px to tap, named Close, clear of the title`,
+      x.w >= 44 && x.h >= 44 && x.label === (lang === 'pt' ? 'Fechar' : 'Close') && x.inView && x.topRight && x.clear && x.onTop, JSON.stringify(x));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');
     const shared = await p.waitForFunction(() => window.__shared.length, null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
     check(`the card on ${name}: Share gives the share sheet the PNG and the site`, /\.png image\/png/.test(shared?.files?.[0] ?? '') && (shared?.text ?? '').includes(`${site.BASE}/y/Sh0rtL1nk_9`), JSON.stringify(shared));
+    if (!x.missing) await (view.hasTouch ? p.tap('#yearcard-x') : p.click('#yearcard-x'));
+    check(`the card on ${name}: the X closes it`, !x.missing && await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    if (/1440 x 900/.test(name)) {
+      // Keyboard: Escape still closes; the X first in the tab order (top right, as read), then the card's buttons, Close last.
+      if (!await p.locator('#help-yearcard').isVisible()) await p.click('#help-open');
+      await p.click('#help-yearcard');
+      await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+      const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]')).map((e) => e.id || e.dataset.post));
+      check('the card: the tab order is the X, the share row, then Close', order[0] === 'yearcard-x' && order.at(-1) === 'yearcard-close' && order.indexOf('yearcard-share') > 0, JSON.stringify(order));
+      await p.keyboard.press('Escape');
+      check('the card: Escape still closes it', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    }
     await ctx.close();
   }
   // The switch stays off on the next visit: no snow, no hat.
