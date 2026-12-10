@@ -47,7 +47,8 @@ async function serve(opts = {}) {
   const server = http.createServer((req, res) => { const url = new URL(req.url, 'http://x'); link.handle(req, res, url).then((mine) => { if (!mine) { res.writeHead(404); res.end(); } }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { get: (path, ua = FB) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': ua } }),
+  return { link, get: (path, ua = FB) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': ua } }),
+    getFrom: (path, ip) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': FB, 'fly-client-ip': ip } }),
     sign: (body, headers = {}) => fetch(`${base}/api/yearcard/link`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'x-cm': '1', ...headers } }),
     close: () => server.close() };
 }
@@ -178,4 +179,46 @@ test('the links\' secret: CM_YEARCARD_SECRET (the same on the main site and the 
   const main = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'a'.repeat(40) });
   const preview = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'b'.repeat(40) });
   assert.equal(linkTag(main, 'abc'), linkTag(preview, 'abc'));
+});
+
+// Review C87: the renderer bounded for a machine of 512 MB and one shared CPU.
+test('C87: the cache holds at most 24 MB of pictures, oldest out first', async () => {
+  let t = 0, n = 0;
+  const s = await serve({ render: async () => Buffer.alloc(1 << 20, n++), defaultPng: Buffer.from('default'), now: () => t });
+  try {
+    for (let i = 0; i < 40; i++) { t += 61000; await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: i })}`, `10.0.0.${i}`); }
+    const st = s.link.stats();
+    assert.ok(st.cacheBytes <= 24 << 20 && st.cacheBytes >= 20 << 20, `${st.cacheBytes} bytes in ${st.cacheEntries}`);
+  } finally { s.close(); }
+});
+
+test('C87: one drawing at a time; a global cap a minute, then the plain card', async () => {
+  let running = 0, most = 0, drawn = 0;
+  const s = await serve({ render: async () => { running++; most = Math.max(most, running); await new Promise((r) => setTimeout(r, 15)); running--; drawn++; return Buffer.from('card'); },
+    defaultPng: Buffer.from('default') });
+  try {
+    await Promise.all([0, 1, 2, 3].map((i) => s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 100 + i })}`, `10.1.0.${i}`)));
+    assert.equal(most, 1, 'never two at once');
+    const answers = [];
+    for (let i = 0; i < 130; i++) answers.push(await (await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 200 + i })}`, `10.2.${i}.1`)).text());
+    assert.equal(drawn, 120, 'at most 120 drawings a minute in all, whatever the addresses');
+    assert.equal(answers.filter((a) => a === 'default').length, 14);
+  } finally { s.close(); }
+});
+
+test('C87: an IPv6 /64 counts as one address; the addresses are pruned by age, not cleared whole', async () => {
+  let t = 0, drawn = 0;
+  const s = await serve({ render: async () => { drawn++; return Buffer.from('card'); }, defaultPng: Buffer.from('default'), now: () => t });
+  try {
+    for (let i = 0; i < 40; i++) await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 300 + i })}`, `2001:db8:1:2::${(i + 1).toString(16)}`);
+    assert.equal(drawn, 30, 'one /64: one limit of 30');
+    await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 400 })}`, '2001:db8:1:3::1');
+    assert.equal(drawn, 31, 'another /64: its own');
+    assert.equal(s.link.keyOf('::ffff:10.9.8.7'), '10.9.8.7', 'an IPv4 in IPv6 form: the IPv4');
+    assert.equal(s.link.keyOf('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), s.link.keyOf('2001:db8:1:2::5'));
+    t += 61000;
+    for (let i = 0; i < 6000; i++) s.link.note(`10.3.${i >> 8}.${i & 255}`);
+    const st = s.link.stats();
+    assert.ok(st.addresses <= 5001 && st.addresses >= 4000, `the old ones pruned first, the recent kept: ${st.addresses}`);
+  } finally { s.close(); }
 });

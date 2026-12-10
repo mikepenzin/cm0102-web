@@ -23,7 +23,21 @@ export const DEFAULT_PNG = join(HERE, 'yearcard-default.png');
 const FONT_FAMILY = 'CardSans';
 // The bots that read a link's preview. Anything else is a person.
 export const CRAWLER = /facebookexternalhit|facebookcatalog|Facebot|Twitterbot|WhatsApp|Slackbot|Discordbot|TelegramBot|LinkedInBot|Pinterest|redditbot|Applebot|SkypeUriPreview|vkShare|Embedly|Googlebot|bingbot|Iframely|MetaInspector|Mastodon/i;
-const CACHE_MAX = 300, RATE = 30, RATE_MS = 60000, LINKS = 20, MAX_BODY = 4096;
+// Bounds for a machine of 512 MB and one shared CPU (review C87): the cache by its bytes, one drawing at a time with at
+// most 4 waiting, at most 120 drawings a minute in all (then the plain card), 30 an address (an IPv6 /64 is one), the
+// addresses' counts kept 5000 at most, the oldest dropped first.
+const CACHE_BYTES = 24 << 20, RATE = 30, RATE_MS = 60000, ALL_RATE = 120, WAITING = 4, ADDRESSES = 5000, LINKS = 20, MAX_BODY = 4096;
+// An address's key: an IPv4 as it is (also in its IPv6 form), an IPv6 by its /64.
+export function addressKey(a) {
+  const s = String(a ?? '').trim().toLowerCase();
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
+  if (v4) return v4[1];
+  if (!s.includes(':')) return s;
+  const [head, tail = ''] = s.split('::');
+  const h = head ? head.split(':') : [], tl = s.includes('::') && tail ? tail.split(':') : [];
+  const groups = s.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
+}
 // The tag of d: an HMAC with a key of its own, derived from the server's secret (CM_SESSION_SECRET), 22 url-safe
 // characters (132 bits).
 const keyOf = (secret) => createHmac('sha256', String(secret)).update('cm0102 year card link v1').digest();
@@ -92,16 +106,46 @@ export function previewText(f) {
 // secret: the server's (CM_SESSION_SECRET); without one no link is signed, and every card is the plain one.
 export function createYearLink({ site = () => '', secret = null, log = () => {}, now = () => Date.now(), defaultPng = null, render = (f) => renderCard(f, { log }) } = {}) {
   const cache = new Map();                          // d -> PNG, the most recent last
+  let cacheBytes = 0, drawing = Promise.resolve(), waiting = 0, all = { from: -Infinity, n: 0 };
   const rates = new Map();                          // address -> { from, n }
   const linkRates = new Map();                      // address -> { from, n }, the signing route's
   let fallback = defaultPng;
   const plain = () => { try { fallback ??= readFileSync(DEFAULT_PNG); } catch { fallback = Buffer.alloc(0); } return fallback; };
-  const addressOf = (req) => String(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '');
-  function allowed(req, map = rates, max = RATE) {
-    const a = addressOf(req), t = now();
-    const r = map.get(a);
-    if (!r || t - r.from >= RATE_MS) { map.set(a, { from: t, n: 1 }); if (map.size > 5000) map.clear(); return true; }
+  const addressOf = (req) => addressKey(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '');
+  // The oldest counts go first (a Map keeps the order of insertion; a count started again moves to the end).
+  function prune(map) {
+    const t = now();
+    for (const [k, r] of map) { if (map.size <= ADDRESSES && t - r.from < RATE_MS) break; if (t - r.from >= RATE_MS || map.size > ADDRESSES) map.delete(k); }
+  }
+  function count(map, key, max) {
+    const t = now();
+    const r = map.get(key);
+    if (!r || t - r.from >= RATE_MS) { map.delete(key); map.set(key, { from: t, n: 1 }); if (map.size > ADDRESSES) prune(map); return true; }
     return ++r.n <= max;
+  }
+  const allowed = (req, map = rates, max = RATE) => count(map, addressOf(req), max);
+  function allowedAll() {
+    const t = now();
+    if (t - all.from >= RATE_MS) all = { from: t, n: 0 };
+    return ++all.n <= ALL_RATE;
+  }
+  // One drawing at a time: the next waits for the one before (at most WAITING waiting, else null at once).
+  function drawOne(f) {
+    if (waiting >= WAITING) return Promise.resolve(null);
+    waiting++;
+    const run = drawing.then(() => render(f)).catch((err) => { log(`yearlink: the card not drawn: ${err.message}`); return null; })
+      .finally(() => { waiting--; });
+    drawing = run.catch(() => {});
+    return run;
+  }
+  function keep(d, png) {
+    cache.set(d, png);
+    cacheBytes += png.length;
+    while (cacheBytes > CACHE_BYTES && cache.size > 1) {
+      const [k, b] = cache.entries().next().value;
+      cache.delete(k);
+      cacheBytes -= b.length;
+    }
   }
   const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
   async function makeLink(req, res) {
@@ -144,11 +188,10 @@ export function createYearLink({ site = () => '', secret = null, log = () => {},
     const d = f ? raw : '';
     if (path.endsWith('.png')) {
       if (cache.has(d)) { const b = cache.get(d); cache.delete(d); cache.set(d, b); sendPng(res, b, true); return true; }
-      if (!allowed(req)) { sendPng(res, plain(), false); return true; }
-      const png = await Promise.resolve().then(() => render(f)).catch((err) => { log(`yearlink: the card not drawn: ${err.message}`); return null; });
+      if (!allowed(req) || !allowedAll()) { sendPng(res, plain(), false); return true; }
+      const png = await drawOne(f);
       if (!png) { sendPng(res, plain(), false); return true; }
-      cache.set(d, png);
-      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      if (!cache.has(d)) keep(d, png);
       sendPng(res, png, true);
       return true;
     }
@@ -191,5 +234,7 @@ export function createYearLink({ site = () => '', secret = null, log = () => {},
     res.end(req.method === 'HEAD' ? undefined : html);
     return true;
   }
-  return { handle };
+  return { handle,
+    // For the tests: the cache and the counts as they are; an address's key; a count noted for an address.
+    stats: () => ({ cacheBytes, cacheEntries: cache.size, addresses: rates.size }), keyOf: addressKey, note: (a) => count(rates, addressKey(a), RATE) };
 }

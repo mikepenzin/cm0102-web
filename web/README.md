@@ -1771,8 +1771,10 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
     on to the game (302 `/`).
   - `GET /y/2026.png?d=…`: the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
-    on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). At most 300 pictures
-    cached, at most 30 drawings a minute from one address (over it, the plain card from `yearcard-default.png`).
+    on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). Pictures
+    cached by their bytes (24 MB at most), one drawing at a time (at most 4 waiting), at most 120 drawings a minute in
+    all and 30 from one address (an IPv6 /64 counts as one; the counts kept for 5000 addresses at most, the oldest
+    dropped first); over any of these, the plain card from `yearcard-default.png`.
   - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes, installed
     in the image by `npm ci --omit=dev` (Dockerfile: its own layer, about 65 MB). Without it (not installed, or it
     fails to load) the server starts as before and the picture is `yearcard-default.png`. Locally: `cd web && npm ci`.

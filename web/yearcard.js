@@ -1,8 +1,9 @@
 // "Your 2026 in CM" (Christmas 2026: christmas.js CHRISTMAS.card, 20 December to 6 January; the spec
 // docs/superpowers/specs/2026-12-07-christmas-design.md; web/README.md, "Christmas 2026"). A card made in the browser
 // from the player's own saves (the user folder: local saves and the cloud saves the page has brought here), and a PNG
-// of it to share. Nothing goes to the server unless the player shares it: then the link carries the card's figures only
-// (yearcardart.js), and the saves are only read (career.js, as the Season review reads them).
+// of it to share. The saves never leave the browser and are only read (career.js, as the Season review reads them).
+// When the card is drawn, its figures alone (yearcardart.js: the numbers and names on the card) go to the server to be
+// signed into the share link (POST /api/yearcard/link, yearlink.mjs), which keeps nothing.
 // For every player, no early access: a gift. A first small piece of the Career diary (docs/features/ideas/career-diary).
 //
 // What it tells is only what the saves can tell truthfully: the careers, the finished seasons, the trophies won, the
