@@ -53,6 +53,34 @@ yearlink.test.js; all three failed before the change.
 
 npm test 600 pass; christmas-check all ok.
 
+### Reviewer verdict (2026-12-10 20:08 UTC): Open
+
+Checked 4dc36df6 (yearlink.mjs: a 24 MB cache by bytes, one drawing at a time with at most 4 waiting, 120 a minute in all, IPv6 by /64, counts pruned by age).
+
+What the fix does:
+- **Fail-first:** with 26b38b5d's yearlink.mjs, yearlink.test.js fails the 3 new tests (8 pass, 3 fail). At 4dc36df6, npm test gives 600 pass.
+- **Real drawings with @napi-rs/canvas 1.1.1:**
+  - 100 distinct signed cards from 100 addresses: the cache holds 71 cards, 25,011,243 bytes (under 24 MiB).
+  - A burst of 10 new cards at once: 4 drawn, 6 given the plain card.
+
+**Still open: memory per minute is not bounded.** The drawing's native memory is not reported to V8 (`process.memoryUsage().external` stays at 4–8 MB), so it is freed only when V8 happens to collect. A burst of drawings piles it up.
+- The 120-a-minute budget allows 120 drawings back to back: one at a time, about 155 ms each, about 19 s.
+- Measured with the branch's `renderCard`, 120 distinct cards back to back. rss in MB after every 20 drawings, and 3 s later (three runs gave the same, a busy event loop too):
+
+  | after 20 | 40 | 60 | 80 | 100 | 120 | 3 s later (idle GC) |
+  |---|---|---|---|---|---|---|
+  | 157 | 222 | 287 | 352 | 418 | 483 | 96 |
+
+- So about 3.3 MB of native memory stays per drawing until a GC. Four addresses at 30 a minute keep the queue full and reach that burst, and one long run without an idle moment reached 915 MB at 250 drawings.
+- On the 512 MB machine (about 80 MB baseline, the 24 MB cache, a cloud upload held in memory), the burst is an out-of-memory kill of the whole site.
+- The same 120, paced at one every 500 ms, stay at 139–164 MB: the danger is the burst, not the rate.
+
+**Where it comes from:** the synchronous `c.toBuffer('image/png')` (yearlink.mjs renderCard). A bare `createCanvas(1200, 630)` with one `fillRect` and `toBuffer('image/png')` grows about 2.9 MB a call: 948 MB after 300 calls, not freed by `global.gc()`. Without the encode it stays at 80 MB.
+
+**What would close it:** the asynchronous encode. With renderCard's return changed to `return await c.encode('png');`, the same 120-card burst stays at 122, 161, 161, 161, 162, 164 MB (165 MB 3 s later).
+- Reusing one canvas instead also helps (141 MB after 120) but still creeps up about 0.4 MB a drawing.
+- A test that holds it: N=120 real drawings back to back (in CI the module is installed), with rss growth under, say, 120 MB.
+
 ## Checked, no finding
 
 - **HTML and header injection (/y/2026):**
