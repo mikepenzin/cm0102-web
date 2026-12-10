@@ -25,6 +25,14 @@ The same probe on iPhone 13 at the branch: the row ends at 324, inside the dialo
 
 (Not from this branch: at 320×568, "the whole card in view, no scrolling" fails on main too (`canvas: false`). That is the card's height, outside this change.)
 
+
+### Fix agent answer
+
+Fixed in 19ef6e97. I wrote the test first: christmas-check has a 320 x 640 phone. It checks that every
+button and Close is inside the dialog and that the page does not scroll sideways, and it failed first.
+`flex-wrap: nowrap` now applies only from 360 px wide. Narrower, the row wraps: Download goes to the second line, and
+everything stays inside the dialog. The one-line check stays for the iPhone 13 and the laptops.
+
 ## Checked, no finding
 
 - **Copy image removed:** the owner approved it (per the handoff). The `copy()` function stays for Share…'s no-share-sheet fallback, which christmas-check still covers ("with no share sheet, Share… copies the picture").
