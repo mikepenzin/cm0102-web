@@ -215,7 +215,7 @@ function fakeCloud() {
   const calls = [];
   const fetch = async (url, opts = {}) => {
     calls.push(opts.method ?? 'GET');
-    if ((opts.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ ledger: kept, etag: kept ? `"${version}"` : null }));
+    if ((opts.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ ledger: kept, etag: kept ? `"${version}"` : null, account: 'a' }));
     const base = opts.headers['x-base-etag'];
     if (base !== (kept ? `"${version}"` : 'none')) return new Response('{}', { status: 409 });
     kept = cleanLedger(JSON.parse(opts.body).ledger);
@@ -232,13 +232,13 @@ test('cloud: two devices sync through the account\'s record, the earliest day wi
   laptop.now = '2027-02-01T00:00:00Z';
   laptop.put('a.sav', mike(laptop.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));
   const p = phone.ledger({ fetch: cloud.fetch }), l = laptop.ledger({ fetch: cloud.fetch });
-  await p.setCloud(true);
+  await p.setAccount('a', { cloud: true });
   assert.equal(cloud.kept.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10');
-  await l.setCloud(true);
+  await l.setAccount('a', { cloud: true });
   const c = cloud.kept.careers['Mike P|2001/Watford'];
   assert.deepEqual([c.s['2001/Watford'].d, c.s['2002/Arsenal'].d], ['2026-12-10', '2027-02-01'], 'the phone\'s earlier day kept');
   assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10', 'and the laptop takes it');
-  await p.setCloud(true);
+  await p.setAccount('a', { cloud: true });
   assert.equal(p.ledger.careers['Mike P|2001/Watford'].s['2002/Arsenal'].d, '2027-02-01', 'the phone gets the laptop\'s season');
   assert.equal(summaryOf(p.ledger, 2027).seasons, 1);
   // Another device writes between the read and the write: 409, read and merge again.
@@ -252,7 +252,7 @@ test('cloud: two devices sync through the account\'s record, the earliest day wi
   };
   const t = bench();
   t.put('a.sav', mike(t.counts, [[2001, 'Watford']]));
-  await t.ledger({ fetch }).setCloud(true);
+  await t.ledger({ fetch }).setAccount('a', { cloud: true });
   assert.deepEqual(Object.keys(racing.kept.careers).sort(), ['Mike P|2001/Watford', 'N|2005/B']);
   // Nothing new: no write.
   const before = cloud.calls.length;
@@ -264,14 +264,14 @@ test('cloud: no Cloud Saves (403) or a failure leaves the browser\'s ledger as i
   const b = bench();
   b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
   const l = b.ledger({ fetch: async () => new Response('{}', { status: 403 }) });
-  await l.setCloud(true);
+  await l.setAccount('a', { cloud: true });
   assert.ok(l.ledger.careers['Mike P|2001/Watford']);
   let fail = true;
   const cloud = fakeCloud();
   const c = bench();
   c.put('a.sav', mike(c.counts, [[2001, 'Watford']]));
   const m = c.ledger({ fetch: (u, o) => (fail ? Promise.reject(new Error('offline')) : cloud.fetch(u, o)) });
-  await m.setCloud(true);
+  await m.setAccount('a', { cloud: true });
   assert.equal(cloud.kept, null);
   fail = false;
   await m.refresh();
@@ -333,4 +333,78 @@ test('a real saved game (the fake Juventus career): the ledger keys its career a
   assert.ok(card.seasons > 0);
   assert.deepEqual(l.summaryFor(2026), card);
   assert.equal(l.summaryFor(2027).seasons, 0);
+});
+
+// The cloud of each account, as the server answers the session's account (its cookie): GET names the account, a PUT
+// naming another account is refused (403), and the write is conditional (409).
+function accountsCloud() {
+  const kept = { a: null, b: null }, version = { a: 0, b: 0 };
+  let signedIn = 'a';
+  const gets = [];
+  const fetch = async (url, opts = {}) => {
+    const who = signedIn;
+    if ((opts.method ?? 'GET') === 'GET') {
+      const answer = () => new Response(JSON.stringify({ ledger: kept[who], etag: kept[who] ? `"${version[who]}"` : null, account: who }));
+      if (fetch.hold) return new Promise((resolve) => gets.push(() => resolve(answer())));
+      return answer();
+    }
+    if (opts.headers['x-cm-account'] !== who) return new Response('{}', { status: 403 });
+    if (opts.headers['x-base-etag'] !== (kept[who] ? `"${version[who]}"` : 'none')) return new Response('{}', { status: 409 });
+    kept[who] = cleanLedger(JSON.parse(opts.body).ledger);
+    version[who]++;
+    return new Response('{}');
+  };
+  return { fetch, kept, gets, set signedIn(v) { signedIn = v; } };
+}
+const ledgerWith = (career, day) => { const l = emptyLedger(); record(l, { seasons: [{ career, key: '2001/A', facts: review(2001, 'A') }] }, day); return l; };
+
+test('accounts: each its own ledger in the browser (by its id, never its email), the guest\'s apart; never merged', async () => {
+  const storage = store();
+  storage.setItem(LEDGER_KEY, JSON.stringify({ ledger: ledgerWith('Guest G|2001/A', '2026-12-01'), looked: {} }));
+  storage.setItem(`${LEDGER_KEY}:a`, JSON.stringify({ ledger: ledgerWith('Anna A|2001/A', '2026-12-02'), looked: {} }));
+  const b = bench(storage);
+  const l = b.ledger();
+  assert.deepEqual(Object.keys(l.ledger.careers), ['Guest G|2001/A'], 'signed out: the guest\'s');
+  await l.setAccount('a');
+  assert.deepEqual(Object.keys(l.ledger.careers), ['Anna A|2001/A'], 'A: its own, the guest\'s not merged in');
+  await l.setAccount('b');
+  assert.deepEqual(Object.keys(l.ledger.careers), [], 'B: none of A\'s');
+  await l.setAccount(null);
+  assert.deepEqual(Object.keys(l.ledger.careers), ['Guest G|2001/A'], 'signed out again: the guest\'s');
+  assert.ok(!storage.m.get(`${LEDGER_KEY}:b`)?.includes('Anna'), 'B\'s key holds nothing of A');
+  assert.ok(![...storage.m.keys()].some((k) => k.includes('@')), 'no email in a key');
+});
+
+test('accounts: a sync started under A that comes back after the switch to B writes nothing to B, here or in the cloud', async () => {
+  const storage = store(), cloud = accountsCloud();
+  storage.setItem(`${LEDGER_KEY}:a`, JSON.stringify({ ledger: ledgerWith('Anna A|2001/A', '2026-12-02'), looked: {} }));
+  cloud.kept.a = ledgerWith('Anna Cloud|2001/A', '2026-11-30');
+  const b = bench(storage);
+  const l = b.ledger({ fetch: cloud.fetch });
+  cloud.fetch.hold = true;
+  const first = l.setAccount('a', { cloud: true });
+  for (let i = 0; i < 20 && !cloud.gets.length; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(cloud.gets.length, 1, 'A\'s read is on its way');
+  cloud.signedIn = 'b';                                        // the switch: the browser's cookie is B's now
+  const second = l.setAccount('b', { cloud: true });
+  cloud.gets.shift()();                                        // A's read comes back (as B's answer: the cookie changed)
+  cloud.fetch.hold = false;
+  for (let i = 0; i < 20 && cloud.gets.length; i++) cloud.gets.shift()();
+  await first; await second;
+  assert.ok(!JSON.stringify(cloud.kept.b ?? {}).includes('Anna'), 'nothing of A in B\'s cloud');
+  assert.ok(!(storage.m.get(`${LEDGER_KEY}:b`) ?? '').includes('Anna'), 'nothing of A in B\'s browser ledger');
+  assert.ok(!JSON.stringify(l.ledger).includes('Anna'), 'nor in the ledger in use');
+  const aKept = storage.m.get(`${LEDGER_KEY}:a`);
+  assert.ok(aKept.includes('Anna A'), 'A\'s own stays');
+});
+
+test('accounts: a PUT under A after another tab switched the cookie to B is refused, and B\'s cloud is untouched', async () => {
+  const storage = store(), cloud = accountsCloud();
+  storage.setItem(`${LEDGER_KEY}:a`, JSON.stringify({ ledger: ledgerWith('Anna A|2001/A', '2026-12-02'), looked: {} }));
+  const b = bench(storage);
+  const l = b.ledger({ fetch: cloud.fetch });
+  cloud.signedIn = 'b';                                        // another tab signed in as B; this one does not know yet
+  await l.setAccount('a', { cloud: true });
+  assert.equal(cloud.kept.b, null, 'B\'s cloud has nothing');
+  assert.ok(!(storage.m.get(`${LEDGER_KEY}:a`) ?? '').includes('"b"'));
 });
