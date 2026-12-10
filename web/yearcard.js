@@ -48,19 +48,20 @@ function askLink(f, log) {
 // The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
 const postText = () => t('My {year} in Championship Manager 01/02, played in the browser:', { year: YEAR });
 // The sites' own share pages (a link: they cannot take the picture), with their marks drawn inline: no script of theirs.
+// Each button is the brand's own (index.html): its colour, its mark in white (the owner, 10 December 2026).
 const POSTS = [
   ['facebook', 'Facebook', (text, url) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
-    '<path fill="#1877f2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/>'
-    + '<path fill="#fff" d="m16.7 15.5.5-3.5h-3.4V9.8c0-1 .5-1.9 2-1.9h1.5v-3s-1.4-.2-2.7-.2c-2.7 0-4.5 1.7-4.5 4.7V12h-3v3.5h3v8.4a12 12 0 0 0 3.7 0v-8.4h2.9Z"/>'],
+    '<path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/>'
+    + '<path fill="#1877f2" d="m16.7 15.5.5-3.5h-3.4V9.8c0-1 .5-1.9 2-1.9h1.5v-3s-1.4-.2-2.7-.2c-2.7 0-4.5 1.7-4.5 4.7V12h-3v3.5h3v8.4a12 12 0 0 0 3.7 0v-8.4h2.9Z"/>'],
   ['x', 'X', (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
     '<path fill="currentColor" d="M17.8 2.3h3.3l-7.2 8.2 8.5 11.2h-6.6l-5.2-6.8-5.9 6.8H1.4l7.7-8.8L1 2.3h6.8l4.7 6.2 5.3-6.2Zm-1.2 17.4h1.8L6.6 4.2H4.6l12 15.5Z"/>'],
   ['whatsapp', 'WhatsApp', (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
-    '<path fill="#25d366" d="M12 1.5A10.4 10.4 0 0 0 3 17.1L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5Z"/>'
-    + '<path fill="#fff" d="M17.3 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.6-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.8.4 3.5 3.5 0 0 0-1.1 2.6c0 1.5 1.1 3 1.3 3.2.2.2 2.2 3.3 5.2 4.6 1.9.8 2.7.9 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3Z"/>'],
+    '<path fill="#fff" d="M12 1.5A10.4 10.4 0 0 0 3 17.1L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5Z"/>'
+    + '<path fill="#25d366" d="M17.3 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.6-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.8.4 3.5 3.5 0 0 0-1.1 2.6c0 1.5 1.1 3 1.3 3.2.2.2 2.2 3.3 5.2 4.6 1.9.8 2.7.9 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3Z"/>'],
 ];
 const SHARE_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
 const DOWNLOAD_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/>';
-const svg = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${paths}</svg>`;
+const svg = (paths, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
 // careerOf(save): a career.js Career (or a stand-in in the tests). A career in two saves (a copy under another name) counts
@@ -106,9 +107,31 @@ export function drawCard(canvas, s) {
 // is on) and from the note of 24 December in What's new.
 export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body');
-  let summary = null, busy = false, request = 0;
-  $('yearcard-close').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { request++; });
+  let summary = null, busy = false, request = 0, opener = null, returnTo = null;
+  // The X at the top right is the one close (the owner, 10 December 2026), with Escape and a tap on the backdrop (a
+  // click on the dialog element itself that lands outside its box). On close, the focus goes back to what opened it,
+  // or where that is gone (Help closes as the card opens) to returnTo (Help's button).
+  // Only a press that began on the backdrop too: a text drag from the note out onto it keeps the card (review C93).
+  $('yearcard-x').onclick = () => dialog.close();
+  const onBackdrop = (e) => {
+    if (e.target !== dialog) return false;
+    const b = dialog.getBoundingClientRect();
+    return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
+  };
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', (e) => { pressedOnBackdrop = onBackdrop(e); });
+  dialog.addEventListener('click', (e) => {
+    const close = pressedOnBackdrop && onBackdrop(e);
+    pressedOnBackdrop = false;
+    if (close) dialog.close();
+  });
+  const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
+  dialog.addEventListener('close', () => {
+    request++;
+    const to = [opener, returnTo].find(shown);
+    opener = returnTo = null;
+    if (to) setTimeout(() => to.focus({ preventScroll: true }));
+  });
 
   function draw() {
     if (!summary) return;
@@ -135,7 +158,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     showActions(canvas);
   }
 
-  // The footer's buttons (index.html #yearcard-actions), always in view beside Close, on one line on a phone: Share… (the
+  // The footer's buttons (index.html #yearcard-actions), always in view, on one row where it fits: Share… (the
   // main one, the only one that carries the picture), Facebook, X and WhatsApp (their share pages, with a line and the
   // site's address), and Download as an icon (the owner, 10 December 2026: no Copy image button; Share… still copies
   // the picture where there is no share sheet).
@@ -144,9 +167,10 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   function showActions(canvas) {
     actions.innerHTML = `<button type="button" class="primary yc-share" id="yearcard-share">${svg(SHARE_ICON)}<span>${esc(t('Share…'))}</span></button>
       ${POSTS.map(([key, name, url, icon]) => `<a class="button yc-social" data-post="${key}" href="${esc(url(postText(), cardLink()))}" target="_blank" rel="noopener"
-        aria-label="${esc(name)}" title="${esc(name)}">${svg(icon)}</a>`).join('')}
+        aria-label="${esc(name)}" title="${esc(name)}">${svg(icon, 22)}</a>`).join('')}
       <button type="button" class="yc-social" id="yearcard-download" aria-label="${esc(t('Download'))}" title="${esc(t('Download'))}">${svg(DOWNLOAD_ICON)}</button>`;
     actions.hidden = false;
+    fitActions();
     const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
     $('yearcard-share').onclick = () => share(png);
     $('yearcard-download').onclick = () => download(png);
@@ -164,6 +188,15 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     });
   }
   const hideActions = () => { actions.hidden = true; actions.innerHTML = ''; };
+  // One row where Share… and the four icons fit; else Share… the first row, the icons the second (index.html .yc-stack).
+  function fitActions() {
+    if (actions.hidden) return;
+    actions.classList.remove('yc-stack');
+    if (actions.scrollWidth > actions.clientWidth + 0.5) actions.classList.add('yc-stack');
+  }
+  let fitWidth = 0;                                   // only a change of width fits again (the stack changes the height)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; fitActions(); } }).observe(dialog);
+  document.fonts?.ready?.then(fitActions).catch(() => {});
   onLanguage(() => { if (dialog.open) draw(); });
 
   const NAME = `my-${YEAR}-in-cm.png`;
@@ -209,9 +242,10 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     log('page: year card saved as a picture');
   }
 
-  async function open() {
+  async function open({ from = null } = {}) {
     if (busy) return;
     busy = true;
+    if (!dialog.open) { opener = document.activeElement; returnTo = from; }
     const mine = ++request;
     hideActions();
     body.innerHTML = `<p class="small">${esc(t('Reading your saved games…'))}</p>`;
