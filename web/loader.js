@@ -163,6 +163,8 @@ function logLoadMemory(step) {
     c.jsUsed ? `JavaScript heap ${mbOf(c.jsUsed)}` : ''].filter(Boolean).join(', ')}`);
 }
 
+// The snow over the picture (snow.js) stops at the game's first long job; set once the snow is mounted.
+let snowBusy = () => {};
 function log(text) {
   progress?.line(String(text));
   if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
@@ -172,6 +174,8 @@ function log(text) {
   if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
+  // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
+  if (stage && (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making)) snowBusy();
   if (stage && /^(Loading game data|Processing, Please Wait) took [\d.]+ s$/.test(stage[1])) logLoadMemory(stage[1]);
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
@@ -975,6 +979,7 @@ let yearCard = null;
 // never over the game picture.
 const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
+snowBusy = () => snow.gameBusy();
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
 $('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
 account.ready?.then(yearCardRow).catch(() => {});
@@ -1743,6 +1748,7 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
+      snow.gameShows();                                // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');

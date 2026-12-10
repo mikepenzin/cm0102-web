@@ -1757,7 +1757,9 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   under the start box, `pointer-events: none`) and a Santa hat on the badge. While the game runs the snow keeps
   falling around the game picture (the margins and letterbox): the game canvas's box, measured each frame (resize, full
   screen, pinch zoom), is cleared from every frame, so not a flake covers anything played. When the picture fills the
-  whole stage there is no margin, and so no snow once the game runs. About 30 frames a second, at most 120 flakes; the
+  whole stage there is no margin, and so no snow once the game runs. Once a visit, when the game first
+  shows (its menus), a lighter snow falls over the picture too for 20 seconds and fades out over 2 (the owner, 10
+  December 2026); a save's load or a new game (the engine's progress line, loader.js `log`) stops it at once. About 30 frames a second, at most 120 flakes; the
   browser stops it in a hidden tab. None with `prefers-reduced-motion` (the hat stays). Settings, Options has
   "Christmas snow and hat" while it is on (this browser: localStorage `cm0102-christmas-off`). Not early access, no
   `features.js` key (the spec: a gift, not a feature).

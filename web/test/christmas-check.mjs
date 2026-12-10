@@ -151,8 +151,20 @@ try {
     await shot(p, 'snow-start');
     await toGame(p);
     await p.waitForTimeout(300);
-    await p.waitForTimeout(800);
-    // The game runs: the snow keeps falling around it, and not one pixel of it over the game picture.
+    // The game shows: a light snow over the picture for 20 seconds, then it fades (2 s) and only the margins have snow.
+    const overPicture = () => p.evaluate(() => {
+      const snow = document.getElementById('snow'), g = document.getElementById('canvas').getBoundingClientRect();
+      if (!snow) return -1;
+      const s0 = snow.getBoundingClientRect();
+      const box = snow.getContext('2d').getImageData(Math.ceil(g.left - s0.left), Math.ceil(g.top - s0.top), Math.floor(g.width), Math.floor(g.height)).data;
+      let n = 0;
+      for (let i = 3; i < box.length; i += 4) if (box[i]) n++;
+      return n;
+    });
+    await p.waitForTimeout(1500);
+    check('21 December: a light snow over the picture once the game shows', await overPicture() > 0);
+    await p.waitForTimeout(21500);
+    // After it: the snow keeps falling around the picture, and not one pixel of it over the game picture.
     const game = await p.evaluate(() => {
       const snow = document.getElementById('snow'), g = document.getElementById('canvas').getBoundingClientRect();
       if (!snow) return { snow: false };
@@ -166,7 +178,7 @@ try {
       return { snow: true, over, flakesAround: all > 0, margin: Math.round(s0.width - g.width), hat: Boolean(document.querySelector('.brand .santa-hat')) };
     });
     check('21 December: the snow goes on while the game runs, around the picture', game.snow && (game.margin < 4 || game.flakesAround), JSON.stringify(game));
-    check('21 December: never a flake over the game picture; the hat stays on the badge', game.snow && game.over === 0 && game.hat, JSON.stringify(game));
+    check('21 December: after its 20 seconds and the fade, never a flake over the game picture; the hat stays on the badge', game.snow && game.over === 0 && game.hat, JSON.stringify(game));
     await shot(p, 'snow-game');
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await p.click('#help-open');
@@ -234,7 +246,28 @@ try {
   {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, 'cm0102-christmas-off': '1' } });
     await p.waitForTimeout(400);
-    check('the switch off, the next visit: no snow, no hat', await p.evaluate(() => !document.getElementById('snow') && !document.querySelector('.brand .santa-hat')));
+    check('the switch off, the next visit: no snow (none over the picture either), no hat', await p.evaluate(() => !document.getElementById('snow') && !document.querySelector('.brand .santa-hat')));
+    await ctx.close();
+  }
+  // A save's load ("Loading game data", the engine's progress line) stops the snow over the picture at once.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+    await toGame(p);
+    const over = () => p.evaluate(() => {
+      const snow = document.getElementById('snow'), g = document.getElementById('canvas').getBoundingClientRect();
+      if (!snow) return -1;
+      const s0 = snow.getBoundingClientRect();
+      const d = snow.getContext('2d').getImageData(Math.ceil(g.left - s0.left), Math.ceil(g.top - s0.top), Math.floor(g.width), Math.floor(g.height)).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+      return n;
+    });
+    await p.waitForTimeout(1000);
+    const before = await over();
+    await p.evaluate(() => window.Module.print('recomp: progress: Loading game data'));
+    await p.waitForTimeout(300);
+    const after = await over();
+    check('loading a save: the snow over the picture stops at once', before > 0 && after === 0, `before ${before}, after ${after}`);
     await ctx.close();
   }
   // Reduced motion: no falling snow; the hat stays.
