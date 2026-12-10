@@ -690,7 +690,12 @@ account.ready.then(keepMember);
 account.onAccountChange(keepMember);
 let cloud = null, cloudBehind = false, watcher = null, setSync = null, tacticSync = null;
 // The year ledger (yearbook.js, mounted once the game runs) and whether it syncs with the account's (Cloud Saves).
-let yearLedger = null, cloudLedger = false;
+// ledgerAt: the account the ledger is for (its id, null signed out) and whether it syncs, kept until the ledger mounts.
+let yearLedger = null, ledgerAt = { id: null, cloud: false };
+const ledgerAccount = (id, cloud) => { ledgerAt = { id: id ?? null, cloud }; yearLedger?.setAccount(ledgerAt.id, { cloud }); };
+// Another account (or a sign-out): its own ledger at once, nothing of the one before sent anywhere (yearbook.js); the
+// cloud's start (startCloud) turns its sync on when it has Cloud Saves.
+account.onAccountChange((me) => { const id = me?.user?.id ?? null; if (id !== ledgerAt.id || !me?.user?.cloud) ledgerAccount(id, false); });
 // The release of the engine this page loaded (files.json game, at the start): fixed for the tab's life. The cloud sync
 // names it on each call, and a server of another release (a promote while this tab stayed open) pauses it (account.js).
 let tabGameSet = () => {};
@@ -708,8 +713,7 @@ async function startCloud(FS, { replace, onStep }) {
   tacticSync?.stop();
   tacticSync = null;
   account.setCloud(null);
-  cloudLedger = false;
-  yearLedger?.setCloud(false);
+  ledgerAccount(me?.user?.id, false);
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
@@ -725,8 +729,7 @@ async function startCloud(FS, { replace, onStep }) {
   const jobs = await cloud.run({ replace, onStep, signal: onStep?.signal });
   cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
-  cloudLedger = true;                                    // the year ledger syncs with the account's (yearbook.js)
-  yearLedger?.setCloud(true);
+  ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
   else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
@@ -1803,8 +1806,8 @@ function runEngine(files, info) {
       yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
-      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), storage: (() => { try { return localStorage; } catch { return null; } })() });
-      setTimeout(() => (cloudLedger ? yearLedger.setCloud(true) : yearLedger.refresh()), 20000);
+      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),

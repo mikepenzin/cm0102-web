@@ -2024,8 +2024,18 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - **Where:** in this browser, localStorage `cm0102-year-ledger` (with the page's other small records; it survives
   reloads; clearing the browser's data for the site, or a private window, starts it again from that day: the seasons
   then in the saves are seen that day). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
-  (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written only over the version last
-  read (`x-base-etag`, 409 else: the page reads and merges again, 3 rounds), as the tactics are. Each sync merges both
+  (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written by the store only over the
+  version last read (`x-base-etag` passed on as If-Match, or If-None-Match: * for the first; a 412 is a 409 to the page,
+  which reads and merges again, 3 rounds), so two devices writing at once cannot drop each other's seasons.
+- **One ledger per account** (the owner's asks of 10 December 2026): in the browser under `cm0102-year-ledger:<id>`
+  (`/api/me` `user.id`, the first 16 hex of SHA-256 of `cm0102-account:<sub>`: never the email), a guest's under
+  `cm0102-year-ledger`. They are never merged: on a shared browser the first account to sign in may be someone else's,
+  and an account's ledger records the saves it sees from its first look anyway (a guest's seasons then get the day of
+  that look, at worst a later year). A change of account (`setAccount`, from `account.onAccountChange` and the cloud's
+  start) begins a new epoch: a look, read or write on its way under the account before is dropped when it comes back.
+  Every request names the account the page means (`x-cm-account`); the server answers GET with its `account` and
+  refuses a PUT for another (403), so a switch in another tab, whose cookie this tab's requests carry at once, never
+  sends one account's ledger to the next. Each sync merges both
   ways (`mergeLedgers`): per season the earliest day wins, with its facts. It syncs when the cloud starts (and at a
   sign-in), and after a look that recorded something or after a sync that failed. Without Cloud Saves (signed out, or
   a plan without them: 403) only the browser's. It goes with the cloud saves (`dropCloudFiles`: the account's
@@ -2044,7 +2054,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
   kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,
   the sync with a 409 and a failure, one look after saves), `test/cloud.test.js` (the route: 409, checks, 401, 403,
-  the page's own sync against the server, the account's deletion), `test/cloudend.test.js` (a ledger alone, after
+  the page's own sync against the server, two PUTs on one version at once, two devices at once, another account's
+  PUT, the account's deletion), the accounts kept apart and a sync of A coming back after the switch to B
+  (`test/yearledger.test.js`), `test/cloudend.test.js` (a ledger alone, after
   Cloud Saves end).
 
 ## Tests

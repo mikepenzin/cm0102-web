@@ -37,64 +37,82 @@ function careersIn(career) {
 // storage: localStorage or a stand-in (it may be missing or throw: then the ledger lives in this tab only). now: the
 // clock. openLight: career.js's (a stand-in in the tests). saving(): whether the game is writing a save (breadcrumb.js
 // crumbs.saving): a look waits until it is done, checking each wait() (2 s), for at most 5 minutes, then gives up
-// until the next look.
-export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(),
+// until the next look. account: the signed-in account's id (/api/me user.id, a hash of its sub: never its email), or
+// null signed out.
+//
+// Each account has its own ledger, here (localStorage cm0102-year-ledger:<id>) and in the cloud, and a guest (signed
+// out) its own (cm0102-year-ledger). They are never merged: on a shared browser the first account to sign in may be
+// someone else, and an account's ledger records the saves it sees from its first look anyway (the owner's ask of 10
+// December 2026). A change of account (setAccount) starts a new epoch: whatever was on its way under the account before
+// (a look, a read or a write of the cloud) is dropped when it comes back, and every request names the account the page
+// means (x-cm-account), so a switch in another tab, whose cookie this tab's requests carry at once, is refused (403).
+export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
   openLight = openSeasons, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
   saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }) } = {}) {
-  // What is kept here: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
-  const read = () => {
+  // What is kept here, per account: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
+  const keyOf = (id) => (id ? `${LEDGER_KEY}:${id}` : LEDGER_KEY);
+  const read = (key) => {
     try {
-      const x = JSON.parse(storage?.getItem(LEDGER_KEY) ?? 'null');
-      if (x) return { ledger: cleanLedger(x.ledger), looked: x.looked && typeof x.looked === 'object' ? x.looked : {} };
+      const x = JSON.parse(storage?.getItem(key) ?? 'null');
+      if (x) return { key, ledger: cleanLedger(x.ledger), looked: x.looked && typeof x.looked === 'object' ? x.looked : {} };
     } catch { /* none, or not a ledger: from today */ }
-    return { ledger: emptyLedger(), looked: {} };
+    return { key, ledger: emptyLedger(), looked: {} };
   };
-  let kept = read(), chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
-  const keep = () => { try { storage?.setItem(LEDGER_KEY, JSON.stringify(kept)); } catch { /* not kept: this tab only */ } };
+  account = account || null;
+  let kept = read(keyOf(account)), epoch = 0, chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
+  const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked })); } catch { /* not kept: this tab only */ } };
 
   // One look at the saves. Returns the number of seasons recorded.
   async function look() {
     const fs = typeof FS === 'function' ? FS() : FS;
     if (!fs) return 0;
-    const day = dayOf(now());
+    const k = kept, day = dayOf(now());        // the account's record when the look began: it writes only there
     let added = 0;
     const names = new Set();
     for (const f of listSaves(fs).saves) {
       names.add(f.name);
       const sig = `${f.size}:${+f.mtime}`;
-      if (kept.looked[f.name] === sig) continue;
+      if (k.looked[f.name] === sig) continue;
       let blob;
       try { blob = await readBlob(fs, `${dir}/${f.name}`); }
       catch (err) { log(`page: year ledger: ${f.name} not read: ${err?.message}`); continue; }   // tried again next time
       try {
         const careers = careersIn(await openLight(blob));
-        const { finished, runs } = unseen(kept.ledger, careers);
+        const { finished, runs } = unseen(k.ledger, careers);
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
-        added += record(kept.ledger, { seasons, runs }, day);
+        added += record(k.ledger, { seasons, runs }, day);
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
-      kept.looked[f.name] = sig;
+      k.looked[f.name] = sig;
     }
-    for (const n of Object.keys(kept.looked)) if (!names.has(n)) delete kept.looked[n];
-    keep();
+    for (const n of Object.keys(k.looked)) if (!names.has(n)) delete k.looked[n];
+    keep(k);
     if (added) log(`page: year ledger: ${added} season(s) recorded`);
     return added;
   }
 
   // The cloud's ledger merged with this one, both ways; a 409 (another device wrote meanwhile) reads and merges again.
+  // Each step checks that the account is still the one it began with (epoch), and the cloud's answer names it too.
   async function syncCloud() {
+    const mine = epoch, k = kept, id = account;
+    const gone = () => mine !== epoch || !cloudOn;
     for (let round = 0; round < 3; round++) {
-      const r = await fetch('/api/yearledger', { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (gone()) return;
+      const r = await fetch('/api/yearledger', { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'x-cm-account': id } });
+      if (gone()) { log('page: year ledger: the account changed: its cloud answer dropped'); return; }
       if (r.status === 401 || r.status === 403) { cloudOn = false; return; }
       if (!r.ok) throw new Error(`the cloud's year ledger: HTTP ${r.status}`);
       const there = await r.json();
+      if (gone()) return;
+      if (there.account !== id) { log('page: year ledger: the cloud answered for another account: nothing merged'); return; }
       let theirs;
       try { theirs = cleanLedger(there.ledger ?? emptyLedger()); } catch { theirs = emptyLedger(); }
-      const merged = mergeLedgers(theirs, kept.ledger);
-      if (!sameLedger(merged, kept.ledger)) { kept.ledger = merged; keep(); }
+      const merged = mergeLedgers(theirs, k.ledger);
+      if (!sameLedger(merged, k.ledger)) { k.ledger = merged; keep(k); }
       if (!sameLedger(merged, theirs)) {
         const put = await fetch('/api/yearledger', { method: 'PUT', body: JSON.stringify({ ledger: merged }), signal: AbortSignal.timeout(TIMEOUT_MS),
-          headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-base-etag': there.etag ?? 'none' } });
+          headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-base-etag': there.etag ?? 'none', 'x-cm-account': id } });
+        if (gone()) return;
         if (put.status === 409) continue;
         if (put.status === 401 || put.status === 403) { cloudOn = false; return; }
         if (!put.ok) throw new Error(`year ledger up: HTTP ${put.status}`);
@@ -113,8 +131,9 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   function run({ cloud = false } = {}) {
     chain = chain.then(async () => {
       if (!(await notSaving())) { log('page: year ledger: the game kept saving; the next look tries again'); return; }
+      const mine = epoch;
       const added = await look().catch((e) => { log(`page: year ledger: ${e?.message ?? e}`); return 0; });
-      if (cloudOn && (cloud || added || cloudBehind)) {
+      if (mine === epoch && cloudOn && (cloud || added || cloudBehind)) {
         await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
       }
     });
@@ -125,11 +144,12 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
   function change(fn) {
     chain = chain.then(async () => {
       let n = 0;
+      const mine = epoch;
       try { n = fn(); } catch (e) { log(`page: year ledger: fill: ${e?.message ?? e}`); }
       if (!n) return;
       keep();
       log(`page: year ledger: the facts of ${n} season(s) filled`);
-      if (cloudOn) await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
+      if (mine === epoch && cloudOn) await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
     });
     return chain;
   }
@@ -148,8 +168,23 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         .map((x) => { try { return career.review(c.id, x.year); } catch { return null; } }).filter(Boolean) }));
       return fillFacts(kept.ledger, want, dayOf(now()));
     }),
-    // The account has Cloud Saves (true) or not (false: signed out, or none): with them, the ledger syncs now.
-    setCloud(on) { cloudOn = Boolean(on); if (cloudOn) { cloudBehind = true; return run({ cloud: true }); } return chain; },
+    // The account signed in (its id, or null signed out), and whether it has Cloud Saves: another account than before
+    // takes its own ledger and drops what was on its way; with Cloud Saves, the ledger syncs now.
+    setAccount(id, { cloud = false } = {}) {
+      id = id || null;
+      if (id !== account) {
+        epoch++;
+        account = id;
+        kept = read(keyOf(id));
+        cloudBehind = false;
+        if (timer) { clearTimer(timer); timer = null; }
+      }
+      cloudOn = Boolean(cloud && id);
+      if (cloudOn) { cloudBehind = true; return run({ cloud: true }); }
+      return chain;
+    },
+    // The same account, with Cloud Saves on or off.
+    setCloud(on) { return this.setAccount(account, { cloud: on }); },
     // A year's figures (yearSummary's shape) over the seasons first seen in that year.
     summaryFor: (year) => summaryOf(kept.ledger, year),
     get ledger() { return kept.ledger; },

@@ -18,7 +18,7 @@
 //                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cleanOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
@@ -86,6 +86,10 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
   res.end(text);
 }
+
+// The id of an account for the page (/api/me user.id): a hash of its sub, never its email (yearbook.js keys an account's
+// own records in the browser by it).
+export const accountId = (sub) => createHash('sha256').update(`cm0102-account:${sub}`).digest('hex').slice(0, 16);
 
 // The body in one Buffer. With a Content-Length (the page's fetch sends one) the Buffer is made at that size and filled,
 // so an upload is held once, not twice (its parts and their copy).
@@ -767,6 +771,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
     send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+      id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
@@ -1332,25 +1337,31 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // (x-base-etag; 409 else), so two devices merge (the earliest day wins) instead of writing over each other. Checked
   // and cut to its limits (cleanLedger) before it is kept.
   const ledgerKey = (sub) => `yearledger/${sub}.json`;
+  // Each request names the account the page means (x-cm-account, /api/me user.id): a page that has not seen a switch of
+  // account in another tab (its cookie is the other account's now) is refused, and never writes its ledger there.
   async function yearLedger(req, res, user, method) {
     const key = ledgerKey(user.sub);
     if (method === 'GET') {
       const r = await s3.get(key);
-      if (!r) { send(res, 200, { ledger: null, etag: null }); return; }
+      if (!r) { send(res, 200, { ledger: null, etag: null, account: accountId(user.sub) }); return; }
       const chunks = [];
       for await (const c of r) chunks.push(c);
       let ledger = null;
       try { ledger = cleanLedger(JSON.parse(Buffer.concat(chunks).toString()).ledger); } catch { /* unreadable: the page writes it again */ }
-      send(res, 200, { ledger, etag: r.headers.etag });
+      send(res, 200, { ledger, etag: r.headers.etag, account: accountId(user.sub) });
       return;
     }
     if (method !== 'PUT') { req.resume(); send(res, 405, { error: 'GET or PUT' }); return; }
+    if (req.headers['x-cm-account'] !== accountId(user.sub)) { req.resume(); send(res, 403, { error: 'another account' }); return; }
     let ledger;
     try { ledger = cleanLedger(JSON.parse((await readBody(req, MAX_LEDGER)).toString()).ledger); }
     catch (err) { send(res, err.status === 413 ? 413 : 400, { error: err.status === 413 ? 'the year ledger is too big' : 'not a year ledger' }); return; }
-    const current = await s3.head(key), base = req.headers['x-base-etag'];
-    if (base === undefined || (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return; }
-    const etag = await s3.put(key, Buffer.from(JSON.stringify({ ledger })), { type: 'application/json' });
+    // Written by the store only over that version (If-Match), or only while there is none (If-None-Match: *): two devices
+    // on the same version cannot both write (the owner's ask of 10 December 2026); the other gets 409 and merges again.
+    const base = req.headers['x-base-etag'];
+    if (base === undefined) { send(res, 409, { error: 'changed' }); return; }
+    const etag = await s3.put(key, Buffer.from(JSON.stringify({ ledger })), { type: 'application/json', ...(base === 'none' ? { ifAbsent: true } : { ifMatch: base }) });
+    if (!etag) { send(res, 409, { error: 'changed' }); return; }
     send(res, 200, { etag });
   }
 
