@@ -3,7 +3,8 @@
 //   - 24 December: the account dialog names "Christmas Club Legend until 1 January"; on other days the plain line;
 //   - after Christmas: the warm line in Account and once as a toast, with the saves to download; never the goodbye;
 //   - Help's "Pretend the date is …": for an admin on the preview only (not a player, not the main site);
-//   - "Your 2026 in CM" (yearcard.js), 20 December to 6 January: from Help, its facts from the saves, a PNG to save;
+//   - "Your 2026 in CM" (yearcard.js), 20 December to 6 January: from Help, the year story of the saves slide by slide
+//     (tap, back, hold, X, Escape, skip, swipe down, reduced motion, a slide shared as a picture), then the card to share;
 //   - snow on the start screen and the Santa hat (snow.js), 20 December to 1 January: the snow stops once the game runs,
 //     none with prefers-reduced-motion, and Settings' switch turns both off;
 //   - the note of 24 December in What's new, with its button to the card; not before, not after 1 January;
@@ -15,6 +16,9 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { careerSave } from './career-fake.mjs';
+import { richCareers } from './year-story-fake.mjs';
+import { decodeFigures, encodeFigures } from '../yearcardart.js';
+import { renderCard } from '../yearlink.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -36,13 +40,18 @@ const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month'
 
 // A page with /api/me played (and files.json's channel, for the preview).
 // view: the context's options (a viewport, a phone); share: a stand-in share sheet that takes files (window.__shared).
-async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok' } = {}) {
+async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok', rich = false } = {}) {
   const ctx = await browser.newContext({ ...view, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
   if (share) await ctx.addInitScript(() => {
     window.__shared = [];
     navigator.canShare = (d) => Boolean(d?.files?.length);
-    navigator.share = async (d) => { window.__shared.push({ files: d.files.map((f) => `${f.name} ${f.type}`), text: d.text }); };
+    navigator.share = async (d) => {
+      const size = d.files[0] ? await createImageBitmap(d.files[0]).then((b) => `${b.width}x${b.height}`, () => '') : '';
+      window.__shared.push({ files: d.files.map((f) => `${f.name} ${f.type}`), text: d.text, size });
+    };
   });
+  if (rich) await richCareers(ctx);
+  const posted = [];
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
@@ -51,6 +60,7 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
   await ctx.route('**/api/yearcard/link', async (r) => {
     if (link === 'fail') { await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }); return; }
     if (link === 'slow') await new Promise((ok) => setTimeout(ok, 2500));
+    posted.push(r.request().postData());
     const d = Buffer.from(r.request().postData() ?? '').toString('base64url');
     // A short link, as the server makes it, on another address than the page's: the page shares its own site's address
     // with the id (review C90: a link made on the preview names the preview).
@@ -69,8 +79,19 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(site.BASE);
   await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake || document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
-  return { ctx, p };
+  return { ctx, p, posted };
 }
+// The story from Help (its first slide shown), and its last slide, the card with its buttons.
+const openStory = async (p) => {
+  if (!await p.locator('#help-yearcard').isVisible()) await p.click('#help-open');
+  await p.click('#help-yearcard');
+  await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 });
+};
+const toCard = async (p) => {
+  await p.click('#yearcard-skip');
+  await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 10000 });
+};
+const slideOf = (p) => p.evaluate(() => document.getElementById('yearcard-body').dataset.slide ?? null);
 const accountText = async (p) => {
   await p.click('#account-open');
   await p.waitForSelector('#account[open] #account-body p');
@@ -204,10 +225,15 @@ try {
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await p.click('#help-open');
     check('21 December: Help has Your 2026 in CM', await p.locator('#help-yearcard-row').isVisible());
-    await p.click('#help-yearcard');
-    await p.waitForSelector('#yearcard[open] #yearcard-canvas', { timeout: 30000 });
+    await openStory(p);
+    const intro = await p.evaluate(() => document.getElementById('yearcard-body').innerText);
+    check('the story: the career of the saves and its finished seasons', /2 seasons finished, across \d+ careers?\./.test(intro.replace(/\s+/g, ' ')), intro.slice(0, 200));
+    const story = [];
+    for (let i = 0; i < 12 && await slideOf(p) !== 'final'; i++) { story.push([await slideOf(p), await p.evaluate(() => document.getElementById('yearcard-body').innerText)]); await p.click('#yearcard-frame', { position: { x: 300, y: 400 } }); }
+    check('the story of the saved game: its best scorer, Del Piero, on Your hero', story.some(([k, text]) => k === 'hero' && /Del Piero/.test(text)), story.map(([k]) => k).join(' '));
+    await p.waitForSelector('#yearcard[open] #yearcard-canvas', { timeout: 10000 });
     const card = await p.evaluate(() => ({ text: document.getElementById('yearcard-body').innerText, w: document.getElementById('yearcard-canvas').width }));
-    check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
+    check('the card: no list of facts above it (the owner removed it), no Close at the bottom', await p.locator('#yearcard .yc-facts, #yearcard-close').count() === 0);
     check('the card: a picture of 1080 by 1350', card.w === 1080);
     check('the card: says the saves are only read, and that the card\'s figures and names go to the server for the links',
       /which the card only reads\./.test(card.text) && /the card's figures and names are kept on our server for 90 days\./.test(card.text)
@@ -232,7 +258,7 @@ try {
     const viaShare = await p.waitForFunction(async () => (await navigator.clipboard.read()).some((i) => i.types.includes('image/png')), null, { timeout: 5000 }).then(() => true, () => false);
     check('the card: with no share sheet, Share… copies the picture', !noSheet || viaShare, `share sheet here: ${!noSheet}`);
 
-    await p.click('#yearcard-close');
+    await p.click('#yearcard-x');
     // Settings' switch turns the hat (and the snow) off.
     await p.click('#settings-open').catch(() => p.click('#account-open'));
     await p.click('#settings-tab-options').catch(() => {});
@@ -253,48 +279,224 @@ try {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, ...(lang ? { 'cm0102-lang': lang } : {}) }, view, share: true });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
-    await p.click('#help-open');
-    await p.click('#help-yearcard');
-    await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+    await openStory(p);
+    await toCard(p);
     const seen2 = await p.evaluate(() => {
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const inView = (id) => { const b = r(id); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
       return { social: ['facebook', 'x', 'whatsapp'].every((k) => { const b = document.querySelector(`[data-post="${k}"]`).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }),
-        share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
+        share: inView('yearcard-share'), close: inView('yearcard-x'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= document.querySelector('#yearcard-body .yc-note').getBoundingClientRect().top + 1,
         primary: document.getElementById('yearcard-share').classList.contains('primary'),
         fits: (() => { const d = document.getElementById('yearcard').getBoundingClientRect();
-          return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-close')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
+          return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-x')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
             && document.documentElement.scrollWidth <= innerWidth; })(),
         oneLine: (() => { const m = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max(...m) - Math.min(...m) < 3; })(),
-        noteSeen: (() => { const body = document.getElementById('yearcard-body'), n = body.querySelector('.yc-note'), b = body.getBoundingClientRect(), nb = n.getBoundingClientRect();
-          return body.scrollHeight <= body.clientHeight + 1 && nb.top >= b.top - 1 && nb.bottom <= b.bottom + 1 && nb.height > 20; })(),
+        noteSeen: (() => { const slide = document.querySelector('#yearcard-body .ys-final'), n = slide.querySelector('.yc-note'), nb = n.getBoundingClientRect(), a = r('yearcard-actions');
+          return slide.scrollHeight <= slide.clientHeight + 1 && nb.top >= 0 && nb.bottom <= a.top + 1 && nb.height > 20 && a.bottom <= innerHeight; })(),
+        // The X at the top right (the owner, 10 December 2026): a 44 px tap target, named Close in the page's language,
+        // in view, inside the frame, on top.
+        x: (() => { const el = document.getElementById('yearcard-x'), b = el.getBoundingClientRect(), f = r('yearcard-frame'), hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+          return { w: Math.round(b.width), h: Math.round(b.height), label: el.getAttribute('aria-label'), topRight: b.top - f.top < 80 && f.right - b.right < 30 && b.top >= 0, onTop: el.contains(hit) }; })(),
         note: (() => { const n = document.querySelector('#yearcard-body .yc-note'), b = document.getElementById('yearcard-body').getBoundingClientRect(), nb = n.getBoundingClientRect();
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
     check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
     if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
-    if (!/phone/.test(name)) check(`the card on ${name}: the whole note in view, the dialog's body not scrolled`, seen2.noteSeen, JSON.stringify(seen2));
+    check(`the card on ${name}: the whole card, the note and the buttons in view, nothing scrolled`, seen2.noteSeen, JSON.stringify(seen2));
     // Review C89: on a phone the card keeps at least 200 px of height (it scrolls with the body there, as before).
     if (/phone/.test(name)) {
       const h = await p.evaluate(() => Math.round(document.getElementById('yearcard-canvas').getBoundingClientRect().height));
       check(`the card on ${name}: at least 200 px high`, h >= 199, `${h} px`);
     }
-    if (/Mac/.test(name)) {
-      // A real career's facts run longer (long names, several trophies): four more lines, and the note still in view.
-      const tall = await p.evaluate(() => {
-        const ul = document.querySelector('#yearcard-body .yc-facts');
-        for (let i = 0; i < 4; i++) { const li = document.createElement('li'); li.textContent = 'Biggest signing: Alessandro Nesta Pellegrini Bernardini, Internazionale Milano (£25.5m) and more words that wrap'; ul.append(li); }
-        const body = document.getElementById('yearcard-body'), b = body.getBoundingClientRect(), nb = body.querySelector('.yc-note').getBoundingClientRect();
-        return { scrolls: body.scrollHeight > body.clientHeight + 1, noteBottom: Math.round(nb.bottom), bodyBottom: Math.round(b.bottom), canvas: Math.round(document.getElementById('yearcard-canvas').getBoundingClientRect().height) };
-      });
-      check(`the card on ${name}, with longer facts: the card shrinks, the whole note stays in view`, !tall.scrolls && tall.noteBottom <= tall.bodyBottom + 1, JSON.stringify(tall));
-    }
-    check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    check(`the card on ${name}: Share (main) and the X in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    check(`the card on ${name}: an X at the top right, 44 px to tap, named Close, on top`,
+      seen2.x.w >= 44 && seen2.x.h >= 44 && seen2.x.label === (lang === 'pt' ? 'Fechar' : 'Close') && seen2.x.topRight && seen2.x.onTop, JSON.stringify(seen2.x));
+    if (SHOTS) await p.waitForTimeout(450);
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
     await p.click('#yearcard-share');
     const shared = await p.waitForFunction(() => window.__shared.length, null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
     check(`the card on ${name}: Share gives the share sheet the PNG and the site`, /\.png image\/png/.test(shared?.files?.[0] ?? '') && (shared?.text ?? '').includes(`${site.BASE}/y/Sh0rtL1nk_9`), JSON.stringify(shared));
+    await (view.hasTouch ? p.tap('#yearcard-x') : p.click('#yearcard-x'));
+    check(`the card on ${name}: the X closes it`, await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    if (/1440 x 900/.test(name)) {
+      // Keyboard: Escape closes; the X first in the tab order (top right, as read), then the card's buttons; no Close.
+      await openStory(p);
+      await toCard(p);
+      const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]') && !e.hidden).map((e) => e.id || e.dataset.post));
+      check('the card: the tab order is the X, then the share row', order[0] === 'yearcard-x' && order.indexOf('yearcard-share') === 1 && order.at(-1) === 'yearcard-download', JSON.stringify(order));
+      await p.keyboard.press('Escape');
+      check('the card: Escape closes it', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    }
+    await ctx.close();
+  }
+  // The year story (the owner's mockups, docs/design/year-story/): a rich year on an iPhone 13, every slide in order.
+  {
+    const { ctx, p, posted } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view: { ...devices['iPhone 13'] }, share: true, rich: true });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    const ALL = ['intro', 'clubs', 'work', 'night', 'hero', 'money', 'cabinet', 'hurt', 'type', 'final'];
+    const state = () => p.evaluate(() => ({ slide: document.getElementById('yearcard-body').dataset.slide, at: Number(document.getElementById('yearcard-body').dataset.index),
+      bars: document.querySelectorAll('#yearcard-bars i').length, done: document.querySelectorAll('#yearcard-bars i.done').length, open: document.getElementById('yearcard').open }));
+    const first = await state();
+    check('the story opens on its first slide, with a bar for each slide', first.slide === 'intro' && first.bars === ALL.length && first.done === 0, JSON.stringify(first));
+    // Taps on the right: on, slide by slide, each shot.
+    const W = await p.evaluate(() => innerWidth), H = await p.evaluate(() => innerHeight);
+    const order = [];
+    for (let i = 0; i < 12; i++) {
+      const k = await slideOf(p);
+      order.push(k);
+      if (SHOTS) { await p.waitForTimeout(450); await shot(p, `story-${String(i).padStart(2, '0')}-${k}`); }
+      if (k === 'final') break;
+      await p.tap('#yearcard-frame', { position: { x: Math.round(W * 0.8), y: Math.round(H / 2) } });
+    }
+    check('the story: every slide in order on an iPhone 13', JSON.stringify(order) === JSON.stringify(ALL), order.join(' '));
+    check('the story\'s last slide: the card with Share…, Facebook, X, WhatsApp and Download',
+      JSON.stringify(await p.$$eval('#yearcard-actions > *', (es) => es.map((e) => e.id || e.dataset.post))) === JSON.stringify(['yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download'])
+      && await p.locator('#yearcard-skip').isHidden() && await p.locator('#yearcard-slide-share').isHidden());
+    const brand = await p.evaluate(() => ['facebook', 'x', 'whatsapp'].map((k) => { const e = document.querySelector(`[data-post="${k}"]`), cs = getComputedStyle(e);
+      return [cs.backgroundColor, cs.borderTopColor, cs.borderTopWidth, getComputedStyle(e.querySelector('path')).fill]; }));
+    check('the card\'s buttons in the brands\' colours, white marks: Facebook #1877F2, X black with a light border, WhatsApp #25D366',
+      brand[0][0] === 'rgb(24, 119, 242)' && brand[1][0] === 'rgb(0, 0, 0)' && brand[1][2] !== '0px' && brand[2][0] === 'rgb(37, 211, 102)'
+      && brand.every((b) => b[3] === 'rgb(255, 255, 255)'), JSON.stringify(brand));
+    // The card from the server's figures (/y/<id>.png's drawing) is the page's picture.
+    const pagePng = Buffer.from((await p.evaluate(() => document.getElementById('yearcard-canvas').toDataURL('image/png'))).split(',')[1], 'base64');
+    const sent = JSON.parse(posted.at(-1) ?? 'null');
+    const kept = sent && decodeFigures(encodeFigures(sent));
+    const serverPng = kept && await renderCard(kept, { wide: false });
+    if (SHOTS && serverPng) { const { writeFileSync } = await import('node:fs'); writeFileSync(join(SHOTS, 'card-page.png'), pagePng); writeFileSync(join(SHOTS, 'card-server.png'), serverPng); }
+    // The two differ only in their font (the page's own, the server's bundled DejaVu): a small mean difference of the
+    // pictures shrunk to 54 x 68, well under the one from another card's (the same card without its biggest win and type).
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+    const small = async (buf) => { const c = createCanvas(54, 68), g = c.getContext('2d'); g.drawImage(await loadImage(buf), 0, 0, 54, 68); return g.getImageData(0, 0, 54, 68).data; };
+    const meanDiff = async (x, y) => {
+      const [a, b] = [await small(x), await small(y)];
+      let sum = 0;
+      for (let i = 0; i < a.length; i += 4) sum += (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3;
+      return sum / (a.length / 4);
+    };
+    const diff = serverPng ? await meanDiff(pagePng, serverPng) : 999;
+    const other = serverPng ? await meanDiff(pagePng, await renderCard({ ...kept, bw: null, mt: null, sc: null }, { wide: false })) : 0;
+    check('the card PNG from the server = the page\'s: the figures kept whole, the same picture', kept && JSON.stringify(kept) === JSON.stringify(sent) && sent.w === 96 && sent.mt === 'winner'
+      && sent.bw?.o === 'Manchester United' && diff < 14 && other > diff * 1.5, `mean difference ${diff.toFixed?.(2)} of 255 (another card: ${other.toFixed?.(2)}); ${posted.at(-1)?.slice(0, 120)}`);
+    // A tap on the left: back. The arrows too.
+    await p.tap('#yearcard-frame', { position: { x: Math.round(W * 0.1), y: Math.round(H / 2) } });
+    check('the story: a tap on the left goes back a slide', await slideOf(p) === 'type');
+    await p.keyboard.press('ArrowLeft');
+    check('the story: the left arrow goes back, the right one on', await slideOf(p) === 'hurt' && (await p.keyboard.press('ArrowRight'), await slideOf(p)) === 'type');
+    // A slide shared as a picture: 9:16, through the share sheet, with the card's short link.
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+    check('the story: the share button on the slide', await slideOf(p) === 'cabinet' && await p.locator('#yearcard-slide-share').isVisible());
+    await p.evaluate(() => { window.__shared.length = 0; });
+    await p.tap('#yearcard-slide-share');
+    const one = await p.waitForFunction(() => window.__shared.length, null, { timeout: 8000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
+    check('a slide shared: its picture (9:16) to the share sheet, with the card\'s short link', one?.files?.[0] === 'my-2026-in-cm-cabinet.png image/png' && one.size === '1080x1920'
+      && (one.text ?? '').includes(`${site.BASE}/y/Sh0rtL1nk_9`), JSON.stringify(one));
+    check('a slide shared: the story stays on its slide', await slideOf(p) === 'cabinet');
+    // Skip to your card.
+    await p.tap('#yearcard-skip');
+    check('the story: Skip to your card goes to the card', await slideOf(p) === 'final' && await p.locator('#yearcard-canvas').isVisible());
+    // The X closes; Escape closes; a swipe down closes.
+    await p.tap('#yearcard-x');
+    check('the story: the X closes it', !(await state()).open);
+    await openStory(p);
+    await p.keyboard.press('Escape');
+    check('the story: Escape closes it', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    await openStory(p);
+    await p.evaluate(() => {
+      const f = document.getElementById('yearcard-frame'), at = (type, y) => f.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: y }));
+      at('pointerdown', 200); at('pointerup', 380);
+    });
+    check('the story: a swipe down closes it on a phone', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+    check('the story: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // The story in the ten languages: each slide's words are its language's (none left in English, names aside), and
+  // nothing runs off the side of a phone.
+  {
+    const words = () => p0.evaluate(() => {
+      const out = [];
+      const add = (t) => { t = (t ?? '').replace(/\s+/g, ' ').trim(); if (t && !/^[\d\s.,:%–+×-]*$/.test(t)) out.push(t); };
+      const slide = document.querySelector('#yearcard-body .ys-slide');
+      for (const e of slide.querySelectorAll('.ys-k, .ys-h, .ys-p, .ys-teams, .ys-foot-line, .ys-type, .ys-stats div, .ys-t, .ys-chips span')) {
+        if (e.querySelector('[data-raw]') || e.closest('[data-raw]')) continue;
+        add([...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' '));
+      }
+      if (!document.getElementById('yearcard-skip').hidden) add(document.getElementById('yearcard-skip').textContent);
+      if (!document.getElementById('yearcard-slide-share').hidden) add(document.getElementById('yearcard-slide-share').getAttribute('aria-label'));
+      return { slide: slide.dataset.slide, out, wide: slide.scrollWidth > slide.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth };
+    });
+    let p0, english = null;
+    const SAME = new Set(['Championship Manager 01/02']);
+    for (const lang of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, 'cm0102-lang': lang }, view: { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }, rich: true, reduced: true });
+      p0 = p;
+      await toGame(p);
+      await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+      await openStory(p);
+      const seenWords = [];
+      for (let i = 0; i < 12; i++) {
+        const w = await words();
+        seenWords.push(w);
+        if (w.slide === 'final') break;
+        await p.keyboard.press('ArrowRight');
+      }
+      if (lang === 'en') english = new Set(seenWords.flatMap((w) => w.out));
+      else {
+        const left = seenWords.flatMap((w) => w.out.filter((t) => english.has(t) && !SAME.has(t)).map((t) => `${w.slide}: ${t}`));
+        const wide = seenWords.filter((w) => w.wide).map((w) => w.slide);
+        check(`the story in ${lang}: every slide's words translated, none off the side at 360`, seenWords.length === 10 && !left.length && !wide.length, JSON.stringify({ left, wide, n: seenWords.length }));
+      }
+      await ctx.close();
+    }
+  }
+  // The story by itself: each slide goes on after its time; a hold pauses it; with prefers-reduced-motion nothing moves
+  // and nothing goes on by itself.
+  for (const reduced of [false, true]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, rich: true, reduced });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    if (!reduced) {
+      await p.waitForTimeout(3000);
+      const half = await p.evaluate(() => getComputedStyle(document.querySelector('#yearcard-bars i.now b')).transform);
+      check('the story: the bar fills while a slide shows', /matrix\(0\.[2-8]/.test(half), half);
+      await p.waitForTimeout(3600);
+      check('the story: a slide goes on by itself after its time', await slideOf(p) === 'clubs');
+      // A hold: the mouse (a finger) down on the slide for longer than a slide's time, then up: still the same slide.
+      await p.mouse.move(200, 420); await p.mouse.down();
+      await p.waitForTimeout(7000);
+      const during = await slideOf(p);
+      await p.mouse.up();
+      await p.waitForTimeout(200);
+      check('the story: a hold pauses it, and letting go does not skip a slide', during === 'clubs' && await slideOf(p) === 'clubs', `${during}, then ${await slideOf(p)}`);
+    } else {
+      await p.waitForTimeout(7000);
+      const still = await p.evaluate(() => ({ slide: document.getElementById('yearcard-body').dataset.slide, anim: getComputedStyle(document.querySelector('#yearcard-body .ys-slide')).animationName }));
+      check('prefers-reduced-motion: no slide goes on by itself, and no motion', still.slide === 'intro' && still.anim === 'none', JSON.stringify(still));
+      await p.tap('#yearcard-frame', { position: { x: 320, y: 420 } });
+      check('prefers-reduced-motion: a tap still goes on', await slideOf(p) === 'clubs');
+    }
+    await ctx.close();
+  }
+  // No share sheet that takes a picture: a slide's picture is saved instead.
+  {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, rich: true });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-slide-share')]);
+    check('a slide shared with no share sheet: its picture saved', dl.suggestedFilename() === 'my-2026-in-cm-intro.png', dl.suggestedFilename());
+    await ctx.close();
+  }
+  // Signed out: the story is every player's (no Club Legends gate, the owner: a Christmas gift).
+  {
+    const { ctx, p } = await page({ auth: false, user: null, early: { legend: false, features: {}, opened: {} } }, { clock: '2026-12-21T10:00:00Z', local: seen });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    check('signed out: the year story, with no locked line', await slideOf(p) === 'intro' && await p.locator('#yearcard .early-locked').count() === 0);
     await ctx.close();
   }
   // The switch stays off on the next visit: no snow, no hat.
@@ -369,9 +571,8 @@ try {
     await p.reload();
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
-    await p.click('#help-open');
-    await p.click('#help-yearcard');
-    await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+    await openStory(p);
+    await toCard(p);
     await p.click('#yearcard-share');
     const d = await p.waitForFunction(() => window.__shared[0], null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
     check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === `${site.BASE}/y/Sh0rtL1nk_9` && /2026/.test(d.text), JSON.stringify(d));
@@ -383,9 +584,8 @@ try {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, link: mode });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
-    await p.click('#help-open');
-    await p.click('#help-yearcard');
-    await p.waitForSelector('#yearcard[open] [data-post="x"]', { timeout: 30000 });
+    await openStory(p);
+    await toCard(p);
     if (mode === 'fail') {
       await p.waitForTimeout(800);
       const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => decodeURIComponent(a.href)));
