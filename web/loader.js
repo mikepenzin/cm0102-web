@@ -1800,14 +1800,15 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
-      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast });
+      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
-      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), storage: (() => { try { return localStorage; } catch { return null; } })() });
       setTimeout(() => (cloudLedger ? yearLedger.setCloud(true) : yearLedger.refresh()), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
+        onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
       const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),

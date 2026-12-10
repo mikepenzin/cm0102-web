@@ -104,7 +104,8 @@ export function drawCard(canvas, s) {
 
 // The dialog #yearcard (index.html). FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help (while the card
 // is on) and from the note of 24 December in What's new.
-export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
+// onCareers(careers): the careers read, for the year ledger's facts (yearbook.js fill).
+export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {}, onCareers = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body');
   let summary = null, busy = false, request = 0;
   $('yearcard-close').onclick = () => dialog.close();
@@ -225,6 +226,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
       }
       if (mine !== request) return;
       summary = yearSummary(careers);
+      try { onCareers(careers); } catch { /* the card first */ }
       log(`page: year card: ${summary.careers} career(s), ${summary.seasons} season(s)`);
       draw();
     } finally { busy = false; }

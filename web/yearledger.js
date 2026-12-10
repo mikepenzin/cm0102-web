@@ -14,6 +14,11 @@
 // a cloud save replaced), and the story in December should still tell a season finished in March. They are only what
 // the year card and the Season review already read (club, trophies, record, best and worst result, top scorer,
 // player of the season, biggest signing and sale), cut short, a few hundred bytes a season.
+// The page's own looks read a save light only (review C96: never a whole save beside the running game): a season is
+// recorded with its day and what the light read has (year, club, league, place), marked p: 1, and gets its whole facts
+// when the player opens the year card or a Season review, which read the save anyway (fill). A season whose save goes
+// before that keeps only those: the story tells it as a season at its club (careersOfYear marks it partial: true, its
+// record null).
 
 export const LEDGER_VERSION = 1;
 export const FIRST_YEAR = 2026;              // the ledger began in December 2026: its story counts every season before 2027
@@ -42,7 +47,7 @@ export function factsOf(r) {
   return {
     year: int(r?.year, 9999), clubName: str(r?.clubName), compName: str(r?.compName), pos: obj(r?.row) ? int(r.row.pos, 999) : int(r?.pos, 999),
     trophies: (Array.isArray(r?.trophies) ? r.trophies : []).slice(0, 20).filter(obj).map((x) => ({ compName: str(x.compName), won: x.won === true })),
-    record: Object.fromEntries(['p', 'w', 'd', 'l', 'gf', 'ga'].map((k) => [k, int(rec[k], 9999)])),
+    record: obj(r?.record) ? Object.fromEntries(['p', 'w', 'd', 'l', 'gf', 'ga'].map((k) => [k, int(rec[k], 9999)])) : null,
     biggestWin: result(r?.biggestWin), worstDefeat: result(r?.worstDefeat),
     topScorer: person(r?.topScorer, player),
     playerOfSeason: person(r?.playerOfSeason, player),
@@ -64,7 +69,7 @@ export function cleanLedger(x) {
     const s = {}, r = {};
     for (const [sk, e] of Object.entries(obj(c.s) ? c.s : {})) {
       if (seasons >= MAX_SEASONS || sk.length > 100 || !obj(e) || !DAY.test(e.d)) continue;
-      s[sk] = { d: e.d, f: factsOf(e.f) };
+      s[sk] = { d: e.d, f: factsOf(e.f), ...(e.p === 1 ? { p: 1 } : {}) };
       seasons++;
     }
     for (const [sk, d] of Object.entries(obj(c.r) ? c.r : {})) if (sk.length <= 100 && DAY.test(d) && Object.keys(r).length < 100) r[sk] = d;
@@ -84,7 +89,13 @@ export function mergeLedgers(a, b) {
   for (const l of [a, b]) {
     for (const [k, c] of Object.entries(l?.careers ?? {})) {
       const o = out.careers[k] ??= { s: {}, r: {} };
-      for (const [sk, e] of Object.entries(c.s ?? {})) if (!o.s[sk] || e.d < o.s[sk].d) o.s[sk] = e;
+      for (const [sk, e] of Object.entries(c.s ?? {})) {
+        const was = o.s[sk];
+        if (!was) { o.s[sk] = e; continue; }
+        const first = e.d < was.d ? e : was, other = first === e ? was : e;
+        // A finished season never changes: the earliest day, with the facts of whichever has them whole.
+        o.s[sk] = first.p === 1 && other.p !== 1 ? { d: first.d, f: other.f } : first;
+      }
       for (const [sk, d] of Object.entries(c.r ?? {})) if (!o.r[sk] || d < o.r[sk]) o.r[sk] = d;
     }
   }
@@ -102,25 +113,44 @@ export function unseen(ledger, careers) {
     for (const s of c.seasons) {
       const sk = seasonKey(s.year, s.clubName);
       if (s.running) { if (!known?.r?.[sk]) runs.push({ career: k, key: sk }); }
-      else if (!known?.s?.[sk]) finished.push({ career: k, key: sk, id: c.id, year: s.year });
+      else if (!known?.s?.[sk]) finished.push({ career: k, key: sk, id: c.id, year: s.year, season: s });
     }
   }
   return { finished, runs };
 }
 
 // The ledger with these seasons recorded as first seen on day (a season already in it keeps its day). seasons: [{
-// career, key, facts }] finished, runs: [{ career, key }]. Returns the number added.
+// career, key, facts, partial }] finished (partial: facts of the light read only, p: 1), runs: [{ career, key }].
+// Returns the number added.
 export function record(ledger, { seasons = [], runs = [] }, day) {
   let added = 0;
   for (const s of seasons) {
     const c = ledger.careers[s.career] ??= { s: {}, r: {} };
-    if (!c.s[s.key]) { c.s[s.key] = { d: day, f: factsOf(s.facts) }; added++; }
+    if (!c.s[s.key]) { c.s[s.key] = { d: day, f: factsOf(s.facts), ...(s.partial ? { p: 1 } : {}) }; added++; }
   }
   for (const s of runs) {
     const c = ledger.careers[s.career] ??= { s: {}, r: {} };
     if (!c.r[s.key]) { c.r[s.key] = day; added++; }
   }
   return added;
+}
+
+// The whole facts of seasons a player's own open read (the year card's careers, careersOf's shape: [{ manager, first,
+// seasons: [review or { running }] }]): a season recorded light gets them and keeps its day; one not recorded yet is
+// recorded on day with them. Returns the number changed.
+export function fill(ledger, careers, day) {
+  let changed = 0;
+  for (const c of careers) {
+    const k = careerKey(c.manager, c.first);
+    for (const r of c.seasons) {
+      if (r.running) continue;
+      const sk = seasonKey(r.year, r.clubName), e = ledger.careers[k]?.s?.[sk];
+      if (e && e.p !== 1) continue;
+      if (e) { ledger.careers[k].s[sk] = { d: e.d, f: factsOf(r) }; changed++; }
+      else changed += record(ledger, { seasons: [{ career: k, key: sk, facts: r }] }, day);
+    }
+  }
+  return changed;
 }
 
 // Whether a day belongs to a year's story: the first year (the ledger's start) takes every day up to its end, as
@@ -138,7 +168,7 @@ export function careersOfYear(ledger, year) {
     const at = k.indexOf('|');
     out.push({ manager: k.slice(0, at), first: k.slice(at + 1), seasons: [
       ...running.map(([sk]) => ({ running: true, year: Number(sk.slice(0, sk.indexOf('/'))), clubName: sk.slice(sk.indexOf('/') + 1) })),
-      ...finished.map(([, e]) => e.f).sort((a, b) => b.year - a.year)] });
+      ...finished.map(([, e]) => (e.p === 1 ? { ...e.f, partial: true } : e.f)).sort((a, b) => b.year - a.year)] });
   }
   return out;
 }
