@@ -32,6 +32,27 @@ One finding (C87).
 - Group IPv6 addresses by /64 in `addressOf`.
 - Test: a yearlink.test.js case with a stand-in render of 400 KB buffers: after 1000 distinct cards the cache's total bytes stay under the cap; two concurrent renders run one after the other; past the global budget the plain card is served.
 
+
+### Fix agent answer
+
+Fixed in 4dc36df6, which also has the C86 fix merged from claude/yearcard-row (114b888f). I wrote the tests first in
+yearlink.test.js; all three failed before the change.
+- The cache is bounded by bytes: 24 MB at most, oldest out first (it was 300 entries, up to about 100 MB of PNGs).
+  Test: 40 renders of 1 MB each leave 20 to 24 MB.
+- One render at a time: renders are chained, with at most 4 waiting; a fifth gets the plain card at once. Test: four
+  at once never overlap.
+- A global cap of 120 renders a minute, whatever the address; over it, the plain card (the static file, read once and
+  kept). Test: 134 renders across many addresses give 120 drawings and 14 plain cards.
+- Per-address limits by addressKey: an IPv4 as it is, also in its ::ffff: form, and an IPv6 by its /64, with `::`
+  expanded. Test: 40 addresses in one /64 share the limit of 30, and another /64 gets its own.
+- The address counts are pruned by age, not cleared whole. A count that starts again moves to the end of the Map, so
+  the oldest are dropped first, down to 5000. Test: 6000 fresh addresses after a minute leave between 4000 and 5001
+  counts.
+- The comment at yearcard.js:4 now says the figures go to the server to be signed when the card is drawn, and that
+  the saves never leave the browser.
+
+npm test 600 pass; christmas-check all ok.
+
 ## Checked, no finding
 
 - **HTML and header injection (/y/2026):**
