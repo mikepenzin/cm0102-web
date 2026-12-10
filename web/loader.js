@@ -120,8 +120,21 @@ for (const name of ['begin', 'step']) {
 }
 setInterval(() => crumbs.tick(), 5000);
 
+// The game's Open folder button (Load Game and the options box's Save folder row, options_screen.c open_save_folder):
+// a browser has no file manager to start, so the engine's host logs "failed". The page opens Saved games on its Saves
+// tab in its place, where Upload a save… and Download are (a player with saves in a zip pressed Open folder, 10
+// December 2026). The engine logs one line per press; nothing of the game changes.
+const OPEN_FOLDER = /^recomp: open folder .+: (started|failed)$/;
+function openFolderPressed() {
+  const d = $('saves');
+  if (d.open || $('saves-open').hidden) return;       // open already, or no Saved games here (not mounted, or moved away)
+  log('page: the game\'s Open folder: Saved games opens');
+  $('saves-open').click();
+}
+
 function log(text) {
   progress?.line(String(text));
+  if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
   const making = stage && NEW_GAME_STEP.exec(stage[1]);
   if (making && !making[2]) visit.newGame();

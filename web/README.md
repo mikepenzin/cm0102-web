@@ -148,6 +148,11 @@ file), a data set or one of its files (Data sets below), a picture, a text, an e
 save container of CM 01/02), and a name that is taken gets a number. The saves use the format of the desktop game, so a
 save should move between this page and the Bosman Edition both ways.
 
+The game's own **Open folder** button (Load Game, and the Save folder row of the options box) cannot open a folder in a
+browser: the engine logs `recomp: open folder …: failed`, and the page opens Saved games on its Saves tab in its place
+(`loader.js` OPEN_FOLDER; `test/openfolder.test.js` keeps the line and the pattern in step;
+docs/research/2026-12-10-open-folder-button.md).
+
 **Play (`play.js`, the runtime's `play.c`).** Each save has a Play button: the game loads that save as a player would
 from its start screen. The page calls `rt_web_play` with the file name; the runtime waits for the start screen, clicks
 Restore Saved Game, types the name into the dialog's File entry (deleting with Backspace what the entry opened with,
