@@ -1494,4 +1494,5 @@ export default {
   "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Frohe Weihnachten! Danke, dass du dieses Jahr CM 01/02 mit uns gespielt und es unterstützt hast. Schau dir dein 2026 in CM an. Schöne Feiertage, und möge dein Titelkampf bis zum letzten Spieltag gehen. Mike",
   "Share…": "Teilen…",
   "Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.": "Dein Handy hat das Spiel im Hintergrund beendet, um Speicher freizugeben. Speichere oft und lass diesen Tab beim Spielen im Vordergrund.",
+  "This device has little memory (2 GB or less), so the game may not fit in it and may stop. You can try anyway: save often.": "Dieses Gerät hat wenig Speicher (2 GB oder weniger), das Spiel passt vielleicht nicht hinein und kann anhalten. Du kannst es trotzdem versuchen: Speichere oft.",
 };

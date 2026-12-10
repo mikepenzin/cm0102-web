@@ -1494,4 +1494,5 @@ export default {
   "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Glædelig jul! Tak fordi du har spillet CM 01/02 med os i år, og for din støtte. Tag et kig på dit 2026 i CM. God jul og godt nytår, og må dit mesterskabsløb gå helt til sidste spillerunde. Mike",
   "Share…": "Del…",
   "Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.": "Din telefon lukkede spillet, mens det var i baggrunden, for at frigøre hukommelse. Gem ofte, og hold denne fane forrest, mens du spiller.",
+  "This device has little memory (2 GB or less), so the game may not fit in it and may stop. You can try anyway: save often.": "Denne enhed har lidt hukommelse (2 GB eller mindre), så spillet passer måske ikke og kan stoppe. Du kan prøve alligevel: gem ofte.",
 };

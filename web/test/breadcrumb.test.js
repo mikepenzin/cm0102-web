@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground, lowMemoryDevice } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -299,4 +299,13 @@ test('the visit mark keeps that the device was an Android phone, and that it wen
   a.away(true);
   const last = mountVisitMark({ storage, id: 'b' }).takeLastStop();
   assert.equal(closedInBackground(last), true);
+});
+
+test('lowMemoryDevice: a device that tells 2 GB or less (ChromeOS Chrome 103: 2 GB), not one that tells nothing', () => {
+  assert.equal(lowMemoryDevice({ deviceMemory: 2 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 0.5 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 4 }), false);
+  assert.equal(lowMemoryDevice({}), false, 'Safari and Firefox tell none: no warning');
+  assert.equal(lowMemoryDevice({ deviceMemory: 0 }), false, 'zero is no answer');
+  assert.equal(lowMemoryDevice(null), false);
 });

@@ -223,3 +223,10 @@ export function deviceMemoryLine(nav = globalThis.navigator) {
   const gb = nav?.deviceMemory;
   return `page: device memory ${typeof gb === 'number' && gb > 0 ? `${gb} GB` : 'not given'}`;
 }
+
+// A device that tells it has 2 GB of memory or less (navigator.deviceMemory: Chrome and Edge; rounded down to a power of two):
+// the engine's reserve may not fit there (a Chromebook of 2 GB on Chrome 103, triage of 10 December 2026, 3c).
+export function lowMemoryDevice(nav = globalThis.navigator) {
+  const gb = nav?.deviceMemory;
+  return typeof gb === 'number' && gb > 0 && gb <= 2;
+}
