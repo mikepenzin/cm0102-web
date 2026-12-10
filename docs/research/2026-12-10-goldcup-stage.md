@@ -83,3 +83,36 @@ Why:
    They need their own look once 1 to 3 are in.
 
 Risk: game code and saves (strongest model; the same-save checks and the two saves played on to past the failing days).
+
+## The fixes (branch claude/goldcup-stage, 10 December 2026)
+
+Runs: native build of the branch, the clean files, the rules table (`RECOMP_RULES_TABLE`, as the download's
+Seasons/rules.tsv), `-seed 1`, the test clock; load, Go on Holiday, save after n days. `RECOMP_BOX_FIXES=off` gives the
+original's way in the same binary (the failing runs below).
+
+1. **Done.** `tools/recomp/league_load.py` 0x688C98: the jne to the box 4836 (0x688cea) is taken only when the row is not
+   0 bytes (`rt_league_row_read_failed`, the test of League_Stage's 0x68c898). 8mrr5t off: box 4836 at the load; on: no
+   box, +0x2c 4 and +0x30 -1 read. That save still fails without (4): it holds +0x30 -1 and no stage objects (the loader
+   reads stages 0 to +0x30 only, 0x68900d..0x689017), while the original's draw leaves +0x30 at the last group
+   (GoldCup::create_group_stage 0x5e16b0 writes it at 0x5e186e; update_for_date 0x5e22e0..0x5e22ee). So its stages were
+   already lost in the player's game.
+2. **No change.** A clean game with changing rules on (July 2001 to July 2003) draws the Gold Cup 2003 with 12 teams, three
+   in each group (A: Mexico, Brazil, Trinidad & Tobago). A group A of one team comes only from a draw that cannot field
+   enough nations: update_for_date calls set_up_team_list (0x5e21f2) and create_group_table (0x5e2200) without a test of
+   the first, and `season_gold_cup_entrants` writes the list before it returns 0. Not seen in any run; how the player's
+   game got there is not known (its log holds only the load).
+3. **Done, as a guard.** `next_edition` (`season_nat_qual.c`) frees the stages only when the original has ended the edition
+   (+0x4c, 0x51f92f), it has none, or today is past its last match day of the table, and logs once when it waits. The
+   overlap hypothesis above does not hold for the Asian qualifying (the edition of 2003 plays from 21 March 2003, the next
+   starts in 2005), and the failing fixture (11 February 2003) is older than the edition: the cause of 4amle8's loss is not
+   found. The same clean game never waits.
+4. **Done (the owner's yes, 10 December).** `season_stage_fixture_missing` (`season_load.c`): a fixture of a stage the
+   competition does not have (past +0x2c, or no stage in its slot) is dropped by League::add_result and
+   Cup::process_fixture (they return 0, as after their boxes at 0x685ecb and 0x51a26a), and
+   Comp::get_fixture_match_importance 0x48e190 asks the competition itself (the 0xff path, 0x48e198..0x48e1b2). One line
+   per competition: `recomp: stage test: <where>: <competition> <year> has no stage s (stage count n): its fixtures of
+   that stage are dropped, with no result`. 4amle8 off: Cup.cpp 1139; on: plays 20 days and saves. 8mrr5t off: 4836,
+   then 3214; on: plays 45 days (to 9 August 2003, past the Gold Cup) and saves. In those saves the dropped matches of
+   that edition are not counted.
+
+Same-save (`smoke_run.py --same-save --runs normal,again,rules-on --ref-build` main 937f88e): PASS.
