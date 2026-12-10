@@ -1493,4 +1493,5 @@ export default {
   "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend til {date}: tidlig adgang til nye sæsoner og funktioner. En jule-tak for din støtte.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Glædelig jul! Tak fordi du har spillet CM 01/02 med os i år, og for din støtte. Tag et kig på dit 2026 i CM. God jul og godt nytår, og må dit mesterskabsløb gå helt til sidste spillerunde. Mike",
   "Share…": "Del…",
+  "Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.": "Din telefon lukkede spillet, mens det var i baggrunden, for at frigøre hukommelse. Gem ofte, og hold denne fane forrest, mens du spiller.",
 };

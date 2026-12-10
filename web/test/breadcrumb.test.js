@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -283,4 +283,20 @@ test('memoryNowLine: the numbers of the moment the engine ended with no error (F
   assert.equal(memoryNowLine({ module: engine, perf: {} }), 'page: memory when the engine ended: engine memory 1920 MB, guest heap high-water 1264 MB', 'Firefox has no performance.memory');
   assert.equal(memoryNowLine({ module: null, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)');
   assert.equal(memoryNowLine({ module: { get HEAPU8() { throw new Error('gone'); } }, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)', 'a dead engine does not throw');
+});
+
+test('closedInBackground: an Android visit that was in the background when it stopped (the phone freed its memory)', () => {
+  assert.equal(closedInBackground({ step: 'in the game', away: true, android: true }), true);
+  assert.equal(closedInBackground({ step: 'in the game', android: true }), false, 'in front: a real stop');
+  assert.equal(closedInBackground({ step: 'in the game', away: true }), false, 'a computer: no such word');
+  assert.equal(closedInBackground({ step: 'in the game', away: true, device: 'iPhone' }), false, 'iOS has its own line');
+  assert.equal(closedInBackground(null), false);
+});
+
+test('the visit mark keeps that the device was an Android phone, and that it went to the background', () => {
+  const storage = store(), a = mountVisitMark({ storage, id: 'a' });
+  a.begin({ step: 'in the game', android: true });
+  a.away(true);
+  const last = mountVisitMark({ storage, id: 'b' }).takeLastStop();
+  assert.equal(closedInBackground(last), true);
 });
