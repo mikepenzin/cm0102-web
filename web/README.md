@@ -1675,6 +1675,10 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
 
+
+A player who pays for Club Legend (`/api/me` `user.paidLevel` `'legend'`) gets no invitation to the draw (the card and
+Account's "Join the draw"): the prize is what they have. One already in the draw still sees "Leave the draw". A paying
+Squad Player still gets it (the owner, 10 December 2026).
 ## The site's emails
 
 By Resend (`mail.mjs`; `RESEND_API_KEY`, `CM_MAIL_FROM`; a reply goes to `CM_CONTACT`), HTML cards with a plain-text
@@ -1749,9 +1753,12 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   theirs; they cannot carry the picture), Copy image and Download. Nothing goes to the server. Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
-- **The page at Christmas** (`snow.js`, 20 December to 1 January): light snow over the start screen (a canvas under the
-  start box, `pointer-events: none`) and a Santa hat on the badge. The snow stops for good once the game runs (never
-  over the game, never in a match); none with `prefers-reduced-motion` (the hat stays). Settings, Options has
+- **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
+  under the start box, `pointer-events: none`) and a Santa hat on the badge. While the game runs the snow keeps
+  falling around the game picture (the margins and letterbox): the game canvas's box, measured each frame (resize, full
+  screen, pinch zoom), is cleared from every frame, so not a flake covers anything played. When the picture fills the
+  whole stage there is no margin, and so no snow once the game runs. About 30 frames a second, at most 120 flakes; the
+  browser stops it in a hidden tab. None with `prefers-reduced-motion` (the hat stays). Settings, Options has
   "Christmas snow and hat" while it is on (this browser: localStorage `cm0102-christmas-off`). Not early access, no
   `features.js` key (the spec: a gift, not a feature).
 - **Paying players** (`/api/me` `user.paying`: Squad Player or Club Legend by payment, from planOf's `paid`; not

@@ -358,8 +358,11 @@ test('paying players: /api/me says so, from the payment alone (not Christmas, no
     const legend = await s.signIn({ sub: '7500002', email: 'paylegend@example.com', name: 'Legend' });
     u = (await legend.me()).user;
     assert.deepEqual([u.paying, u.christmas], [true, null], 'a paying Club Legend: no Christmas line at all');
+    assert.equal(u.paidLevel, 'legend', 'the level paid for: the page leaves out the draw\'s invitation');
+    assert.equal((await squad.me()).user.paidLevel, 'squad');
     const free = await s.signIn({ sub: '7500003', email: 'freeone@example.com', name: 'Free' });
     assert.equal((await free.me()).user.paying, false, 'Christmas alone is not paying');
+    assert.equal((await free.me()).user.paidLevel, null);
     await s.cloud.give('7500003', 'squad', 'test');
     assert.equal((await free.me()).user.paying, false, 'nor is a gift');
     // After Christmas a paying player has Cloud Saves: no kept line, no warm line.

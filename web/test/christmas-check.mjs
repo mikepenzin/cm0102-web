@@ -36,7 +36,7 @@ const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month'
 
 // A page with /api/me played (and files.json's channel, for the preview).
 // view: the context's options (a viewport, a phone); share: a stand-in share sheet that takes files (window.__shared).
-async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false } = {}) {
+async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false } } = {}) {
   const ctx = await browser.newContext({ ...view, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
   if (share) await ctx.addInitScript(() => {
     window.__shared = [];
@@ -46,7 +46,7 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
-  await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ on: false }) }));
+  await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(draw) }));
   await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
   if (channel) {
     await ctx.route('**/files.json', async (r) => {
@@ -151,8 +151,23 @@ try {
     await shot(p, 'snow-start');
     await toGame(p);
     await p.waitForTimeout(300);
-    const game = await p.evaluate(() => ({ snow: Boolean(document.getElementById('snow')), hat: Boolean(document.querySelector('.brand .santa-hat')) }));
-    check('21 December: no snow once the game runs (never over the game); the hat stays on the badge', !game.snow && game.hat, JSON.stringify(game));
+    await p.waitForTimeout(800);
+    // The game runs: the snow keeps falling around it, and not one pixel of it over the game picture.
+    const game = await p.evaluate(() => {
+      const snow = document.getElementById('snow'), g = document.getElementById('canvas').getBoundingClientRect();
+      if (!snow) return { snow: false };
+      const s0 = snow.getBoundingClientRect(), c = snow.getContext('2d');
+      const box = c.getImageData(Math.ceil(g.left - s0.left), Math.ceil(g.top - s0.top), Math.floor(g.width), Math.floor(g.height)).data;
+      let over = 0;
+      for (let i = 3; i < box.length; i += 4) if (box[i]) over++;
+      let all = 0;
+      const d = c.getImageData(0, 0, snow.width, snow.height).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) all++;
+      return { snow: true, over, flakesAround: all > 0, margin: Math.round(s0.width - g.width), hat: Boolean(document.querySelector('.brand .santa-hat')) };
+    });
+    check('21 December: the snow goes on while the game runs, around the picture', game.snow && (game.margin < 4 || game.flakesAround), JSON.stringify(game));
+    check('21 December: never a flake over the game picture; the hat stays on the badge', game.snow && game.over === 0 && game.hat, JSON.stringify(game));
+    await shot(p, 'snow-game');
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await p.click('#help-open');
     check('21 December: Help has Your 2026 in CM', await p.locator('#help-yearcard-row').isVisible());
@@ -296,6 +311,30 @@ try {
     const acc = await accountText(p);
     check('a paying player after Christmas: no warm line in Account', !/Hope you enjoyed Christmas/.test(acc));
     await ctx.close();
+  }
+  // The monthly draw: no invitation for a player who pays for Club Legend (the prize is what they have); a paying Squad
+  // Player and a free player still get it; a paying Club Legend in the draw can still leave it.
+  {
+    const month = '2026-12', DRAW = (joined) => ({ on: true, month, joined, drawOn: '2027-01-01', entries: 3, last: null });
+    for (const [name, user, joined, card, line] of [
+      ['a free player', {}, false, true, /Join the draw/],
+      ['a paying Squad Player', { paying: true, paidLevel: 'squad', level: 'squad', cloud: true, cloudFrom: 'membership' }, false, true, /Join the draw/],
+      ['a paying Club Legend', { paying: true, paidLevel: 'legend', level: 'legend', cloud: true, cloudFrom: 'membership' }, false, false, null],
+      ['a paying Club Legend in the draw', { paying: true, paidLevel: 'legend', level: 'legend', cloud: true, cloudFrom: 'membership' }, true, false, /Leave the draw/],
+    ]) {
+      const { ctx, p } = await page(ME(user), { clock: '2026-12-10T10:00:00Z', local: { ...seen, 'cm0102-christmas-off': '1' }, draw: DRAW(joined) });
+      await toGame(p);
+      const shown = await p.waitForFunction(() => /Win a month of Club Legend/.test(document.getElementById('draw-card')?.textContent ?? '')
+        && !document.getElementById('draw-card').hidden, null, { timeout: 6000 }).then(() => true, () => false);
+      check(`the draw, ${name}: the invitation card ${card ? 'shows' : 'does not show'}`, shown === card);
+      if (shown) await p.click('#draw-later');
+      await p.click('#account-open');
+      await p.waitForSelector('#account[open] #account-body p');
+      const text = (await p.locator('#account-draw').innerText()).trim();
+      check(`the draw, ${name}: Account ${line ? `has ${line.source}` : 'has no draw line'}`, line ? line.test(text) : text === '', text);
+      if (!line || /Leave/.test(line.source)) check(`the draw, ${name}: no invitation in Account`, !/Win a month/.test(text));
+      await ctx.close();
+    }
   }
   // 23 December: the note is not out yet.
   {

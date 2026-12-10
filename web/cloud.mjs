@@ -778,6 +778,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       christmas: p.christmas,                       // Christmas Club Legend: { until } (christmas.js)
       paying: p.paying,                             // pays for Membership: no Christmas words about free Cloud Saves
+      paidLevel: p.paying ? p.paid.level : null,    // the level paid for: a Club Legend by payment gets no draw invitation
       kept: p.cloud ? null : pretend ? await pretendKept(user.sub, pretendTime(pretend)).catch(() => null) : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }

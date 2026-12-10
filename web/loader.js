@@ -971,8 +971,9 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
 // from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
 let yearCard = null;
-// The page at Christmas (snow.js): snow on the start screen and the hat, 20 December to 1 January; never over the game.
-const snow = mountSnow({ stage: $('stage'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
+// The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
+// never over the game picture.
+const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
 $('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
@@ -1742,7 +1743,6 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
-      snow.gameRuns();                                 // no snow over the game (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');

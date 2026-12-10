@@ -21,6 +21,10 @@ export function mountDraw({ account, toast, log = () => {} }) {
     draw();
   }
   const signedIn = () => Boolean(account.me?.user);
+  // A player who pays for Club Legend has the prize already (/api/me user.paidLevel; the owner, 10 December 2026): no
+  // invitation to join, the card's or Account's; one already in the draw still sees Leave the draw. Below Club Legend
+  // the prize is an upgrade, so the invitation stays.
+  const paysLegend = () => account.me?.user?.paidLevel === 'legend';
 
   function drawCard() {
     if (!st || !card) return;
@@ -38,6 +42,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
     if (st.on && last && !last.you && heldIn(last.month) === st.month && get(WINNER_KEY) !== last.month) {
       const offer = account.me?.offer, legend = account.me?.user?.level === 'legend';
       const join = st.joined ? `<span class="small">${esc(t('You are in the next draw.'))}</span>`
+        : paysLegend() ? ''
         : `<button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>`;
       card.innerHTML = `<p><b>${esc(t('The {month} draw: {name} won', { month: monthText(st.month), name: last.shown }))}</b>
         ${esc(t('{name} won a month of Club Legend. The next draw is on {date}: one player wins a month of Club Legend, free to join.', { name: last.shown, date: dayText(`${st.drawOn}T00:00:00Z`) }))}</p>
@@ -51,7 +56,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
       return;
     }
     // The draw, once a month in this browser, until the player joins.
-    if (!st.on || st.joined || get(SEEN_KEY) === st.month) { card.hidden = true; return; }
+    if (!st.on || st.joined || paysLegend() || get(SEEN_KEY) === st.month) { card.hidden = true; return; }
     card.innerHTML = `<p><b>${esc(t('Win a month of Club Legend'))}</b> ${esc(t('One player each month, drawn on the 1st: early access to new seasons and features, Cloud Saves and the full Scout. Free to join.'))}
       ${st.last ? esc(t('Last winner ({month}): {name}', { month: monthText(heldIn(st.last.month)), name: st.last.shown })) : ''}</p>
       <div class="row"><button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>
@@ -67,6 +72,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
     inAccount.innerHTML = st.joined
       ? `<p class="small">${esc(tn(st.entries, { one: 'You\'re in the monthly draw: drawn on {date}, {n} player in it.', other: 'You\'re in the monthly draw: drawn on {date}, {n} players in it.' }, { date: dayText(`${st.drawOn}T00:00:00Z`) }))}
         <a href="#" id="draw-leave">${esc(t('Leave the draw'))}</a></p>`
+      : paysLegend() ? ''
       : `<p class="small">${esc(t('Win a month of Club Legend in the monthly draw.'))} <a href="#" id="draw-join">${esc(t('Join the draw'))}</a></p>`;
     inAccount.querySelector('#draw-join')?.addEventListener('click', (e) => { e.preventDefault(); openJoin(); });
     inAccount.querySelector('#draw-leave')?.addEventListener('click', async (e) => {
