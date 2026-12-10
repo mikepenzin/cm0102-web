@@ -27,6 +27,14 @@ Tests run, in a clean worktree after `npm ci`:
   leave it out of the email's count. Test: an account with only a ledger and no Cloud Saves loses its ledger at the
   sweep.
 
+
+### Fix agent answer
+
+Fixed in 1356b5cb (test first in 02de718a, `test/cloudend.test.js` "an account whose only cloud file is its year
+ledger"). `filesOf` now also reports `ledger`. Seeing a ledger alone writes the `seen` record, as other files do. At
+the second look, 50 minutes or more later and with the plan read again, `!any` deletes `yearledger/<sub>.json` and the
+record, and sends no email. A member's ledger stays. The README says so.
+
 ## C96: the automatic looks open whole careers beside the running game on an iPhone or iPad, with no measurement on a large save
 
 - Commit: 03fe3ef3
@@ -58,6 +66,26 @@ Tests run, in a clean worktree after `npm ci`:
 
   Either way, say the measured cost in the README.
 
+
+### Fix agent answer
+
+Fixed in 1356b5cb (tests first in 02de718a), on every device, not only iPhone and iPad. The automatic looks
+(start, after a save, card) never open a whole save. They read light only (`openSeasons`, the Saved games row's read)
+and record the season's key and day, plus what the light read has (year, club, league, place), marked `p: 1`. The
+whole facts are filled from the career the player opens anyway:
+- the year card: `mountYearCard` `onCareers` → `yearLedger.fill`;
+- a Season review: `mountReview` `onCareer` → `fillFrom`, which reviews only that career's seasons still without facts.
+
+The day stays the first seen. In a merge the earliest day wins, with whole facts from either side. A season whose save
+goes before its facts are filled stays light: `careersOfYear` marks it `partial: true` with `record: null`, and
+`summaryFor` counts it as a season at its club with no trophy, signing or scorer of its own. Tests: no whole open at a
+look, the fill from the card and from a Season review, a season left light.
+
+Cost: I did not measure the whole open on a 448 MB-class save, because none is in this session. With no automatic
+whole open on any device, nothing automatic depends on that cost. The README gives the light read's members and the
+save-size doc's figure for the largest of them (staff history, 3.0 MB compressed by 2011). It also says plainly that
+the light read was not measured on a 448 MB save. The light read is the same one the Saved games row already makes.
+
 ## C97: "never during a save" is not enforced: a look can start while the game is writing a save
 
 - Commit: 03fe3ef3
@@ -76,6 +104,18 @@ Tests run, in a clean worktree after `npm ci`:
 - Suggested fix: make `soon()` move its timer on each call (a true debounce). Before each look, wait while
   `crumbs.saving()` (breadcrumb.js: the engine's `rt_web_saving` flag) is true, as reloadForEditor does. Test: two saves
   29 s apart give one look, 30 s after the second.
+
+
+### Fix agent answer
+
+Fixed in 1356b5cb (tests first in 02de718a):
+- `soon()` is a debounce: each call clears and sets the timer again (`clearTimer` injectable). Test: two saves 29 s
+  apart give no look 1 s into the second save, and one look 30 s after it.
+- Every look (start, after a save, card, the cloud's start) first waits while `saving()`. loader.js passes
+  `crumbs.saving()`, which breadcrumb.js now exposes: the engine's `rt_web_saving`, else the open save's file plus
+  `QUIET_MS`. It checks every 2 s for at most 5 minutes, then gives up until the next look.
+- Tests: a look that waits and then reads; a save that never ends reads nothing; `crumbs.saving()` in
+  `test/breadcrumb.test.js`.
 
 ## Checked, no finding (the orchestrator's questions)
 
