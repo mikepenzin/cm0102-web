@@ -61,3 +61,14 @@ Fixed in cfb1b6c5c23c5e441e32360e28cbe45be4316c60. Test first (touch.test.js, "a
 touchstart comes from idle, the two-finger branch also needs `e.changedTouches.length === 2`, i.e. both fingers
 arrive in this event and are not a resting finger counted by `e.touches`. The two-event path (a later touchstart while
 pending) is unchanged. npm test: 582 pass.
+
+### Reviewer verdict (2026-12-10 17:38 UTC): Fixed
+
+Checked cfb1b6c5. At touch.js:207, a two-finger start from idle now also needs `e.changedTouches.length === 2`. The two-event path (a second touchstart while pending) keeps `e.touches.length === 2`, as on main (main touch.js:202).
+
+Runs:
+- **Fail-first:** with 018c64e's touch.js, `node --test test/touch.test.js` failed only the new test, "a thumb resting off the game…" (4 pass, 1 fail). At cfb1b6c5 it passes.
+- **npm test at cfb1b6c5:** 582 pass, 0 fail.
+- **Firefox on iPhone still pinches:** the first test, "both fingers in one touchstart…", still passes. That case has `changedTouches` of 2.
+
+What a player can no longer see or do: nothing new. With a thumb resting off the game, a pinch on the game now counts three fingers and does not start. Main does the same, so this is not a change.
