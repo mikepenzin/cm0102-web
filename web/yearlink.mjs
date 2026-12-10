@@ -28,6 +28,9 @@ const CACHE_MAX = 300, RATE = 30, RATE_MS = 60000, LINKS = 20, MAX_BODY = 4096;
 // characters (132 bits).
 const keyOf = (secret) => createHmac('sha256', String(secret)).update('cm0102 year card link v1').digest();
 export const linkTag = (secret, d) => createHmac('sha256', keyOf(secret)).update(String(d)).digest('base64url').slice(0, 22);
+// The links' secret: CM_YEARCARD_SECRET, the same on the main site and the preview (a link made on one holds on the
+// other), else CM_SESSION_SECRET (which differs between them), else none.
+export const yearLinkSecret = (env = process.env) => env.CM_YEARCARD_SECRET || env.CM_SESSION_SECRET || null;
 const sameTag = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // The page's translation tables (i18n-<code>.js), as the server's emails read them.

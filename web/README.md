@@ -1759,12 +1759,13 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   the card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
   scorer, the language, the year), as url-safe base64 JSON, checked field by field (at most 1200 characters, whole
   numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
-  hash of `d` (HMAC-SHA256 with a key derived from `CM_SESSION_SECRET` under its own label, 22 url-safe characters):
+  hash of `d` (HMAC-SHA256 with a key derived under its own label from `CM_YEARCARD_SECRET`, the same value on the
+  main site and the preview so a link made on one holds on the other, else from `CM_SESSION_SECRET`; 22 url-safe characters):
   only links the site made show names; a missing or wrong `k` is the plain card. Nothing is stored.
   - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
     minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
-    site's address with the link's query (a link made on the preview holds on the main site when both share the
-    secret). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
+    site's address with the link's query (a link made on the preview holds on the main site with the same
+    `CM_YEARCARD_SECRET`). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
     meanwhile opens its window at once and sends it on when the link comes.
   - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
     the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent

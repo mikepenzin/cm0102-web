@@ -37,7 +37,7 @@ import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
 import { createChristmas } from './christmas.mjs';
-import { createYearLink } from './yearlink.mjs';
+import { createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
@@ -1013,7 +1013,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null,
     // A shared year card's link preview (yearlink.mjs): drawn from the link, nothing kept; no store or account needed.
-    yearLink: createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: process.env.CM_SESSION_SECRET || null,
+    yearLink: createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: yearLinkSecret(process.env),
       log: (t) => console.log(t) }) });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.

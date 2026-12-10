@@ -167,3 +167,15 @@ test('the signing route: only good figures, only from the page, a few a minute a
   const none = await serve({ secret: null });
   try { assert.equal((await none.sign(cardFigures(SUMMARY, 'en'))).status, 503, 'no secret: no links'); } finally { none.close(); }
 });
+
+test('the links\' secret: CM_YEARCARD_SECRET (the same on the main site and the preview), else CM_SESSION_SECRET', async () => {
+  const { yearLinkSecret } = await import('../yearlink.mjs');
+  assert.equal(yearLinkSecret({ CM_YEARCARD_SECRET: 'card', CM_SESSION_SECRET: 'session' }), 'card');
+  assert.equal(yearLinkSecret({ CM_SESSION_SECRET: 'session' }), 'session', 'not set yet: nothing breaks');
+  assert.equal(yearLinkSecret({ CM_YEARCARD_SECRET: '', CM_SESSION_SECRET: 'session' }), 'session');
+  assert.equal(yearLinkSecret({}), null);
+  // A link made on one app holds on the other when both have the same CM_YEARCARD_SECRET, whatever their session secrets.
+  const main = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'a'.repeat(40) });
+  const preview = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'b'.repeat(40) });
+  assert.equal(linkTag(main, 'abc'), linkTag(preview, 'abc'));
+});
