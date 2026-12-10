@@ -51,6 +51,7 @@
  *
  * The base game and RECOMP_KOR_STAGES=off (tests): nothing here acts (season_game_changes). */
 #include "win.h"
+#include "season_load.h"
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_finals.h"
@@ -270,6 +271,7 @@ void o_00685d30(void);
 RT_WRAP(00685d30, league_add_result)
 {
     uint32_t self = cpu.ecx, match = rt_arg(0);
+    season_stage_fixture_check(self, match, "League::add_result");
     if (readable(self) && rd32(g_mem, self) == 0x009673d8u) {   /* 0.7.4 slice 20: ArgSecond (0x406e5e), its halves */
         o_00685d30();
         if (!rt_unwinding) season_arg_halves_result(self, match);

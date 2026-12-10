@@ -49,6 +49,36 @@ void season_load_clear_stages(uint32_t obj)
     for (int32_t i = now + 1; i < slots; i++) wr32(g_mem, arr + 4u * (uint32_t)i, 0);
 }
 
+/* The stage test of League::add_result 0x685d30 (0x685dc4..0x685de7, boxes league.cpp 3214 and 3215) and
+ * Cup::process_fixture 0x51a150 (0x51a1cd..0x51a1ed, box Cup.cpp 1139): on a competition that is not itself a stage
+ * (+0x44 0xff), a fixture's stage byte +0x42 that is not 0xff must lie in 0..+0x30 (the current stage). Past that,
+ * the original shows its boxes, and Comp::get_fixture_match_importance 0x48e190 later calls through the slot
+ * +0xc[byte] with no test at all (0x48e19c..0x48e1b2): a slot never made is a call to 0, an index past the array a
+ * call to whatever follows it (reports 8mrr5t and 4amle8, docs/research/2026-12-10-report-triage.md). This only says
+ * which competition and which stage, once per competition and stage, before the original runs: it changes nothing. */
+void season_stage_fixture_check(uint32_t comp, uint32_t fixture, const char *where)
+{
+    static uint32_t seen[32];
+    static int seen_n;
+    if (!readable(comp) || !readable(fixture) || g_mem[comp + 0x44u] != 0xffu) return;
+    uint8_t byte = g_mem[fixture + 0x42u];
+    if (byte == 0xffu) return;
+    int stage = (int8_t)byte;
+    int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT), now = (int32_t)rd32(g_mem, comp + STAGE_NOW);
+    uint32_t arr = rd32(g_mem, comp + STAGES);
+    uint32_t slot = stage >= 0 && stage < count && readable(arr) ? rd32(g_mem, arr + 4u * (uint32_t)stage) : 0;
+    if (stage >= 0 && stage <= now && stage < count && slot) return;
+    uint32_t key = comp ^ ((uint32_t)byte << 24);
+    for (int i = 0; i < seen_n; i++)
+        if (seen[i] == key) return;
+    if (seen_n < 32) seen[seen_n++] = key;
+    uint32_t rec = rd32(g_mem, comp + 4u);
+    fprintf(stderr, "recomp: stage test: %s: %.40s %d: a fixture of stage %d (day %d of %d), stage count %d, current "
+                    "stage %d, slot %08x%s\n", where, readable(rec) ? win_str(rec + 4u) : "?",
+            (int16_t)rd16(g_mem, comp + 0x40u), stage, (int16_t)rd16(g_mem, fixture + 0x2au),
+            (int16_t)rd16(g_mem, fixture + 0x28u), count, now, slot, stage > now ? ": past the current stage" : "");
+}
+
 /* League::load, thiscall (by_comp_id) ret 4, eax 1 when the file loads. */
 void o_00687b10(void);
 RT_WRAP(00687b10, league_load)

@@ -7,3 +7,6 @@ void season_load_clear_stages(uint32_t obj);
 /* After a League load: the table of a Club World Championship parent of Form K (season_kind_club_world.c). */
 void season_club_world_loaded(uint32_t obj);
 
+/* Before League::add_result and Cup::process_fixture: a log line when the fixture names a stage past the competition's
+ * current one, or one it does not have (the original's boxes league.cpp 3214/3215 and Cup.cpp 1139). Logs only. */
+void season_stage_fixture_check(uint32_t comp, uint32_t fixture, const char *where);
