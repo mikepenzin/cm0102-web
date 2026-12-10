@@ -178,3 +178,46 @@ Checked 1356b5cb. `test/yearledger.test.js` cases 14 and 15 and `test/breadcrumb
   C95.
 - **What can a player no longer see or do:** nothing. It shows nothing, the card still reads the saves, and
   hasSeasonReview is the same code moved into `openSeasons`.
+
+## Owner's asks (10 December 2026, through the orchestrator)
+
+### 1. One ledger per account: A's never reaches B
+
+### Fix agent answer
+
+Fixed in 4fc70726 (tests first in dc45abbf).
+
+- **Keys:** each account keeps its ledger in the browser under `cm0102-year-ledger:<id>`; a guest's stays under
+  `cm0102-year-ledger`. `<id>` is the new `/api/me` `user.id`: the first 16 hex of SHA-256 of `cm0102-account:<sub>`.
+  It is neither the email nor the raw sub.
+- **Switches:** loader.js calls `setAccount` on every account change and at the cloud's start. A different account
+  starts a new epoch and loads that account's own record. Its pending after-save timer is cleared.
+- **In flight:** a look, a cloud read or a cloud write under the account before is dropped when it comes back. Each
+  step checks the epoch, and a look writes only into the record it began with.
+- **Another tab:** a sign-in there changes this tab's cookie at once, so the server checks too. Every request sends
+  `x-cm-account`. GET answers with its `account`, and the page merges nothing from an answer for another account. A PUT
+  naming another account gets 403.
+- **Guest ledger: never merged into an account.** On a shared browser the first account to sign in may be another
+  person's. The account's own first look records the saves in the folder anyway, so a guest's season only loses its
+  earlier day: at worst it counts in a later year.
+- **Tests (yearledger.test.js):**
+  - accounts and the guest kept apart, with no email in any key;
+  - a sync started under A whose read comes back after the switch to B: nothing of A in B's cloud, B's browser key or
+    the ledger in use;
+  - a PUT under A after another tab switched the cookie to B: B's cloud untouched.
+
+### 2. The write is conditional in the store
+
+### Fix agent answer
+
+Fixed in 4fc70726 (tests first in dc45abbf).
+- **The write:** `PUT /api/yearledger` no longer checks with a HEAD and then writes. It passes the base etag to the
+  store as If-Match, or If-None-Match: * when the base is `none`. This uses s3.mjs `put`'s existing `ifMatch` /
+  `ifAbsent`, which return null on 412/409. The route answers that with 409, and the page reads, merges and writes
+  again, as before.
+- **Tests (cloud.test.js, against the fake S3, which honours both headers):**
+  - Two PUTs at once on the same etag: one 200, one 409. With the old HEAD-then-PUT both got 200; I ran it to confirm.
+  - Two PUTs at once on `none`: both 409, because a ledger already exists by then.
+  - Two device ledgers syncing at once: both devices' seasons are kept.
+- **Not covered here:** whether Tigris itself honours If-Match on PUT is not tested. s3.mjs already relies on the same
+  headers elsewhere.
