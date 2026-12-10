@@ -17,7 +17,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeFigures, drawCardArt, encodeFigures, LANGS, SITE, YEAR } from './yearcardart.js';
+import { decodeFigures, drawCardArt, encodeFigures, LANGS, previewWords, SITE, YEAR } from './yearcardart.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_PNG = join(HERE, 'yearcard-default.png');
@@ -97,13 +97,10 @@ export async function renderCard(f, { log = () => {}, wide = true } = {}) {
   return Buffer.from(await c.encode('png'));
 }
 
-// The words of the preview (its title and description), in the card's language.
+// The words of the preview (its title and description), in the card's language (yearcardart.js previewWords).
 export function previewText(f) {
-  const lang = f?.l ?? 'en', t = tOf(lang), tn = tnOf(lang);
-  const title = t('My {year} in CM', { year: YEAR });
-  if (!f) return { title, description: t('Championship Manager 01/02, played in the browser') };
-  const parts = [tn(f.s, { one: '{n} season finished', other: '{n} seasons finished' }), tn(f.t, { one: '{n} trophy won:', other: '{n} trophies won:' }).replace(/\s*:$/, '')];
-  return { title, description: `${parts.join(' · ')}. ${t('Championship Manager 01/02, played in the browser')}`, lang };
+  const lang = f?.l ?? 'en';
+  return { ...previewWords(f, { t: tOf(lang), tn: tnOf(lang) }), ...(f ? { lang } : {}) };
 }
 
 // site(): the site's address ('https://cm0102.app'), else the request's. now(): the clock (the tests'). render(f): the

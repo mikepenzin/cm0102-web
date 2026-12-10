@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{background:#111;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:#fff}
+.slide{width:390px;height:844px;position:relative;overflow:hidden;padding:72px 28px 40px;display:flex;flex-direction:column}
+.bars{position:absolute;top:14px;left:12px;right:12px;display:flex;gap:4px}
+.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.bars i.d{background:#fff}.bars i.now{background:rgba(255,255,255,.3);box-shadow:inset 22px 0 0 #fff}
+.x{position:absolute;top:26px;right:14px;width:44px;height:44px;display:grid;place-items:center;font-size:26px;opacity:.9}
+.skip{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:13px;opacity:.6}
+.k{color:#f2c14e;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.h{font-size:40px;font-weight:800;line-height:1.08;margin-top:14px}
+.big{font-size:132px;font-weight:900;line-height:.95;letter-spacing:-.04em}
+.p{font-size:19px;line-height:1.4;opacity:.85;margin-top:14px}
+.snow{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 20% 30%,#fff8,transparent),radial-gradient(2px 2px at 70% 12%,#fff8,transparent),radial-gradient(1.5px 1.5px at 40% 70%,#fff6,transparent),radial-gradient(2px 2px at 85% 60%,#fff7,transparent),radial-gradient(1.5px 1.5px at 10% 85%,#fff6,transparent),radial-gradient(2px 2px at 55% 45%,#fff5,transparent);pointer-events:none}
+.s1{background:radial-gradient(120% 80% at 20% 0%,#1f5c3a,#0b1d14 60%,#2a0d10)}
+.s2{background:linear-gradient(160deg,#0d2a4a,#081321 60%,#1a0f2e)}
+.s3{background:radial-gradient(100% 70% at 80% 20%,#7a1020,#1a0609 70%)}
+.s4{background:linear-gradient(170deg,#3b2a05,#140e02 65%,#0b1d14)}
+.s5{background:radial-gradient(120% 80% at 50% 0%,#24124a,#0c0718 70%)}
+.score{display:flex;align-items:center;gap:16px;margin-top:30px}
+.score b{font-size:96px;font-weight:900}.score span{font-size:40px;opacity:.5}
+.bar{height:14px;border-radius:7px;background:rgba(255,255,255,.15);margin-top:10px;overflow:hidden;display:flex}
+.bar i:nth-child(1){background:#3ddc84}.bar i:nth-child(2){background:#9aa}.bar i:nth-child(3){background:#e5484d}
+.row{display:flex;justify-content:space-between;font-size:15px;margin-top:8px;opacity:.85}
+.cups{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.cups span{background:rgba(242,193,78,.14);border:1px solid rgba(242,193,78,.45);color:#f7dc96;border-radius:20px;padding:7px 12px;font-size:14px;font-weight:600}
+.badge{display:inline-block;margin-top:26px;font-size:46px;font-weight:900;line-height:1.05;background:linear-gradient(90deg,#f2c14e,#ff7a59);-webkit-background-clip:text;color:transparent}
+.stat{display:flex;gap:24px;margin-top:26px}.stat div b{display:block;font-size:44px;font-weight:900}.stat div{font-size:13px;opacity:.75;text-transform:uppercase;letter-spacing:.06em}
+.foot{margin-top:auto;margin-bottom:40px;font-size:14px;opacity:.55}
+</style></head><body>
+
+<div class="slide s1" id="a"><div class="snow"></div><div class="bars"><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="x">✕</div>
+<div class="k">Championship Manager 01/02</div>
+<div class="h" style="margin-top:120px">2026.<br>You didn't just play.<br>You managed.</div>
+<div class="big" style="margin-top:40px">12</div>
+<div class="p">seasons finished, across 3 careers.</div>
+<div class="skip">Tap to continue · Skip to your card</div></div>
+
+<div class="slide s2" id="b"><div class="bars"><i class="d"></i><i class="d"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="x">✕</div>
+<div class="k">The work</div>
+<div class="h">456 matches.<br>Every one of them yours.</div>
+<div class="big" style="margin-top:56px;color:#3ddc84">312</div>
+<div class="p">wins. That's 68% of everything you played.</div>
+<div class="bar" style="margin-top:28px"><i style="width:68%"></i><i style="width:17%"></i><i style="width:15%"></i></div>
+<div class="row"><span>312 W</span><span>78 D</span><span>66 L</span></div>
+<div class="stat"><div><b>1,047</b>goals scored</div><div><b>402</b>conceded</div></div>
+<div class="skip">Skip to your card</div></div>
+
+<div class="slide s3" id="c"><div class="bars"><i class="d"></i><i class="d"></i><i class="d"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="x">✕</div>
+<div class="k">The night to remember</div>
+<div class="h">Anfield went wild.</div>
+<div class="score"><b>8</b><span>–</span><b>0</b></div>
+<div class="p" style="font-size:22px;opacity:1"><b>Liverpool</b> v Manchester United</div>
+<div class="p">Premier Division, 2008/09</div>
+<div class="foot">Your biggest win of the year.</div>
+<div class="skip">Skip to your card</div></div>
+
+<div class="slide s4" id="d"><div class="snow"></div><div class="bars"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="now"></i><i></i><i></i><i></i></div><div class="x">✕</div>
+<div class="k">The cabinet</div>
+<div class="big" style="margin-top:40px;color:#f2c14e">76</div>
+<div class="h" style="margin-top:6px">trophies.<br>The shelf needed help.</div>
+<div class="cups"><span>🏆 European Champions Cup</span><span>FIFA Club World Championship</span><span>English Premier Division</span><span>Intercontinental Cup</span><span>German First Division</span><span>English FA Cup</span><span>European Super Cup</span><span>German Cup</span><span>+ 4 more</span></div>
+<div class="skip">Skip to your card</div></div>
+
+<div class="slide s5" id="e"><div class="bars"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="now"></i><i></i></div><div class="x">✕</div>
+<div class="k">Your hero</div>
+<div class="h">Maxim Tsigalko</div>
+<div class="big" style="margin-top:40px">69</div>
+<div class="p">goals in one season. Liverpool, 2010/11.</div>
+<div class="k" style="margin-top:70px">You are</div>
+<div class="badge">The Serial<br>Winner</div>
+<div class="p">76 trophies in 12 seasons. Nobody saw you coming.</div>
+<div class="skip">Next: your card to share</div></div>
+</body></html>

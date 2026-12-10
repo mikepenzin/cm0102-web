@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { cardFigures, decodeFigures, encodeFigures } from '../yearcardart.js';
+import { cardFigures, decodeFigures, encodeFigures, MAX_D } from '../yearcardart.js';
 import { createYearLink, linkTag, renderCard } from '../yearlink.mjs';
 
 const SUMMARY = { careers: 1, seasons: 3, running: 0, clubs: ['Juventus', 'Watford'], trophies: [{ compName: 'Serie A' }, { compName: 'Serie A' }, { compName: 'Coppa Italia' }],
@@ -17,18 +17,64 @@ const pngSize = (b) => ({ png: b.subarray(1, 4).toString() === 'PNG', w: b.readU
 test('the figures: what the card shows, through the link and back; anything else is refused', () => {
   const f = cardFigures(SUMMARY, 'de');
   assert.deepEqual(f, { y: 2026, l: 'de', s: 3, t: 3, c: 2, tw: ['Serie A', 'Coppa Italia'], tx: 0, sg: { n: 'Gianluigi Buffon', f: 32000000, c: 'Juventus' },
-    sc: { n: 'Alessandro Del Piero', g: 27, c: 'Juventus', y: 2003 }, cl: ['Juventus', 'Watford'] });
+    sc: { n: 'Alessandro Del Piero', g: 27, c: 'Juventus', y: 2003 }, cl: ['Juventus', 'Watford'], w: 0, bw: null, mt: null });
   const d = encodeFigures(f);
   assert.match(d, /^[A-Za-z0-9_-]+$/, 'url-safe');
   assert.deepEqual(decodeFigures(d), f);
   assert.equal(decodeFigures(encodeFigures(cardFigures({ ...SUMMARY, clubs: ['Bayern München'] }, 'xx'))).l, 'en', 'an unknown language: English');
   for (const [why, bad] of [
-    ['empty', ''], ['not base64url', 'a+b/c='], ['too long', 'A'.repeat(1201)], ['not JSON', Buffer.from('nope').toString('base64url')],
+    ['empty', ''], ['not base64url', 'a+b/c='], ['too long', 'A'.repeat(1601)], ['not JSON', Buffer.from('nope').toString('base64url')],
     ['another year', b64({ ...f, y: 2025 })], ['another language', b64({ ...f, l: 'xx' })], ['a negative number', b64({ ...f, s: -1 })],
     ['a huge number', b64({ ...f, t: 1e9 })], ['not a whole number', b64({ ...f, c: 1.5 })], ['markup in a name', b64({ ...f, sg: { ...f.sg, n: '<script>x</script>' } })],
     ['a long name', b64({ ...f, sc: { ...f.sc, n: 'x'.repeat(41) } })], ['four trophies listed', b64({ ...f, tw: ['a', 'b', 'c', 'd'] })],
     ['a link in a name', b64({ ...f, cl: ['https://evil.example'] })], ['an array', b64([1, 2])], ['a fee too big', b64({ ...f, sg: { ...f.sg, f: 1e12 } })],
   ]) assert.equal(decodeFigures(bad), null, why);
+});
+
+// The year story's summary (yearcard.js yearSummary): the card's new figures, wins, the biggest win and the type.
+const STORY_SUMMARY = { ...SUMMARY, record: { p: 120, w: 81, d: 20, l: 19, gf: 250, ga: 90 },
+  biggestWin: { us: 7, them: 0, opponent: 'Fiorentina', clubName: 'Juventus', year: 2002 }, type: 'winner' };
+
+test('the story\'s figures: wins, the biggest win and the manager type, through the link and back; a bad one refused', () => {
+  const f = cardFigures(STORY_SUMMARY, 'it');
+  assert.deepEqual([f.w, f.bw, f.mt], [81, { u: 7, t: 0, o: 'Fiorentina', c: 'Juventus', y: 2002 }, 'winner']);
+  assert.deepEqual(decodeFigures(encodeFigures(f)), f, 'nothing lost: the server draws what the page drew');
+  const noOpp = cardFigures({ ...STORY_SUMMARY, biggestWin: { ...STORY_SUMMARY.biggestWin, opponent: '' } }, 'en');
+  assert.equal(noOpp.bw.o, null, 'a save with no opponent\'s name: none');
+  assert.deepEqual(decodeFigures(encodeFigures(noOpp)), noOpp);
+  for (const [why, bad] of [['a type not known', { ...f, mt: 'genius' }], ['a win that is not a win', { ...f, bw: { ...f.bw, u: 0, t: 1 } }],
+    ['markup in the opponent', { ...f, bw: { ...f.bw, o: '<b>x</b>' } }], ['wins not a number', { ...f, w: 'many' }], ['a score too big', { ...f, bw: { ...f.bw, u: 1000 } }]]) {
+    assert.equal(decodeFigures(b64(bad)), null, why);
+  }
+});
+
+test('an old record (kept before the story, no w, bw or mt) still decodes, and draws with what it has', async () => {
+  const old = cardFigures(SUMMARY, 'en');
+  delete old.w; delete old.bw; delete old.mt;
+  const back = decodeFigures(encodeFigures(old));
+  assert.deepEqual(back, old);
+  const png = await renderCard(back, { wide: false });
+  assert.deepEqual(pngSize(png), { png: true, w: 1080, h: 1350 });
+  assert.deepEqual(pngSize(await renderCard(back)), { png: true, w: 1200, h: 630 });
+});
+
+test('the longest figures a card can have fit the link (MAX_D) and the signing route\'s 4 KB', () => {
+  const long = (c) => c.repeat(40);
+  const s = { careers: 9, seasons: 9999, running: 0, clubs: ['Ä', 'B', 'C'].map(long), trophies: ['Ö', 'P', 'Q', 'R'].map((x) => ({ compName: long(x) })),
+    signing: { name: long('É'), fee: 2e9, clubName: long('S') }, scorer: { name: long('Ñ'), goals: 999, clubName: long('T'), year: 2200 },
+    record: { w: 9999 }, biggestWin: { us: 99, them: 0, opponent: long('Ü'), clubName: long('U'), year: 2200 }, type: 'attacker' };
+  const f = cardFigures(s, 'pt');
+  const d = encodeFigures(f);
+  assert.ok(d.length <= MAX_D, `${d.length} characters`);
+  assert.ok(Buffer.byteLength(JSON.stringify(f)) < 4096);
+  assert.deepEqual(decodeFigures(d), f);
+});
+
+test('the PNG: the page\'s card and the server\'s are one drawing: the portrait the same picture from the same figures', async () => {
+  const f = cardFigures(STORY_SUMMARY, 'en');
+  const a = await renderCard(f, { wide: false }), b = await renderCard(decodeFigures(encodeFigures(f)), { wide: false });
+  assert.deepEqual(pngSize(a), { png: true, w: 1080, h: 1350 });
+  assert.ok(a.equals(b), 'the figures through the store draw the same picture');
 });
 
 test('the PNG: 1200 x 630, the player\'s card for good figures, the plain card for anything else', async () => {

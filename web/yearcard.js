@@ -1,40 +1,44 @@
 // "Your 2026 in CM" (Christmas 2026: christmas.js CHRISTMAS.card, 20 December to 6 January; the spec
-// docs/superpowers/specs/2026-12-07-christmas-design.md; web/README.md, "Christmas 2026"). A card made in the browser
-// from the player's own saves (the user folder: local saves and the cloud saves the page has brought here), and a PNG
-// of it to share. The saves never leave the browser and are only read (career.js, as the Season review reads them).
-// When the card is drawn, its figures alone (yearcardart.js: the numbers and names on the card) go to the server, which
-// keeps them 90 days under a short link (POST /api/yearcard/link, yearlink.mjs: /y/<id>), with no account and no
-// address; then they are deleted.
-// For every player, no early access: a gift. A first small piece of the Career diary (docs/features/ideas/career-diary).
+// docs/superpowers/specs/2026-12-07-christmas-design.md; web/README.md, "Christmas 2026"). A story of the player's year,
+// slide by slide as Spotify's Wrapped tells one (the owner's mockups, docs/design/year-story/), made in the browser from
+// the player's own saves (the user folder: local saves and the cloud saves the page has brought here), and at its end
+// the card, a PNG to share. The saves never leave the browser and are only read (career.js, as the Season review reads
+// them). When the story opens, the card's figures alone (yearcardart.js: the numbers and names on the card) go to the
+// server, which keeps them 90 days under a short link (POST /api/yearcard/link, yearlink.mjs: /y/<id>), with no account
+// and no address; then they are deleted.
+// For every player, signed in or not, no early access: a Christmas gift (features.js `year-story`, everyone: true).
 //
-// What it tells is only what the saves can tell truthfully: the careers, the finished seasons, the trophies won, the
-// biggest signing and the best scorer of a season. Play time is not in a save, so it is left out.
-import { openCareer, seasonText } from './career.js';
+// What it tells is only what the saves can tell truthfully: the careers, the finished seasons and their matches, the
+// trophies won, the biggest win and the worst defeat, the best scorer and the player of a season, the biggest signing
+// and sale. Play time is not in a save, so it is left out. A slide the saves have nothing for is skipped.
+import { openCareer } from './career.js';
 import { feeText, SITE } from './review.js';
 import { listSaves } from './saves.js';
 import { cardOn } from './christmas.js';
 import { language, onLanguage, t, tn } from './i18n.js';
-import { cardFigures, drawCardArt, PORTRAIT } from './yearcardart.js';
+import { onPageKey } from './keyboard.js';
+import { cardFigures, drawCardArt, drawSlideArt, PORTRAIT, seasonText, typeName } from './yearcardart.js';
 const PAGE_FONT = (size, weight = 400) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 export const YEAR = 2026;
 export const CARD = PORTRAIT;                                      // a portrait picture: whole in a phone's feed and stories
+export const SLIDE_MS = 6000;                                      // a slide's time before the next (none with reduced motion)
+const HOLD_MS = 250;                                               // a press this long pauses (a hold), not a tap
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const raw = (s) => `<span data-raw>${esc(s)}</span>`;
 const SITE_URL = `https://${SITE}`;
 // The link of a share: the site's short page of this card (https://cm0102.app/y/<id>, yearlink.mjs), whose preview in
 // Facebook, X and WhatsApp is the card itself, drawn by the server from the figures it keeps 90 days (the owner, 10
-// December 2026: a short link). The page asks for it as soon as the card is drawn, so it is ready on a tap. Until it is back (or if it fails) a share carries the
-// site's bare address; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
+// December 2026: a short link). The page asks for it as soon as the story opens, so it is ready on a tap, on the card and
+// on each slide's picture. Until it is back (or if it fails) a share carries the site's bare address; an icon tapped
+// meanwhile opens its window at once and sends it on when the link comes.
 let figures = null, signed = null, asking = null;
 const cardLink = () => signed ?? SITE_URL;
 function askLink(f, log) {
   signed = null;
   const mine = asking = fetch('/api/yearcard/link', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify(f) })
     .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
-    // Always the main site's address (a link made on the preview keeps its query: it holds on the main site when both
-    // share the secret).
     // The short link (/y/<id>) on the address of the site that made it, this page's (review C90: a link made on the
     // preview names the preview, which serves it; after the promote the main site names itself).
     .then((url) => {
@@ -47,25 +51,27 @@ function askLink(f, log) {
 }
 // The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
 const postText = () => t('My {year} in Championship Manager 01/02, played in the browser:', { year: YEAR });
-// The sites' own share pages (a link: they cannot take the picture), with their marks drawn inline: no script of theirs.
-// Each button is the brand's own (index.html): its colour, its mark in white (the owner, 10 December 2026).
+// The sites' own share pages (a link: they cannot take the picture), their marks in white on their own colours (the
+// owner, 10 December 2026: Facebook #1877F2, X black with a light border, WhatsApp #25D366), drawn inline: no script
+// of theirs.
 const POSTS = [
   ['facebook', 'Facebook', (text, url) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
-    '<path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/>'
-    + '<path fill="#1877f2" d="m16.7 15.5.5-3.5h-3.4V9.8c0-1 .5-1.9 2-1.9h1.5v-3s-1.4-.2-2.7-.2c-2.7 0-4.5 1.7-4.5 4.7V12h-3v3.5h3v8.4a12 12 0 0 0 3.7 0v-8.4h2.9Z"/>'],
+    '<path fill="#fff" d="M14 8h3V4h-3c-2.8 0-4.5 1.7-4.5 4.6V11H7v4h2.5v9h4v-9h3l.5-4h-3.5V8.9c0-.6.4-.9 1-.9Z"/>'],
   ['x', 'X', (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
-    '<path fill="currentColor" d="M17.8 2.3h3.3l-7.2 8.2 8.5 11.2h-6.6l-5.2-6.8-5.9 6.8H1.4l7.7-8.8L1 2.3h6.8l4.7 6.2 5.3-6.2Zm-1.2 17.4h1.8L6.6 4.2H4.6l12 15.5Z"/>'],
+    '<path fill="#fff" d="M17.8 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L2 3h6.4l4.4 5.9L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z"/>'],
   ['whatsapp', 'WhatsApp', (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
-    '<path fill="#fff" d="M12 1.5A10.4 10.4 0 0 0 3 17.1L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5Z"/>'
-    + '<path fill="#25d366" d="M17.3 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.6-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.8.4 3.5 3.5 0 0 0-1.1 2.6c0 1.5 1.1 3 1.3 3.2.2.2 2.2 3.3 5.2 4.6 1.9.8 2.7.9 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3Z"/>'],
+    '<path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.6 14.2c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.7-.1-.4-.1-.9-.3-1.5-.6-2.7-1.2-4.4-3.9-4.6-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.4.2.5.3.1.2.1.7-.1 1.2Z"/>'],
 ];
 const SHARE_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
 const DOWNLOAD_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/>';
-const svg = (paths, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${paths}</svg>`;
+const svg = (paths, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
-// careerOf(save): a career.js Career (or a stand-in in the tests). A career in two saves (a copy under another name) counts
-// once: the one with the most seasons.
+// A career in two saves (a copy under another name) counts once: the one with the most seasons.
+// The year's figures, over the finished seasons of every career: the record (matches, wins, draws, losses, goals), the
+// biggest win and worst defeat (by the margin, then the goals, then the earlier), the best scorer of a season (goals),
+// the player of a season (the best average), the biggest signing and sale (fee), the trophies won, the clubs, and the
+// manager type (managerType).
 export function yearSummary(careers) {
   const byKey = new Map();
   for (const c of careers) {
@@ -76,10 +82,440 @@ export function yearSummary(careers) {
   const finished = list.flatMap((c) => c.seasons.filter((s) => !s.running));
   const trophies = finished.flatMap((s) => (s.trophies ?? []).filter((x) => x.won).map((x) => ({ compName: x.compName, clubName: s.clubName, year: s.year })));
   const clubs = [...new Set(list.flatMap((c) => c.seasons.map((s) => s.clubName)).filter(Boolean))];
+  // The first of the best (a later one only when strictly better: the earlier season wins a tie).
   const best = (xs, by) => xs.reduce((a, x) => (!a || by(x) > by(a) ? x : a), null);
-  const signing = best(finished.filter((s) => s.signing?.fee > 0).map((s) => ({ ...s.signing, clubName: s.clubName, year: s.year })), (x) => x.fee);
-  const scorer = best(finished.filter((s) => s.topScorer?.goals > 0).map((s) => ({ ...s.topScorer, clubName: s.clubName, year: s.year })), (x) => x.goals);
-  return { careers: list.length, seasons: finished.length, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies, signing, scorer };
+  const of = (s, x) => ({ ...x, clubName: s.clubName, year: s.year });
+  const signing = best(finished.filter((s) => s.signing?.fee > 0).map((s) => of(s, s.signing)), (x) => x.fee);
+  const sale = best(finished.filter((s) => s.sale?.fee > 0).map((s) => of(s, s.sale)), (x) => x.fee);
+  const scorer = best(finished.filter((s) => s.topScorer?.goals > 0).map((s) => of(s, s.topScorer)), (x) => x.goals);
+  const pots = best(finished.filter((s) => s.playerOfSeason?.rating > 0).map((s) => of(s, s.playerOfSeason)), (x) => x.rating * 1000 + x.apps);
+  const match = (key, sign) => best(finished.filter((s) => s[key]).map((s) => of(s, s[key])),
+    (g) => sign * (g.us - g.them) * 1000 + (sign > 0 ? g.us : g.them));
+  const biggestWin = match('biggestWin', 1), worstDefeat = match('worstDefeat', -1);
+  const record = finished.reduce((r, s) => {
+    const x = s.record ?? {};
+    return { p: r.p + (x.p ?? 0), w: r.w + (x.w ?? 0), d: r.d + (x.d ?? 0), l: r.l + (x.l ?? 0), gf: r.gf + (x.gf ?? 0), ga: r.ga + (x.ga ?? 0) };
+  }, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+  const out = { careers: list.length, seasons: finished.length, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies,
+    signing, sale, scorer, pots, biggestWin, worstDefeat, record };
+  out.type = managerType(out);
+  return out;
+}
+
+// The manager type, from the numbers alone (docs/design/year-story/README.md), the first rule that holds:
+//   winner    The Serial Winner: 3 trophies or more, and at least one a finished season.
+//   spender   The Big Spender: a signing of £15m or more.
+//   attacker  The Attacker: 2 goals a match or more, over 10 matches at least.
+//   builder   The Builder: anyone else with a finished season.
+// null with no finished season (the story has no type slide then, and the card no type).
+export const BIG_SPENDER_FEE = 15e6;
+export function managerType(s) {
+  if (!s.seasons) return null;
+  if (s.trophies.length >= 3 && s.trophies.length >= s.seasons) return 'winner';
+  if ((s.signing?.fee ?? 0) >= BIG_SPENDER_FEE) return 'spender';
+  if (s.record.p >= 10 && s.record.gf >= 2 * s.record.p) return 'attacker';
+  return 'builder';
+}
+
+// The slides of the story, in order, each only when the saves have something for it (the owner's list, 10 December
+// 2026). No career at all: none (the story says so instead). The last is always the card.
+export function storySlides(s) {
+  if (!s?.careers) return [];
+  return [
+    'intro',
+    s.clubs.length && 'clubs',
+    s.record.p > 0 && 'work',
+    s.biggestWin && 'night',
+    (s.scorer || s.pots) && 'hero',
+    (s.signing || s.sale) && 'money',
+    s.trophies.length && 'cabinet',
+    s.worstDefeat && 'hurt',
+    s.type && 'type',
+    'final',
+  ].filter(Boolean);
+}
+
+// One slide's words and numbers, as the page shows it and its picture draws it (yearcardart.js drawSlideArt): { back,
+// snow, kicker, head, headRaw (a name: not translated), big, tone, bigFirst, sub, score, teams, bar, stats, chips, type,
+// line, foot; subRaw: the save's own words, not translated }. i18n: { t, tn, fee(amount), num(n) }.
+export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
+  const where = (g) => [g.compName, seasonText(g.year)].filter(Boolean).join(', ');
+  const teams = (g) => (g.opponent ? t('{club} v {opponent}', { club: g.clubName, opponent: g.opponent }) : g.clubName);
+  switch (kind) {
+    case 'intro': {
+      const careers = tn(s.careers, { one: '{n} career', other: '{n} careers' });
+      return { back: 'green', snow: true, kicker: t('Championship Manager 01/02'), head: t("{year}. You didn't just play. You managed.", { year: YEAR }),
+        big: num(s.seasons || s.careers),
+        sub: s.seasons ? tn(s.seasons, { one: 'season finished, across {careers}.', other: 'seasons finished, across {careers}.' }, { careers })
+          : tn(s.careers, { one: 'career in your saved games, its first season still running.', other: 'careers in your saved games, their first seasons still running.' }) };
+    }
+    case 'clubs':
+      return { back: 'teal', kicker: t('The clubs'), head: s.clubs.length === 1 ? t('One club. Your club.') : t('{n} clubs. One manager.', { n: num(s.clubs.length) }), chips: s.clubs.slice(0, 12),
+        chipsRaw: true, more: s.clubs.length > 12 ? t('+ {n} more', { n: s.clubs.length - 12 }) : null };
+    case 'work': {
+      const r = s.record, pct = Math.round((100 * r.w) / r.p);
+      return { back: 'blue', kicker: t('The work'), head: tn(r.p, { one: '{n} match. Every one of them yours.', other: '{n} matches. Every one of them yours.' }, { n: num(r.p) }),
+        big: num(r.w), tone: 'green', sub: tn(r.w, { one: "win. That's {pct}% of everything you played.", other: "wins. That's {pct}% of everything you played." }, { pct }),
+        bar: { p: r.p, w: r.w, d: r.d, l: r.l, labels: [t('{n} W', { n: num(r.w) }), t('{n} D', { n: num(r.d) }), t('{n} L', { n: num(r.l) })] },
+        stats: [[num(r.gf), t('goals scored')], [num(r.ga), t('conceded')]] };
+    }
+    case 'night': {
+      const g = s.biggestWin;
+      return { back: 'red', kicker: t('The night to remember'), head: t('The night they still talk about.'), score: [g.us, g.them], teams: teams(g), sub: where(g), subRaw: true,
+        foot: t('Your biggest win of the year.') };
+    }
+    case 'hero': {
+      const sc = s.scorer, p = s.pots;
+      const pots = p ? t('Player of the season: {name}, {club} {season}, an average of {rating}.', { name: p.name, club: p.clubName, season: seasonText(p.year),
+        rating: p.rating.toLocaleString(language() === 'en' ? 'en-GB' : language(), { minimumFractionDigits: 1, maximumFractionDigits: 2 }) }) : null;
+      if (sc) return { back: 'purple', kicker: t('Your hero'), head: sc.name, headRaw: true, big: num(sc.goals),
+        sub: tn(sc.goals, { one: 'goal in one season. {club}, {season}.', other: 'goals in one season. {club}, {season}.' }, { club: sc.clubName, season: seasonText(sc.year) }),
+        line: pots && !(p.name === sc.name && p.year === sc.year) ? pots : null };
+      return { back: 'purple', kicker: t('Your hero'), head: p.name, headRaw: true, line: pots };
+    }
+    case 'money': {
+      const { signing: g, sale: x } = s, top = g ?? x;
+      const line = g && x ? t('Biggest sale: {name}, {fee}, to {club}.', { name: x.name, fee: fee(x.fee), club: x.to || '–' }) : null;
+      return { back: 'money', kicker: t('The big money'), head: top.name, headRaw: true, big: fee(top.fee), tone: 'gold',
+        sub: g ? (g.from ? t('Your biggest signing, from {from} to {club}.', { from: g.from, club: g.clubName }) : t('Your biggest signing, to {club}.', { club: g.clubName }))
+          : (x.to ? t('Your biggest sale, from {club} to {to}.', { club: x.clubName, to: x.to }) : t('Your biggest sale, from {club}.', { club: x.clubName })),
+        line };
+    }
+    case 'cabinet': {
+      const counts = new Map();
+      for (const x of s.trophies) counts.set(x.compName, (counts.get(x.compName) ?? 0) + 1);
+      const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
+      return { back: 'gold', snow: true, kicker: t('The cabinet'), big: num(s.trophies.length), tone: 'gold', bigFirst: true,
+        head: tn(s.trophies.length, { one: 'trophy. The first of many.', other: 'trophies. The shelf needed help.' }),
+        chips: names.slice(0, 8).map((n, i) => (i ? n : `🏆 ${n}`)), chipsRaw: true, more: names.length > 8 ? t('+ {n} more', { n: names.length - 8 }) : null };
+    }
+    case 'hurt': {
+      const g = s.worstDefeat;
+      return { back: 'cold', kicker: t('The one that hurt'), head: t("We don't talk about this one."), score: [g.us, g.them], teams: teams(g), sub: where(g), subRaw: true,
+        foot: t('Even the best have a bad night.') };
+    }
+    case 'type': {
+      const line = {
+        winner: () => tn(s.seasons, { one: '{trophies} trophies in {n} season. Nobody saw you coming.', other: '{trophies} trophies in {n} seasons. Nobody saw you coming.' }, { trophies: num(s.trophies.length) }),
+        spender: () => t('{fee} on one player. The chequebook never slept.', { fee: fee(s.signing.fee) }),
+        attacker: () => t('{goals} goals in {matches} matches. Defending was optional.', { goals: num(s.record.gf), matches: num(s.record.p) }),
+        builder: () => t('Season by season, brick by brick. That is how it is done.'),
+      }[s.type]();
+      // The numbers that earned the title (review C94's note: the slide was empty under its line).
+      const r = s.record, rate = r.p ? [`${Math.round((100 * r.w) / r.p)}%`, t('win rate')] : null;
+      const trophies = [num(s.trophies.length), tn(s.trophies.length, { one: 'trophy', other: 'trophies' })];
+      const seasons = [num(s.seasons), tn(s.seasons, { one: 'season', other: 'seasons' })];
+      const stats = {
+        winner: [trophies, rate, seasons],
+        spender: [s.signing ? [fee(s.signing.fee), t('Biggest signing')] : null, rate, seasons],
+        attacker: [[num(r.gf), t('goals scored')], r.p ? [(r.gf / r.p).toLocaleString(language() === 'en' ? 'en-GB' : language(), { maximumFractionDigits: 1 }), t('goals a match')] : null, rate],
+        builder: [seasons, r.p ? [num(r.w), tn(r.w, { one: 'win', other: 'wins' })] : null, trophies],
+      }[s.type].filter(Boolean);
+      return { back: 'purple', kicker: t('Your manager type'), type: typeName(s.type, t), line, stats };
+    }
+    default: return { back: 'green' };
+  }
+}
+
+// The card, drawn on a canvas of CARD's size in the page's language.
+export function drawCard(canvas, s) {
+  return drawCardArt(canvas, cardFigures(s, language()), { t, tn, fee: feeText, font: PAGE_FONT });
+}
+
+// The story in the dialog #yearcard (index.html), full screen: tap the right of a slide for the next, the left for the
+// one before, hold to pause; each slide goes on by itself after SLIDE_MS (not with prefers-reduced-motion: then a tap);
+// the bars at the top show where it is; the X (and Escape, and a swipe down on a phone) closes it; "Skip to your card"
+// goes to the last slide, the card with its share buttons. Each slide but the card has a small share button: the slide
+// as a picture (9:16) with the card's short link. FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help
+// (while the card is on) and from the note of 24 December in What's new.
+export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
+  const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
+  const frame = $('yearcard-frame');
+  let summary = null, busy = false, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const autoplay = () => !reduced() && slides[at] && slides[at] !== 'final';
+  const paused = () => held || sharing || document.hidden;
+  const close = () => { if (dialog.open) dialog.close(); };
+  $('yearcard-x').onclick = close;
+  // On close, the focus goes back to what opened it, or where that is gone (Help closes as the story opens) to returnTo
+  // (Help's button). A click outside the frame (on a laptop, the dialog's dark sides: its backdrop) closes it, only
+  // for a press that began there too: a text drag from the note out onto it keeps it open (review C93).
+  let opener = null, returnTo = null, pressedOutside = false;
+  const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
+  dialog.addEventListener('close', () => {
+    request++; cancelAnimationFrame(raf); raf = 0;
+    const to = [opener, returnTo].find(shown);
+    opener = returnTo = null;
+    if (to) setTimeout(() => to.focus({ preventScroll: true }));
+  });
+  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
+  dialog.addEventListener('click', (e) => { const out = pressedOutside && e.target === dialog; pressedOutside = false; if (out) close(); });
+  const num = (n) => Number(n).toLocaleString(language() === 'en' ? 'en-GB' : language());
+  const view = (kind) => slideView(kind, summary, { t, tn, fee: feeText, num });
+
+  // The bars: those before full, the current one filling, those after empty.
+  function drawBars() {
+    bars.innerHTML = slides.map((k, i) => `<i data-k="${k}"${i < at ? ' class="done"' : i === at ? ' class="now"' : ''}><b></b></i>`).join('');
+    fill();
+  }
+  function fill() {
+    const b = bars.children[at]?.firstChild;
+    if (b) b.style.transform = `scaleX(${slides[at] === 'final' || !autoplay() ? 1 : Math.min(1, elapsed / SLIDE_MS)})`;
+  }
+  function tick(now) {
+    raf = 0;
+    if (!dialog.open || !autoplay()) return;
+    if (!paused()) elapsed += Math.min(250, now - last);
+    last = now;
+    fill();
+    if (elapsed >= SLIDE_MS) { go(at + 1); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  function run() {
+    cancelAnimationFrame(raf); raf = 0;
+    elapsed = 0; last = performance.now();
+    if (autoplay()) raf = requestAnimationFrame(tick);
+  }
+  function go(i) {
+    if (!slides.length) return;
+    at = Math.max(0, Math.min(slides.length - 1, i));
+    draw();
+    run();
+  }
+
+  function slideHtml(kind) {
+    const v = view(kind);
+    const p = (cls, text, isRaw) => (text ? `<div class="${cls}">${isRaw ? raw(text) : esc(text)}</div>` : '');
+    const head = p('ys-h', v.head, v.headRaw), big = v.big != null ? `<div class="ys-big${v.tone ? ` ys-${v.tone}` : ''}${String(v.big).length > 7 ? ' ys-longer' : String(v.big).length > 4 ? ' ys-long' : ''}">${esc(v.big)}</div>` : '';
+    const score = v.score ? `<div class="ys-score"><b>${esc(v.score[0])}</b><span>–</span><b>${esc(v.score[1])}</b></div>` : '';
+    const bar = v.bar ? `<div class="ys-bar" role="img" aria-label="${esc(v.bar.labels.join(', '))}">${[v.bar.w, v.bar.d, v.bar.l].map((n) => `<i style="width:${(100 * n) / v.bar.p}%"></i>`).join('')}</div>
+      <div class="ys-row">${v.bar.labels.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
+    const stats = v.stats ? `<div class="ys-stats">${v.stats.map(([n, l]) => `<div><b>${esc(n)}</b>${esc(l)}</div>`).join('')}</div>` : '';
+    const chips = v.chips ? `<div class="ys-chips">${v.chips.map((c) => `<span>${v.chipsRaw ? raw(c) : esc(c)}</span>`).join('')}${v.more ? `<span>${esc(v.more)}</span>` : ''}</div>` : '';
+    const type = v.type ? `<div class="ys-k ys-you">${esc(t('You are'))}</div><div class="ys-type">${esc(v.type)}</div>` : '';
+    return `<div class="ys-slide ys-s-${kind} ys-bg-${v.back}${v.snow ? ' ys-snow' : ''}" data-slide="${kind}"><div class="ys-in">
+      ${p('ys-k', v.kicker)}${v.bigFirst ? big + head : head + big}${score}${p('ys-teams', v.teams)}${p('ys-p', v.sub, v.subRaw)}${bar}${v.type ? '' : stats}${chips}${type}${p('ys-p', v.line)}${v.type ? stats : ''}
+      ${v.foot ? `<div class="ys-foot-line">${esc(v.foot)}</div>` : ''}</div></div>`;
+  }
+
+  // A slide is laid out for a tall frame; in a short one (a phone in landscape, a low window) its words and numbers are
+  // shrunk together (CSS zoom) until the last of them ends above the slide's bottom and inside its side (review C94).
+  function fitSlide() {
+    const slide = body.querySelector('.ys-slide'), inner = slide?.querySelector('.ys-in');
+    if (!inner) return;
+    inner.style.zoom = '';
+    const pad = (side) => parseFloat(getComputedStyle(slide)[`padding${side}`]) || 0;
+    for (let i = 0, z = 1; i < 8; i++) {
+      const b = slide.getBoundingClientRect(), top = inner.getBoundingClientRect().top, left = inner.getBoundingClientRect().left;
+      const bottom = b.bottom - pad('Bottom'), right = b.right - pad('Right');
+      const kids = [...inner.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
+      const low = Math.max(top, ...kids.map((r) => r.bottom)), wide = Math.max(left, ...kids.map((r) => r.right));
+      if (low <= bottom + 0.5 && wide <= right + 0.5) break;
+      z *= Math.max(0.4, Math.min((bottom - top) / Math.max(1, low - top), (right - left) / Math.max(1, wide - left))) * 0.98;
+      inner.style.zoom = String(z);
+    }
+  }
+
+  function draw() {
+    if (!summary) return;
+    const s = summary;
+    if (!slides.length) {
+      bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
+      body.innerHTML = `<div class="ys-slide ys-bg-green ys-empty"><div class="ys-k">${esc(t('Championship Manager 01/02'))}</div>
+        <p class="ys-p">${esc(t('No career in your saved games yet: start a game, and your year shows here.'))}</p></div>`;
+      return;
+    }
+    const kind = slides[at];
+    body.dataset.slide = kind;
+    body.dataset.index = String(at);
+    body.setAttribute('aria-label', t('Slide {n} of {count}', { n: at + 1, count: slides.length }));
+    drawBars();
+    const final = kind === 'final';
+    skip.hidden = final; slideShare.hidden = final;
+    frame.classList.toggle('ys-on-final', final);
+    if (!final) { body.innerHTML = slideHtml(kind); fitSlide(); return; }
+    body.innerHTML = `<div class="ys-slide ys-bg-green ys-final" data-slide="final">
+      <div class="ys-k">${esc(t('That was your year'))}</div><div class="ys-t">${esc(t('Show it off.'))}</div>
+      <div class="ys-cardbox"><canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas></div>
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names are kept on our server for 90 days.'))}</p>
+      <div id="yearcard-actions" class="yc-actions"></div></div>`;
+    const canvas = $('yearcard-canvas');
+    drawCard(canvas, s);
+    canvas.setAttribute('aria-label', t('My {year} in CM', { year: YEAR }));
+    showActions(canvas);
+  }
+
+  // The card's buttons, in one row under it (docs/design/year-story/final.html): Share… (the main one, the only one
+  // that carries the picture), Facebook, X and WhatsApp (their share pages, with a line and the site's address), and
+  // Download as an icon (the owner, 10 December 2026: no Copy image button; Share… still copies the picture where
+  // there is no share sheet). No Close at the bottom: the X at the top.
+  function stackRow() {
+    const a = $('yearcard-actions');
+    if (!a?.children.length) return;
+    a.classList.remove('yc-stack');
+    const k = [...a.children];
+    if (k.at(-1).offsetTop > k[0].offsetTop + 2) a.classList.add('yc-stack');
+  }
+  const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
+  function showActions(canvas) {
+    const actions = $('yearcard-actions');
+    actions.innerHTML = `<button type="button" class="primary yc-share" id="yearcard-share">${svg(SHARE_ICON, 20)}<span>${esc(t('Share…'))}</span></button>
+      ${POSTS.map(([key, name, url, icon]) => `<a class="button yc-social yc-post-${key}" data-post="${key}" href="${esc(url(postText(), cardLink()))}" target="_blank" rel="noopener"
+        aria-label="${esc(name)}" title="${esc(name)}">${svg(icon)}</a>`).join('')}
+      <button type="button" class="yc-social yc-download" id="yearcard-download" aria-label="${esc(t('Download'))}" title="${esc(t('Download'))}">${svg(DOWNLOAD_ICON)}</button>`;
+    // Share… on a line of its own when it does not fit beside the four icons (a narrow phone, a longer word), never
+    // one icon alone on a second line.
+    stackRow();
+    const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
+    $('yearcard-share').onclick = () => share(png, NAME);
+    $('yearcard-download').onclick = () => download(png, NAME);
+    const posts = [...actions.querySelectorAll('[data-post]')];
+    const hrefOf = (key) => POSTS.find((x) => x[0] === key)[2](postText(), cardLink());
+    asking?.then(() => { for (const a of posts) if (a.isConnected) a.href = hrefOf(a.dataset.post); });
+    for (const a of posts) a.addEventListener('click', (e) => {
+      log(`page: year card: shared to ${a.dataset.post}`);
+      if (signed || !asking) return;                         // the link is ready (or never coming): the href as it is
+      // Not back yet: the window opens on the tap (a later one would be blocked), and goes on when the link comes.
+      e.preventDefault();
+      const w = window.open('about:blank', '_blank');
+      if (w) w.opener = null;
+      asking.then(() => { const href = hrefOf(a.dataset.post); if (w) w.location.href = href; else window.open(href, '_blank', 'noopener'); });
+    });
+  }
+  onLanguage(() => { if (dialog.open) draw(); });
+  // Fitted again at each change of the frame's width (a turned phone, a resized window) and once the fonts are in.
+  let fitWidth = 0;
+  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => {
+    if (!dialog.open) return;
+    fitSlide();
+    const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; stackRow(); }
+  }).observe(frame);
+  document.fonts?.ready?.then(() => { if (dialog.open) { stackRow(); fitSlide(); } }).catch(() => {});
+
+  // A slide as a picture to share (9:16): the slide's own words, the story's title and the site; the card's link.
+  slideShare.onclick = async () => {
+    const kind = slides[at];
+    if (!kind || kind === 'final') return;
+    sharing = true;
+    try {
+      const c = document.createElement('canvas');
+      drawSlideArt(c, view(kind), { t, font: PAGE_FONT });
+      await share(() => new Promise((res) => c.toBlob(res, 'image/png')), `my-${YEAR}-in-cm-${kind}.png`, { slide: true });
+    } finally { sharing = false; }
+  };
+
+  const NAME = `my-${YEAR}-in-cm.png`;
+  // Share…: the system's share sheet with the PNG wherever it takes a file (phones, Safari and Chrome on a Mac); with
+  // text and the link where it takes no file; with no share sheet at all, the picture (or the link) to the clipboard;
+  // a slide's picture with no share sheet that takes it: saved, as Download does.
+  async function share(png, name, { slide = false } = {}) {
+    const blob = await png();
+    if (!blob) return;
+    const file = new File([blob], name, { type: 'image/png' }), title = t('My {year} in CM', { year: YEAR });
+    if (typeof navigator.share === 'function') {
+      const withFile = Boolean(navigator.canShare?.({ files: [file] }));
+      if (withFile || !slide) {
+        try {
+          await navigator.share(withFile ? { files: [file], title, text: `${postText()} ${cardLink()}` } : { title, text: postText(), url: cardLink() });
+          log(`page: year card${slide ? ': a slide' : ''} shared${withFile ? '' : ' (text and link)'}`);
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+          log(`page: year card: share: ${err?.message}; ${slide ? 'saved' : 'copied'} instead`);
+        }
+      }
+    }
+    if (slide) { await download(async () => blob, name); return; }
+    if (canCopy()) { await copy(async () => blob); return; }
+    try { await navigator.clipboard.writeText(`${postText()} ${cardLink()}`); toast(t('Copied'), { ms: 2500 }); }
+    catch { toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' }); }
+  }
+  // The PNG to the clipboard, to paste into a post or a chat; a quiet "Copied".
+  async function copy(png) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
+      toast(t('Copied'), { ms: 2500 });
+      log('page: year card copied');
+    } catch (err) {
+      log(`page: year card: copy: ${err?.message}`);
+      toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' });
+    }
+  }
+  async function download(png, name) {
+    const blob = await png();
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    log('page: year card saved as a picture');
+  }
+
+  // The controls. A press on the slide: held HOLD_MS, it pauses until let go; shorter, a tap: the left 30% goes back,
+  // the rest on. A swipe sideways does the same; a swipe down on a touch screen closes. The buttons and links take
+  // their own presses.
+  let press = null, holdTimer = 0;
+  const own = (el) => el instanceof Element && el.closest('button, a, input, select, textarea');
+  frame.addEventListener('pointerdown', (e) => {
+    if (!slides.length || own(e.target) || e.button > 0) return;
+    press = { x: e.clientX, y: e.clientY, type: e.pointerType };
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { if (press) { held = true; frame.classList.add('ys-held'); } }, HOLD_MS);
+  });
+  const release = (e, cancelled) => {
+    clearTimeout(holdTimer);
+    const p = press;
+    press = null;
+    if (held) { held = false; frame.classList.remove('ys-held'); last = performance.now(); return; }
+    if (!p || cancelled) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (p.type === 'touch' && dy > 80 && dy > Math.abs(dx) * 1.5) { log('page: year story: closed by a swipe down'); close(); return; }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { go(at + (dx < 0 ? 1 : -1)); return; }
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+    const r = frame.getBoundingClientRect();
+    go(at + (e.clientX < r.left + r.width * 0.3 ? -1 : 1));
+  };
+  frame.addEventListener('pointerup', (e) => release(e, false));
+  frame.addEventListener('pointercancel', (e) => release(e, true));
+  frame.addEventListener('contextmenu', (e) => { if (!own(e.target)) e.preventDefault(); });
+  skip.onclick = () => { log('page: year story: skipped to the card'); go(slides.length - 1); };
+  // The arrows: on and back (Escape is the dialog's own: it closes). keyboard.js keeps keys from the page's elements
+  // while the game runs, and hands them here.
+  const onKey = (e) => {
+    if (!dialog.open || !slides.length || own(e.target) && e.key === ' ') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }
+  };
+  dialog.addEventListener('keydown', onKey);
+  onPageKey((e) => { if (document.querySelector('dialog[open]') === dialog) onKey(e); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  async function open({ from = null } = {}) {
+    if (busy) return;
+    busy = true;
+    if (!dialog.open) { opener = document.activeElement; returnTo = from; }
+    const mine = ++request;
+    summary = null; slides = []; at = 0;
+    bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
+    delete body.dataset.slide;
+    body.innerHTML = `<div class="ys-slide ys-bg-green"><p class="ys-p">${esc(t('Reading your saved games…'))}</p></div>`;
+    if (!dialog.open) dialog.showModal();
+    $('yearcard-x').focus({ preventScroll: true });
+    try {
+      const careers = [];
+      for (const f of listSaves(FS).saves) {
+        if (mine !== request) return;
+        try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
+        catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
+      }
+      if (mine !== request) return;
+      summary = yearSummary(careers);
+      slides = storySlides(summary);
+      log(`page: year card: ${summary.careers} career(s), ${summary.seasons} season(s), ${slides.length} slide(s)`);
+      if (summary.careers) { figures = cardFigures(summary, language()); askLink(figures, log); }
+      if (slides.length) go(0); else draw();
+    } finally { busy = false; }
+  }
+  return { open, get on() { return cardOn(); } };
 }
 
 // One save's careers: each human manager with a season, its finished seasons reviewed (career.js review).
@@ -98,170 +534,3 @@ export function careersOf(career) {
   return out;
 }
 
-// The card, drawn on a canvas of CARD's size in the page's language.
-export function drawCard(canvas, s) {
-  return drawCardArt(canvas, cardFigures(s, language()), { t, tn, fee: feeText, font: PAGE_FONT });
-}
-
-// The dialog #yearcard (index.html). FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help (while the card
-// is on) and from the note of 24 December in What's new.
-export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
-  const dialog = $('yearcard'), body = $('yearcard-body');
-  let summary = null, busy = false, request = 0, opener = null, returnTo = null;
-  // The X at the top right is the one close (the owner, 10 December 2026), with Escape and a tap on the backdrop (a
-  // click on the dialog element itself that lands outside its box). On close, the focus goes back to what opened it,
-  // or where that is gone (Help closes as the card opens) to returnTo (Help's button).
-  // Only a press that began on the backdrop too: a text drag from the note out onto it keeps the card (review C93).
-  $('yearcard-x').onclick = () => dialog.close();
-  const onBackdrop = (e) => {
-    if (e.target !== dialog) return false;
-    const b = dialog.getBoundingClientRect();
-    return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
-  };
-  let pressedOnBackdrop = false;
-  dialog.addEventListener('pointerdown', (e) => { pressedOnBackdrop = onBackdrop(e); });
-  dialog.addEventListener('click', (e) => {
-    const close = pressedOnBackdrop && onBackdrop(e);
-    pressedOnBackdrop = false;
-    if (close) dialog.close();
-  });
-  const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
-  dialog.addEventListener('close', () => {
-    request++;
-    const to = [opener, returnTo].find(shown);
-    opener = returnTo = null;
-    if (to) setTimeout(() => to.focus({ preventScroll: true }));
-  });
-
-  function draw() {
-    if (!summary) return;
-    const s = summary;
-    if (!s.careers) {
-      hideActions();
-      body.innerHTML = `<p>${esc(t('No career in your saved games yet: start a game, and your year shows here.'))}</p>`;
-      return;
-    }
-    const facts = [
-      `<li>${esc(tn(s.careers, { one: '{n} career in your saved games', other: '{n} careers in your saved games' }))}</li>`,
-      `<li>${esc(tn(s.seasons, { one: '{n} season finished', other: '{n} seasons finished' }))}</li>`,
-      s.trophies.length ? `<li>${esc(tn(s.trophies.length, { one: '{n} trophy won:', other: '{n} trophies won:' }))} ${raw([...new Set(s.trophies.map((x) => x.compName))].join(', '))}</li>` : '',
-      s.signing ? `<li>${esc(t('Biggest signing'))}: ${raw(`${s.signing.name}, ${s.signing.clubName}`)} (${esc(feeText(s.signing.fee))})</li>` : '',
-      s.scorer ? `<li>${esc(t('Best scorer of a season'))}: ${raw(`${s.scorer.name}, ${s.scorer.clubName}`)} (${esc(tn(s.scorer.goals, { one: '{n} goal', other: '{n} goals' }))}, ${esc(seasonText(s.scorer.year))})</li>` : '',
-    ].join('');
-    body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
-      <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names are kept on our server for 90 days.'))}</p>`;
-    const canvas = $('yearcard-canvas');
-    figures = cardFigures(s, language());
-    drawCard(canvas, s);
-    canvas.setAttribute('aria-label', t('My {year} in CM', { year: YEAR }));
-    showActions(canvas);
-  }
-
-  // The footer's buttons (index.html #yearcard-actions), always in view, on one row where it fits: Share… (the
-  // main one, the only one that carries the picture), Facebook, X and WhatsApp (their share pages, with a line and the
-  // site's address), and Download as an icon (the owner, 10 December 2026: no Copy image button; Share… still copies
-  // the picture where there is no share sheet).
-  const actions = $('yearcard-actions');
-  const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
-  function showActions(canvas) {
-    actions.innerHTML = `<button type="button" class="primary yc-share" id="yearcard-share">${svg(SHARE_ICON)}<span>${esc(t('Share…'))}</span></button>
-      ${POSTS.map(([key, name, url, icon]) => `<a class="button yc-social" data-post="${key}" href="${esc(url(postText(), cardLink()))}" target="_blank" rel="noopener"
-        aria-label="${esc(name)}" title="${esc(name)}">${svg(icon, 22)}</a>`).join('')}
-      <button type="button" class="yc-social" id="yearcard-download" aria-label="${esc(t('Download'))}" title="${esc(t('Download'))}">${svg(DOWNLOAD_ICON)}</button>`;
-    actions.hidden = false;
-    fitActions();
-    const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
-    $('yearcard-share').onclick = () => share(png);
-    $('yearcard-download').onclick = () => download(png);
-    const posts = [...actions.querySelectorAll('[data-post]')];
-    const hrefOf = (key) => POSTS.find((x) => x[0] === key)[2](postText(), cardLink());
-    askLink(figures, log).then(() => { for (const a of posts) a.href = hrefOf(a.dataset.post); });
-    for (const a of posts) a.addEventListener('click', (e) => {
-      log(`page: year card: shared to ${a.dataset.post}`);
-      if (signed || !asking) return;                         // the link is ready (or never coming): the href as it is
-      // Not back yet: the window opens on the tap (a later one would be blocked), and goes on when the link comes.
-      e.preventDefault();
-      const w = window.open('about:blank', '_blank');
-      if (w) w.opener = null;
-      asking.then(() => { const href = hrefOf(a.dataset.post); if (w) w.location.href = href; else window.open(href, '_blank', 'noopener'); });
-    });
-  }
-  const hideActions = () => { actions.hidden = true; actions.innerHTML = ''; };
-  // One row where Share… and the four icons fit; else Share… the first row, the icons the second (index.html .yc-stack).
-  function fitActions() {
-    if (actions.hidden) return;
-    actions.classList.remove('yc-stack');
-    if (actions.scrollWidth > actions.clientWidth + 0.5) actions.classList.add('yc-stack');
-  }
-  let fitWidth = 0;                                   // only a change of width fits again (the stack changes the height)
-  if (typeof ResizeObserver === 'function') new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== fitWidth) { fitWidth = w; fitActions(); } }).observe(dialog);
-  document.fonts?.ready?.then(fitActions).catch(() => {});
-  onLanguage(() => { if (dialog.open) draw(); });
-
-  const NAME = `my-${YEAR}-in-cm.png`;
-  // Share…: the system's share sheet with the PNG wherever it takes a file (phones, Safari and Chrome on a Mac); with
-  // text and the link where it takes no file; with no share sheet at all, the picture (or the link) to the clipboard.
-  async function share(png) {
-    const blob = await png();
-    if (!blob) return;
-    const file = new File([blob], NAME, { type: 'image/png' }), title = t('My {year} in CM', { year: YEAR });
-    if (typeof navigator.share === 'function') {
-      const withFile = Boolean(navigator.canShare?.({ files: [file] }));
-      try {
-        await navigator.share(withFile ? { files: [file], title, text: `${postText()} ${cardLink()}` } : { title, text: postText(), url: cardLink() });
-        log(`page: year card shared${withFile ? '' : ' (text and link)'}`);
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
-        log(`page: year card: share: ${err?.message}; copied instead`);
-      }
-    }
-    if (canCopy()) { await copy(async () => blob); return; }
-    try { await navigator.clipboard.writeText(`${postText()} ${cardLink()}`); toast(t('Copied'), { ms: 2500 }); }
-    catch { toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' }); }
-  }
-  // Copy image: the PNG to the clipboard, to paste into a post or a chat; a quiet "Copied".
-  async function copy(png) {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
-      toast(t('Copied'), { ms: 2500 });
-      log('page: year card copied');
-    } catch (err) {
-      log(`page: year card: copy: ${err?.message}`);
-      toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' });
-    }
-  }
-  async function download(png) {
-    const blob = await png();
-    if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = NAME;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    log('page: year card saved as a picture');
-  }
-
-  async function open({ from = null } = {}) {
-    if (busy) return;
-    busy = true;
-    if (!dialog.open) { opener = document.activeElement; returnTo = from; }
-    const mine = ++request;
-    hideActions();
-    body.innerHTML = `<p class="small">${esc(t('Reading your saved games…'))}</p>`;
-    if (!dialog.open) dialog.showModal();
-    try {
-      const careers = [];
-      for (const f of listSaves(FS).saves) {
-        if (mine !== request) return;
-        try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
-        catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
-      }
-      if (mine !== request) return;
-      summary = yearSummary(careers);
-      log(`page: year card: ${summary.careers} career(s), ${summary.seasons} season(s)`);
-      draw();
-    } finally { busy = false; }
-  }
-  return { open, get on() { return cardOn(); } };
-}
