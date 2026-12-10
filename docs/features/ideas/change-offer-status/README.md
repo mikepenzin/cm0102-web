@@ -9,9 +9,9 @@ Player instead of Rotation) without starting the talk again.
 
 ## Why
 
-A Club Legend asked twice, 8 December 2026. Players report that a refused offer ends the talk, and tell of a community patch that
-lets the manager go back and change the status (not read in the original yet; its refusal transitions are Unknown in
-\`07-original-negotiation-evidence.md\`).
+A Club Legend asked twice, 8 December 2026. Players report that a refused offer makes the player cool off or ends the talk (not read in the original yet), and tell of a community patch that
+lets the manager go back and change the status (its refusal transitions are Unknown in
+`07-original-negotiation-evidence.md`).
 
 ## What it builds on
 

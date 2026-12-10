@@ -96,6 +96,12 @@ engine `release.sh` and `stage.mjs` stop (a deploy without it locked those playe
 a player's report of 29 November 2026). `--jspi-only`, on either, deploys without it on purpose. To see what a live site
 serves: `curl -s https://cm0102.app/files.json` lists its `engines`, one of them `/engine/asyncify/`.
 
+
+**The server's dependency** (`web/package-lock.json`: `@napi-rs/canvas`, the year card's link preview) is installed by
+the stage itself, on the machine that stages (`npm ci` for linux x64, the image's platform, also on a Mac), into
+`stage/deps/node_modules`. The Dockerfile only copies it, so the image build needs no network. The stage needs npm 9.6
+or later (for `--os` and `--cpu`) and the npm registry, and installs again only when the lock changes.
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
@@ -249,6 +255,15 @@ guards (the second also the wait).
    ```
    If the rule was set by hand in the Tigris console (`CM_DIRECT=on`, Straight to Tigris above), add
    `https://preview.cm0102.app` to its Allowed origins there, and set `CM_DIRECT=on` on the preview too.
+   The year card's links (web/README.md, "Christmas 2026": `/y/2026?d=…&k=…`) are signed with `CM_YEARCARD_SECRET`,
+   the **same** value on both apps, so a card shared from the preview shows on the main site (`CM_SESSION_SECRET`
+   differs between them and must stay so; it is only the fallback while `CM_YEARCARD_SECRET` is unset). Once:
+   ```bash
+   S="$(openssl rand -base64 48)"
+   fly secrets set -a cm0102-web CM_YEARCARD_SECRET="$S"
+   fly secrets set -a cm0102-web-preview CM_YEARCARD_SECRET="$S"
+   ```
+   Changing it later makes the links shared before show the plain card.
 4. Google: in the Google Cloud console, the OAuth client of the main app, Authorized redirect URIs: add
    `https://preview.cm0102.app/auth/google/callback`.
 5. The address: `fly certs add preview.cm0102.app -a cm0102-web-preview`, then at the domain's DNS the record it

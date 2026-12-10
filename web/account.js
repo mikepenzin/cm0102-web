@@ -15,6 +15,7 @@
 import { SAVE_DIR, heldInCloud, listSaves, readBlobNow, saveName, storeSaveStream, storedFirst } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
+import { setPretend } from './christmas.js';
 import { toDisk } from './disk.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
 
@@ -647,6 +648,8 @@ export const LEGAL_LINKS = ['pricing', 'terms', 'refunds', 'privacy'].map((p) =>
   `<a href="/${p}" target="_blank" rel="noopener">${p[0].toUpperCase()}${p.slice(1)}</a>`).join(' · ');
 export const legalLinks = () => (language() === 'en' ? LEGAL_LINKS : `${LEGAL_LINKS} <span>${esc(t('(English)'))}</span>`);
 const day = (time) => new Date(time).toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
+// The last day of a window that ends at until (1 January 24:00 is 2 January 00:00): "1 January".
+const christmasDay = (until) => new Date(Date.parse(until) - 1).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
@@ -676,7 +679,13 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     }
     const signedIn = `<p>${u.cloud ? t('Signed in as <b>{email}</b> · Member', { email: esc(u.email) }) : t('Signed in as <b>{email}</b> · Free plan', { email: esc(u.email) })}</p>`;
     // The account's level (levels.mjs) and what it gives.
-    const levelText = { legend: t('Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.'),
+    // At Christmas (christmas.js) a level raised by it is named so, with its last day.
+    // A paying player (u.paying: Membership by payment) gets the thank-you, never the gift's words about free saves.
+    const levelText = { legend: u.christmas?.until && u.paying
+      ? t('Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.', { date: christmasDay(u.christmas.until) })
+      : u.christmas?.until
+      ? t('Christmas Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout. Our Christmas gift to you.', { date: christmasDay(u.christmas.until) })
+      : t('Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.'),
       squad: t('Squad Player: Cloud Saves and the full Scout.'), supporter: t('Supporter: thank you for the support.') }[u.level];
     const level = levelText ? `<p class="small"><b>${esc(levelText)}</b></p>` : '';
     const own = `<div class="row"><button id="account-signout">${esc(t('Sign out'))}</button><button id="account-delete">${esc(t('Delete account…'))}</button>
@@ -687,6 +696,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
         ? (u.cancelAt ? esc(t('Canceled: your membership ends on {date}.', { date: day(u.cancelAt) }))
           : u.until ? esc(t('Renews by itself; paid until {date}.', { date: day(u.until) })) : '')
         : u.cloudFrom === 'prize' && u.prize ? esc(t('Won in the monthly draw: Club Legend until {date}.', { date: day(u.prize.until) }))
+        : u.cloudFrom === 'christmas' ? ''
         : offer?.free ? '' : esc(t('Given to this account.'));
       // Saves left in the cloud on this device (keepInCloud): bringing one here closed the tab last time.
       const keptNames = Object.keys(keptInCloud());
@@ -715,7 +725,11 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     } else {
       // Saves left in the cloud after Cloud Saves ended (cloud.mjs keptOf): download them before they go.
       // Each save on its own (a .sav file, unpacked as it comes): no zip, so no limit of size (a zip holds 4 GB).
-      const kept = u.kept?.count ? `<div class="kept"><p class="small"><b>${esc(u.kept.until
+      // After Christmas (christmas.mjs): the prize's warm words in place of the plain line.
+      const kept = u.kept?.count && u.kept.christmas && u.kept.until && !u.paying ? `<div class="kept" data-christmas-end><p class="small"><b>${esc(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date: new Date(u.kept.until).toLocaleDateString(dateLocale(), { dateStyle: 'medium', timeZone: 'UTC' }) }))}</b>
+        ${esc(t('Each one downloads on its own, as the .sav file the game reads (Saved games, Upload a save… takes it back).'))}</p>
+        <div id="account-kept-list" class="small">${esc(t('Loading…'))}</div></div>`
+        : u.kept?.count ? `<div class="kept"><p class="small"><b>${esc(u.kept.until
         ? tn(u.kept.count, { one: '{n} save is still in the cloud, until {date}: download it before then.', other: '{n} saves are still in the cloud, until {date}: download them before then.' }, { date: day(u.kept.until) })
         : tn(u.kept.count, { one: '{n} save is still in the cloud: download it to keep it.', other: '{n} saves are still in the cloud: download them to keep them.' }))}</b>
         ${esc(t('Each one downloads on its own, as the .sav file the game reads (Saved games, Upload a save… takes it back).'))}</p>
@@ -875,6 +889,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
   async function refresh() {
     const before = key(me);
     me = (await fetchMe()) ?? me;
+    setPretend(me?.pretend ?? null);              // an admin's pretend day (Help, the preview): christmas.js's clock
     render();
     if (key(me) !== before) for (const f of listeners) f(me);
     return me;

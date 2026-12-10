@@ -135,10 +135,13 @@ export function lowOnSpace(estimate, biggest) {
   return room !== null && room < Math.max(2 * biggest, 300 * 2 ** 20);
 }
 // The saves and older copies of the user folder against the browser's room: { count, bytes, biggest, estimate, low }.
-export async function spaceState(FS) {
+// The browser's estimate is waited for at most ms (2 s): on iOS it can hang, and a timeout is "not told".
+export async function spaceState(FS, ms = 2000) {
   const { saves, backups } = listSaves(FS), all = [...saves, ...backups];
-  let estimate = null;
-  try { estimate = await navigator.storage.estimate(); } catch { /* not told */ }
+  let estimate = null, timer;
+  try {
+    estimate = await Promise.race([navigator.storage.estimate(), new Promise((ok) => { timer = setTimeout(() => ok(null), ms); })]);
+  } catch { /* not told */ } finally { clearTimeout(timer); }
   const biggest = Math.max(0, ...all.map((f) => f.size));
   return { count: saves.length, bytes: all.reduce((a, f) => a + f.size, 0), biggest, estimate, low: lowOnSpace(estimate, biggest) };
 }

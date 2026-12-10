@@ -25,7 +25,9 @@
 // 2026). Such a placeholder has a source (node.vaultSource: its Blob, from the cache) and no record: nothing of the
 // vault's store, rounds or IDBFS touches it.
 // The rest of the user folder (settings.txt, game.cfg, the fitted .lng files, the notes of the data sets) stays with
-// IDBFS. Without JSPI (an Asyncify build, an old browser) the vault keeps no saves; files that an earlier visit put in
+// IDBFS. An engine the vault cannot hook (an Asyncify build from before 8 December 2026, no JSPI) keeps no saves here; a
+// hooked Asyncify engine does, as JSPI (10 December 2026: an iPhone read every save into memory and iOS closed the tab
+// in a loop). Without it the files that an earlier visit put in
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
@@ -92,6 +94,23 @@ export function openDB(idb, name, version, upgrade, onBlocked = null) {
       if (!blocked) { blocked = true; onBlocked(true); }
     };
   });
+}
+
+// The engine's file as bytes, after its streamed instantiate failed. A fetch that does not come (the network, or a
+// service worker whose own fetch failed: an iPhone back on the tab, "FetchEvent.respondWith received an error: Load
+// failed", 10 December 2026) or an answer that is not ok is asked for once more after againMs, as the engine's script
+// is (loader.js load). A second failure is thrown with notLoaded set: the page then says the engine did not load.
+export async function engineBytes(url, { againMs = 2000, log = () => {} } = {}) {
+  const once = async () => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.arrayBuffer();
+  };
+  try { return await once(); } catch (e) {
+    log(`page: the engine's file did not come (${e?.message ?? e}): asked for again in ${againMs / 1000} s`);
+    await new Promise((ok) => setTimeout(ok, againMs));
+    try { return await once(); } catch (e2) { throw Object.assign(e2 instanceof Error ? e2 : new Error(String(e2)), { notLoaded: true }); }
+  }
 }
 
 // FS: the engine's FS (Module.FS), or a function that gives it (the engine is instantiated before its FS is there).
@@ -625,7 +644,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     }
     const go = (r) => { memory = r.instance.exports.memory; exportsOf = r.instance.exports; receive(r.instance, r.module); };
     WebAssembly.instantiateStreaming(fetch(wasmUrl), info).then(go).catch(async () => {
-      const bytes = await (await fetch(wasmUrl)).arrayBuffer();
+      const bytes = await engineBytes(wasmUrl, { log });
       go(await WebAssembly.instantiate(bytes, info));
     }).catch(failed);
     return true;

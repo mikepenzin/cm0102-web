@@ -153,6 +153,11 @@ file), a data set or one of its files (Data sets below), a picture, a text, an e
 save container of CM 01/02), and a name that is taken gets a number. The saves use the format of the desktop game, so a
 save should move between this page and the Bosman Edition both ways.
 
+The game's own **Open folder** button (Load Game, and the Save folder row of the options box) cannot open a folder in a
+browser: the engine logs `recomp: open folder …: failed`, and the page opens Saved games on its Saves tab in its place
+(`loader.js` OPEN_FOLDER; `test/openfolder.test.js` keeps the line and the pattern in step;
+docs/research/2026-12-10-open-folder-button.md).
+
 **Play (`play.js`, the runtime's `play.c`).** Each save has a Play button: the game loads that save as a player would
 from its start screen. The page calls `rt_web_play` with the file name; the runtime waits for the start screen, clicks
 Restore Saved Game, types the name into the dialog's File entry (deleting with Backspace what the entry opened with,
@@ -1256,7 +1261,11 @@ band in six leagues, three seeds each).
     the game files in flight with their bytes; the connections; the trial compile: running, done, skipped or failed),
     written at once on a change of phase, a large file begun or done and the compile's end (with the log's last lines,
     as the heartbeat does), else at most once a second. The next visit's report says it ("page: the start at the last download breadcrumb …", `downloadLines`).
-    Numbers and the paths of game files only.
+    Numbers and the paths of game files only. Inside "user folder" (10 December 2026, an iPhone's Asyncify start that died there in a loop)
+    the phase names the sub-step: vault open, user folder read (with the site's storage before it, and the files and
+    bytes IDBFS read after it), vault restore (the files and bytes left in the vault, read whole) and cloud saves; the
+    breadcrumb also says whether the engine's reads are hooked, and while they are not, the game files' bytes still
+    coming into memory (`intoMemory`, phase "files into memory").
   - WebKit (Safari, every browser of an iPhone or iPad; `webkitCuts` in `loader.js`): the game files come on two
     connections instead of six, language.ldb (204 MB) on its own with no other file at the same time, and an iPhone or
     iPad skips the trial compile of the engine (a second copy of the 58 MB Asyncify engine in the tab's memory). The
@@ -1439,6 +1448,8 @@ beginning: before the start box and before the game starts. Got it closes it; it
 release. For every player, not early access (the owner's decision, 7 December 2026). Its sections, in order, each left
 out when empty:
 
+- **A note** from the site to every player (`news.js` `note`, with a button where `show` says: the note of 24 December
+  2026 and Your 2026 in CM, "Christmas 2026"). An entry of `news.js` shows from its `date` until its `until`.
 - **Game update**: the Bosman Edition release in it, in one line (`news.js`).
 - **New for you**: the features of `features.js` opened to this player since the release they saw last (the server's
   days: `/api/me` `early.opened`, the features opened in the last 90 days, `early.mjs` `opened`), and for a Club
@@ -1664,6 +1675,10 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.
 
+
+A player who pays for Club Legend (`/api/me` `user.paidLevel` `'legend'`) gets no invitation to the draw (the card and
+Account's "Join the draw"): the prize is what they have. One already in the draw still sees "Leave the draw". A paying
+Squad Player still gets it (the owner, 10 December 2026).
 ## The site's emails
 
 By Resend (`mail.mjs`; `RESEND_API_KEY`, `CM_MAIL_FROM`; a reply goes to `CM_CONTACT`), HTML cards with a plain-text
@@ -1691,12 +1706,111 @@ cloud saves kept until the day, Join again; the two weeks start only when Resend
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
-no reminder sent goes to this rule instead). Until the files go, the account can list and download its own saves left
+no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
 and until when, and lists each save with its own Download, and Download all, which downloads every save one after the other (the
 .sav file of each, unpacked as it comes: no zip, so no 4 GB limit; the browser may ask once to allow several downloads;
 Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 (`node web/mailtest.mjs you@example.com en goodbye` sends it as a test). `CM_CLOUD_GRACE=off`: none of it.
+
+## Christmas 2026
+
+The design: `docs/superpowers/specs/2026-12-07-christmas-design.md` (agreed with the owner on 7 December 2026). A gift to
+every player, not a feature of the game: no `features.js` key, no early access. Every date is in `christmas.js`
+(`CHRISTMAS`), for the page and the server alike; each window is from its first moment to the next day's 00:00 UTC.
+
+- **Christmas week as a Club Legend** (24 December 2026 00:00 to 1 January 2027 24:00 UTC): every signed-in account is
+  a Club Legend. The server decides (cloud.mjs `planOf`, a date window: `createCloud({ christmas })`, which server.mjs
+  passes unless `CM_CHRISTMAS=off`; the tests' sites have none). A higher level stays and none goes down: the level is
+  the highest of the account's own, a prize's and Christmas's. `from` is `'christmas'` while Cloud Saves come only
+  from it, and `/api/me` `user.christmas` `{ until }` while Christmas raises the level, so Account names it "Christmas
+  Club Legend until 1 January". `cloudOwn` and `ownLevel` leave Christmas out (the draw's rules read them).
+- **The end** (`christmas.mjs`, each hour, the main site only, like the draw): the cloud saves of an account that had
+  Cloud Saves only through Christmas follow the draw prize's rules, never `cloudend.mjs`'s goodbye. A day before the
+  start, `christmas/2026/had.json` lists the accounts with cloud files from before (by the files' dates, so a list made
+  late is right): theirs keep the rule for every account. From the end, for two days, each other account with cloud
+  files and no Cloud Saves of its own (no prize with its own two weeks) gets `christmas/2026/<id>.json` and the
+  reminder email (`drawmail.js` `christmasMail`, the prize's warm words: "Hope you enjoyed Christmas as a Club Legend.
+  Your cloud saves stay until {date}: download them, or keep them with a membership."). `deleteAfter` is set only
+  when the email is accepted: two weeks after the end (16 January 2027 00:00, "until 15 January"), never less than 13
+  whole days after the email; a failed send is tried each hour and nothing is deleted without it. At `deleteAfter` an
+  account with Cloud Saves then keeps them; else its cloud files go. `cloudend.mjs` asks `covers(sub)` and leaves those
+  accounts alone. The page: Account's line with the saves to download (read only, as today), and the same line once
+  as a toast at the page's start (never over a game). The records hold the account's id only; an account deleted
+  loses its record (server.mjs `forgetSteps`).
+- **Pretend the date is …** (Help, an admin on the preview only: `createCloud({ pretendOn })`, `channel === 'preview'`):
+  20 December, 24 December, 2 January, 15 January or Today. `POST /api/admin/pretend { day }` sets a cookie; `/api/me`
+  then answers as of that day's noon, as for a player without a level of its own (`planOf(user, fresh, { at,
+  asPlayer })`), with `pretend: day`, and the page's clock for Christmas (`christmas.js` `pageNow`) follows it. The
+  server's own gates are untouched: the admin keeps every right. The page reloads at each change.
+- **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone): a card made in the browser from the
+  saves in the user folder (local ones and the cloud saves the page has brought here), read as the Season review reads
+  them (`career.js`): the careers (one in two saves counts once), finished seasons, trophies won, clubs, the biggest
+  signing and the best scorer of a season. Play time is not in a save, so it is left out. A PNG of 1080 x 1350, with the buttons in the dialog's footer beside Close (always in view; the card shrinks to the window's
+  height): Share… (the main one: the system's share sheet with the PNG wherever it takes a file, a computer included;
+  with the line and the link where it takes none; with no share sheet, the picture to the clipboard, "Copied"),
+  Facebook, X and WhatsApp (their share pages with a line and cm0102.app, their marks drawn inline: no script of
+  theirs; they cannot carry the picture), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
+  picture where there is no share sheet). On a phone they fit one line. The saves stay on the device; the card's figures and names go to the server to sign the share link (below). Help has it while it is on, and the
+  note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
+  piece of the Career diary (`docs/features/ideas/career-diary`).
+- **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X
+  and WhatsApp share `https://cm0102.app/y/2026?d=…&k=…`, whose preview in those apps is the player's own card. `d` is
+  the card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
+  scorer, the language, the year), as url-safe base64 JSON, checked field by field (at most 1200 characters, whole
+  numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
+  hash of `d` (HMAC-SHA256 with a key derived under its own label from `CM_YEARCARD_SECRET`, the same value on the
+  main site and the preview so a link made on one holds on the other, else from `CM_SESSION_SECRET`; 22 url-safe characters):
+  only links the site made show names; a missing or wrong `k` is the plain card. No record is kept (the pictures are cached in memory a while).
+  - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
+    minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
+    site's address with the link's query (a link made on the preview holds on the main site with the same
+    `CM_YEARCARD_SECRET`). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
+    meanwhile opens its window at once and sends it on when the link comes.
+  - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
+    the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
+    on to the game (302 `/`).
+  - `GET /y/2026.png?d=…`: the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
+    on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). Pictures
+    cached by their bytes (24 MB at most), one drawing at a time (at most 4 waiting), at most 120 drawings a minute in
+    all and 30 from one address (an IPv6 /64 counts as one; the counts kept for 5000 addresses at most, the oldest
+    dropped first); over any of these, the plain card from `yearcard-default.png`.
+  - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes. The stage
+    installs it on the host (`deploy/stage.mjs` `stageDeps`: `npm ci --omit=dev --os=linux --cpu=x64` into
+    `stage/deps/node_modules`, again only when the lock changes, the musl build dropped), and the Dockerfile only
+    copies it to `/app/node_modules` (its own layer, about 36 MB): the image build needs no network. It failed in a
+    cloud session, whose proxy and CA do not reach into `docker build` (the preview deploy of 10 December 2026).
+    `--no-deps` stages without it. Without it (not installed, or it fails to load) the server starts as before and the
+    picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
+  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
+  - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
+    the PNG and a bot's request are tested here (`test/yearlink.test.js`).
+- **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
+  under the start box, `pointer-events: none`) and a Santa hat on the badge. While the game runs the snow keeps
+  falling around the game picture (the margins and letterbox): the game canvas's box, measured each frame (resize, full
+  screen, pinch zoom), is cleared from every frame, so not a flake covers anything played. When the picture fills the
+  whole stage there is no margin, and so no snow once the game runs. Once a visit, when the game first
+  shows (its menus), a lighter snow falls over the picture too for 20 seconds and fades out over 2 (the owner, 10
+  December 2026); a save's load or a new game (the engine's progress line, loader.js `log`) stops it at once. About 30 frames a second, at most 120 flakes; the
+  browser stops it in a hidden tab. None with `prefers-reduced-motion` (the hat stays). Settings, Options has
+  "Christmas snow and hat" while it is on (this browser: localStorage `cm0102-christmas-off`). Not early access, no
+  `features.js` key (the spec: a gift, not a feature).
+- **Paying players** (`/api/me` `user.paying`: Squad Player or Club Legend by payment, from planOf's `paid`; not
+  Christmas, not a gift, not an admin): the note's `notePaying` (a thank-you, no word of free Cloud Saves), Account's
+  "Club Legend until {date}: … A Christmas thank-you for your support." in place of the gift's line, and never the
+  after-Christmas line, toast or email (they have Cloud Saves at the end: no record, no `kept`). An admin's pretend day
+  keeps the admin's real payment and drops the rest (the admin level, a gift), so it shows what the admin's own
+  payment would see.
+- **The note of 24 December** in What's new (`news.js`: an entry with `note`, `show` and `until`). An entry of
+  `news.js` now shows from its `date` (the page's clock, an admin's pretend day included) until its `until`
+  (`whatsnew.js` `outOn`), so the note waits for 24 December and goes on 2 January. In ten languages; its English is the
+  owner's approved text.
+- Checks: `test/christmas.test.js` (the windows' edges, a higher level stays, the pretend, the end's rule with cloudend),
+  `test/yearcard.test.js` (the card's facts), `test/christmas-check.mjs` (CI: Account on each day, the warm line, the
+  pretend switch only for an admin on the preview, the card from Help with its PNG, the snow and hat on their days,
+  stopped by the game, off with reduced motion and with the switch, the note on 24 December and not on 23 December or
+  2 January). A CI run from 20 December to 6 January sees the snow, the hat and the note in the other checks too: they
+  are out of the way of every control (the snow is under the start box and lets clicks through).
 
 ## The move to a new address
 
@@ -1755,9 +1869,15 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
 no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (the page tries the engine's own plan:
-768 MB, grown to 1,856 MB, with a 4 GB maximum). After Start it compiles the engine once, before the game files
+768 MB, grown to 1,856 MB, with a 4 GB maximum; on an iPhone or iPad only a memory of one page with that maximum,
+as a second 1,856 MB memory before the download costs the tab there, and an engine refused its memory later gets the
+same words, "This browser cannot run the game", after the download). After Start it compiles the engine once, before the game files
 download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
-memory: there such a browser stops at the engine's start). A device with no mouse, or a
+memory: there such a browser stops at the engine's start). The engine's file is asked for again once after 2 s when it does not come (the network,
+or the service worker's own fetch: an iPhone back on the tab, 10 December 2026); a second failure says "The engine did
+not load: The server did not give …", not that the browser cannot compile it (`engineBytes`, vault.js). After a save's
+load the log has one line with the engine's memory and the guest heap's high-water ("page: after Loading game data: …"),
+to compare the two engines. A device with no mouse, or a
 browser that keeps no data (a private window), gets a warning but may start.
 
 ## Other browsers
@@ -1772,14 +1892,16 @@ A test switch: `?engine=asyncify` in the address (or localStorage `cm0102-engine
 has JSPI run the Asyncify build too, when the server offers one; `?engine=jspi` (or `?engine=`) is the normal choice
 again, and the address beats the stored value. Like `?vault=0` it keeps nothing: the address is read at each load. A
 forced Asyncify engine reads the game files from the browser's cache (as an iPhone does by default), also on a
-computer and whatever `asyncifyReads` says; it keeps no saves vault, as the Asyncify build never does. The engine log
+computer and whatever `asyncifyReads` says, and keeps the saves in the vault, as JSPI does. The engine log
 says `chosen with ?engine=asyncify`. Without the option nothing changes.
 
 Test plan on an iPhone (iOS 27, Safari has JSPI): open the page with `?engine=asyncify` after the address; the Engine
 log (Help, Send report) starts with `page: engine /engine/asyncify/ (asyncify build, version …); chosen with
 ?engine=asyncify`, and the report's engine field says `asyncify …`. Start, then create a new game (the step where iOS
-closed the tab); the log must say the game files are read from the cache, not held in memory. Saves of the vault move
-into the user folder for this visit (as with `?vault=0`) and come back into the vault on a visit without the option.
+closed the tab); the log must say the game files are read from the cache, not held in memory, and "the vault: N files
+(…) stay in the browser's storage until the game opens them". The saves of the vault stay there; saves an earlier
+Asyncify visit kept in the user folder move into the vault ("N files of the user folder moved to the browser's storage
+(the vault)").
 
 ```bash
 cd ~/Projects/cm0102-web
@@ -1798,9 +1920,16 @@ What to know about the Asyncify engine:
 
 - It is larger and slower: Asyncify adds code to every function that may be on the stack when the game hands time
   to the page, and in the recompiled game that is nearly every function. The build takes longer too.
-- It has no vault for the saves: every save, older copy and data set file is in memory, as before the vault. The
-  game files are read from the browser's cache in pieces, as with JSPI (The game files out of memory). A player with many saves can run the tab out of memory; Saved games,
-  Download all and Delete keep the folder small.
+- Its saves are in the vault, as with JSPI (10 December 2026, the owner's go): an iPhone on the Asyncify engine read
+  every stored save into memory at the start (IDBFS, or the vault's restore), and iOS closed the tab in a loop. The
+  engine's open and read wait for the browser's storage through its Asyncify, as for the game files (The game files out
+  of memory): a save is read in pieces of 4 MB, one wait for its Blob and one per piece, not one per open; a save
+  opened to be written comes in whole, as with JSPI. A call of the page into the engine while the game sleeps (keys,
+  options, Play, the data set choice) cannot wait: none of them opens a save, and one that did would get EIO, not a
+  hang. The data set choice is a plain call there (`choicePromising`). An Asyncify engine built before 8 December 2026
+  (no Asyncify for the page) or `asyncifyReads` = memory keeps every save, older copy and data set file in memory, as
+  before: a player with many saves can run the tab out of memory; Saved games, Download all and Delete keep the folder
+  small.
 - The engine needs 1,856 MB of memory (Browser requirements). An iPad with little memory refuses it, and the page
   says so before it downloads anything. Try it on a real iPad before you tell players it works there.
 

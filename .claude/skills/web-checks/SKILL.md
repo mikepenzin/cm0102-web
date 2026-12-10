@@ -6,7 +6,7 @@ description: Which checks to run for a change to the browser page and server (we
 # Checks of the page (web/)
 
 CI (.github/workflows/web.yml) runs, in order: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -15,7 +15,7 @@ lines and the last line ("… check: all ok").
 
 | Check | Time | Run it for |
 |---|---|---|
-| `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
+| `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
@@ -28,12 +28,17 @@ lines and the last line ("… check: all ok").
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
 | backgrounds-check.mjs | ~30 s | backgrounds.js, bgpics.js, backgrounds.mjs (sets, own pictures), the start's pictures |
+| christmas-check.mjs | ~1 min | Christmas 2026 (christmas.js, christmas.mjs, the Christmas lines in account.js, Help's pretend switch) |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill) |
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
 
 Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
 
 ## Traps
+
+- **`npm ci` first** (web/): the server's one dependency, `@napi-rs/canvas` (yearlink.mjs, the year card's link
+  preview), is in `package-lock.json`; without it `test/yearlink.test.js` fails, and the server itself falls back to the
+  plain card.
 
 - **Exact English in checks.** cloud-check, tour-check, scout-check and billing.test.js wait for exact sentences;
   reword a text and grep `web/test/` for its old words. (Runs #128 and #129 failed on a reworded membership note.)

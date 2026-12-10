@@ -479,6 +479,28 @@
   #review .rv-fact .s { font-size: 12px; color: var(--muted); }
   #review .row { margin-top: 12px; flex-wrap: wrap; }
   #review .rv-text { white-space: pre-line; margin-top: 8px; }
+  /* Christmas 2026 (snow.js): the snow over the start screen (never over the game), the hat on the badge. */
+  #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .brand { position: relative; }
+  .santa-hat { position: absolute; left: -7px; top: -9px; width: 20px; height: 18px; transform: rotate(-18deg); pointer-events: none; }
+  .santa-hat svg { display: block; width: 100%; height: 100%; }
+  /* The card shrinks to the window's height, so the footer's Share stays in view without scrolling. */
+  #yearcard .yc-canvas { display: block; height: min(450px, calc(100dvh - 340px)); min-height: 220px; width: auto; max-width: 100%; aspect-ratio: 4 / 5;
+    object-fit: contain; margin: 12px auto; border-radius: var(--r); border: 1px solid var(--line); }
+  #yearcard .yc-actions { gap: 8px; flex-wrap: wrap; align-items: center; }
+  #yearcard .dlg-foot { align-items: center; }
+  #yearcard .yc-share { display: inline-flex; align-items: center; gap: 6px; }
+  #yearcard .yc-social { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0; color: var(--text);
+    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
+  @media (hover: hover) and (pointer: fine) { #yearcard .yc-social:hover { border-color: var(--muted, #888); } }
+  #yearcard .yc-social svg { display: block; }
+  /* The note under the card wraps (an iPhone cut it at "nothing is sent"). */
+  #yearcard .yc-note { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+  /* A phone: the row on one line wherever it fits (English on an iPhone), else it wraps, never past the dialog (review
+     C86: a longer Share… in another language, a narrow phone). */
+  @media (max-width: 600px) { #yearcard .yc-actions { gap: 6px; } #yearcard .yc-social { width: 38px; } }
+  @media (max-width: 600px) { #yearcard .yc-canvas { height: min(450px, calc(100dvh - 520px)); min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
+  #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
   td.acts .btns button + button { margin-left: 0; }   /* the wrapper's gap spaces them */
@@ -858,6 +880,12 @@
     <div class="row dlg-foot"><span class="spacer"></span><button id="review-close" data-t>Close</button></div>
   </dialog>
 
+  <dialog id="yearcard" aria-labelledby="yearcard-title">
+    <h2 id="yearcard-title" data-t>Your 2026 in CM</h2>
+    <div class="dlg-body" id="yearcard-body"></div>
+    <div class="row dlg-foot"><span id="yearcard-actions" class="row yc-actions" hidden></span><span class="spacer"></span><button id="yearcard-close" data-t>Close</button></div>
+  </dialog>
+
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="ed-head"><button class="link" id="editor-home-button" type="button" data-t>← Squad Hub</button>
       <h2 id="editor-title">Squad Hub</h2><span id="editor-file" class="small"></span>
@@ -940,6 +968,11 @@
       <div id="help-colours-locked" hidden></div>
       <p class="small" data-t>The attribute numbers in the game, from the next screen it opens, and in Squad Hub.</p>
     </div>
+    <!-- Christmas 2026 (snow.js): snow on the start screen and a Santa hat on the badge, 20 December to 1 January. -->
+    <div id="snow-option" hidden>
+      <p class="row lang-row"><label class="check"><input type="checkbox" id="snow-on" checked> <span data-t>Christmas snow and hat</span></label></p>
+      <p class="small" data-t>Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.</p>
+    </div>
     <p id="help-machine" class="small" hidden><span data-t>Translated by machine: tell us a better word.</span>
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <h3 data-t>The game</h3>
@@ -972,6 +1005,7 @@
       <span id="help-colours-go-wrap" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
     <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
+    <p class="small" id="help-yearcard-row" hidden><button id="help-yearcard" class="link" data-t>Your 2026 in CM</button> · <span data-t>a card of your year, made from your saved games, to share.</span></p>
     <div id="help-answers" hidden>
       <h3 data-t>Answers to your reports</h3>
       <p class="small" data-t>The developer read what you sent and answered:</p>
@@ -1026,6 +1060,10 @@
     <div id="help-replay" hidden>
       <p class="small"><b data-t>Replay the start</b> · <span data-t>Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.</span></p>
       <p class="row"><button id="replay-returning" data-t>As a returning player</button><button id="replay-new" data-t>As a new player</button></p>
+    </div>
+    <div id="help-pretend" hidden>
+      <p class="small"><b data-t>Pretend the date is …</b> · <span data-t>For admins on the preview: the page shows Christmas as a player without a level sees it that day. Your own level and saves stay as they are.</span></p>
+      <p class="row" id="pretend-days"></p>
     </div>
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>

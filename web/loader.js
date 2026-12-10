@@ -8,9 +8,9 @@
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, isAway, vaultNames } from './vault.js';
+import { createVault, engineBytes, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
-import { engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache } from './engine.js';
+import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -27,12 +27,12 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour } from './tour.js';
 import { mountCards } from './cards.js';
-import { mountWhatsNew } from './whatsnew.js';
+import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, downloadLines, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -46,6 +46,9 @@ import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove,
 import { reserveSaveRoom } from './room.js';
 import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
+import { PRETEND_DAYS, cardOn } from './christmas.js';
+import { mountYearCard } from './yearcard.js';
+import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -137,14 +140,43 @@ function dlNote(patch = {}, now = false) {
 }
 function dlEnd() { if (dlState) { dlState = null; dlOpen.clear(); visit.download(null); } }
 
+// The game's Open folder button (Load Game and the options box's Save folder row, options_screen.c open_save_folder):
+// a browser has no file manager to start, so the engine's host logs "failed". The page opens Saved games on its Saves
+// tab in its place, where Upload a save… and Download are (a player with saves in a zip pressed Open folder, 10
+// December 2026). The engine logs one line per press; nothing of the game changes.
+const OPEN_FOLDER = /^recomp: open folder .+: (started|failed)$/;
+function openFolderPressed() {
+  const d = $('saves');
+  if (d.open || $('saves-open').hidden) return;       // open already, or no Saved games here (not mounted, or moved away)
+  log('page: the game\'s Open folder: Saved games opens');
+  $('saves-open').click();
+}
+
+// After a save's load (the game's step "Loading game data" or "Processing, Please Wait" done): the engine's memory and the
+// guest heap's high-water, numbers only, so a load on the JSPI and on the Asyncify engine compare (an iPhone loaded a
+// 468 MB save on JSPI, and its tab was closed on Asyncify, 10 December 2026).
+function logLoadMemory(step) {
+  const c = memoryCrumb({ module: window.Module ?? null, phase: 'in game' });
+  if (!c.wasm && !c.heapTop) return;
+  const mbOf = (b) => `${Math.round(b / 1048576)} MB`;
+  log(`page: after ${step.replace(/ took .*$/, '')}: ${[c.wasm ? `engine memory ${mbOf(c.wasm)}` : '', c.heapTop ? `guest heap high-water ${mbOf(c.heapTop)}` : '',
+    c.jsUsed ? `JavaScript heap ${mbOf(c.jsUsed)}` : ''].filter(Boolean).join(', ')}`);
+}
+
+// The snow over the picture (snow.js) stops at the game's first long job; set once the snow is mounted.
+let snowBusy = () => {};
 function log(text) {
   progress?.line(String(text));
+  if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
   const making = stage && NEW_GAME_STEP.exec(stage[1]);
   if (making && !making[2]) visit.newGame();
   if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
+  // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
+  if (stage && (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making)) snowBusy();
+  if (stage && /^(Loading game data|Processing, Please Wait) took [\d.]+ s$/.test(stage[1])) logLoadMemory(stage[1]);
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
   $('log').textContent = lines.join('\n');
@@ -417,6 +449,8 @@ function userFolderSizes(FS) {
 
 // The browser had no memory for the page: it keeps the game files and everything of the user folder (saves, older
 // copies, data sets) in memory while the game runs.
+// The engine's own refusal of memory (host/web.c ensure), as the runtime logs it before it exits with 70.
+const MEMORY_FATAL = /^recomp: (the browser gave no more memory: .+)$/;
 const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
 let stats = null;                                    // stats.js, once files.json told the server's mode
 let answersPanel = null;                               // the developer's answers (answers.js), when the server takes reports
@@ -568,6 +602,16 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+// After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
+// pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
+account.ready?.then((me) => {
+  const k = me?.user?.kept;
+  if (!k?.christmas || !k.until || running || me.user.paying) return;      // never to a paying player
+  const key = `cm0102-christmas-end:${accountTag(me.user.email)}`;
+  try { if (!me.pretend && localStorage.getItem(key)) return; if (!me.pretend) localStorage.setItem(key, '1'); } catch { /* shown again next time */ }
+  const date = new Date(k.until).toLocaleDateString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeZone: 'UTC' });
+  toast(t('Hope you enjoyed Christmas as a Club Legend. Your cloud saves stay until {date}: download them, or keep them with a membership.', { date }), { ms: 12000 });
+}).catch(() => {});
 // A feature of features.js: its early-access state, its badge and its locked line (early.js).
 const featureAccess = (key) => {
   const state = earlyState(account.me, key);
@@ -879,6 +923,35 @@ function mountReplay(info) {
   account.ready?.then(draw).catch(() => {});
   account.onAccountChange?.(draw);
 }
+// Pretend the date is … (Christmas 2026, christmas.js): on the preview, an admin sees each stage of Christmas as a player
+// without a level would that day (the server's /api/admin/pretend, a cookie; /api/me then answers as of that day). The
+// page reloads, so What's new, the snow and the card follow the day. Never on the main site (the server refuses it).
+function mountPretend(info) {
+  const box = $('help-pretend'), row = $('pretend-days');
+  if (!box || !row) return;
+  const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(language() === 'en' ? 'en-GB' : language(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const draw = () => {
+    box.hidden = !(info?.channel === 'preview' && account.me?.user?.admin === true);
+    if (box.hidden) return;
+    const on = account.me?.pretend ?? null;
+    row.innerHTML = [...PRETEND_DAYS.map((d) => `<button data-pretend="${d}" aria-pressed="${on === d}">${label(d)}</button>`),
+      `<button data-pretend="" aria-pressed="${!on}">${t('Today')}</button>`].join('');
+    for (const b of row.querySelectorAll('[data-pretend]')) b.onclick = async () => {
+      const day = b.dataset.pretend || null;
+      const r = await fetch('/api/admin/pretend', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify({ day }) }).catch(() => null);
+      if (!r?.ok) { toast(t('Not changed: try again.'), { kind: 'bad' }); return; }
+      log(`page: pretend the date is ${day ?? 'today'}`);
+      location.reload();
+    };
+  };
+  draw();
+  onLanguage(draw);
+  account.ready?.then(() => {
+    draw();
+    if (account.me?.pretend) toast(t('Pretending the date is {date} (admins, the preview).', { date: label(account.me.pretend) }), { ms: 6000 });
+  }).catch(() => {});
+  account.onAccountChange?.(draw);
+}
 // The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
 // time. It waits for any card on the screen, and the cards wait for it (cards.js).
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
@@ -897,8 +970,19 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
     const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      pinch: () => help('help-pinch') })[where]?.();
+      pinch: () => help('help-pinch'), yearcard: () => yearCard?.open() })[where]?.();
   } });
+// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
+// from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
+let yearCard = null;
+// The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
+// never over the game picture.
+const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
+account.ready?.then(() => snow.redraw()).catch(() => {});
+snowBusy = () => snow.gameBusy();
+const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
+$('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
+account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
 // as before), nor over What's new or the tour (cards.js).
@@ -1305,6 +1389,7 @@ let vault = null, vaultMode = 'off', vaultOpened = false;
 
 async function prepareVault(hooked) {
   if (!vault) return;
+  dlNote({ phase: 'vault open' }, true);
   try {
     await vault.open();
     vaultOpened = true;
@@ -1319,6 +1404,33 @@ async function prepareVault(hooked) {
     vault.stop();
     vaultMode = vaultOpened ? 'restore' : 'off';
   }
+}
+
+// The download breadcrumb before the user folder is read from the browser's storage (IDBFS reads every file of it whole):
+// how much the site's storage holds (the game files' cache included), where the browser tells it.
+async function noteStored() {
+  // At most 2 s: a browser whose estimate never answers must not hold the start (review C83).
+  const est = await Promise.race([Promise.resolve(navigator.storage?.estimate?.()).catch(() => null),
+    new Promise((ok) => setTimeout(() => ok(null), 2000))]);
+  dlNote({ phase: 'user folder read', ...(est?.usage ? { stored: est.usage } : {}) }, true);
+}
+// The files and bytes under a folder of the engine's file system (the breadcrumb's user folder read).
+function folderBytes(FS, dir) {
+  let files = 0, bytes = 0;
+  const walk = (d) => {
+    let names = [];
+    try { names = FS.readdir(d); } catch { return; }
+    for (const n of names) {
+      if (n === '.' || n === '..') continue;
+      const p = `${d}/${n}`;
+      try {
+        const st = FS.stat(p);
+        if (FS.isDir(st.mode)) walk(p); else { files++; bytes += st.size; }
+      } catch { /* gone meanwhile */ }
+    }
+  };
+  walk(dir);
+  return { files, bytes };
 }
 
 async function finishVault(FS) {
@@ -1341,6 +1453,9 @@ async function finishVault(FS) {
   }
   if (vaultMode === 'restore') {
     try {
+      // The breadcrumb: what the restore reads into memory (the files left in the vault, whole).
+      const left = await vault.records().catch(() => []);
+      dlNote({ phase: 'vault restore', vaultFiles: left.length, vaultBytes: left.reduce((a, r) => a + (Number(r.size) || 0), 0) }, true);
       const n = await vault.materialize();
       if (n) {
         log(`page: ${n} files came back from the vault into the user folder (this engine cannot open them from there)`);
@@ -1451,9 +1566,9 @@ addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.
 
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
-  // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending: saves and game files. On the
-  // Asyncify engine it opens the game files lazily (readsHooked), and keeps no saves; otherwise (or turned off) it is
-  // there only to give back what an earlier visit put in it (prepareVault: restore).
+  // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
+  // gives the page its Asyncify: saves and game files (engine.js savesInVault). Otherwise (or turned off) it is there only
+  // to give back what an earlier visit put in it (prepareVault: restore).
   const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks }) : null;
@@ -1462,11 +1577,18 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
+    if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
+    // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
+    if (e?.notLoaded) {
+      log(`page: the engine's file did not come: ${error}`);
+      fail({ key: 'The engine did not load' }, { key: 'The server did not give {file}.', vars: { file: `${info.chosen.base}cm0102_recomp.wasm` } });
+      return;
+    }
     log(`page: the engine does not compile here: ${error}`);
     fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
   };
   const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
-    .catch(async () => receive((await WebAssembly.instantiate(await (await fetch(wasmUrl)).arrayBuffer(), imports)).instance))
+    .catch(async () => receive((await WebAssembly.instantiate(await engineBytes(wasmUrl, { log }), imports)).instance))
     .catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
@@ -1523,9 +1645,12 @@ function runEngine(files, info) {
         // The vault did not hook this engine: the game cannot read the cache in pieces, so every file comes in whole.
         log(`page: the engine's reads could not be hooked: the ${lazyOnes} large game files come into memory`);
         M.addRunDependency('game-files');
-        bringIn(files).then(() => { install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
+        // The breadcrumb: the bytes coming in while the user folder is read (preRun goes on at once).
+        dlNote({ phase: 'files into memory', hooked: false, intoMemory: [...files.values()].filter(isLazy).reduce((a, f) => a + f.size, 0) }, true);
+        bringIn(files).then(() => { dlNote({ intoMemory: 0 }, true); install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
           (e) => fail({ key: 'A game file did not load' }, { key: '{error}.', vars: { error: errorMsg(e) } }));
       } else {
+        dlNote({ hooked }, true);
         const { lazy, lazyBytes } = install(FS, files, (...a) => vault.gameFile(...a));
         files.clear();
         filesIn();
@@ -1555,9 +1680,11 @@ function runEngine(files, info) {
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
       dlNote({ phase: 'user folder' }, true);
-      prepareVault(hooked && !asyncify).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
+      prepareVault(savesInVault(info.chosen, hooked)).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
         else folderRead = true;
+        const read = folderBytes(FS, '/user');
+        dlNote({ readFiles: read.files, readBytes: read.bytes }, true);
         if (turnGone) return;                            // handed over while it started: the start ends here
         await finishVault(FS);                           // the placeholders, before the cloud sync and the game list them
         // The display mode of the settings file, for an engine that does not tell the size of its picture.
@@ -1565,6 +1692,7 @@ function runEngine(files, info) {
         catch { /* no settings file yet: widescreen */ }
         // The saves made on other devices, before the game lists them.
         if ((await account.ready)?.user?.cloud) {
+          dlNote({ phase: 'cloud saves' }, true);
           const abort = new AbortController();
           let step = null, skipShown = false;            // the cloud's last step (its own words), and the skip button shown
           overlay(() => `<h1>${t('Getting your cloud saves')}</h1><div class="row"><i class="spin"></i><span id="cloud-step">${step === null ? t('Asking the cloud…') : esc(step)}</span></div>
@@ -1620,6 +1748,7 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
+      snow.gameShows();                                // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');
@@ -1628,7 +1757,7 @@ function runEngine(files, info) {
       $('right-click').hidden = !TOUCH;
       canvas.focus({ preventScroll: true });
       setInterval(sync, 15000);
-      if (vault?.active && typeof vault.exports?.rt_web_choose_data_set === 'function' && typeof WebAssembly.promising === 'function') {
+      if (typeof vault?.exports?.rt_web_choose_data_set === 'function' && choicePromising(info.chosen, { vaultActive: vault?.active, promising: typeof WebAssembly.promising === 'function' })) {
         M._rt_web_choose_data_set = WebAssembly.promising(vault.exports.rt_web_choose_data_set);
         M.chooseAsync = true;                            // datasets.js: ccall's async form
       }
@@ -1661,6 +1790,8 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
+      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast });
+      yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
         signIn: () => account.open(), joining: () => account.waitForLegend() });
@@ -1794,6 +1925,8 @@ function runEngine(files, info) {
           status(() => t('The game ended'));
           overlay(() => `<h1>${t('The game ended')}</h1><p>${t('Reload the page to play again. Your saves stay in this browser.')}</p>`);
         });
+      } else if (lines.slice(-20).some((l) => MEMORY_FATAL.test(l))) {
+        memoryRefused(lines.slice(-20).map((l) => MEMORY_FATAL.exec(l)).filter(Boolean).pop()[1]);
       } else if (refusedLoad(lines)) {
         // The game refused a save (incomplete, or a damaged season part) and, as the original does after a failed
         // load from Restore Saved Game, ended (endtext.js): said plainly, with what to do.
@@ -1862,6 +1995,18 @@ function appleMobile() {
   return null;
 }
 
+// The words for a browser that does not give the engine its memory: the check before the download, and the engine's own
+// refusal after it (an iPhone or iPad, whose check is light).
+const memoryProblem = (error) => ({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
+  vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error } });
+// The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
+// the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
+function memoryRefused(error) {
+  const p = memoryProblem(error);
+  log(`page: blocked late: ${english(p)}`);
+  fail({ key: 'This browser cannot run the game' }, p);
+}
+
 // Each problem and warning is a text as english() and shown() take them: the log and the statistics get the English.
 function requirements(info) {
   const problems = [], warnings = [];
@@ -1874,12 +2019,14 @@ function requirements(info) {
       ? { key: 'The engine needs JSPI, a WebAssembly feature that this {device} does not have yet. {system} 27 has it, in every browser (Safari and Chrome alike): update in Settings, General, Software Update, then open the game again.',
         vars: { device: appleMobile(), system: appleMobile() === 'iPad' ? 'iPadOS' : 'iOS' } }
       : { key: 'The engine needs JSPI, a WebAssembly feature that this browser lacks, and this server has no engine for other browsers. Chrome 137 or later has it, and Safari 27 (iOS and iPadOS 27, in every browser of an iPhone or iPad).' });
-  try {                                              // the engine's own memory plan, on a memory that is then dropped
-    const m = new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES });
-    m.grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
+  // The engine's own memory plan, on a memory that is then dropped. An iPhone or iPad gets a light check: a memory of one
+  // page with the engine's maximum, not grown, as a second 1,856 MB memory before the download costs a tab there what
+  // iOS counts (the owner's go, 10 December 2026); the engine's own refusal later gets the same words (memoryRefused).
+  try {
+    if (appleMobile()) new WebAssembly.Memory({ initial: 1, maximum: ENGINE_MAX_PAGES });
+    else new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES }).grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
   } catch (e) {
-    problems.push({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
-      vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error: e.message } });
+    problems.push(memoryProblem(e.message));
   }
   if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
   return { problems, warnings };
@@ -2080,6 +2227,7 @@ async function start() {
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
+    mountPretend(info);
     if (replay) log(`page: replaying the start as a ${replay} player`);
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
@@ -2118,7 +2266,7 @@ async function start() {
     $('help-coffee').hidden = false;
   }
   if (info.stats) {
-    report = mountReport({ FS: () => window.Module?.FS ?? null, lines: () => lines, who: () => stats?.who?.() ?? {}, inPlay: () => saveInPlay(), log });
+    report = mountReport({ release: () => info?.release ?? '', FS: () => window.Module?.FS ?? null, lines: () => lines, who: () => stats?.who?.() ?? {}, inPlay: () => saveInPlay(), log });
     $('help-report').hidden = false;
     $('help-report-open').onclick = () => { $('help').close(); report.open({ where: 'Help' }); };
     $('help-machine-report').hidden = false;

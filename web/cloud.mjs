@@ -33,8 +33,10 @@ import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
+import { inWindow, pretendDay, pretendTime } from './christmas.js';
+import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
-const SESSION = 'cm_session', OAUTH = 'cm_oauth';
+const SESSION = 'cm_session', OAUTH = 'cm_oauth', PRETEND = 'cm_pretend';
 const SESSION_DAYS = 30;
 const LAST_COFFEE = 'coffee/last.json';
 const LEVEL_NAMES = { free: 'Free', supporter: 'Supporter', squad: 'Squad Player', legend: 'Club Legend' };     // the last notification of Buy Me a Coffee, for the admin page
@@ -149,7 +151,10 @@ const tabGameOf = (req) => {
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
-  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now() }) {
+  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
+  christmas = null, pretendOn = false, christmasLive = true }) {
+  // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
+  // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
   // release (made on the preview) is never sent over and never brought into this site's user folder (account.js).
   // preview: preview.mjs, whose current() /api/me offers.
@@ -445,7 +450,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null;
   }
 
-  async function planOf(user, fresh = false) {
+  // at: the time the Christmas week is judged at (an admin's pretend day); asPlayer: the account as a player without a
+  // level of its own (the pretend: what a player sees that day). Neither changes a gate of the server: /api/me only.
+  async function planOf(user, fresh = false, { at = clock(), asPlayer = false } = {}) {
     let a = null, g = null, m = null, won = null, readFailed = false;   // readFailed: a part not read, the level may be low
     try { a = await account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
@@ -472,12 +479,24 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
     const admin = isAdmin(email) ? 'legend' : 'free';
-    const own = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
-    const level = higher(own, won ? 'legend' : 'free');
+    // asPlayer (an admin's pretend day): the account as its payment alone makes it, without a gift, a list, the admin
+    // or a prize; so an admin who pays sees what a paying player sees, one who does not what a free player sees.
+    if (asPlayer) won = null;
+    // A player who pays for Membership (Squad Player or Club Legend by payment, not by Christmas): the page leaves the
+    // Christmas gift's words about free Cloud Saves out for them.
+    const paying = Boolean(paid && atLeast(paid.level, 'squad'));
+    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
+    // Christmas (christmas.js): every signed-in account a Club Legend in the week; a higher level stays, none goes down.
+    const xmas = Boolean(christmas) && (christmasLive || asPlayer) && inWindow(christmas, at);   // christmasLive false: the pretend only
+    const level = [own, won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
-      : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize' : 'given';
-    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won };
+      : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize'
+      : xmas && !won && !atLeast(own, 'squad') ? 'christmas' : 'given';
+    // The account dialog names it while Christmas raises the level: { until }.
+    const xmasGift = xmas && !won && rank(own) < rank('legend') ? { until: christmas.until } : null;
+    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won,
+      christmas: xmasGift, paying };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -488,7 +507,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
       known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
-      prizeUntil: p.prize?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed };
+      prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed };
   }
   // level: 'squad' or 'legend' gives that level, null takes the gift back.
   async function give(sub, level, by) {
@@ -693,15 +712,38 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const c = keptCache.get(sub);
     if (c && Date.now() - c.at < 60000) return c.kept;
     const count = (await s3.list(`saves/${sub}/`)).filter((o) => o.key.endsWith('.gz')).length;
-    let until = null;
+    let until = null, xmasEnd = false;
     if (count) {
       const read = async (k) => { const b = await s3.getBuffer(k).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
       const rec = await read(`cloudend/${sub}.json`), prize = await read(`prizes/${sub}.json`);
       until = (rec?.told && !rec.deleted ? rec.deleteAfter : null) ?? (prize?.reminded && prize.deleteAfter && !prize.deleted ? prize.deleteAfter : null);
+      // After Christmas (christmas.mjs): the warm line, and the last day the saves stay once the reminder went.
+      const xmas = await read(christmasKey(sub));
+      if (holdsChristmas(xmas)) { xmasEnd = true; until ??= xmas.reminded && xmas.deleteAfter ? lastDay(xmas.deleteAfter) : null; }
     }
-    const kept = count ? { count, until } : null;
+    const kept = count ? { count, until, ...(xmasEnd ? { christmas: true } : {}) } : null;
     keptCache.set(sub, { kept, at: Date.now() });
     return kept;
+  }
+
+  // The pretend day after Christmas: the account's cloud saves as a player's whose Cloud Saves came only through
+  // Christmas would see them, reminded at the end (christmas.mjs), until the day they would go.
+  async function pretendKept(sub, at) {
+    if (!christmas || at < Date.parse(christmas.until)) return null;
+    const deleteAfter = deleteAfterOf(Date.parse(christmas.until), christmas.until);
+    if (at >= Date.parse(deleteAfter)) return null;
+    const count = (await s3.list(`saves/${sub}/`)).filter((o) => o.key.endsWith('.gz')).length;
+    return count ? { count, until: lastDay(deleteAfter), christmas: true } : null;
+  }
+  // Help's "Pretend the date is …" (an admin on the preview): the day in a cookie of the browser, null clears it.
+  async function setPretend(req, res, user) {
+    const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    if (!pretendOn || !isAdmin(String(user.email ?? '').toLowerCase())) { send(res, 403, { error: 'for admins on the preview' }); return; }
+    const day = body?.day == null ? null : pretendDay(body.day);
+    if (body?.day != null && !day) { send(res, 400, { error: 'day: YYYY-MM-DD, or null' }); return; }
+    setCookie(res, PRETEND, day, { maxAge: day ? 7 * 86400 : 0, secure: secure(req) });
+    log(`cloud: an admin pretends the date is ${day ?? 'today (off)'}`);
+    send(res, 200, { pretend: day });
   }
 
   // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
@@ -716,12 +758,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       send(res, 200, { auth: true, user: null, offer: offer(), maxSaves, early: await earlyFor('free'), ...(runs ? { preview: runs } : {}) });
       return;
     }
-    const p = await planOf(user, true);              // fresh: a gift or a payment shows at the page's next load
+    // An admin's pretend day (Help, the preview only): the page as a player without a level sees it that day.
+    const pretend = pretendOn && isAdmin(String(user.email ?? '').toLowerCase()) ? pretendDay(readCookies(req)[PRETEND]) : null;
+    const p = await planOf(user, true, pretend ? { at: pretendTime(pretend), asPlayer: true } : {});   // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), user: {
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
@@ -732,7 +776,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
-      kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
+      christmas: p.christmas,                       // Christmas Club Legend: { until } (christmas.js)
+      paying: p.paying,                             // pays for Membership: no Christmas words about free Cloud Saves
+      paidLevel: p.paying ? p.paid.level : null,    // the level paid for: a Club Legend by payment gets no draw invitation
+      kept: p.cloud ? null : pretend ? await pretendKept(user.sub, pretendTime(pretend)).catch(() => null) : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
   }
 
@@ -1388,6 +1435,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setShown(req, res, user);
     }
+    if (path === '/api/admin/pretend' && method === 'POST') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      return setPretend(req, res, user);
+    }
     if (path === '/api/account/options' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setOptions(req, res, user);
@@ -1507,7 +1558,8 @@ export function corsOrigins(env = process.env) {
 
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
-export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null } = {}) {
+export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null,
+  christmas = null, pretendOn = false, christmasLive = true } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1527,7 +1579,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview, move,
+    game, preview, move, christmas, pretendOn, christmasLive,
   });
   return { cloud, missing };
 }

@@ -87,9 +87,13 @@ export function memoryStopLines(stop) {
 // second for the bytes, so the report of a stop during the download or the engine's start says where it was (the
 // owner's iPhone, 9 December 2026: restarts in the first download, then "stopped while starting the engine" with an
 // empty log). Numbers, the phase, and the paths of game files being fetched (the server's list: no player's data).
-export const DL_PHASES = ['download', 'engine load', 'files install', 'user folder', 'engine main'];
+// Inside "user folder" (10 December 2026, an iPhone's Asyncify start that died there in a loop): the vault opened, its
+// restore, the user folder read from the browser's storage, the cloud saves. "files into memory": the game files read
+// whole when the engine's reads are not hooked (they come while the user folder is read: intoMemory says how much).
+export const DL_PHASES = ['download', 'engine load', 'files install', 'files into memory', 'user folder', 'vault open', 'vault restore',
+  'user folder read', 'cloud saves', 'engine main'];
 export const COMPILE_STATES = ['running', 'done', 'skipped', 'failed'];
-const DL_NUMS = ['got', 'total', 'done', 'files', 'conns', 'at'];
+const DL_NUMS = ['got', 'total', 'done', 'files', 'conns', 'at', 'intoMemory', 'vaultFiles', 'vaultBytes', 'stored', 'readFiles', 'readBytes'];
 const gamePath = (p) => typeof p === 'string' && /^[\w .()/+-]{1,120}$/.test(p) && !p.includes('..');
 
 // Only the download breadcrumb's own fields: numbers, a phase of DL_PHASES, a compile state, and at most 8 files in
@@ -99,6 +103,7 @@ export function cleanDownload(d) {
   if (!d || typeof d !== 'object') return out;
   if (DL_PHASES.includes(d.phase)) out.phase = d.phase;
   if (COMPILE_STATES.includes(d.compile)) out.compile = d.compile;
+  if (typeof d.hooked === 'boolean') out.hooked = d.hooked;
   for (const k of DL_NUMS) if (num(d[k]) !== undefined) out[k] = d[k];
   if (Array.isArray(d.open)) {
     const open = d.open.filter((f) => gamePath(f?.path)).slice(0, 8)
@@ -117,6 +122,11 @@ export function downloadLines(stop, now = Date.now()) {
   if (d.files) parts.push(`${d.done ?? 0} of ${d.files} files`);
   if (d.conns) parts.push(`${d.conns} connection${d.conns > 1 ? 's' : ''}`);
   if (d.compile) parts.push(`trial compile ${d.compile}`);
+  if (typeof d.hooked === 'boolean') parts.push(`the engine's reads ${d.hooked ? 'hooked' : 'not hooked'}`);
+  if (d.intoMemory) parts.push(`${mb(d.intoMemory)} of game files coming into memory`);
+  if (d.vaultFiles !== undefined || d.vaultBytes) parts.push(`the vault's restore: ${d.vaultFiles ?? 0} files, ${mb(d.vaultBytes ?? 0)}`);
+  if (d.stored) parts.push(`the browser's storage before the user folder was read: ${mb(d.stored)}`);
+  if (d.readFiles !== undefined || d.readBytes) parts.push(`the user folder read: ${d.readFiles ?? 0} files, ${mb(d.readBytes ?? 0)}`);
   const when = d.at ? `, ${Math.round((now - d.at) / 1000)} s before this visit` : '';
   const lines = [`page: the start at the last download breadcrumb${when}: ${parts.join(', ')}`];
   for (const f of d.open ?? []) lines.push(`page:   in flight: ${f.path}, ${mb(f.got)} of ${mb(f.size)}`);

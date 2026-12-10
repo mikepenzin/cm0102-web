@@ -50,6 +50,7 @@ export const ZOOM_SNAP = 1.1;    // a pinch that ends under this is the whole pi
 export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {},
   zoom = () => false }) {
   let mode = 'idle';              // idle | pending | drag | right | scroll | pinch | done (right: the long press's button is down)
+  const own = new Set();          // the identifiers of the fingers that started on the canvas: a thumb resting elsewhere is none
   let first = null;               // the first finger: {id, x0, y0, x, y, t0, button}
   let longTimer = 0, upTimer = 0, pendingUp = null, started = false;
   let scroll = null;              // {y, acc, moved, t0, d0}: d0, the fingers' distance at the start
@@ -128,6 +129,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     upTimer = setTimeout(flushUp, CLICK_MS);
   }
 
+  const mine = (list) => [...list].filter((t) => own.has(t.identifier));
   const find = (list, id) => { for (const t of list) if (t.identifier === id) return t; return null; };
   const centre = (touches) => {
     let x = 0, y = 0;
@@ -183,6 +185,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!started) { started = true; onFirstTouch(); }
+    for (const c of e.changedTouches) own.add(c.identifier);
+    const ts = mine(e.touches);
     const t = e.changedTouches[0];
     if (mode === 'idle') {
       flushUp();
@@ -199,11 +203,15 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
         press(first.x, first.y, 2);
         if (rightArmed) { rightArmed = false; onRightUsed(); }
       }, LONG_MS);
-    } else if (mode === 'pending' && e.touches.length === 2) {
+    }
+    // The second finger: in its own touchstart, or in the first one's (Firefox on iPhone sends both fingers in one
+    // touchstart, so the idle branch above has just made the first one pending). A drag already under way goes on.
+    // Only the fingers on the game count: a thumb resting on the bar or the letterbox is not the second finger.
+    if (mode === 'pending' && ts.length === 2) {
       clearTimeout(longTimer);
       holdEnd();
-      const c = centre(e.touches);
-      scroll = { y: c.y, acc: 0, moved: false, t0: first.t0, d0: spread(e.touches) };
+      const c = centre(ts);
+      scroll = { y: c.y, acc: 0, moved: false, t0: first.t0, d0: spread(ts) };
       mode = 'scroll';
       send('mousemove', c.x, c.y, 0, 0);
     }
@@ -211,9 +219,11 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
 
   function onMove(e) {
     if (mode === 'idle' || (e.target !== canvas && mode === 'done')) return;
+    if (!mine(e.changedTouches).length) return;                 // only a finger off the game moved: not ours
+    const ts = mine(e.touches);
     if (e.target === canvas) { e.preventDefault(); e.stopImmediatePropagation(); }
     if (mode === 'pending' || mode === 'drag' || mode === 'right') {
-      const t = find(e.touches, first.id);
+      const t = find(ts, first.id);
       if (!t) return;
       first.x = t.clientX;
       first.y = t.clientY;
@@ -227,15 +237,15 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       }
       if (mode === 'drag') moveTo(t.clientX, t.clientY, first.button === 2 ? 2 : 1);
       else if (mode === 'right') moveTo(t.clientX, t.clientY, 2);
-    } else if (mode === 'pinch' && e.touches.length >= 2) {
-      pinchMove(e.touches);
-    } else if (mode === 'scroll' && e.touches.length >= 2) {
-      const c = centre(e.touches);
+    } else if (mode === 'pinch' && ts.length >= 2) {
+      pinchMove(ts);
+    } else if (mode === 'scroll' && ts.length >= 2) {
+      const c = centre(ts);
       // A pinch: the fingers' distance changed by PINCH_PX before the wheel turned once. From its start, so the picture
       // does not jump.
-      if (!scroll.moved && zoom() && Math.abs(spread(e.touches) - scroll.d0) >= PINCH_PX) {
-        pinchStart(e.touches);
-        pinchMove(e.touches);
+      if (!scroll.moved && zoom() && Math.abs(spread(ts) - scroll.d0) >= PINCH_PX) {
+        pinchStart(ts);
+        pinchMove(ts);
         return;
       }
       scroll.acc += c.y - scroll.y;
@@ -251,14 +261,18 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
 
   function onEnd(e) {
     if (mode === 'idle') return;
+    const ch = mine(e.changedTouches);
+    if (!ch.length) return;                                     // a finger off the game lifted: the tap goes on
+    const ts = mine(e.touches);
+    for (const c of ch) own.delete(c.identifier);
     if (e.target === canvas) { e.preventDefault(); e.stopImmediatePropagation(); }
     // Another finger lifted while the first one drags (with either button): the drag goes on, and the first finger's
     // own lift lets the button go (else the game kept it held).
-    if ((mode === 'drag' || mode === 'right') && !find(e.changedTouches, first.id) && find(e.touches, first.id)) return;
+    if ((mode === 'drag' || mode === 'right') && !find(ch, first.id) && find(ts, first.id)) return;
     clearTimeout(longTimer);
     holdEnd();
     const cancelled = e.type === 'touchcancel';
-    if (mode === 'pending' && find(e.changedTouches, first.id)) {
+    if (mode === 'pending' && find(ch, first.id)) {
       if (!cancelled && rightArmed) {
         rightArmed = false;
         ping(first.x, first.y, 'right');
@@ -269,22 +283,22 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
         ping(first.x, first.y, 'tap');
         click(first.x, first.y, 0);
       }
-    } else if ((mode === 'drag' || mode === 'right') && find(e.changedTouches, first.id)) {
+    } else if ((mode === 'drag' || mode === 'right') && find(ch, first.id)) {
       upAt(first.x, first.y, mode === 'right' ? 2 : first.button);
     } else if (mode === 'scroll' && !scroll.moved && !cancelled && performance.now() - scroll.t0 < 400) {
-      const c = centre([...e.touches, ...e.changedTouches]);
+      const c = centre([...ts, ...ch]);
       ping(c.x, c.y, 'right');
       click(c.x, c.y, 2);
       scroll.moved = true;                                      // once: the second finger's lift is not another click
     }
     if (mode === 'pinch') {
-      if (e.touches.length < 2) pinchEnd();             // one finger left: the pinch is over; it taps nothing
-      mode = e.touches.length === 0 ? 'idle' : e.touches.length >= 2 ? 'pinch' : 'done';
-      if (mode === 'pinch') pinchStart(e.touches);       // three fingers, one lifted: go on from the two left
+      if (ts.length < 2) pinchEnd();                    // one finger left: the pinch is over; it taps nothing
+      mode = ts.length === 0 ? 'idle' : ts.length >= 2 ? 'pinch' : 'done';
+      if (mode === 'pinch') pinchStart(ts);       // three fingers, one lifted: go on from the two left
     } else {
-      mode = e.touches.length === 0 ? 'idle' : mode === 'scroll' ? 'scroll' : 'done';
+      mode = ts.length === 0 ? 'idle' : mode === 'scroll' ? 'scroll' : 'done';
     }
-    if (mode === 'idle') { first = null; scroll = null; }
+    if (mode === 'idle') { first = null; scroll = null; own.clear(); }
   }
 
   const opts = { capture: true, passive: false };

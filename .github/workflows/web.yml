@@ -28,6 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The server's one dependency (@napi-rs/canvas, the year card's link preview), as package-lock.json pins it.
+      - name: Dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
       - name: Unit tests
         working-directory: web
         run: npm test
@@ -77,5 +81,7 @@ jobs:
         run: NODE_PATH="$(npm root -g)" node web/test/settings-check.mjs
       - name: Backgrounds check (sets, a Club Legend's own pictures)
         run: NODE_PATH="$(npm root -g)" node web/test/backgrounds-check.mjs
+      - name: Christmas check (the Christmas week, the card, the snow, on their days)
+        run: NODE_PATH="$(npm root -g)" node web/test/christmas-check.mjs
       - name: Language check (the page's language, its choice in Settings)
         run: NODE_PATH="$(npm root -g)" node web/test/i18n-check.mjs

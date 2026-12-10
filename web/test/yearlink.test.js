@@ -1,0 +1,232 @@
+// The link of a shared year card (yearlink.mjs, yearcardart.js): the figures in the link, checked field by field; the
+// preview page for the apps' bots, a person sent on to the game; the card as a 1200 x 630 PNG, cached, rate-limited,
+// and the plain card for anything else or without the canvas module. Nothing is stored.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { cardFigures, decodeFigures, encodeFigures } from '../yearcardart.js';
+import { createYearLink, linkTag, renderCard } from '../yearlink.mjs';
+
+const SUMMARY = { careers: 1, seasons: 3, running: 0, clubs: ['Juventus', 'Watford'], trophies: [{ compName: 'Serie A' }, { compName: 'Serie A' }, { compName: 'Coppa Italia' }],
+  signing: { name: 'Gianluigi Buffon', fee: 32000000, clubName: 'Juventus' }, scorer: { name: 'Alessandro Del Piero', goals: 27, clubName: 'Juventus', year: 2003 } };
+const FB = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const pngSize = (b) => ({ png: b.subarray(1, 4).toString() === 'PNG', w: b.readUInt32BE(16), h: b.readUInt32BE(20) });
+
+test('the figures: what the card shows, through the link and back; anything else is refused', () => {
+  const f = cardFigures(SUMMARY, 'de');
+  assert.deepEqual(f, { y: 2026, l: 'de', s: 3, t: 3, c: 2, tw: ['Serie A', 'Coppa Italia'], tx: 0, sg: { n: 'Gianluigi Buffon', f: 32000000, c: 'Juventus' },
+    sc: { n: 'Alessandro Del Piero', g: 27, c: 'Juventus', y: 2003 }, cl: ['Juventus', 'Watford'] });
+  const d = encodeFigures(f);
+  assert.match(d, /^[A-Za-z0-9_-]+$/, 'url-safe');
+  assert.deepEqual(decodeFigures(d), f);
+  assert.equal(decodeFigures(encodeFigures(cardFigures({ ...SUMMARY, clubs: ['Bayern München'] }, 'xx'))).l, 'en', 'an unknown language: English');
+  for (const [why, bad] of [
+    ['empty', ''], ['not base64url', 'a+b/c='], ['too long', 'A'.repeat(1201)], ['not JSON', Buffer.from('nope').toString('base64url')],
+    ['another year', b64({ ...f, y: 2025 })], ['another language', b64({ ...f, l: 'xx' })], ['a negative number', b64({ ...f, s: -1 })],
+    ['a huge number', b64({ ...f, t: 1e9 })], ['not a whole number', b64({ ...f, c: 1.5 })], ['markup in a name', b64({ ...f, sg: { ...f.sg, n: '<script>x</script>' } })],
+    ['a long name', b64({ ...f, sc: { ...f.sc, n: 'x'.repeat(41) } })], ['four trophies listed', b64({ ...f, tw: ['a', 'b', 'c', 'd'] })],
+    ['a link in a name', b64({ ...f, cl: ['https://evil.example'] })], ['an array', b64([1, 2])], ['a fee too big', b64({ ...f, sg: { ...f.sg, f: 1e12 } })],
+  ]) assert.equal(decodeFigures(bad), null, why);
+});
+
+test('the PNG: 1200 x 630, the player\'s card for good figures, the plain card for anything else', async () => {
+  const f = cardFigures(SUMMARY, 'en');
+  const card = await renderCard(f), plain = await renderCard(null);
+  assert.deepEqual(pngSize(card), { png: true, w: 1200, h: 630 });
+  assert.deepEqual(pngSize(plain), { png: true, w: 1200, h: 630 });
+  assert.notDeepEqual(card, plain);
+});
+
+const SECRET = 's'.repeat(40);
+// A signed query of figures f, as the signing route makes it.
+const signed = (f, secret = SECRET) => { const d = encodeFigures(f); return `d=${d}&k=${linkTag(secret, d)}`; };
+async function serve(opts = {}) {
+  const link = createYearLink({ site: () => 'https://cm0102.app', secret: SECRET, ...opts });
+  const server = http.createServer((req, res) => { const url = new URL(req.url, 'http://x'); link.handle(req, res, url).then((mine) => { if (!mine) { res.writeHead(404); res.end(); } }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { link, get: (path, ua = FB) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': ua } }),
+    getFrom: (path, ip) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': FB, 'fly-client-ip': ip } }),
+    sign: (body, headers = {}) => fetch(`${base}/api/yearcard/link`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'x-cm': '1', ...headers } }),
+    close: () => server.close() };
+}
+
+test('the page: the preview\'s tags for the apps\' bots, the picture of this card; a person goes on to the game', async () => {
+  const s = await serve();
+  try {
+    const { url: link } = await (await s.sign(cardFigures(SUMMARY, 'fr'))).json();
+    const q = link.split('?')[1], d = new URLSearchParams(q).get('d');
+    let r = await s.get(`/y/2026?${q}`);
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.match(html, new RegExp(`<meta property="og:image" content="https://cm0102\\.app/y/2026\\.png\\?${q.replace('&', '&amp;')}">`));
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+    assert.match(html, /<meta property="og:image:width" content="1200">/);
+    assert.match(html, /<meta property="og:title" content="Mon 2026 dans CM">/, 'in the card\'s language');
+    assert.match(html, /<meta property="og:description" content="3 saisons terminées · 3 trophées gagnés\./);
+    for (const ua of ['Twitterbot/1.0', 'WhatsApp/2.23.20.0 A']) assert.equal((await s.get(`/y/2026?${q}`, ua)).status, 200, ua);
+    assert.ok(d);
+    r = await s.get(`/y/2026?${q}`, CHROME);
+    assert.deepEqual([r.status, r.headers.get('location')], [302, '/'], 'a person: to the game');
+    r = await s.get('/y/2026?d=%3Cscript%3E');
+    const plain = await r.text();
+    assert.match(plain, /<meta property="og:image" content="https:\/\/cm0102\.app\/y\/2026\.png">/, 'a bad d: the plain card, and the bad d nowhere');
+    assert.doesNotMatch(plain, /<script|%3C/i);
+    assert.equal((await s.get('/y/2025')).status, 404);
+    assert.equal((await fetch((await s.get('/y/2026')).url, { method: 'POST' }).catch(() => ({ status: 0 }))).status !== 200, true);
+  } finally { s.close(); }
+});
+
+test('the picture route: cached, rate-limited per address, and the plain card without the canvas module', async () => {
+  let drawn = 0;
+  const DEFAULT = Buffer.from('default');
+  let t = 0;
+  const s = await serve({ render: async () => { drawn++; return Buffer.from(`card-${drawn}`); }, defaultPng: DEFAULT, now: () => t });
+  try {
+    const d = encodeFigures(cardFigures(SUMMARY, 'en'));
+    const a = await s.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`);
+    assert.deepEqual([a.status, a.headers.get('content-type'), await a.text()], [200, 'image/png', 'card-1']);
+    assert.equal(await (await s.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`)).text(), 'card-1', 'the second ask: the cache');
+    for (let i = 0; i < 40; i++) await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: i + 10 })}`);
+    assert.equal(drawn, 30, 'at most 30 drawings a minute from one address');
+    assert.equal(await (await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 999 })}`)).text(), 'default', 'over the rate: the plain card');
+    t += 60000;
+    assert.equal(await (await s.get(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 998 })}`)).text(), 'card-31', 'a minute later: drawn again');
+  } finally { s.close(); }
+  const none = await serve({ render: async () => null, defaultPng: DEFAULT });
+  try {
+    const r = await none.get(`/y/2026.png?${signed(cardFigures(SUMMARY, 'en'))}`);
+    assert.deepEqual([r.status, await r.text()], [200, 'default'], 'no canvas module: the plain card from the file, the site goes on');
+  } finally { none.close(); }
+});
+
+test('the site: /y/2026 through createApp, with no store and no accounts', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createApp } = await import('../server.mjs');
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-yearlink-'));
+  mkdirSync(join(tmp, 'game'));
+  writeFileSync(join(tmp, 'manifest.tsv'), '');
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
+    yearLink: createYearLink({ site: () => 'https://cm0102.app', secret: SECRET }) });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const made = await fetch(`${base}/api/yearcard/link`, { method: 'POST', body: JSON.stringify(cardFigures(SUMMARY, 'en')), headers: { 'x-cm': '1' } });
+    const q = (await made.json()).url.split('?')[1];
+    const page = await fetch(`${base}/y/2026?${q}`, { headers: { 'user-agent': FB } });
+    assert.match(await page.text(), /og:image/);
+    const png = await fetch(`${base}/y/2026.png?${q}`);
+    assert.deepEqual(pngSize(Buffer.from(await png.arrayBuffer())), { png: true, w: 1200, h: 630 });
+    assert.equal((await fetch(`${base}/y/nope`)).status, 404);
+  } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('the tag: only links the server signed show the player\'s card; a tampered or missing tag shows the plain card', async () => {
+  const s = await serve();
+  try {
+    const { url } = await (await s.sign(cardFigures(SUMMARY, 'en'))).json();
+    assert.match(url, /^https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+&k=[A-Za-z0-9_-]{22}$/);
+    const p = new URLSearchParams(url.split('?')[1]), d = p.get('d'), k = p.get('k');
+    const title = async (q) => /<meta property="og:image" content="[^"]*\?d=/.test(await (await s.get(`/y/2026?${q}`)).text());
+    assert.equal(await title(`d=${d}&k=${k}`), true, 'good: the player\'s card');
+    const other = encodeFigures({ ...cardFigures(SUMMARY, 'en'), sg: { n: 'Someone Else', f: 1, c: 'Other' } });
+    assert.equal(await title(`d=${other}&k=${k}`), false, 'a tampered d');
+    assert.equal(await title(`d=${d}&k=${k.slice(0, -1)}${k.endsWith('A') ? 'B' : 'A'}`), false, 'a tampered tag');
+    assert.equal(await title(`d=${d}`), false, 'no tag');
+    const png = async (q) => (await (await s.get(`/y/2026.png?${q}`)).arrayBuffer()).byteLength;
+    assert.equal(await png(`d=${d}`), await png(''), 'no tag: the plain picture');
+  } finally { s.close(); }
+  const other = await serve({ secret: 't'.repeat(40) });
+  try {
+    const s2 = await serve();
+    const { url } = await (await s2.sign(cardFigures(SUMMARY, 'en'))).json();
+    s2.close();
+    assert.equal(/\?d=/.test(await (await other.get(`/y/2026?${url.split('?')[1]}`)).text().then((h) => h.match(/og:image" content="([^"]*)"/)[1])), false, 'another secret: plain');
+  } finally { other.close(); }
+});
+
+test('the signing route: only good figures, only from the page, a few a minute an address; nothing kept or logged', async () => {
+  const logs = [];
+  let t = 0;
+  const s = await serve({ log: (x) => logs.push(x), now: () => t });
+  try {
+    assert.equal((await s.sign(cardFigures(SUMMARY, 'en'), { 'x-cm': '' })).status, 403, 'not from the page');
+    assert.equal((await s.sign('not json')).status, 400);
+    assert.equal((await s.sign({ ...cardFigures(SUMMARY, 'en'), sg: { n: '<b>', f: 1, c: 'x' } })).status, 400, 'a field the card would refuse');
+    assert.equal((await s.sign('x'.repeat(5000))).status, 413, 'too big');
+    let ok = 0, limited = 0;
+    for (let i = 0; i < 25; i++) { const r = await s.sign({ ...cardFigures(SUMMARY, 'en'), s: i }); if (r.status === 200) ok++; else if (r.status === 429) limited++; }
+    assert.deepEqual([ok, limited], [20, 5], '20 links a minute from one address');
+    t += 60000;
+    assert.equal((await s.sign(cardFigures(SUMMARY, 'en'))).status, 200, 'a minute later');
+    assert.ok(logs.every((l) => !/Buffon|Juventus|Piero/.test(l)), 'no figures in the log');
+  } finally { s.close(); }
+  const none = await serve({ secret: null });
+  try { assert.equal((await none.sign(cardFigures(SUMMARY, 'en'))).status, 503, 'no secret: no links'); } finally { none.close(); }
+});
+
+test('the links\' secret: CM_YEARCARD_SECRET (the same on the main site and the preview), else CM_SESSION_SECRET', async () => {
+  const { yearLinkSecret } = await import('../yearlink.mjs');
+  assert.equal(yearLinkSecret({ CM_YEARCARD_SECRET: 'card', CM_SESSION_SECRET: 'session' }), 'card');
+  assert.equal(yearLinkSecret({ CM_SESSION_SECRET: 'session' }), 'session', 'not set yet: nothing breaks');
+  assert.equal(yearLinkSecret({ CM_YEARCARD_SECRET: '', CM_SESSION_SECRET: 'session' }), 'session');
+  assert.equal(yearLinkSecret({}), null);
+  // A link made on one app holds on the other when both have the same CM_YEARCARD_SECRET, whatever their session secrets.
+  const main = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'a'.repeat(40) });
+  const preview = yearLinkSecret({ CM_YEARCARD_SECRET: 'shared', CM_SESSION_SECRET: 'b'.repeat(40) });
+  assert.equal(linkTag(main, 'abc'), linkTag(preview, 'abc'));
+});
+
+// Review C87: the renderer bounded for a machine of 512 MB and one shared CPU.
+test('C87: the cache holds at most 24 MB of pictures, oldest out first', async () => {
+  let t = 0, n = 0;
+  const s = await serve({ render: async () => Buffer.alloc(1 << 20, n++), defaultPng: Buffer.from('default'), now: () => t });
+  try {
+    for (let i = 0; i < 40; i++) { t += 61000; await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: i })}`, `10.0.0.${i}`); }
+    const st = s.link.stats();
+    assert.ok(st.cacheBytes <= 24 << 20 && st.cacheBytes >= 20 << 20, `${st.cacheBytes} bytes in ${st.cacheEntries}`);
+  } finally { s.close(); }
+});
+
+test('C87: one drawing at a time; a global cap a minute, then the plain card', async () => {
+  let running = 0, most = 0, drawn = 0;
+  const s = await serve({ render: async () => { running++; most = Math.max(most, running); await new Promise((r) => setTimeout(r, 15)); running--; drawn++; return Buffer.from('card'); },
+    defaultPng: Buffer.from('default') });
+  try {
+    await Promise.all([0, 1, 2, 3].map((i) => s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 100 + i })}`, `10.1.0.${i}`)));
+    assert.equal(most, 1, 'never two at once');
+    const answers = [];
+    for (let i = 0; i < 130; i++) answers.push(await (await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 200 + i })}`, `10.2.${i}.1`)).text());
+    assert.equal(drawn, 120, 'at most 120 drawings a minute in all, whatever the addresses');
+    assert.equal(answers.filter((a) => a === 'default').length, 14);
+  } finally { s.close(); }
+});
+
+test('C87: an IPv6 /64 counts as one address; the addresses are pruned by age, not cleared whole', async () => {
+  let t = 0, drawn = 0;
+  const s = await serve({ render: async () => { drawn++; return Buffer.from('card'); }, defaultPng: Buffer.from('default'), now: () => t });
+  try {
+    for (let i = 0; i < 40; i++) await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 300 + i })}`, `2001:db8:1:2::${(i + 1).toString(16)}`);
+    assert.equal(drawn, 30, 'one /64: one limit of 30');
+    await s.getFrom(`/y/2026.png?${signed({ ...cardFigures(SUMMARY, 'en'), s: 400 })}`, '2001:db8:1:3::1');
+    assert.equal(drawn, 31, 'another /64: its own');
+    assert.equal(s.link.keyOf('::ffff:10.9.8.7'), '10.9.8.7', 'an IPv4 in IPv6 form: the IPv4');
+    assert.equal(s.link.keyOf('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), s.link.keyOf('2001:db8:1:2::5'));
+    t += 61000;
+    for (let i = 0; i < 6000; i++) s.link.note(`10.3.${i >> 8}.${i & 255}`);
+    const st = s.link.stats();
+    assert.ok(st.addresses <= 5001 && st.addresses >= 4000, `the old ones pruned first, the recent kept: ${st.addresses}`);
+  } finally { s.close(); }
+});
+
+test('C87: 120 real drawings in a row stay within the machine\'s memory (encode, not toBuffer)', async () => {
+  await renderCard(cardFigures(SUMMARY, 'en'));                     // the module and the font loaded first
+  const before = process.memoryUsage().rss;
+  for (let i = 0; i < 120; i++) await renderCard({ ...cardFigures(SUMMARY, 'en'), s: i });
+  const grown = (process.memoryUsage().rss - before) / 1048576;
+  assert.ok(grown < 150, `rss grew ${grown.toFixed(0)} MB over 120 drawings (the machine has 512 MB)`);
+});

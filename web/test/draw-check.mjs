@@ -11,6 +11,13 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `draw-${name}.png`) }); } };
+// The cards wait until the game runs, and while What's new is open (cards.js): press Start when the start box shows, and close
+// What's new (a returning visitor sees it once for each release), then the card may come.
+const toGame = async (page) => {
+  await page.waitForSelector('#go', { state: 'visible', timeout: 30000 }).catch(() => {});
+  if (await page.locator('#go').isVisible().catch(() => false)) await page.locator('#go').click();
+  if (await page.waitForSelector('#whatsnew[open]', { timeout: 2500 }).then(() => true, () => false)) await page.locator('#whatsnew-ok').click();
+};
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const TOKEN = 'an-admin-token-of-16-chars-x';
@@ -27,6 +34,7 @@ try {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
   await p.goto(BASE);
+  await toGame(p);
   await p.waitForSelector('#draw-card:not([hidden])', { timeout: 20000 }).catch(() => {});
   const out = await p.textContent('#draw-card').catch(() => '');
   check('signed out: the card, with Sign in to join and the rules', /Win a month of Club Legend/.test(out) && /Sign in to join/.test(out) && /The rules/.test(out), out.slice(0, 200));
@@ -36,6 +44,8 @@ try {
   check('Sign in to join opens the account dialog', await p.locator('#account-signin').count() === 1);
   google.user = { sub: '8800001', email: 'lucky@example.com', email_verified: true, name: 'Lucky Player' };
   await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+  await toGame(p);
+  if (await p.locator('#account[open]').count()) await p.click('#account-close');   // the Account box opens again after the sign-in
   await p.waitForFunction(() => /Join the draw/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
   check('signed in: the card offers Join the draw', /Join the draw/.test(await p.textContent('#draw-card')));
   await p.click('#draw-go');
@@ -76,6 +86,7 @@ try {
   check('the winner\'s email', mails.length === 1 && mails[0].to === 'lucky@example.com' && /You won a month of Club Legend/.test(mails[0].subject), JSON.stringify(mails[0] ?? {}).slice(0, 200));
   // The winner: the card at the next visit, Club Legend in Account.
   await p.reload();
+  await toGame(p);
   await p.waitForFunction(() => /You won the draw/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
   check('the winner\'s card at the next visit', /You won the draw!/.test(await p.textContent('#draw-card')), await p.textContent('#draw-card'));
   await shot(p, 'winner');
@@ -86,12 +97,14 @@ try {
     (await p.textContent('#account-body')).slice(0, 300));
   await p.click('#account-close');
   await p.reload();
+  await toGame(p);
   await p.waitForTimeout(2000);
   check('the winner\'s card comes once', await p.isHidden('#draw-card'));
   // The draw's news on the page, for everyone once: who won, the next draw, Join the draw and Become a Club Legend.
   const visitor = await (await browser.newContext()).newPage();
   visitor.on('pageerror', (e) => errors.push(e.message));
   await visitor.goto(BASE);
+  await toGame(visitor);
   await visitor.waitForFunction(() => /draw: .* won/.test(document.getElementById('draw-card')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
   const newsCard = await visitor.textContent('#draw-card').catch(() => '');
   check('after a draw, everyone sees who won, the next draw, and how to join', new RegExp(`The ${thisMonth} draw: Lucky P\\. won`).test(newsCard)
@@ -99,6 +112,7 @@ try {
   await shot(visitor, 'winner-news');
   await visitor.click('#draw-later');
   await visitor.reload();
+  await toGame(visitor);
   await visitor.waitForTimeout(2500);
   check('the news card comes once in a browser', await visitor.isHidden('#draw-card'));
   // The news: a player who asked for it hears of the next draw (draw.mjs resultsMail); its stop link turns the news off.
@@ -119,6 +133,7 @@ try {
   await a.waitForFunction(() => /Paused/.test(document.getElementById('view-draw').textContent), null, { timeout: 10000 }).catch(() => {});
   const fresh = await (await browser.newContext()).newPage();
   await fresh.goto(BASE);
+  await toGame(fresh);
   await fresh.waitForTimeout(2500);
   check('paused: no card', await fresh.isHidden('#draw-card'));
   // The rules page.

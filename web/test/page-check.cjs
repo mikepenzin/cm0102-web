@@ -119,6 +119,11 @@ const PORT = 8097;
         dl.phase === 'download' && dl.conns === 2 && dl.compile === 'skipped' && dl.total > 400e6 && dl.files === listed
           && (after === null || ['engine load', 'files install', 'user folder', 'engine main'].includes(after.phase)),
         JSON.stringify({ dl: { ...dl, open: dl.open?.length }, after: after && after.phase }));
+      // Inside the user folder (10 December 2026): the stand-in plays an engine whose reads are not hooked, so its game
+      // files came into memory (and are in); the user folder was read and counted.
+      check('the breadcrumb at the engine\'s main: the reads not hooked, the files in memory done, the user folder read counted',
+        after?.phase === 'engine main' && after.hooked === false && after.intoMemory === 0 && typeof after.readFiles === 'number' && typeof after.readBytes === 'number',
+        JSON.stringify(after && { ...after, open: undefined }));
       await c.close();
     }
 
@@ -140,6 +145,98 @@ const PORT = 8097;
         /This browser cannot compile the engine/.test(box) && mark === null, box.slice(0, 160));
       await c.close();
       fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
+    }
+
+    // The memory check on an iPhone or iPad (loader.js requirements, the owner's go of 10 December 2026): no second
+    // 1,856 MB memory before the download there, only a memory of one page with the engine's maximum. A device that
+    // refuses even that is blocked before the download as before; one whose engine is refused its memory later is told
+    // in the same words.
+    {
+      const IPHONE = { hasTouch: true, isMobile: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' };
+      const growRefused = () => { const g = WebAssembly.Memory.prototype.grow; window.__grows = 0;
+        WebAssembly.Memory.prototype.grow = function (n) { window.__grows++; if (n > 1000) throw new RangeError('could not allocate memory'); return g.call(this, n); }; };
+      g = await gate('iPhone, no big grow', { init: growRefused, ctx: IPHONE });
+      check('an iPhone: the memory check grows no 1,856 MB memory before the download (the start box shows)', g.start === 1 && !/memory that the engine needs/.test(g.box), g.box.slice(0, 120));
+      g = await gate('iPhone, no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; }, ctx: IPHONE });
+      check('an iPhone that refuses even the light check is blocked before any download, in the same words',
+        /This browser does not give a page the 1856 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
+      g = await gate('desktop, no big grow', { init: growRefused });
+      check('a computer still grows the full memory before the download, and is blocked when refused',
+        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && g.start === 0, g.box.slice(0, 120));
+      // The engine refused its memory after the download (host/web.c ensure: rt_fatal, exit 70).
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, ...IPHONE });
+      const pg = await c.newPage();
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+      await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 1856 MB'); window.Module.onExit(70); });
+      const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+      check('an engine refused its memory later: the same words as the check before the download',
+        /This browser cannot run the game/.test(box) && /This browser does not give a page the 1856 MB of memory that the engine needs \(the browser gave no more memory: the game needs 1856 MB\)/.test(box), box.slice(0, 200));
+      await c.close();
+      // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
+      g = await gate('iPhone, engine memory refused', { click: true, ctx: IPHONE, init: () => {
+        const no = () => Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory'));
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
+      check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
+        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+      // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).
+      g = await gate('iPhone, out of executable memory', { click: true, ctx: IPHONE, init: () => {
+        const no = () => Promise.reject(new RangeError('Out of executable memory'));
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
+      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the 1,856 MB memory',
+        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
+    }
+
+    // A browser whose storage estimate never answers (review C83): the breadcrumb's estimate before the user folder is
+    // read does not hold the start.
+    {
+      const c = await b.newContext({ viewport: { width: 1000, height: 700 } });
+      await c.addInitScript(() => { if (navigator.storage) navigator.storage.estimate = () => new Promise(() => {}); });
+      const pg = await c.newPage();
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 }).then(() => true, () => false);
+      check('a storage estimate that never answers does not hold the start', started, (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120));
+      await c.close();
+    }
+
+    // The engine's file that does not come (report 1796917945312-eke1st, an iPhone back on the tab: "FetchEvent.respondWith
+    // received an error: Load failed"): the page asks again once after 2 s, and a second failure says the engine did not
+    // load, not that it cannot compile. On the iPhone profile (no trial compile) the engine's .wasm is asked for by the
+    // stand-in itself (1st), then by the page's instantiate (2nd, streamed; 3rd, its bytes) and the try again (4th).
+    {
+      const engineFetch = async (abort) => {
+        const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
+          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
+        let n = 0;
+        await c.route('**/cm0102_recomp.wasm*', (route) => { n++; return abort.includes(n) ? route.abort('failed') : route.continue(); });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no').catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 180000 })
+          .then(() => pg.evaluate(() => Boolean(window.__fake) && !document.querySelector('.box.error')), () => false);
+        const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+        // A save's load done (the game's step): one line with the engine's memory and the guest heap's high-water.
+        if (started) await pg.evaluate(() => { window.Module._rt_web_memory_size = () => 2400 * 1048576; window.Module._rt_web_heap_mark = () => 520 * 1048576;
+          window.Module.printErr('recomp: progress: Loading game data took 12.5 s'); });
+        const log = await pg.textContent('#log');
+        await c.close();
+        return { started, box, asked: n, retried: /asked for again in 2 s/.test(log),
+          loadLine: log.split('\n').find((l) => /^page: after Loading game data:/.test(l)) ?? '' };
+      };
+      let f = await engineFetch([2, 3]);
+      check('the engine\'s file that does not come once: asked for again after 2 s, and the game starts', f.started && f.retried, JSON.stringify({ ...f, box: f.box.slice(0, 100) }));
+      check('after a save\'s load the log has the engine\'s memory and the guest heap\'s high-water, numbers only',
+        /^page: after Loading game data: engine memory 2400 MB, guest heap high-water 520 MB/.test(f.loadLine), f.loadLine);
+      f = await engineFetch([2, 3, 4]);
+      check('the engine\'s file that does not come twice: "The engine did not load", the server did not give it, not "cannot compile"',
+        !f.started && /The engine did not load/.test(f.box) && /The server did not give \/engine\/cm0102_recomp\.wasm/.test(f.box) && !/cannot compile/.test(f.box),
+        f.box.slice(0, 160));
     }
 
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
@@ -614,6 +711,23 @@ const PORT = 8097;
     await p.waitForTimeout(600);
     check('a long job of the game shows in the bar with its share and time, and goes when it ends',
       /^Player histories 45% · 0:0\d$/.test(during) && (await p.textContent('#status')) === '', `${during} | ${await p.textContent('#status')}`);
+    // The game's Open folder button (Load Game, the options box's Save folder row; options_screen.c open_save_folder):
+    // the browser has no file manager, so the engine logs "failed" and the page opens Saved games on its Saves tab,
+    // whichever tab the player chose last. A second press while it is open leaves it open, once.
+    await p.evaluate(() => { document.getElementById('saves').dataset.tab = 'tactics'; });
+    await p.evaluate(() => window.Module.printErr('recomp: open folder /user: failed'));
+    await p.waitForFunction(() => document.getElementById('saves').open, null, { timeout: 3000 }).catch(() => {});
+    const folderTab = await p.evaluate(() => document.getElementById('saves').dataset.tab);
+    const folderOpen = await p.evaluate(() => document.getElementById('saves').open);
+    await p.evaluate(() => window.Module.printErr('recomp: open folder /user: failed'));
+    await p.waitForTimeout(200);
+    check('the game\'s Open folder opens Saved games on its Saves tab', folderOpen && folderTab === 'saves'
+      && (await p.evaluate(() => document.getElementById('saves').open)), `${folderOpen} ${folderTab}`);
+    await p.evaluate(() => document.getElementById('saves').close());
+    // Another line of the engine that names a folder opens nothing.
+    await p.evaluate(() => window.Module.printErr('recomp: open folder list of /user: 3'));
+    await p.waitForTimeout(200);
+    check('only the Open folder line opens Saved games', !(await p.evaluate(() => document.getElementById('saves').open)));
     // A new version (release.js): the server names another release; the page shows New version when it comes back
     // into view, and the button loads the page again the way Restart Game does.
     const release = await p.evaluate(() => fetch('/version.json').then((r) => r.json()).then((j) => j.release));

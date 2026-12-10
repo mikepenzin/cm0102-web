@@ -5,7 +5,8 @@
 //   nothing is deleted meanwhile); one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
 //   its cloud files go (cloud.mjs dropCloudFiles: saves, data sets, tactics, background pictures). Players who stopped
 //   paying before the day get their two weeks from it.
-// A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter).
+// A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter), and so do the cloud saves of the
+// Christmas week (christmas.mjs).
 import { cloudEndMail } from './drawmail.js';
 
 const GRACE_DAYS = 14, DAY = 86400000;
@@ -26,7 +27,8 @@ const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day:
 
 // cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
 // contact: the developer's address (CM_CONTACT), where a reply to the email goes.
-export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '' }) {
+// christmas: christmas.mjs, whose covers(sub) says the Christmas rule has the account's cloud files (no goodbye then).
+export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '', christmas = null }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
   const putJson = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
   const start = Date.parse(`${from}T00:00:00Z`);
@@ -55,6 +57,9 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
       if (rec?.deleted) continue;
       const prize = await getJson(`prizes/${a.sub}.json`);
       if (prize?.deleteAfter && !prize.kept) continue;    // the prize's own two weeks (draw.mjs)
+      // After Christmas (christmas.mjs): cloud saves that came only through the Christmas week keep its warm rule. Not
+      // read: an hour later.
+      if (christmas && await christmas.covers(a.sub).catch(() => true)) continue;
       if (!rec) {
         // Seen once without Cloud Saves: noted, told only if still so an hour later (a failed read of a membership
         // must not tell a paying member their saves go).

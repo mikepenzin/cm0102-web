@@ -554,10 +554,14 @@ function planCell(p) {
   if (pl.paidLevel) lines.push([pl.paidLevel, `${LEVEL_NAME[pl.paidLevel]} · paid${pl.cancelAt ? ` · ends ${esc(day(pl.cancelAt))}` : pl.until ? ` · to ${esc(day(pl.until))}` : ''}${pl.known === false ? ` <span class="warn small">(${esc(pl.bmcLevel ?? 'its level')}: not in CM_LEVELS)</span>` : ''}`]);
   if (pl.givenLevel) lines.push([pl.givenLevel, `${LEVEL_NAME[pl.givenLevel]} · gift${pl.givenAt ? ` · ${esc(day(pl.givenAt))}` : ''}`]);
   if (pl.admin) lines.push(['legend', 'Club Legend · admin']);
-  if (!lines.length) lines.push([pl.level, pl.cloud ? `${LEVEL_NAME[pl.level]} · server list` : LEVEL_NAME[pl.level] ?? 'Free']);
+  // Christmas 2026 (christmas.js): Club Legend for the week; the account's own level (and the gifts it can get) apart.
+  const base = pl.christmasUntil ? pl.ownLevel ?? 'free' : pl.level;
+  if (!lines.length) lines.push([base, pl.christmasUntil ? (pl.cloudOwn ? `${LEVEL_NAME[base]} · server list` : LEVEL_NAME[base] ?? 'Free')
+    : pl.cloud ? `${LEVEL_NAME[pl.level]} · server list` : LEVEL_NAME[pl.level] ?? 'Free']);
+  if (pl.christmasUntil) lines.push(['legend', `Club Legend · Christmas, to ${esc(new Date(Date.parse(pl.christmasUntil) - 1).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }))}`]);
   lines.sort((x, y) => rankOf(y[0]) - rankOf(x[0]));
   const buttons = [pl.givenLevel ? `<button class="give small" data-take-back="${esc(p.id)}">Take back</button>` : '',
-    ...['squad', 'legend'].filter((l) => rankOf(l) > rankOf(pl.level)).map((l) =>
+    ...['squad', 'legend'].filter((l) => rankOf(l) > rankOf(base)).map((l) =>
       `<button class="give small primary" data-give="${esc(p.id)}" data-give-level="${l}">Give ${LEVEL_NAME[l]}</button>`)].join('');
   return `${lines.map(([l, text]) => `<span class="lv ${tone(l)}">${text}</span>`).join('')}${buttons}`;
 }

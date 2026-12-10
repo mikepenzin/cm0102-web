@@ -67,3 +67,12 @@ test('a feature not for the list (a Club Legends\' "for good", or one with no wo
   assert.deepEqual(panelContent({ early: { ...early, legend: false } }, { news, features: list, seen: '2026-11-20', day: DAY }).soon.map((f) => f.key), ['a']);
   assert.ok(!listed(list[1]) && !listed(list[2]) && listed(list[0]));
 });
+
+test('a note with words of its own for a paying player (news.js notePaying), and the other note for everyone else', () => {
+  const xmas = [{ id: '2026-12-24', date: '2026-12-24', note: 'FREE WEEK', notePaying: 'THANK YOU', show: 'yearcard' }, ...news];
+  const free = panelContent({ user: { paying: false }, early: {} }, { news: xmas, features, seen: '2026-12-20', day: '2026-12-24' });
+  const paying = panelContent({ user: { paying: true }, early: {} }, { news: xmas, features, seen: '2026-12-20', day: '2026-12-24' });
+  const out = panelContent(null, { news: xmas, features, seen: '2026-12-20', day: '2026-12-24' });
+  assert.deepEqual([free.note, paying.note, out.note], [['FREE WEEK'], ['THANK YOU'], ['FREE WEEK']]);
+  assert.ok(!NEWS.find((r) => r.id === '2026-12-24').notePaying.includes('Cloud Saves'), 'the paying words say nothing of free Cloud Saves');
+});
