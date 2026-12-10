@@ -152,7 +152,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
-  christmas = null, pretendOn = false }) {
+  christmas = null, pretendOn = false, christmasLive = true }) {
   // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
   // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
@@ -482,7 +482,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (asPlayer) { paid = null; won = null; }
     const own = asPlayer ? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
     // Christmas (christmas.js): every signed-in account a Club Legend in the week; a higher level stays, none goes down.
-    const xmas = Boolean(christmas) && inWindow(christmas, at);
+    const xmas = Boolean(christmas) && (christmasLive || asPlayer) && inWindow(christmas, at);   // christmasLive false: the pretend only
     const level = [own, won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
@@ -1552,7 +1552,7 @@ export function corsOrigins(env = process.env) {
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
 export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null,
-  christmas = null, pretendOn = false } = {}) {
+  christmas = null, pretendOn = false, christmasLive = true } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1572,7 +1572,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview, move, christmas, pretendOn,
+    game, preview, move, christmas, pretendOn, christmasLive,
   });
   return { cloud, missing };
 }

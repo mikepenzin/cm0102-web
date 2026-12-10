@@ -557,7 +557,8 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
         return;
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
-        || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
+        || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
+        // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
         statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
@@ -922,7 +923,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview, move,
     // Christmas 2026 (christmas.js): every signed-in account a Club Legend in the week (CM_CHRISTMAS=off: none); an
     // admin's "Pretend the date is …" only on the preview.
-    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level, pretendOn: channel === 'preview' });
+    // CM_CHRISTMAS_PREVIEW=off on the preview's app: the week's level is not given there (the preview stays for whom it
+    // is for), while an admin's pretend day still shows it.
+    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level, pretendOn: channel === 'preview',
+    christmasLive: !(channel === 'preview' && process.env.CM_CHRISTMAS_PREVIEW === 'off') });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const coffee = coffeeFromEnv(process.env);
   console.log(cloud ? `accounts and cloud saves: on${process.env.CM_CLOUD_FOR === 'everyone' ? ', for every account'
@@ -959,6 +963,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
   const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
+    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level,      // the December draw on 1 January (review C80)
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
     ...newsLinks(process.env.CM_SESSION_SECRET) }) : null;

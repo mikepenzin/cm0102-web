@@ -129,7 +129,9 @@ try {
   // ---- The card, the snow and the note, on their days. ----
   const withCareer = await careerSave();
   const toGame = async (p) => {
-    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    // The start box comes a moment after What's new closes: wait for it, unless the game runs already (review C82).
+    const go = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 15000 }).then(() => true, () => false);
+    if (go && await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
     await p.waitForFunction(() => window.__fake && window.Module?.FS, null, { timeout: 30000 });
   };
   const seen = { 'cm0102-news-seen': '2026-12-07' };

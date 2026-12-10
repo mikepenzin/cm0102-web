@@ -279,7 +279,8 @@ try {
       rows.length === 2 && rows.every((r) => r.badge && r.show === 'Show me') && rows[0].name === 'Scout to shortlist', JSON.stringify(rows));
     check('Club Legend: nothing under Coming soon', !(await p.evaluate(() => /Coming soon/.test(document.getElementById('whatsnew-body').textContent))));
     await shot(p, 'legend-panel-desktop');
-    await p.locator('.wn-show').nth(1).click();
+    // By the feature, not by place: on 24 December to 1 January the note's own button comes first (review C81).
+    await p.locator('#whatsnew .wn-list li', { hasText: 'Game options' }).locator('.wn-show').click();
     await toGame(p);
     const opened = await p.waitForFunction(() => document.getElementById('account')?.open && !document.getElementById('settings-options').hidden, null, { timeout: 10000 }).then(() => true, () => false);
     check('Club Legend: Show me of Game options opens Settings, Options once the game runs', opened);

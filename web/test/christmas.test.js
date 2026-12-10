@@ -14,6 +14,8 @@ import { createChristmas, deleteAfterOf, HAD_KEY, recordKey } from '../christmas
 import { createCloudEnd } from '../cloudend.mjs';
 import { CHRISTMAS, cardOn, christmasLevel, pretendDay, snowOn } from '../christmas.js';
 import { christmasMail } from '../drawmail.js';
+import { createDraw } from '../draw.mjs';
+import { createStats } from '../stats.mjs';
 import { fakeGoogle, fakeS3 } from './fakes.mjs';
 
 const T = (iso) => Date.parse(iso);
@@ -29,11 +31,12 @@ before(async () => {
 after(() => { s3fake.close(); google.close(); rmSync(tmp, { recursive: true, force: true }); });
 
 // A site with the Christmas window and a clock the test moves.
-async function site({ pretendOn = false, christmas = CHRISTMAS.level } = {}) {
+async function site({ pretendOn = false, christmas = CHRISTMAS.level, stats = null } = {}) {
   const clock = { t: T('2026-12-10T12:00:00Z') };
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 's'.repeat(40), google: google.google,
     log: () => {}, isAdmin: (e) => e === 'boss@example.com', christmas, pretendOn, clock: () => clock.t });
-  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud,
+    ...(stats ? { stats, admins: ['boss@example.com'], channel: 'preview' } : {}) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   async function signIn(user) {
@@ -294,4 +297,43 @@ test('the reminder email: the spec\'s words, a download, a membership; in anothe
   assert.match(m.html, /download them, or keep them with a membership/);
   assert.match(m.html, /buymeacoffee\.com\/x\/membership/);
   assert.doesNotMatch(m.text, /sorry|goodbye/i);
+});
+
+test('C79: pretend works on a server with statistics on (as every server with an admin is), not only through the cloud route', async () => {
+  const s = await site({ pretendOn: true, stats: createStats() });
+  try {
+    const boss = await s.signIn({ sub: '7400001', email: 'boss@example.com', name: 'Boss' });
+    assert.equal((await boss.pretend('2026-12-24')).status, 200, 'the admin');
+    assert.equal((await boss.me()).pretend, '2026-12-24');
+    const player = await s.signIn({ sub: '7400002', email: 'p2@example.com', name: 'P2' });
+    assert.equal((await player.pretend('2026-12-24')).status, 403, 'a player');
+  } finally { s.close(); }
+});
+
+test('C80: the December draw on 1 January: cloud files of the Christmas week are not "had before", so the prize has its two weeks', async () => {
+  const fake = await fakeS3();
+  const store = createS3({ endpoint: fake.endpoint, bucket: fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  try {
+    let now = T('2026-12-20T10:00:00Z');
+    const cloud = { planOfSub: async () => ({ level: 'legend', paidLevel: null, cloud: true }), accounts: async () => [], dropCloudFiles: async () => {} };
+    const mails = [];
+    const draw = createDraw({ s3: store, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } }, now: () => now, first: '2026-11',
+      site: 'https://cm0102.app', log: () => {}, pick: () => 0, christmas: CHRISTMAS.level });
+    await draw.join({ sub: '9', email: '9@example.com', name: 'Nine W' }, { notItaly: true, adult: true, showName: true, lang: 'en' });
+    await store.put('draws/2026-11.json', Buffer.from(JSON.stringify({ month: '2026-11', winner: null })), { type: 'application/json' });
+    const put = (key, modified) => { fake.objects.set(key, { body: Buffer.from('x'), etag: '"x"', type: 'application/octet-stream', meta: {}, modified }); };
+    put('saves/9/a.gz', '2026-12-26T10:00:00.000Z');                 // uploaded in the week, as a Christmas Club Legend
+    now = T('2027-01-01T01:00:00Z');
+    await draw.tick();
+    const prize = JSON.parse((await store.getBuffer('prizes/9.json')).toString());
+    assert.ok(prize.deleteAfter, 'the prize\'s own two weeks: the warm reminder, then deleted, never cloudend\'s goodbye');
+    // A winner with cloud files from before Christmas keeps the terms' rule (no deleteAfter), as on main.
+    await draw.join({ sub: '8', email: '8@example.com', name: 'Eight W' }, { notItaly: true, adult: true, showName: true, lang: 'en' });
+    put('saves/8/a.gz', '2026-12-01T10:00:00.000Z');
+    now = T('2027-02-01T01:00:00Z');
+    await store.delete('draw/entries/9.json');
+    await draw.tick();
+    const p8 = JSON.parse((await store.getBuffer('prizes/8.json')).toString());
+    assert.equal(p8.deleteAfter, undefined);
+  } finally { fake.close(); }
 });
