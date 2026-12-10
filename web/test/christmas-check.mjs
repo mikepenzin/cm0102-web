@@ -207,7 +207,9 @@ try {
     const card = await p.evaluate(() => ({ text: document.getElementById('yearcard-body').innerText, w: document.getElementById('yearcard-canvas').width }));
     check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
     check('the card: a picture of 1080 by 1350', card.w === 1080);
-    check('the card: says nothing is stored', /nothing is stored\./.test(card.text));
+    check('the card: says the saves stay on the device, and that the card\'s figures and names go to the server for the links',
+      /which stay on this device\./.test(card.text) && /figures and names go to our server, which may keep the card's picture for a while\./.test(card.text)
+      && !/nothing is (stored|sent)/.test(card.text), card.text.slice(-260));
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
     check('the card: Download saves the PNG', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());

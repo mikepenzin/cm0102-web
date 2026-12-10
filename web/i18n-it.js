@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Club allenati",
   "Merry Christmas!": "Buon Natale!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ancora nessuna carriera nelle tue partite salvate: inizia una partita e il tuo anno compare qui.",
-  "Made in your browser from your saved games: nothing is stored.": "Fatta nel tuo browser dalle tue partite salvate: non viene conservato nulla.",
+  "Made in your browser from your saved games, which stay on this device. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while.": "Fatta nel tuo browser dalle tue partite salvate, che restano su questo dispositivo. Per creare i link da condividere, i numeri e i nomi della card arrivano al nostro server, che può conservare l'immagine della card per un po'.",
   "Reading your saved games…": "Lettura delle tue partite salvate…",
   "season": {"one":"stagione","many":"stagioni","other":"stagioni"},
   "trophy": {"one":"trofeo","many":"trofei","other":"trofei"},

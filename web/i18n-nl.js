@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Clubs getraind",
   "Merry Christmas!": "Vrolijk kerstfeest!",
   "No career in your saved games yet: start a game, and your year shows here.": "Nog geen carrière in je savegames: begin een spel, dan verschijnt je jaar hier.",
-  "Made in your browser from your saved games: nothing is stored.": "Gemaakt in je browser uit je savegames: er wordt niets bewaard.",
+  "Made in your browser from your saved games, which stay on this device. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while.": "Gemaakt in je browser uit je savegames, die op dit apparaat blijven. Voor de deellinks gaan de cijfers en namen van de kaart naar onze server, die de afbeelding van de kaart een tijdje kan bewaren.",
   "Reading your saved games…": "Je savegames worden gelezen…",
   "season": {"one":"seizoen","other":"seizoenen"},
   "trophy": {"one":"prijs","other":"prijzen"},
