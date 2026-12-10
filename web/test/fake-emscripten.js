@@ -59,7 +59,13 @@
       (window.__syncLog ??= []).push(populate ? 'read' : 'store');
       // window.__userSeed: { path: bytes } of files the stored user folder holds (a visit before this one).
       if (populate) {
-        setTimeout(() => {
+        // window.__userSeedUrls: { path: url } of real files the stored user folder holds (a data set kept across the
+        // reloads of the editor check's big-set case), fetched before the read ends.
+        const urls = Object.entries(window.__userSeedUrls ?? {});
+        Promise.all(urls.map(([path, url]) => fetch(url).then((r) => r.arrayBuffer()).then((b) => {
+          mkdirTree(path.slice(0, path.lastIndexOf('/')));
+          files.set(path, { data: new Uint8Array(b), size: b.byteLength, own: false, mtime: new Date() });
+        }))).then(() => setTimeout(() => {
           for (const [path, size] of Object.entries(window.__userSeed ?? {})) {
             mkdirTree(path.slice(0, path.lastIndexOf('/')));
             files.set(path, { data: new Uint8Array(size), size, own: false, mtime: new Date() });
@@ -67,7 +73,7 @@
           // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn.
           if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n', size: 120, own: false, mtime: new Date() });
           window.__syncLog.push('read done'); cb(null);
-        }, window.__slowRead ?? 5);
+        }, window.__slowRead ?? 5));
         return;
       }
       const dbs = M.IDBFS.dbs;
@@ -164,6 +170,7 @@
   if (!window.__oldEngine) {
     M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = M._rt_web_options = M._rt_web_option = M._rt_web_option_lock = () => {};
     M._rt_web_in_game = () => (window.__inGame ? 1 : 0);
+    if (window.__savingFlag) M._rt_web_saving = () => (window.__saving ? 1 : 0);   // season.c: a save being written
     M._rt_web_progress = () => window.__progress ?? -1;          // display.c: the share done of a long job, -1: none
     M._rt_web_typing_row = () => window.__typingRow ?? -1;     // user32.c: the row of a text entry that takes keys, -1: none
   }

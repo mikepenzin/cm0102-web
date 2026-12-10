@@ -193,6 +193,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
   const onChange = () => { if (visit.active && phaseNow() !== phase) write(); };
   return {
     tick: write,                                       // the timer (every 5 s)
+    saving,                                            // a save is being written now (the reload of bigset.js waits)
     phaseMayChange: onChange,                          // a step of the visit
     // The editor (Squad Hub): { phase: 'editor open' | 'editor writing', players, bytes }, or null when it is closed.
     editor(state) { editor = state && PHASES.includes(state.phase) ? state : null; write(); },

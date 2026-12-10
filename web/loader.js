@@ -12,6 +12,7 @@ import { createVault, engineBytes, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
+import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
@@ -87,6 +88,10 @@ await setLanguage(pickLanguage({ stored: langParam ?? keptLang, browser: navigat
 }
 
 const lines = [];
+// This visit is the editor on its own (bigset.js): a large data set asked for it on an iPhone or iPad, and the page
+// loaded again. The note is taken off as it is read, so the next load of the page starts the game.
+const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
+const editorAlone = takeEditorAlone(tabStorage);
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
 // The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
@@ -1564,6 +1569,95 @@ function letEngineGo() {
 addEventListener('pagehide', () => { letEngineGo(); });
 addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.reload(); });
 
+// ---- A large data set on an iPhone or iPad (bigset.js; docs/research/2026-12-10-report-triage.md, 3d) ----
+// The editor's open of a data set (editor.js opensAlone): a large one while the game runs on an iPhone or iPad (iOS
+// closed the tab) is asked about first, in the page's own box (#bigset-ask), with three ways (the owner, review C92):
+// on its own (recommended: the page stores the user folder and loads again with the editor alone), here anyway
+// (beside the game, as it always opened), or Cancel (Escape too). Resolves true when the page took the open over.
+async function opensAlone({ name, players }) {
+  const device = appleMobile();
+  if (!editorAloneNeeded({ device, running, players })) return false;
+  const M = window.Module;
+  const inGame = typeof M?._rt_web_in_game === 'function' ? Boolean(M._rt_web_in_game()) : true;
+  log(`page: data set ${name}: ${players} players on an ${device} while the game runs: the player is asked`);
+  const way = await askBigSet({ name, players, inGame });
+  log(`page: data set ${name}: ${{ alone: 'opened on its own', here: 'opened here anyway, beside the game', cancel: 'not opened (Cancel)' }[way]}`);
+  if (way === 'here') return false;
+  if (way === 'alone') reloadForEditor(name);
+  return true;
+}
+// The box: 'alone', 'here' or 'cancel'. Its words follow a change of language while it is open.
+function askBigSet({ name, players, inGame }) {
+  const box = $('bigset-ask');
+  const draw = () => {
+    const n = new Intl.NumberFormat(language()).format(players);
+    $('bigset-ask-text').textContent = [t('{name} is a large data set ({n} players). On an iPhone or iPad, the game and the editor together need more memory than the browser gives this tab, so the editor opens it on its own: the page loads again without the game, and Back to the game starts the game again afterwards.', { name, n }),
+      ...(inGame ? [t('Save your game first: what you did since your last save is lost. To save now, press Cancel and save in the game.')] : []),
+      t('Open it here anyway opens it beside the game, as before; the browser may then close the tab.')].join(' ');
+  };
+  return new Promise((done) => {
+    let answered = false;
+    const off = onLanguage(draw);
+    const answer = (way) => { if (answered) return; answered = true; off(); if (box.open) box.close(); done(way); };
+    draw();
+    $('bigset-alone').onclick = () => answer('alone');
+    $('bigset-here').onclick = () => answer('here');
+    $('bigset-cancel').onclick = () => answer('cancel');
+    box.onclose = () => answer('cancel');               // Escape
+    box.showModal();
+    $('bigset-alone').focus();
+  });
+}
+// A save being written finishes first (the engine's flag, or the save file's open and close: breadcrumb.js), then the
+// user folder goes to the browser's storage (as Restart Game), then the page loads again. A save that does not finish in
+// a minute: nothing reloads, the note is not left, and the player is told.
+async function reloadForEditor(name) {
+  try { $('editor').close(); } catch { /* not open */ }
+  overlay(() => `<h1>${t('Opening the editor on its own…')}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
+  const until = Date.now() + 60000;
+  while (crumbs.saving() && Date.now() < until) await new Promise((r) => setTimeout(r, 500));
+  if (crumbs.saving()) {
+    overlay('');
+    log(`page: data set ${name}: the game was still saving after a minute, so the page did not load again`);
+    toast(t('The game is still saving. Try again in a moment.'), { kind: 'bad', ms: 8000 });
+    return;
+  }
+  if (!askEditorAlone(tabStorage, name)) {
+    overlay('');
+    log(`page: data set ${name}: this browser keeps no note for the tab, so the editor cannot open on its own`);
+    toast(t('This browser does not let the page keep a note for the reload, so the editor cannot open on its own here.'), { kind: 'bad', ms: 8000 });
+    return;
+  }
+  log(`page: data set ${name}: the saves go to the browser's storage, then the page loads again with the editor on its own`);
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; leaving = true; location.reload(); };
+  const letGo = () => letEngineGo().then(go, go);
+  storeEverything().then(letGo, letGo);
+  setTimeout(() => { if (!gone) log('page: the storage did not answer in a minute; the page loads again'); go(); }, 60000);
+}
+// The editor on its own: back to the game, as Restart Game (the user folder stored first; no game ran, so nothing to
+// end). The note was taken off at the start: the page starts the game.
+function gameAgain() {
+  log('page: the editor on its own: back to the game');
+  try { $('editor').close(); } catch { /* not open */ }
+  overlay(() => `<h1>${t('Starting the game…')}</h1><p>${t('Your saves go to this browser\'s storage first.')}</p>`);
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; leaving = true; location.reload(); };
+  storeEverything().then(go, go);
+  setTimeout(go, 60000);
+}
+// The visit of the editor on its own has started: the data set opens (Squad Hub's start when it is gone), and behind the
+// editor a box says the game is not running, with the way back to it.
+function aloneStarted(editor) {
+  status(() => t('The editor, on its own'));
+  overlay(() => `<h1>${t('The editor, on its own')}</h1><p>${t('The game is not running in this tab, so a large data set has the memory it needs.')}</p>
+    <div class="row"><button class="primary" id="alone-back">${t('Back to the game')}</button><button id="alone-editor">${t('Squad Hub')}</button></div>`, '',
+  { 'alone-back': gameAgain, 'alone-editor': () => editor.open() });
+  const have = (() => { try { return window.Module.FS.readdir(`${SAVE_DIR}/Databases`).includes(editorAlone.set); } catch { return false; } })();
+  if (have) editor.openSet(editorAlone.set);
+  else { log(`page: the editor on its own: the data set ${editorAlone.set} is not here`); editor.open(); }
+}
+
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
   // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
@@ -1747,17 +1841,21 @@ function runEngine(files, info) {
       if (turnGone) return;                            // another tab took the game while this one started
       overlay('');
       status('');
-      running = true;
-      snow.gameShows();                                // a light snow over the picture, 20 s, once a visit (snow.js)
+      // The editor on its own (bigset.js): the user folder, the vault and the cloud saves are as on any start, but the
+      // game's main is not called, so the engine's memory stays at its first 768 MB.
+      running = !editorAlone;
+      if (!editorAlone) snow.gameShows();              // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
-      setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
-      visit.step('in the game');
-      canvas.dataset.engine = '1';
-      $('fullscreen').hidden = !layout.canFullscreen || isFullAlready();
-      $('right-click').hidden = !TOUCH;
-      canvas.focus({ preventScroll: true });
+      setTimeout(dlEnd, editorAlone ? 0 : 120000);     // no step of the game's own by then (a load without one): done
+      visit.step(editorAlone ? 'in the editor on its own' : 'in the game');
+      if (!editorAlone) {
+        canvas.dataset.engine = '1';
+        $('fullscreen').hidden = !layout.canFullscreen || isFullAlready();
+        $('right-click').hidden = !TOUCH;
+        canvas.focus({ preventScroll: true });
+      }
       setInterval(sync, 15000);
-      if (typeof vault?.exports?.rt_web_choose_data_set === 'function' && choicePromising(info.chosen, { vaultActive: vault?.active, promising: typeof WebAssembly.promising === 'function' })) {
+      if (!editorAlone && typeof vault?.exports?.rt_web_choose_data_set === 'function' && choicePromising(info.chosen, { vaultActive: vault?.active, promising: typeof WebAssembly.promising === 'function' })) {
         M._rt_web_choose_data_set = WebAssembly.promising(vault.exports.rt_web_choose_data_set);
         M.chooseAsync = true;                            // datasets.js: ccall's async form
       }
@@ -1796,7 +1894,7 @@ function runEngine(files, info) {
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
-      const editor = mountEditor({ FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
+      const editor = mountEditor({ opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
@@ -1813,14 +1911,15 @@ function runEngine(files, info) {
         joining: () => account.waitForLegend(),
         onSetChange: (name, what) => (what === 'deleted' ? setSync?.deleted(name) : setSync?.run()) });
       // The colours of the game's attribute numbers, from Help (gamecolours.js), with Squad Hub's: early access 'game-colours'.
-      const gameColours = mountGameColours({ module: () => window.Module, access: () => featureAccess('game-colours'), log,
+      const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
       account.onAccountChange(() => editor.redraw());      // joined or signed out: the open Scout follows
       $('editor-open').hidden = false;
       $('editor-open').onclick = () => editor.open();
-      const sets = mountSetsPanel({ FS, root: SAVE_DIR, sync, log, toast, module: () => window.Module, cloud: () => setSync,
+      // With no game (the editor on its own), Use writes the choice into settings.txt for the next start.
+      const sets = mountSetsPanel({ FS, root: SAVE_DIR, sync, log, toast, module: () => (editorAlone ? null : window.Module), cloud: () => setSync,
         edit: (name) => editor.openSet(name), create: () => editor.open(), changed: () => setSync?.run(), library: Boolean(info.library),
         early: () => ({ signedIn: Boolean(account.me?.user), offer: account.me?.offer ?? null }), signIn: () => account.open(),
         joining: () => account.waitForLegend() });
@@ -1831,11 +1930,13 @@ function runEngine(files, info) {
       settings.refresh();                               // the engine's early-access locks of new options (settings.js)
       $('help-tour-row').hidden = false;
       // The cards that waited for the game, one at a time; a Show me of What's new chosen before the game started.
-      cards.refresh();
-      whatsNew.gameRuns();
       // The tour waits a moment for the bar's last buttons and the layout; not over a dialog or a box the page shows,
-      // and after the cards (tryTour).
-      setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
+      // and after the cards (tryTour). Neither with the editor on its own: they wait for the game.
+      if (!editorAlone) {
+        cards.refresh();
+        whatsNew.gameRuns();
+        setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
+      }
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
       const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
       mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
@@ -1857,6 +1958,17 @@ function runEngine(files, info) {
         M.rtRestart();
       };
       checkSpace();
+      const onHide = () => {
+        if (handedOver) return;
+        if (vault?.active) vaultRound({ force: true });
+        sync();
+        if (cloudBehind && running) cloudAfterSave(true, true);         // a large save held back goes now
+        cloud?.leaveNotes();                // a save not in the cloud yet: a note for the other devices (keepalive)
+      };
+      addEventListener('pagehide', onHide);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
+      primeOffline(info).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
+      if (editorAlone) { aloneStarted(editor); return; }
       keyboard = mountKeyboard({ log, layout, toast });
       // What the engine says about itself, a few times a second: the size of its picture, and the text entry that takes
       // keys (user32.c). An engine built before these calls has neither; the page then works without them.
@@ -1882,16 +1994,6 @@ function runEngine(files, info) {
         }, 250);
       }
       keepAwake();
-      const onHide = () => {
-        if (handedOver) return;
-        if (vault?.active) vaultRound({ force: true });
-        sync();
-        if (cloudBehind && running) cloudAfterSave(true, true);         // a large save held back goes now
-        cloud?.leaveNotes();                // a save not in the cloud yet: a note for the other devices (keepalive)
-      };
-      addEventListener('pagehide', onHide);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); });
-      primeOffline(info).catch((e) => log(`page: not kept for a start without a connection: ${e}`));
       log(`page: main(${M.arguments.join(' ')})`);
       try {
         const quiet = (e) => e?.name === 'ExitStatus' || e?.name === 'EngineLetGo';   // an exit, or the page's own stop
@@ -2239,6 +2341,7 @@ async function start() {
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());
+  if (editorAlone) log(`page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? '; chosen with ?engine=asyncify' : hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (forcedEngine() && !info.chosen.forced) log('page: ?engine=asyncify asked for, but this server has no Asyncify build: the normal engine runs');
   if (info.missing.length) {

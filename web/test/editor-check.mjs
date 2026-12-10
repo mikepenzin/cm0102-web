@@ -170,6 +170,138 @@ async function setsPanel(p, label) {
   await p.click('#saves-close');
 }
 
+// A large data set on an iPhone while the game runs (bigset.js; the triage of 10 December 2026, 3d; the owner's C92): the
+// page asks in its own box, with three ways: open it on its own (recommended: stores the user folder and loads the page
+// again with the editor alone, the game's main not called), open it here anyway (beside the game, as before), or Cancel.
+// Back to the game, or any later load, starts the game. A save being written finishes before the reload. Under the line
+// (the 139,769-player set of the reports, a small one) or on another device: in place, nothing asked.
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
+const IPHONE = { userAgent: IPHONE_UA, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+async function bigSets() {
+  const BIG = 'Big 2025', MID = 'Mid 2024';
+  const sets = { big: fakeDataSet({ extra: 152479 - 3 }), mid: fakeDataSet({ extra: 139769 - 3 }), small: fakeDataSet() };
+  const seed = {};
+  for (const f of Object.keys(sets.big)) {
+    seed[`/user/Databases/${BIG}/${f}`] = `/__bigset/big/${f}`;
+    seed[`/user/Databases/${MID}/${f}`] = `/__bigset/mid/${f}`;
+    seed[`/user/Databases/Small/${f}`] = `/__bigset/small/${f}`;
+  }
+  const open = async (opts, { saving = false } = {}) => {
+    const ctx = await browser.newContext(opts);
+    await ctx.route('**/__bigset/**', (route) => {
+      const [, which, f] = /\/__bigset\/(\w+)\/(.+)$/.exec(new URL(route.request().url()).pathname);
+      route.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(sets[which][decodeURIComponent(f)]) });
+    });
+    await ctx.addInitScript(([s, flag]) => { window.__userSeedUrls = s; window.__inGame = true; if (flag) window.__savingFlag = true; }, [seed, saving]);
+    const p = await ctx.newPage();
+    const errors = [], natives = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('dialog', (d) => { natives.push(d.message()); return d.accept(); });
+    await p.goto(BASE);
+    return { ctx, p, errors, natives };
+  };
+  // The start box shows while game files are to be fetched; a later load starts at once.
+  const started = async (p, done) => {
+    await p.waitForFunction(`document.getElementById('go') || (${done})`, null, { timeout: 60000 });
+    if (await p.$('#go')) await p.click('#go');
+    await p.waitForFunction(done, null, { timeout: 90000 });
+  };
+  const GAME = 'Boolean(window.__fake)', ALONE = "Boolean(document.querySelector('#editor[open] .ed-row'))";
+  const flag = (p) => p.evaluate(() => sessionStorage.getItem('cm0102-editor-alone'));
+  const loadedAt = (p) => p.evaluate(() => performance.timeOrigin);
+  const reloaded = (p, t) => p.waitForFunction((x) => performance.timeOrigin !== x, t, { timeout: 30000 }).catch(() => {});
+  const askOpen = (p) => p.isVisible('#bigset-ask');
+  // The data set from Squad Hub's start; asked: the box is waited for (or, for a set that opens, its rows).
+  const openSet = async (p, name, { asked = false } = {}) => {
+    if (!(await p.isVisible('#editor'))) await p.click('#editor-open');
+    else if (await p.isVisible('#editor-home-button')) await p.click('#editor-home-button');
+    await p.click(`[data-open-set="${name}"]`);
+    if (asked) await p.waitForSelector('#bigset-ask[open]', { timeout: 30000 });
+    else await p.waitForFunction((n) => document.getElementById('editor-title').textContent === n && document.querySelector('#editor[open] .ed-row'), name, { timeout: 60000 });
+  };
+
+  // An iPhone: the box and its three ways; Cancel; under the line in place; here anyway; on its own; back to the game.
+  let { ctx, p, errors, natives } = await open(IPHONE);
+  await started(p, GAME);
+  const first = await loadedAt(p);
+  await openSet(p, BIG, { asked: true });
+  const box = (await p.textContent('#bigset-ask')).replace(/\s+/g, ' ');
+  const ways = await p.$$eval('#bigset-ask button', (b) => b.filter((x) => !x.hidden).map((x) => [x.id, x.textContent.trim(), x.classList.contains('primary')]));
+  check('iPhone, big data set: the page\'s own box asks, in plain words, with the save first', natives.length === 0
+    && box.includes(`${BIG} is a large data set (152,479 players)`) && /Save your game first/.test(box) && /Open it here anyway/.test(box), box);
+  check('iPhone, big data set: three ways, on its own the recommended one', JSON.stringify(ways.map((w) => w[0]).sort()) === '["bigset-alone","bigset-cancel","bigset-here"]'
+    && ways.find((w) => w[0] === 'bigset-alone')?.[2] === true && ways.find((w) => w[0] === 'bigset-here')?.[1] === 'Open it here anyway', JSON.stringify(ways));
+  await shot(p, 'bigset-ask');
+  await p.click('#bigset-cancel');
+  await p.waitForTimeout(1000);
+  check('iPhone, big data set, Cancel: no reload, no note, the data set not opened', !(await askOpen(p))
+    && (await loadedAt(p)) === first && (await flag(p)) === null && (await p.textContent('#editor-title')) !== BIG);
+  await openSet(p, MID);
+  check('iPhone, a data set of 139,769 players (under the line): opens in place, nothing asked', !(await askOpen(p)) && (await p.textContent('#editor-title')) === MID);
+  await openSet(p, 'Small');
+  check('iPhone, small data set: opens in place, nothing asked', !(await askOpen(p)) && (await p.textContent('#editor-title')) === 'Small');
+  await openSet(p, BIG, { asked: true });
+  await p.click('#bigset-here');
+  await p.waitForFunction((n) => document.getElementById('editor-title').textContent === n && document.querySelector('#editor[open] .ed-row'), BIG, { timeout: 60000 });
+  check('iPhone, big data set, Open it here anyway: opens beside the game, as before (no reload, no note)', (await loadedAt(p)) === first
+    && (await flag(p)) === null && (await p.$$('.ed-row')).length > 0 && Boolean(await p.evaluate(() => window.__fake)));
+  await p.evaluate(() => { window.__slowStore = 1500; window.__mark = window.__syncLog.length; });
+  await openSet(p, BIG, { asked: true });
+  await p.click('#bigset-alone');
+  await p.waitForFunction(() => /Opening the editor on its own/.test(document.getElementById('overlay').textContent), null, { timeout: 5000 });
+  const storing = await p.waitForFunction(() => window.__syncLog.slice(window.__mark).includes('store'), null, { timeout: 5000 }).then(() => true, () => false);
+  check('iPhone, big data set, on its own: the user folder is being stored before the page loads again', storing && (await loadedAt(p)) === first);
+  await reloaded(p, first);
+  await started(p, ALONE);
+  const alone = await p.evaluate(() => ({ main: window.__fakeAt ?? null, loads: window.__syncs.load, step: JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.step,
+    log: document.getElementById('log').textContent }));
+  check('the editor on its own: the data set open, the game\'s main not called', (await p.textContent('#editor-title')) === BIG && alone.main === null
+    && (await p.$$('.ed-row')).length > 0, JSON.stringify({ main: alone.main }));
+  check('the editor on its own: the user folder read as on any start, the note gone, Back to the game shown',
+    alone.loads === 1 && (await flag(p)) === null && await p.isVisible('#editor-back-game'));
+  check('the editor on its own: its step is named, and the reload is no sudden stop', alone.step === 'in the editor on its own'
+    && !/stopped without the page closing/.test(alone.log) && /the editor on its own, for the data set Big 2025/.test(alone.log), alone.step);
+  await shot(p, 'alone');
+  await p.click('#editor-close');
+  check('the editor on its own, closed: a box with Back to the game and Squad Hub', await p.isVisible('#alone-back') && await p.isVisible('#alone-editor'));
+  await shot(p, 'alone-closed');
+  const aloneAt = await loadedAt(p);
+  await p.click('#alone-back');
+  await reloaded(p, aloneAt);
+  await started(p, GAME);
+  check('Back to the game: the game starts, the editor\'s button for it gone', Boolean(await p.evaluate(() => window.__fake)) && !(await p.isVisible('#editor-back-game')));
+  check('iPhone: no page errors, no browser box', errors.length === 0 && natives.length === 0, `${errors.join('; ')} ${natives.join('; ')}`);
+  await ctx.close();
+
+  // A save being written when the player says on its own: the reload waits for it; a later load starts the game.
+  ({ ctx, p, errors } = await open(IPHONE, { saving: true }));
+  await started(p, GAME);
+  const before = await loadedAt(p);
+  await p.evaluate(() => { window.__saving = true; });
+  await openSet(p, BIG, { asked: true });
+  await p.click('#bigset-alone');
+  await p.waitForTimeout(2500);
+  check('a save being written: the page waits, it does not load again yet', (await loadedAt(p)) === before
+    && /Opening the editor on its own/.test(await p.textContent('#overlay')));
+  await p.evaluate(() => { window.__saving = false; });
+  await reloaded(p, before);
+  await started(p, ALONE);
+  check('the save written, then the editor on its own', (await p.textContent('#editor-title')) === BIG);
+  await p.reload();
+  await started(p, GAME);
+  check('a reload of the editor on its own starts the game (the note does not stay)', Boolean(await p.evaluate(() => window.__fake)) && (await flag(p)) === null);
+  check('save waited: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+
+  // A computer: the big data set opens in place, as before.
+  ({ ctx, p, errors } = await open({ viewport: { width: 1280, height: 820 } }));
+  await started(p, GAME);
+  await openSet(p, BIG);
+  check('a computer: the big data set opens in place, nothing asked', !(await askOpen(p)) && (await p.textContent('#editor-title')) === BIG);
+  check('computer: no page errors', errors.length === 0, errors.join('; '));
+  await ctx.close();
+}
+
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
@@ -253,6 +385,7 @@ try {
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();
   }
+  await bigSets();
 } finally {
   await browser.close();
   server.close();
