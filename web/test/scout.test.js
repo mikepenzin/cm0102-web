@@ -51,7 +51,7 @@ test('scoutAccess: member, no accounts, nothing to buy, free, and the kept answe
   assert.equal(scoutAccess({ auth: false }, null), 'full', 'a server with no accounts: no one could pay');
   assert.equal(scoutAccess({ auth: true, user: null, offer: { price: 'x', free: false } }, null), 'full', 'nothing to buy');
   assert.equal(scoutAccess({ auth: true, user: null, offer: { price: '$5 a month', coffee: true, url: 'https://example.com' } }, '1'), 'free');
-  assert.equal(scoutAccess({ auth: true, user: { cloud: false }, offer: { paddle: { env: 'sandbox' } } }, '1'), 'free', 'an answer beats the kept one');
+  assert.equal(scoutAccess({ auth: true, user: { cloud: false }, offer: { coffee: true, url: 'https://example.com' } }, '1'), 'free', 'an answer beats the kept one');
   assert.equal(scoutAccess({ auth: true, user: null, offer: { free: true } }, null), 'free', 'free with an account: sign in');
   assert.equal(scoutAccess(null, '1'), 'full', 'offline: the kept answer');
   assert.equal(scoutAccess(null, '0'), 'free');

@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { signV4, signatureV4 } from '../s3.mjs';
+import { KEY_CLUB_NAME_ADDRESSES } from '../keyclubs.js';
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -12,7 +13,9 @@ function body(req) {
 }
 
 // An S3 store, path style (http://127.0.0.1:<port>/<bucket>/<key>). objects: key -> { body, etag, type, meta, modified }.
-export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000 } = {}) {
+// deleteIfMatch: false makes a DELETE ignore If-Match (a store that does not honour it); the default honours it as S3 does.
+export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true } = {}) {
+  let deleteConflicts = 0;           // the next n DELETEs with If-Match answer 409 ConditionalRequestConflict (review C56)
   const objects = new Map(), requests = [];
   // failPuts: the next n PUTs (of keys that match failMatch) answer 500 InternalError, as a store that has a bad moment.
   // noCors: the store takes no CORS rules (as one that does not have them), so a page cannot reach it directly.
@@ -100,13 +103,19 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
     if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && o) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));
       const etag = `"${createHash('md5').update(data).digest('hex')}"`;
       objects.set(key, { body: data, etag, type: req.headers['content-type'], meta, modified: new Date().toISOString() });
       return reply(200, '', { ETag: etag });
     }
-    if (req.method === 'DELETE') { objects.delete(key); return reply(204); }
+    if (req.method === 'DELETE') {
+      if (req.headers['if-match'] && deleteConflicts > 0) { deleteConflicts--; return error(409, 'ConditionalRequestConflict'); }
+      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+      objects.delete(key);
+      return reply(204);
+    }
     if (!o) return error(404, 'NoSuchKey');
     if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
@@ -115,6 +124,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
   return { server, objects, requests, endpoint, bucket, faults, close: () => server.close(),
+    conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };
 }
@@ -176,23 +186,6 @@ export function fakeSaveBytes(fill = 7, extra = 4000) {
   b.writeInt32LE(1, 8);
   b.writeUInt32LE(HEADER, 12);
   return b;
-}
-
-// A Paddle notification as Paddle sends it, and its Paddle-Signature.
-export function signPaddle(raw, secret, ts = Math.floor(Date.now() / 1000)) {
-  return `ts=${ts};h1=${createHmac('sha256', secret).update(`${ts}:${raw}`).digest('hex')}`;
-}
-export function paddleEvent(type, { ref, at = new Date().toISOString(), status = 'active', price = 'pri_cloud_month', cancelAt = null } = {}) {
-  const start = new Date(), end = new Date(Date.now() + 30 * 86400e3);
-  return {
-    event_id: `evt_${randomBytes(6).toString('hex')}`, event_type: type, occurred_at: at, notification_id: `ntf_${randomBytes(6).toString('hex')}`,
-    data: {
-      id: 'sub_test_1', status, customer_id: 'ctm_test_1', custom_data: { account: ref },
-      current_billing_period: { starts_at: start.toISOString(), ends_at: end.toISOString() },
-      scheduled_change: cancelAt ? { action: 'cancel', effective_at: cancelAt, resume_at: null } : null,
-      items: [{ status: 'active', quantity: 1, price: { id: price, product_id: 'pro_cloud' } }],
-    },
-  };
 }
 
 // A small saved game in the format of the game's own (savedit.js has the facts): the container (version 4, members
@@ -309,10 +302,20 @@ export async function fakeSaveGame(players = [
       rows[o + 0x3d] = m.job ?? 5; rows.writeInt32LE(k, o + 0x69); rows[o + 0x56] = m.adaptability ?? 12; rows[o + 0x58] = m.determination ?? 14;   // non-player record k
     });
     const e = managers.length * 110;
+    // The reserved place's own name rows, blank, as the game makes the last places (0x52a9d3): each manager's name rows
+    // are then as far from the end of the name tables as his staff row from the end of the staff table.
+    first.push(''); second.push('');
     rows.writeInt32LE(firstId + managers.length, e); rows.writeInt32LE(-1, e + 0x39); rows.writeInt32LE(-1, e + 0x61);
     staff = Buffer.concat([staff, rows]);
     general = Buffer.alloc(4000, 7);
     writeDate(general, 0xf85, { year: 2001, month: 7, day: 14 });
+    // The save summary (build_save_game_summary 0x591f80, from general.dat +4): 16 places of 0x78 bytes from +0x7e4,
+    // place i for staff row count - 1 - i, its manager's full name (60 bytes) and then his club.
+    const rowsNow = staff.length / 110;
+    managers.forEach((m, k) => {
+      const at = 4 + 0x7e4 + (rowsNow - 1 - (firstId + k)) * 0x78;
+      general.fill(0, at, at + 0x78); general.write(`${m.first} ${m.second}`, at, 'latin1'); general.write('A Club', at + 0x3c, 'latin1');
+    });
     // A result as add_player 0x7af720 builds it: the row's names, id and date of birth, the date added, zeros, 0xff.
     const result = (i, removed) => {
       const r = Buffer.alloc(45), o = i * 110;
@@ -417,7 +420,16 @@ export async function fakeSaveGame(players = [
 // entries, staff.dat with the staff (format 1, 157 bytes), table 8 (empty), the non-players and the players one after
 // another, two clubs, two nations, the name tables with row 0 empty. Two players at Juventus, one coach at Milan, one
 // free player. { files: { name: Uint8Array } }
-export function fakeDataSet() {
+// grounds: 'own' gives stadium.dat two rows (Stadio delle Alpi for Juventus, San Siro for Milan), 'shared' one row that
+// both name, and colour.dat its two colours; each club then has a reputation (Juventus 8000, Milan 7000), cash 0 and
+// status 1, and its kit White on Black.
+// mixed: a division of clubs of four nations, "A Lower Division" (club_comp row 2), as the game's data has one: Pro
+// Test and Roma Test (Italy), Rio Test (Brazil, nation 2), Paris Test (France, nation 3) and Plata Test (Argentina),
+// clubs 2 to 6, with no players; Italy holds 2 of its 5 clubs.
+// format: 2 for a data set in the Update Team's layout (docs/research/2026-12-09-update-team-create.md): 110-byte staff
+// rows (player +0x61, preferences +0x65, non-player +0x69, none -1), and table 22 (one 52-byte row a person) after the
+// players in staff.dat, in place of the empty table 8.
+export function fakeDataSet({ grounds = null, mixed = false, format = 1 } = {}) {
   const NAMES = (list, nation = 0) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(nation, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', 'Alessandro', 'Gianluigi', 'Carlo', 'Mario'], second = ['', 'Del Piero', 'Buffon', 'Ancelotti', 'Rossi'];
   const people = [
@@ -426,17 +438,23 @@ export function fakeDataSet() {
     { f: 3, s: 3, club: 1, nonPlayer: 0, born: [1959, 6, 10] },
     { f: 4, s: 4, club: -1, player: 2, born: [1980, 3, 3], ca: 60, pa: 120, gk: 1, nation: 1 },
   ];
-  const staff = Buffer.alloc(people.length * 157), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(3 * 70);
+  const two = format === 2, R = two ? 110 : 157;
+  const staff = Buffer.alloc(people.length * R), nonPlayers = Buffer.alloc(68), players = Buffer.alloc(3 * 70);
   const date = (b, o, [y, m, d]) => { const leap = y % 4 === 0; const t = leap ? [-1, 30, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334] : [-1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333]; b.writeInt16LE(t[m - 1] + d, o); b.writeUInt16LE(y, o + 2); b.writeUInt32LE(leap ? 1 : 0, o + 4); };
   const none = (b, o) => { b.writeInt16LE(31, o); b.writeUInt16LE(1900, o + 2); b.writeUInt32LE(1, o + 4); };
   people.forEach((p, i) => {
-    const o = i * 157;
+    const o = i * R;
     staff.writeInt32LE(i, o); staff.writeInt32LE(p.f, o + 4); staff.writeInt32LE(p.s, o + 8); staff.writeInt32LE(0, o + 12);
     date(staff, o + 0x10, p.born); staff.writeUInt16LE(p.born[0], o + 0x18); staff.writeInt32LE(p.nation ?? 0, o + 0x1a); staff.writeInt32LE(-2, o + 0x1e);
-    staff.writeInt32LE(-2, o + 0x24); none(staff, o + 0x31); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = p.player !== undefined ? 11 : 9;
+    staff.writeInt32LE(two ? -1 : -2, o + 0x1e); staff.writeInt32LE(two ? -1 : -2, o + 0x24); none(staff, o + 0x31); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = p.player !== undefined ? 11 : 9;
     date(staff, o + 0x3e, [1996, 1, 2]); none(staff, o + 0x46); staff[o + 0x5e] = 1; staff[o + 0x5f] = p.player !== undefined ? 2 : 1; staff[o + 0x58] = 14;
-    for (let k = 0; k < 12; k++) staff.writeInt32LE(-1, o + 0x61 + 4 * k);
-    staff.writeInt32LE(p.player ?? -1, o + 0x91); staff.writeInt32LE(-1, o + 0x95); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x99);
+    if (two) {
+      staff[o + 0x60] = 255;                                  // as most players of the Update Team's data
+      staff.writeInt32LE(p.player ?? -1, o + 0x61); staff.writeInt32LE(i, o + 0x65); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x69);
+    } else {
+      for (let k = 0; k < 12; k++) staff.writeInt32LE(-1, o + 0x61 + 4 * k);
+      staff.writeInt32LE(p.player ?? -1, o + 0x91); staff.writeInt32LE(-1, o + 0x95); staff.writeInt32LE(p.nonPlayer ?? -1, o + 0x99);
+    }
     if (p.player !== undefined) {
       const q = p.player * 70;
       players.writeInt32LE(p.player, q); players.writeInt16LE(p.ca, q + 5); players.writeInt16LE(p.pa, q + 7);
@@ -446,26 +464,52 @@ export function fakeDataSet() {
     }
   });
   nonPlayers.writeInt32LE(0, 0);
-  const clubs = Buffer.alloc(2 * 581);
-  [['Juventus', [0, 1]], ['AC Milan', []]].forEach(([n, squad], c) => {
+  const clubList = [['Juventus', [0, 1], 0, 0], ['AC Milan', [], 0, 1],
+    ...(mixed ? [['Pro Test', [], 0, 2], ['Roma Test', [], 0, 2], ['Rio Test', [], 2, 2], ['Paris Test', [], 3, 2], ['Plata Test', [], 1, 2]] : [])];
+  const clubs = Buffer.alloc(clubList.length * 581);
+  clubList.forEach(([n, squad, nation, div], c) => {
     const o = c * 581;
-    clubs.writeInt32LE(c, o); clubs.write(n, o + 4, 'latin1'); clubs.writeInt32LE(0, o + 0x53); clubs.writeInt32LE(c, o + 0x57);   // Serie A, Serie B
+    clubs.writeInt32LE(c, o); clubs.write(n, o + 4, 'latin1'); clubs.writeInt32LE(nation, o + 0x53); clubs.writeInt32LE(div, o + 0x57);   // Serie A, Serie B (A Lower Division)
     for (let k = 0; k < 50; k++) clubs.writeInt32LE(k < squad.length ? squad[k] : -1, o + 0xd7 + 4 * k);
     for (let k = 0; k < 20; k++) clubs.writeInt32LE(-1, o + 0x1e0 + 4 * k);
   });
-  const natClub = Buffer.alloc(581); natClub.writeInt32LE(2, 0); natClub.write('Italy', 4, 'latin1');
-  const nations = Buffer.alloc(2 * 290); nations.writeInt32LE(0, 0); nations.write('Italy', 4, 'latin1'); nations.writeInt32LE(1, 290); nations.write('Argentina', 294, 'latin1');
-  const staffFile = Buffer.concat([staff, nonPlayers, players]);
+  const natClub = Buffer.alloc(581); natClub.writeInt32LE(clubList.length, 0); natClub.write('Italy', 4, 'latin1');
+  const nationList = ['Italy', 'Argentina', ...(mixed ? ['Brazil', 'France'] : [])];
+  const nations = Buffer.alloc(nationList.length * 290);
+  nationList.forEach((n, k) => { nations.writeInt32LE(k, k * 290); nations.write(n, k * 290 + 4, 'latin1'); });
+  const prefs = Buffer.alloc(two ? people.length * 52 : 0);
+  for (let i = 0; two && i < people.length; i++) { prefs.writeInt32LE(i, i * 52); for (let k = 0; k < 12; k++) prefs.writeInt32LE(-1, i * 52 + 4 + 4 * k); }
+  if (two) prefs.writeInt32LE(0, 4);                              // the first person's first favourite club: Juventus
+  const staffFile = Buffer.concat([staff, nonPlayers, players, prefs]);
   const files = { 'club.dat': clubs, 'nat_club.dat': natClub, 'nation.dat': nations, 'staff.dat': staffFile,
     'first_names.dat': NAMES(first), 'second_names.dat': NAMES(second), 'common_names.dat': NAMES(['']) };
-  const comps = Buffer.alloc(2 * 107); comps.writeInt32LE(0, 0); comps.write('Italian Serie A', 4, 'latin1'); comps.writeInt32LE(1, 107); comps.write('Italian Serie B', 111, 'latin1');
+  const compList = ['Italian Serie A', 'Italian Serie B', ...(mixed ? ['A Lower Division'] : [])];
+  const comps = Buffer.alloc(compList.length * 107);
+  compList.forEach((n, k) => { comps.writeInt32LE(k, k * 107); comps.write(n, k * 107 + 4, 'latin1'); });
   for (const f of ['city.dat', 'club_comp_history.dat', 'colour.dat', 'continent.dat', 'nation_comp.dat',
     'nation_comp_history.dat', 'officials.dat', 'stadium.dat', 'staff_comp.dat', 'staff_comp_history.dat', 'staff_history.dat']) files[f] = Buffer.alloc(0);
   files['club_comp.dat'] = comps;
-  const entries = [['club.dat', 0, 2, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, 0, 0, 1], ['continent.dat', 3, 0, 0, 1],
-    ['nation.dat', 4, 2, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, 0, 0, 1], ['staff.dat', 6, people.length, 0, 1],
-    ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
-    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, 0, 0, 1], ['club_comp.dat', 12, 2, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
+  let nStadiums = 0, nColours = 0;
+  if (grounds) {
+    const names = grounds === 'own' ? ['Stadio delle Alpi', 'San Siro'] : ['Stadio delle Alpi'];
+    const st = Buffer.alloc(names.length * 78);
+    names.forEach((n, k) => { const o = k * 78; st.writeInt32LE(k, o); st.write(n, o + 4, 'latin1'); st.writeInt32LE(0, o + 0x38);
+      st.writeInt32LE(69000 + k, o + 0x3c); st.writeInt32LE(67000, o + 0x40); st.writeInt32LE(71000, o + 0x44); });
+    files['stadium.dat'] = st; nStadiums = names.length;
+    files['city.dat'] = cityDat();
+    files['colour.dat'] = colourDat(); nColours = 2;
+    natClub.writeInt32LE(-1, 0x69);                                // Italy names no ground
+    [0, 1].forEach((c) => {
+      const o = c * 581;
+      clubs[o + 0x64] = 1; clubs.writeInt32LE(0, o + 0x65); clubs.writeInt32LE(grounds === 'own' ? c : 0, o + 0x69);
+      clubs.writeInt16LE(8000 - 1000 * c, o + 0x80);
+      for (let k = 0; k < 6; k++) clubs.writeInt32LE(k % 2, o + 0x83 + 4 * k);
+    });
+  }
+  const entries = [['club.dat', 0, clubList.length, 0, 2], ['nat_club.dat', 1, 1, 0, 2], ['colour.dat', 2, nColours, 0, 1], ['continent.dat', 3, 0, 0, 1],
+    ['nation.dat', 4, nationList.length, 0, 2], ['officials.dat', 7, 0, 0, 1], ['stadium.dat', 5, nStadiums, 0, 1], ['staff.dat', 6, people.length, 0, format],
+    two ? ['staff.dat', 22, people.length, staff.length + 68 + 3 * 70, 1] : ['staff.dat', 8, 0, staff.length, 1], ['staff.dat', 9, 1, staff.length, 2], ['staff.dat', 10, 3, staff.length + 68, 2],
+    ['staff_comp.dat', 11, 0, 0, 2], ['city.dat', 21, grounds ? 1 : 0, 0, 1], ['club_comp.dat', 12, compList.length, 0, 2], ['nation_comp.dat', 16, 0, 0, 2],
     ['first_names.dat', 13, first.length, 0, 1], ['second_names.dat', 14, second.length, 0, 1], ['common_names.dat', 15, 1, 0, 1],
     ['staff_history.dat', 17, 0, 0, 1], ['staff_comp_history.dat', 18, 0, 0, 1], ['club_comp_history.dat', 19, 0, 0, 1],
     ['nation_comp_history.dat', 20, 0, 0, 1]];
@@ -507,4 +551,19 @@ export function fakeRgn(w, h, pixel, { green = 0x07e0 } = {}) {
   [w, h, w * h * 2, 0, 32, 64, 0, 16, 0xf800, green, 0x001f, 0].forEach((v, i) => dv.setInt32(i * 4, v, true));
   for (let i = 0; i < w * h; i++) dv.setUint16(48 + i * 2, pixel(i % w, Math.floor(i / w)), true);
   return b;
+}
+
+// A cm0102.exe as keyclubs.js reads it: a PE image (base 0x400000) with one section that holds the key clubs' names,
+// "K<n>" at the n-th address of KEY_CLUB_NAME_ADDRESSES unless `names` ({ name: address }) puts another there.
+export function fakeExe(names = {}) {
+  const BASE = 0x400000, VA = 0x58a000, RAW = 0x400, SIZE = 0x58000, pe = 0x80;
+  const b = Buffer.alloc(RAW + SIZE);
+  b.write('MZ', 0, 'latin1'); b.writeUInt32LE(pe, 0x3c); b.writeUInt32LE(0x4550, pe);
+  b.writeUInt16LE(1, pe + 6); b.writeUInt16LE(0xe0, pe + 20); b.writeUInt32LE(BASE, pe + 24 + 28);
+  const s = pe + 24 + 0xe0;
+  b.write('.rdata', s, 'latin1'); b.writeUInt32LE(SIZE, s + 8); b.writeUInt32LE(VA, s + 12); b.writeUInt32LE(SIZE, s + 16); b.writeUInt32LE(RAW, s + 20);
+  const at = (address) => RAW + address - BASE - VA;
+  KEY_CLUB_NAME_ADDRESSES.forEach((a, n) => b.write(`K${n}\0`, at(a), 'latin1'));
+  for (const [name, a] of Object.entries(names)) b.write(`${name}\0`, at(a), 'latin1');
+  return new Uint8Array(b);
 }

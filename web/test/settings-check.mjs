@@ -56,7 +56,7 @@ try {
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
   check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
-    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Board allows any fee'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'History appearances', 'Board allows any fee'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
   await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
@@ -127,6 +127,72 @@ try {
       await q.waitForFunction(() => window.__optionLocks.at(-1)?.[0] === 'uncapped_attributes' && window.__optionLocks.at(-1)?.[1] === 0, null, { timeout: 10000 }).catch(() => {});
       check(`${what}: a Club Legend now, the engine unlocks it and its row is back`, (await last()).uncapped_attributes === 0
         && await q.locator('#settings-patches select[data-option="uncapped_attributes"]').count() === 1, JSON.stringify(await q.evaluate(() => window.__optionLocks)));
+    }
+    await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
+    await c.close();
+  }
+  // Pause on injury's levels (features.js 'pause-injury-levels'): Off and On were a switch for everyone, so a locked
+  // player keeps those two with the locked line under them; a value that waits (Every knock, chosen as a Club Legend)
+  // shows as On, as the engine runs it. A Club Legend has all four and the badge; open (no key), all four, no badge.
+  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'pause-injury-levels': soon } } };
+  for (const [what, me] of [['pause levels, a Club Legend', member(true, { 'pause-injury-levels': soon })],
+    ['pause levels, no Club Legend', member(false, { 'pause-injury-levels': soon })],
+    ['pause levels, signed out', pauseOut], ['pause levels, open', member(false, {})]]) {
+    const c = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await q.reload();
+    await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+    await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await q.evaluate(() => { window.__options.pause_minor_injury = 'every_knock'; });
+    await q.waitForTimeout(600);
+    await q.evaluate(() => document.getElementById('settings-open').click());
+    await q.waitForSelector('#account[open]');
+    await q.evaluate(() => document.getElementById('settings-tab-patches')?.click());
+    const sel = q.locator('#settings-patches select[data-option="pause_minor_injury"]');
+    const values = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value)).catch(() => []);
+    const chosen = await sel.inputValue().catch(() => '');
+    const row = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]');
+    const badge = await row.locator('.early-badge').count().catch(() => 0);
+    const after = q.locator('#settings-patches select[data-option="pause_minor_injury"]').locator('xpath=ancestor::p[1]/following-sibling::*[position()<=3][contains(@class,"early-locked")]');
+    const lockedLine = await after.count().catch(() => 0);
+    const signIn = await after.locator('[data-early-signin]').count().catch(() => 0);
+    const locks = Object.fromEntries(await q.evaluate(() => window.__optionLocks));
+    const all = 'off,on,knocks_20,every_knock';
+    // The info tag (the owner, 8 December 2026: "20+ says nothing to a player"; no number at all): beside the row, it opens a text that says
+    // what each level pauses for and what a knock's strength of 20 is.
+    const names = await sel.locator('option').evaluateAll((o) => o.map((x) => x.textContent)).catch(() => []);
+    const tag = q.locator('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
+    const tagThere = await tag.count();
+    let infoText = '', infoShut = null;
+    if (tagThere) {
+      infoShut = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').isHidden();
+      await tag.click();
+      infoText = await q.locator('#settings-patches [data-info-text="pause_minor_injury"]').innerText().catch(() => '');
+    }
+    // No number a player must decode (the owner: the threshold stays inside the code); how often each level pauses.
+    const infoOk = tagThere === 1 && infoShut === true && ["Game's own warnings", 'Bigger knocks', 'Every knock', 'About two or three times a match']
+      .every((w) => infoText.includes(w)) && !/20/.test(infoText + names.join('')) && await tag.getAttribute('aria-expanded') === 'true';
+    check(`${what}: the info tag opens what each level pauses for`, infoOk, `${tagThere} ${infoShut} ${infoText.slice(0, 120)}`);
+    if (what.endsWith('a Club Legend')) {
+      check(`${what}: the levels in plain words, the stored values as before`, names.join('|') === "Off|Game's own warnings|Bigger knocks|Every knock", names.join('|'));
+      check(`${what}: four levels and the Early access badge`, values.join() === all && chosen === 'every_knock' && badge === 1 && lockedLine === 0 && locks.pause_minor_injury === 0,
+        `${values} ${chosen} badge ${badge} ${JSON.stringify(locks)}`);
+    } else if (what.endsWith('open')) {
+      check(`${what}: four levels, no badge`, values.join() === all && badge === 0 && lockedLine === 0, `${values} badge ${badge}`);
+    } else {
+      check(`${what}: Off and On stay, as On, with the locked line under them${what.endsWith('out') ? ' and Sign in' : ''}`,
+        values.join() === 'off,on' && chosen === 'on' && badge === 0 && lockedLine === 1 && (what.endsWith('out') ? signIn === 1 : signIn === 0)
+        && locks.pause_minor_injury === 1, `${values} ${chosen} line ${lockedLine} signin ${signIn} ${JSON.stringify(locks)}`);
+      // Off is still the player's to choose; a new level is not on offer, so no call can ask for one.
+      await sel.selectOption('off');
+      await q.waitForFunction(() => window.__optionCalls.some(([n, v]) => n === 'pause_minor_injury' && v === 'off'), null, { timeout: 5000 }).catch(() => {});
+      const calls = await q.evaluate(() => window.__optionCalls.filter(([n]) => n === 'pause_minor_injury'));
+      check(`${what}: Off still goes to the engine`, calls.length === 1 && calls[0][1] === 'off', JSON.stringify(calls));
     }
     await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
     await c.close();
@@ -224,6 +290,15 @@ try {
     check('signed in: only the change goes to the account, which keeps the ones it had', JSON.stringify(posted.at(-1)) === JSON.stringify({ school_wonderkids: 'on' })
       && JSON.stringify(kept) === JSON.stringify({ uncapped_attributes: 'on', school_wonderkids: 'on' }), `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     check('signed in: not kept in the browser instead', !(await w.evaluate(() => localStorage.getItem('cm0102-game-options'))));
+    // Pause on injury follows the account too (it was left out of KEPT_OPTIONS; 8 December 2026).
+    await w.click('#settings-open');
+    await w.click('#settings-tab-patches');
+    await w.waitForSelector('#settings-patches select[data-option="pause_minor_injury"]', { timeout: 10000 });
+    await w.selectOption('#settings-patches select[data-option="pause_minor_injury"]', 'every_knock');
+    await w.waitForTimeout(400);
+    await w.click('#account-close');
+    check('signed in: the pause level goes to the account', JSON.stringify(posted.at(-1)) === JSON.stringify({ pause_minor_injury: 'every_knock' })
+      && kept.pause_minor_injury === 'every_knock', `${JSON.stringify(posted)} ${JSON.stringify(kept)}`);
     // The server does not answer: the change waits in this account's queue; the reload starts with it and sends it again.
     serverUp = false;
     await w.click('#settings-open');
@@ -238,6 +313,7 @@ try {
     await startIn(w);
     await w.waitForTimeout(500);
     check('the reload starts the game with it', await w.evaluate(() => /^faster_days = off$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
+    check('and with the account\'s pause level', await w.evaluate(() => /^pause_minor_injury = every_knock$/m.test(String(window.Module.FS.readFile('/user/settings.txt')))));
     check('and sends it to the account again, which takes it now', posted.length > sentBefore && kept.faster_days === 'off'
       && kept.school_wonderkids === 'on', JSON.stringify(posted.slice(sentBefore)));
     await inside.close();

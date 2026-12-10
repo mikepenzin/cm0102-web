@@ -203,3 +203,12 @@ test('the mark says a new game: newGame() marks it, alive() 2 minutes after its 
   t = 170_000;
   assert.equal(mountVisitMark({ storage: s, now: () => t }).takeLastStop().newGame, undefined, 'a made game is no longer a new game');
 });
+
+test('the last lines are kept without the names of saves (scrub: redact.js, review C70)', () => {
+  const s = store();
+  const first = mountVisitMark({ storage: s, now: () => 1000, scrub: (ls) => ls.map((l) => l.replace('Leeds.sav', '[a save]')) });
+  first.begin({ step: 'in the game' });
+  first.alive(['page: play Leeds.sav: Ok pressed']);
+  assert.ok(!s.m.get([...s.m.keys()][0]).includes('Leeds'), 'not in the browser\'s storage either');
+  assert.deepEqual(mountVisitMark({ storage: s, now: () => 2000 }).takeLastStop().tail, ['page: play [a save]: Ok pressed']);
+});

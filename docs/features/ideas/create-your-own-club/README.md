@@ -48,7 +48,9 @@ Settled with Mike on 6 December 2026, confirmed on 7 December 2026 ("All as writ
    within the game's limit (the money needs the reputation to count).
 6. The replaced club's players are released as free agents.
 7. Never replace a key club (the game's own table); warn (or refuse) where a season's club list would move the club.
-8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later.
+8. Data sets: the game's own data and Library data sets of the same format first; Update Team data sets later (done
+   9 December 2026, the owner's "for all DBs": any data set in a layout the page knows, format 1 or the Update Team's
+   format 2; `docs/research/2026-12-09-update-team-create.md`).
 9. A data set, never a change to a save. Club Legends first (skill `early-access`).
 10. Create a new player (added 6 December 2026, from the same supporter: "I could add myself as a 16 year old with
     200 potential into the new club just created"): a player made by hand, not generated: name, date of birth,
@@ -56,6 +58,17 @@ Settled with Mike on 6 December 2026, confirmed on 7 December 2026 ("All as writ
     with the same new-player writer as the generated squad. Mike (6 December): a PA up to 200 for anyone, yes (the
     player editor already allows it: `web/savedit.js`, `web/dataset.js` clamp CA and PA to 200);
     any club, yes; in the Squad Hub a tab of its own, "Create player" (Mike, 7 December 2026).
+
+The owner's decisions of 7 December 2026 on the generator (part 2's three choices, accepted as built):
+
+11. Youth-driven: the young players' CA follows the game's youth rule (0.25·PA + rand(0.6·PA), from
+    `PLAYER_REGEN::regenerate_as_youth_player` 0x7abac0), capped by age and also at the league's median CA, so the
+    squad starts low even in a weak league; ages 17 to 21 (as point 1).
+12. Names of a nation with 100 name rows or fewer: a random row of that nation's own rows. The game takes another
+    nation's names there (its group's jump table, 0x539df0..0x539f0e); the tool keeps the club's own country.
+13. The made club's defaults by style: reputation = the median reputation of the league's clubs x 1.0 (Professional),
+    0.9 (Youth-driven), 0.8 (Semi-professional) or 0.65 (Amateur), rounded to 50; cash 30%, 25%, 20% or 10% of what
+    the game uses at that reputation (below 1.5 x reputation squared); status 1, 1, 2, 3. All changeable (point 5).
 
 ## Where to start
 
@@ -85,4 +98,4 @@ languages: skill `web-languages`. Before pushing: skill `web-checks`. A change o
 ## Open questions
 
 - The supporter who asked (Ant, Buy Me a Coffee) offered to test it: Mike promised to tell him when it is ready to try.
-- Later: a "Galacticos" style; Update Team data sets; a truly new club record (season_records.c), not a replaced one.
+- Later: a "Galacticos" style; a truly new club record (season_records.c), not a replaced one.

@@ -16,13 +16,18 @@
 // the page sends it through this server (saveBody). Both go with the other report files after 90 days.
 import { randomBytes } from 'node:crypto';
 import { validSaveName } from './cloud.mjs';
+import { withoutNames } from './redact.js';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
 const KEEP_DAYS = 400;              // daily totals and people idle this long go (the privacy page says 13 months)
 const REPORT_KEY = /^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/;
 const STATES = 'reports/states.json';             // the state of each report (states, setState)
+const ANSWERS = 'reports/answers.json';           // the developer's answers, by the id of the report's player (setAnswer)
+export const MAX_ANSWER = 2000;                   // characters of an answer
+const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
+const FLUSH_TRIES = 3;              // writes of the object that another writer can beat, a flush
 const KEEP_REPORTS = 200;           // reports listed in the object
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
@@ -81,7 +86,12 @@ export function mergeStats(base, mine, theirs) {
     ...(out.today?.day === today.day ? out.today.ids : [])])] };
   const kept = new Set((mine.reports ?? []).map((r) => r.key));
   const seen = new Set((base.reports ?? []).map((r) => r.key).filter((k) => !kept.has(k)));   // removed here (90 days)
-  out.reports = [...(mine.reports ?? []), ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key))
+  // An entry this machine has not changed since it read it gives way to the stored one (the one-off scrub of the names,
+  // scrub-reports.mjs, or a later change of another writer); a new one or one changed here stays.
+  const stored = new Map((out.reports ?? []).map((r) => [r.key, r]));
+  const before = new Map((base.reports ?? []).map((r) => [r.key, JSON.stringify(r)]));
+  const ours = (mine.reports ?? []).map((r) => (stored.has(r.key) && before.get(r.key) === JSON.stringify(r) ? stored.get(r.key) : r));
+  out.reports = [...ours, ...(out.reports ?? [])].filter((r) => !seen.has(r.key) && seen.add(r.key))
     .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, KEEP_REPORTS);
   out.version = 1;
   return out;
@@ -227,8 +237,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     rollDay(t);
     const id = user ? `g:${user.sub}` : `a:${anon}`;
     const r = {
-      at: new Date(t).toISOString(), id, message: text(body.message, 500), engine: text(body.engine, 40), browser: browserOf(ua),
-      where: text(body.where, 200), log: (Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400)),
+      // No name of a save or a data set (redact.js), also from a page of before the page took them out itself.
+      at: new Date(t).toISOString(), id, message: withoutNames([text(body.message, 500)])[0], engine: text(body.engine, 40), browser: browserOf(ua),
+      where: text(body.where, 200), log: withoutNames((Array.isArray(body.log) ? body.log : []).slice(-60).map((l) => text(l, 400))),
       ...(user && validSaveName(body.play) ? { play: body.play } : {}), ...tagged,   // an account's only (review C40)
     };
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
@@ -419,10 +430,126 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return done ? { key, state } : { error: 'the states could not be read; try again', status: 503 };
   }
 
-  // An account that was deleted: its record goes, and its browsers no longer point at it.
+  // The reports for the admin page's Errors tab (and the support token): each with its state and the developer's answer.
+  async function errorsList() {
+    await ready;
+    const [st, ans] = await Promise.all([states(), answers()]);
+    return (data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open', ...(ans[r.key] ? { answer: ans[r.key] } : {}) }));
+  }
+
+  // The developer's answers to reports (web/README.md, "Answers to reports"): reports/answers.json { id: [{ key, text, at,
+  // seen }] }, by the id the report itself carries (g:<sub> for an account, a:<uuid> for a browser), so an answer reaches
+  // only the page that holds that id. The text is the admin's, as written (no personal data: the admin box says so).
+  // Read fresh before each change and written at once, one change at a time here, as the states.
+  let answersCache = null, answersAt = 0, answersQueue = Promise.resolve();
+  async function readAnswers() {
+    const buf = await store.get(ANSWERS);
+    answersCache = buf ? JSON.parse(buf.toString()) : {};
+    answersAt = now();
+    return answersCache;
+  }
+  async function answersById() {
+    if (!store) return answersCache ??= {};
+    if (answersCache && now() - answersAt < 10000) return answersCache;
+    try { return await readAnswers(); } catch (e) { log(`stats: answers not read: ${e.message}`); return answersCache ?? {}; }
+  }
+  // A change, one at a time here. Two machines may change the file at once (an admin's answer, a player's seen): the
+  // write names the version it read (If-Match, or If-None-Match for a new file, as the stats flush), and a write that
+  // another came before reads the file again and applies its change again, FLUSH_TRIES times at most (review C73).
+  // false: not read, or beaten each time (the caller says so; nothing is written over the other's change).
+  function changeAnswers(change) {
+    const run = answersQueue.then(async () => {
+      if (!store) {
+        const all = answersCache ??= {};
+        if (change(all)) pruneAnswers(all);
+        return true;
+      }
+      const versioned = typeof store.getWithEtag === 'function';
+      for (let tries = 1; tries <= FLUSH_TRIES; tries++) {
+        let all, etag = null;
+        try {
+          if (versioned) {
+            const got = await store.getWithEtag(ANSWERS);
+            all = got ? JSON.parse(got.body.toString()) : {};
+            etag = got?.etag ?? null;
+          } else {
+            const buf = await store.get(ANSWERS);
+            all = buf ? JSON.parse(buf.toString()) : {};
+          }
+        } catch (e) { log(`stats: answers not read, not changed: ${e.message}`); return false; }
+        answersCache = clone(all); answersAt = now();
+        if (!change(all)) return true;
+        pruneAnswers(all);
+        const written = await store.put(ANSWERS, Buffer.from(JSON.stringify(all)), versioned ? (etag ? { ifMatch: etag } : { ifAbsent: true }) : undefined);
+        if (versioned && written === null) continue;     // another machine wrote it first: read again, change again
+        answersCache = all; answersAt = now();
+        return true;
+      }
+      log(`stats: answers not changed: the file changed ${FLUSH_TRIES} times meanwhile`);
+      return false;
+    });
+    answersQueue = run.catch(() => {});
+    return run;
+  }
+  // The last 90 days (as the reports), the newest ANSWERS_A_PLAYER an id.
+  function pruneAnswers(all) {
+    const oldest = new Date(now() - REPORT_DAYS * 86400000).toISOString();
+    for (const id of Object.keys(all)) {
+      all[id] = all[id].filter((a) => a.at >= oldest).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, ANSWERS_A_PLAYER);
+      if (!all[id].length) delete all[id];
+    }
+  }
+  // { key: { text, at, seen } } for the admin's list.
+  async function answers() {
+    const out = {};
+    for (const list of Object.values(await answersById())) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
+    return out;
+  }
+  // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again.
+  async function setAnswer(key, textIn, by) {
+    const t = String(textIn ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+    if (t.length > MAX_ANSWER) return { error: `an answer may have ${MAX_ANSWER} characters at most`, status: 400 };
+    if (!REPORT_KEY.test(String(key)) || !store && !data.reports.some((r) => r.key === key)) return { error: 'no such report', status: 404 };
+    let id = data.reports.find((r) => r.key === key)?.id;
+    if (store) {
+      const buf = await store.get(key).catch(() => null);
+      if (!buf) return { error: 'no such report', status: 404 };
+      id = JSON.parse(buf.toString()).id;
+    }
+    if (!/^g:[0-9A-Za-z_-]{1,64}$/.test(String(id)) && !(String(id).startsWith('a:') && ANON.test(String(id).slice(2)))) {
+      return { error: 'this report has no player id: an answer cannot reach anyone', status: 400 };
+    }
+    const at = new Date(now()).toISOString();
+    const done = await changeAnswers((all) => {
+      const list = (all[id] ?? []).filter((a) => a.key !== key);
+      if (t) list.push({ key, text: t, at, seen: false, by: String(by ?? '') });
+      all[id] = list;
+      return true;
+    });
+    if (!done) return { error: 'the answers could not be read or changed meanwhile; try again', status: 503 };
+    return { key, answer: t ? { text: t, at, seen: false } : null };
+  }
+  // The answers of these ids (the page's own: its account, its browser), the newest first.
+  async function answersOf(ids) {
+    const all = await answersById(), out = [];
+    for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
+    return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  // The page showed these answers: seen, for its own ids only.
+  async function markSeen(ids, keys) {
+    const want = new Set(keys.map(String));
+    return changeAnswers((all) => {
+      let changed = false;
+      for (const id of new Set(ids)) for (const a of (id && Object.hasOwn(all, id) ? all[id] : [])) if (want.has(a.key) && !a.seen) { a.seen = true; changed = true; }
+      return changed;
+    });
+  }
+
+  // An account that was deleted: its record goes, and its browsers no longer point at it; its answers go.
   async function forget(sub) {
     await ready;
     const id = `g:${sub}`;
+    await changeAnswers((all) => { if (!Object.hasOwn(all, id)) return false; delete all[id]; return true; }).catch(() => {});
     delete data.people[id];
     for (const p of Object.values(data.people)) if (p.account === id) delete p.account;
     dirty = true;
@@ -447,6 +574,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       }
     } catch (e) { log(`stats: old reports not removed: ${e.message}`); }
     data.reports = data.reports.filter((r) => r.at.slice(0, 10) >= oldest);
+    // Answers older than the reports go too (changeAnswers keeps the last 90 days).
+    const cut = new Date(t - REPORT_DAYS * 86400000).toISOString();
+    await changeAnswers((all) => Object.values(all).some((list) => list.some((a) => a.at < cut))).catch((e) => log(`stats: old answers not removed: ${e.message}`));
     // Their states go with them (the state, who set it and when).
     try {
       await changeStates((all) => {
@@ -466,22 +596,42 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     prune(t);
     data.today.ids = [...todayIds];
     dirty = false;
-    let theirs = null;
-    try {
-      const buf = await store.get(KEY);
-      theirs = buf ? JSON.parse(buf.toString()) : null;
-    } catch (e) { dirty = true; log(`stats: not read before the write: ${e.message}`); return false; }
-    // From here to the put nothing waits, so a beat that comes meanwhile lands in the merged object.
-    const merged = theirs ? mergeStats(base, data, theirs) : data;
-    data = merged;
-    base = clone(merged);
-    todayIds.clear();
-    if (data.today?.day === day(now())) for (const id of data.today.ids ?? []) todayIds.add(id);
-    try { await store.put(KEY, Buffer.from(JSON.stringify(merged))); return true; } catch (e) {
-      base = theirs ? clone(theirs) : clone({ ...merged, people: {}, days: {}, reports: [] });   // the changes count again next time
-      dirty = true;
-      log(`stats: not written: ${e.message}`);
-      return false;
+    // Written with If-Match on the version read (If-None-Match when there was none), so a write of another machine or
+    // of the one-off scrub of the reports (scrub-reports.mjs) between the read and the write is merged in, not written
+    // over: on a 412 the object is read again and merged again, a few times at most; then the changes wait for the next
+    // flush. A store without versions (the tests' memory store) is written as before.
+    const versioned = typeof store.getWithEtag === 'function';
+    for (let tries = 1; ; tries++) {
+      let theirs = null, etag = null;
+      try {
+        if (versioned) {
+          const got = await store.getWithEtag(KEY);
+          theirs = got ? JSON.parse(got.body.toString()) : null;
+          etag = got?.etag ?? null;
+        } else {
+          const buf = await store.get(KEY);
+          theirs = buf ? JSON.parse(buf.toString()) : null;
+        }
+      } catch (e) { dirty = true; log(`stats: not read before the write: ${e.message}`); return false; }
+      // From here to the put nothing waits, so a beat that comes meanwhile lands in the merged object.
+      const merged = theirs ? mergeStats(base, data, theirs) : data;
+      data = merged;
+      base = clone(merged);
+      todayIds.clear();
+      if (data.today?.day === day(now())) for (const id of data.today.ids ?? []) todayIds.add(id);
+      const lost = () => { base = theirs ? clone(theirs) : clone({ ...merged, people: {}, days: {}, reports: [] }); };   // the changes count again next time
+      let written;
+      try {
+        written = await store.put(KEY, Buffer.from(JSON.stringify(merged)), versioned ? (etag ? { ifMatch: etag } : { ifAbsent: true }) : undefined);
+      } catch (e) {
+        lost();
+        dirty = true;
+        log(`stats: not written: ${e.message}`);
+        return false;
+      }
+      if (!versioned || written !== null) return true;
+      lost();                                        // another writer came first: read again, merge again
+      if (tries >= FLUSH_TRIES) { dirty = true; log(`stats: not written: the object changed ${tries} times meanwhile; the next flush tries again`); return false; }
     }
   }
 
@@ -523,7 +673,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       },
       days,
       people: people.sort((a, b) => b.last - a.last),
-      reports: await (async () => { const st = await states(); return data.reports.slice(0, 100).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open' })); })(),
+      reports: (await errorsList()).slice(0, 100),
     };
   }
 
@@ -541,14 +691,16 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 
 // The store of an S3 client (s3.mjs): getBuffer and put; head and presign for the saves that players send.
 export function statsStore(s3) {
   if (!s3) return null;
-  return { get: (key) => s3.getBuffer(key), put: (key, buf) => s3.put(key, buf, { type: 'application/json' }),
+  return { get: (key) => s3.getBuffer(key), getWithEtag: (key) => s3.getWithEtag(key),
+    // ifMatch, ifAbsent (s3.mjs): null when another version is there
+    put: (key, buf, opts = {}) => s3.put(key, buf, { type: 'application/json', ...opts }),
     list: (prefix) => s3.list(prefix), delete: (key) => s3.delete(key), head: (key) => s3.head(key),
     putFile: (key, v, type) => (v?.path ? s3.putFile(key, v, { type }) : s3.put(key, v, { type })),
     ...(s3.presign ? { presign: (method, key, opts) => s3.presign(method, key, opts) } : {}) };

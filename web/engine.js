@@ -5,14 +5,43 @@
 export const hasJspi = () => typeof WebAssembly === 'object'
   && typeof WebAssembly.Suspending === 'function' && typeof WebAssembly.promising === 'function';
 
+// A test switch for the owner: the Asyncify build even in a browser that has JSPI (an iPhone on iOS 27, to try the
+// cache reads of the Asyncify engine). ?engine=asyncify in the address, or localStorage cm0102-engine = asyncify; the
+// address wins, so ?engine=jspi (or ?engine=, or any other word) is the normal choice again. As ?vault=0 it keeps
+// nothing: the address is read at each load. Returns 'asyncify' or null.
+export function forcedEngine(search = typeof location === 'object' ? location.search : '', stored) {
+  const q = new URLSearchParams(search).get('engine');
+  if (q !== null) return q.toLowerCase() === 'asyncify' ? 'asyncify' : null;
+  if (stored === undefined) { try { stored = localStorage.getItem('cm0102-engine'); } catch { stored = null; } }
+  return stored === 'asyncify' ? 'asyncify' : null;
+}
+
 // The JSPI build where the browser has JSPI, else the Asyncify build; with neither that fits, the first (the page's
 // requirements then say why it cannot run). A build whose kind is unknown (no CMakeCache.txt) counts as JSPI.
-export function pickEngine(info, jspi = hasJspi()) {
+// forced = 'asyncify' (forcedEngine) takes the Asyncify build when the server offers one, marked forced; with none
+// offered it is the normal choice (the switch does nothing).
+export function pickEngine(info, jspi = hasJspi(), forced = forcedEngine()) {
   const list = info.engines ?? (info.engine
     ? [{ base: '/engine/', suspend: info.suspend ?? null, version: info.engineVersion, bytes: info.engineBytes ?? 0 }] : []);
-  return (jspi && list.find((e) => e.suspend !== 'asyncify')) || list.find((e) => e.suspend === 'asyncify') || list[0] || null;
+  const asyncify = list.find((e) => e.suspend === 'asyncify');
+  if (forced === 'asyncify' && asyncify) return { ...asyncify, forced: 'asyncify' };
+  return (jspi && list.find((e) => e.suspend !== 'asyncify')) || asyncify || list[0] || null;
 }
 
 // The address of one of the engine's files (cm0102_recomp.js or .wasm) in the chosen build, under its version: the
 // browser and the service worker keep it for good.
 export const engineUrl = (engine, name) => `${engine.base}${name}?v=${engine.version}`;
+
+// Whether this engine reads the large game files from the browser's cache (web/README.md, "The game files out of
+// memory"), or every file comes into memory. JSPI: where the browser has WebAssembly.Suspending. Asyncify: as the server
+// says (CM_ASYNCIFY_READS, files.json asyncifyReads): webkit (an iPhone, iPad or Safari: the webkit flag), all, or memory
+// (the switch back, every file in memory); a server from before says nothing, which is memory. Report 7ksrt3.
+// An Asyncify engine chosen with ?engine=asyncify (chosen.forced) reads from the cache whatever the browser and the
+// server say, on a computer too (the test is the point); an engine built before 8 December 2026 still falls back to memory.
+export function readsFromCache(info, { suspending = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function', webkit = false } = {}) {
+  const chosen = info?.chosen;
+  if (chosen?.suspend === 'jspi') return suspending;
+  if (chosen?.suspend !== 'asyncify') return false;
+  if (chosen.forced) return true;
+  return info.asyncifyReads === 'all' || (info.asyncifyReads === 'webkit' && webkit);
+}

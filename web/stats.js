@@ -14,6 +14,8 @@
 // (the sign-in dialog says so) unless the browser said No before; an older one is told once (loader.js, the notice).
 
 const BEAT = 60000, TICK = 5000, IDLE = 5 * 60000, MAX_REPORTS = 3;
+import { withoutNames } from './redact.js';
+
 const ANON_KEY = 'cm0102-anon', CHOICE_KEY = 'cm0102-stats';
 
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -70,7 +72,7 @@ export function setStatsAllowed(on, { tell = false } = {}) {
 // info: files.json; state(): { saves, older, sets } as { n, bytes }; extra(): { engine, vault, cloud }; isRunning().
 // inPlay(): the path of the save the game has in play (report.js, watchSaveInPlay), or null: its name goes with a report,
 // only when signedIn() (an account: the support route can use it only then, and the privacy page says so; review C40).
-export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inPlay = () => null, signedIn = () => false, log = () => {} }) {
+export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inPlay = () => null, signedIn = () => false, names = () => [], log = () => {} }) {
   const mode = info?.stats?.mode ?? null;
   const session = uuid();
   let played = 0, lastInput = Date.now(), reports = 0;
@@ -112,7 +114,11 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
       reports++;
       let play = null;
       try { play = signedIn() ? String(inPlay() ?? '').split('/').pop() || null : null; } catch { /* no engine yet */ }
-      post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: String(message).slice(0, 500), log: lines.slice(-60), where,
+      // No name of a save or a data set in an automatic report (redact.js); the save in play goes as play, an account's only.
+      let known = [];
+      try { known = names() ?? []; } catch { /* no engine yet */ }
+      const [said, ...told] = withoutNames([String(message), ...lines.slice(-60)], known);
+      post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: said.slice(0, 500), log: told, where,
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },

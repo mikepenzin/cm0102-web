@@ -15,19 +15,28 @@ export function retryable(e) {
 // The server sends the file it has now, whatever version the address asks for: after a deploy, a tab opened before it
 // would get (and keep under its own version's address) another version's data. So a file whose version (X-CM-Version)
 // or size (the page's list) is not this page's is neither taken nor kept: the player loads the page again.
-// io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list.
-export async function gameFileBlob(io, url, path, size = null) {
-  const fromCache = async (cache) => {
-    const r = await cache?.match(url);
-    return r ? r.blob() : null;
+// io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list. fresh: the Blob given before
+// failed at a read (vault.js readForGame: WebKit's NotFoundError after the browser closed its storage, an iPad, 7 December
+// 2026), so the file comes from the server, not the cache, and replaces the cache's copy.
+// limitMs (the Asyncify engine, vault.js WAIT_LIMIT): the longest wait for the browser's cache, which then counts as one
+// that failed. Only the cache: a download from the server may take as long as it takes (195 MB of language.ldb on
+// mobile data; review C74, 8 December 2026).
+export async function gameFileBlob(io, url, path, size = null, { fresh = false, limitMs = 0 } = {}) {
+  // A wait for the cache, under limitMs when there is one: past it, the wait fails as a cache that failed would.
+  const capped = (p) => {
+    if (!limitMs) return p;
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`the cache took more than ${limitMs / 1000} s`)), limitMs); });
+    return Promise.race([p, late]).finally(() => clearTimeout(timer));
   };
-  try {
+  const fromCache = (cache) => capped((async () => { const r = await cache?.match(url); return r ? r.blob() : null; })());
+  if (!fresh) try {
     const b = await fromCache(io.cache());
     if (b) return b;
   } catch (e) {
     io.log(`page: the browser's cache did not give the game file ${path} (${e?.message ?? e}): it is opened again`);
     try {
-      const b = await fromCache(await io.reopen());
+      const b = await fromCache(await capped(io.reopen()));   // the open again too (review C75)
       if (b) return b;
     } catch (again) {
       io.log(`page: the browser's cache did not give the game file ${path} again (${again?.message ?? again})`);

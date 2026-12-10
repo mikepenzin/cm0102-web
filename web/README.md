@@ -11,6 +11,11 @@ Chrome tab: web/loader.js ─ downloads ─▶ the game files into the engine's 
 web/server.mjs: serves the page, the engine and the clean files, nothing else
 ```
 
+Code map: run `node web/codemap.mjs` (0.1 s), then read `docs/CODEMAP-web.md` (this folder: file, comment, declarations
+with line numbers; read it first) and `docs/CODEMAP-engine.md` (the C). They are generated per session and git-ignored,
+not committed: any edit of a file moves its line numbers, so regenerate before reading. `test/codemap.test.js` covers
+the scanner.
+
 ## Run it on a Mac, step by step
 
 You need the CM 01/02 Bosman Edition app in Applications (its game folder holds the clean files), Homebrew, and
@@ -197,8 +202,21 @@ The page's own reads of them (the editor copies the game's database for New data
 (`readBytes`). Measured with the live engine and the real files (21 November 2026): the first screen with a JS heap of
 30 MB instead of 497 MB and the tab's process 504 MB instead of 936 MB; a new game and a holiday 792 MB at the most
 instead of 1151 MB; a start from the cache 1.7 s, its files ready in 0.4 s instead of being read. With `-seed 7` the
-game's own dump of its first news screen is the same, byte for byte, as before. Without JSPI (the Asyncify engine of
-Safari and the iPad, before JSPI), without a cache (an http address that is not this computer), or when the engine's
+game's own dump of its first news screen is the same, byte for byte, as before. The Asyncify engine (Safari and every
+iPhone and iPad browser before iOS 27) does the same since 8 December 2026: its open and read are Asyncify imports
+(`ASYNCIFY_IMPORTS` in `web.cmake`), so a wait for the cache unwinds the game's stack as its sleep does, and the page
+hooks them through the engine's `Module.Asyncify` (`vault.js`, `asyncifyImport`). An iPhone's tab (Chrome, the Asyncify
+engine) held all 467 MB of game files and iOS closed it while a new game was created (report 7ksrt3). Only the game
+files: the saves stay in memory on that engine (no vault, below). An Asyncify engine built before has no
+`Module.Asyncify` and is not hooked. Where it is on is the server's choice, `CM_ASYNCIFY_READS` (files.json
+`asyncifyReads`): `webkit` by default (an iPhone, iPad or Safari, where the tab's memory ran out; Firefox and other
+browsers without JSPI keep every file in memory), `all`, or `memory` (every file in memory, as before: the way back,
+with no rebuild, a restart of the server). A player's own way back is `?vault=0` (below). On that engine a wait for
+the browser's storage has a limit (`WAIT_LIMIT`, 30 s): a piece that does not come tries a fresh copy of the file once
+(from the server), a cache that does not answer counts as one that lost the file (the server again), and else the game
+gets a read error and the log says why, so a read the browser never ends cannot hold the game for good. A download
+from the server has no limit: 195 MB of language.ldb on mobile data takes minutes (review C74).
+A server from before (no `asyncifyReads`) means `memory`. Without a cache (an http address that is not this computer), or when the engine's
 reads could not be hooked, every file comes into memory as before.
 
 **Where the saves live (the vault, `vault.js`).** IDBFS keeps every file of the user folder in memory and reads all of
@@ -359,6 +377,13 @@ tab visible and an input in the last 5 minutes), how many saves, older copies an
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
 page needs). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
+An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
+Reports stored before that are scrubbed once by `scrub-reports.mjs` on a machine of the site (`fly ssh console -C "node
+/app/web/scrub-reports.mjs"`, a dry run that prints counts only; `--write` for the run): the message and log of each
+automatic report and its entry in `stats/stats.json`, with the patterns and, for an account, its cloud save and data set
+names; each object written with If-Match, nothing deleted, a second run changes nothing. A machine that still holds an
+entry as it was takes the stored one at its next write (`mergeStats`), and each write of the object is made with
+If-Match on the version it read (read again and merged again on a 412, 3 tries a flush), so the names do not come back.
 The game's own fatal errors show a box "Error" with only "v3.9.68 <source>..cpp <line>" and then exit with -1 (419
 sites in the original, each `gui_show_message_box` 0x5e8290 then `exit(-1)` 0x945934). The runtime logs every box of
 the game with its caller, and a fatal one with the return addresses on its stack (`waits.c`), and the page's error box
@@ -381,7 +406,15 @@ Each write reads the object again and adds what its machine counted since (`merg
 
 `/admin` has five tabs (the address's `#overview`, `#people`, `#members`, `#errors`, `#library` opens one). Members:
 every Buy Me a Coffee membership the webhook told the server of, signed in or not (`members/`), and the last
-notification with what came of it (`coffee/last.json`, no email). Overview: what to look
+notification with what came of it (`coffee/last.json`, no email); each row names the account whose Google email is
+the membership's (Account) and the one an admin linked it to (Linked to). **Link** gives a supporter who pays Buy Me a
+Coffee with another email than their Google sign-in the membership's level: the admin pastes the account id (People,
+`g:…`); the link is a file of its own, `links/<id>.json` `{ sub, member: the hash of the membership's key, by, at }`, no
+email (`cloud.linkMember`, `POST /api/admin/member-link`). `planOf` counts a linked membership that runs as the
+account's paid level, so its renewals and its end follow, as an own one's do (a gift did not). One account per
+membership (a second is refused with 409, naming the first), one membership per account (a new link replaces it);
+Unlink takes it away. The 6-hourly sweep keeps a linked record that is over; deleting the account removes its link and
+keeps the membership record (and, as for its own, refuses while a linked membership renews). Overview: what to look
 at (reports sent by players, reports in the last 24 hours, a message that comes again, databases with no picture), the
 totals (people, accounts and anonymous, active today, in 7 and 30 days, hours played, saves, older copies, data sets,
 errors) and four charts of the last 7, 30 or 90 days (people active a day, hours played, new people, error reports),
@@ -446,6 +479,18 @@ machine takes 200 reports, 40 saves and 4 GB a day, and the server checks a save
 and announced size) before it reads a byte of it. The
 admin page marks such a report "Sent by the player", shows the note and the save, and Download the save gets it from
 the bucket (a link for an hour) and unpacks it under its own name. Reports and saves go after 90 days.
+
+**Answers to reports (`answers.js`, `stats.mjs` `setAnswer`; 8 December 2026).** The admin page's Errors tab has an
+Answer button on each report: the text (2000 characters at most, English as written, no personal data: the box says
+so) goes to `reports/answers.json`, by the id the report itself carries (`g:<sub>` for an account, `a:<uuid>` for a
+browser); a report with no id (`a:unknown`) can't be answered. `PUT /api/admin/report-answer { key, text }` (an empty
+text takes it away) is the admin's only: the admin page (`x-cm`, same site) or the admin token, not the support token.
+The page asks `GET /api/report/answers` at its start and at each change of account: the signed-in account's answers by
+its session, and this browser's by its id (`?anon=`, sent only when the statistics are allowed, as the reports). An
+answer not seen yet gives a toast once a visit and the dot on Help's button; Help lists the answers (as text, never
+HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the page's own ids only). A new text is unseen
+again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
+deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there
@@ -587,9 +632,9 @@ store does not answer a page
 **Who has cloud saves.** The accounts in `CM_CLOUD_USERS`, every account with `CM_CLOUD_FOR=everyone`, and the
 Google emails with a running Buy Me a Coffee membership of a level that gives them (`members/<sha256 of the
 email>.json`, Payments, below), the accounts whose record in the store (`accounts/<id>.json`) says `"plan": "cloud"`
-until `planUntil`: an older Paddle subscription sets that, or you by hand in the Tigris console. And the accounts an admin gave Cloud
+until `planUntil`: you set that by hand in the Tigris console. And the accounts an admin gave Cloud
 Saves on the admin page (Give, in the Cloud Saves column of People): the record then holds `"given": { by, at }`, a
-field of its own that Paddle's events leave as it is, and Take back removes it. A gift is as good as a payment: the
+field of its own, and Take back removes it. A gift is as good as a payment: the
 player's Account dialog says "Given to this account", from the page's next load.
 
 **What players see.** The start box of a first visit, the Account dialog and Saved games show the two plans: Free
@@ -600,7 +645,7 @@ email to join with; the button opens the membership page of Buy Me a Coffee in a
 The page then asks the server every 5 seconds for 20 minutes, and at once when the player comes back to its tab, and
 turns Cloud Saves on by itself once Buy Me a Coffee's webhook has come; the running game's saves go up. A member has a
 Your membership button (Buy Me a Coffee: change, pause, cancel); a member of a level without Cloud Saves is told so.
-An account of an older Paddle subscription keeps Manage subscription (Paddle's portal). After the first save in a browser, a
+After the first save in a browser, a
 player without Cloud Saves gets one message about them.
 
 **Payments (Buy Me a Coffee).** Cloud Saves are sold as a membership on Buy Me a Coffee, paid by the month or by the year. Its webhook
@@ -609,8 +654,18 @@ secret, `billing.mjs`) names the supporter's email; the server keeps the members
 (`members/<sha256 of the email>.json`: the email, the membership's id, level, state and the end of its period; no
 name, no amount), so a player may join before signing in. Delete account keeps that record while the membership still runs (a
 cancel for the period's end), so signing in again gives the level back at once, with no second welcome; one that is
-over goes with the account. A record that is over and whose email no account has is deleted by a sweep, each 6 hours
-(`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The account whose Google email is that email has Cloud
+over goes with the account, removed only at the version read (as the sweep below), and a record that changed
+meanwhile is read and checked again: a renewal that makes it renew again stops the deletion with "Cancel your Buy Me a
+Coffee membership first", and nothing of the account goes (`test/deleteetag.test.js`). A record that cannot be read,
+or a removal that fails, answers 503 "try again in a minute" and deletes nothing (review C57). A record that is over and whose
+email no account has is removed by a sweep, each 6 hours
+(`cloud.mjs` `sweepMembers`; privacy page, "Deleting your data"; tests `test/memberdelete.test.js`). The sweep removes
+only the version it read, so a renewal that Buy Me a Coffee writes meanwhile stays: a DELETE with If-Match on its ETag
+where the store honours that, else a conditional PUT that blanks the record (`{ on, swept }`, nothing of the member)
+and keeps the key; a blank is removed a day later, by the sweep, only if a second read finds that very blank (review
+C58). The server finds out which at its first sweep, on a scratch key, and says so in the log ("the store
+honours If-Match on DELETE" or "does not"). Tigris documents If-Match on PutObject; for a DELETE its docs say only
+that a failed condition answers 412 (`test/membersweep.test.js`). The account whose Google email is that email has Cloud
 Saves while the membership runs: an active one to the end of its period plus three days (for the renewal's webhook),
 one canceled for the period's end until then, a paused or canceled one none. Its level counts as a site level
 (`CM_LEVELS`, "Levels and early access" below): Squad Player and up have Cloud Saves. An older event of the same membership than the last one (a retry) changes nothing; a test
@@ -624,27 +679,8 @@ the admin page. An account with a running membership cannot be deleted until it 
    Send test event: `fly logs` shows `Buy Me a Coffee test event …: the signature holds`.
 3. The settings below (`BMC_*`, `CM_COFFEE_URL`, `CM_SELLER`, `CM_CONTACT`).
 
-**Payments (Paddle, older subscriptions).** With `BMC_WEBHOOK_SECRET` set, the page sells memberships only; Paddle's
-webhook and Manage subscription keep working for the subscriptions bought through it while `PADDLE_*` stay set.
-Paddle is the merchant of record: it sells the subscription, takes the payment and the sales
-tax and VAT, and tells the server with signed webhooks (`billing.mjs`). The server keeps no payment data: the
-subscription's id, customer id and state in the account record. An active subscription gives Cloud Saves to the end
-of its billing period plus three days (for the renewal's webhook), a past-due one a week, a canceled or paused one
-none; a cancel for the end of the period keeps them until then. An account with a running subscription cannot be
-deleted until the subscription is canceled. In Paddle (start in the sandbox, `sandbox-vendors.paddle.com`):
-
-1. Catalog, Products: Cloud Saves, with a price of $5 a month (recurring). Keep the price id (`pri_...`).
-2. Developer tools, Authentication: a client-side token (`test_...` in the sandbox, `live_...` for real), and, for
-   Manage subscription, an API key with the permission `customer_portal_session.write`.
-3. Developer tools, Notifications: a destination `https://<your-app>.fly.dev/api/paddle/webhook` with the events
-   `subscription.created`, `subscription.updated`, `subscription.activated`, `subscription.canceled`,
-   `subscription.past_due`, `subscription.paused` and `subscription.resumed`. Keep its secret key.
-4. Website approval (My account, Settings, or Checkout): the domain `<your-app>.fly.dev`. Paddle checks the site: the
-   pricing, terms, refund and privacy pages are there, named in `CM_SELLER` and `CM_CONTACT`, and the terms say Paddle
-   is the merchant of record. Once it is approved, Checkout settings, Default payment link: `https://<your-app>.fly.dev/`.
-   Without both, Paddle's checkout opens with "Something went wrong".
-5. The settings below (`PADDLE_*`, `CM_SELLER`, `CM_CONTACT`). For real payments, repeat 1 to 3 in the live account
-   and leave out `PADDLE_ENV`.
+**Paddle** was the first way to pay, and was removed on 7 December 2026: no one had a subscription through it. Its
+route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way to pay.
 
 **Set it up** (once). It is off until all of these are set; the server says at the start which ones are missing.
 
@@ -672,15 +708,14 @@ deleted until the subscription is canceled. In Paddle (start in the sandbox, `sa
 | `CM_MOVE_DATE` | the first day of the move to a new address, YYYY-MM-DD ("The move to a new address"); unset: no move |
 | `CM_MOVE_TO` | the new address of the move (default `CM_PUBLIC_URL`) |
 | `CM_MOVE_OLD` | the old addresses, comma separated (default `https://<FLY_APP_NAME>.fly.dev`) |
+| `CM_MOVE_STOPS_MONTHS` | months the old address runs the game (and Cloud Saves) from `CM_MOVE_DATE`, then only the move card (default 3) |
+| `CM_MOVE_ENDS_MONTHS` | months after which the old address sends visitors on (301; default 5; `none`: never; never before the stop) |
 | `CM_CLOUD_USERS` | emails with cloud saves, comma-separated |
 | `CM_CLOUD_FOR` | `everyone`: every signed-in account has cloud saves |
 | `CM_PRICE` | the monthly price of the Squad Player level on Buy Me a Coffee, which the page and the pricing page name (default `$5 a month`). No page names another level's price, and the terms name no amount: each level's price is its own there |
-| `PADDLE_CLIENT_TOKEN`, `PADDLE_PRICE_ID`, `PADDLE_WEBHOOK_SECRET` | Paddle's checkout: the client-side token, the price id (more than one, comma-separated, are all taken; the first is sold), the notification destination's secret |
-| `PADDLE_ENV` | `sandbox` for Paddle's sandbox; unset for real payments |
-| `PADDLE_API_KEY` | for Manage subscription; without it the button leads to paddle.net |
 | `CM_SELLER`, `CM_CONTACT` | your name and contact email, on the terms, refund, privacy and pricing pages; the name also ends the footer "Made with ♥ by …" of those pages and of the game's page (a strip under the game; not in full screen or on a short screen) |
 | `CM_YOUTUBE_URL` | the YouTube channel of the how-to videos (an `https` address of youtube.com or youtu.be): "Video guides" in the game page's footer and a line in Help |
-| `CM_UPGRADE_URL` | without Buy Me a Coffee and Paddle: where "Get Cloud Saves" leads |
+| `CM_UPGRADE_URL` | without Buy Me a Coffee: where "Get Cloud Saves" leads |
 | `BMC_WEBHOOK_SECRET` | the signing secret of the Buy Me a Coffee webhook; with it (and a membership page) Cloud Saves are sold as a membership |
 | `BMC_MEMBERSHIP_URL` | the membership page (`https://`); default `CM_COFFEE_URL` + `/membership` |
 | `CM_LEVELS` | the Buy Me a Coffee level names (or ids), lowest first, comma separated, any case: the first is Supporter, the second Squad Player, any later one Club Legend (default `Supporter,Squad Player,Club Legend`); a level not in it counts as Supporter |
@@ -782,7 +817,7 @@ game's code addresses: `docs/research/2026-11-10-save-editor.md`.
 Every account has a level (`levels.mjs`), each with everything below it: **Free** (what everyone gets), **Supporter**
 (the same, as a thank-you), **Squad Player** (Membership: Cloud Saves and the full Scout) and **Club Legend** (Squad
 Player, and early access). A player with no account is Free. The level is the highest of: the running Buy Me a Coffee
-membership of the account's email (its level through `CM_LEVELS`), a Paddle subscription (Squad Player), a gift of the
+membership of the account's email (its level through `CM_LEVELS`), a gift of the
 admin page (Squad Player or Club Legend; `grants/<id>.json`, one kept before levels is Squad Player), the server's
 lists (`CM_CLOUD_FOR`, `CM_CLOUD_USERS`, a plan set by hand: Squad Player) and being an admin (Club Legend, so the
 admin sees what Club Legends see). `/api/me` says `user.level` (`free`, `supporter`, `squad`, `legend`); `user.cloud`
@@ -881,6 +916,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
+| `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) and the Create player tab | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again", "Create player: the form") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
@@ -893,7 +929,9 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `hidden-attributes` | Settings, Patches row; the game: a player's profile has the 4th column of hidden attributes | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/hidden_column_run.py` ("the profile has the eleven hidden values more") |
 | `all-jobs-together` | Settings, Patches row; the game: Job Information lists the clubs' jobs too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases jobs` (start.sav) |
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
+| `history-appearances` | Settings, Patches row; the game: Player History's career list shows appearances as one number, or league only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases history` (start.sav after a holiday) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
@@ -986,6 +1024,14 @@ as the Scout's potential; a free player sees the Membership invitation. A featur
 (`STAFF_JOBS`, the names of `database_get_job_name` 0x53ad0f) shows one job's staff, best first by current ability:
 the save's scouts, physios, chairmen and the rest; a row shows the club and the job.
 
+A human manager's card starts with his **Name** (`writeManagerName`, 8 December 2026), under the same gate: first name
+and surname, 25 letters each (the size of the game's Enter Name entry, 0x1a at 0x8210b7 and 0x8211b2), written in
+place into his own first and second name rows (the last rows of the name tables, load_database 0x52a9d3) and into his
+place in the save summary (build_save_game_summary 0x591f80, general.dat +4: 16 places of 0x78 bytes from +0x7e4,
+the full name then the club), which the game writes again at each save. Nothing else of his row changes; his common
+name stays blank, as Enter Name leaves it. Refused: a blank name, a letter the game cannot show (Latin-1 only), and
+name rows that are not his own (an edited data set). News keeps ids, not text, so old news shows the new name.
+
 Like GK's Edit Player/Staff screen for a non-player (docs/research/2026-11-26-manager-editor-fields.md): his home,
 current and world reputation (nonplayer.dat +0x08, +0x0a, +0x0c) and preferred formation (+0x43); the bytes the game
 keeps hidden, as a playing style (Attacking, Directness, Free Roles, Marking, Offsides, Pressing, Coaching Technique)
@@ -1033,13 +1079,17 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   sets. The game's own data stays as it is.
 - Search a player, then change his names, nationality, club, contract end, ability, positions, attributes and
   Determination. The numbers are those of the database: 0 to 20, where 0 means the game sets the attribute when a new
-  game starts (most players of the data have 0s).
+  game starts (most players of the data have 0s). The form says how the game uses them: at a new game it sets the
+  level of a player's attributes from his current ability (CA), so the attributes give his shape (the spec of Create
+  your own club, point 3).
 - Dates as the game uses them: an Update Team database keeps them years early (a player born in 2007 is in the data
   as born in 1982), and the game moves them when a game starts. The editor measures that shift as the runtime does and
   shows the real dates (born 2007), with a note; it writes the data's own dates back
   (`docs/research/2026-11-10-data-set-editor.md`, "Dates of an Update Team database").
 - **Add a player** to any club, or as a free player. A club takes 50 players at most.
 - **Save the data set** writes the changed files; the data set's other files stay.
+- On a phone the head's Save button reads "Save (23)" (the full label is its title), so Close stays in view (the owner,
+  7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
@@ -1087,8 +1137,71 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 - With Cloud Saves, the data sets go to the cloud too (zips in Tigris, `CM_CLOUD_MAX_SETS`, 5 by default, 48 MB each
   at most) and come to the other devices once their game is up; a data set changed on two devices is kept twice.
 
-Players are added only to the format of the game's own data, not to Update Team data sets. The facts, with the game's
-code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
+Players are added to data sets in the game's own layout (format 1: the game's data and copies of it) and in the Update
+Team's (format 2: every Update Team data set of the Library, and its 3.9.60 and 3.9.65 originals): there a new person
+also gets a preferences row (table 22), and adding one is behind Create club's early access (`own-club`), whose writer
+it shares. `DataSet.layoutProblem` reads the layout first; a layout the page does not know gets one line ("This data
+set's layout is not supported yet …") in place of Create club, Create player and Add a player, and nothing is written;
+its players can still be edited. The facts, with the game's code addresses and the checks:
+`docs/research/2026-11-10-data-set-editor.md` and `docs/research/2026-12-09-update-team-create.md`; on real Library data
+sets: `test/ownclub-format2-real.test.js` (`CM_UT_DIR`).
+
+**Create club (`ownclub.js`; features.js `own-club`, Club Legends first).** A data set's tab in Squad Hub, beside
+Players (`docs/features/ideas/create-your-own-club/README.md`; the owner approved the screens on 7 December 2026). Four
+steps, each with its button in the same place (the panel's title row): **Club** (a nation, a league, the club whose
+place the new club takes; key clubs greyed with "The game itself looks for this club"), **Style** (Professional,
+Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 16 to 30 players), **Details** (name,
+short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
+status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
+makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
+CA and Make him again. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
+no nation with half of its clubs) is listed under each of its nations with a warning that a club made there plays in no
+league fixtures, and its squad is fitted to the clubs of the made club's own nation in it (`clubgen.js`
+`mixedDivision`; the owner, 8 December 2026); when they have no players, to that nation's clubs anywhere, and when it
+has no other club, to the whole division (C63). The warning says which. The step line's steps are links once they can be reached (Club; Style and Details once a club is picked; Squad
+once it is made), on a computer in the panel and on a phone above the squad list (C66); going to a step changes
+nothing until its button is pressed. Back to Details after the squad: the details are applied again and the squad stays. Save the
+data set (the bar's button) writes it all; the tab then starts again. The key clubs come from the player's own
+`cm0102.exe` (`/game/cm0102.exe`); a file the page cannot read stops the tab with a line. Check:
+`test/ownclub-check.mjs` (desktop and phone, the button heights and places, early access; run again on data in format 2
+and in a layout the page does not know); shots on the game's own
+data: `test/ownclub-shots.mjs <game folder> <out>`.
+
+**Create player (`ownclub.js` `mountOwnPlayer`; the same key `own-club`).** A data set's tab beside Create club (the
+spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
+the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
+any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
+made there since the data set was opened, each opening in the player editor. Check: `test/ownclub-check.mjs`
+("Create player: the form", "the player is made").
+
+**Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `takeOver` makes a club of
+club.dat the player's new club in its place: names, reputation, cash, professional status, kit and its ground's name
+and capacity (a ground that another club or national team names too is copied first, so theirs stays); its players
+are released (no club, no job: free agents at a new game). It keeps the club's row, nation and division, so every
+league keeps its count. `takeOverProblem` refuses a **key club** (below), a national team, a club with no league
+and an Update Team data set. The cash counts only below 1.5 x reputation squared (`cashLimit`). `addMade` writes a
+made player with name rows the tables already have (no name row added, no count moved); `dropMade` takes the last
+made players out again (Make again). Key clubs: `keyClubNames` reads the 366 names of the game's key club chain from
+the player's own `cm0102.exe` (the addresses of `g_key_club_chain`, `src/cm3/key_ids_table.c`; a test keeps them
+equal), compared as the game does (ASCII case only). Tests: `test/ownclub-writer.test.js`; on the game's own data
+`CM_GAME_DIR=… node --test test/ownclub-real.test.js` (Exeter City taken over with 22 made players: every other byte
+unchanged). Format 2: `test/dataset-format2.test.js` (the new rows, Make again, layouts the page does not know: nothing
+written); on Library data sets `CM_GAME_DIR=… CM_UT_DIR=<set>[:<set>…] node --test test/ownclub-format2-real.test.js`
+(a club taken over with 22 made players and one Create player in each: every other byte unchanged, Make again undoes it).
+**Create your own club: the squad generator (`clubgen.js`).** Built in parts
+(`docs/features/ideas/create-your-own-club/README.md`). `makeSquad(ds, club, { style,
+size, seed })` makes 16 to 30 made players (22 by default: a 4-4-2 team first, then the rest; three goalkeepers in
+22) for the club's league, read from the data set itself (`leagueProfile`: the CA and PA of the league's players, its
+foreign share and nations, its clubs' reputations). Styles, by percentile of the league's CA: Professional (best 11 at
+about P75, the rest P40), Semi-professional (P50, P20), Amateur (P25, P10, ages 18 to 36), Youth-driven (5 or 6 older
+players at P50 to P75, the rest 17 to 21 with the league's PA at P60 to P95 and CA by the game's youth rule, below the
+league's median). PA from CA by age as in the data; attributes from a donor of similar CA and position, as the game
+fills an attribute of 0; names from the rows of the player's nation, picked as the game picks them, never a pair a
+real person has. The same seed gives the same squad; `makePlayer` makes one slot again. `clubDefaults` gives the made
+club's reputation (from its league's clubs), cash (below what the game uses) and status by style. Tests:
+`test/clubgen.test.js`; on the game's own data `CM_GAME_DIR=… node --test test/clubgen-real.test.js` (every style in its
+band in six leagues, three seeds each).
 
 ## The page around the game
 
@@ -1126,6 +1239,28 @@ code addresses and the checks: `docs/research/2026-11-10-data-set-editor.md`.
     Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
+  - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
+    memory over 1 GB adds "page: probably closed by iOS for memory: …" to the report (`memoryStopLines`; report 7ksrt3,
+    8 December 2026). The engine's memory is its reserve, 1,856 MB once the game runs, so on those devices nearly every
+    foreground stop after the start gets the line: it names the likely cause, it does not measure it. Numbers only, no
+    save name.
+  - More diagnostics (8 December 2026, nothing a player sees): the breadcrumb's phase is also "loading save" (the size of
+    the save the engine reads while the game says "Loading game data"; one log line at the load), "editor open" and
+    "editor writing" (Squad Hub: the players of the set or save open and the bytes written; `editor.js` `onActivity`).
+    The log gets a line at pagehide, visibilitychange (hidden or visible) and freeze, with the seconds since the page
+    started (`lifecycleLine`; the last two also write the mark's tail at once), and at the start the device's memory
+    (`navigator.deviceMemory`, "not given" where the browser lacks it: Safari). English log text, numbers only.
+  - The download breadcrumb (9 December 2026, the owner's iPhone: restarts in the first download, then "stopped while
+    starting the engine" with an empty log): from Start to the game's first step the mark also keeps where the start
+    was (`dl`: the phase, download, engine load, files install, user folder or engine main; the bytes; the files done;
+    the game files in flight with their bytes; the connections; the trial compile: running, done, skipped or failed),
+    written at once on a change of phase, a large file begun or done and the compile's end (with the log's last lines,
+    as the heartbeat does), else at most once a second. The next visit's report says it ("page: the start at the last download breadcrumb …", `downloadLines`).
+    Numbers and the paths of game files only.
+  - WebKit (Safari, every browser of an iPhone or iPad; `webkitCuts` in `loader.js`): the game files come on two
+    connections instead of six, language.ldb (204 MB) on its own with no other file at the same time, and an iPhone or
+    iPad skips the trial compile of the engine (a second copy of the 58 MB Asyncify engine in the tab's memory). The
+    engine log says so ("page: WebKit: 2 connections, …"). The same files and the same engine: only how they come.
 - A start that stops on an error before the game loads the page again once, then shows "The page did not start" with
   the message. A page that the service worker gave from its copy (a server slow to wake) gets the copy's scripts too.
 - The browser asks before the page is left while a game runs, and the screen stays on.
@@ -1196,8 +1331,11 @@ Options has two groups:
 
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
-attributes (`chairman-attributes`), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
-option that changes the game's decisions, docs/research/2026-12-05-board-veto.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
+option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Pause on injury (`pause-injury-levels`: Off, Game's own warnings, Bigger knocks,
+Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as off, on, knocks_20 (strength 20 and up) and every_knock; injury_pause.c. It was a switch in the game's box for
+everyone, so its lock is partial: Off and On stay open to every player on the page and in the box, and only the two new
+levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that count): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
@@ -1568,6 +1706,11 @@ page's choices stay at the old address until they are moved. One server serves b
 (YYYY-MM-DD) starts the move, `CM_MOVE_TO` (else `CM_PUBLIC_URL`) is the new address, `CM_MOVE_OLD` (else the app's
 fly.dev address) the old ones; `files.json` gives the page the move and its dates.
 
+The months below are the defaults; `CM_MOVE_STOPS_MONTHS` and `CM_MOVE_ENDS_MONTHS` (`none`: never sent on) change
+them, so the card's dates stay true (move.js `moveFromEnv`). The owner's period (8 December 2026): 12 months of the
+game and Cloud Saves at the old address, then the card only, never sent on (`CM_MOVE_STOPS_MONTHS=12`,
+`CM_MOVE_ENDS_MONTHS=none`).
+
 - From the day, for three months: both addresses run the game. The old one shows the move card above the start box:
   Move my saves (or Go to the new address when this browser keeps nothing), and Later (back after a day). The card
   names the last day.
@@ -1575,6 +1718,15 @@ fly.dev address) the old ones; `files.json` gives the page the move and its date
 - After five months the server sends every request to the old address on to the new one (301), Fly's check aside.
   Saves still left at the old address in a browser stay in that browser, out of the page's reach.
 - `www.` of the public address goes on to the address itself (the sign-in knows only that one).
+- Until then (8 December 2026) the old address is a site of its own for the cloud (cloud.mjs `origin`): a change from its
+  page (the Origin of the address the request came to, and `x-cm`) is taken, its sign-in comes back to it and its
+  sign-out works, so a player there keeps Cloud Saves. For that, its Google callback
+  (`https://<old address>/auth/google/callback`) stays registered in Google's console, and the bucket's CORS rules keep
+  its origin (`corsOrigins`: the fly.dev address is in them by default), for as long as the old address runs (with
+  `CM_MOVE_ENDS_MONTHS=none`: for good). Only the addresses the move lists, from its day until it sends visitors on;
+  any other Origin is refused as before. A refusal names the site
+  (`site`, CM_PUBLIC_URL), and the page then says "Cloud Saves work at {site}: open the game there." in place of "sign
+  in again" (account.js).
 
 Move my saves opens the new address (`/?move=1`), and the two pages talk with postMessage, each checking the other's
 address (the new page takes records only from the old addresses and only from the page that opened it). The records go
@@ -1604,7 +1756,8 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
 no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (the page tries the engine's own plan:
 768 MB, grown to 1,856 MB, with a 4 GB maximum). After Start it compiles the engine once, before the game files
-download, so a browser that lacks a WebAssembly feature of the engine stops there. A device with no mouse, or a
+download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
+memory: there such a browser stops at the engine's start). A device with no mouse, or a
 browser that keeps no data (a private window), gets a warning but may start.
 
 ## Other browsers
@@ -1614,6 +1767,19 @@ iPad or iPhone on iPadOS or iOS 27 runs it in every browser, Chrome included (al
 Safari, and every browser of an iPad on iPadOS 26 or before, need a second build of the engine, with Asyncify in place
 of JSPI. The server serves both, and each
 browser gets the one it can run (`web/engine.js`): JSPI where the browser has it, else Asyncify.
+
+A test switch: `?engine=asyncify` in the address (or localStorage `cm0102-engine` = `asyncify`) makes a browser that
+has JSPI run the Asyncify build too, when the server offers one; `?engine=jspi` (or `?engine=`) is the normal choice
+again, and the address beats the stored value. Like `?vault=0` it keeps nothing: the address is read at each load. A
+forced Asyncify engine reads the game files from the browser's cache (as an iPhone does by default), also on a
+computer and whatever `asyncifyReads` says; it keeps no saves vault, as the Asyncify build never does. The engine log
+says `chosen with ?engine=asyncify`. Without the option nothing changes.
+
+Test plan on an iPhone (iOS 27, Safari has JSPI): open the page with `?engine=asyncify` after the address; the Engine
+log (Help, Send report) starts with `page: engine /engine/asyncify/ (asyncify build, version …); chosen with
+?engine=asyncify`, and the report's engine field says `asyncify …`. Start, then create a new game (the step where iOS
+closed the tab); the log must say the game files are read from the cache, not held in memory. Saves of the vault move
+into the user folder for this visit (as with `?vault=0`) and come back into the vault on a visit without the option.
 
 ```bash
 cd ~/Projects/cm0102-web
@@ -1632,8 +1798,8 @@ What to know about the Asyncify engine:
 
 - It is larger and slower: Asyncify adds code to every function that may be on the stack when the game hands time
   to the page, and in the recompiled game that is nearly every function. The build takes longer too.
-- It has no vault (the vault opens a file while the game waits, which needs JSPI): every save, older copy and data
-  set file is in memory, as before the vault. A player with many saves can run the tab out of memory; Saved games,
+- It has no vault for the saves: every save, older copy and data set file is in memory, as before the vault. The
+  game files are read from the browser's cache in pieces, as with JSPI (The game files out of memory). A player with many saves can run the tab out of memory; Saved games,
   Download all and Delete keep the folder small.
 - The engine needs 1,856 MB of memory (Browser requirements). An iPad with little memory refuses it, and the page
   says so before it downloads anything. Try it on a real iPad before you tell players it works there.
@@ -1690,9 +1856,7 @@ What to know about the Asyncify engine:
   arithmetic; the sign-in (state, PKCE, a token for another app or with no verified email is refused), the cookies, the
   cloud saves API (conflicts, limits, checks, account deletion) and the sync plan; Buy Me a Coffee's signatures and
   membership events (join, by email in any case, before the sign-in, cancel for the period's end, pause, a retry, a
-  level without Cloud Saves, a test event, the account deletion); Paddle's signatures, the
-  subscription events (buy, cancel for the end of the period, a late event, the cancel), the portal link, and the
-  pricing, terms, refunds and privacy pages; the save editor's model (the run code, Date.cpp dates, the ratings of
+  level without Cloud Saves, a test event, the account deletion); the pricing, terms, refunds and privacy pages; the save editor's model (the run code, Date.cpp dates, the ratings of
   0x544380 and 0x5442f0 and the bytes for them, a saved game read and written with only its staff and player tables
   changed); the data set editor's model (names, clubs, a move that keeps the squad lists packed, a new player with the
   tables after him moved, refusals that leave nothing behind). The editors were also checked on the real 3.9.68 files:
@@ -1707,10 +1871,10 @@ What to know about the Asyncify engine:
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
-  Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does), Paddle.js and the
+  Google, the S3 store (`test/fakes.mjs`, which checks every request's signature as S3 does) and the
   engine: the plans in the start box, the sign-in from the start box and from a small window while the game runs, the
   saves of the cloud before the game starts, a save going up, Remove, a save changed on two devices, a second device,
-  sign-out, a free account that buys Cloud Saves while its game runs (checkout, webhook, the save goes up), and one
+  sign-out, a free account's plans on a server that sells nothing (no payment script loads), and one
   that joins as a Buy Me a Coffee member in another tab (webhook, Cloud Saves on by themselves, Your membership).
   Needs Playwright.
 - `CM_VIDEO_SAVE=<a .sav> NODE_PATH=$(npm root -g) node web/test/make-videos.mjs <folder> [editor|app]`: the two

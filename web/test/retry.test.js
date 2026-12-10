@@ -60,6 +60,14 @@ test('a cache that fails again, or no longer has the file: it comes from the ser
   assert.equal(kept.get('/game/a?v=1'), 'server');
 });
 
+test('a fresh copy (the Blob the game read from failed: an iPad, 7 December 2026) skips the cache, and goes back in it', async () => {
+  const kept = new Map([['/game/a?v=1', 'cache']]), io = ioOf({ cache: cacheOf(kept), server: 'server' });
+  assert.equal(await (await gameFileBlob(io, '/game/a?v=1', 'Data/city.dat', null, { fresh: true })).text(), 'server');
+  assert.deepEqual([io.reopens, io.gets], [0, 1]);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(kept.get('/game/a?v=1'), 'server');
+});
+
 test('no cache and no server: the error of a file the cache lost, with its key', async () => {
   const io = ioOf({ cache: cacheOf(new Map()) });
   await assert.rejects(gameFileBlob(io, '/game/a?v=1', 'a'), (e) => e.key === 'the browser\'s cache no longer has the game file {path}: load the page again'
@@ -85,4 +93,33 @@ test('a file of the wrong size is not taken or kept; the right version and size 
   assert.equal(await (await gameFileBlob(io2, '/game/a?v=1', 'Data/a.dat', 8)).text(), '8 bytes!');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(kept.get('/game/a?v=1'), '8 bytes!');
+});
+
+// Review C74: the Asyncify engine's limit (limitMs) is for the browser's cache only. A cache that never answers counts
+// as one that failed (opened again, then the server); a download from the server has no limit, however slow.
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`no answer in ${ms} ms`)), ms))]);
+test('limitMs: a cache that never answers goes to the server; a slow download from the server is not cut off', async () => {
+  const hung = { async match() { return new Promise(() => {}); }, async put() {} };
+  const io = ioOf({ cache: hung, server: 'server' });
+  const slowGet = io.get;
+  io.get = async (u) => { await new Promise((r) => setTimeout(r, 200)); return slowGet(u); };
+  const t0 = Date.now();
+  assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
+  assert.ok(Date.now() - t0 >= 250, 'the cache had its 50 ms twice (and again), the server its 200 ms');
+  assert.deepEqual([io.reopens, io.gets], [1, 1]);
+  assert.match(io.logs[0], /took more than/);
+  const fresh = ioOf({ cache: cacheOf(new Map()), server: 'server' });
+  const get = fresh.get;
+  fresh.get = async (u) => { await new Promise((r) => setTimeout(r, 200)); return get(u); };
+  assert.equal(await (await gameFileBlob(fresh, '/game/a?v=1', 'a', null, { fresh: true, limitMs: 50 })).text(), 'server');
+});
+
+// Review C75: the cache's open again (io.reopen, caches.open) has the same limit: a storage that answers neither the
+// match nor the open again still sends the game to the server.
+test('limitMs: a cache whose match and open again both never answer: the server\'s bytes', async () => {
+  const hung = { async match() { return new Promise(() => {}); }, async put() {} };
+  const io = ioOf({ cache: hung, server: 'server' });
+  io.reopen = () => { io.reopens++; return new Promise(() => {}); };
+  assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
+  assert.deepEqual([io.reopens, io.gets], [1, 1]);
 });

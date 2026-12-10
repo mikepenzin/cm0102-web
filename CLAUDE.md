@@ -33,3 +33,18 @@ admins only, and to everyone once the owner says go (`cloud-deploy.sh --preview`
 server-only changes go straight to main as before. The orchestrator decides which, and asks the owner when unsure. Two skills keep their own steps: a release (`release`) prepares on a `claude/release-x.y.z`
 branch reviewed like any change and merged by the publish after Max's yes; a slice build (`slice-build`) keeps its own
 two reviewers and merge.
+
+Keeping sessions and reviews cheap (the owner's decision of 7 December 2026, from the yummy.li project's rules, adjusted here):
+- A fresh session for each new topic; a finished one is archived (its role title can be reused). Long sessions re-read their whole history every turn.
+- Routine work (status checks, watchers, docs-only changes, small fixes) runs on Sonnet. The strongest model stays for the
+  reviewer and for risky work: the engine and game code, save format and sync, payments, sign-in, deletion.
+- An author runs the checks for what the change touches (skill `web-checks`; for game code `same-save-check`) and says
+  which in the handoff. Those runs stay the author's: most of them (same-save, engine builds, real-data tests) do not run in
+  CI. Where CI is green on the handed-off head, the reviewer does not rerun the full suites; it runs the edge cases it picks
+  and the touched flow, and names them in the review file.
+- Review by risk: a docs-only branch gets one light pass (no browser run). Code keeps the full review. Risk decides only
+  the checks (game code, saves, payments, sign-in and deletion get the most); every review of a change to code still asks
+  "what can a player no longer see or do?" (the 7 December lesson above).
+- A handoff is the branch, the head SHA, the checks run and their result, and a few lines on what changed and what was
+  tested. No pasted logs.
+- The orchestrator works from handoffs and branch commits; it reads a session's transcript only when something is stuck.

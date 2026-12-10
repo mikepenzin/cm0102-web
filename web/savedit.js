@@ -237,6 +237,82 @@ export function managerAttributes(game, staffId) {
     ...Object.fromEntries(NON_PLAYER_REPS.map(([k, off]) => [k, dv.getInt16(q + off, true)])), formation: np[q + 0x43] };
 }
 
+// The human managers' places: the last 16 staff rows (load_database 0x528540, 0x52a9d3); a place with a manager in it
+// has +0x5f set ("Enter Name" 0x820d40 takes the first with 0). The rows of the save's human managers.
+const HUMAN_PLACES = 16, NAME_TEXT = 51, MANAGER_NAME_MAX = 25;
+export function humanManagers(game) {
+  const s = game.staff, out = [];
+  // (and no player data, +0x61 -1: a place is never a player's row, also in a small test save)
+  for (let row = Math.max(0, s.count - HUMAN_PLACES); row < s.count; row++) {
+    const o = row * STAFF_SIZE;
+    if (s.b[o + 0x5f] !== 0 && s.dv.getInt32(o + 0x61, true) < 0) out.push(row);
+  }
+  return out;
+}
+const nameTable = (game, id) => {
+  const t = game.tables[id], b = game.file.read(t.file);
+  return { file: t.file, b, count: t.count };
+};
+// A human manager's own name rows: those the game made for his place, as far from the end of the first and second
+// name tables as his staff row from the end of the staff table (0x52a9d3: staff count - i, first count - i, second
+// count - i). null when they are not (a name row of someone else), or when the row is no human manager.
+function managerRows(game, row) {
+  if (!humanManagers(game).includes(row)) return null;
+  const s = game.staff, back = s.count - row, o = row * STAFF_SIZE;
+  const [first, second] = [13, 14].map((id) => nameTable(game, id));
+  const f = s.dv.getInt32(o + 0x04, true), n = s.dv.getInt32(o + 0x08, true);
+  return { own: f === first.count - back && n === second.count - back, first: { ...first, row: f, list: game.firstNames }, second: { ...second, row: n, list: game.secondNames } };
+}
+// { first, second } of a human manager, or null.
+export function managerName(game, row) {
+  if (!humanManagers(game).includes(row)) return null;
+  const o = row * STAFF_SIZE, at = (k, list) => { const id = game.staff.dv.getInt32(o + k, true); return id >= 0 && id < list.length ? list[id] : ''; };
+  return { first: at(0x04, game.firstNames), second: at(0x08, game.secondNames) };
+}
+// A human manager's new name: his own first and second name rows, their text written in place (51 bytes, the rest of
+// the row as it was), as "Enter Name" writes them (0x820f50; neither blank, 0x821635). 25 letters each: the entry's
+// size (0x1a, 0x8210b7 and 0x8211b2). The common name is left blank as the game leaves it. Nothing is written when any
+// check fails. Marks the two name tables changed.
+export function writeManagerName(game, row, { first, second }) {
+  const fail = ({ key }) => { throw Object.assign(new Error(key), { key }); };   // key: the English, a text of the tables
+  const r = managerRows(game, row);
+  if (!r) fail({ key: 'only a human manager\'s name can be changed here' });
+  const want = [String(first ?? '').trim(), String(second ?? '').trim()];
+  if (want.some((x) => !x)) fail({ key: 'a manager needs a first name and a surname' });
+  if (want.some((x) => x.length > MANAGER_NAME_MAX)) fail({ key: 'a name may have 25 letters at most' });
+  if (want.some((x) => /[^\x20-\x7e\xa0-\xff]/.test(x))) fail({ key: 'a name may have only the letters the game can show' });
+  if (!r.own) fail({ key: 'this manager\'s name rows are not his own in this save: his name was not changed' });
+  // The save summary (build_save_game_summary 0x591f80, general.dat from +4): place i (16 of 0x78 bytes from +0x7e4,
+  // 0x5920e1..0x5921ac) holds the full name of staff row count - 1 - i (0x53dba0) and then his club (+0x3c). The game
+  // writes it again at each save; until then it gets the new name too, if it holds his old one (and is read).
+  if (game.file.ready('general.dat')) {
+    const g = game.file.read('general.dat'), at = 4 + 0x7e4 + (game.staff.count - 1 - row) * 0x78;
+    const old = `${r.first.list[r.first.row]} ${r.second.list[r.second.row]}`, text = `${want[0]} ${want[1]}`;
+    const held = String.fromCharCode(...g.subarray(at, at + 0x3c)).replace(/\0[\s\S]*$/, '');
+    if (at + 0x3c <= g.length && held === old && held !== text) {
+      g.fill(0, at, at + 0x3c);
+      for (let k = 0; k < text.length; k++) g[at + k] = text.charCodeAt(k);
+      game.file.changed('general.dat');
+    }
+  }
+  for (const [t, text] of [[r.first, want[0]], [r.second, want[1]]]) {
+    if (t.list[t.row] === text) continue;
+    const at = t.row * NAME_SIZE;
+    t.b.fill(0, at, at + NAME_TEXT);
+    for (let k = 0; k < text.length; k++) t.b[at + k] = text.charCodeAt(k);
+    t.list[t.row] = text;
+    game.file.changed(t.file);
+  }
+  // The staff list read before (nonPlayers, kept for the save): his name and search key as the list would read them now.
+  const p = nonPlayerLists.get(game)?.find((x) => x.id === row);
+  if (p) {
+    const common = (() => { const id = game.staff.dv.getInt32(row * STAFF_SIZE + 0x0c, true); return id >= 0 && id < game.commonNames.length ? game.commonNames[id] : ''; })();
+    const both = `${want[0]} ${want[1]}`;
+    p.name = common || both;
+    p.key = fold(`${both} ${common}`);
+  }
+}
+
 // The jobs of a staff row (+0x3d), as `database_get_job_name` 0x53ad0f names them (jump table 0x53b384; 14 none).
 export const STAFF_JOBS = ['Unemployed', 'Chairman', 'Managing Director', 'General Manager', 'Director of Football', 'Manager',
   'Assistant Manager', 'Reserve Manager', 'Coach', 'Scout', 'Physio', 'Player', 'Player/Manager', 'Player/Assistant Manager',

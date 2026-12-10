@@ -153,6 +153,9 @@ void win_progress_idle(void);          /* display.c: the game waits for the play
 extern uint32_t (*win_random_hook)(uint32_t esp, uint32_t edi, uint32_t result);
 /* Item 155 (match_numbers.c): 1 unless RECOMP_ORIGINAL_FAULTS keeps the group match_numbers (original_faults.c). */
 int win_match_numbers_fix_on(void);
+/* original_faults.c, group stale_terms: 1 when TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 is called for
+ * a person that is not in the offer at the index (the call is then left out). */
+int rt_stale_terms(uint32_t tm, uint32_t staff, uint32_t index);
 uint32_t win_back_buffer(void);        /* flat address of the RGB565 back buffer, or 0 */
 void win_dump_screen(const char *path);
 extern uint32_t win_wndproc;

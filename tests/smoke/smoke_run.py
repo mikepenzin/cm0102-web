@@ -222,10 +222,11 @@ def differing_share(a, b, box=None, tol=0):
 # match_numbers acts on each match day (open item 155, match_numbers.c), and squad_moves (open item 187) acts at each
 # squad assessment of a club with a linked B side (Shortlist_Manager::assess_club_squad 0x83cb40), and squad_loans (open item 280) at each loan to a
 # linked B side (sign_loan_contract 0x4d01e0), so the runs original-faults-keep keep only the others. Group
-# callup_counts (open item 300) acts only in a season game, so the base game keeps the original with it on.
+# callup_counts (open item 300) acts only in a season game, so the base game keeps the original with it on. Group
+# stale_terms acts only when a person accepts terms of an offer he is not in (reports of 7 December 2026).
 ORIGINAL_FAULT_GROUPS = ["managers", "money", "age", "olympics", "ire_super", "nsl", "holiday", "callups", "wc_pots",
                          "confed", "club_regulars", "match_numbers", "squad_moves",
-                         "squad_loans", "callup_counts"]
+                         "squad_loans", "callup_counts", "stale_terms"]
 # Group confed moves the dates of the Confederations Cup 2003 that a new game of 2001/02 builds (its stage builder
 # 0x58bdb0 runs at the creation), in the base game and with changing rules on alike.
 ACTING_GROUPS = ("callups", "confed", "club_regulars", "match_numbers", "squad_moves", "squad_loans")
@@ -247,7 +248,7 @@ def with_set_keep(env):
 # The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
-                 "all_jobs_together,chairman_attributes,board_allows_any_fee")
+                 "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -260,7 +261,8 @@ SAME_SAVE_RUNS = [
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
              "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
-             "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off"}),
+             "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
+             "history_appearances": "split"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -310,6 +312,11 @@ SAME_SAVE_RUNS = [
     # a deal as unrealistic, which these runs never meet (docs/research/2026-12-05-board-veto.md, board_veto_run.py).
     ("board-on", {"faster_days": "off", "board_allows_any_fee": "on"}),
     ("board-off", {"faster_days": "off", "board_allows_any_fee": "off"}),
+    # Player History's appearances (history_apps.c): only the text of one column of a screen these runs never open
+    # (tests/smoke/patch_options_run.py --cases history).
+    ("history-apps-total", {"faster_days": "off", "history_appearances": "total"}),
+    ("history-apps-league", {"faster_days": "off", "history_appearances": "league"}),
+    ("history-apps-split", {"faster_days": "off", "history_appearances": "split"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -473,6 +480,8 @@ MATCH_RUNS = [
     ("foreign-off", {"foreign_colours": "off"}),
     ("pause-injury-on", {"pause_minor_injury": "on"}),
     ("pause-injury-off", {"pause_minor_injury": "off"}),
+    ("pause-injury-knocks20", {"pause_minor_injury": "knocks_20"}),
+    ("pause-injury-every", {"pause_minor_injury": "every_knock"}),
     ("search-on", {"full_player_search": "on"}),
     ("search-off", {"full_player_search": "off"}),
     ("rules-on", {"changing_rules": "on"}),
@@ -501,6 +510,9 @@ MATCH_RUNS = [
     ("chairman-off", {"chairman_attributes": "off"}),
     ("board-on", {"board_allows_any_fee": "on"}),
     ("board-off", {"board_allows_any_fee": "off"}),
+    ("history-apps-total", {"history_appearances": "total"}),
+    ("history-apps-league", {"history_appearances": "league"}),
+    ("history-apps-split", {"history_appearances": "split"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

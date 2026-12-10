@@ -9,7 +9,8 @@
 // its own (planMove). The old address keeps its copies.
 //
 // The dates (moveDates): from the day (CM_MOVE_DATE) both addresses run the game, and the old one shows the move card;
-// after three months the old address no longer runs the game, only the card; after five it sends visitors on (server.mjs).
+// after three months (CM_MOVE_STOPS_MONTHS) the old address no longer runs the game, only the card; after five
+// (CM_MOVE_ENDS_MONTHS; none: never) it sends visitors on (server.mjs).
 import { VAULT_DB, VAULT_VERSION, PART, openDB } from './vault.js';
 
 export const IDBFS_DB = '/user', IDBFS_STORE = 'FILE_DATA', IDBFS_VERSION = 21;
@@ -25,7 +26,30 @@ export function addMonths(day, n) {
   t.setUTCDate(Math.min(d, last));
   return t.toISOString().slice(0, 10);
 }
-export const moveDates = (move) => ({ start: move.start, stops: addMonths(move.start, STOPS_MONTHS), ends: addMonths(move.start, ENDS_MONTHS) });
+// The dates of a move: those it names (files.json gives the page the server's), else from its months (stopsMonths,
+// endsMonths: moveFromEnv; null endsMonths: never sent on) or the defaults. ends null: the old address never sends
+// visitors on.
+export function moveDates(move) {
+  const stops = move.stops ?? addMonths(move.start, move.stopsMonths ?? STOPS_MONTHS);
+  const ends = move.ends !== undefined ? move.ends : move.endsMonths === null ? null : addMonths(move.start, move.endsMonths ?? ENDS_MONTHS);
+  return { start: move.start, stops, ends: ends !== null && ends < stops ? stops : ends };
+}
+
+// The move of the server's settings (server.mjs), or null: CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is
+// CM_MOVE_TO, else CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address. The old
+// address runs the game CM_MOVE_STOPS_MONTHS (default 3), then only the card, and sends visitors on after
+// CM_MOVE_ENDS_MONTHS (default 5; none: never). Never on the preview (channel).
+export function moveFromEnv(env, channel = null) {
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(env.CM_MOVE_DATE ?? '') ? env.CM_MOVE_DATE : null;
+  const to = (env.CM_MOVE_TO ?? env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
+  const from = (env.CM_MOVE_OLD ? env.CM_MOVE_OLD.split(',') : [env.FLY_APP_NAME && `https://${env.FLY_APP_NAME}.fly.dev`])
+    .map((o) => String(o ?? '').trim().replace(/\/+$/, '')).filter((o) => o && o !== to);
+  if (channel || !start || !to || !from.length) return null;
+  const months = (v) => (/^\d{1,3}$/.test(String(v ?? '').trim()) && Number(v) > 0 ? Number(v) : undefined);
+  const stopsMonths = months(env.CM_MOVE_STOPS_MONTHS);
+  const endsMonths = String(env.CM_MOVE_ENDS_MONTHS ?? '').trim().toLowerCase() === 'none' ? null : months(env.CM_MOVE_ENDS_MONTHS);
+  return { to, from, start, ...(stopsMonths !== undefined ? { stopsMonths } : {}), ...(endsMonths !== undefined ? { endsMonths } : {}) };
+}
 
 // This address's step: 'new' (the new address), 'notice' (the old one, both run the game), 'moveOnly' (the old one
 // runs only the card), 'gone' (the old one sends visitors on), or null (no move, or not yet, or another address).
@@ -34,7 +58,7 @@ export function movePhase(move, origin, now = Date.now()) {
   if (origin === move.to) return 'new';
   if (!(move.from ?? []).includes(origin)) return null;
   const { stops, ends } = moveDates(move);
-  return now >= Date.parse(`${ends}T00:00:00Z`) ? 'gone' : now >= Date.parse(`${stops}T00:00:00Z`) ? 'moveOnly' : 'notice';
+  return ends && now >= Date.parse(`${ends}T00:00:00Z`) ? 'gone' : now >= Date.parse(`${stops}T00:00:00Z`) ? 'moveOnly' : 'notice';
 }
 
 // The page's choices that go with the saves (not its state: the tab's turn, the vault's marks, the cloud's notes).

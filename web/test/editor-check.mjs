@@ -40,6 +40,8 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
 let ok = true;
+// The phase of the visit mark's memory breadcrumb (breadcrumb.js): what a sudden-stop report would name.
+const crumbPhase = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('cm0102-visit'))?.crumb?.phase ?? null; } catch { return null; } });
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const browser = await chromium.launch();
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `editor-${name}.png`) }); } };
@@ -66,6 +68,9 @@ async function dataSets(p, label) {
   await p.waitForFunction(() => document.querySelectorAll('.ed-row').length === 1);
   await p.click('.ed-row');
   await p.waitForSelector('#editor-form [data-f="first"]');
+  // The spec's point 3 (Create your own club): the editor says how a data set's player gets his level.
+  check(`${label}: a data set player's form says CA sets his level, the attributes his shape`,
+    /sets the level of his attributes from his current ability \(CA\)/.test(await p.textContent('#editor-form')));
   check(`${label}: a data set player has his names, nation, club and contract too`, (await p.inputValue('[data-f="first"]')) === 'Alessandro'
     && (await p.inputValue('[data-f="club"]')) === 'Juventus (Italy)' && (await p.inputValue('[data-f="Pace"]')) === '12');
   await p.fill('[data-f="Finishing"]', '20');
@@ -182,6 +187,7 @@ try {
     await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-more]');   // Edit is in the row's ⋯ menu
     await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
+    check(`${label}: the breadcrumb's phase is "editor open" while a save is open`, (await crumbPhase(p)) === 'editor open', await crumbPhase(p));
     check(`${label}: an open save's title is its name`, (await p.textContent('#editor-title')) === 'Juventus 2001-07-29.sav'
       && (await p.textContent('#editor-home-button')).trim() === '← Squad Hub');
     check(`${label}: Edit opens the save, its players best first`, (await p.$$eval('.ed-row b', (b) => b.map((x) => x.textContent))).join() === 'Gianluigi Buffon,Alessandro Del Piero');
@@ -217,7 +223,9 @@ try {
     }
     const note = await p.textContent('#editor-note');
     check(`${label}: a change tells what the game cannot show as asked`, /Heading shows \d+: with this ability the game cannot show it as asked/.test(note), note);
-    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === 'Save the game file (1 changed)');
+    // A phone's head has the short label, the full one as its title (the owner, 7 December 2026).
+    check(`${label}: the Save button counts the changed players`, (await p.textContent('#editor-save')) === (touch ? 'Save (1)' : 'Save the game file (1 changed)')
+      && (await p.getAttribute('#editor-save', 'title')) === 'Save the game file (1 changed)', await p.textContent('#editor-save'));
     await p.click('#editor-save');
     await p.waitForFunction(() => /^Saved:/.test(document.getElementById('editor-note').textContent));
     const written = await fileOf(p, '/user/Juventus 2001-07-29.sav');
@@ -227,8 +235,12 @@ try {
       `CA ${f.ca}, Pace ${f.attrs.Pace}, born ${f.born.year}, Heading ${f.attrs.Heading}`);
     const old = await fileOf(p, '/user/backups/Juventus 2001-07-29 (before edit).sav');
     check(`${label}: the save as it was is kept in backups`, old && Buffer.from(old).equals(Buffer.from(save)));
+    check(`${label}: a save written leaves the breadcrumb's phase at "editor open"`, (await crumbPhase(p)) === 'editor open', await crumbPhase(p));
     await shot(p, `${label}-saved`);
-    await p.click('#editor-close');
+    await p.keyboard.press('Escape');                 // the dialog's own close, not the Close button
+    await p.waitForSelector('#editor:not([open])', { state: 'attached' });
+    await p.waitForFunction(() => !/^editor/.test(JSON.parse(localStorage.getItem('cm0102-visit'))?.crumb?.phase ?? ''), null, { timeout: 3000 }).catch(() => {});   // the close event follows
+    check(`${label}: Escape closes the editor and the breadcrumb no longer names it`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
     // The stand-in game's own save is not a real one: the editor says so.
     await p.click('#saves-open');
     await p.click('#saves-list tr:has-text("Harbour City") button[data-more]');   // Edit is in the row's ⋯ menu
@@ -236,6 +248,7 @@ try {
     await p.waitForFunction(() => /cannot be edited/.test(document.getElementById('editor-note').textContent));
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));
     await p.click('#editor-close');
+    check(`${label}: the Close button too leaves no editor phase`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
     if (!touch) { await dataSets(p, label); await setsPanel(p, label); }
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));
     await ctx.close();

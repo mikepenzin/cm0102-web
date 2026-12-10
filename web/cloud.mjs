@@ -4,7 +4,7 @@
 //
 // Who has cloud saves: CM_CLOUD_FOR=everyone gives them to every signed-in account; else the emails in CM_CLOUD_USERS
 // (comma-separated) and the accounts whose record says plan "cloud" until planUntil (accounts/<id>.json in the store:
-// set by a Paddle subscription, billing.mjs, or by hand), the emails with a running Buy Me a Coffee membership
+// set by hand), the emails with a running Buy Me a Coffee membership
 // (members/..., billing.mjs) and the accounts an admin gave them to have them: each account's level (planOf, levels.mjs)
 // is Squad Player or higher. Everyone else keeps saves in the browser only.
 //
@@ -14,6 +14,8 @@
 //                                        legend; one kept before levels (no level) is squad
 //   members/<sha256 of the email>.json   { email, on, until, cancelAt, id, status, level, levelId, eventAt, event, at }:
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
+//   links/<google id>.json               { sub, member, by, at }: a membership (member: the hash of its members/ key) an
+//                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { randomBytes } from 'node:crypto';
@@ -22,9 +24,9 @@ import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { spool, unspool } from './spool.mjs';
 import { GOOGLE, SignInError, googleFinish, googleStart, readCookies, sealer, setCookie } from './auth.mjs';
-import { PADDLE_API, accountRef, applyMembership, applySubscription, checkCoffeeSignature, checkPaddleSignature, memberKey, normalEmail,
-  openAccountRef, portalUrl } from './billing.mjs';
+import { applyMembership, checkCoffeeSignature, memberKey, normalEmail } from './billing.mjs';
 import { S3Error, s3FromEnv } from './s3.mjs';
+import { movePhase } from './move.js';
 import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
 import { SAVE_HEADER, checkSave } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
@@ -131,7 +133,6 @@ const popupPage = (ok, why) => `<!doctype html><meta charset="utf-8"><meta name=
 <script>try { new BroadcastChannel('cm-account').postMessage(${JSON.stringify({ ok, why: ok ? null : String(why) })}); } catch {}
 ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 
-// paddle: { env, clientToken, priceIds, webhookSecret, apiKey, apiBase } to sell Cloud Saves with Paddle, or null.
 // coffee: { secret, url, levels } to sell Cloud Saves as a Buy Me a Coffee membership, or null: the webhook's signing
 // secret, the membership page, and the names or ids of the levels that give Cloud Saves (none named: every level).
 // price: how the page names the price ("$5 a month").
@@ -146,9 +147,9 @@ const tabGameOf = (req) => {
 };
 
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
-  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, paddle = null, coffee = null, price = '$5 a month', log = (t) => console.log(t),
+  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
-  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null }) {
+  storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now() }) {
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
   // release (made on the preview) is never sent over and never brought into this site's user folder (account.js).
   // preview: preview.mjs, whose current() /api/me offers.
@@ -322,7 +323,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const users = new Set(cloudUsers.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const accounts = new Map();               // google id -> { account, at }: the record, read at most once a minute
 
-  const origin = (req) => publicUrl ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim()}://${req.headers.host}`;
+  // The site a request belongs to: CM_PUBLIC_URL, or, during the move to it (move.js: from its day until the old
+  // address sends visitors on, 'notice' and 'moveOnly'), the old address the request came to, as the move names it.
+  // The old address is then a site of its own: its page changes the cloud (the Origin check below), its sign-in comes
+  // back to it (Google keeps its callback until then: the move's spec), its sign-out works. Only an address in the
+  // move's list, so the Host header chooses nothing else.
+  const hostOf = (o) => { try { return new URL(o).host; } catch { return null; } };
+  const oldOrigin = (req) => {
+    const o = move?.from?.find((x) => hostOf(x) === req.headers.host);
+    const phase = o ? movePhase(move, o, clock()) : null;
+    return phase === 'notice' || phase === 'moveOnly' ? o : null;
+  };
+  const origin = (req) => oldOrigin(req) ?? publicUrl ?? `${String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim()}://${req.headers.host}`;
   const secure = (req) => origin(req).startsWith('https:');
   const sessionOf = (req) => seal.open('s', readCookies(req)[SESSION]);
   // A session counts while its account is there. Every sign-in writes the account's record and deleting the account
@@ -351,7 +363,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // Cloud Saves an admin gave: grants/<google id>.json, { sub, email, by, at }, a file that only give writes (the sign-in
-  // and Paddle's events write the account record, and a record written from an old copy lost a gift kept in it).
+  // writes the account record, and a record written from an old copy lost a gift kept in it).
   // Kept in memory for a minute, like the record; fresh reads for the admin page and /api/me.
   const grants = new Map();
   async function grant(sub, fresh = false) {
@@ -363,17 +375,50 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return g;
   }
 
-  // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record.
+  // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record,
+  // by its key in the store (a link, below, names a membership by that key only).
   const members = new Map();
   async function member(email, fresh = false) {
     const e = normalEmail(email);
     if (!coffee || !e) return null;
-    const c = members.get(e);
+    return memberAt(memberKey(e), fresh);
+  }
+  async function memberAt(key, fresh = false) {
+    if (!coffee) return null;
+    const c = members.get(key);
     if (!fresh && c && Date.now() - c.at < 60000) return c.member;
-    const buf = await s3.getBuffer(memberKey(e));
+    const buf = await s3.getBuffer(key);
     const m = buf ? JSON.parse(buf.toString()) : null;
-    members.set(e, { member: m, at: Date.now() });
+    members.set(key, { member: m, at: Date.now() });
     return m;
+  }
+
+  // A membership an admin linked to an account (the admin page, Members): a supporter who pays Buy Me a Coffee with
+  // another email than their Google sign-in. links/<google id>.json { sub, member: the hash of members/<hash>.json, by,
+  // at }: no email. Its own file, as a gift is (the sign-in writes the account record). One membership per account, one
+  // account per membership. planOf counts a linked membership that runs as the account's paid level, so its renewals
+  // and its end follow by themselves.
+  const linkKey = (sub) => `links/${sub}.json`;
+  const memberKeyOf = (hash) => `members/${hash}.json`;
+  const hashOf = (key) => /^members\/([0-9a-f]{64})\.json$/.exec(key)?.[1] ?? null;
+  const memberLinks = new Map();
+  async function memberLink(sub, fresh = false) {
+    const c = memberLinks.get(sub);
+    if (!fresh && c && Date.now() - c.at < 60000) return c.link;
+    const buf = await s3.getBuffer(linkKey(sub));
+    const l = buf ? JSON.parse(buf.toString()) : null;
+    memberLinks.set(sub, { link: l, at: Date.now() });
+    return l;
+  }
+  async function allLinks() {
+    const keys = (await s3.list('links/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
+    const list = [];
+    for (let i = 0; i < keys.length; i += 8) {
+      list.push(...await Promise.all(keys.slice(i, i + 8).map(async (k) => {
+        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
+      })));
+    }
+    return list.filter((l) => l && l.sub && /^[0-9a-f]{64}$/.test(l.member ?? ''));
   }
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
   // Membership (Squad Player and up).
@@ -382,10 +427,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const levelGives = (m) => atLeast(memberLevel(m).level, 'squad');
   const memberOn = (m) => running(m) && levelGives(m);
 
-  // An account's level (levels.mjs): the highest of what it pays (a Paddle subscription: squad; a Buy Me a Coffee
+  // An account's level (levels.mjs): the highest of what it pays (a Buy Me a Coffee
   // membership: its level), what an admin gave (grants/), the server's lists (CM_CLOUD_FOR, CM_CLOUD_USERS, a plan set
   // by hand in the record: squad) and being an admin (legend). { level, cloud, from, paid, gift, record, grant,
-  // member }: from is 'subscription' | 'membership' while a paid level gives Membership, else 'given' while the level
+  // member }: from is 'membership' while a paid level gives Membership, else 'given' while the level
   // does, else null. fresh: read the store, not the minute's copy.
   // A prize of the monthly draw (draw.mjs): prizes/<id>.json, Club Legend from..until. Kept a minute, like a grant.
   const prizes = new Map();
@@ -405,24 +450,34 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     try { a = await account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
-    let paid = subOn && a.paddle ? { level: 'squad', known: true, from: 'subscription', until: a.planUntil ?? null, cancelAt: a.paddle?.cancelAt ?? null } : null;
+    let paid = null;
     try { m = await member(user.email, fresh); } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
     if (running(m)) {
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
     }
+    // A membership an admin linked to this account (another email at Buy Me a Coffee): the same, as its paid level.
+    let lm = null;
+    try {
+      const l = await memberLink(user.sub, fresh);
+      lm = l ? await memberAt(memberKeyOf(l.member), fresh) : null;
+    } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
+    if (running(lm)) {
+      const pl = memberLevel(lm);
+      if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: lm.until, cancelAt: lm.cancelAt, linked: true };
+    }
     try { g = await grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
     try { won = await prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
-    const listed = cloudFor === 'everyone' || users.has(email) || (subOn && !a.paddle) ? 'squad' : 'free';
+    const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
     const admin = isAdmin(email) ? 'legend' : 'free';
     const own = [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
     const level = higher(own, won ? 'legend' : 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
       : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize' : 'given';
-    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, prize: won };
+    return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -455,15 +510,39 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     log(`cloud: account ${sub}: ${level ? `${level} given` : 'the gift taken back'} by an admin`);
     return planOfSub(sub);
   }
+  // The admin page: links the membership members/<hash>.json to account sub, or (hash null) takes the link away.
+  // { status, error } when it cannot: no such account or membership (404), linked to another account (409, the admin
+  // unlinks it there first), else the account's plan (planOfSub).
+  async function linkMember(sub, hash, by) {
+    const a = await account(sub, true);
+    if (!a) return { status: 404, error: 'no such account: it signs in once first' };
+    if (hash === null) {
+      await s3.delete(linkKey(sub));
+      memberLinks.set(sub, { link: null, at: Date.now() });
+      log(`cloud: account ${sub}: the linked membership taken away by an admin`);
+      return { plan: await planOfSub(sub) };
+    }
+    const m = await memberAt(memberKeyOf(hash), true);
+    if (!m?.email) return { status: 404, error: 'no such membership' };
+    const other = (await allLinks()).find((l) => l.member === hash && l.sub !== sub);
+    if (other) return { status: 409, error: `this membership is linked to g:${other.sub}: unlink it there first` };
+    // The account of the membership's own email has it already (planOf): a link elsewhere would give two accounts the
+    // level (review C71).
+    const own = (await allAccounts()).find((x) => x.sub !== sub && normalEmail(x.email) === normalEmail(m.email));
+    if (own) return { status: 409, error: `the account g:${own.sub} signs in with this membership's own email and has it already` };
+    const l = { sub, member: hash, by: String(by ?? 'admin').slice(0, 200), at: new Date().toISOString() };
+    await s3.put(linkKey(sub), Buffer.from(JSON.stringify(l)), { type: 'application/json' });
+    memberLinks.set(sub, { link: l, at: Date.now() });
+    log(`cloud: account ${sub}: a membership linked by an admin`);
+    return { plan: await planOfSub(sub) };
+  }
   const hasCloud = async (user) => (await planOf(user)).cloud;
 
-  // What the page offers: the price, and how to buy (a Buy Me a Coffee membership, Paddle's checkout, or a link). With
-  // a membership to sell, Paddle only keeps the subscriptions bought through it.
+  // What the page offers: the price, and how to buy (a Buy Me a Coffee membership, or a link).
   const offer = () => cloudFor === 'everyone'
-    ? { price: 'Free with an account', free: true, paddle: null, url: null }
-    : coffee ? { price, free: false, url: coffee.url, coffee: true, paddle: null }
-    : { price, free: false, url: upgradeUrl,
-      paddle: paddle ? { env: paddle.env, token: paddle.clientToken, priceId: paddle.priceIds[0] } : null };
+    ? { price: 'Free with an account', free: true, url: null }
+    : coffee ? { price, free: false, url: coffee.url, coffee: true }
+    : { price, free: false, url: upgradeUrl };
 
   function finishSignIn(res, mode, ok, why = null) {
     if (mode === 'popup') {
@@ -508,7 +587,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!had) await beforeAccountCreated(user.sub);
       const now = new Date().toISOString();
       const record = { plan: 'free', planUntil: null, ...had, sub: user.sub, email: user.email, name: user.name,
-        created: had?.created ?? now, seen: now,                 // a plan and a subscription stay as they were
+        created: had?.created ?? now, seen: now,                 // a plan set by hand stays as it was
         // A new account's play is counted (the sign-in dialog says so; a No said in the browser before does not carry
         // over); an older account keeps its answer, or has none until the page's notice (statsOf).
         ...(had ? {} : { stats: 'on', statsTold: now }) };
@@ -644,9 +723,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const runs = await preview?.current().catch(() => null) ?? null;
     send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), user: {
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
-      until: p.from === 'subscription' || p.from === 'membership' ? p.paid.until : null,
-      cancelAt: p.from === 'subscription' || p.from === 'membership' ? p.paid.cancelAt ?? null : null,
-      manage: Boolean(p.record?.paddle?.customerId), ref: paddle ? accountRef(user.sub, sessionSecret) : null,
+      until: p.from === 'membership' ? p.paid.until : null,
+      cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
       admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
@@ -656,32 +734,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       prize: p.prize ? { month: p.prize.month, until: p.prize.until } : null,
       kept: p.cloud ? null : await keptOf(user.sub).catch(() => null),        // saves left in the cloud, to download (Account)     // a month of Club Legend won in the draw (draw.mjs)                     // 'on', 'off', or null: not told yet (the page's notice)
     } });
-  }
-
-  // A notification of Paddle (billing.mjs). Only subscription events change a plan; the others are taken and left.
-  async function paddleWebhook(req, res) {
-    if (!paddle) { req.resume(); send(res, 404, { error: 'no payments here' }); return; }
-    const raw = await readBody(req, 1 << 20);
-    const why = checkPaddleSignature(req.headers['paddle-signature'], raw, paddle.webhookSecret);
-    if (why) { log(`cloud: Paddle notification refused: ${why}`); send(res, 401, { error: why }); return; }
-    let event;
-    try { event = JSON.parse(raw.toString()); } catch { send(res, 400, { error: 'not JSON' }); return; }
-    if (!String(event.event_type).startsWith('subscription.') || !event.data?.id) { send(res, 200, { ignored: event.event_type }); return; }
-    const sub = openAccountRef(event.data.custom_data?.account, sessionSecret);
-    if (!sub) { log(`cloud: Paddle ${event.event_type} ${event.data.id}: no account of this server in custom_data`); send(res, 200, { ignored: 'no account' }); return; }
-    const prices = (event.data.items ?? []).map((i) => i.price?.id);
-    if (!prices.some((id) => paddle.priceIds.includes(id))) {
-      log(`cloud: Paddle ${event.event_type} ${event.data.id}: price ${prices.join(',')} is not one of PADDLE_PRICE_ID`);
-      send(res, 200, { ignored: 'another price' });
-      return;
-    }
-    const record = await account(sub, true);
-    const next = applySubscription(record ?? { sub, email: null, created: new Date().toISOString() }, event);
-    if (!next) { send(res, 200, { ignored: 'older than the last event' }); return; }
-    await s3.put(accountKey(sub), Buffer.from(JSON.stringify(next)), { type: 'application/json' });
-    accounts.set(sub, { account: next, at: Date.now() });
-    log(`cloud: account ${sub}: ${event.event_type}, ${event.data.status}, plan ${next.plan}${next.planUntil ? ` until ${next.planUntil}` : ''}`);
-    send(res, 200, { ok: true });
   }
 
   // A notification of Buy Me a Coffee (billing.mjs). Membership events write the member record of the supporter's email;
@@ -720,7 +772,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const next = applyMembership(had, event);
     if (!next) { await noteLast(type, 'older than the last event of that membership: nothing to do'); send(res, 200, { ignored: 'older than the last event' }); return; }
     await s3.put(memberKey(email), Buffer.from(JSON.stringify(next)), { type: 'application/json' });
-    members.set(email, { member: next, at: Date.now() });
+    members.set(memberKey(email), { member: next, at: Date.now() });
     const pl = memberLevel(next), label = LEVEL_NAMES[pl.level];
     if (!pl.known) log(`cloud: membership ${next.id}: the level ${next.level ?? next.levelId ?? '?'} is not in CM_LEVELS: counted as Supporter`);
     log(`cloud: membership ${next.id} (${next.level ?? 'no level'}: ${label}): ${type}, ${next.status}, Cloud Saves ${memberOn(next) ? `on until ${next.until}` : 'off'}`);
@@ -750,22 +802,82 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // A membership record that nothing needs any more (review C52): over (not running), and no account has its email. A
   // deletion keeps the record of a membership still in its paid period (deleteAccount), so that signing in again
   // gives it back; once that period is over it goes. Each 6 hours and a minute after the start; no email in the log.
+  //
+  // A renewal of Buy Me a Coffee may write the record between the sweep's read and its removal (the owner, 7 December
+  // 2026): the sweep removes only the version it read. Where the store honours If-Match on a DELETE (S3 does; Tigris's
+  // docs say a failed condition on a DELETE answers 412 but list If-Match only for PutObject), it is a DELETE with
+  // If-Match. Where it does not (deleteHonoursIfMatch finds out once, on a scratch key), the record is blanked with a
+  // conditional PUT instead, which Tigris documents: { on: false, swept }, nothing of the member, the key kept. A
+  // refused removal (412: written meanwhile), or one that failed, keeps the record and the cache as they are. Only a 412
+  // with the object still there proves the store honours If-Match (review C56): any other answer means the safe way, and
+  // is asked again at the next sweep; a yes is kept for the server's life.
+  let honours = null;
+  function deleteHonoursIfMatch() {
+    honours ??= (async () => {
+      const key = `meta/probe-delete-${randomBytes(6).toString('hex')}`;
+      try {
+        const first = await s3.put(key, Buffer.from('1'), { type: 'text/plain' });
+        await s3.put(key, Buffer.from('2'), { type: 'text/plain' });
+        const removed = await s3.delete(key, { ifMatch: first });
+        const ok = !removed && (await s3.head(key)) !== null;
+        log(ok ? 'cloud: the store honours If-Match on DELETE: membership records are removed only as read'
+          : 'cloud: the store does not honour If-Match on DELETE: membership records that are over are blanked with a conditional write instead');
+        return ok;
+      } catch (err) {
+        log(`cloud: the store's If-Match on DELETE not checked (${err.message}): membership records are blanked with a conditional write`);
+        return false;
+      } finally { await s3.delete(key).catch(() => {}); }
+    })();
+    const asked = honours;
+    asked.then((yes) => { if (!yes && honours === asked) honours = null; });      // a no is asked again next time
+    return asked;
+  }
+  // A membership record removed only at the version read (etag): a DELETE with If-Match where the store honours it,
+  // else blanked with a conditional PUT. true when removed, false when the store answers 412 (written meanwhile: a
+  // renewal); throws on any other answer. The sweep and Delete account use it.
+  async function removeMemberAt(key, etag) {
+    return (await deleteHonoursIfMatch())
+      ? s3.delete(key, { ifMatch: etag })
+      : (await s3.put(key, Buffer.from(JSON.stringify({ on: false, swept: new Date().toISOString() })), { type: 'application/json', ifMatch: etag })) !== null;
+  }
   async function sweepMembers() {
     try {
       const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
       if (!keys.length) return 0;
-      let held = null, gone = 0;
+      let held = null, linked = null, gone = 0, kept = 0;
       for (const key of keys) {
-        let m;
-        try { m = JSON.parse((await s3.getBuffer(key))?.toString() ?? 'null'); } catch { continue; }
+        let got, m;
+        try { got = await s3.getWithEtag(key); m = got ? JSON.parse(got.body.toString()) : null; } catch { continue; }
+        if (m && !m.email) {
+          // A blank (removeMemberAt on a store that ignores If-Match on DELETE): its key is still a hash of the email,
+          // and the privacy page says a membership that is over is deleted (review C58). A day after it was made it
+          // goes: read again, and removed only if it is still that very blank (same ETag); with If-Match too where the
+          // store honours it. Between that second read and the DELETE (one request, milliseconds, once per blank) a
+          // renewal written over it could still be lost on such a store; the next event of that membership writes it
+          // again.
+          if (m.on || !(Date.parse(m.swept) < Date.now() - 86400e3)) continue;
+          try {
+            const again = await s3.getWithEtag(key);
+            if (!again || again.etag !== got.etag) { kept++; continue; }
+            if (await s3.delete(key, { ifMatch: got.etag })) gone++; else kept++;
+          } catch (err) { log(`cloud: a blank membership record not removed (${err.message}): kept`); }
+          continue;
+        }
         if (!m || running(m)) continue;
         held ??= new Set((await allAccounts()).map((a) => normalEmail(a.email)));
         if (held.has(normalEmail(m.email))) continue;
-        await s3.delete(key);
-        members.delete(normalEmail(m.email));
+        linked ??= new Set((await allLinks()).map((l) => memberKeyOf(l.member)));
+        if (linked.has(key)) continue;                               // an admin linked it to an account
+        let removed = false;
+        try {
+          removed = await removeMemberAt(key, got.etag);
+        } catch (err) { log(`cloud: a membership record not swept (${err.message}): kept`); }
+        if (!removed) { kept++; continue; }                         // written meanwhile (a renewal): it stays, and its cache
+        members.delete(key);
         gone++;
       }
-      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, deleted`);
+      if (gone) log(`cloud: ${gone} membership record(s) over, with no account, removed`);
+      if (kept) log(`cloud: ${kept} membership record(s) written while the sweep ran: kept`);
       return gone;
     } catch (err) { log(`cloud: membership records not swept: ${err.message}`); return 0; }
   }
@@ -781,23 +893,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const list = [];
     for (let i = 0; i < keys.length; i += 8) {                     // 8 records at a time
       list.push(...await Promise.all(keys.slice(i, i + 8).map(async (k) => {
-        try { const b = await s3.getBuffer(k); return b ? JSON.parse(b.toString()) : null; } catch { return null; }
+        try { const b = await s3.getBuffer(k); const m = b ? JSON.parse(b.toString()) : null; return m?.email ? m : null; } catch { return null; }
       })));
     }
     const last = await s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null);
+    // Which account has each: the one an admin linked it to, and the one whose Google email is the membership's.
+    const linkedTo = new Map((await allLinks().catch(() => [])).map((l) => [l.member, `g:${l.sub}`]));
+    const byEmail = new Map((await allAccounts().catch(() => [])).map((a) => [normalEmail(a.email), `g:${a.sub}`]));
     return { on: true, levels: coffee.levels, last,
-      members: list.filter(Boolean).map((m) => ({ email: m.email, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
+      members: list.filter(Boolean).map((m) => ({ email: m.email, key: hashOf(memberKey(m.email)), linkedTo: linkedTo.get(hashOf(memberKey(m.email))) ?? null,
+        account: byEmail.get(normalEmail(m.email)) ?? null, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
         status: m.status, cloud: memberOn(m), levelGives: levelGives(m),
         until: m.until, cancelAt: m.cancelAt, event: m.event, at: m.at })).sort((a, b) => String(b.at).localeCompare(String(a.at))) };
-  }
-
-  async function billingPortal(res, user) {
-    const record = await account(user.sub, true);
-    const customerId = record?.paddle?.customerId;
-    if (!customerId) { send(res, 404, { error: 'no subscription on this account' }); return; }
-    if (!paddle?.apiKey) { send(res, 501, { error: 'no portal on this server', url: 'https://paddle.net' }); return; }
-    const url = await portalUrl({ apiKey: paddle.apiKey, apiBase: paddle.apiBase, customerId, subscriptionId: record.paddle.subscriptionId });
-    send(res, 200, { url });
   }
 
   async function listSaves(user) {
@@ -1185,26 +1292,70 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   async function deleteAccount(req, res, user) {
-    // A subscription that runs on would be paid for an account that is gone: it is canceled first.
-    const record = await account(user.sub, true);
-    const p = record?.paddle;
-    if (p && ['active', 'trialing', 'past_due'].includes(p.status) && !p.cancelAt) {
-      send(res, 409, { error: 'Cancel your membership first (Manage subscription), then delete the account.' });
-      return;
-    }
-    const m = await member(user.email, true).catch(() => null);
-    if (m?.on && !m.cancelAt && m.status === 'active') {
-      send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
-      return;
-    }
+    // A membership that renews would be paid for an account that is gone: it is canceled first.
     // The membership is Buy Me a Coffee's, kept by its email, not the account's: while it runs (paid until its period's
     // end, after a cancel), it stays, and the next sign-in with that email has its level at once. A player deleted the
     // account twice, signing in again each time, and lost the level he had paid for (7 December 2026). One that is over
     // goes with the account.
-    if (m && !running(m)) { await s3.delete(memberKey(user.email)); members.delete(normalEmail(user.email)); }
-    else if (m) log(`cloud: account ${user.sub} deleted; its membership runs until ${m.until ?? 'its period ends'} and stays with its email`);
+    // A renewal may be written while this runs (the owner, 7 December 2026): the record is read with its ETag and
+    // removed only at that version (removeMemberAt). A record that changed (a 412, or another ETag at a second read of
+    // one that runs) is read again and checked again, before anything of the account goes: a renewal that makes it
+    // renew again stops the deletion with the 409.
+    const key = memberKey(user.email);
+    const renews = (m) => Boolean(m?.on && !m.cancelAt && m.status === 'active');
+    const read = async () => {
+      const got = await s3.getWithEtag(key);
+      let m = null;
+      try { m = got ? JSON.parse(got.body.toString()) : null; } catch { m = null; }
+      return { m: m?.email ? m : null, etag: got?.etag ?? null };   // a blank record (no email) is none
+    };
+    // A record that cannot be read is no "none" (review C57): a membership that renews would be missed, and the account
+    // deleted under it. 503, nothing deleted.
+    const unread = (err) => {
+      log(`cloud: account ${user.sub}: its membership not read (${err.message}): nothing deleted`);
+      send(res, 503, { error: 'the account was not deleted: try again in a minute' });
+    };
+    let cur;
+    try { cur = await read(); } catch (err) { unread(err); return; }
+    // A membership an admin linked to this account (another email): one that renews would be paid for an account that is
+    // gone, as its own would. It stays with its email either way; the link goes with the account.
+    let linked;
+    try {
+      const l = await memberLink(user.sub, true);
+      linked = l ? await memberAt(memberKeyOf(l.member), true) : null;
+    } catch (err) { unread(err); return; }
+    if (renews(linked)) {
+      send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
+      return;
+    }
+    for (let i = 0; ; i++) {
+      if (renews(cur.m)) {
+        send(res, 409, { error: 'Cancel your Buy Me a Coffee membership first (on Buy Me a Coffee), then delete the account.' });
+        return;
+      }
+      if (!cur.m) break;
+      if (i >= 3) { send(res, 503, { error: 'the account was not deleted: your membership is changing right now, try again in a minute' }); return; }
+      if (running(cur.m)) {
+        // It stays; read once more, in case a renewal came right after the read, and check that one too.
+        let again;
+        try { again = await read(); } catch (err) { unread(err); return; }
+        if (again.etag !== cur.etag) { cur = again; continue; }
+        log(`cloud: account ${user.sub} deleted; its membership runs until ${cur.m.until ?? 'its period ends'} and stays with its email`);
+        break;
+      }
+      let removed;
+      try { removed = await removeMemberAt(key, cur.etag); } catch (err) {
+        log(`cloud: account ${user.sub}: its membership record not removed (${err.message}): nothing deleted`);
+        send(res, 503, { error: 'the account was not deleted: try again in a minute' });
+        return;
+      }
+      if (removed) { members.delete(key); break; }
+      try { cur = await read(); } catch (err) { unread(err); return; }   // written meanwhile: read again, check again
+    }
     await dropCloudFiles(user.sub);
     await s3.delete(grantKey(user.sub));
+    await s3.delete(linkKey(user.sub));
+    memberLinks.delete(user.sub);
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
     setCookie(res, SESSION, null, { secure: secure(req) });
@@ -1215,13 +1366,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   async function handle(req, res, url) {
     const path = url.pathname, method = req.method;
-    if (path === '/api/paddle/webhook' && method === 'POST') return paddleWebhook(req, res);    // signed by Paddle instead
     if (path === '/api/coffee/webhook' && method === 'POST') return coffeeWebhook(req, res);    // signed by Buy Me a Coffee
     // A change comes only from this site's page: a header that a form or another site cannot send without asking
     // first, and the Origin of this site when the browser names one. The cookies are SameSite=Lax as well.
     if (method !== 'GET' && method !== 'HEAD') {
       const from = req.headers.origin;
-      if (req.headers['x-cm'] !== '1' || (from && from !== origin(req))) { req.resume(); send(res, 403, { error: 'not from this site' }); return; }
+      // site: where a page can change the cloud (account.js says so in place of "sign in again").
+      if (req.headers['x-cm'] !== '1' || (from && from !== origin(req))) { req.resume(); send(res, 403, { error: 'not from this site', ...(publicUrl ? { site: publicUrl } : {}) }); return; }
     }
     if (path === '/api/me' && method === 'GET') return me(req, res);
     if (path === '/auth/google/start' && method === 'GET') return signInStart(req, res, url);
@@ -1229,10 +1380,6 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (path === '/auth/logout' && method === 'POST') { setCookie(res, SESSION, null, { secure: secure(req) }); send(res, 204); return; }
 
     const user = await liveSession(req);
-    if (path === '/api/billing/portal' && method === 'POST') {
-      if (!user) { send(res, 401, { error: 'not signed in' }); return; }
-      return billingPortal(res, user);
-    }
     if (path === '/api/account/stats' && method === 'POST') {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       return setStats(req, res, user);
@@ -1313,8 +1460,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOf,
     planOfSub,
     give,
+    linkMember,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
+    deleteHonoursIfMatch,                          // tests
     dropCloudFiles,
     statsOf,
     memberships,
@@ -1358,7 +1507,7 @@ export function corsOrigins(env = process.env) {
 
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
-export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null } = {}) {
+export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1370,7 +1519,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,
     maxPacked: (Number(env.CM_CLOUD_MAX_PACKED_MB) || MAX_GZ >> 20) << 20, maxRaw: (Number(env.CM_CLOUD_MAX_RAW_MB) || MAX_RAW >> 20) << 20,
-    price: env.CM_PRICE || '$5 a month', paddle: paddleFromEnv(env), coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
+    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
     uploadBudget: (Number(env.CM_UPLOAD_BUDGET_MB) || 160) << 20,
     // Direct to the store (createCloud, "direct"): off with CM_DIRECT=off; on without setting the rules with CM_DIRECT=on
     // (they were set in the store's console). The bucket's CORS rules let in the site's own addresses: CM_PUBLIC_URL
@@ -1378,18 +1527,9 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview,
+    game, preview, move,
   });
   return { cloud, missing };
-}
-
-// Paddle's settings, or null (no checkout) when one of the three it needs is missing.
-export function paddleFromEnv(env = process.env) {
-  if (!env.PADDLE_CLIENT_TOKEN || !env.PADDLE_PRICE_ID || !env.PADDLE_WEBHOOK_SECRET) return null;
-  const sandbox = env.PADDLE_ENV === 'sandbox';
-  return { env: sandbox ? 'sandbox' : 'production', clientToken: env.PADDLE_CLIENT_TOKEN,
-    priceIds: env.PADDLE_PRICE_ID.split(',').map((x) => x.trim()).filter(Boolean), webhookSecret: env.PADDLE_WEBHOOK_SECRET,
-    apiKey: env.PADDLE_API_KEY || null, apiBase: PADDLE_API[sandbox ? 'sandbox' : 'production'] };
 }
 
 // Buy Me a Coffee's settings, or null (no membership on sale): BMC_WEBHOOK_SECRET, the webhook's signing secret, and

@@ -116,7 +116,7 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
         const chosen = { name: set.name, season: seasonText(season) };
         say(how === 'now' ? t('The next new game starts {name} in {season}: Start New Game on the game\'s first screen starts it. The button at the top left of that screen shows the new choice the next time the screen opens.', chosen)
           : t('{name} in {season} is chosen for the next new game from the next start of this page. Reload the page (after saving your game) to use it now.', chosen));
-        log(`page: ${set.name} chosen for the next new game, ${seasonText(season)} (${how})`);
+        log(`page: data set ${set.name} chosen for the next new game, ${seasonText(season)} (${how})`);
       } catch (err) { say(t('{name} was not chosen: {why}', { name: set.name, why: why(err) }), true); }
       return;
     }

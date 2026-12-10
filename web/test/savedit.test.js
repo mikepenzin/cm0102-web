@@ -352,3 +352,97 @@ test('non-players: the staff with a non-player record, by name and club; edits w
   await again.file.load?.(['nonplayer.dat']);
   assert.equal(managerAttributes(again, 3).attrs.find((a) => a.name === 'Motivating').value, 7, 'saved and read again');
 });
+
+// A human manager's name (8 December 2026): his own first and second name rows, the last ones of the name tables
+// (load_database 0x528540, 0x52a9d3: staff row count - i names first count - i and second count - i), written in place
+// as "Enter Name" (0x820f50) writes them; 25 letters each (the entry's size, 0x1a at 0x8210b7 and 0x8211b2).
+test('a human manager\'s name: his own name rows written in place; nothing else in the save changes', async () => {
+  const { humanManagers, managerName, writeManagerName } = await import('../savedit.js');
+  const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Example' }] });
+  const g = new SaveGame(bytes);
+  assert.deepEqual(humanManagers(g), [3, 4], 'the human managers: the last places with a manager in them');
+  assert.deepEqual(managerName(g, 3), { first: 'Klaus', second: 'Kastelmann' });
+  const firstAt = g.staff.dv.getInt32(3 * 110 + 4, true), secondAt = g.staff.dv.getInt32(3 * 110 + 8, true);
+  writeManagerName(g, 3, { first: '  Jürgen ', second: "O'Néill-Smith" });
+  assert.deepEqual(managerName(g, 3), { first: 'Jürgen', second: "O'Néill-Smith" }, 'trimmed, Latin-1 kept');
+  assert.deepEqual(managerName(g, 4), { first: 'Anna', second: 'Example' }, 'the other manager as he was');
+  const out = g.toBytes(), h = new SaveGame(out);
+  assert.deepEqual(managerName(h, 3), { first: 'Jürgen', second: "O'Néill-Smith" }, 'in the saved bytes');
+  assert.equal(h.firstNames[firstAt], 'Jürgen');
+  // Only the two name tables change, and in them only the manager's two rows, and only their text.
+  const before = new SaveFile(bytes), after = new SaveFile(out);
+  const differ = before.members.map((m) => m.name).filter((n) => !Buffer.from(before.read(n)).equals(Buffer.from(after.read(n))));
+  assert.deepEqual(differ.sort(), ['first_names.dat', 'general.dat', 'second_names.dat']);
+  // The save summary (0x591f80, general.dat +4): his place (staff row 3 of 6: place 2) gets the new full name, as the
+  // game writes it at its next save; nothing else in general.dat changes.
+  const place = 4 + 0x7e4 + 2 * 0x78, ga = Buffer.from(before.read('general.dat')), gb = Buffer.from(after.read('general.dat'));
+  assert.equal(gb.subarray(place, place + 0x3c).toString('latin1').replace(/\0+$/, ''), "Jürgen O'Néill-Smith");
+  for (let i = 0; i < ga.length; i++) if (ga[i] !== gb[i]) assert.ok(i >= place && i < place + 0x3c, `general.dat: byte ${i} is outside his summary name`);
+  assert.equal(gb.subarray(place + 0x3c, place + 0x42).toString('latin1'), 'A Club', 'his club in the summary as it was');
+  for (const [file, row] of [['first_names.dat', firstAt], ['second_names.dat', secondAt]]) {
+    const a = Buffer.from(before.read(file)), b = Buffer.from(after.read(file));
+    assert.equal(a.length, b.length, `${file}: no row added`);
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) assert.ok(i >= row * 60 && i < row * 60 + 51, `${file}: byte ${i} is outside the row's text`);
+    assert.equal(b[row * 60 + 50], 0, 'the text keeps its end');
+    assert.ok(b.subarray(row * 60 + Buffer.byteLength(row === firstAt && file === 'first_names.dat' ? 'Jürgen' : "O'Néill-Smith", 'latin1'), row * 60 + 51).every((x) => x === 0), 'zero after the text');
+  }
+  // A shorter name leaves nothing of the longer one.
+  writeManagerName(g, 3, { first: 'Al', second: 'Bo' });
+  assert.ok(Buffer.from(g.file.read('first_names.dat')).subarray(firstAt * 60 + 2, firstAt * 60 + 51).every((x) => x === 0));
+});
+
+test('a human manager\'s name: refused, and nothing written, for a blank or long name, other letters, or not a human manager', async () => {
+  const { managerName, writeManagerName } = await import('../savedit.js');
+  const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
+  const g = new SaveGame(bytes);
+  for (const [who, name, key] of [
+    [3, { first: '', second: 'Kastelmann' }, 'a manager needs a first name and a surname'],
+    [3, { first: 'Klaus', second: '   ' }, 'a manager needs a first name and a surname'],
+    [3, { first: 'K'.repeat(26), second: 'Kastelmann' }, 'a name may have 25 letters at most'],
+    [3, { first: 'Klaus', second: 'Kastelłmann' }, 'a name may have only the letters the game can show'],
+    [3, { first: 'Kla\nus', second: 'Kastelmann' }, 'a name may have only the letters the game can show'],
+    [0, { first: 'A', second: 'B' }, 'only a human manager\'s name can be changed here'],
+    [2, { first: 'A', second: 'B' }, 'only a human manager\'s name can be changed here'],
+    [4, { first: 'A', second: 'B' }, 'only a human manager\'s name can be changed here'],      // the empty place
+    [99, { first: 'A', second: 'B' }, 'only a human manager\'s name can be changed here'],
+  ]) assert.throws(() => writeManagerName(g, who, name), (e) => e.key === key, `${who} ${JSON.stringify(name)}`);
+  assert.equal('K'.repeat(25).length, 25);
+  writeManagerName(g, 3, { first: 'K'.repeat(25), second: 'Kastelmann' });
+  writeManagerName(g, 3, { first: 'Klaus', second: 'Kastelmann' });
+  assert.deepEqual(g.toBytes(), bytes, 'back to the same name: the same bytes');
+  // A manager whose name rows are not his own (another person's, as an edited data set could leave them): refused.
+  const s = g.staff.dv;
+  s.setInt32(3 * 110 + 4, 1, true);                                         // the first player's first name
+  assert.throws(() => writeManagerName(g, 3, { first: 'A', second: 'B' }), (e) => e.key === 'this manager\'s name rows are not his own in this save: his name was not changed');
+  assert.equal(g.firstNames[1], 'Alessandro', 'the player\'s name as it was');
+  assert.equal(managerName(g, 3).first, 'Alessandro');
+});
+
+test('a human manager\'s name: a summary place that does not hold his old name is left as it is', async () => {
+  const { writeManagerName } = await import('../savedit.js');
+  const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
+  const g0 = Buffer.from(new SaveFile(bytes).read('general.dat'));
+  const place = 4 + 0x7e4 + 1 * 0x78;                                        // staff row 3 of 5
+  assert.equal(g0.subarray(place, place + 16).toString('latin1'), 'Klaus Kastelmann');
+  const g = new SaveGame(bytes), gen = g.file.read('general.dat');
+  gen.fill(0, place, place + 0x3c); Buffer.from('Someone Else', 'latin1').copy(gen, place); g.file.changed('general.dat');
+  const was = Buffer.from(gen);
+  writeManagerName(g, 3, { first: 'Jamie', second: 'Example' });
+  assert.ok(Buffer.from(g.file.read('general.dat')).equals(was), 'general.dat untouched');
+});
+
+test('a human manager\'s name: the staff list and its search follow a rename at once (no new read of the save)', async () => {
+  const { nonPlayers, writeManagerName } = await import('../savedit.js');
+  const g = new SaveGame(await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Anna', second: 'Example', job: 9 }] }));
+  const find = (word) => nonPlayers(g).filter((p) => p.key.includes(word)).map((p) => [p.id, p.name]);
+  assert.deepEqual(find('kastelmann'), [[3, 'Klaus Kastelmann']], 'read once, before the rename');
+  const other = JSON.stringify(nonPlayers(g).find((p) => p.id === 4));
+  writeManagerName(g, 3, { first: 'Jürgen', second: 'Neumann' });
+  assert.deepEqual(find('neumann'), [[3, 'Jürgen Neumann']], 'the new name is found');
+  assert.deepEqual(find('jurgen'), [[3, 'Jürgen Neumann']], 'folded, as the search folds');
+  assert.deepEqual(find('kastelmann'), [], 'the old name is not');
+  assert.equal(JSON.stringify(nonPlayers(g).find((p) => p.id === 4)), other, 'the other member of staff as he was');
+  writeManagerName(g, 3, { first: 'Klaus', second: 'Kastelmann' });
+  assert.deepEqual(find('kastelmann'), [[3, 'Klaus Kastelmann']], 'renamed back');
+  assert.deepEqual(find('neumann'), []);
+});

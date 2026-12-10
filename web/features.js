@@ -25,6 +25,9 @@ export const FEATURES = [
   { key: 'club-finances', name: 'Club finances',
     title: 'Club finances', where: 'squad-hub',
     line: "Change any club's record, stadium and finances, on the Clubs tab." },           // Squad Hub, Clubs tab: any club's record, stadium and finances, changed as the GK editor does
+  { key: 'own-club', name: 'Create your own club',
+    title: 'Create your own club', where: 'squad-hub',
+    line: 'Replace a club of any league with your own: its name, kits and ground, and a squad of new players in a style you choose.' }, // Squad Hub, a data set: the Create club tab (ownclub.js) and Create player
   { key: 'player-details', name: 'Player details',
     title: 'Player details', where: 'squad-hub',
     line: "Change a player's details, reputation, personality and contract." },        // Squad Hub, a player: details, reputation, personality, contract (GK editor's)
@@ -65,6 +68,14 @@ export const FEATURES = [
   { key: 'board-allows-any-fee', name: 'Option: board allows any fee',
     title: 'Board allows any fee', where: 'patches',
     line: 'Your board no longer cancels a transfer for its fee. Off by default.' },
+  { key: 'history-appearances', name: 'Option: history appearances',
+    title: 'History appearances', where: 'patches',
+    line: "A player's appearances on Player History as one number, or league games only. Starts (subs) by default." },
+  // Pause on injury gains levels: Off and On stay open to everyone (the engine locks it in part, options_lock_open),
+  // the two new levels are Club Legends' first.
+  { key: 'pause-injury-levels', name: 'Option: pause on injury levels',
+    title: 'Pause on injury', where: 'patches',
+    line: 'The match can also pause for a bigger knock, or for every knock to one of your players. Off by default.' },
   { key: 'backgrounds', name: 'Backgrounds',
     title: 'Backgrounds', where: 'backgrounds',
     line: "The game's background pictures: a set, or your own." },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)

@@ -571,3 +571,14 @@ test('a report\'s state goes with its report after 90 days', async () => {
   assert.equal(left[old], undefined, 'its state, who set it and when, too');
   assert.equal(left[recent].state, 'nofix', 'a newer report keeps its state');
 });
+
+test('an automatic report keeps no name of a save or a data set, even from a page of before (redact.js)', async () => {
+  const store = memoryStore();
+  const s = createStats({ store, now: () => Date.parse('2026-12-08T10:00:00Z') });
+  const { key } = await s.report({ anon: A, message: 'The game stopped: /user/Leeds 2003.sav', engine: 'v1',
+    log: ['page: the vault: Leeds 2003.sav (77 MB)', 'page: the vault: Databases/My squads: 20 files (20 MB)', 'recomp: progress: x'] }, null);
+  const r = await s.reportFile(key);
+  assert.deepEqual(r.log, ['page: the vault: [a save] (77 MB)', 'page: the vault: Databases/[a data set]: 20 files (20 MB)', 'recomp: progress: x']);
+  assert.equal(r.message, 'The game stopped: /user/[a save]');
+  assert.ok(!JSON.stringify((await s.summary()).reports).includes('Leeds'), 'nor the list');
+});

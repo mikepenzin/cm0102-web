@@ -15,7 +15,7 @@ import { createCloud } from '../cloud.mjs';
 import { createLibrary } from '../library.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createS3 } from '../s3.mjs';
-import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, paddleEvent, signCoffee, signPaddle } from './fakes.mjs';
+import { coffeeEvent, fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes, signCoffee } from './fakes.mjs';
 import { writeZip } from '../zip.js';
 
 const require = createRequire(import.meta.url);
@@ -43,15 +43,7 @@ const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKe
 const logs = [];
 const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40),
   cloudUsers: ['player@example.com'], maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), price: '$5 a month',
-  isAdmin: (email) => email === 'player@example.com', storeTtl: 0,
-  paddle: { env: 'sandbox', clientToken: 'test_token', priceIds: ['pri_cloud_month'], webhookSecret: 'pdl_ntfset_check', apiKey: null, apiBase: null } });
-// Paddle.js, as far as the page uses it: Initialize, and a checkout that completes at once. The test then sends the
-// webhook that Paddle would send.
-const FAKE_PADDLE = `window.Paddle = {
-  Environment: { set(e) { window.__paddleEnv = e; } },
-  Initialize(o) { window.__paddleInit = o; },
-  Checkout: { open(o) { window.__paddleOpen = o; setTimeout(() => window.__paddleInit.eventCallback({ name: 'checkout.completed', data: {} }), 200); } },
-};`;
+  isAdmin: (email) => email === 'player@example.com', storeTtl: 0 });
 const library = createLibrary({ s3, presign: (m, k, o) => cloud.presign(m, k, o), isDirect: () => cloud.isDirect(), log: (t) => logs.push(t) });
 const server = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats({ store: statsStore(s3) }), statsMode: 'optout', library,
   admins: ['player@example.com'] });
@@ -125,6 +117,9 @@ try {
   const harbour = 'Harbour City 2001-07-14.sav';
   await waitFor('the save to go up', () => cloudBytes(harbour) !== null);
   check('the game\'s save went up to the cloud', same(await localBytes(a, harbour), cloudBytes(harbour)));
+  // ?direct=done copies the upload into place and only then deletes it from incoming/: the save's key can exist while
+  // incoming/ still holds the upload (a race the review saw on main, 7 December 2026).
+  await waitFor('incoming/ to empty', () => ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')));
   check('straight to the store: the page sent it to incoming/ with a signed link, the server copied it in place',
     s3fake.requests.some((r) => /^PUT \/[^/]+\/incoming\/4000004\/\d+-[0-9a-f]{12}\.gz\?.*X-Amz-Signature=/.test(r))
       && ![...s3fake.objects.keys()].some((k) => k.startsWith('incoming/')), s3fake.requests.filter((r) => r.startsWith('PUT')).slice(0, 3).join(' · ').slice(0, 300));
@@ -414,10 +409,12 @@ try {
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
 
-  // ---- A free account buys Cloud Saves while its game runs: Paddle's checkout, the webhook, the saves go up. ----
+  // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
+  // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----
   google.user = { sub: '5000005', email: 'free@example.com', email_verified: true, name: 'Free Player' };
   const dctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  await dctx.route('https://cdn.paddle.com/paddle/v2/paddle.js', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_PADDLE }));
+  const outside = [];
+  dctx.on('request', (r) => { if (!r.url().startsWith(BASE)) outside.push(r.url()); });
   const d = await dctx.newPage();
   d.on('pageerror', (e) => errors.push(e.message));
   await d.goto(`${BASE}/auth/google/start?mode=page`);
@@ -428,32 +425,12 @@ try {
   await d.waitForFunction(() => window.__fake, null, { timeout: 30000 });
   await d.click('#account-open');
   const free = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free)
-    && (await d.textContent('#account-buy')) === 'Become a member · $5 a month', free.slice(0, 200));
-  check('and the refund and renewal terms by the button', /cancel any time\. A full refund within 14 days/.test(free));
+  check('a free account sees its plan, the two plans and the price', /Free plan/.test(free) && /Membership \$5 a month/.test(free) && /The Scout/.test(free), free.slice(0, 200));
+  check('nothing to buy on this server: said so, no buy button', /Membership is not on sale yet/.test(free) && await d.locator('#account-buy').count() === 0);
+  check('no payment provider\'s script loads', !outside.some((u) => /paddle/i.test(u)), outside.join(', '));
   await shot(d, 'free');
-  await d.click('#account-buy');
-  await d.waitForFunction(() => window.__paddleOpen, null, { timeout: 10000 });
-  const opened = await d.evaluate(() => ({ open: window.__paddleOpen, env: window.__paddleEnv, token: window.__paddleInit?.token, dialog: document.getElementById('account').open }));
-  check('the checkout opens with the price, the email and this account\'s mark; the dialog gives way to it',
-    opened.open.items[0].priceId === 'pri_cloud_month' && opened.open.customer.email === 'free@example.com' && /^5000005\./.test(opened.open.customData.account)
-      && opened.env === 'sandbox' && opened.token === 'test_token' && opened.dialog === false, JSON.stringify(opened).slice(0, 300));
-  // Paddle's webhook, a moment after the payment.
-  await new Promise((r) => setTimeout(r, 1500));
-  const raw = JSON.stringify(paddleEvent('subscription.created', { ref: opened.open.customData.account }));
-  const hooked = await fetch(`${BASE}/api/paddle/webhook`, { method: 'POST', body: raw, headers: { 'paddle-signature': signPaddle(raw, 'pdl_ntfset_check') } });
-  check('the webhook is taken', hooked.status === 200);
-  await waitFor('Membership on', async () => /You are a member: Cloud Saves are on/.test(await toasts(d)), 20000);
-  check('the page turns Membership on by itself', /Payment done/.test(await toasts(d)) && /You are a member: Cloud Saves are on/.test(await toasts(d)), await toasts(d));
-  const paidKey = `saves/5000005/${Buffer.from(harbour).toString('base64url')}.gz`;
-  await waitFor('the save to go up', () => s3fake.objects.has(paidKey));
-  check('the save of its running game goes up at once', s3fake.objects.has(paidKey));
-  await d.click('#account-open');
-  const paid = (await d.innerText('#account-body')).replace(/\s+/g, ' ');
-  check('Account: Cloud Saves, renews, paid until, Manage subscription', /· Member\b/.test(paid) && /Renews by itself; paid until/.test(paid)
-    && await d.isVisible('#account-manage'), paid.slice(0, 220));
-  await shot(d, 'paid');
   await d.click('#account-close');
+  await dctx.close();
 
   // ---- An admin gives Cloud Saves to a free account (the admin page), and takes them back. ----
   google.user = { sub: '6000006', email: 'gift@example.com', email_verified: true, name: 'Gift Player' };
@@ -490,6 +467,70 @@ try {
   await g.click('#account-close');
   await adm.close();
   await gctx.close();
+
+  // ---- The developer's answer to a report (answers.js; web/README.md, "Answers to reports"): a guest's by the browser's
+  // id, an account's by its session; a toast and Help's dot until Help shows it; as text, never HTML. ----
+  {
+    const answer = (key, text) => a.evaluate(([k, x]) => fetch('/api/admin/report-answer', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+      body: JSON.stringify({ key: k, text: x }) }).then((r) => r.status), [key, text]);
+    const sendFrom = (page, note) => page.evaluate((n) => fetch('/api/report/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+      body: JSON.stringify({ note: n, log: ['x'], ...(localStorage.getItem('cm0102-anon') ? { anon: localStorage.getItem('cm0102-anon') } : {}) }) }).then((r) => r.json()), note);
+    const actx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const guest = await actx.newPage();
+    guest.on('pageerror', (e) => errors.push(e.message));
+    await guest.goto(BASE);
+    await guest.waitForSelector('#go');
+    await waitFor('the browser\'s id', () => guest.evaluate(() => Boolean(localStorage.getItem('cm0102-anon'))));
+    const { key } = await sendFrom(guest, 'It stopped');
+    check('the admin answers a guest\'s report', await answer(key, 'Fixed: <img src=x onerror="window.__xss=1"> start a new game.') === 200);
+    const other = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
+    await other.goto(BASE);
+    await other.waitForSelector('#go');
+    await guest.reload();
+    await guest.waitForSelector('#go');
+    await waitFor('the toast', async () => /The developer answered your report/.test(await toasts(guest)));
+    check('the guest: a toast says the developer answered', /The developer answered your report/.test(await toasts(guest)), await toasts(guest));
+    check('the guest: the dot on Help\'s button', await guest.evaluate(() => document.getElementById('help-open').classList.contains('answer')));
+    await guest.click('#help-open');
+    const shown = await guest.textContent('#help-answers-list');
+    check('Help: the answer, as text (no HTML)', shown.includes('Fixed: <img src=x onerror="window.__xss=1"> start a new game.')
+      && !(await guest.$('#help-answers-list img')) && !(await guest.evaluate(() => window.__xss)), shown);
+    await shot(guest, 'help-answer');
+    await waitFor('seen on the server', async () => (await guest.evaluate(() => fetch(`/api/report/answers?anon=${localStorage.getItem('cm0102-anon')}`, { headers: { 'x-cm': '1' } })
+      .then((r) => r.json()))).answers[0]?.seen === true);
+    check('Help shown: the answer is seen, the dot goes', !(await guest.evaluate(() => document.getElementById('help-open').classList.contains('answer'))));
+    await guest.click('#help-close');
+    await guest.reload();
+    await guest.waitForSelector('#go');
+    await guest.waitForTimeout(1500);
+    check('the next visit: no toast again, the answer still in Help', !/The developer answered/.test(await toasts(guest))
+      && (await guest.evaluate(() => !document.getElementById('help-answers').hidden)), await toasts(guest));
+    check('another browser gets no answer', await other.evaluate(() => document.getElementById('help-answers').hidden)
+      && !/The developer answered/.test(await toasts(other)));
+    await other.context().close();
+    await actx.close();
+    // An account: its answer by its session, also on another browser where it signs in.
+    const sent = await sendFrom(a, 'A question from my account');
+    check('the admin answers an account\'s report', await answer(sent.key, 'Yes: Settings, Options.') === 200);
+    google.user = PLAYER;
+    const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const signed = await sctx.newPage();
+    signed.on('pageerror', (e) => errors.push(e.message));
+    await signed.goto(`${BASE}/auth/google/start?mode=page`);
+    await signed.waitForSelector('#go');
+    await waitFor('the account\'s toast', async () => /The developer answered your report/.test(await toasts(signed)));
+    check('the account, signed in on another browser: the toast and the answer in Help', /The developer answered your report/.test(await toasts(signed))
+      && (await signed.textContent('#help-answers-list')).includes('Yes: Settings, Options.'), await toasts(signed));
+    // Sign out: the account's answer goes from Help at once, and its dot (review of 8 December 2026).
+    await signed.click('#account-open');
+    await signed.click('#account-signout');
+    await waitFor('signed out', async () => (await signed.textContent('#account-open span')) === 'Sign in');
+    await signed.click('#account-close');
+    await waitFor('the answer gone', () => signed.evaluate(() => document.getElementById('help-answers').hidden));
+    check('signed out: the account\'s answer is gone from Help, with the dot', await signed.evaluate(() => document.getElementById('help-answers').hidden
+      && !document.getElementById('help-answers-list').textContent.includes('Yes: Settings') && !document.getElementById('help-open').classList.contains('answer')));
+    await sctx.close();
+  }
 
   // ---- Send to the developer, from Help: the log, a note and a save; the save goes packed straight to the store. ----
   await a.click('#help-open');

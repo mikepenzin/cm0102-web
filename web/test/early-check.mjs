@@ -42,7 +42,7 @@ const t = Math.floor(Date.now() / 1000);
 await hook(coffeeEvent('membership.started', { email: 'squad@example.com', id: 801, created: t }));
 await hook(coffeeEvent('membership.started', { email: 'gold@example.com', id: 802, level: 'Gold', levelId: 9, created: t }));
 const squadCookie = await account('7100001', 'squad@example.com');
-await account('7100002', 'free@example.com');
+const freeCookie = await account('7100002', 'free@example.com');
 // An account that said No to the statistics: signed in, no visit counted. People still lists it, from its account
 // record (a player, 26 November 2026: the admin could not find him to give him a level).
 async function quietAccount(sub, email) {
@@ -106,6 +106,22 @@ try {
   const members = (await a.textContent('#view-members')).replace(/\s+/g, ' ');
   check('Members: the level a membership counts as', /squad@example\.com.*Squad Player/.test(members), members.slice(0, 300));
   check('Members: an unknown level is flagged', /not in CM_LEVELS/.test(members));
+  // Members: the account of a membership's own email, and a link to an account of another email (a supporter who pays
+  // Buy Me a Coffee with another address than their Google sign-in), which gives that account the level; Unlink.
+  check('Members: the account whose email is the membership\'s', /squad@example\.com.*g:7100001/.test(members), members.slice(0, 400));
+  await hook(coffeeEvent('membership.started', { email: 'other-address@example.com', id: 803, level: 'Club Legend', levelId: 803, created: t }));
+  await a.reload();
+  await a.waitForSelector('#view-members table');
+  const linkRow = a.locator('#view-members tr', { hasText: 'other-address@example.com' });
+  await linkRow.locator('[data-link-id]').fill('g:7100002');
+  await linkRow.locator('[data-link]').click();
+  await a.waitForFunction(() => /g:7100002\s*Unlink/.test(document.getElementById('view-members').textContent));
+  const levelOf = async () => (await (await fetch(`${BASE}/api/me`, { headers: { cookie: freeCookie } })).json()).user.level;
+  check('Link: the account of another email has the membership\'s level', await levelOf() === 'legend', await levelOf());
+  await shot(a, 'members-linked');
+  await linkRow.locator('[data-unlink]').click();
+  await a.waitForFunction(() => !/g:7100002\s*Unlink/.test(document.getElementById('view-members').textContent));
+  check('Unlink: the level goes', await levelOf() === 'free', await levelOf());
   // Early access: the feature and the early database; Open now.
   await a.goto(`${BASE}/admin#early`);
   await a.waitForSelector('#view-early [data-early-row]');
@@ -126,6 +142,43 @@ try {
   await a.waitForSelector('#view-overview .cards');
   const cards = (await a.textContent('#view-overview .cards')).replace(/\s+/g, ' ');
   check('Overview: the members card by level', /1 Squad Player/.test(cards), cards.slice(0, 400));
+  // Error reports: the developer's answer to a report (web/README.md, "Answers to reports"). A report with no id can't
+  // be answered.
+  {
+    const ANON = '11111111-2222-4333-8444-0000000000aa';
+    const send = (body) => fetch(`${BASE}/api/report/send`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify(body) });
+    const sent = await send({ anon: ANON, note: 'The game stopped at the start', log: ['x'] });
+    check('Errors: a report sent', sent.ok, `${sent.status} ${await sent.text()}`);
+    await send({ note: 'No id here', log: ['y'] });
+    await a.goto(`${BASE}/admin#errors`);
+    await a.reload();                                     // the same page: its data again, with the two reports
+    await a.waitForSelector('#reports tr.rep');
+    const row = (text) => a.locator('#reports tr.rep', { hasText: text });
+    check('Errors: a report with no player id can\'t be answered', await row('No id here').locator('[data-answer]').isDisabled());
+    await row('The game stopped at the start').locator('[data-answer]').click();
+    const box = a.locator('#reports tr.answer-box');
+    const boxText = (await box.textContent()).replace(/\s+/g, ' ');
+    check('Errors: the answer box says no personal data, and who sees it', /No personal data/.test(boxText) && /in Help on their next visit/.test(boxText), boxText);
+    await box.locator('textarea').fill('Fixed: <b>start</b> a new game.');
+    await a.click('#refresh');                            // the page's own refresh (each minute) draws the list again
+    await a.waitForTimeout(800);
+    check('Errors: a refresh of the list keeps what the admin is typing', await a.locator('#reports tr.answer-box textarea').inputValue() === 'Fixed: <b>start</b> a new game.',
+      await a.locator('#reports tr.answer-box textarea').inputValue().catch((e) => e.message));
+    await box.locator('[data-answer-save]').click();
+    await a.waitForSelector('#reports [data-answered]');
+    const answered = (await row('The game stopped at the start').locator('[data-answered]').textContent()).replace(/\s+/g, ' ');
+    check('Errors: the answer under the report, not seen yet, as text', /not seen yet/.test(answered) && answered.includes('Fixed: <b>start</b> a new game.'), answered);
+    const mine = await (await fetch(`${BASE}/api/report/answers?anon=${ANON}`, { headers: { 'x-cm': '1' } })).json();
+    check('Errors: the answer reaches that browser', mine.answers?.[0]?.text === 'Fixed: <b>start</b> a new game.', JSON.stringify(mine));
+    await shot(a, 'errors-answer');
+    await a.reload();
+    await a.waitForSelector('#reports [data-answered]');
+    await row('The game stopped at the start').locator('[data-answer]').click();
+    await a.locator('#reports tr.answer-box [data-answer-remove]').click();
+    await a.waitForFunction(() => !document.querySelector('#reports [data-answered]'));
+    const gone = await (await fetch(`${BASE}/api/report/answers?anon=${ANON}`, { headers: { 'x-cm': '1' } })).json();
+    check('Errors: Remove the answer: gone for the player too', gone.answers?.length === 0, JSON.stringify(gone));
+  }
   await ctx.close();
 
   // ---- The game page: an early database (the demo library's newest, early for three days). ----
@@ -222,7 +275,7 @@ try {
   // runs; the preview site's box for a player who is no Club Legend. /api/me and files.json are played by routes. ----
   {
     const preview = { url: 'https://preview.cm0102.app', game: '9.9.9', since: '2026-12-08T10:00:00.000Z' };
-    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership', paddle: null };
+    const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership' };
     const user = (level) => ({ email: `${level}@example.com`, name: level, level, cloud: false, admin: false });
     const mes = {
       legend: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, preview, user: user('legend') },
@@ -375,7 +428,7 @@ try {
     const LATEST = (await import('../news.js')).NEWS[0].id;
     const replayPage = async ({ admin, preview }) => {
       const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m', paddle: null }, maxSaves: 30,
+      const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' }, maxSaves: 30,
         early: { legend: true, features: {}, opened: {} },
         user: { email: 'owner@example.com', name: 'owner', level: 'legend', cloud: false, admin, stats: false, shown: { news: LATEST, tour: true } } };
       const posted = [];

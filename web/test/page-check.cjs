@@ -85,6 +85,63 @@ const PORT = 8097;
     check('the start box has no Made with line: it is the page\'s footer', !/Made with/.test(g.box), g.box.slice(-80));
     check('a touch device is told the gestures and may start', /tap to click, long press for the right button \(keep the finger down to drag with it\), two fingers to scroll/.test(g.box) && g.start === 1, g.box.slice(0, 200));
 
+    // WebKit's download (loader.js webkitCuts; the owner's iPhone, 9 December 2026): on an iPhone at most two game files
+    // at once, language.ldb with no other, no trial compile of the engine while the files come, and the download
+    // breadcrumb (breadcrumb.js) in the visit mark while the start runs.
+    {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
+      const pg = await c.newPage();
+      const listed = (await (await fetch(`http://127.0.0.1:${PORT}/files.json`)).json()).files.length;
+      const open = new Set();
+      let most = 0, ldbShared = 0, gameAsked = 0, wasmEarly = 0;
+      pg.on('request', (r) => {
+        const u = new URL(r.url()).pathname;
+        if (u.startsWith('/game/')) {
+          open.add(r); gameAsked++; most = Math.max(most, open.size);
+          if (open.size > 1 && [...open].some((x) => /language\.ldb/.test(x.url()))) ldbShared++;
+        }
+        if (/\.wasm$/.test(u) && gameAsked < listed) wasmEarly++;
+      });
+      const gone = (r) => open.delete(r);
+      pg.on('requestfinished', gone); pg.on('requestfailed', gone);
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      const dl = await pg.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.dl, null, { timeout: 30000 }).then((h) => h.jsonValue());
+      await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+      const after = await pg.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.dl ?? null);
+      const said = (await pg.textContent('#log')).split('\n').find((l) => /page: WebKit:/.test(l)) ?? '';
+      check('an iPhone: two game files at most at once, language.ldb alone, no trial compile while the files come',
+        most <= 2 && most >= 1 && ldbShared === 0 && wasmEarly === 0 && /page: WebKit: 2 connections, language\.ldb on its own, no trial compile/.test(said),
+        JSON.stringify({ most, ldbShared, wasmEarly, said }));
+      check('the download breadcrumb is in the visit mark while the files come, and follows the engine\'s start',
+        dl.phase === 'download' && dl.conns === 2 && dl.compile === 'skipped' && dl.total > 400e6 && dl.files === listed
+          && (after === null || ['engine load', 'files install', 'user folder', 'engine main'].includes(after.phase)),
+        JSON.stringify({ dl: { ...dl, open: dl.open?.length }, after: after && after.phase }));
+      await c.close();
+    }
+
+    // An iPhone has no trial compile (webkitCuts): an engine that does not compile there is told when the engine starts,
+    // after the download, with the same box, not left on "Starting the engine" (review C77, 9 December 2026).
+    {
+      const good = fs.readFileSync(path.join(build, 'cm0102_recomp.wasm'));
+      fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), Buffer.from('this is not WebAssembly'));
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
+      const pg = await c.newPage();
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#go');
+      await pg.waitForSelector('.box.error', { timeout: 180000 }).catch(() => {});
+      const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+      const mark = await pg.evaluate(() => localStorage.getItem('cm0102-visit'));
+      check('an iPhone with an engine that does not compile: the error box after the download, not "Starting the engine" for good',
+        /This browser cannot compile the engine/.test(box) && mark === null, box.slice(0, 160));
+      await c.close();
+      fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
+    }
+
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
     // Start again, which loads the page again.
     {

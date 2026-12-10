@@ -12,6 +12,12 @@ set_property(CACHE CM0102_WEB_SUSPEND PROPERTY STRINGS jspi asyncify)
 # its sound.
 target_compile_options(cm0102_recomp PRIVATE -sUSE_SDL=2)
 
+# ccall: web/keyboard.js. Asyncify: the page's hook of the Asyncify engine's open and read (below).
+set(CM0102_WEB_RUNTIME callMain,ccall,FS,ENV,IDBFS,addRunDependency,removeRunDependency)
+if(CM0102_WEB_SUSPEND STREQUAL "asyncify")
+    string(APPEND CM0102_WEB_RUNTIME ",Asyncify")
+endif()
+
 set(CM0102_WEB_LINK
     -sUSE_SDL=2
     -sENVIRONMENT=web
@@ -19,7 +25,7 @@ set(CM0102_WEB_LINK
     -sEXIT_RUNTIME=1
     -sFORCE_FILESYSTEM=1
     -lidbfs.js                            # the user folder (saves, settings.txt) is kept in the browser
-    "-sEXPORTED_RUNTIME_METHODS=callMain,ccall,FS,ENV,IDBFS,addRunDependency,removeRunDependency"   # ccall: web/keyboard.js
+    "-sEXPORTED_RUNTIME_METHODS=${CM0102_WEB_RUNTIME}"
     -sGLOBAL_BASE=553648128               # 0x21000000: the host's data in the free gap of guest memory (host/web.c)
     -sINITIAL_MEMORY=805306368            # 768 MB; host/web.c grows the memory to the guest heap at 0x70000000
     -sALLOW_MEMORY_GROWTH=1
@@ -33,6 +39,11 @@ if(CM0102_WEB_SUSPEND STREQUAL "asyncify")
     # this buffer, every recompiled function on it with its locals; a release build does not check the buffer's end,
     # so it has room to spare (the browser build's own heap, below 0x5F000000).
     list(APPEND CM0102_WEB_LINK -sASYNCIFY -sASYNCIFY_STACK_SIZE=8388608)
+    # The game files out of memory (web/README.md, "The game files out of memory"): the engine's open and read may wait
+    # for the browser's cache, as under JSPI. Asyncify must know these two imports can unwind, or a wait inside them
+    # crashes the game; the page hooks them only when the engine gives it its Asyncify (vault.js, instantiate), so an
+    # engine built without them keeps every game file in memory.
+    list(APPEND CM0102_WEB_LINK "-sASYNCIFY_IMPORTS=env.__syscall_openat,wasi_snapshot_preview1.fd_read")
 else()
     list(APPEND CM0102_WEB_LINK -sJSPI)
 endif()
