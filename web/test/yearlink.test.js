@@ -56,8 +56,7 @@ async function serve(opts = {}) {
 test('the page: the preview\'s tags for the apps\' bots, the picture of this card; a person goes on to the game', async () => {
   const s = await serve();
   try {
-    const { url: link } = await (await s.sign(cardFigures(SUMMARY, 'fr'))).json();
-    const q = link.split('?')[1], d = new URLSearchParams(q).get('d');
+    const q = signed(cardFigures(SUMMARY, 'fr')), d = new URLSearchParams(q).get('d');
     let r = await s.get(`/y/2026?${q}`);
     assert.equal(r.status, 200);
     const html = await r.text();
@@ -74,7 +73,7 @@ test('the page: the preview\'s tags for the apps\' bots, the picture of this car
     const plain = await r.text();
     assert.match(plain, /<meta property="og:image" content="https:\/\/cm0102\.app\/y\/2026\.png">/, 'a bad d: the plain card, and the bad d nowhere');
     assert.doesNotMatch(plain, /<script|%3C/i);
-    assert.equal((await s.get('/y/2025')).status, 404);
+    assert.equal((await s.get('/y/2025')).status, 302, 'no such link: to the site');
     assert.equal((await fetch((await s.get('/y/2026')).url, { method: 'POST' }).catch(() => ({ status: 0 }))).status !== 200, true);
   } finally { s.close(); }
 });
@@ -111,24 +110,25 @@ test('the site: /y/2026 through createApp, with no store and no accounts', async
   mkdirSync(join(tmp, 'game'));
   writeFileSync(join(tmp, 'manifest.tsv'), '');
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'),
-    yearLink: createYearLink({ site: () => 'https://cm0102.app', secret: SECRET }) });
+    yearLink: createYearLink({ site: () => 'https://cm0102.app', secret: SECRET, s3: memStore() }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const made = await fetch(`${base}/api/yearcard/link`, { method: 'POST', body: JSON.stringify(cardFigures(SUMMARY, 'en')), headers: { 'x-cm': '1' } });
-    const q = (await made.json()).url.split('?')[1];
-    const page = await fetch(`${base}/y/2026?${q}`, { headers: { 'user-agent': FB } });
+    const id = (await made.json()).url.split('/').pop();
+    const page = await fetch(`${base}/y/${id}`, { headers: { 'user-agent': FB } });
     assert.match(await page.text(), /og:image/);
-    const png = await fetch(`${base}/y/2026.png?${q}`);
+    const png = await fetch(`${base}/y/${id}.png`);
     assert.deepEqual(pngSize(Buffer.from(await png.arrayBuffer())), { png: true, w: 1200, h: 630 });
-    assert.equal((await fetch(`${base}/y/nope`)).status, 404);
+    assert.equal((await fetch(`${base}/y/nope.png`)).status, 404);
+    assert.equal((await fetch(`${base}/y/nope`, { redirect: 'manual' })).status, 302);
   } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test('the tag: only links the server signed show the player\'s card; a tampered or missing tag shows the plain card', async () => {
   const s = await serve();
   try {
-    const { url } = await (await s.sign(cardFigures(SUMMARY, 'en'))).json();
+    const url = `https://cm0102.app/y/2026?${signed(cardFigures(SUMMARY, 'en'))}`;
     assert.match(url, /^https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+&k=[A-Za-z0-9_-]{22}$/);
     const p = new URLSearchParams(url.split('?')[1]), d = p.get('d'), k = p.get('k');
     const title = async (q) => /<meta property="og:image" content="[^"]*\?d=/.test(await (await s.get(`/y/2026?${q}`)).text());
@@ -142,9 +142,7 @@ test('the tag: only links the server signed show the player\'s card; a tampered 
   } finally { s.close(); }
   const other = await serve({ secret: 't'.repeat(40) });
   try {
-    const s2 = await serve();
-    const { url } = await (await s2.sign(cardFigures(SUMMARY, 'en'))).json();
-    s2.close();
+    const url = `https://cm0102.app/y/2026?${signed(cardFigures(SUMMARY, 'en'))}`;
     assert.equal(/\?d=/.test(await (await other.get(`/y/2026?${url.split('?')[1]}`)).text().then((h) => h.match(/og:image" content="([^"]*)"/)[1])), false, 'another secret: plain');
   } finally { other.close(); }
 });
@@ -152,7 +150,7 @@ test('the tag: only links the server signed show the player\'s card; a tampered 
 test('the signing route: only good figures, only from the page, a few a minute an address; nothing kept or logged', async () => {
   const logs = [];
   let t = 0;
-  const s = await serve({ log: (x) => logs.push(x), now: () => t });
+  const s = await serve({ log: (x) => logs.push(x), now: () => t, s3: memStore() });
   try {
     assert.equal((await s.sign(cardFigures(SUMMARY, 'en'), { 'x-cm': '' })).status, 403, 'not from the page');
     assert.equal((await s.sign('not json')).status, 400);
@@ -165,7 +163,7 @@ test('the signing route: only good figures, only from the page, a few a minute a
     assert.equal((await s.sign(cardFigures(SUMMARY, 'en'))).status, 200, 'a minute later');
     assert.ok(logs.every((l) => !/Buffon|Juventus|Piero/.test(l)), 'no figures in the log');
   } finally { s.close(); }
-  const none = await serve({ secret: null });
+  const none = await serve({ secret: null, s3: memStore() });
   try { assert.equal((await none.sign(cardFigures(SUMMARY, 'en'))).status, 503, 'no secret: no links'); } finally { none.close(); }
 });
 
@@ -229,4 +227,90 @@ test('C87: 120 real drawings in a row stay within the machine\'s memory (encode,
   for (let i = 0; i < 120; i++) await renderCard({ ...cardFigures(SUMMARY, 'en'), s: i });
   const grown = (process.memoryUsage().rss - before) / 1048576;
   assert.ok(grown < 150, `rss grew ${grown.toFixed(0)} MB over 120 drawings (the machine has 512 MB)`);
+});
+
+// Short links (the owner, 10 December 2026): /y/<id>, the figures kept in the store 90 days, then deleted.
+// A store as s3.mjs's, in memory: { key: { body, modified } }.
+function memStore() {
+  const objects = new Map();
+  return { objects,
+    getBuffer: async (k) => objects.get(k)?.body ?? null,
+    put: async (k, b) => { objects.set(k, { body: Buffer.from(b), modified: new Date(memStore.now ?? Date.now()).toISOString() }); return true; },
+    list: async (p) => [...objects].filter(([k]) => k.startsWith(p)).map(([key, o]) => ({ key, size: o.body.length, modified: o.modified })),
+    delete: async (k) => { objects.delete(k); } };
+}
+const DAY = 86400000;
+
+test('short links: the figures kept under a short id (no account, no address), the same figures the same id; the bots\' page and the picture', async () => {
+  let t = Date.parse('2026-12-21T10:00:00Z');
+  memStore.now = t;
+  const store = memStore(), logs = [];
+  const s = await serve({ s3: store, now: () => t, log: (x) => logs.push(x), render: async (f) => Buffer.from(`card-${f.s}`) });
+  try {
+    const r = await s.sign(cardFigures(SUMMARY, 'en'), { 'fly-client-ip': '203.0.113.9' });
+    const { url } = await r.json();
+    assert.match(url, /^https:\/\/cm0102\.app\/y\/[A-Za-z0-9_-]{11}$/, 'a short link: 11 url-safe characters (66 bits)');
+    const id = url.split('/').pop();
+    assert.deepEqual([...store.objects.keys()], [`yearcards/${id}.json`]);
+    const rec = JSON.parse(store.objects.get(`yearcards/${id}.json`).body);
+    assert.deepEqual(Object.keys(rec).sort(), ['at', 'f'], 'the figures and the day: nothing else');
+    assert.deepEqual(rec.f, cardFigures(SUMMARY, 'en'));
+    assert.doesNotMatch(JSON.stringify(rec), /203\.0\.113|cookie|sub|email/i, 'no address, no account');
+    assert.ok(logs.every((l) => !/Buffon|Juventus/.test(l)));
+    assert.equal((await (await s.sign(cardFigures(SUMMARY, 'en'))).json()).url, url, 'the same figures: the same id');
+    assert.notEqual((await (await s.sign({ ...cardFigures(SUMMARY, 'en'), s: 9 })).json()).url, url, 'other figures: another id');
+    const page = await (await s.get(`/y/${id}`)).text();
+    assert.match(page, new RegExp(`<meta property="og:image" content="https://cm0102\\.app/y/${id}\\.png">`));
+    assert.match(page, new RegExp(`<meta property="og:url" content="https://cm0102\\.app/y/${id}">`));
+    assert.match(page, /<meta property="og:description" content="3 seasons finished/);
+    const person = await s.get(`/y/${id}`, CHROME);
+    assert.deepEqual([person.status, person.headers.get('location')], [302, '/']);
+    const png = await s.get(`/y/${id}.png`);
+    assert.deepEqual([png.status, await png.text()], [200, 'card-3']);
+  } finally { s.close(); }
+});
+
+test('short links: unknown or older than 90 days → to the site for everyone (302 /), and the picture 404; the sweep deletes them', async () => {
+  let t = Date.parse('2026-12-21T10:00:00Z');
+  memStore.now = t;
+  const store = memStore();
+  const s = await serve({ s3: store, now: () => t, render: async () => Buffer.from('card') });
+  try {
+    const { url } = await (await s.sign(cardFigures(SUMMARY, 'en'))).json();
+    const id = url.split('/').pop();
+    for (const [what, path] of [['unknown', '/y/AAAAAAAAAAA'], ['not an id', '/y/<b>']]) {
+      for (const ua of [FB, CHROME]) {
+        const r = await s.get(path, ua);
+        assert.deepEqual([r.status, r.headers.get('location')], [302, '/'], `${what}, ${ua === FB ? 'a bot' : 'a person'}: to the site`);
+      }
+    }
+    assert.equal((await s.get('/y/AAAAAAAAAAA.png')).status, 404);
+    t += 89 * DAY;
+    assert.equal((await s.get(`/y/${id}`)).status, 200, '89 days: still there');
+    t += 2 * DAY;
+    assert.deepEqual([(await s.get(`/y/${id}`)).status, (await s.get(`/y/${id}.png`)).status], [302, 404], '91 days: gone, even before the sweep');
+    memStore.now = t;
+    const { url: fresh } = await (await s.sign({ ...cardFigures(SUMMARY, 'en'), s: 7 })).json();
+    assert.deepEqual(await s.link.sweep(), { deleted: 1 }, 'the sweep deletes what is older than 90 days');
+    assert.deepEqual([...store.objects.keys()], [`yearcards/${fresh.split('/').pop()}.json`], 'and keeps the rest');
+  } finally { s.close(); }
+});
+
+test('short links: the signing route\'s limits hold; without a store, no short links (503) and the old signed links still work', async () => {
+  const store = memStore();
+  let t = 0;
+  const s = await serve({ s3: store, now: () => t });
+  try {
+    let ok = 0, limited = 0;
+    for (let i = 0; i < 25; i++) { const r = await s.sign({ ...cardFigures(SUMMARY, 'en'), s: i }); if (r.status === 200) ok++; else if (r.status === 429) limited++; }
+    assert.deepEqual([ok, limited], [20, 5]);
+    assert.equal(store.objects.size, 20, 'nothing stored over the limit');
+    assert.equal((await s.sign({ ...cardFigures(SUMMARY, 'en'), sg: { n: '<b>', f: 1, c: 'x' } })).status, 400);
+  } finally { s.close(); }
+  const none = await serve({ s3: null });
+  try {
+    assert.equal((await none.sign(cardFigures(SUMMARY, 'en'))).status, 503, 'no store: no short links');
+    const html = await (await none.get(`/y/2026?${signed(cardFigures(SUMMARY, 'en'))}`)).text();
+    assert.match(html, /og:image" content="[^"]*\/y\/2026\.png\?d=/, 'a signed link made on the preview before: still the player\'s card');
+  } finally { none.close(); }
 });

@@ -1473,7 +1473,7 @@ export default {
   "Clubs managed": "Klubber som manager",
   "Merry Christmas!": "God jul!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ingen karriere i de lagrede spillene dine ennå: start et spill, så vises året ditt her.",
-  "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while.": "Laget i nettleseren din fra de lagrede spillene dine, som kortet bare leser. For å lage delingslenkene sendes kortets tall og navn til serveren vår, som kan beholde bildet av kortet en stund.",
+  "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "Laget i nettleseren din fra de lagrede spillene dine, som kortet bare leser. For å lage delingslenkene lagres kortets tall og navn på serveren vår i 90 dager.",
   "Reading your saved games…": "Leser de lagrede spillene dine…",
   "season": {"one":"sesong","other":"sesonger"},
   "trophy": {"one":"trofé","other":"trofeer"},

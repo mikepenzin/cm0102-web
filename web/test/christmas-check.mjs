@@ -52,7 +52,8 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
     if (link === 'fail') { await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }); return; }
     if (link === 'slow') await new Promise((ok) => setTimeout(ok, 2500));
     const d = Buffer.from(r.request().postData() ?? '').toString('base64url');
-    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: `https://preview.cm0102.app/y/2026?d=${d}&k=TESTTAGTESTTAGTESTTAG0` }) }).catch(() => {});
+    // A short link, as the server makes it (here from the preview's address: the page puts the main site's in its place).
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? 'https://preview.cm0102.app/y/Sh0rtL1nk_9' : null }) }).catch(() => {});
   });
   await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
   if (channel) {
@@ -208,7 +209,7 @@ try {
     check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
     check('the card: a picture of 1080 by 1350', card.w === 1080);
     check('the card: says the saves are only read, and that the card\'s figures and names go to the server for the links',
-      /which the card only reads\./.test(card.text) && /figures and names go to our server, which may keep the card's picture for a while\./.test(card.text)
+      /which the card only reads\./.test(card.text) && /the card's figures and names are kept on our server for 90 days\./.test(card.text)
       && !/nothing is (stored|sent)/.test(card.text), card.text.slice(-260));
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
@@ -221,7 +222,7 @@ try {
     check('the card: Download is an icon button, named Download, the size of the social icons', dl.label === 'Download' && dl.title === 'Download' && dl.icon && !dl.text && dl.sameSize, JSON.stringify(dl));
     const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => a.href));
     check('the card: each site\'s share page with the line and cm0102.app', hrefs.length === 3 && hrefs.every((h) => /cm0102\.app/.test(decodeURIComponent(h)))
-      && hrefs.every((h) => /https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+&k=TESTTAGTESTTAGTESTTAG0/.test(decodeURIComponent(h)))
+      && hrefs.every((h) => /https:\/\/cm0102\.app\/y\/Sh0rtL1nk_9(?![\w?])/.test(decodeURIComponent(h)))
       && /^https:\/\/www\.facebook\.com\/sharer/.test(hrefs[0]) && /^https:\/\/x\.com\/intent\/post/.test(hrefs[1]) && /^https:\/\/wa\.me\//.test(hrefs[2]), hrefs.join(' '));
     // No share sheet in this browser: Share… copies the picture.
     await p.evaluate(() => navigator.clipboard.writeText('-'));
@@ -367,7 +368,7 @@ try {
     await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
     await p.click('#yearcard-share');
     const d = await p.waitForFunction(() => window.__shared[0], null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
-    check('the card: a share sheet without files gets the line and the link', d && !d.files && /^https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+&k=TESTTAGTESTTAGTESTTAG0$/.test(d.url) && /2026/.test(d.text), JSON.stringify(d));
+    check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === 'https://cm0102.app/y/Sh0rtL1nk_9' && /2026/.test(d.text), JSON.stringify(d));
     await ctx.close();
   }
   // The signed link: asked for as the card is drawn. Failed: the shares carry the bare address. Slow: an icon tapped
@@ -387,7 +388,7 @@ try {
       await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'x' }));
       const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), p.click('[data-post="x"]')]);
       const went = await popup.waitForURL(/x\.com\/intent\/post/, { timeout: 8000 }).then(() => decodeURIComponent(popup.url()), () => popup.url());
-      check('the signed link slow: the icon\'s window opens on the tap, then goes to the share page with the signed link', /k=TESTTAGTESTTAGTESTTAG0/.test(went), went);
+      check('the signed link slow: the icon\'s window opens on the tap, then goes to the share page with the signed link', /url=https:\/\/cm0102\.app\/y\/Sh0rtL1nk_9/.test(went), went);
     }
     await ctx.close();
   }
@@ -494,8 +495,8 @@ try {
     const html = await (await fetch(`${site.BASE}/privacy`)).text();
     const part = /<h2>Your year card<\/h2>\s*<p>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/\s+/g, ' ') ?? '';
     check('privacy: the section "Your year card", with what is sent, what is kept and who sees it',
-      /the card's figures and the player and club names on it are sent to our server, which signs the link; we keep no record of them\./.test(part)
-      && /may keep it in memory for a while/.test(part) && /Your saved games themselves are never sent for this\./.test(part), part.slice(0, 160));
+      /the card's figures and the player and club names on it are sent to our server, which keeps them for 90 days under a short link, with no account and no address linked to them, and then deletes them\./.test(part)
+      && /may keep the picture in memory for a while/.test(part) && /Your saved games themselves are never sent for this\./.test(part), part.slice(0, 160));
   }
   check('no page errors', !errors.length, errors.join(' | '));
 } finally {

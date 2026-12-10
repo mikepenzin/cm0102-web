@@ -2,9 +2,9 @@
 // docs/superpowers/specs/2026-12-07-christmas-design.md; web/README.md, "Christmas 2026"). A card made in the browser
 // from the player's own saves (the user folder: local saves and the cloud saves the page has brought here), and a PNG
 // of it to share. The saves never leave the browser and are only read (career.js, as the Season review reads them).
-// When the card is drawn, its figures alone (yearcardart.js: the numbers and names on the card) go to the server to be
-// signed into the share link (POST /api/yearcard/link, yearlink.mjs); the server keeps no record of them, and may keep
-// the card's picture in its memory for a while (yearlink.mjs, the cache).
+// When the card is drawn, its figures alone (yearcardart.js: the numbers and names on the card) go to the server, which
+// keeps them 90 days under a short link (POST /api/yearcard/link, yearlink.mjs: /y/<id>), with no account and no
+// address; then they are deleted.
 // For every player, no early access: a gift. A first small piece of the Career diary (docs/features/ideas/career-diary).
 //
 // What it tells is only what the saves can tell truthfully: the careers, the finished seasons, the trophies won, the
@@ -23,10 +23,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const raw = (s) => `<span data-raw>${esc(s)}</span>`;
 const SITE_URL = `https://${SITE}`;
-// The link of a share: the site's page of this card (yearlink.mjs), whose preview in Facebook, X and WhatsApp is the
-// card itself, drawn by the server from the card's figures in the link (the link holds them; nothing is kept).
-// The link is signed by the server (POST /api/yearcard/link, yearlink.mjs; the owner, 10 December 2026): the page asks
-// for it as soon as the card is drawn, so it is ready on a tap. Until it is back (or if it fails) a share carries the
+// The link of a share: the site's short page of this card (https://cm0102.app/y/<id>, yearlink.mjs), whose preview in
+// Facebook, X and WhatsApp is the card itself, drawn by the server from the figures it keeps 90 days (the owner, 10
+// December 2026: a short link). The page asks for it as soon as the card is drawn, so it is ready on a tap. Until it is back (or if it fails) a share carries the
 // site's bare address; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
 let figures = null, signed = null, asking = null;
 const cardLink = () => signed ?? SITE_URL;
@@ -36,7 +35,13 @@ function askLink(f, log) {
     .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
     // Always the main site's address (a link made on the preview keeps its query: it holds on the main site when both
     // share the secret).
-    .then((url) => { const q = url?.split('?')[1]; if (mine === asking) { signed = q ? `${SITE_URL}/y/${YEAR}?${q}` : null; if (!q) log('page: year card: no signed link, the bare address'); } return signed; });
+    // The short link (/y/<id>) on the main site's address, whichever site made it (the store is shared).
+    .then((url) => {
+      let path = null;
+      try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; } catch { /* none */ }
+      if (mine === asking) { signed = path ? `${SITE_URL}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
+      return signed;
+    });
   return mine;
 }
 // The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
@@ -121,7 +126,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names go to our server, which may keep the card\'s picture for a while.'))}</p>`;
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names are kept on our server for 90 days.'))}</p>`;
     const canvas = $('yearcard-canvas');
     figures = cardFigures(s, language());
     drawCard(canvas, s);
