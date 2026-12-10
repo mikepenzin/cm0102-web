@@ -44,7 +44,8 @@ test('first-seen dating: every season of today is dated today; a season finished
   const c = l.ledger.careers['Mike P|2001/Watford'];
   assert.deepEqual(Object.fromEntries(Object.entries(c.s).map(([k, e]) => [k, e.d])), { '2002/Arsenal': '2026-12-10', '2001/Watford': '2026-12-10' });
   assert.deepEqual(c.r, { '2003/Arsenal': '2026-12-10' });
-  assert.equal(c.s['2002/Arsenal'].f.topScorer.goals, 31, 'the facts kept with the season');
+  assert.equal(c.s['2002/Arsenal'].p, 1, 'an automatic look reads light: the facts wait for an explicit open (review C96)');
+  assert.deepEqual([c.s['2002/Arsenal'].f.clubName, c.s['2002/Arsenal'].f.topScorer], ['Arsenal', null]);
   b.now = '2027-03-02T09:00:00Z';
   b.put('career.sav', mike(b.counts, [[2004, 'Arsenal', true], [2003, 'Arsenal'], [2002, 'Arsenal'], [2001, 'Watford']]));
   await l.refresh();
@@ -62,23 +63,54 @@ test('no double counting: a copy of the save, and the same save looked at again,
   const s = l.summaryFor(2026);
   assert.equal(s.careers, 1);
   assert.equal(s.seasons, 2);
-  assert.deepEqual(b.counts.reviews.sort(), ['Mike P:2001', 'Mike P:2002'], 'each season reviewed once, the copy not at all');
+  assert.deepEqual(b.counts.reviews, [], 'an automatic look reviews nothing');
 });
 
-test('cost: an unchanged save is not read again; a changed one is read light, and only its new seasons are reviewed', async () => {
+test('cost: an automatic look never opens a whole save; an unchanged save is not read again (review C96)', async () => {
   const b = bench();
   b.put('a.sav', mike(b.counts, [[2002, 'Arsenal', true], [2001, 'Watford']]));
   const l = b.ledger();
   await l.refresh();
-  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [1, 1, 1]);
+  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [1, 0, 0], 'read light only');
   await l.refresh();
-  assert.deepEqual([b.counts.light, b.counts.whole], [1, 1], 'unchanged: nothing read');
-  b.put('a.sav', mike(b.counts, [[2002, 'Arsenal', true], [2001, 'Watford']]));   // saved again, the same season running
-  await l.refresh();
-  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [2, 1, 1], 'read light, not opened whole');
+  assert.deepEqual([b.counts.light, b.counts.whole], [1, 0], 'unchanged: nothing read');
   b.put('a.sav', mike(b.counts, [[2003, 'Arsenal', true], [2002, 'Arsenal'], [2001, 'Watford']]));
   await l.refresh();
-  assert.deepEqual([b.counts.whole, b.counts.reviews], [2, ['Mike P:2001', 'Mike P:2002']], 'only the new season reviewed');
+  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [2, 0, 0], 'a new season: still light');
+  assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2002/Arsenal'].d, '2026-12-10');
+});
+
+test('the facts are filled when the player opens the card or a Season review, which read the save anyway; only seasons without them are reviewed', async () => {
+  const b = bench();
+  const a = mike(b.counts, [[2003, 'Arsenal', true], [2002, 'Arsenal'], [2001, 'Watford']]);
+  b.put('a.sav', a);
+  const l = b.ledger();
+  await l.refresh();
+  await l.fill(careersOf(a));                                  // the card's own reading (yearcard.js careersOf)
+  const c = l.ledger.careers['Mike P|2001/Watford'];
+  assert.equal(c.s['2002/Arsenal'].f.topScorer.goals, 31);
+  assert.equal(c.s['2002/Arsenal'].p, undefined);
+  assert.equal(c.s['2002/Arsenal'].d, '2026-12-10', 'the day stays the first seen');
+  b.counts.reviews.length = 0;
+  const later = mike(b.counts, [[2004, 'Arsenal', true], [2003, 'Arsenal'], [2002, 'Arsenal'], [2001, 'Watford']]);
+  b.now = '2027-05-01T00:00:00Z';
+  b.put('a.sav', later);
+  await l.refresh();
+  await l.fillFrom(later);                                     // a Season review's opened career (review.js)
+  assert.deepEqual(b.counts.reviews, ['Mike P:2003'], 'only the season without its facts reviewed');
+  assert.equal(c.s['2003/Arsenal'].d, '2027-05-01');
+  assert.equal(c.s['2003/Arsenal'].p, undefined);
+});
+
+test('a season whose save went before its facts were filled tells what the light read had, and says so', async () => {
+  const b = bench();
+  b.put('a.sav', mike(b.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));
+  const l = b.ledger();
+  await l.refresh();
+  const s = l.summaryFor(2026);
+  assert.deepEqual([s.careers, s.seasons, s.trophies, s.signing, s.scorer, s.clubs.sort()], [1, 2, [], null, null, ['Arsenal', 'Watford']]);
+  const seasons = careersOfYear(l.ledger, 2026)[0].seasons;
+  assert.ok(seasons.every((x) => x.partial === true && x.record === null), 'marked partial, no record made up');
 });
 
 test('signed out: the ledger stays in the browser\'s storage across reloads; cleared, it starts again from that day', async () => {
@@ -133,6 +165,7 @@ test('this year\'s card is unchanged: the ledger\'s 2026 equals yearSummary over
   b.put('a.sav', a);
   const l = b.ledger();
   await l.refresh();
+  await l.fill(careersOf(a));
   const direct = yearSummary(careersOf(a)), ledger = l.summaryFor(2026);
   assert.deepEqual({ ...ledger, clubs: ledger.clubs.sort() }, { ...direct, clubs: direct.clubs.sort() });
 });
@@ -150,6 +183,13 @@ test('two devices merged: per season the earliest day wins, with its facts; noth
     assert.ok(m.careers['N|2005/B']);
   }
   assert.deepEqual(mergeLedgers(mergeLedgers(a, b), b), mergeLedgers(a, b), 'merging again changes nothing');
+  // The earlier day only light-read, the later with its facts: the earlier day, with the facts (a season never changes).
+  const light = emptyLedger(), full = emptyLedger();
+  record(light, { seasons: [{ career: 'M|x', key: '2001/A', facts: { year: 2001, clubName: 'A' }, partial: true }] }, '2026-12-11');
+  record(full, { seasons: [{ career: 'M|x', key: '2001/A', facts: review(2001, 'A', { pos: 4 }) }] }, '2027-01-03');
+  for (const m of [mergeLedgers(light, full), mergeLedgers(full, light)]) {
+    assert.deepEqual([m.careers['M|x'].s['2001/A'].d, m.careers['M|x'].s['2001/A'].f.pos, m.careers['M|x'].s['2001/A'].p], ['2026-12-11', 4, undefined]);
+  }
 });
 
 test('a ledger checked: only its own fields, days and limits; not a ledger at all is refused', () => {
@@ -238,19 +278,45 @@ test('cloud: no Cloud Saves (403) or a failure leaves the browser\'s ledger as i
   assert.ok(cloud.kept?.careers['Mike P|2001/Watford'], 'the next look sends what was behind');
 });
 
-test('after a save: one look a while later, however many saves meanwhile', async () => {
-  const timers = [];
-  const b = bench();
-  const l = b.ledger({ setTimer: (fn, ms) => { timers.push([fn, ms]); return timers.length; } });
-  l.soon(); l.soon(); l.soon();
-  assert.equal(timers.length, 1);
-  assert.ok(timers[0][1] >= 10000, 'not during the save');
+// Timers on a clock of the test's own.
+function clock() {
+  let now = 0, id = 0;
+  const due = new Map();
+  return { setTimer: (fn, ms) => { due.set(++id, [now + ms, fn]); return id; }, clearTimer: (i) => due.delete(i),
+    async advance(ms) { now += ms; for (const [i, [at, fn]] of [...due]) if (at <= now) { due.delete(i); fn(); } },
+    get pending() { return due.size; } };
+}
+
+test('after a save: one look 30 s after the last of several saves, never 1 s into the next (review C97)', async () => {
+  const c = clock(), b = bench();
   b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
-  timers[0][0]();
-  await l.idle;
-  assert.ok(l.ledger.careers['Mike P|2001/Watford']);
+  const l = b.ledger({ setTimer: c.setTimer, clearTimer: c.clearTimer });
   l.soon();
-  assert.equal(timers.length, 2, 'the next save waits again');
+  await c.advance(29000);
+  l.soon();                                                     // a second save 29 s later
+  await c.advance(29000);
+  await l.idle;
+  assert.equal(b.counts.light, 0, 'no look 1 s into the second save');
+  await c.advance(1000);
+  await l.idle;
+  assert.equal(b.counts.light, 1, 'one look, 30 s after the second');
+  assert.equal(c.pending, 0);
+});
+
+test('a look waits while the game writes a save (crumbs.saving), at the start, after a save and at the card (review C97)', async () => {
+  let saving = true, waits = 0;
+  const b = bench();
+  b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
+  const l = b.ledger({ saving: () => saving, wait: () => { waits++; if (waits === 3) saving = false; return Promise.resolve(); } });
+  await l.refresh();
+  assert.equal(waits, 3, 'waited while saving');
+  assert.equal(b.counts.light, 1, 'then looked');
+  saving = true; waits = 0;
+  const l2 = b.ledger({ saving: () => saving, wait: () => { waits++; return Promise.resolve(); } });
+  b.put('b.sav', mike(b.counts, [[2005, 'Leeds']]));
+  await l2.refresh();
+  assert.ok(waits > 0);
+  assert.equal(b.counts.light, 1, 'a save that never ends: this look gives up, nothing read');
 });
 
 test('a real saved game (the fake Juventus career): the ledger keys its career as the card does, and its 2026 is the card\'s', async () => {
@@ -261,7 +327,9 @@ test('a real saved game (the fake Juventus career): the ledger keys its career a
   FS.writeFile('/user/juve.sav', 'x');
   const l = createYearLedger({ FS, dir: DIR, now: () => at('2026-12-10T12:00:00Z'), readBlob: async () => blob });
   await l.refresh();
-  const card = yearSummary(careersOf(await openCareer(blob)));
+  const careers = careersOf(await openCareer(blob));
+  await l.fill(careers);
+  const card = yearSummary(careers);
   assert.ok(card.seasons > 0);
   assert.deepEqual(l.summaryFor(2026), card);
   assert.equal(l.summaryFor(2027).seasons, 0);
