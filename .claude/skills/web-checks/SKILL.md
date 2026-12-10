@@ -15,7 +15,7 @@ lines and the last line ("… check: all ok").
 
 | Check | Time | Run it for |
 |---|---|---|
-| `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
+| `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
@@ -35,6 +35,10 @@ lines and the last line ("… check: all ok").
 Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
 
 ## Traps
+
+- **`npm ci` first** (web/): the server's one dependency, `@napi-rs/canvas` (yearlink.mjs, the year card's link
+  preview), is in `package-lock.json`; without it `test/yearlink.test.js` fails, and the server itself falls back to the
+  plain card.
 
 - **Exact English in checks.** cloud-check, tour-check, scout-check and billing.test.js wait for exact sentences;
   reword a text and grep `web/test/` for its old words. (Runs #128 and #129 failed on a reworded membership note.)

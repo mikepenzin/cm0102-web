@@ -200,7 +200,7 @@ try {
     const card = await p.evaluate(() => ({ text: document.getElementById('yearcard-body').innerText, w: document.getElementById('yearcard-canvas').width }));
     check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
     check('the card: a picture of 1080 by 1350', card.w === 1080);
-    check('the card: says nothing is sent anywhere', /nothing is sent anywhere/.test(card.text));
+    check('the card: says nothing is sent unless it is shared', /nothing is sent unless you share it/.test(card.text));
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
     check('the card: Download saves the PNG', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
@@ -212,6 +212,7 @@ try {
     check('the card: Download is an icon button, named Download, the size of the social icons', dl.label === 'Download' && dl.title === 'Download' && dl.icon && !dl.text && dl.sameSize, JSON.stringify(dl));
     const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => a.href));
     check('the card: each site\'s share page with the line and cm0102.app', hrefs.length === 3 && hrefs.every((h) => /cm0102\.app/.test(decodeURIComponent(h)))
+      && hrefs.every((h) => /cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+/.test(decodeURIComponent(h)))
       && /^https:\/\/www\.facebook\.com\/sharer/.test(hrefs[0]) && /^https:\/\/x\.com\/intent\/post/.test(hrefs[1]) && /^https:\/\/wa\.me\//.test(hrefs[2]), hrefs.join(' '));
     // No share sheet in this browser: Share… copies the picture.
     await p.evaluate(() => navigator.clipboard.writeText('-'));
@@ -335,7 +336,7 @@ try {
     await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
     await p.click('#yearcard-share');
     const d = await p.waitForFunction(() => window.__shared[0], null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
-    check('the card: a share sheet without files gets the line and the link', d && !d.files && d.url === 'https://cm0102.app' && /2026/.test(d.text), JSON.stringify(d));
+    check('the card: a share sheet without files gets the line and the link', d && !d.files && /^https:\/\/cm0102\.app\/y\/2026\?d=[A-Za-z0-9_-]+$/.test(d.url) && /2026/.test(d.text), JSON.stringify(d));
     await ctx.close();
   }
   // A paying player (Membership by payment): the note's thank-you, and Account's line, never the gift's words.

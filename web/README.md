@@ -1754,6 +1754,25 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   picture where there is no share sheet). On a phone they fit one line. Nothing goes to the server. Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
+- **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choice of 10 December 2026): Share…, Facebook, X
+  and WhatsApp share `https://cm0102.app/y/2026?d=…`, whose preview in those apps is the player's own card. `d` is the
+  card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
+  scorer, the language, the year), as url-safe base64 JSON. The server checks it field by field (at most 1200
+  characters, whole numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a
+  list); anything else is the plain card. It is not signed: anyone can make a link with other names in it, within those
+  limits (a signature would need the figures sent to the server before the share). Nothing is stored.
+  - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
+    the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
+    on to the game (302 `/`).
+  - `GET /y/2026.png?d=…`: the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
+    on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). At most 300 pictures
+    cached, at most 30 drawings a minute from one address (over it, the plain card from `yearcard-default.png`).
+  - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes, installed
+    in the image by `npm ci --omit=dev` (Dockerfile: its own layer, about 65 MB). Without it (not installed, or it
+    fails to load) the server starts as before and the picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
+  - The card's line says "Made in your browser from your saved games: nothing is sent unless you share it."
+  - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
+    the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
   under the start box, `pointer-events: none`) and a Santa hat on the badge. While the game runs the snow keeps
   falling around the game picture (the margins and letterbox): the game canvas's box, measured each frame (resize, full

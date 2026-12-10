@@ -1,0 +1,158 @@
+// The link of a shared "Your 2026 in CM" card (yearcard.js; web/README.md, "Christmas 2026"): Facebook, X and
+// WhatsApp show the player's own card as the link's preview. The link carries only the card's figures
+// (yearcardart.js, ?d=…); the server keeps nothing: it draws the picture from the link each time it is asked (with a
+// small cache), with the page's own drawing (yearcardart.js drawCardArt) on @napi-rs/canvas and a bundled font.
+//
+//   GET /y/2026?d=…       a crawler (the apps' preview bots): a small page with the Open Graph and Twitter tags;
+//                         a person: sent on to the site (302 /).
+//   GET /y/2026.png?d=…   the card, 1200 x 630 PNG. A d that is missing, too long or not as the page writes it: the
+//                         plain card (no figures). Over the rate (per address) or without the canvas module: the plain
+//                         card from the file yearcard-default.png.
+// No outside fetch, no store, no account.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decodeFigures, drawCardArt, LANGS, SITE, YEAR } from './yearcardart.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_PNG = join(HERE, 'yearcard-default.png');
+const FONT_FAMILY = 'CardSans';
+// The bots that read a link's preview. Anything else is a person.
+export const CRAWLER = /facebookexternalhit|facebookcatalog|Facebot|Twitterbot|WhatsApp|Slackbot|Discordbot|TelegramBot|LinkedInBot|Pinterest|redditbot|Applebot|SkypeUriPreview|vkShare|Embedly|Googlebot|bingbot|Iframely|MetaInspector|Mastodon/i;
+const CACHE_MAX = 300, RATE = 30, RATE_MS = 60000;
+
+// The page's translation tables (i18n-<code>.js), as the server's emails read them.
+const tables = { en: {} };
+const loaded = Promise.all(LANGS.filter((c) => c !== 'en').map(async (c) => { tables[c] = (await import(`./i18n-${c}.js`)).default ?? {}; }));
+const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text);
+export const tOf = (lang) => (en, vars) => { const s = (tables[lang] ?? {})[en]; return fill(typeof s === 'string' && s ? s : en, vars); };
+export const tnOf = (lang) => (n, forms, vars = {}) => {
+  const e = (tables[lang] ?? {})[forms.one];
+  let cat = 'other';
+  try { cat = new Intl.PluralRules(lang).select(n); } catch { /* other */ }
+  const s = e && typeof e === 'object' ? (e[cat] ?? e.other) : (n === 1 ? forms.one : forms.other);
+  return fill(s, { ...vars, n });
+};
+const locale = (lang) => (lang === 'en' ? 'en-GB' : lang);
+const feeOf = (lang) => (fee) => new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'GBP', notation: 'compact',
+  currencyDisplay: 'narrowSymbol', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(fee);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// The canvas module, loaded once; null when it is not there (the server goes on; the picture is the default file).
+let canvasLib;
+async function canvas(log) {
+  if (canvasLib !== undefined) return canvasLib;
+  try {
+    const m = await import('@napi-rs/canvas');
+    m.GlobalFonts.registerFromPath(join(HERE, 'fonts/DejaVuSans.ttf'), FONT_FAMILY);
+    m.GlobalFonts.registerFromPath(join(HERE, 'fonts/DejaVuSans-Bold.ttf'), FONT_FAMILY);
+    canvasLib = m;
+  } catch (err) {
+    log(`yearlink: the canvas module did not load (${err.message}): the link previews show the plain card`);
+    canvasLib = null;
+  }
+  return canvasLib;
+}
+const font = (size, weight = 400) => `${weight >= 600 ? 'bold' : 'normal'} ${size}px ${FONT_FAMILY}`;
+
+// Draws the card of figures f (null: the plain card) as a PNG, or null without the canvas module.
+export async function renderCard(f, { log = () => {}, wide = true } = {}) {
+  const lib = await canvas(log);
+  if (!lib) return null;
+  await loaded;
+  const lang = f?.l ?? 'en';
+  const c = lib.createCanvas(10, 10);
+  drawCardArt(c, f, { t: tOf(lang), tn: tnOf(lang), fee: feeOf(lang), font, wide });
+  return c.toBuffer('image/png');
+}
+
+// The words of the preview (its title and description), in the card's language.
+export function previewText(f) {
+  const lang = f?.l ?? 'en', t = tOf(lang), tn = tnOf(lang);
+  const title = t('My {year} in CM', { year: YEAR });
+  if (!f) return { title, description: t('Championship Manager 01/02, played in the browser') };
+  const parts = [tn(f.s, { one: '{n} season finished', other: '{n} seasons finished' }), tn(f.t, { one: '{n} trophy won:', other: '{n} trophies won:' }).replace(/\s*:$/, '')];
+  return { title, description: `${parts.join(' · ')}. ${t('Championship Manager 01/02, played in the browser')}`, lang };
+}
+
+// site(): the site's address ('https://cm0102.app'), else the request's. now(): the clock (the tests'). render(f): the
+// PNG of figures f, or null (renderCard; the tests give their own, as for a server without the canvas module).
+export function createYearLink({ site = () => '', log = () => {}, now = () => Date.now(), defaultPng = null, render = (f) => renderCard(f, { log }) } = {}) {
+  const cache = new Map();                          // d -> PNG, the most recent last
+  const rates = new Map();                          // address -> { from, n }
+  let fallback = defaultPng;
+  const plain = () => { try { fallback ??= readFileSync(DEFAULT_PNG); } catch { fallback = Buffer.alloc(0); } return fallback; };
+  const addressOf = (req) => String(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '');
+  function allowed(req) {
+    const a = addressOf(req), t = now();
+    const r = rates.get(a);
+    if (!r || t - r.from >= RATE_MS) { rates.set(a, { from: t, n: 1 }); if (rates.size > 5000) rates.clear(); return true; }
+    return ++r.n <= RATE;
+  }
+  const origin = (req) => site() || `https://${req.headers.host ?? SITE}`;
+
+  function sendPng(res, buf, cacheable) {
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length,
+      'Cache-Control': cacheable ? 'public, max-age=86400' : 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    res.end(buf);
+  }
+
+  // true when the request was one of these routes.
+  async function handle(req, res, url) {
+    const path = url.pathname;
+    if (path !== `/y/${YEAR}` && path !== `/y/${YEAR}.png`) return false;
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true; }
+    const raw = url.searchParams.get('d') ?? '';
+    const f = decodeFigures(raw);
+    const d = f ? raw : '';
+    if (path.endsWith('.png')) {
+      if (cache.has(d)) { const b = cache.get(d); cache.delete(d); cache.set(d, b); sendPng(res, b, true); return true; }
+      if (!allowed(req)) { sendPng(res, plain(), false); return true; }
+      const png = await Promise.resolve().then(() => render(f)).catch((err) => { log(`yearlink: the card not drawn: ${err.message}`); return null; });
+      if (!png) { sendPng(res, plain(), false); return true; }
+      cache.set(d, png);
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      sendPng(res, png, true);
+      return true;
+    }
+    // The page: the preview's tags for a bot; a person goes on to the game.
+    if (!CRAWLER.test(String(req.headers['user-agent'] ?? ''))) {
+      res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+      res.end();
+      return true;
+    }
+    await loaded;
+    const base = origin(req).replace(/\/+$/, '');
+    const q = d ? `?d=${d}` : '';
+    const { title, description } = previewText(f);
+    const page = `${base}/y/${YEAR}${q}`, image = `${base}/y/${YEAR}.png${q}`;
+    const html = `<!doctype html>
+<html lang="${esc(f?.l ?? 'en')}">
+<head>
+<meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CM 01/02">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${esc(page)}">
+<meta property="og:image" content="${esc(image)}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(title)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(image)}">
+</head>
+<body><a href="/">${esc(title)}</a></body>
+</html>
+`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return true;
+  }
+  return { handle };
+}
