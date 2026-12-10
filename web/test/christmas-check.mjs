@@ -233,7 +233,7 @@ try {
   }
   // The card's buttons stay in view on a 13" laptop and a phone, beside Close; Share with the system's share sheet.
   for (const [name, view] of [['a 13" laptop (1440 x 900)', { viewport: { width: 1440, height: 900 } }], ['a laptop of 800 high', { viewport: { width: 1280, height: 800 } }],
-    ['a phone', { ...devices['iPhone 13'] }]]) {
+    ['a phone', { ...devices['iPhone 13'] }], ['a small phone (320 wide)', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }]]) {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view, share: true });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
@@ -246,11 +246,15 @@ try {
       return { social: ['facebook', 'x', 'whatsapp'].every((k) => { const b = document.querySelector(`[data-post="${k}"]`).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }),
         share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
         primary: document.getElementById('yearcard-share').classList.contains('primary'),
+        fits: (() => { const d = document.getElementById('yearcard').getBoundingClientRect();
+          return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-close')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
+            && document.documentElement.scrollWidth <= innerWidth; })(),
         oneLine: (() => { const m = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max(...m) - Math.min(...m) < 3; })(),
         note: (() => { const n = document.querySelector('#yearcard-body .yc-note'), b = document.getElementById('yearcard-body').getBoundingClientRect(), nb = n.getBoundingClientRect();
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
-    check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
+    check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
+    if (!/320/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
     await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
