@@ -17,7 +17,7 @@ import { startDemoSite } from './demo-site.mjs';
 import { careerSave } from './career-fake.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let ok = true;
@@ -35,8 +35,14 @@ const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month'
     prize: null, christmas: null, kept: null, admin: false, ...user } });
 
 // A page with /api/me played (and files.json's channel, for the preview).
-async function page(me, { channel = null, clock = null, local = {}, reduced = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+// view: the context's options (a viewport, a phone); share: a stand-in share sheet that takes files (window.__shared).
+async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false } = {}) {
+  const ctx = await browser.newContext({ ...view, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
+  if (share) await ctx.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = (d) => Boolean(d?.files?.length);
+    navigator.share = async (d) => { window.__shared.push({ files: d.files.map((f) => `${f.name} ${f.type}`), text: d.text }); };
+  });
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
@@ -157,8 +163,16 @@ try {
     check('the card: a picture of 1080 by 1350', card.w === 1080);
     check('the card: says nothing is sent anywhere', /nothing is sent anywhere/.test(card.text));
     await shot(p, 'yearcard');
-    const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-share')]);
-    check('the card: Share as image saves a PNG on a computer', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
+    const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
+    check('the card: Download saves the PNG', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
+    check('the card: no share sheet here, so no Share, and Download is the main button',
+      !(await p.locator('#yearcard-share').count()) && await p.locator('#yearcard-download.primary').count() === 1);
+    await p.click('#yearcard-copy');
+    const copied = await p.waitForFunction(() => /Copied/.test(document.body.innerText), null, { timeout: 5000 }).then(() => true, () => false);
+    const types = await p.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types)).catch(() => []);
+    check('the card: Copy image puts the PNG on the clipboard, and says Copied', copied && types.includes('image/png'), JSON.stringify(types));
+    const links = await p.$$eval('#yearcard-body .yc-links a', (as) => as.map((a) => a.textContent));
+    check('the card: post links to X, Facebook, WhatsApp and Reddit', links.join('|') === 'X|Facebook|WhatsApp|Reddit', links.join('|'));
     await p.click('#yearcard-close');
     // Settings' switch turns the hat (and the snow) off.
     await p.click('#settings-open').catch(() => p.click('#account-open'));
@@ -167,6 +181,28 @@ try {
     check('21 December: Settings, Options has the Christmas switch', option);
     if (option) await p.uncheck('#snow-on');
     check('the switch off: no hat', !(await p.evaluate(() => Boolean(document.querySelector('.brand .santa-hat')))));
+    await ctx.close();
+  }
+  // The card's buttons stay in view on a 13" laptop and a phone, beside Close; Share with the system's share sheet.
+  for (const [name, view] of [['a 13" laptop (1440 x 900)', { viewport: { width: 1440, height: 900 } }], ['a laptop of 800 high', { viewport: { width: 1280, height: 800 } }],
+    ['a phone', { ...devices['iPhone 13'] }]]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view, share: true });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await p.click('#help-open');
+    await p.click('#help-yearcard');
+    await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+    const seen2 = await p.evaluate(() => {
+      const r = (id) => document.getElementById(id).getBoundingClientRect();
+      const inView = (id) => { const b = r(id); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
+      return { share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
+        primary: document.getElementById('yearcard-share').classList.contains('primary') };
+    });
+    check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    await shot(p, `yearcard-${name.replace(/\W+/g, '-')}`);
+    await p.click('#yearcard-share');
+    const shared = await p.waitForFunction(() => window.__shared.length, null, { timeout: 5000 }).then(() => p.evaluate(() => window.__shared[0]), () => null);
+    check(`the card on ${name}: Share gives the share sheet the PNG and the site`, /\.png image\/png/.test(shared?.files?.[0] ?? '') && /cm0102\.app/.test(shared?.text ?? ''), JSON.stringify(shared));
     await ctx.close();
   }
   // The switch stays off on the next visit: no snow, no hat.

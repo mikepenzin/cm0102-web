@@ -1742,8 +1742,10 @@ every player, not a feature of the game: no `features.js` key, no early access. 
 - **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone): a card made in the browser from the
   saves in the user folder (local ones and the cloud saves the page has brought here), read as the Season review reads
   them (`career.js`): the careers (one in two saves counts once), finished seasons, trophies won, clubs, the biggest
-  signing and the best scorer of a season. Play time is not in a save, so it is left out. Share as image: a PNG of
-  1080 x 1350 (a phone's share sheet, else a download). Nothing goes to the server. Help has it while it is on, and the
+  signing and the best scorer of a season. Play time is not in a save, so it is left out. A PNG of 1080 x 1350, with the buttons in the dialog's footer beside Close (always in view; the card shrinks to the
+  window's height): Share (the system's share sheet wherever it takes a file, a computer included), Copy image (the
+  clipboard, "Copied") and Download (the main button where there is no share sheet). Below the card, links to post
+  on X, Facebook, WhatsApp and Reddit with a line and the site's address (they cannot carry the picture). Nothing goes to the server. Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): light snow over the start screen (a canvas under the

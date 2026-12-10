@@ -17,6 +17,15 @@ export const CARD = { width: 1080, height: 1350 };               // a portrait p
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const raw = (s) => `<span data-raw>${esc(s)}</span>`;
+const SITE_URL = `https://${SITE}`;
+// The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
+const postText = () => t('My {year} in Championship Manager 01/02, played in the browser:', { year: YEAR });
+const POSTS = [
+  ['X', (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`],
+  ['Facebook', (text, url) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+  ['WhatsApp', (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`],
+  ['Reddit', (text, url) => `https://www.reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(text)}`],
+];
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
 // careerOf(save): a career.js Career (or a stand-in in the tests). A career in two saves (a copy under another name) counts
@@ -112,6 +121,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     if (!summary) return;
     const s = summary;
     if (!s.careers) {
+      hideActions();
       body.innerHTML = `<p>${esc(t('No career in your saved games yet: start a game, and your year shows here.'))}</p>`;
       return;
     }
@@ -124,26 +134,67 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>
-      <div class="row"><button type="button" class="primary" id="yearcard-share">${esc(t('Share as image'))}</button></div>`;
+      <p class="small yc-links">${esc(t('Post it with the picture:'))} ${POSTS.map(([name, url]) =>
+        `<a href="${esc(url(postText(), SITE_URL))}" target="_blank" rel="noopener" data-raw>${name}</a>`).join(' · ')}</p>
+      <p class="small">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>`;
     const canvas = $('yearcard-canvas');
     drawCard(canvas, s);
     canvas.setAttribute('aria-label', t('My {year} in CM', { year: YEAR }));
-    $('yearcard-share').onclick = () => share(canvas);
+    showActions(canvas);
   }
+
+  // The footer's buttons (index.html #yearcard-actions), always in view beside Close: Share (the system's share sheet,
+  // wherever it takes a file: phones, Safari and Chrome on a Mac, Windows), Copy image (where the clipboard takes a PNG)
+  // and Download. Without a share sheet, Download is the main button.
+  const actions = $('yearcard-actions');
+  function showActions(canvas) {
+    const probe = new File([new Uint8Array(1)], 'x.png', { type: 'image/png' });
+    const canShare = typeof navigator.share === 'function' && Boolean(navigator.canShare?.({ files: [probe] }));
+    const canCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
+    actions.innerHTML = `${canShare ? `<button type="button" class="primary" id="yearcard-share">${esc(t('Share'))}</button>` : ''}
+      ${canCopy ? `<button type="button" id="yearcard-copy">${esc(t('Copy image'))}</button>` : ''}
+      <button type="button"${canShare ? '' : ' class="primary"'} id="yearcard-download">${esc(t('Download'))}</button>`;
+    actions.hidden = false;
+    const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
+    $('yearcard-share')?.addEventListener('click', () => share(png));
+    $('yearcard-copy')?.addEventListener('click', () => copy(png));
+    $('yearcard-download').onclick = () => download(png);
+  }
+  const hideActions = () => { actions.hidden = true; actions.innerHTML = ''; };
   onLanguage(() => { if (dialog.open) draw(); });
 
-  // Share as image: a phone's share sheet takes the PNG; elsewhere it downloads.
-  async function share(canvas) {
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  const NAME = `my-${YEAR}-in-cm.png`;
+  // Share: the system's share sheet with the PNG and a line with the site; if it refuses the file, a download.
+  async function share(png) {
+    const blob = await png();
     if (!blob) return;
-    const name = `my-${YEAR}-in-cm.png`, file = new File([blob], name, { type: 'image/png' });
-    if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
-      try { await navigator.share({ files: [file], title: t('My {year} in CM', { year: YEAR }) }); log('page: year card shared'); return; }
-      catch (err) { if (err?.name === 'AbortError') return; log(`page: year card: share: ${err?.message}`); }
+    const file = new File([blob], NAME, { type: 'image/png' });
+    try {
+      await navigator.share({ files: [file], title: t('My {year} in CM', { year: YEAR }), text: `${postText()} ${SITE_URL}` });
+      log('page: year card shared');
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      log(`page: year card: share: ${err?.message}; downloaded instead`);
     }
+    await download(async () => blob);
+  }
+  // Copy image: the PNG to the clipboard, to paste into a post or a chat; a quiet "Copied".
+  async function copy(png) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
+      toast(t('Copied'), { ms: 2500 });
+      log('page: year card copied');
+    } catch (err) {
+      log(`page: year card: copy: ${err?.message}`);
+      toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' });
+    }
+  }
+  async function download(png) {
+    const blob = await png();
+    if (!blob) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
+    a.href = URL.createObjectURL(blob); a.download = NAME;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     log('page: year card saved as a picture');
@@ -153,6 +204,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     if (busy) return;
     busy = true;
     const mine = ++request;
+    hideActions();
     body.innerHTML = `<p class="small">${esc(t('Reading your saved games…'))}</p>`;
     if (!dialog.open) dialog.showModal();
     try {

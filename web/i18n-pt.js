@@ -1474,7 +1474,6 @@ export default {
   "Merry Christmas!": "Feliz Natal!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ainda não há nenhuma carreira nos seus jogos salvos: comece um jogo e o seu ano aparece aqui.",
   "Made in your browser from your saved games: nothing is sent anywhere.": "Feito no seu navegador a partir dos seus jogos salvos: nada é enviado para lugar nenhum.",
-  "Share as image": "Compartilhar como imagem",
   "Reading your saved games…": "Lendo seus jogos salvos…",
   "season": {"one":"temporada","many":"temporadas","other":"temporadas"},
   "trophy": {"one":"troféu","many":"troféus","other":"troféus"},
@@ -1489,4 +1488,8 @@ export default {
   "Christmas snow and hat": "Neve e gorro de Natal",
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Um pouco de neve na tela inicial e um gorro de Papai Noel no escudo, até 1º de janeiro. Nunca durante uma partida.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Feliz Natal! Obrigado por jogar CM 01/02 com a gente este ano. De hoje até 1º de janeiro, tudo é seu: todo jogador conectado é Club Legend, com Saves na Nuvem, o Olheiro completo e todos os recursos novos antes de todo mundo. E dê uma olhada no seu 2026 no CM. Boas festas, e que a sua briga pelo título vá até a última rodada. Mike",
+  "My {year} in Championship Manager 01/02, played in the browser:": "Meu {year} no Championship Manager 01/02, jogado no navegador:",
+  "Post it with the picture:": "Publique com a imagem:",
+  "Copy image": "Copiar imagem",
+  "The browser did not copy the picture: use Download.": "O navegador não copiou a imagem: use Baixar.",
 };

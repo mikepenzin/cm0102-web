@@ -1474,7 +1474,6 @@ export default {
   "Merry Christmas!": "Vrolijk kerstfeest!",
   "No career in your saved games yet: start a game, and your year shows here.": "Nog geen carrière in je savegames: begin een spel, dan verschijnt je jaar hier.",
   "Made in your browser from your saved games: nothing is sent anywhere.": "Gemaakt in je browser uit je savegames: er wordt niets verstuurd.",
-  "Share as image": "Delen als afbeelding",
   "Reading your saved games…": "Je savegames worden gelezen…",
   "season": {"one":"seizoen","other":"seizoenen"},
   "trophy": {"one":"prijs","other":"prijzen"},
@@ -1489,4 +1488,8 @@ export default {
   "Christmas snow and hat": "Kerstsneeuw en muts",
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Wat sneeuw op het startscherm en een kerstmuts op het logo, tot 1 januari. Nooit tijdens een wedstrijd.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Vrolijk kerstfeest! Bedankt dat je dit jaar CM 01/02 met ons hebt gespeeld. Vanaf vandaag tot 1 januari is alles van jou: elke ingelogde speler is Club Legend, met Cloudsaves, de volledige Scout en elke nieuwe functie eerder. En kijk eens naar jouw 2026 in CM. Fijne feestdagen, en moge je titelstrijd tot de laatste speeldag duren. Mike",
+  "My {year} in Championship Manager 01/02, played in the browser:": "Mijn {year} in Championship Manager 01/02, gespeeld in de browser:",
+  "Post it with the picture:": "Plaats het met de afbeelding:",
+  "Copy image": "Afbeelding kopiëren",
+  "The browser did not copy the picture: use Download.": "De browser heeft de afbeelding niet gekopieerd: gebruik Downloaden.",
 };
