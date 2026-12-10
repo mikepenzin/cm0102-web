@@ -54,14 +54,27 @@ export function cleanCrumb(c) {
 
 const mb = (b) => `${Math.round((b / 1048576) * 10) / 10} MB`;
 
-// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
-export function crumbLines(stop, now = Date.now()) {
-  const c = cleanCrumb(stop?.crumb);
-  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+// The engine's memory figures of a breadcrumb as the words of a log line (crumbLines, memoryNowLine).
+const memoryParts = (c) => {
   const parts = [];
   if (c.wasm) parts.push(`engine memory ${mb(c.wasm)}`);
   if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
+  return parts;
+};
+
+// The line for an engine that ended with no error at all (Firefox, a browser that dropped the run: the triage of 10
+// December 2026, 3a): the memory at that moment, numbers only, so the report says whether memory was high.
+export function memoryNowLine({ module = null, perf = globalThis.performance } = {}) {
+  const parts = memoryParts(memoryCrumb({ module, perf }));
+  return `page: memory when the engine ended: ${parts.length ? parts.join(', ') : 'no numbers (the browser told none)'}`;
+}
+
+// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
+export function crumbLines(stop, now = Date.now()) {
+  const c = cleanCrumb(stop?.crumb);
+  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+  const parts = memoryParts(c);
   if (c.loaded) parts.push(`save loaded ${mb(c.loaded)}`);
   if (c.writing) parts.push(`save being written ${mb(c.writing)}`);
   if (c.players) parts.push(`${c.players} players in the editor`);
