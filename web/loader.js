@@ -163,6 +163,8 @@ function logLoadMemory(step) {
     c.jsUsed ? `JavaScript heap ${mbOf(c.jsUsed)}` : ''].filter(Boolean).join(', ')}`);
 }
 
+// The snow over the picture (snow.js) stops at the game's first long job; set once the snow is mounted.
+let snowBusy = () => {};
 function log(text) {
   progress?.line(String(text));
   if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
@@ -172,6 +174,8 @@ function log(text) {
   if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
+  // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
+  if (stage && (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making)) snowBusy();
   if (stage && /^(Loading game data|Processing, Please Wait) took [\d.]+ s$/.test(stage[1])) logLoadMemory(stage[1]);
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
@@ -602,7 +606,7 @@ const account = mountAccount({ log, toast, isRunning: () => running, isStandalon
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
   const k = me?.user?.kept;
-  if (!k?.christmas || !k.until || running) return;
+  if (!k?.christmas || !k.until || running || me.user.paying) return;      // never to a paying player
   const key = `cm0102-christmas-end:${accountTag(me.user.email)}`;
   try { if (!me.pretend && localStorage.getItem(key)) return; if (!me.pretend) localStorage.setItem(key, '1'); } catch { /* shown again next time */ }
   const date = new Date(k.until).toLocaleDateString(language() === 'en' ? undefined : language(), { dateStyle: 'medium', timeZone: 'UTC' });
@@ -971,9 +975,11 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
 // from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
 let yearCard = null;
-// The page at Christmas (snow.js): snow on the start screen and the hat, 20 December to 1 January; never over the game.
-const snow = mountSnow({ stage: $('stage'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
+// The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
+// never over the game picture.
+const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
+snowBusy = () => snow.gameBusy();
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
 $('help-yearcard').onclick = () => { $('help').close(); yearCard?.open(); };
 account.ready?.then(yearCardRow).catch(() => {});
@@ -1742,7 +1748,7 @@ function runEngine(files, info) {
       overlay('');
       status('');
       running = true;
-      snow.gameRuns();                                 // no snow over the game (snow.js)
+      snow.gameShows();                                // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, 120000);                       // no step of the game's own by then (a load without one): done
       visit.step('in the game');

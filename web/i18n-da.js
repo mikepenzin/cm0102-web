@@ -1474,7 +1474,6 @@ export default {
   "Merry Christmas!": "Glædelig jul!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ingen karriere i dine gemte spil endnu: start et spil, så vises dit år her.",
   "Made in your browser from your saved games: nothing is sent anywhere.": "Lavet i din browser ud fra dine gemte spil: intet sendes nogen steder hen.",
-  "Share as image": "Del som billede",
   "Reading your saved games…": "Læser dine gemte spil…",
   "season": {"one":"sæson","other":"sæsoner"},
   "trophy": {"one":"trofæ","other":"trofæer"},
@@ -1489,4 +1488,10 @@ export default {
   "Christmas snow and hat": "Julesne og nissehue",
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Let sne på startskærmen og en nissehue på logoet, indtil 1. januar. Aldrig under en kamp.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Glædelig jul! Tak fordi du har spillet CM 01/02 med os i år. Fra i dag til 1. januar er det hele dit: alle spillere, der er logget ind, er Club Legend, med Skylagring, den fulde Scout og alle nye funktioner før alle andre. Og tag et kig på dit 2026 i CM. God jul og godt nytår, og må dit mesterskabsløb gå helt til sidste spillerunde. Mike",
+  "My {year} in Championship Manager 01/02, played in the browser:": "Mit {year} i Championship Manager 01/02, spillet i browseren:",
+  "Copy image": "Kopiér billede",
+  "The browser did not copy the picture: use Download.": "Browseren kopierede ikke billedet: brug Hent.",
+  "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend til {date}: tidlig adgang til nye sæsoner og funktioner. En jule-tak for din støtte.",
+  "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Glædelig jul! Tak fordi du har spillet CM 01/02 med os i år, og for din støtte. Tag et kig på dit 2026 i CM. God jul og godt nytår, og må dit mesterskabsløb gå helt til sidste spillerunde. Mike",
+  "Share…": "Del…",
 };

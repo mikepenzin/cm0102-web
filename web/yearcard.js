@@ -17,6 +17,22 @@ export const CARD = { width: 1080, height: 1350 };               // a portrait p
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const raw = (s) => `<span data-raw>${esc(s)}</span>`;
+const SITE_URL = `https://${SITE}`;
+// The line of a post (the share sheet's text, and the links below the card, which cannot carry the picture).
+const postText = () => t('My {year} in Championship Manager 01/02, played in the browser:', { year: YEAR });
+// The sites' own share pages (a link: they cannot take the picture), with their marks drawn inline: no script of theirs.
+const POSTS = [
+  ['facebook', 'Facebook', (text, url) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+    '<path fill="#1877f2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/>'
+    + '<path fill="#fff" d="m16.7 15.5.5-3.5h-3.4V9.8c0-1 .5-1.9 2-1.9h1.5v-3s-1.4-.2-2.7-.2c-2.7 0-4.5 1.7-4.5 4.7V12h-3v3.5h3v8.4a12 12 0 0 0 3.7 0v-8.4h2.9Z"/>'],
+  ['x', 'X', (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+    '<path fill="currentColor" d="M17.8 2.3h3.3l-7.2 8.2 8.5 11.2h-6.6l-5.2-6.8-5.9 6.8H1.4l7.7-8.8L1 2.3h6.8l4.7 6.2 5.3-6.2Zm-1.2 17.4h1.8L6.6 4.2H4.6l12 15.5Z"/>'],
+  ['whatsapp', 'WhatsApp', (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
+    '<path fill="#25d366" d="M12 1.5A10.4 10.4 0 0 0 3 17.1L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5Z"/>'
+    + '<path fill="#fff" d="M17.3 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.6-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.8.4 3.5 3.5 0 0 0-1.1 2.6c0 1.5 1.1 3 1.3 3.2.2.2 2.2 3.3 5.2 4.6 1.9.8 2.7.9 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3Z"/>'],
+];
+const SHARE_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
+const svg = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
 // careerOf(save): a career.js Career (or a stand-in in the tests). A career in two saves (a copy under another name) counts
@@ -112,6 +128,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     if (!summary) return;
     const s = summary;
     if (!s.careers) {
+      hideActions();
       body.innerHTML = `<p>${esc(t('No career in your saved games yet: start a game, and your year shows here.'))}</p>`;
       return;
     }
@@ -124,26 +141,72 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>
-      <div class="row"><button type="button" class="primary" id="yearcard-share">${esc(t('Share as image'))}</button></div>`;
+      <p class="small">${esc(t('Made in your browser from your saved games: nothing is sent anywhere.'))}</p>`;
     const canvas = $('yearcard-canvas');
     drawCard(canvas, s);
     canvas.setAttribute('aria-label', t('My {year} in CM', { year: YEAR }));
-    $('yearcard-share').onclick = () => share(canvas);
+    showActions(canvas);
   }
+
+  // The footer's buttons (index.html #yearcard-actions), always in view beside Close: Share… (the main one), Facebook,
+  // X and WhatsApp (their share pages, with a line and the site's address), then Copy image (where the clipboard takes
+  // a PNG) and Download.
+  const actions = $('yearcard-actions');
+  const canCopy = () => typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
+  function showActions(canvas) {
+    actions.innerHTML = `<button type="button" class="primary yc-share" id="yearcard-share">${svg(SHARE_ICON)}<span>${esc(t('Share…'))}</span></button>
+      ${POSTS.map(([key, name, url, icon]) => `<a class="button yc-social" data-post="${key}" href="${esc(url(postText(), SITE_URL))}" target="_blank" rel="noopener"
+        aria-label="${esc(name)}" title="${esc(name)}">${svg(icon)}</a>`).join('')}
+      ${canCopy() ? `<button type="button" id="yearcard-copy">${esc(t('Copy image'))}</button>` : ''}
+      <button type="button" id="yearcard-download">${esc(t('Download'))}</button>`;
+    actions.hidden = false;
+    const png = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
+    $('yearcard-share').onclick = () => share(png);
+    $('yearcard-copy')?.addEventListener('click', () => copy(png));
+    $('yearcard-download').onclick = () => download(png);
+    for (const a of actions.querySelectorAll('[data-post]')) a.addEventListener('click', () => log(`page: year card: shared to ${a.dataset.post}`));
+  }
+  const hideActions = () => { actions.hidden = true; actions.innerHTML = ''; };
   onLanguage(() => { if (dialog.open) draw(); });
 
-  // Share as image: a phone's share sheet takes the PNG; elsewhere it downloads.
-  async function share(canvas) {
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  const NAME = `my-${YEAR}-in-cm.png`;
+  // Share…: the system's share sheet with the PNG wherever it takes a file (phones, Safari and Chrome on a Mac); with
+  // text and the link where it takes no file; with no share sheet at all, the picture (or the link) to the clipboard.
+  async function share(png) {
+    const blob = await png();
     if (!blob) return;
-    const name = `my-${YEAR}-in-cm.png`, file = new File([blob], name, { type: 'image/png' });
-    if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
-      try { await navigator.share({ files: [file], title: t('My {year} in CM', { year: YEAR }) }); log('page: year card shared'); return; }
-      catch (err) { if (err?.name === 'AbortError') return; log(`page: year card: share: ${err?.message}`); }
+    const file = new File([blob], NAME, { type: 'image/png' }), title = t('My {year} in CM', { year: YEAR });
+    if (typeof navigator.share === 'function') {
+      const withFile = Boolean(navigator.canShare?.({ files: [file] }));
+      try {
+        await navigator.share(withFile ? { files: [file], title, text: `${postText()} ${SITE_URL}` } : { title, text: postText(), url: SITE_URL });
+        log(`page: year card shared${withFile ? '' : ' (text and link)'}`);
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        log(`page: year card: share: ${err?.message}; copied instead`);
+      }
     }
+    if (canCopy()) { await copy(async () => blob); return; }
+    try { await navigator.clipboard.writeText(`${postText()} ${SITE_URL}`); toast(t('Copied'), { ms: 2500 }); }
+    catch { toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' }); }
+  }
+  // Copy image: the PNG to the clipboard, to paste into a post or a chat; a quiet "Copied".
+  async function copy(png) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
+      toast(t('Copied'), { ms: 2500 });
+      log('page: year card copied');
+    } catch (err) {
+      log(`page: year card: copy: ${err?.message}`);
+      toast(t('The browser did not copy the picture: use Download.'), { kind: 'bad' });
+    }
+  }
+  async function download(png) {
+    const blob = await png();
+    if (!blob) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
+    a.href = URL.createObjectURL(blob); a.download = NAME;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     log('page: year card saved as a picture');
@@ -153,6 +216,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     if (busy) return;
     busy = true;
     const mine = ++request;
+    hideActions();
     body.innerHTML = `<p class="small">${esc(t('Reading your saved games…'))}</p>`;
     if (!dialog.open) dialog.showModal();
     try {

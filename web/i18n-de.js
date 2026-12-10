@@ -1474,7 +1474,6 @@ export default {
   "Merry Christmas!": "Frohe Weihnachten!",
   "No career in your saved games yet: start a game, and your year shows here.": "Noch keine Karriere in deinen Spielständen: Starte ein Spiel, dann erscheint dein Jahr hier.",
   "Made in your browser from your saved games: nothing is sent anywhere.": "In deinem Browser aus deinen Spielständen erstellt: Nichts wird irgendwohin gesendet.",
-  "Share as image": "Als Bild teilen",
   "Reading your saved games…": "Deine Spielstände werden gelesen…",
   "season": {"one":"Saison","other":"Saisons"},
   "trophy": {"one":"Titel","other":"Titel"},
@@ -1489,4 +1488,10 @@ export default {
   "Christmas snow and hat": "Weihnachtsschnee und Mütze",
   "Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.": "Leichter Schnee auf dem Startbildschirm und eine Weihnachtsmütze auf dem Logo, bis zum 1. Januar. Nie während eines Spiels.",
   "Merry Christmas! Thank you for playing CM 01/02 with us this year. From today until 1 January everything is yours: every signed-in player is a Club Legend, with Cloud Saves, the full Scout and every new feature early. And have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Frohe Weihnachten! Danke, dass du dieses Jahr CM 01/02 mit uns gespielt hast. Ab heute bis zum 1. Januar gehört dir alles: Jeder angemeldete Spieler ist Club Legend, mit Cloud-Speicher, dem vollen Scout und jeder neuen Funktion früher. Und schau dir dein 2026 in CM an. Schöne Feiertage, und möge dein Titelkampf bis zum letzten Spieltag gehen. Mike",
+  "My {year} in Championship Manager 01/02, played in the browser:": "Mein {year} in Championship Manager 01/02, im Browser gespielt:",
+  "Copy image": "Bild kopieren",
+  "The browser did not copy the picture: use Download.": "Der Browser hat das Bild nicht kopiert: Nutze Herunterladen.",
+  "Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.": "Club Legend bis {date}: früher Zugang zu neuen Saisons und Funktionen. Ein weihnachtliches Dankeschön für deine Unterstützung.",
+  "Merry Christmas! Thank you for playing CM 01/02 with us this year, and for supporting it. Have a look at your 2026 in CM. Enjoy the holidays, and may your title race go to the last day. Mike": "Frohe Weihnachten! Danke, dass du dieses Jahr CM 01/02 mit uns gespielt und es unterstützt hast. Schau dir dein 2026 in CM an. Schöne Feiertage, und möge dein Titelkampf bis zum letzten Spieltag gehen. Mike",
+  "Share…": "Teilen…",
 };
