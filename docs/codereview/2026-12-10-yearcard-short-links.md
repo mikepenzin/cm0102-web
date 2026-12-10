@@ -1,0 +1,73 @@
+# Review: claude/yearcard-short-links @ 68e2fbec (diff from claude/yearcard-note-wrap 3a39541d), 2026-12-10 21:14 UTC
+
+Full review (server, a stored record, a sweep).
+
+Tests run, in a clean worktree after `npm ci`:
+- `npm test`: 614 tests, 608 pass, 0 fail.
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- `node --test test/yearlink.test.js`: 15 ok (13-15 are the new short-link cases).
+- A probe of main 8f01f9c's createApp with `/y/<11 chars>` and `.png`, as a person, facebookexternalhit and WhatsApp
+  (below, C90).
+
+## C90: a link shared from the preview is a 404 on the main site until main has this change
+
+- Commit: 68e2fbec
+- File: web/yearcard.js:38-44. The page always shares `https://cm0102.app/y/<id>`, whichever site made the link.
+- What goes wrong: main as it is now (8f01f9c, yearlink.mjs, `if (path !== /y/2026 && path !== /y/2026.png) return
+  false`) does not know `/y/<id>`. My probe through main's createApp: `/y/AbCdEfGhIjK` and `/y/AbCdEfGhIjK.png` both give
+  **404 text/plain**, for a person, for facebookexternalhit and for WhatsApp. CLAUDE.md sends a change players notice to
+  the preview first, for admins, until the owner's go (`cloud-deploy.sh --preview`, then `--promote`). This branch on the
+  preview alone therefore makes every link shared there a dead link on cm0102.app.
+- Scenario: an admin on the preview opens "Your 2026 in CM" and posts to Facebook. Facebook fetches
+  `https://cm0102.app/y/<id>`, gets a 404 and shows no preview. Facebook keeps that scrape for a while, so the post stays
+  without its card even after main is promoted (until someone uses the sharing debugger). A friend who taps it gets
+  the site's 404 instead of the game.
+- Before this branch, the preview shared `cm0102.app/y/2026?d&k`, which main already served. So this is new.
+- Severity: P2 (a broken share; no data at risk).
+- Suggested fix, either:
+  1. the orchestrator deploys this server change to main before or together with the preview (the server part is
+     harmless on main: the page there only starts using it when the page changes); or
+  2. the page shares the making site's own address (the `url` the POST returns) until main serves `/y/<id>`.
+
+  Either way, add a line to web/README.md's Christmas section: the preview's short links need main's server.
+
+## C91: an unknown id is a store read per request, with no rate limit
+
+- Commit: 68e2fbec
+- File: web/yearlink.mjs:217 (`const rec = short ? await record(short[1]) : null;`), and `record()` at :113-128.
+- What goes wrong: every `GET /y/<11 url-safe chars>` (and `.png`) not seen in the last minute does `s3.getBuffer`
+  before any limit. `allowed(req)` and `allowedAll()` only guard the drawing, in sendCard. A miss is cached for one
+  minute per id, so random ids are never cached. There are 64^11 ids, so the 1000-entry `records` map is pushed out by
+  them too, and real links lose their cached record.
+- Scenario: a script requests `/y/<random>` in a loop. Each request is one GET to the bucket (a billed request), at
+  whatever rate the 512 MB machine can answer. Players' real links keep working, but each one is a store read again.
+- Severity: P3 (cost and load, no data at risk).
+- Suggested fix: count the lookups per address with the existing `allowed(req)` (or a per-address lookup budget, say 60
+  a minute) before `record()` when the id is not in `records`. Over the budget: the 302 / 404 an unknown id gets now.
+  Test: 61 unknown ids from one address, then the store's `getBuffer` count stays at 60.
+
+## Checked, no finding (the orchestrator's questions)
+
+- **Privacy of the record:** `yearcards/<id>.json` holds `{ f, at }`, where f is the card's figures after
+  `decodeFigures(encodeFigures(…))`, so only the card's own fields survive. There is no address, account or user agent.
+  The log line is only "yearlink: a link made". privacy.html and the note (ten languages) say 90 days and "no account
+  and no address".
+- **The sweep stays in yearcards/:** it deletes only keys that `s3.list('yearcards/')` returns. That list is S3's
+  prefix list with continuation tokens (s3.mjs:220-230), so nothing outside the prefix and nothing missed past 1000
+  objects. Reads take only `/^\/y\/([A-Za-z0-9_-]{11})/`, so no `/` or `..` reaches a key.
+  - Note: a record whose `modified` did not parse (`Date.parse` NaN) would be deleted, since `now - NaN < KEEP_MS` is
+    false. S3 always sends LastModified, so this is only a remark; `if (!(now() - t >= KEEP_MS)) continue` would fail
+    safe.
+- **The preview cannot sweep:** server.mjs starts it only when `!channel && store`, and `channel` is `'preview'` when
+  `CM_CHANNEL=preview` (server.mjs:910). The preview still makes records (`s3: store`), which the main site's sweep
+  then keeps to 90 days.
+- **Collisions and enumeration:** the id is 66 bits of an HMAC under the server's secret. It cannot be guessed or
+  enumerated without the secret. The same figures give the same id, which only renews the same card. Two different
+  cards colliding: about n²/2^67, under 1e-8 for a million cards.
+- **The main-site address from the preview:** the page keeps only a path matching `^/y/[A-Za-z0-9_-]{11}$` and puts it
+  on `https://cm0102.app`. The store is shared, so the main site finds the record once it runs this code (C90).
+- **What can a player no longer see or do:**
+  - Old `/y/2026?d&k` links still work; test 15 confirms.
+  - A link whose record is older than 90 days now goes to the site with no picture. That is the owner's choice of 10
+    December (the 90 days, and the note says so).
+  - Otherwise nothing is lost.
