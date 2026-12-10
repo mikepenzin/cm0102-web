@@ -207,8 +207,8 @@ try {
     const card = await p.evaluate(() => ({ text: document.getElementById('yearcard-body').innerText, w: document.getElementById('yearcard-canvas').width }));
     check('the card: the career of the saves and its finished seasons', /\d+ careers? in your saved games/.test(card.text) && /Del Piero/.test(card.text) && /seasons? finished/.test(card.text), card.text.slice(0, 200));
     check('the card: a picture of 1080 by 1350', card.w === 1080);
-    check('the card: says the saves stay on the device, and that the card\'s figures and names go to the server for the links',
-      /which stay on this device\./.test(card.text) && /figures and names go to our server, which may keep the card's picture for a while\./.test(card.text)
+    check('the card: says the saves are only read, and that the card\'s figures and names go to the server for the links',
+      /which the card only reads\./.test(card.text) && /figures and names go to our server, which may keep the card's picture for a while\./.test(card.text)
       && !/nothing is (stored|sent)/.test(card.text), card.text.slice(-260));
     await shot(p, 'yearcard');
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#yearcard-download')]);
@@ -473,6 +473,14 @@ try {
     check('admin, People at Christmas: Give Squad Player and Give Club Legend are still there', await row.locator('[data-give-level="legend"]').count() === 1
       && await row.locator('[data-give-level="squad"]').count() === 1);
     await ctx.close();
+  }
+  // The privacy page names the year card: what goes to the server, what it keeps, who sees a shared card (review C88).
+  {
+    const html = await (await fetch(`${site.BASE}/privacy`)).text();
+    const part = /<h2>Your year card<\/h2>\s*<p>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/\s+/g, ' ') ?? '';
+    check('privacy: the section "Your year card", with what is sent, what is kept and who sees it',
+      /the card's figures and the player and club names on it are sent to our server, which signs the link; we keep no record of them\./.test(part)
+      && /may keep it in memory for a while/.test(part) && /Your saved games themselves are never sent for this\./.test(part), part.slice(0, 160));
   }
   check('no page errors', !errors.length, errors.join(' | '));
 } finally {

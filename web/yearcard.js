@@ -121,7 +121,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     ].join('');
     body.innerHTML = `<ul class="yc-facts small">${facts}</ul>
       <canvas id="yearcard-canvas" class="yc-canvas" role="img"></canvas>
-      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which stay on this device. To make the share links, the card\'s figures and names go to our server, which may keep the card\'s picture for a while.'))}</p>`;
+      <p class="small yc-note">${esc(t('Made in your browser from your saved games, which the card only reads. To make the share links, the card\'s figures and names go to our server, which may keep the card\'s picture for a while.'))}</p>`;
     const canvas = $('yearcard-canvas');
     figures = cardFigures(s, language());
     drawCard(canvas, s);

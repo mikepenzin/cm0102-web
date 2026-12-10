@@ -1778,7 +1778,7 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   - The server's one dependency: `@napi-rs/canvas`, pinned in `package-lock.json` with its integrity hashes, installed
     in the image by `npm ci --omit=dev` (Dockerfile: its own layer, about 65 MB). Without it (not installed, or it
     fails to load) the server starts as before and the picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
-  - The card's line says "Made in your browser from your saved games, which stay on this device. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
+  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
