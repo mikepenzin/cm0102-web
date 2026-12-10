@@ -1261,7 +1261,11 @@ band in six leagues, three seeds each).
     the game files in flight with their bytes; the connections; the trial compile: running, done, skipped or failed),
     written at once on a change of phase, a large file begun or done and the compile's end (with the log's last lines,
     as the heartbeat does), else at most once a second. The next visit's report says it ("page: the start at the last download breadcrumb …", `downloadLines`).
-    Numbers and the paths of game files only.
+    Numbers and the paths of game files only. Inside "user folder" (10 December 2026, an iPhone's Asyncify start that died there in a loop)
+    the phase names the sub-step: vault open, user folder read (with the site's storage before it, and the files and
+    bytes IDBFS read after it), vault restore (the files and bytes left in the vault, read whole) and cloud saves; the
+    breadcrumb also says whether the engine's reads are hooked, and while they are not, the game files' bytes still
+    coming into memory (`intoMemory`, phase "files into memory").
   - WebKit (Safari, every browser of an iPhone or iPad; `webkitCuts` in `loader.js`): the game files come on two
     connections instead of six, language.ldb (204 MB) on its own with no other file at the same time, and an iPhone or
     iPad skips the trial compile of the engine (a second copy of the 58 MB Asyncify engine in the tab's memory). The

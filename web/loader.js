@@ -1320,6 +1320,7 @@ let vault = null, vaultMode = 'off', vaultOpened = false;
 
 async function prepareVault(hooked) {
   if (!vault) return;
+  dlNote({ phase: 'vault open' }, true);
   try {
     await vault.open();
     vaultOpened = true;
@@ -1334,6 +1335,31 @@ async function prepareVault(hooked) {
     vault.stop();
     vaultMode = vaultOpened ? 'restore' : 'off';
   }
+}
+
+// The download breadcrumb before the user folder is read from the browser's storage (IDBFS reads every file of it whole):
+// how much the site's storage holds (the game files' cache included), where the browser tells it.
+async function noteStored() {
+  const est = await Promise.resolve(navigator.storage?.estimate?.()).catch(() => null);
+  dlNote({ phase: 'user folder read', ...(est?.usage ? { stored: est.usage } : {}) }, true);
+}
+// The files and bytes under a folder of the engine's file system (the breadcrumb's user folder read).
+function folderBytes(FS, dir) {
+  let files = 0, bytes = 0;
+  const walk = (d) => {
+    let names = [];
+    try { names = FS.readdir(d); } catch { return; }
+    for (const n of names) {
+      if (n === '.' || n === '..') continue;
+      const p = `${d}/${n}`;
+      try {
+        const st = FS.stat(p);
+        if (FS.isDir(st.mode)) walk(p); else { files++; bytes += st.size; }
+      } catch { /* gone meanwhile */ }
+    }
+  };
+  walk(dir);
+  return { files, bytes };
 }
 
 async function finishVault(FS) {
@@ -1356,6 +1382,9 @@ async function finishVault(FS) {
   }
   if (vaultMode === 'restore') {
     try {
+      // The breadcrumb: what the restore reads into memory (the files left in the vault, whole).
+      const left = await vault.records().catch(() => []);
+      dlNote({ phase: 'vault restore', vaultFiles: left.length, vaultBytes: left.reduce((a, r) => a + (Number(r.size) || 0), 0) }, true);
       const n = await vault.materialize();
       if (n) {
         log(`page: ${n} files came back from the vault into the user folder (this engine cannot open them from there)`);
@@ -1539,9 +1568,12 @@ function runEngine(files, info) {
         // The vault did not hook this engine: the game cannot read the cache in pieces, so every file comes in whole.
         log(`page: the engine's reads could not be hooked: the ${lazyOnes} large game files come into memory`);
         M.addRunDependency('game-files');
-        bringIn(files).then(() => { install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
+        // The breadcrumb: the bytes coming in while the user folder is read (preRun goes on at once).
+        dlNote({ phase: 'files into memory', hooked: false, intoMemory: [...files.values()].filter(isLazy).reduce((a, f) => a + f.size, 0) }, true);
+        bringIn(files).then(() => { dlNote({ intoMemory: 0 }, true); install(FS, files); files.clear(); filesIn(); M.removeRunDependency('game-files'); },
           (e) => fail({ key: 'A game file did not load' }, { key: '{error}.', vars: { error: errorMsg(e) } }));
       } else {
+        dlNote({ hooked }, true);
         const { lazy, lazyBytes } = install(FS, files, (...a) => vault.gameFile(...a));
         files.clear();
         filesIn();
@@ -1571,9 +1603,11 @@ function runEngine(files, info) {
       M.ENV.HOME = '/user';
       M.addRunDependency('user-folder');
       dlNote({ phase: 'user folder' }, true);
-      prepareVault(hooked && !asyncify).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
+      prepareVault(hooked && !asyncify).then(noteStored).then(() => FS.syncfs(true, async (err) => {   // the saves of earlier visits, back from the browser
         if (err) log(`page: the user folder was not read (${err}): nothing of this visit is written to it, so the stored files stay`);
         else folderRead = true;
+        const read = folderBytes(FS, '/user');
+        dlNote({ readFiles: read.files, readBytes: read.bytes }, true);
         if (turnGone) return;                            // handed over while it started: the start ends here
         await finishVault(FS);                           // the placeholders, before the cloud sync and the game list them
         // The display mode of the settings file, for an engine that does not tell the size of its picture.
@@ -1581,6 +1615,7 @@ function runEngine(files, info) {
         catch { /* no settings file yet: widescreen */ }
         // The saves made on other devices, before the game lists them.
         if ((await account.ready)?.user?.cloud) {
+          dlNote({ phase: 'cloud saves' }, true);
           const abort = new AbortController();
           let step = null, skipShown = false;            // the cloud's last step (its own words), and the skip button shown
           overlay(() => `<h1>${t('Getting your cloud saves')}</h1><div class="row"><i class="spin"></i><span id="cloud-step">${step === null ? t('Asking the cloud…') : esc(step)}</span></div>

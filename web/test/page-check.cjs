@@ -119,6 +119,11 @@ const PORT = 8097;
         dl.phase === 'download' && dl.conns === 2 && dl.compile === 'skipped' && dl.total > 400e6 && dl.files === listed
           && (after === null || ['engine load', 'files install', 'user folder', 'engine main'].includes(after.phase)),
         JSON.stringify({ dl: { ...dl, open: dl.open?.length }, after: after && after.phase }));
+      // Inside the user folder (10 December 2026): the stand-in plays an engine whose reads are not hooked, so its game
+      // files came into memory (and are in); the user folder was read and counted.
+      check('the breadcrumb at the engine\'s main: the reads not hooked, the files in memory done, the user folder read counted',
+        after?.phase === 'engine main' && after.hooked === false && after.intoMemory === 0 && typeof after.readFiles === 'number' && typeof after.readBytes === 'number',
+        JSON.stringify(after && { ...after, open: undefined }));
       await c.close();
     }
 

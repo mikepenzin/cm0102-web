@@ -260,3 +260,20 @@ test('the download breadcrumb stays with the visit mark through its steps, and g
   c.download(null);
   assert.equal(JSON.parse(s.getItem('cm0102-visit')).dl, undefined);
 });
+
+// The start's steps inside "user folder" (10 December 2026: an iPhone's Asyncify start died there in a loop): the
+// sub-step, whether the engine's reads are hooked, the game files coming into memory, the vault's restore and the user
+// folder read, numbers only.
+test('the download breadcrumb names the user folder\'s sub-steps and what came into memory', () => {
+  const MB = 1048576;
+  const d = cleanDownload({ phase: 'user folder read', hooked: false, intoMemory: 466 * MB, vaultFiles: 2, vaultBytes: 900 * MB,
+    stored: 1400 * MB, readFiles: 3, readBytes: 1300 * MB, conns: 2, at: 1000, name: 'Harbour City.sav' });
+  assert.deepEqual(d, { phase: 'user folder read', hooked: false, conns: 2, at: 1000, intoMemory: 466 * MB, vaultFiles: 2,
+    vaultBytes: 900 * MB, stored: 1400 * MB, readFiles: 3, readBytes: 1300 * MB });
+  assert.deepEqual(downloadLines({ dl: d }, 3000), [
+    'page: the start at the last download breadcrumb, 2 s before this visit: phase user folder read, 2 connections, the engine\'s reads not hooked, 466 MB of game files coming into memory, the vault\'s restore: 2 files, 900 MB, the browser\'s storage before the user folder was read: 1400 MB, the user folder read: 3 files, 1300 MB',
+  ]);
+  for (const phase of ['files into memory', 'vault open', 'vault restore', 'user folder read', 'cloud saves']) assert.equal(cleanDownload({ phase }).phase, phase);
+  assert.equal(cleanDownload({ hooked: 'yes' }).hooked, undefined);
+  assert.match(downloadLines({ dl: { phase: 'vault open', hooked: true } })[0], /the engine's reads hooked/);
+});
