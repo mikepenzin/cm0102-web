@@ -137,7 +137,7 @@ export function storySlides(s) {
 
 // One slide's words and numbers, as the page shows it and its picture draws it (yearcardart.js drawSlideArt): { back,
 // snow, kicker, head, headRaw (a name: not translated), big, tone, bigFirst, sub, score, teams, bar, stats, chips, type,
-// line, foot }. i18n: { t, tn, fee(amount), num(n) }.
+// line, foot; subRaw: the save's own words, not translated }. i18n: { t, tn, fee(amount), num(n) }.
 export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
   const where = (g) => [g.compName, seasonText(g.year)].filter(Boolean).join(', ');
   const teams = (g) => (g.opponent ? t('{club} v {opponent}', { club: g.clubName, opponent: g.opponent }) : g.clubName);
@@ -161,7 +161,7 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
     }
     case 'night': {
       const g = s.biggestWin;
-      return { back: 'red', kicker: t('The night to remember'), head: t('The night they still talk about.'), score: [g.us, g.them], teams: teams(g), sub: where(g),
+      return { back: 'red', kicker: t('The night to remember'), head: t('The night they still talk about.'), score: [g.us, g.them], teams: teams(g), sub: where(g), subRaw: true,
         foot: t('Your biggest win of the year.') };
     }
     case 'hero': {
@@ -191,7 +191,7 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
     }
     case 'hurt': {
       const g = s.worstDefeat;
-      return { back: 'cold', kicker: t('The one that hurt'), head: t("We don't talk about this one."), score: [g.us, g.them], teams: teams(g), sub: where(g),
+      return { back: 'cold', kicker: t('The one that hurt'), head: t("We don't talk about this one."), score: [g.us, g.them], teams: teams(g), sub: where(g), subRaw: true,
         foot: t('Even the best have a bad night.') };
     }
     case 'type': {
@@ -276,7 +276,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   function slideHtml(kind) {
     const v = view(kind);
     const p = (cls, text, isRaw) => (text ? `<div class="${cls}">${isRaw ? raw(text) : esc(text)}</div>` : '');
-    const head = p('ys-h', v.head, v.headRaw), big = v.big != null ? `<div class="ys-big${v.tone ? ` ys-${v.tone}` : ''}${String(v.big).length > 4 ? ' ys-long' : ''}">${esc(v.big)}</div>` : '';
+    const head = p('ys-h', v.head, v.headRaw), big = v.big != null ? `<div class="ys-big${v.tone ? ` ys-${v.tone}` : ''}${String(v.big).length > 7 ? ' ys-longer' : String(v.big).length > 4 ? ' ys-long' : ''}">${esc(v.big)}</div>` : '';
     const score = v.score ? `<div class="ys-score"><b>${esc(v.score[0])}</b><span>–</span><b>${esc(v.score[1])}</b></div>` : '';
     const bar = v.bar ? `<div class="ys-bar" role="img" aria-label="${esc(v.bar.labels.join(', '))}">${[v.bar.w, v.bar.d, v.bar.l].map((n) => `<i style="width:${(100 * n) / v.bar.p}%"></i>`).join('')}</div>
       <div class="ys-row">${v.bar.labels.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
@@ -284,7 +284,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const chips = v.chips ? `<div class="ys-chips">${v.chips.map((c) => `<span>${v.chipsRaw ? raw(c) : esc(c)}</span>`).join('')}${v.more ? `<span>${esc(v.more)}</span>` : ''}</div>` : '';
     const type = v.type ? `<div class="ys-k ys-you">${esc(t('You are'))}</div><div class="ys-type">${esc(v.type)}</div>` : '';
     return `<div class="ys-slide ys-s-${kind} ys-bg-${v.back}${v.snow ? ' ys-snow' : ''}" data-slide="${kind}">
-      ${p('ys-k', v.kicker)}${v.bigFirst ? big + head : head + big}${score}${p('ys-teams', v.teams)}${p('ys-p', v.sub)}${bar}${stats}${chips}${type}${p('ys-p', v.line)}
+      ${p('ys-k', v.kicker)}${v.bigFirst ? big + head : head + big}${score}${p('ys-teams', v.teams)}${p('ys-p', v.sub, v.subRaw)}${bar}${stats}${chips}${type}${p('ys-p', v.line)}
       ${v.foot ? `<div class="ys-foot-line">${esc(v.foot)}</div>` : ''}</div>`;
   }
 
