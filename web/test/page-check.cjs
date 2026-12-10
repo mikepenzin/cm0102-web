@@ -204,6 +204,41 @@ const PORT = 8097;
       await c.close();
     }
 
+    // The engine's file that does not come (report 1796917945312-eke1st, an iPhone back on the tab: "FetchEvent.respondWith
+    // received an error: Load failed"): the page asks again once after 2 s, and a second failure says the engine did not
+    // load, not that it cannot compile. On the iPhone profile (no trial compile) the engine's .wasm is asked for by the
+    // stand-in itself (1st), then by the page's instantiate (2nd, streamed; 3rd, its bytes) and the try again (4th).
+    {
+      const engineFetch = async (abort) => {
+        const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
+          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
+        let n = 0;
+        await c.route('**/cm0102_recomp.wasm*', (route) => { n++; return abort.includes(n) ? route.abort('failed') : route.continue(); });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no').catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 180000 })
+          .then(() => pg.evaluate(() => Boolean(window.__fake) && !document.querySelector('.box.error')), () => false);
+        const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
+        // A save's load done (the game's step): one line with the engine's memory and the guest heap's high-water.
+        if (started) await pg.evaluate(() => { window.Module._rt_web_memory_size = () => 2400 * 1048576; window.Module._rt_web_heap_mark = () => 520 * 1048576;
+          window.Module.printErr('recomp: progress: Loading game data took 12.5 s'); });
+        const log = await pg.textContent('#log');
+        await c.close();
+        return { started, box, asked: n, retried: /asked for again in 2 s/.test(log),
+          loadLine: log.split('\n').find((l) => /^page: after Loading game data:/.test(l)) ?? '' };
+      };
+      let f = await engineFetch([2, 3]);
+      check('the engine\'s file that does not come once: asked for again after 2 s, and the game starts', f.started && f.retried, JSON.stringify({ ...f, box: f.box.slice(0, 100) }));
+      check('after a save\'s load the log has the engine\'s memory and the guest heap\'s high-water, numbers only',
+        /^page: after Loading game data: engine memory 2400 MB, guest heap high-water 520 MB/.test(f.loadLine), f.loadLine);
+      f = await engineFetch([2, 3, 4]);
+      check('the engine\'s file that does not come twice: "The engine did not load", the server did not give it, not "cannot compile"',
+        !f.started && /The engine did not load/.test(f.box) && /The server did not give \/engine\/cm0102_recomp\.wasm/.test(f.box) && !/cannot compile/.test(f.box),
+        f.box.slice(0, 160));
+    }
+
     // The game stops (an exit code, as Restart Game gave before WinExec was replaced): the box names it and offers
     // Start again, which loads the page again.
     {

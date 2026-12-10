@@ -8,7 +8,7 @@
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, isAway, vaultNames } from './vault.js';
+import { createVault, engineBytes, isAway, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -32,7 +32,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, downloadLines, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, lifecycleLine, deviceMemoryLine } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -152,6 +152,17 @@ function openFolderPressed() {
   $('saves-open').click();
 }
 
+// After a save's load (the game's step "Loading game data" or "Processing, Please Wait" done): the engine's memory and the
+// guest heap's high-water, numbers only, so a load on the JSPI and on the Asyncify engine compare (an iPhone loaded a
+// 468 MB save on JSPI, and its tab was closed on Asyncify, 10 December 2026).
+function logLoadMemory(step) {
+  const c = memoryCrumb({ module: window.Module ?? null, phase: 'in game' });
+  if (!c.wasm && !c.heapTop) return;
+  const mbOf = (b) => `${Math.round(b / 1048576)} MB`;
+  log(`page: after ${step.replace(/ took .*$/, '')}: ${[c.wasm ? `engine memory ${mbOf(c.wasm)}` : '', c.heapTop ? `guest heap high-water ${mbOf(c.heapTop)}` : '',
+    c.jsUsed ? `JavaScript heap ${mbOf(c.jsUsed)}` : ''].filter(Boolean).join(', ')}`);
+}
+
 function log(text) {
   progress?.line(String(text));
   if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
@@ -161,6 +172,7 @@ function log(text) {
   if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
   if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
   if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
+  if (stage && /^(Loading game data|Processing, Please Wait) took [\d.]+ s$/.test(stage[1])) logLoadMemory(stage[1]);
   lines.push(String(text));
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
   $('log').textContent = lines.join('\n');
@@ -1560,11 +1572,17 @@ function runEngine(files, info) {
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
     if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
+    // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
+    if (e?.notLoaded) {
+      log(`page: the engine's file did not come: ${error}`);
+      fail({ key: 'The engine did not load' }, { key: 'The server did not give {file}.', vars: { file: `${info.chosen.base}cm0102_recomp.wasm` } });
+      return;
+    }
     log(`page: the engine does not compile here: ${error}`);
     fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
   };
   const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
-    .catch(async () => receive((await WebAssembly.instantiate(await (await fetch(wasmUrl)).arrayBuffer(), imports)).instance))
+    .catch(async () => receive((await WebAssembly.instantiate(await engineBytes(wasmUrl, { log }), imports)).instance))
     .catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
