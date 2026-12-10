@@ -13,6 +13,9 @@ import { corsOrigins, createCloud, cloudFromEnv, validSaveName } from '../cloud.
 import { createS3, signV4 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+import { emptyLedger, record } from '../yearledger.js';
+import { createYearLedger } from '../yearbook.js';
+import { memFS } from './memfs.mjs';
 
 let tmp, s3fake, google, base, server, logs, cloudApi;
 const created = [];                                     // the welcomes the server would send (onAccountCreated)
@@ -410,6 +413,53 @@ test("an account deleted with its cleanup unfinished is made again only once the
   assert.equal((await (await b.get('/api/me')).json()).user.email, 'again@example.com');
   await b.signIn();                                       // an account that is there: no cleanup asked
   assert.equal(cleanupAsked.filter((x) => x === '2000097').length, 2);
+});
+
+test('the year ledger in the cloud: one record per account, written over its last version only, checked, a round trip', async () => {
+  google.user = { sub: '2000078', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  let r = await b.get('/api/yearledger');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ledger: null, etag: null });
+  const put = (body, base) => b.send('PUT', '/api/yearledger', typeof body === 'string' ? body : JSON.stringify(body), { 'content-type': 'application/json', 'x-base-etag': base });
+  const l = emptyLedger();
+  record(l, { seasons: [{ career: 'Mike P|2001/Watford', key: '2001/Watford', facts: { year: 2001, clubName: 'Watford', trophies: [{ compName: 'Division One', won: true }] } }] }, '2026-12-10');
+  r = await put({ ledger: { ...l, careers: { ...l.careers, 'Bad|x': { s: { '1/x': { d: 'never' } } } } } }, 'none');
+  assert.equal(r.status, 200, await r.clone().text());
+  const { etag } = await r.json();
+  const got = await (await b.get('/api/yearledger')).json();
+  assert.deepEqual(Object.keys(got.ledger.careers), ['Mike P|2001/Watford'], 'what is no season is dropped');
+  assert.equal(got.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10');
+  assert.equal(got.etag, etag);
+  assert.equal((await put({ ledger: l }, 'none')).status, 409, 'another device wrote it since');
+  assert.equal((await put({ ledger: l }, '"stale"')).status, 409);
+  assert.equal((await put({ ledger: l })).status, 409, 'no base: never written over');
+  assert.equal((await put('not json', etag)).status, 400);
+  assert.equal((await put({ ledger: { careers: [] } }, etag)).status, 400);
+  assert.equal((await put(JSON.stringify({ ledger: l, pad: 'x'.repeat(1 << 20) }), etag)).status, 413);
+  // The page's own sync (yearbook.js) against this server: a second device's ledger merged, the earliest day kept.
+  const FS = memFS();
+  FS.writeFile('/user/a.sav', 'a');
+  const career = { managers: () => [{ id: 1, name: 'Mike P' }], seasons: () => [{ year: 2002, clubName: 'Arsenal' }, { year: 2001, clubName: 'Watford' }],
+    review: (id, year) => ({ year, clubName: year === 2002 ? 'Arsenal' : 'Watford', trophies: [] }) };
+  const page = createYearLedger({ FS, dir: '/user', now: () => Date.parse('2027-02-01T10:00:00Z'), readBlob: async () => 'a',
+    openLight: async () => career, open: async () => career,
+    fetch: (url, opts = {}) => (opts.method === 'PUT' ? b.send('PUT', url, opts.body, opts.headers) : b.get(url)) });
+  await page.setCloud(true);
+  const c = (await (await b.get('/api/yearledger')).json()).ledger.careers['Mike P|2001/Watford'];
+  assert.deepEqual([c.s['2001/Watford'].d, c.s['2002/Arsenal'].d], ['2026-12-10', '2027-02-01'], 'the earlier day kept, the new season added');
+  assert.equal(page.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10', 'and the page takes the cloud\'s day');
+  assert.equal(page.summaryFor(2027).seasons, 1);
+  google.user = { sub: '3000078', email: 'nocloud@example.com', email_verified: true, name: 'No cloud' };
+  const other = browser();
+  await other.signIn();
+  assert.equal((await other.get('/api/yearledger')).status, 403, 'an account without cloud saves');
+  assert.equal((await browser().get('/api/yearledger')).status, 401, 'signed out');
+  google.user = { sub: '2000078', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  assert.ok(s3fake.objects.has('yearledger/2000078.json'));
+  assert.equal((await b.send('DELETE', '/api/account')).status, 204);
+  assert.ok(!s3fake.objects.has('yearledger/2000078.json'), 'the account\'s deletion removes its ledger');
 });
 
 test('tactics in the cloud: one record per account, changed only from its last version, its files checked', async () => {

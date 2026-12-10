@@ -33,6 +33,7 @@ import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
+import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
 import { inWindow, pretendDay, pretendTime } from './christmas.js';
 import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
@@ -1326,6 +1327,33 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
+  // The year ledger of an account (yearledger.js, yearbook.js): one record, yearledger/<sub>.json, { ledger }, the
+  // seasons the page has seen with the day it first saw each; written only over the version the page last read
+  // (x-base-etag; 409 else), so two devices merge (the earliest day wins) instead of writing over each other. Checked
+  // and cut to its limits (cleanLedger) before it is kept.
+  const ledgerKey = (sub) => `yearledger/${sub}.json`;
+  async function yearLedger(req, res, user, method) {
+    const key = ledgerKey(user.sub);
+    if (method === 'GET') {
+      const r = await s3.get(key);
+      if (!r) { send(res, 200, { ledger: null, etag: null }); return; }
+      const chunks = [];
+      for await (const c of r) chunks.push(c);
+      let ledger = null;
+      try { ledger = cleanLedger(JSON.parse(Buffer.concat(chunks).toString()).ledger); } catch { /* unreadable: the page writes it again */ }
+      send(res, 200, { ledger, etag: r.headers.etag });
+      return;
+    }
+    if (method !== 'PUT') { req.resume(); send(res, 405, { error: 'GET or PUT' }); return; }
+    let ledger;
+    try { ledger = cleanLedger(JSON.parse((await readBody(req, MAX_LEDGER)).toString()).ledger); }
+    catch (err) { send(res, err.status === 413 ? 413 : 400, { error: err.status === 413 ? 'the year ledger is too big' : 'not a year ledger' }); return; }
+    const current = await s3.head(key), base = req.headers['x-base-etag'];
+    if (base === undefined || (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return; }
+    const etag = await s3.put(key, Buffer.from(JSON.stringify({ ledger })), { type: 'application/json' });
+    send(res, 200, { etag });
+  }
+
   // An account's files in the cloud: its saves (and their notes), data sets, tactics, background pictures (backgrounds.mjs) and unfinished
   // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   async function dropCloudFiles(sub) {
@@ -1335,6 +1363,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`unsent/${sub}/`)) await s3.delete(o.key);
     await s3.delete(tacticsKey(sub));
+    await s3.delete(ledgerKey(sub));
     log(`cloud: account ${sub}: its cloud files deleted`);
   }
 
@@ -1451,6 +1480,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       return tactics(req, res, user, method);
+    }
+    if (path === '/api/yearledger') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      return yearLedger(req, res, user, method);
     }
     if (path === '/api/datasets' || path.startsWith('/api/datasets/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }

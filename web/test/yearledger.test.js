@@ -1,0 +1,268 @@
+// The year ledger (yearledger.js, yearbook.js): each finished season with the real day the page first saw it, so a
+// year's story counts only that year's seasons; kept in the browser and merged with the cloud's (the earliest day wins).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, MAX_SEASONS, mergeLedgers, record } from '../yearledger.js';
+import { createYearLedger, LEDGER_KEY, summaryOf } from '../yearbook.js';
+import { yearSummary, careersOf } from '../yearcard.js';
+import { memFS } from './memfs.mjs';
+
+const DIR = '/user';
+const at = (iso) => Date.parse(iso);
+const store = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+// A stand-in of career.js's Career: managers, seasons newest first, reviews by year (each counted).
+const review = (year, clubName, more = {}) => ({ year, clubName, trophies: [], record: { p: 38, w: 20, d: 10, l: 8, gf: 60, ga: 40 }, ...more });
+function careerOf(name, seasons, reviews, counts) {
+  return {
+    managers: () => [{ id: 1, name }],
+    seasons: () => seasons,
+    review: (id, year) => { counts.reviews.push(`${name}:${year}`); if (!reviews[year]) throw new Error('no review'); return reviews[year]; },
+  };
+}
+// The saves as a user folder: name -> the career the stand-in opens; the clock moves with the test.
+function bench(storage = store()) {
+  const FS = memFS(), saves = new Map(), counts = { light: 0, whole: 0, reviews: [] };
+  let now = at('2026-12-10T12:00:00Z');
+  let tick = 0;
+  const put = (name, career) => { saves.set(name, career); FS.writeFile(`${DIR}/${name}`, name); FS.utime(`${DIR}/${name}`, 0, ++tick * 1000); };
+  const ledger = (more = {}) => createYearLedger({ FS, dir: DIR, storage, now: () => now,
+    readBlob: async (fs, path) => path.slice(DIR.length + 1),
+    openLight: async (name) => { counts.light++; return saves.get(name); },
+    open: async (name) => { counts.whole++; return saves.get(name); }, ...more });
+  return { FS, put, ledger, counts, storage, set now(v) { now = at(v); } };
+}
+const mike = (counts, seasons) => careerOf('Mike P', seasons.map(([year, clubName, running]) => ({ year, clubName, running })),
+  Object.fromEntries(seasons.filter((s) => !s[2]).map(([year, clubName]) => [year, review(year, clubName, year === 2002
+    ? { trophies: [{ compName: 'FA Cup', won: true }], signing: { name: 'Henry', fee: 9000000 }, topScorer: { name: 'Henry', goals: 31 } } : {})])), counts);
+
+test('first-seen dating: every season of today is dated today; a season finished later gets its own day', async () => {
+  const b = bench();
+  b.put('career.sav', mike(b.counts, [[2003, 'Arsenal', true], [2002, 'Arsenal'], [2001, 'Watford']]));
+  const l = b.ledger();
+  await l.refresh();
+  const c = l.ledger.careers['Mike P|2001/Watford'];
+  assert.deepEqual(Object.fromEntries(Object.entries(c.s).map(([k, e]) => [k, e.d])), { '2002/Arsenal': '2026-12-10', '2001/Watford': '2026-12-10' });
+  assert.deepEqual(c.r, { '2003/Arsenal': '2026-12-10' });
+  assert.equal(c.s['2002/Arsenal'].f.topScorer.goals, 31, 'the facts kept with the season');
+  b.now = '2027-03-02T09:00:00Z';
+  b.put('career.sav', mike(b.counts, [[2004, 'Arsenal', true], [2003, 'Arsenal'], [2002, 'Arsenal'], [2001, 'Watford']]));
+  await l.refresh();
+  assert.equal(c.s['2003/Arsenal'].d, '2027-03-02');
+  assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2002/Arsenal'].d, '2026-12-10', 'a season seen before keeps its day');
+});
+
+test('no double counting: a copy of the save, and the same save looked at again, add nothing', async () => {
+  const b = bench();
+  b.put('career.sav', mike(b.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));
+  b.put('career copy.sav', mike(b.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));
+  const l = b.ledger();
+  await l.refresh();
+  await l.refresh();
+  const s = l.summaryFor(2026);
+  assert.equal(s.careers, 1);
+  assert.equal(s.seasons, 2);
+  assert.deepEqual(b.counts.reviews.sort(), ['Mike P:2001', 'Mike P:2002'], 'each season reviewed once, the copy not at all');
+});
+
+test('cost: an unchanged save is not read again; a changed one is read light, and only its new seasons are reviewed', async () => {
+  const b = bench();
+  b.put('a.sav', mike(b.counts, [[2002, 'Arsenal', true], [2001, 'Watford']]));
+  const l = b.ledger();
+  await l.refresh();
+  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [1, 1, 1]);
+  await l.refresh();
+  assert.deepEqual([b.counts.light, b.counts.whole], [1, 1], 'unchanged: nothing read');
+  b.put('a.sav', mike(b.counts, [[2002, 'Arsenal', true], [2001, 'Watford']]));   // saved again, the same season running
+  await l.refresh();
+  assert.deepEqual([b.counts.light, b.counts.whole, b.counts.reviews.length], [2, 1, 1], 'read light, not opened whole');
+  b.put('a.sav', mike(b.counts, [[2003, 'Arsenal', true], [2002, 'Arsenal'], [2001, 'Watford']]));
+  await l.refresh();
+  assert.deepEqual([b.counts.whole, b.counts.reviews], [2, ['Mike P:2001', 'Mike P:2002']], 'only the new season reviewed');
+});
+
+test('signed out: the ledger stays in the browser\'s storage across reloads; cleared, it starts again from that day', async () => {
+  const storage = store(), b = bench(storage);
+  b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
+  await b.ledger().refresh();
+  assert.ok(storage.m.get(LEDGER_KEY).includes('2001/Watford'));
+  const again = bench(storage);                     // a reload: the same storage, the same save unchanged
+  again.put('a.sav', mike(again.counts, [[2001, 'Watford']]));
+  again.now = '2027-01-05T10:00:00Z';
+  const l = again.ledger();
+  await l.refresh();
+  assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10', 'kept from the first visit');
+  storage.m.clear();
+  const cleared = again.ledger();
+  await cleared.refresh();
+  assert.equal(cleared.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2027-01-05', 'cleared: seen again from today');
+  const broken = store();
+  broken.setItem = () => { throw new Error('QuotaExceededError'); };
+  const c = bench(broken);
+  c.put('a.sav', mike(c.counts, [[2001, 'Watford']]));
+  await c.ledger().refresh();                       // a private window: no throw, this tab only
+});
+
+test('31 December and 1 January: a season seen at the last second of 2026 is 2026\'s, one at 00:00 UTC is 2027\'s', () => {
+  assert.equal(dayOf(at('2026-12-31T23:59:59.999Z')), '2026-12-31');
+  assert.equal(dayOf(at('2027-01-01T00:00:00Z')), '2027-01-01');
+  const l = emptyLedger();
+  record(l, { seasons: [{ career: 'M|2001/A', key: '2001/A', facts: review(2001, 'A') }] }, dayOf(at('2026-12-31T23:59:59Z')));
+  record(l, { seasons: [{ career: 'M|2001/A', key: '2002/A', facts: review(2002, 'A') }] }, dayOf(at('2027-01-01T00:00:00Z')));
+  assert.equal(summaryOf(l, 2026).seasons, 1);
+  assert.equal(summaryOf(l, 2027).seasons, 1);
+  assert.deepEqual(careersOfYear(l, 2027)[0].seasons.map((s) => s.year), [2002]);
+});
+
+test('summaryFor(2027) leaves out the seasons of 2026 and before; 2026 counts everything seen before 2027', () => {
+  const l = emptyLedger();
+  const facts = (y, more) => review(y, 'Arsenal', more);
+  record(l, { seasons: [{ career: 'M|2000/Arsenal', key: '2000/Arsenal', facts: facts(2000, { trophies: [{ compName: 'Premiership', won: true }] }) }] }, '2026-12-10');
+  record(l, { seasons: [{ career: 'M|2000/Arsenal', key: '2001/Arsenal', facts: facts(2001, { topScorer: { name: 'Henry', goals: 40 } }) }] }, '2027-04-01');
+  record(l, { runs: [{ career: 'M|2000/Arsenal', key: '2002/Arsenal' }] }, '2027-06-01');
+  const y27 = summaryOf(l, 2027), y26 = summaryOf(l, 2026);
+  assert.deepEqual([y27.careers, y27.seasons, y27.trophies.length, y27.scorer.goals, y27.running], [1, 1, 0, 40, 1]);
+  assert.deepEqual([y26.careers, y26.seasons, y26.trophies.length, y26.scorer, y26.running], [1, 1, 1, null, 0]);
+  assert.deepEqual(summaryOf(l, 2028), yearSummary([]), 'a year with nothing seen: the empty summary');
+  assert.deepEqual(Object.keys(y27), Object.keys(yearSummary([])), 'the same shape as yearSummary');
+});
+
+test('this year\'s card is unchanged: the ledger\'s 2026 equals yearSummary over the same saves', async () => {
+  const b = bench(), counts = b.counts;
+  const a = mike(counts, [[2003, 'Arsenal', true], [2002, 'Arsenal'], [2001, 'Watford']]);
+  b.put('a.sav', a);
+  const l = b.ledger();
+  await l.refresh();
+  const direct = yearSummary(careersOf(a)), ledger = l.summaryFor(2026);
+  assert.deepEqual({ ...ledger, clubs: ledger.clubs.sort() }, { ...direct, clubs: direct.clubs.sort() });
+});
+
+test('two devices merged: per season the earliest day wins, with its facts; nothing is lost from either', () => {
+  const a = emptyLedger(), b = emptyLedger();
+  record(a, { seasons: [{ career: 'M|2001/A', key: '2001/A', facts: review(2001, 'A', { pos: 1 }) }] }, '2027-02-01');
+  record(b, { seasons: [{ career: 'M|2001/A', key: '2001/A', facts: review(2001, 'A', { pos: 2 }) }] }, '2026-12-20');
+  record(b, { seasons: [{ career: 'N|2005/B', key: '2005/B', facts: review(2005, 'B') }], runs: [{ career: 'M|2001/A', key: '2002/A' }] }, '2027-03-01');
+  record(a, { runs: [{ career: 'M|2001/A', key: '2002/A' }] }, '2027-01-15');
+  for (const m of [mergeLedgers(a, b), mergeLedgers(b, a)]) {
+    assert.equal(m.careers['M|2001/A'].s['2001/A'].d, '2026-12-20');
+    assert.equal(m.careers['M|2001/A'].s['2001/A'].f.pos, 2, 'the facts of the earliest');
+    assert.equal(m.careers['M|2001/A'].r['2002/A'], '2027-01-15');
+    assert.ok(m.careers['N|2005/B']);
+  }
+  assert.deepEqual(mergeLedgers(mergeLedgers(a, b), b), mergeLedgers(a, b), 'merging again changes nothing');
+});
+
+test('a ledger checked: only its own fields, days and limits; not a ledger at all is refused', () => {
+  assert.throws(() => cleanLedger(null));
+  assert.throws(() => cleanLedger({ careers: [] }));
+  const l = cleanLedger({ careers: { 'M|2001/A': { s: { '2001/A': { d: 'yesterday', f: {} }, '2002/A': { d: '2027-01-02', f: { clubName: 'A'.repeat(500), evil: 1, signing: { name: 'X', fee: '9e99' } } } },
+    r: { '2003/A': 5 } }, 'Empty|x': { s: {} } }, extra: 1 });
+  assert.deepEqual(Object.keys(l.careers), ['M|2001/A']);
+  const e = l.careers['M|2001/A'];
+  assert.deepEqual(Object.keys(e.s), ['2002/A']);
+  assert.equal(e.s['2002/A'].f.clubName.length, 60);
+  assert.equal(e.s['2002/A'].f.evil, undefined);
+  assert.equal(e.s['2002/A'].f.signing.fee, 1e10);
+  assert.deepEqual(e.r, {});
+  const many = { careers: { 'M|x': { s: Object.fromEntries(Array.from({ length: MAX_SEASONS + 10 }, (_, i) => [`${i}/A`, { d: '2027-01-01', f: {} }])) } } };
+  assert.equal(Object.keys(cleanLedger(many).careers['M|x'].s).length, MAX_SEASONS);
+  assert.ok(JSON.stringify(factsOf(review(2001, 'A'))).length < 600, 'a season is a few hundred bytes');
+});
+
+// The cloud, as cloud.mjs answers /api/yearledger: one record, written only over the version last read.
+function fakeCloud() {
+  let kept = null, version = 0;
+  const calls = [];
+  const fetch = async (url, opts = {}) => {
+    calls.push(opts.method ?? 'GET');
+    if ((opts.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ ledger: kept, etag: kept ? `"${version}"` : null }));
+    const base = opts.headers['x-base-etag'];
+    if (base !== (kept ? `"${version}"` : 'none')) return new Response('{}', { status: 409 });
+    kept = cleanLedger(JSON.parse(opts.body).ledger);
+    version++;
+    return new Response(JSON.stringify({ etag: `"${version}"` }));
+  };
+  return { fetch, calls, get kept() { return kept; }, write(l) { kept = l; version++; } };
+}
+
+test('cloud: two devices sync through the account\'s record, the earliest day winning, and a 409 reads again', async () => {
+  const cloud = fakeCloud();
+  const phone = bench(), laptop = bench();
+  phone.put('a.sav', mike(phone.counts, [[2001, 'Watford']]));
+  laptop.now = '2027-02-01T00:00:00Z';
+  laptop.put('a.sav', mike(laptop.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));
+  const p = phone.ledger({ fetch: cloud.fetch }), l = laptop.ledger({ fetch: cloud.fetch });
+  await p.setCloud(true);
+  assert.equal(cloud.kept.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10');
+  await l.setCloud(true);
+  const c = cloud.kept.careers['Mike P|2001/Watford'];
+  assert.deepEqual([c.s['2001/Watford'].d, c.s['2002/Arsenal'].d], ['2026-12-10', '2027-02-01'], 'the phone\'s earlier day kept');
+  assert.equal(l.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10', 'and the laptop takes it');
+  await p.setCloud(true);
+  assert.equal(p.ledger.careers['Mike P|2001/Watford'].s['2002/Arsenal'].d, '2027-02-01', 'the phone gets the laptop\'s season');
+  assert.equal(summaryOf(p.ledger, 2027).seasons, 1);
+  // Another device writes between the read and the write: 409, read and merge again.
+  const racing = fakeCloud();
+  const other = emptyLedger();
+  record(other, { seasons: [{ career: 'N|2005/B', key: '2005/B', facts: review(2005, 'B') }] }, '2027-01-01');
+  let first = true;
+  const fetch = async (url, opts = {}) => {
+    if (opts.method === 'PUT' && first) { first = false; racing.write(other); }
+    return racing.fetch(url, opts);
+  };
+  const t = bench();
+  t.put('a.sav', mike(t.counts, [[2001, 'Watford']]));
+  await t.ledger({ fetch }).setCloud(true);
+  assert.deepEqual(Object.keys(racing.kept.careers).sort(), ['Mike P|2001/Watford', 'N|2005/B']);
+  // Nothing new: no write.
+  const before = cloud.calls.length;
+  await p.refresh();
+  assert.equal(cloud.calls.length, before, 'a look with nothing new does not call the cloud');
+});
+
+test('cloud: no Cloud Saves (403) or a failure leaves the browser\'s ledger as it is, and tries again later', async () => {
+  const b = bench();
+  b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
+  const l = b.ledger({ fetch: async () => new Response('{}', { status: 403 }) });
+  await l.setCloud(true);
+  assert.ok(l.ledger.careers['Mike P|2001/Watford']);
+  let fail = true;
+  const cloud = fakeCloud();
+  const c = bench();
+  c.put('a.sav', mike(c.counts, [[2001, 'Watford']]));
+  const m = c.ledger({ fetch: (u, o) => (fail ? Promise.reject(new Error('offline')) : cloud.fetch(u, o)) });
+  await m.setCloud(true);
+  assert.equal(cloud.kept, null);
+  fail = false;
+  await m.refresh();
+  assert.ok(cloud.kept?.careers['Mike P|2001/Watford'], 'the next look sends what was behind');
+});
+
+test('after a save: one look a while later, however many saves meanwhile', async () => {
+  const timers = [];
+  const b = bench();
+  const l = b.ledger({ setTimer: (fn, ms) => { timers.push([fn, ms]); return timers.length; } });
+  l.soon(); l.soon(); l.soon();
+  assert.equal(timers.length, 1);
+  assert.ok(timers[0][1] >= 10000, 'not during the save');
+  b.put('a.sav', mike(b.counts, [[2001, 'Watford']]));
+  timers[0][0]();
+  await l.idle;
+  assert.ok(l.ledger.careers['Mike P|2001/Watford']);
+  l.soon();
+  assert.equal(timers.length, 2, 'the next save waits again');
+});
+
+test('a real saved game (the fake Juventus career): the ledger keys its career as the card does, and its 2026 is the card\'s', async () => {
+  const { careerSave } = await import('./career-fake.mjs');
+  const { openCareer } = await import('../career.js');
+  const blob = new Blob([await careerSave()]);
+  const FS = memFS();
+  FS.writeFile('/user/juve.sav', 'x');
+  const l = createYearLedger({ FS, dir: DIR, now: () => at('2026-12-10T12:00:00Z'), readBlob: async () => blob });
+  await l.refresh();
+  const card = yearSummary(careersOf(await openCareer(blob)));
+  assert.ok(card.seasons > 0);
+  assert.deepEqual(l.summaryFor(2026), card);
+  assert.equal(l.summaryFor(2027).seasons, 0);
+});
