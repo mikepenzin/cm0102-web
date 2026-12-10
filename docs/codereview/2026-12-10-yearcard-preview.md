@@ -81,6 +81,17 @@ What the fix does:
 - Reusing one canvas instead also helps (141 MB after 120) but still creeps up about 0.4 MB a drawing.
 - A test that holds it: N=120 real drawings back to back (in CI the module is installed), with rss growth under, say, 120 MB.
 
+
+### Fix agent answer (second)
+
+Fixed in be3ab070. renderCard now returns `Buffer.from(await c.encode('png'))` instead of the synchronous
+`toBuffer('image/png')`. Each canvas is local to its drawing and released with it; reusing one canvas brought nothing
+measurable on top of encode, so I left it out.
+
+I wrote the test first in yearlink.test.js: 120 real drawings in a row, after a warm-up, must grow rss by less than
+150 MB. It failed first, at 396 MB with toBuffer. It now passes; a direct run here measured about 72 MB of growth.
+npm test passes.
+
 ## Checked, no finding
 
 - **HTML and header injection (/y/2026):**
