@@ -14,9 +14,9 @@ globalThis.navigator ??= {};
 const { mountTouch } = await import('../touch.js');
 
 function setup() {
-  const sent = [], props = {};
+  const sent = [], props = {}, buttons = [];
   const canvas = {
-    dispatchEvent: (e) => { sent.push(e.type); },
+    dispatchEvent: (e) => { sent.push(e.type); if (e.type === 'mousedown') buttons.push(e.button); },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 400 }),
     style: { setProperty: (k, v) => { props[k] = v; } },
     classList: { add() {}, remove() {} },
@@ -25,7 +25,7 @@ function setup() {
   const T = (id, x, y) => ({ identifier: id, clientX: x, clientY: y, target: canvas });
   const fire = (type, touches, changed) => handlers[type]({ type, target: canvas, touches, changedTouches: changed,
     preventDefault() {}, stopImmediatePropagation() {} });
-  return { sent, props, T, fire, scale: () => Number(props['--zs'] ?? 1) };
+  return { sent, buttons, props, T, fire, scale: () => Number(props['--zs'] ?? 1) };
 }
 
 test('both fingers in one touchstart, then a spread change over PINCH_PX: a pinch zooms', () => {
@@ -64,4 +64,16 @@ test('one finger: a tap is still a click', () => {
   fire('touchstart', [a], [a]);
   fire('touchend', [], [a]);
   assert.ok(sent.includes('mousedown'));
+});
+
+test('a thumb resting off the game, then a tap on it: the left click, not the two-finger right click (C84)', () => {
+  const { T, fire, sent, buttons } = setup();
+  const thumb = { identifier: 9, clientX: 20, clientY: 20, target: {} };
+  const a = T(1, 300, 200);
+  fire('touchstart', [thumb, a], [a]);
+  fire('touchend', [thumb], [a]);
+  const down = sent.filter((t) => t === 'mousedown');
+  assert.deepEqual(buttons, [0]);
+  assert.equal(down.length, 1);
+  assert.ok(!sent.includes('wheel'));
 });

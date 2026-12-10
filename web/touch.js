@@ -184,7 +184,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     e.stopImmediatePropagation();
     if (!started) { started = true; onFirstTouch(); }
     const t = e.changedTouches[0];
-    if (mode === 'idle') {
+    const wasIdle = mode === 'idle';
+    if (wasIdle) {
       flushUp();
       first = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: performance.now() };
       mode = 'pending';
@@ -202,7 +203,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     }
     // The second finger: in its own touchstart, or in the first one's (Firefox on iPhone sends both fingers in one
     // touchstart, so the idle branch above has just made the first one pending). A drag already under way goes on.
-    if (mode === 'pending' && e.touches.length === 2) {
+    // From idle, both fingers must be in this event: e.touches also counts a finger resting off the game (a thumb).
+    if (mode === 'pending' && e.touches.length === 2 && (!wasIdle || e.changedTouches.length === 2)) {
       clearTimeout(longTimer);
       holdEnd();
       const c = centre(e.touches);
