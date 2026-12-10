@@ -1746,12 +1746,15 @@ every player, not a feature of the game: no `features.js` key, no early access. 
 - **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone): a card made in the browser from the
   saves in the user folder (local ones and the cloud saves the page has brought here), read as the Season review reads
   them (`career.js`): the careers (one in two saves counts once), finished seasons, trophies won, clubs, the biggest
-  signing and the best scorer of a season. Play time is not in a save, so it is left out. A PNG of 1080 x 1350, with the buttons in the dialog's footer beside Close (always in view; the card shrinks to the window's
+  signing and the best scorer of a season. Play time is not in a save, so it is left out. A PNG of 1080 x 1350, with the buttons in the dialog's footer (always in view; the card shrinks to the window's
   height): Share… (the main one: the system's share sheet with the PNG wherever it takes a file, a computer included;
   with the line and the link where it takes none; with no share sheet, the picture to the clipboard, "Copied"),
   Facebook, X and WhatsApp (their share pages with a line and cm0102.app, their marks drawn inline: no script of
-  theirs; they cannot carry the picture), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
-  picture where there is no share sheet). On a phone they fit one line. The saves stay on the device; the card's figures and names go to the server to sign the share link (below). Help has it while it is on, and the
+  theirs; they cannot carry the picture; each as the brand's own button, its colour and its mark in white), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
+  picture where there is no share sheet), each at least 44 px. One row where it fits; else (a phone, a longer Share…)
+  Share… takes the first row and the four icons the second, spread evenly. The X at the dialog's top right is its one
+  close, with Escape and a tap on the backdrop (the owner, 10 December 2026: no Close in the footer); the focus goes
+  back to Help's button. The saves stay on the device; the card's figures and names go to the server to sign the share link (below). Help has it while it is on, and the
   note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
   piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X

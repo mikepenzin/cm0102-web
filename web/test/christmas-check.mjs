@@ -232,7 +232,7 @@ try {
     const viaShare = await p.waitForFunction(async () => (await navigator.clipboard.read()).some((i) => i.types.includes('image/png')), null, { timeout: 5000 }).then(() => true, () => false);
     check('the card: with no share sheet, Share… copies the picture', !noSheet || viaShare, `share sheet here: ${!noSheet}`);
 
-    await p.click('#yearcard-close');
+    await p.click('#yearcard-x');
     // Settings' switch turns the hat (and the snow) off.
     await p.click('#settings-open').catch(() => p.click('#account-open'));
     await p.click('#settings-tab-options').catch(() => {});
@@ -260,19 +260,17 @@ try {
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const inView = (id) => { const b = r(id); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
       return { social: ['facebook', 'x', 'whatsapp'].every((k) => { const b = document.querySelector(`[data-post="${k}"]`).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }),
-        share: inView('yearcard-share'), close: inView('yearcard-close'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1, sameRow: Math.abs(r('yearcard-share').top - r('yearcard-close').top) < 4,
+        share: inView('yearcard-share'), canvas: inView('yearcard-canvas') && r('yearcard-canvas').bottom <= r('yearcard-body').bottom + 1,
         primary: document.getElementById('yearcard-share').classList.contains('primary'),
         fits: (() => { const d = document.getElementById('yearcard').getBoundingClientRect();
-          return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-close')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
+          return [...document.querySelectorAll('#yearcard-actions > *, #yearcard-x')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= d.left - 0.5 && b.right <= d.right + 0.5; })
             && document.documentElement.scrollWidth <= innerWidth; })(),
-        oneLine: (() => { const m = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max(...m) - Math.min(...m) < 3; })(),
         noteSeen: (() => { const body = document.getElementById('yearcard-body'), n = body.querySelector('.yc-note'), b = body.getBoundingClientRect(), nb = n.getBoundingClientRect();
           return body.scrollHeight <= body.clientHeight + 1 && nb.top >= b.top - 1 && nb.bottom <= b.bottom + 1 && nb.height > 20; })(),
         note: (() => { const n = document.querySelector('#yearcard-body .yc-note'), b = document.getElementById('yearcard-body').getBoundingClientRect(), nb = n.getBoundingClientRect();
           return n.scrollWidth <= n.clientWidth + 1 && nb.right <= b.right + 1; })() };
     });
     check(`the card on ${name}: every button inside the dialog, no sideways scroll`, seen2.fits, JSON.stringify(seen2));
-    if (!/320|Portuguese/.test(name)) check(`the card on ${name}: Share… and the four icons on one line`, seen2.oneLine, JSON.stringify(seen2));
     check(`the card on ${name}: the note under the card wraps, not cut`, seen2.note, JSON.stringify(seen2));
     if (!/phone/.test(name)) check(`the card on ${name}: the whole note in view, the dialog's body not scrolled`, seen2.noteSeen, JSON.stringify(seen2));
     // Review C89: on a phone the card keeps at least 200 px of height (it scrolls with the body there, as before).
@@ -290,7 +288,30 @@ try {
       });
       check(`the card on ${name}, with longer facts: the card shrinks, the whole note stays in view`, !tall.scrolls && tall.noteBottom <= tall.bodyBottom + 1, JSON.stringify(tall));
     }
-    check(`the card on ${name}: Share (main) and Close in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.close && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    check(`the card on ${name}: Share (main) and the icons in view, with the whole card, no scrolling`, seen2.share && seen2.social && seen2.canvas && seen2.primary, JSON.stringify(seen2));
+    // The owner, 10 December 2026 (UI/UX decision): the X is the one close; no Close in the footer. The footer is one
+    // row (Share… and the four icons, 8 px apart), or where that does not fit, Share… the whole first row and the four
+    // icons sharing the second evenly: never a lone orphan. Every target at least 44 px.
+    const foot = await p.evaluate(() => {
+      const items = [...document.querySelectorAll('#yearcard-actions > *')].map((e) => ({ id: e.id || e.dataset.post, b: e.getBoundingClientRect() }));
+      const a = document.getElementById('yearcard-actions').getBoundingClientRect(), rows = [];
+      for (const it of items) { const mid = (b) => (b.top + b.bottom) / 2, row = rows.find((r) => Math.abs(mid(r[0].b) - mid(it.b)) < 3); if (row) row.push(it); else rows.push([it]); }
+      const gaps = rows.flatMap((r) => r.slice(1).map((it, i) => Math.round(it.b.left - r[i].b.right)));
+      const small = [...items, { id: 'x', b: document.getElementById('yearcard-x').getBoundingClientRect() }].filter((it) => it.b.width < 43.5 || it.b.height < 43.5).map((it) => it.id);
+      const ws = (rows[1] ?? []).map((it) => it.b.width);
+      return { close: !!document.getElementById('yearcard-close'), footButtons: document.querySelectorAll('#yearcard .dlg-foot button:not(#yearcard-actions *)').length,
+        rows: rows.map((r) => r.map((it) => it.id)), gaps, small,
+        layout: rows.length === 1 ? 'one row' : rows.length === 2 && rows[0].length === 1 && rows[0][0].id === 'yearcard-share' && Math.abs(rows[0][0].b.width - a.width) < 1.5
+          && rows[1].length === 4 && Math.max(...ws) - Math.min(...ws) < 1.5 && Math.abs(rows[1][0].b.left - a.left) < 1.5 && Math.abs(rows[1][3].b.right - a.right) < 1.5
+          && (() => { const g = rows[1].slice(1).map((it, i) => it.b.left - rows[1][i].b.right); return Math.max(...g) - Math.min(...g) < 1.5; })() ? 'Share…, then the four icons' : 'other',
+        square: items.filter((it) => it.id !== 'yearcard-share').every((it) => Math.abs(it.b.width - it.b.height) < 1),
+        brand: Object.fromEntries(['facebook', 'x', 'whatsapp'].map((k) => [k, getComputedStyle(document.querySelector(`[data-post="${k}"]`)).backgroundColor])) };
+    });
+    check(`the card on ${name}: no Close in the footer (the X closes it)`, !foot.close && foot.footButtons === 0, JSON.stringify(foot));
+    check(`the card on ${name}: the footer one row, or Share… then the four square icons spread evenly (no orphan), 8 px apart on one row`, foot.layout !== 'other' && (foot.layout !== 'one row' || foot.gaps.every((g) => g === 8)) && foot.square, JSON.stringify(foot));
+    check(`the card on ${name}: every button at least 44 px`, foot.small.length === 0, JSON.stringify(foot.small));
+    check(`the card on ${name}: Facebook, X and WhatsApp in their brands' colours`, foot.brand.facebook === 'rgb(24, 119, 242)' && foot.brand.x === 'rgb(0, 0, 0)' && foot.brand.whatsapp === 'rgb(37, 211, 102)', JSON.stringify(foot.brand));
+    if (!/phone/.test(name)) check(`the card on ${name}: Share… and the four icons on one row`, foot.layout === 'one row', JSON.stringify(foot.rows));
     // The owner, 10 December 2026 (an iPhone): an X at the dialog's top right closes it; a 44 px tap target, named
     // Close in the page's language, in view, inside the dialog and clear of the title's text.
     const x = await p.evaluate(() => {
@@ -320,9 +341,23 @@ try {
       await p.click('#help-yearcard');
       await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
       const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]')).map((e) => e.id || e.dataset.post));
-      check('the card: the tab order is the X, the share row, then Close', order[0] === 'yearcard-x' && order.at(-1) === 'yearcard-close' && order.indexOf('yearcard-share') > 0, JSON.stringify(order));
+      const first = await p.evaluate(() => document.activeElement?.id);
+      check('the card: the focus on the X when it opens; the tab order the X, Share…, the icons', first === 'yearcard-x'
+        && JSON.stringify(order) === JSON.stringify(['yearcard-x', 'yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download']), `${first} ${JSON.stringify(order)}`);
       await p.keyboard.press('Escape');
-      check('the card: Escape still closes it', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+      const closed = () => p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false);
+      check('the card: Escape still closes it', await closed());
+      const back = await p.evaluate(() => document.activeElement?.id);
+      check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
+      // A tap on the backdrop (outside the dialog) closes it; one inside it does not.
+      await p.click('#help-open');
+      await p.click('#help-yearcard');
+      await p.waitForSelector('#yearcard[open] #yearcard-share', { timeout: 30000 });
+      const d = await p.evaluate(() => { const b = document.getElementById('yearcard').getBoundingClientRect(); return { left: b.left, top: b.top, bottom: b.bottom }; });
+      await p.mouse.click(d.left + 8, d.top + 8);
+      check('the card: a click inside the dialog, off its buttons, keeps it open', await p.evaluate(() => document.getElementById('yearcard').open));
+      await p.mouse.click(Math.max(4, d.left - 30), (d.top + d.bottom) / 2);
+      check('the card: a click on the backdrop closes it', await closed());
     }
     await ctx.close();
   }

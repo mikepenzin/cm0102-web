@@ -490,18 +490,31 @@
      December 2026: a fixed height pushed the note's second line out of view). */
   #yearcard .yc-canvas { display: block; flex: 0 1 450px; min-height: 160px; height: auto; max-height: 450px; width: auto; max-width: 100%;
     aspect-ratio: 4 / 5; object-fit: contain; margin: 12px auto; border-radius: var(--r); border: 1px solid var(--line); }
-  #yearcard .yc-actions { gap: 8px; flex-wrap: wrap; align-items: center; }
+  /* The footer (the owner, 10 December 2026): Share… and the four icons on one row, 8 px apart, each at least 44 px;
+     the X at the top is the one close. Where the row does not fit (yearcard.js fitActions: a narrow phone, a longer
+     Share… in another language), Share… takes the first row and the four icons, square, spread evenly over the second. */
+  #yearcard .yc-actions { display: flex; flex: 1 1 auto; min-width: 0; gap: 8px; flex-wrap: nowrap; align-items: center; }
+  #yearcard .yc-actions.yc-stack { flex-wrap: wrap; justify-content: space-between; }
+  #yearcard .yc-actions.yc-stack .yc-share { flex: 1 0 100%; justify-content: center; }
   #yearcard .dlg-foot { align-items: center; }
-  #yearcard .yc-share { display: inline-flex; align-items: center; gap: 6px; }
-  #yearcard .yc-social { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0; color: var(--text);
-    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
+  #yearcard .yc-share { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; white-space: nowrap; }
+  #yearcard .yc-social { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; color: var(--text);
+    background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); transition: filter .12s, transform .12s; }
   @media (hover: hover) and (pointer: fine) { #yearcard .yc-social:hover { border-color: var(--muted, #888); } }
   #yearcard .yc-social svg { display: block; }
+  /* Facebook, X and WhatsApp as the brands' own share buttons: their colour, their mark in white (the owner). */
+  #yearcard .yc-social[data-post] { color: #fff; border-color: transparent; }
+  #yearcard .yc-social[data-post="facebook"] { background: #1877f2; border-radius: 6px; }
+  #yearcard .yc-social[data-post="x"] { background: #000; border-color: rgba(255, 255, 255, .35); border-radius: 9999px; }
+  #yearcard .yc-social[data-post="whatsapp"] { background: #25d366; border-radius: 9999px; }
+  @media (hover: hover) and (pointer: fine) {
+    #yearcard .yc-social[data-post]:hover { filter: brightness(1.12); border-color: transparent; }
+    #yearcard .yc-social[data-post="x"]:hover { filter: none; background: #1f1f1f; border-color: rgba(255, 255, 255, .6); } }
+  #yearcard .yc-social[data-post]:active { filter: brightness(.88); transform: scale(.96); }
+  #yearcard .yc-social[data-post="x"]:active { filter: none; background: #2a2a2a; }
+  #yearcard .yc-social:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   /* The note under the card wraps (an iPhone cut it at "nothing is sent"). */
   #yearcard .yc-note { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
-  /* A phone: the row on one line wherever it fits (English on an iPhone), else it wraps, never past the dialog (review
-     C86: a longer Share… in another language, a narrow phone). */
-  @media (max-width: 600px) { #yearcard .yc-actions { gap: 6px; } #yearcard .yc-social { width: 38px; } }
   /* A phone: the card keeps 200 px at least (the body scrolls there, as before; review C89). */
   @media (max-width: 600px) { #yearcard .yc-canvas { min-height: 200px; } #yearcard .yc-facts { font-size: 13px; } }
   #yearcard .yc-facts { margin: 0; padding-left: 1.2em; }
@@ -894,7 +907,7 @@
     <h2 id="yearcard-title" data-t>Your 2026 in CM</h2>
     <button type="button" id="yearcard-x" class="yc-x" aria-label="Close" title="Close" data-t-attr="aria-label,title"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
     <div class="dlg-body" id="yearcard-body"></div>
-    <div class="row dlg-foot"><span id="yearcard-actions" class="row yc-actions" hidden></span><span class="spacer"></span><button id="yearcard-close" data-t>Close</button></div>
+    <div class="row dlg-foot"><span id="yearcard-actions" class="yc-actions" hidden></span></div>
   </dialog>
 
   <dialog id="editor" aria-labelledby="editor-title">
