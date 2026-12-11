@@ -1,4 +1,5 @@
-# The web app's tests (web/README.md, "Tests"): the unit tests, then the browser checks in Chromium. The checks use
+# The web app's tests (web/README.md, "Tests"): the unit tests, and the browser checks in Chromium, in parallel jobs (the
+# longest group sets the time of the run). The checks use
 # stand-ins of the engine, Google, the S3 store and Buy Me a Coffee, and placeholder game files of the manifest's sizes, so
 # they need no game files, no engine build and no secrets.
 name: Web
@@ -20,9 +21,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # The unit tests (translation tables included).
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +38,41 @@ jobs:
       - name: Unit tests
         working-directory: web
         run: npm test
+
+  # The browser checks, in groups that each take about as long as the longest one (page-check). Each group sets itself up
+  # (npm ci, Playwright's Chromium) and runs its checks one after another, all of them even after one fails, and fails
+  # at the end if any did. A new check goes into a group here (web/README.md, "Tests").
+  browser:
+    name: "Browser: ${{ matrix.name }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: page check
+            timeout: 30
+            checks: page-check.cjs
+          - name: christmas
+            timeout: 20
+            checks: christmas-check.mjs
+          - name: cloud and draw
+            timeout: 20
+            checks: cloud-check.mjs draw-check.mjs
+          - name: vault, editor, create club, scout, early
+            timeout: 20
+            checks: vault-check.cjs editor-check.mjs ownclub-check.mjs scout-check.mjs early-check.mjs
+          - name: review, end, memory, move, tour, news, settings, backgrounds, language
+            timeout: 20
+            checks: review-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs backgrounds-check.mjs i18n-check.mjs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
       # The Chromium download is kept between runs (the CI minutes, 6 December 2026); the system libraries it needs
       # still come from apt each run.
       - name: Cache Playwright's Chromium
@@ -51,39 +89,15 @@ jobs:
           else
             npx --yes playwright@1.63.0 install --with-deps chromium
           fi
-      - name: Vault check (a save read from the browser's storage in pieces)
-        run: NODE_PATH="$(npm root -g)" node web/test/vault-check.cjs
-      - name: Page check (the load, the engine choice, Saved games, a second start)
-        run: NODE_PATH="$(npm root -g)" node web/test/page-check.cjs
-      - name: Editor check (the save and data set editors)
-        run: NODE_PATH="$(npm root -g)" node web/test/editor-check.mjs
-      - name: Create club check (a data set's Create club tab, early access)
-        run: NODE_PATH="$(npm root -g)" node web/test/ownclub-check.mjs
-      - name: Scout check (the Editor's Scout tab, free and member)
-        run: NODE_PATH="$(npm root -g)" node web/test/scout-check.mjs
-      - name: Early check (levels, gifts, early access on the admin page and the game page)
-        run: NODE_PATH="$(npm root -g)" node web/test/early-check.mjs
-      - name: Review check (Season review, the saves' row and its menu)
-        run: NODE_PATH="$(npm root -g)" node web/test/review-check.mjs
-      - name: End check (a refused save is said plainly when the game ends)
-        run: NODE_PATH="$(npm root -g)" node web/test/end-check.mjs
-      - name: Low memory check (the start box warns a device of 2 GB or less, once)
-        run: NODE_PATH="$(npm root -g)" node web/test/lowmemory-check.mjs
-      - name: "Draw check (the monthly draw: join, Draw now, the winner)"
-        run: NODE_PATH="$(npm root -g)" node web/test/draw-check.mjs
-      - name: Move check (Move my saves to the new address)
-        run: NODE_PATH="$(npm root -g)" node web/test/move-check.mjs
-      - name: Cloud check (sign-in, cloud saves, the purchase)
-        run: NODE_PATH="$(npm root -g)" node web/test/cloud-check.mjs
-      - name: Tour check (the first-visit tour on a laptop and a phone)
-        run: NODE_PATH="$(npm root -g)" node web/test/tour-check.mjs
-      - name: What's new check (the panel, the cards one at a time, the tour after them)
-        run: NODE_PATH="$(npm root -g)" node web/test/whatsnew-check.mjs
-      - name: Settings check (the Settings dialog, the game's options)
-        run: NODE_PATH="$(npm root -g)" node web/test/settings-check.mjs
-      - name: Backgrounds check (sets, a Club Legend's own pictures)
-        run: NODE_PATH="$(npm root -g)" node web/test/backgrounds-check.mjs
-      - name: Christmas check (the Christmas week, the card, the snow, on their days)
-        run: NODE_PATH="$(npm root -g)" node web/test/christmas-check.mjs
-      - name: Language check (the page's language, its choice in Settings)
-        run: NODE_PATH="$(npm root -g)" node web/test/i18n-check.mjs
+      # Each check as before: NODE_PATH="$(npm root -g)" node web/test/<check>; its time is in its group's log.
+      - name: The checks
+        run: |
+          failed=""
+          for c in ${{ matrix.checks }}; do
+            echo "::group::$c"
+            start=$SECONDS
+            if NODE_PATH="$(npm root -g)" node "web/test/$c"; then result=ok; else result=FAILED; failed="$failed $c"; fi
+            echo "::endgroup::"
+            echo "$result $c in $((SECONDS - start)) s"
+          done
+          if [ -n "$failed" ]; then echo "::error::failed:$failed"; exit 1; fi
