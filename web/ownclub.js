@@ -65,9 +65,10 @@ export function mountOwnClub({ box, form, body, model, access, exe, say, changed
   const step = (on) => `<p class="small oc-steps">${[['club', t('1 Club')], ['style', t('2 Style')], ['details', t('3 Details')], ['squad', t('4 Squad')]]
     .map(([k, l]) => (k === on ? `<b>${esc(l)}</b>` : reachable(k) ? `<button type="button" class="link" data-oc-step="${k}">${esc(l)}</button>` : esc(l)))
     .join(' <span aria-hidden="true">›</span> ')}</p>`;
-  // The panel's head: its back link, title, badge and the step's button, always in the same place (the owner, 7 December).
+  // The panel's head: its back link, title, badge and the step's button, always in the same place (the owner, 7 December): the action has its own column at the right end, so a title or badge that wraps
+  // does not move it (a grid, not a spacer between wrapping items).
   const head = (back, title, button = '') => `<div class="ed-title">${back ? `<button class="link ed-back" type="button" data-oc-back="${back[0]}">${esc(back[1])}</button>` : ''}
-    <div class="ed-name"><h3>${esc(title)}</h3>${access().badge}<span class="spacer"></span>${button}</div></div>`;
+    <div class="ed-name oc-head"><div class="oc-head-text"><h3>${esc(title)}</h3>${access().badge}</div>${button}</div></div>`;
   const primary = (id, label, off = false) => `<button class="primary" type="button" id="${id}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
 
   // ---- The list column ----

@@ -178,10 +178,18 @@ try {
     await p.waitForSelector('[name="oc-style"]');
     check(`${label}: the style step: four styles, Professional chosen`, (await p.$$('[name="oc-style"]')).length === 4 && await p.isChecked('[name="oc-style"][value="pro"]'));
     const nextAt2 = await boxes(p, '#oc-next');
-    // The same place: the same top, and the same right edge (a computer: the button ends the title's row) or left edge
-    // (a phone: the button wraps under the title).
-    const same = (a, b) => a.length === 1 && b.length === 1 && Math.abs(a[0].top - b[0].top) < 2 && Math.abs(touch ? a[0].left - b[0].left : a[0].right - b[0].right) < 2;
+    // The same place: the same top and the same right edge, on a computer and on a phone (the button has a column of its
+    // own at the right end of the head: a title or badge that wraps does not move it; CI's fonts wrapped one step and not
+    // the next).
+    const same = (a, b) => a.length === 1 && b.length === 1 && Math.abs(a[0].top - b[0].top) < 2 && Math.abs(a[0].right - b[0].right) < 2;
     check(`${label}: Next sits in the same place on each step`, same(nextAt, nextAt2), JSON.stringify([nextAt, nextAt2]));
+    // A title that wraps (a big font stands in for a narrower font or a longer language): the button keeps its right edge and
+    // stays on the head's first line.
+    await p.addStyleTag({ content: '#editor-form .oc-head h3 { font-size: 40px !important; }' });
+    const wrapped = await boxes(p, '#oc-next'), titleBox = await boxes(p, '#editor-form .oc-head h3');
+    check(`${label}: a title that wraps does not move Next from the right edge`, wrapped.length === 1 && Math.abs(wrapped[0].right - nextAt2[0].right) < 2
+      && titleBox.length === 1 && wrapped[0].top < titleBox[0].top + 48, JSON.stringify([wrapped, titleBox]));
+    await p.evaluate(() => { for (const st of [...document.querySelectorAll('style')]) if (/oc-head h3 \{ font-size: 40px/.test(st.textContent)) st.remove(); });
     await p.check('[name="oc-style"][value="semi"]');
     await p.fill('#oc-size', '16');
     await p.press('#oc-size', 'Tab');
