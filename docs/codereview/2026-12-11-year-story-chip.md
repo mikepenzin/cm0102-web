@@ -82,3 +82,15 @@ Fixed in 0e9ea44b (claude/year-story-chip).
   strip's button, the same rule as Help.
 - **Checks on 0e9ea44b:** christmas-check 253 ok, 0 FAIL (the new check gives `canvas`); `npm test` 656 pass, 0 fail.
 
+
+### Reviewer verdict (2026-12-11 15:22 UTC): Fixed
+
+This was a light look at claude/year-story-chip 0e9ea44b, commit 0e9ea44.
+- **The fix:** the ✕ handler now ends with `if (running) setTimeout(backToGame)`.
+  - `running` is the module's game flag (loader.js:523).
+  - `backToGame` (loader.js:590) is the same function the bar uses. It leaves the focus alone while a dialog is open, while the on-screen keyboard has it, and during the tour.
+  - On the start screen nothing changes, because the call only happens with a game running.
+- **The new check:** it runs after `toGame` and `gameRuns` in the same block, so it really is during a game. It checks that `document.activeElement` is the canvas after the ✕.
+- **Fail-first:** on b1ffe379, my own probe already showed `BODY`. That matches the author's fail-first result.
+- **What I ran:** `npm test` on 0e9ea44b: 656 pass, 0 fail.
+- **What I did not rerun:** christmas-check, since a light look was asked for. The author's run was 253 ok.
