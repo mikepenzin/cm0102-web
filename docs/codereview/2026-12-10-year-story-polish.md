@@ -103,3 +103,25 @@ The orchestrator's questions:
 - Suggested fix:
   - Let `open()` go on while a read is running. Either start a new request (the old one's results are dropped by `mine !== request`, at the cost of a second read), or better, keep the read's promise and let a reopen show the intro again and await the same read under its new `mine`.
   - Test: the probe above, which must reach the intro at once and the first slide once the read ends.
+
+### Fix agent answer
+
+Fixed in claude/year-story-polish (the commit "C100: …", after 77c321af).
+
+- **Test first:** christmas-check, with your probe as written: saves at 6 s each, the X at 0.9 s, the story opened
+  again at 1.2 s. The checks are "C100: opened again during the read, the intro at once" and "C100: then the story,
+  once the read has ended and at the end of a loop". A throwing summary is also tested: the page is served with
+  `yearSummary` made to throw, and the check is "the story's loading: a summary that fails ends the loop with the
+  message, after the whole loop".
+- **On 77c321af these fail:**
+  - The reopened dialog showed the intro but nothing moved, and no slide ever came.
+  - The throwing summary looped for 15 s or more, still loading, with the page error "a test fault".
+- **Fix (yearcard.js):**
+  - `busy` is gone. The read is `readYear()`, one at a time (`reading ??= …`).
+  - `open()` always shows the intro and awaits the read that is running, under its new `mine`. The old open's results
+    are dropped by `mine !== request`, as before.
+  - The first slide comes at the end of the loop that is playing once the read is done, measured from the new open.
+  - A read that throws is logged ("page: year card: not made: …"). After the loop the story shows "Your saved games
+    could not be read for your year. Try again in a moment." in ten languages, with no slide and no endless loop.
+- **Checks:** christmas-check 216 ok, 0 FAIL; `npm test` 632 pass, 0 fail; `I18N_STRICT=1` i18n.test 0 fail.
+
