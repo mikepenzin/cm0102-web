@@ -11,6 +11,10 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const PORT = 8097;
 
+// The statistics' card waits for the game since 8 December (cards.js), so a click on its No thanks button at the start usually
+// finds nothing: a short wait, not Playwright's 30 s (11 cases of the check spent 30 s each on it).
+const NO_CARD = { timeout: 300 };
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm0102-page-check-'));
   const game = path.join(tmp, 'game'), build = path.join(tmp, 'build-web'), asyncDir = path.join(tmp, 'build-web-asyncify');
@@ -111,7 +115,7 @@ const PORT = 8097;
       const gone = (r) => open.delete(r);
       pg.on('requestfinished', gone); pg.on('requestfailed', gone);
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       const dl = await pg.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.dl, null, { timeout: 30000 }).then((h) => h.jsonValue());
       await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
@@ -141,7 +145,7 @@ const PORT = 8097;
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForSelector('.box.error', { timeout: 180000 }).catch(() => {});
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
@@ -173,7 +177,7 @@ const PORT = 8097;
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, ...IPHONE });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
       await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 1856 MB'); window.Module.onExit(70); });
@@ -202,7 +206,7 @@ const PORT = 8097;
       await c.addInitScript(() => { if (navigator.storage) navigator.storage.estimate = () => new Promise(() => {}); });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 }).then(() => true, () => false);
       check('a storage estimate that never answers does not hold the start', started, (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120));
@@ -221,7 +225,7 @@ const PORT = 8097;
         await c.route('**/cm0102_recomp.wasm*', (route) => { n++; return abort.includes(n) ? route.abort('failed') : route.continue(); });
         const pg = await c.newPage();
         await pg.goto(`http://127.0.0.1:${PORT}/`);
-        await pg.click('#consent-no').catch(() => {});
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
         await pg.click('#go');
         const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 180000 })
           .then(() => pg.evaluate(() => Boolean(window.__fake) && !document.querySelector('.box.error')), () => false);
@@ -250,7 +254,7 @@ const PORT = 8097;
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       // An error with a stack (as a trap of the engine): its stack lines go to the log, so an error report names where.
@@ -326,7 +330,7 @@ const PORT = 8097;
       const start = async () => {          // the first visit asks; a later one starts by itself
         await pg.waitForFunction(() => window.__parked || document.getElementById('go')?.offsetParent, null, { timeout: 120000 });
         if (!(await pg.evaluate(() => Boolean(window.__parked)))) {
-          await pg.click('#consent-no').catch(() => {});
+          await pg.click('#consent-no', NO_CARD).catch(() => {});
           await pg.click('#go');
         }
         await pg.waitForFunction(() => window.__parked && window.__sleeps > 3, null, { timeout: 120000 });
@@ -357,7 +361,7 @@ const PORT = 8097;
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       await pg.evaluate(() => {
@@ -1039,7 +1043,7 @@ const PORT = 8097;
       pg.on('pageerror', (e) => errs.push(e.message));
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go');
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake && !document.getElementById('fullscreen').hidden, null, { timeout: 120000 });
       await pg.waitForTimeout(100);
@@ -1470,7 +1474,7 @@ const PORT = 8097;
       let pg = await ctx.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go');
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       const marked = await pg.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null'));
