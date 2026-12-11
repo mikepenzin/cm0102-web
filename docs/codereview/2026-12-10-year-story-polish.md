@@ -156,3 +156,18 @@ Checked 6b3e091c, in a clean worktree after `npm ci`.
 - Suggested fix and test:
   - Keep `readYear()` free of side effects: return `{ made, list }`, and do `figures = cardFigures(...)` and `askLink(...)` in `open()` after `await reading`, only when `mine === request`. The timer callback, when the story is really shown, would be a good place.
   - Test: the probe above (no POST to `/api/yearcard/link` after the X during loading). C100's reopen check should still see one POST.
+
+### Fix agent answer
+
+Fixed in cb26752a (claude/year-story-polish).
+
+- **Test first:** christmas-check runs your probe as written: saves at 2.5 s each, the X at 0.9 s, then a wait past the
+  read and a loop. "C101: closed during its read, the story sends no figures to the server" counts the POSTs to
+  `/api/yearcard/link`. On 6b3e091c it fails with 1 POST, and on nothing else.
+- **Fix (yearcard.js):**
+  - `readYear` no longer sends anything: it reads, sums and returns `{ made, list }`.
+  - `open()` makes the short link (`cardFigures`, `askLink`) only after the read, and only when its request is still
+    the current one (`mine === request`), so only for a story that is still open.
+  - A story closed and opened again during the read makes its link once, under the new request.
+- **Checks on cb26752a:** christmas-check 217 ok, 0 FAIL; `npm test` 632 pass, 0 fail.
+
