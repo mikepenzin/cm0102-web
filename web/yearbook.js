@@ -21,6 +21,19 @@ const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
 // seen before 2027).
 export const summaryOf = (ledger, year) => yearSummary(careersOfYear(ledger, year));
 
+// The only way the page sets the ledger's account (review C99): it refuses an account that is not the one signed in now
+// (current()), so a call made with an account read before a long wait (the cloud's start, while saves come down)
+// cannot put the ledger back on that account after a sign-out or a switch. apply(id, cloud): the ledger's setAccount.
+// Returns whether it applied.
+export function accountGate({ current, apply }) {
+  return (id, cloud = false) => {
+    id = id ?? null;
+    if (id !== (current() ?? null)) return false;
+    apply(id, Boolean(cloud));
+    return true;
+  };
+}
+
 // The careers of a light Career (career.js openSeasons): [{ id, manager, first, seasons }], as careersOf (yearcard.js)
 // keys them.
 function careersIn(career) {

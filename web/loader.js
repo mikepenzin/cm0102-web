@@ -48,7 +48,7 @@ import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { mountYearCard } from './yearcard.js';
-import { createYearLedger } from './yearbook.js';
+import { accountGate, createYearLedger } from './yearbook.js';
 import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -692,7 +692,9 @@ let cloud = null, cloudBehind = false, watcher = null, setSync = null, tacticSyn
 // The year ledger (yearbook.js, mounted once the game runs) and whether it syncs with the account's (Cloud Saves).
 // ledgerAt: the account the ledger is for (its id, null signed out) and whether it syncs, kept until the ledger mounts.
 let yearLedger = null, ledgerAt = { id: null, cloud: false };
-const ledgerAccount = (id, cloud) => { ledgerAt = { id: id ?? null, cloud }; yearLedger?.setAccount(ledgerAt.id, { cloud }); };
+// Through accountGate (yearbook.js): only the account signed in now (account.me), never one read before a wait (review C99).
+const ledgerAccount = accountGate({ current: () => account.me?.user?.id ?? null,
+  apply: (id, cloud) => { ledgerAt = { id, cloud }; yearLedger?.setAccount(id, { cloud }); } });
 // Another account (or a sign-out): its own ledger at once, nothing of the one before sent anywhere (yearbook.js); the
 // cloud's start (startCloud) turns its sync on when it has Cloud Saves.
 account.onAccountChange((me) => { const id = me?.user?.id ?? null; if (id !== ledgerAt.id || !me?.user?.cloud) ledgerAccount(id, false); });
