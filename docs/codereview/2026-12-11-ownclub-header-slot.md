@@ -33,3 +33,21 @@ When I looked:
 - The rest was still running. The result is appended below when it is known.
 
 No findings.
+
+## The CI run's result (2026-12-11 18:57 UTC)
+
+Run 48847196434, at 209e17d9, ended **cancelled**. Nothing in it failed.
+
+**What passed.** Steps 1–23 all succeeded, among them:
+- Unit tests;
+- Page check, 18:27:27–18:43:15, about 16 min;
+- Create club check, 18:43:50–18:44:08: this is the check that had failed on main since 8aba4458;
+- Editor, Scout, Early, Review, End, Low memory, Draw, Move, Cloud, Tour, What's new, Settings and Backgrounds.
+
+**Why it was cancelled.** The job started at 18:26:03 and was cancelled at 18:56:18. That is the job's `timeout-minutes: 30` (.github/workflows/web.yml:25), not another run: no other run exists on the branch.
+- Christmas check (step 24) began at 18:55:31 and was cut off after 45 s.
+- Language check (step 25) was skipped.
+
+**So the timeout is the next CI failure.** The full browser list no longer fits in 30 minutes. The Page check alone takes about 16 min, and the Christmas check takes about 10 min locally. Main's CI will stay red on this until the limit is raised or the job is split. Splitting it would mean, for example, running Christmas and Language in a second job.
+
+This isn't a defect of this branch's diff, so it is not a finding here. It is a CI configuration matter for the orchestrator or owner. Christmas check and Language check have not run in CI on this head. I ran neither on it: Christmas check ran here on the earlier year-story branches, Language check not at all, and neither file is touched by this diff.
