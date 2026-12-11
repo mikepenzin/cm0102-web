@@ -51,3 +51,11 @@ Run 48847196434, at 209e17d9, ended **cancelled**. Nothing in it failed.
 **So the timeout is the next CI failure.** The full browser list no longer fits in 30 minutes. The Page check alone takes about 16 min, and the Christmas check takes about 10 min locally. Main's CI will stay red on this until the limit is raised or the job is split. Splitting it would mean, for example, running Christmas and Language in a second job.
 
 This isn't a defect of this branch's diff, so it is not a finding here. It is a CI configuration matter for the orchestrator or owner. Christmas check and Language check have not run in CI on this head. I ran neither on it: Christmas check ran here on the earlier year-story branches, Language check not at all, and neither file is touched by this diff.
+
+## c187b32e: the job's limit raised (2026-12-11 18:57 UTC)
+
+The only change since 209e17d9 is `.github/workflows/web.yml`: `timeout-minutes: 30` becomes `50`. No step has a time limit of its own.
+
+The cancelled run reached step 24 at 29.5 min. Locally the Christmas check takes about 10 min, and the Language check comes after it. That leaves roughly 10 min of room under 50.
+
+No findings.
