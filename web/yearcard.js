@@ -338,6 +338,18 @@ export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {},
     const slide = body.querySelector('.ys-slide'), inner = slide?.querySelector('.ys-in');
     if (!inner) return;
     inner.style.zoom = '';
+    // A word too long for its line (a type's name in Norwegian or Swedish, "Storforbrukeren", on a narrow phone with a
+    // wider font: CI's run 48852953083) runs past its box, where the zoom below does not see it: that element's type is
+    // made smaller until the word fits, to three fifths at the most, and only then may the word break (ys-break).
+    for (const e of inner.querySelectorAll('.ys-type, .ys-h, .ys-big')) {
+      e.style.fontSize = ''; e.classList.remove('ys-break');
+      const full = parseFloat(getComputedStyle(e).fontSize);
+      for (let i = 0; i < 6 && e.scrollWidth > e.clientWidth + 1; i++) {
+        const now = parseFloat(getComputedStyle(e).fontSize);
+        e.style.fontSize = `${Math.max(full * 0.6, (now * e.clientWidth) / e.scrollWidth - 0.5)}px`;
+      }
+      if (e.scrollWidth > e.clientWidth + 1) e.classList.add('ys-break');
+    }
     const pad = (side) => parseFloat(getComputedStyle(slide)[`padding${side}`]) || 0;
     for (let i = 0, z = 1; i < 8; i++) {
       const b = slide.getBoundingClientRect(), top = inner.getBoundingClientRect().top, left = inner.getBoundingClientRect().left;

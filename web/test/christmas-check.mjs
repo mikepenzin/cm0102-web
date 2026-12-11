@@ -810,6 +810,26 @@ try {
       }
       await ctx.close();
     }
+    // CI's fonts run wider than ours (run 48852953083: the type slide went off the side at 360 in no and sv). The long
+    // compound words, at 300 wide and with the letters spaced out a little: every slide still within its side.
+    for (const lang of ['de', 'nl', 'da', 'no', 'sv']) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, 'cm0102-lang': lang }, view: { viewport: { width: 300, height: 640 }, isMobile: true, hasTouch: true }, rich: true, reduced: true });
+      p0 = p;
+      await p.addStyleTag({ content: '#yearcard .ys-slide { letter-spacing: .12em; }' });
+      await toGame(p);
+      await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+      await openStory(p);
+      const wide = [];
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(60);
+        const w = await words();
+        if (w.wide) wide.push(w.slide);
+        if (w.slide === 'final') break;
+        await p.keyboard.press('ArrowRight');
+      }
+      check(`the story in ${lang}, 300 wide with a wider font: no word off the side`, !wide.length, JSON.stringify(wide));
+      await ctx.close();
+    }
   }
   // The story by itself: each slide goes on after its time; a hold pauses it; with prefers-reduced-motion nothing moves
   // and nothing goes on by itself.
