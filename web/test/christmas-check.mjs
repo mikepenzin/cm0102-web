@@ -704,6 +704,9 @@ try {
       await p.click('#year-strip-x');
       await p.waitForTimeout(400);
       check('the strip: its ✕ does not open the story', !await p.evaluate(() => document.getElementById('yearcard').open));
+      // Review C103: in a game, the keys go back to the game after the ✕ (the focus on its canvas, as after the bar's buttons).
+      const focus = await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+      check('the strip: after its ✕ in a game, the keys go back to the game (the focus on its canvas)', focus === 'canvas', focus);
       const after = await p.evaluate((k) => ({ hidden: document.getElementById('year-strip').hidden, stage: Math.round(document.getElementById('stage').getBoundingClientRect().height), key: localStorage.getItem(k) }), 'cm0102-year-chip-2026');
       check('the strip: its ✕ hides it, and the game takes the room back', after.hidden && after.stage >= before + 30 && after.key === 'closed', JSON.stringify({ before, ...after }));
       await p.reload();

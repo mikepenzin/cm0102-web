@@ -2191,6 +2191,7 @@ $('year-strip-x').onclick = () => {
   try { localStorage.setItem(STRIP_KEY, 'closed'); } catch { /* shown again next time */ }
   log('page: year story strip: closed for good');
   $('year-strip').hidden = true;
+  if (running) setTimeout(backToGame);               // the keys back to the game, as after the bar's buttons (review C103)
 };
 async function yearInvite(info) {
   try { await yearInviteStep(info); } finally { yearStrip(); }
