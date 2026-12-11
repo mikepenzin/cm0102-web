@@ -19,6 +19,7 @@ import { careerSave } from './career-fake.mjs';
 import { richCareers } from './year-story-fake.mjs';
 import { decodeFigures, encodeFigures } from '../yearcardart.js';
 import { renderCard } from '../yearlink.mjs';
+import { INTRO_MS } from '../yearcard.js';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -40,7 +41,7 @@ const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month'
 
 // A page with /api/me played (and files.json's channel, for the preview).
 // view: the context's options (a viewport, a phone); share: a stand-in share sheet that takes files (window.__shared).
-async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok', rich = false } = {}) {
+async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok', rich = false, richDelay = 0 } = {}) {
   const ctx = await browser.newContext({ ...view, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
   if (share) await ctx.addInitScript(() => {
     window.__shared = [];
@@ -50,7 +51,7 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
       window.__shared.push({ files: d.files.map((f) => `${f.name} ${f.type}`), text: d.text, size });
     };
   });
-  if (rich) await richCareers(ctx);
+  if (rich) await richCareers(ctx, undefined, { delay: richDelay });
   const posted = [];
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
@@ -458,6 +459,90 @@ try {
     check('the story: a swipe down closes it on a phone', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
     check('the story: no page errors', !errors.length, errors.join(' | '));
     await ctx.close();
+  }
+  // The story's loading (the owner, 11 December 2026): while the saves are read, the intro (the wordmark, a ball into
+  // the net, light snow, "Looking through your seasons…") plays its whole loop at least once, the first slide only after
+  // it ends; slow saves loop it, and the slide comes at the end of a loop; reduced motion: a still intro of about 1 s;
+  // the X closes it at any time; no saves: today's message after the loop. Its motion is transform and opacity only.
+  {
+    const timing = (p) => p.evaluate(() => {
+      window.__t = { open: 0, slide: 0, loading: [] };
+      const d = document.getElementById('yearcard'), b = document.getElementById('yearcard-body');
+      new MutationObserver(() => { if (d.open && !window.__t.open) window.__t.open = performance.now(); }).observe(d, { attributes: true, attributeFilter: ['open'] });
+      new MutationObserver(() => { if (b.dataset.slide && !window.__t.slide) window.__t.slide = performance.now(); }).observe(b, { attributes: true, attributeFilter: ['data-slide'] });
+    });
+    const intro = (p) => p.evaluate(() => {
+      const el = document.querySelector('#yearcard-body .ys-loading');
+      if (!el) return null;
+      const anims = el.getAnimations({ subtree: true });
+      const props = [...new Set(anims.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k));
+      return { text: el.innerText.replace(/\s+/g, ' ').trim(), anims: anims.length, playing: anims.filter((a) => a.playState === 'running').length, props, loading: 'loading' in document.getElementById('yearcard-body').dataset };
+    });
+    const start = async (opts) => {
+      const r = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view: { ...devices['iPhone 13'] }, ...opts });
+      await toGame(r.p);
+      if (opts.save !== false) await r.p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+      await timing(r.p);
+      if (!await r.p.locator('#help-yearcard').isVisible()) await r.p.click('#help-open');
+      await r.p.click('#help-yearcard');
+      return r;
+    };
+    // Data at once: the intro, then the first slide only once its loop has ended.
+    {
+      const { ctx, p } = await start({ rich: true });
+      const strip = [400, 900, 1400, 1900, 2400];
+      let shown = null, prev = 0;
+      for (const at of strip) { await p.waitForTimeout(at - prev); prev = at; if (!shown) shown = await intro(p); if (SHOTS) await shot(p, `story-loading-${at}`); }
+      await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 15000 });
+      const t = await p.evaluate(() => window.__t);
+      check('the story\'s loading: the wordmark, the ball and "Looking through your seasons…", moving', shown?.loading && /CM 01\/02/.test(shown.text) && /Looking through your seasons…/.test(shown.text) && shown.playing >= 2, JSON.stringify(shown));
+      check('the story\'s loading: its motion is transform and opacity only', shown && shown.props.length > 0 && shown.props.every((k) => k === 'transform' || k === 'opacity'), JSON.stringify(shown?.props));
+      check('the story\'s loading: with the data at once, the first slide only after the whole loop', t.slide - t.open >= INTRO_MS - 60 && t.slide - t.open <= INTRO_MS + 700, `${Math.round(t.slide - t.open)} ms, the loop ${INTRO_MS} ms`);
+      await ctx.close();
+    }
+    // Slow saves: it loops, and the first slide comes at the end of the loop that was playing.
+    {
+      const { ctx, p } = await start({ rich: true, richDelay: INTRO_MS + 1500 });
+      await p.waitForTimeout(INTRO_MS + 900);
+      const still = await intro(p);
+      await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 20000 });
+      const t = await p.evaluate(() => window.__t), took = t.slide - t.open;
+      check('the story\'s loading: slow saves keep it looping, no slide yet', still?.loading && still.playing >= 2, JSON.stringify(still));
+      check('the story\'s loading: then the first slide at the end of a loop (the second)', took >= 2 * INTRO_MS - 60 && took <= 2 * INTRO_MS + 700, `${Math.round(took)} ms, two loops ${2 * INTRO_MS} ms`);
+      await ctx.close();
+    }
+    // Reduced motion: a still intro, about a second.
+    {
+      const { ctx, p } = await start({ rich: true, reduced: true });
+      await p.waitForTimeout(300);
+      const still = await intro(p);
+      await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 15000 });
+      const t = await p.evaluate(() => window.__t), took = t.slide - t.open;
+      check('the story\'s loading, prefers-reduced-motion: still (nothing moves), about a second, then the first slide', still?.loading && still.playing === 0 && /Looking through your seasons…/.test(still.text)
+        && took >= 900 && took <= 2000, `${Math.round(took)} ms ${JSON.stringify(still)}`);
+      await ctx.close();
+    }
+    // The X during the loading: closed, and nothing comes after.
+    {
+      const { ctx, p } = await start({ rich: true });
+      await p.waitForTimeout(900);
+      await p.tap('#yearcard-x');
+      const closed = await p.evaluate(() => !document.getElementById('yearcard').open);
+      await p.waitForTimeout(INTRO_MS + 800);
+      const after = await p.evaluate(() => ({ open: document.getElementById('yearcard').open, slide: window.__t.slide }));
+      check('the story\'s loading: the X closes it at once, and no slide comes after', closed && !after.open && !after.slide, JSON.stringify(after));
+      await openStory(p);
+      check('the story\'s loading: opened again, it starts from its first slide', await slideOf(p) === 'intro');
+      await ctx.close();
+    }
+    // No saves: today's message, after the loop.
+    {
+      const { ctx, p } = await start({ save: false });
+      await p.waitForFunction(() => /No career in your saved games yet/.test(document.getElementById('yearcard-body').innerText), null, { timeout: 15000 });
+      const took = await p.evaluate(() => performance.now() - window.__t.open);
+      check('the story\'s loading: no saves, today\'s message after the whole loop', took >= INTRO_MS - 60, `${Math.round(took)} ms`);
+      await ctx.close();
+    }
   }
   // Review C94: every slide fits its frame, whatever its shape: on a phone in landscape, a short laptop window and a
   // small phone, no element of any slide past the slide's bottom or its side, and the card at least 200 px tall.

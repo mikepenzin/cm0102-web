@@ -22,7 +22,22 @@ const PAGE_FONT = (size, weight = 400) => `${weight} ${size}px system-ui, -apple
 
 export const YEAR = 2026;
 export const CARD = PORTRAIT;                                      // a portrait picture: whole in a phone's feed and stories
-export const SLIDE_MS = 6000;                                      // a slide's time before the next (none with reduced motion)
+export const SLIDE_MS = 6000;
+// The story's loading (the owner, 11 December 2026): one loop of the intro (index.html, .ys-loading's animations, the
+// same 2.8 s). It always plays whole, the first slide only at the end of a loop (slow saves: of a later one); reduced
+// motion: a still intro of INTRO_STILL_MS.
+export const INTRO_MS = 2800, INTRO_STILL_MS = 1000;
+// The intro: the wordmark (text, our own), a ball rolled into the net, light snow, and the line.
+const BALL = '<svg viewBox="0 0 26 26" class="ys-ball" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#fff"/><path fill="#111" d="m13 8.2 4.3 3.1-1.6 5.1h-5.4l-1.6-5.1Z"/><path fill="none" stroke="#111" stroke-width="1.2" d="M13 1v7.2M17.3 11.3l7-2.3M15.7 16.4l4.3 6M10.3 16.4l-4.3 6M8.7 11.3l-7-2.3"/></svg>';
+const introHtml = () => `<div class="ys-slide ys-bg-green ys-loading" role="status">
+  <div class="ys-flakes" aria-hidden="true">${'<i></i>'.repeat(7)}</div>
+  <div class="ys-wordmark">CM <b>01/02</b><small>${esc(t('Your 2026 in CM'))}</small></div>
+  <div class="ys-pitch" aria-hidden="true">
+    <svg class="ys-goal" viewBox="0 0 64 72" aria-hidden="true"><path d="M3 72V3h58v69" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>
+    <div class="ys-net"></div>
+    <div class="ys-track">${BALL}</div>
+  </div>
+  <p class="ys-p">${esc(t('Looking through your seasons…'))}</p></div>`;                                      // a slide's time before the next (none with reduced motion)
 const HOLD_MS = 250;                                               // a press this long pauses (a hold), not a tap
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -233,7 +248,7 @@ export function drawCard(canvas, s) {
 export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
   const frame = $('yearcard-frame');
-  let summary = null, busy = false, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
+  let introTimer = 0, summary = null, busy = false, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const autoplay = () => !reduced() && slides[at] && slides[at] !== 'final';
   const paused = () => held || sharing || document.hidden;
@@ -245,7 +260,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   let opener = null, returnTo = null, pressedOutside = false;
   const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
   dialog.addEventListener('close', () => {
-    request++; cancelAnimationFrame(raf); raf = 0;
+    request++; cancelAnimationFrame(raf); raf = 0; clearTimeout(introTimer);
     const to = [opener, returnTo].find(shown);
     opener = returnTo = null;
     if (to) setTimeout(() => to.focus({ preventScroll: true }));
@@ -499,7 +514,11 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     summary = null; slides = []; at = 0;
     bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
     delete body.dataset.slide;
-    body.innerHTML = `<div class="ys-slide ys-bg-green"><p class="ys-p">${esc(t('Reading your saved games…'))}</p></div>`;
+    clearTimeout(introTimer);
+    body.dataset.loading = '';
+    body.removeAttribute('aria-label');
+    body.innerHTML = introHtml();
+    const introStart = performance.now();
     if (!dialog.open) dialog.showModal();
     $('yearcard-x').focus({ preventScroll: true });
     try {
@@ -510,11 +529,19 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
         catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
       }
       if (mine !== request) return;
-      summary = yearSummary(careers);
-      slides = storySlides(summary);
-      log(`page: year card: ${summary.careers} career(s), ${summary.seasons} season(s), ${slides.length} slide(s)`);
-      if (summary.careers) { figures = cardFigures(summary, language()); askLink(figures, log); }
-      if (slides.length) go(0); else draw();
+      const made = yearSummary(careers), list = storySlides(made);
+      log(`page: year card: ${made.careers} career(s), ${made.seasons} season(s), ${list.length} slide(s)`);
+      if (made.careers) { figures = cardFigures(made, language()); askLink(figures, log); }
+      // Never cut the intro short: the story begins at the end of its loop (the first that has played whole), or after
+      // the still intro with reduced motion. The loop's ends are empty (the ball faded in the net): no jump.
+      const spent = performance.now() - introStart;
+      const wait = reduced() ? Math.max(0, INTRO_STILL_MS - spent) : Math.max(1, Math.ceil(spent / INTRO_MS)) * INTRO_MS - spent;
+      introTimer = setTimeout(() => {
+        if (mine !== request) return;
+        delete body.dataset.loading;
+        summary = made; slides = list;
+        if (slides.length) go(0); else draw();
+      }, wait);
     } finally { busy = false; }
   }
   return { open, get on() { return cardOn(); } };

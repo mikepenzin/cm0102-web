@@ -1472,7 +1472,6 @@ export default {
   "Merry Christmas!": "Frohe Weihnachten!",
   "No career in your saved games yet: start a game, and your year shows here.": "Noch keine Karriere in deinen Spielständen: Starte ein Spiel, dann erscheint dein Jahr hier.",
   "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "In deinem Browser aus deinen Spielständen erstellt, die die Karte nur liest. Für die Links zum Teilen werden die Zahlen und Namen der Karte 90 Tage lang auf unserem Server gespeichert.",
-  "Reading your saved games…": "Deine Spielstände werden gelesen…",
   "season": {"one":"Saison","other":"Saisons"},
   "trophy": {"one":"Titel","other":"Titel"},
   "club": {"one":"Verein","other":"Vereine"},
@@ -1557,4 +1556,5 @@ export default {
   "win": {"one":"Sieg","other":"Siege"},
   "win rate": "Siegquote",
   "goals a match": "Tore pro Spiel",
+  "Looking through your seasons…": "Wir gehen deine Saisons durch…",
 };

@@ -1472,7 +1472,6 @@ export default {
   "Merry Christmas!": "Vrolijk kerstfeest!",
   "No career in your saved games yet: start a game, and your year shows here.": "Nog geen carrière in je savegames: begin een spel, dan verschijnt je jaar hier.",
   "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "Gemaakt in je browser uit je savegames, die de kaart alleen leest. Voor de deellinks worden de cijfers en namen van de kaart 90 dagen op onze server bewaard.",
-  "Reading your saved games…": "Je savegames worden gelezen…",
   "season": {"one":"seizoen","other":"seizoenen"},
   "trophy": {"one":"prijs","other":"prijzen"},
   "club": {"one":"club","other":"clubs"},
@@ -1557,4 +1556,5 @@ export default {
   "win": {"one":"overwinning","other":"overwinningen"},
   "win rate": "winstpercentage",
   "goals a match": "goals per wedstrijd",
+  "Looking through your seasons…": "We lopen je seizoenen door…",
 };

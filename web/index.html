@@ -572,6 +572,50 @@
   #yearcard .yc-social { width: 48px; color: #fff; border: 0; }
   #yearcard .yc-stack { justify-content: space-between; }
   #yearcard .yc-stack .yc-share { flex-basis: 100%; }
+  /* The story's loading (the owner, 11 December 2026): while the saves are read, the wordmark, a ball rolled into the
+     net (it bulges), light snow and a line. One loop is INTRO_MS (yearcard.js, 2.8 s): it always plays whole, and the
+     first slide comes at the end of a loop. Transform and opacity only, on layers of their own. Reduced motion: still. */
+  #yearcard .ys-loading { align-items: center; justify-content: center; text-align: center; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  #yearcard .ys-wordmark { font-size: clamp(40px, 13vw, 56px); font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+  #yearcard .ys-wordmark b { color: #f2c14e; font-weight: 900; }
+  #yearcard .ys-wordmark small { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: rgba(255,255,255,.7); }
+  #yearcard .ys-pitch { position: relative; width: min(100%, 300px); height: 96px; margin: 40px auto 8px; }
+  #yearcard .ys-pitch::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; background: rgba(255,255,255,.25); border-radius: 1px; }
+  #yearcard .ys-goal { position: absolute; right: 0; bottom: 7px; width: 64px; height: 72px; }
+  #yearcard .ys-net { position: absolute; right: 4px; bottom: 7px; width: 54px; height: 66px; transform-origin: 0 50%; will-change: transform;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 1px, transparent 1px 9px), repeating-linear-gradient(0deg, rgba(255,255,255,.28) 0 1px, transparent 1px 9px);
+    animation: ys-net 2.8s linear infinite; }
+  #yearcard .ys-track { position: absolute; left: 0; bottom: 7px; width: 100%; height: 26px; will-change: transform, opacity; animation: ys-track 2.8s linear infinite; }
+  #yearcard .ys-ball { display: block; width: 26px; height: 26px; will-change: transform; animation: ys-spin 2.8s linear infinite; }
+  #yearcard .ys-loading .ys-p { margin-top: 18px; }
+  #yearcard .ys-flakes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #yearcard .ys-flakes i { position: absolute; top: 0; width: 4px; height: 100%; will-change: transform; animation: ys-snowfall 6s linear infinite; }
+  #yearcard .ys-flakes i::before { content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.7); }
+  #yearcard .ys-flakes i:nth-child(1) { left: 8%; animation-duration: 7s; animation-delay: -1s; }
+  #yearcard .ys-flakes i:nth-child(2) { left: 22%; animation-duration: 9s; animation-delay: -5s; }
+  #yearcard .ys-flakes i:nth-child(3) { left: 37%; animation-duration: 6.5s; animation-delay: -3s; }
+  #yearcard .ys-flakes i:nth-child(4) { left: 51%; animation-duration: 8s; animation-delay: -6s; }
+  #yearcard .ys-flakes i:nth-child(5) { left: 66%; animation-duration: 7.5s; animation-delay: -2s; }
+  #yearcard .ys-flakes i:nth-child(6) { left: 79%; animation-duration: 9.5s; animation-delay: -7s; }
+  #yearcard .ys-flakes i:nth-child(7) { left: 91%; animation-duration: 6s; animation-delay: -4s; }
+  /* The ball: in from the left, rolls to the goal line, into the net (which bulges), and fades there; the loop's ends
+     are empty, so a loop runs into the next, or into the first slide, with no jump. */
+  @keyframes ys-track {
+    0% { transform: translateX(-8%); opacity: 0; }
+    8% { opacity: 1; }
+    58% { transform: translateX(72%); opacity: 1; }
+    66% { transform: translateX(80%); opacity: 1; }
+    84% { transform: translateX(80%); opacity: 0; }
+    100% { transform: translateX(80%); opacity: 0; }
+  }
+  @keyframes ys-spin { 0% { transform: rotate(0deg); } 58% { transform: rotate(900deg); } 66%, 100% { transform: rotate(990deg); } }
+  @keyframes ys-net { 0%, 59% { transform: scaleX(1); } 66% { transform: scaleX(1.22); } 76% { transform: scaleX(.96); } 84%, 100% { transform: scaleX(1); } }
+  @keyframes ys-snowfall { from { transform: translateY(-6%); } to { transform: translateY(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    #yearcard .ys-loading *, #yearcard .ys-loading *::before { animation: none !important; }
+    #yearcard .ys-loading .ys-track { transform: translateX(78%); }
+    #yearcard .ys-flakes i:nth-child(odd) { transform: translateY(30%); } #yearcard .ys-flakes i:nth-child(even) { transform: translateY(65%); }
+  }
   /* A short frame (review C94): the card's screen tighter; a phone in landscape: a wider frame, and the card's screen in
      two columns, the card on the left at the frame's height, the words and buttons on the right. */
   @media (max-height: 640px) {
