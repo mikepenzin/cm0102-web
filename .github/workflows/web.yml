@@ -67,6 +67,8 @@ jobs:
         run: NODE_PATH="$(npm root -g)" node web/test/review-check.mjs
       - name: End check (a refused save is said plainly when the game ends)
         run: NODE_PATH="$(npm root -g)" node web/test/end-check.mjs
+      - name: Low memory check (the start box warns a device of 2 GB or less, once)
+        run: NODE_PATH="$(npm root -g)" node web/test/lowmemory-check.mjs
       - name: "Draw check (the monthly draw: join, Draw now, the winner)"
         run: NODE_PATH="$(npm root -g)" node web/test/draw-check.mjs
       - name: Move check (Move my saves to the new address)

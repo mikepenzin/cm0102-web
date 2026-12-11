@@ -733,12 +733,31 @@ static void set_up(uint32_t obj)
             def_of(which(obj))->file, year_of(obj));
 }
 
-/* The next edition on its own day. */
+/* 1 while the edition of the object is still in play: it has stages, the original has not ended it (+0x4c, set once at
+ * 0x51f92f when the stages up to +0x30 are complete and +0x30 is the last), and today is not past its last match day of
+ * the table. Freeing its stages then would leave their fixtures with no stage (report 4amle8, AFC Asian Cup Qualifying
+ * 2003: Cup::process_fixture's box Cup.cpp 1139). Past the last day the next edition goes ahead as before, so an
+ * edition that never ends cannot hold the next one up. */
+static int edition_in_play(uint32_t obj, int gold)
+{
+    int finals = finals_of(gold, year_of(obj));
+    long last = finals ? season_nat_qual_last_day(gold, finals) : 0;
+    return (int32_t)rd32(g_mem, obj + F_STAGE_COUNT) > 0 && !rd32(g_mem, obj + F_COMPLETE) && last &&
+           season_chain_today() <= last;
+}
+
+/* The next edition on its own day, once the edition before it is over (edition_in_play). */
 static void next_edition(uint32_t obj)
 {
+    static uint32_t waited;
     int gold = which(obj), y = season_nat_qual_next(gold, year_of(obj), held_of(gold));
     int start = y ? season_nat_qual_start(gold, y) : 0;
     if (!start || !season_changing_rules() || season_chain_today() < first_day(gold, start) - (by_table(gold) ? TABLE_DRAW_BEFORE + 2 : START_BEFORE)) return;
+    if (edition_in_play(obj, gold)) {
+        if (waited != obj) fprintf(stderr, "recomp: national qualifying: %s of %d waits for the edition of %d to end\n", def_of(gold)->file, y, year_of(obj));
+        waited = obj;
+        return;
+    }
     uint32_t stats = rd32(g_mem, obj + F_STATS), one[1] = {1};
     season_chain_set_up(obj, NULL, 0);                      /* frees the stages of the edition that ended */
     if (!rt_unwinding && readable(stats)) call_this(STATS_ARCHIVE, stats, 1, one);

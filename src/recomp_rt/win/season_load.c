@@ -49,6 +49,78 @@ void season_load_clear_stages(uint32_t obj)
     for (int32_t i = now + 1; i < slots; i++) wr32(g_mem, arr + 4u * (uint32_t)i, 0);
 }
 
+/* The stage test of League::add_result 0x685d30 (0x685dc4..0x685de7, boxes league.cpp 3214 and 3215) and
+ * Cup::process_fixture 0x51a150 (0x51a1cd..0x51a1ed, box Cup.cpp 1139): on a competition that is not itself a stage
+ * (+0x44 0xff), a fixture's stage byte +0x42 that is not 0xff must lie in 0..+0x30 (the current stage). Past that,
+ * the original shows its boxes, and Comp::get_fixture_match_importance 0x48e190 later calls through the slot
+ * +0xc[byte] with no test at all (0x48e19c..0x48e1b2): a slot never made is a call to 0, an index past the array a
+ * call to whatever follows it (reports 8mrr5t and 4amle8, docs/research/2026-12-10-report-triage.md). This only says
+ * which competition and which stage, once per competition and stage, before the original runs: it changes nothing. */
+void season_stage_fixture_check(uint32_t comp, uint32_t fixture, const char *where)
+{
+    static uint32_t seen[32];
+    static int seen_n;
+    if (!readable(comp) || !readable(fixture) || g_mem[comp + 0x44u] != 0xffu) return;
+    uint8_t byte = g_mem[fixture + 0x42u];
+    if (byte == 0xffu) return;
+    int stage = (int8_t)byte;
+    int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT), now = (int32_t)rd32(g_mem, comp + STAGE_NOW);
+    uint32_t arr = rd32(g_mem, comp + STAGES);
+    uint32_t slot = stage >= 0 && stage < count && readable(arr) ? rd32(g_mem, arr + 4u * (uint32_t)stage) : 0;
+    if (stage >= 0 && stage <= now && stage < count && slot) return;
+    uint32_t key = comp ^ ((uint32_t)byte << 24);
+    for (int i = 0; i < seen_n; i++)
+        if (seen[i] == key) return;
+    if (seen_n < 32) seen[seen_n++] = key;
+    uint32_t rec = rd32(g_mem, comp + 4u);
+    fprintf(stderr, "recomp: stage test: %s: %.40s %d: a fixture of stage %d (day %d of %d), stage count %d, current "
+                    "stage %d, slot %08x%s\n", where, readable(rec) ? win_str(rec + 4u) : "?",
+            (int16_t)rd16(g_mem, comp + 0x40u), stage, (int16_t)rd16(g_mem, fixture + 0x2au),
+            (int16_t)rd16(g_mem, fixture + 0x28u), count, now, slot, stage > now ? ": past the current stage" : "");
+}
+
+/* A fixture of a stage that the competition does not have (owner's decision of 10 December 2026, (4) of
+ * docs/research/2026-12-10-goldcup-stage.md): on a competition that is not itself a stage (+0x44 0xff), a stage byte
+ * +0x42 from 0 that lies past the stage count +0x2c, or whose slot of the array +0xc holds no stage. A save made after
+ * the stages were lost (reports 4amle8 and 8mrr5t) keeps such fixtures, and the original shows its box (League::add_result
+ * 0x685e08..0x685ebe, Cup::process_fixture 0x51a208..0x51a261), or calls through the empty slot
+ * (Comp::get_fixture_match_importance 0x48e19c..0x48e1b2). The callers drop the fixture: no result, no box. One log
+ * line per competition (its name and year, the stage). RECOMP_BOX_FIXES=off keeps the original's way (test switch). */
+int season_stage_fixture_missing(uint32_t comp, uint32_t fixture, const char *where)
+{
+    static uint32_t seen[32];
+    static int seen_n;
+    const char *off = getenv("RECOMP_BOX_FIXES");
+    if (off && !strcmp(off, "off")) return 0;
+    if (!readable(comp) || !readable(fixture) || g_mem[comp + 0x44u] != 0xffu) return 0;
+    int stage = (int8_t)g_mem[fixture + 0x42u];
+    if (stage < 0) return 0;                    /* 0xff the competition's own; other bytes below 0: the original's way */
+    int32_t count = (int32_t)rd32(g_mem, comp + STAGE_COUNT);
+    uint32_t arr = rd32(g_mem, comp + STAGES);
+    if (stage < count && readable(arr) && readable(rd32(g_mem, arr + 4u * (uint32_t)stage))) return 0;
+    for (int i = 0; i < seen_n; i++)
+        if (seen[i] == comp) return 1;
+    if (seen_n < 32) seen[seen_n++] = comp;
+    uint32_t rec = rd32(g_mem, comp + 4u);
+    fprintf(stderr, "recomp: stage test: %s: %.40s %d has no stage %d (stage count %d): its fixtures of that stage are "
+                    "dropped, with no result\n", where, readable(rec) ? win_str(rec + 4u) : "?",
+            (int16_t)rd16(g_mem, comp + 0x40u), stage, count);
+    return 1;
+}
+
+/* Comp::get_fixture_match_importance, thiscall (fixture, a1, a2) ret 0xc: a fixture of a missing stage is asked of the
+ * competition itself, as the original asks for a fixture of its own (byte 0xff, 0x48e198..0x48e1b2). */
+void o_0048e190(void);
+RT_WRAP(0048e190, comp_fixture_importance)
+{
+    uint32_t comp = cpu.ecx;
+    if (season_stage_fixture_missing(comp, rd32(g_mem, cpu.esp + 4u), "Comp::get_fixture_match_importance")) {
+        rt_jump(rd32(g_mem, rd32(g_mem, comp) + 0x54u));
+        return;
+    }
+    o_0048e190();
+}
+
 /* League::load, thiscall (by_comp_id) ret 4, eax 1 when the file loads. */
 void o_00687b10(void);
 RT_WRAP(00687b10, league_load)

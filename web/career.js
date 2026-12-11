@@ -72,11 +72,14 @@ const NEEDED = ['staff records.dat', 'staff history.tmp', 'club history.dat', 'c
 // Whether a save has a finished season to review (the Saved games button is dimmed otherwise): its header, the tables
 // SaveGame reads and the staff history, a few MB of a save of 690 MB. False for a file that is no saved game.
 export async function hasSeasonReview(blob) {
-  try {
-    const game = await SaveGame.open(blob);
-    await game.file.load(SEASON_MEMBERS.filter((n) => game.file.has(n)));
-    return new Career(game, { light: true }).hasReview();
-  } catch { return false; }
+  try { return (await openSeasons(blob)).hasReview(); } catch { return false; }
+}
+// A save's managers and their seasons only (light: managers() and seasons(), no review): the year ledger (yearbook.js)
+// reads this to see whether a save has a season it has not seen, before it opens the whole career.
+export async function openSeasons(blob) {
+  const game = await SaveGame.open(blob);
+  await game.file.load(SEASON_MEMBERS.filter((n) => game.file.has(n)));
+  return new Career(game, { light: true });
 }
 
 // A save opened for its career: the SaveGame and the career's members read. blob: the file.

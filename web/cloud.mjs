@@ -18,7 +18,7 @@
 //                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cleanOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
@@ -33,6 +33,7 @@ import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
+import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
 import { inWindow, pretendDay, pretendTime } from './christmas.js';
 import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
@@ -85,6 +86,10 @@ function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
   res.end(text);
 }
+
+// The id of an account for the page (/api/me user.id): a hash of its sub, never its email (yearbook.js keys an account's
+// own records in the browser by it).
+export const accountId = (sub) => createHash('sha256').update(`cm0102-account:${sub}`).digest('hex').slice(0, 16);
 
 // The body in one Buffer. With a Content-Length (the page's fetch sends one) the Buffer is made at that size and filled,
 // so an upload is held once, not twice (its parts and their copy).
@@ -766,6 +771,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
     send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+      id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
@@ -1326,6 +1332,39 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
+  // The year ledger of an account (yearledger.js, yearbook.js): one record, yearledger/<sub>.json, { ledger }, the
+  // seasons the page has seen with the day it first saw each; written only over the version the page last read
+  // (x-base-etag; 409 else), so two devices merge (the earliest day wins) instead of writing over each other. Checked
+  // and cut to its limits (cleanLedger) before it is kept.
+  const ledgerKey = (sub) => `yearledger/${sub}.json`;
+  // Each request names the account the page means (x-cm-account, /api/me user.id): a page that has not seen a switch of
+  // account in another tab (its cookie is the other account's now) is refused, and never writes its ledger there.
+  async function yearLedger(req, res, user, method) {
+    const key = ledgerKey(user.sub);
+    if (method === 'GET') {
+      const r = await s3.get(key);
+      if (!r) { send(res, 200, { ledger: null, etag: null, account: accountId(user.sub) }); return; }
+      const chunks = [];
+      for await (const c of r) chunks.push(c);
+      let ledger = null;
+      try { ledger = cleanLedger(JSON.parse(Buffer.concat(chunks).toString()).ledger); } catch { /* unreadable: the page writes it again */ }
+      send(res, 200, { ledger, etag: r.headers.etag, account: accountId(user.sub) });
+      return;
+    }
+    if (method !== 'PUT') { req.resume(); send(res, 405, { error: 'GET or PUT' }); return; }
+    if (req.headers['x-cm-account'] !== accountId(user.sub)) { req.resume(); send(res, 403, { error: 'another account' }); return; }
+    let ledger;
+    try { ledger = cleanLedger(JSON.parse((await readBody(req, MAX_LEDGER)).toString()).ledger); }
+    catch (err) { send(res, err.status === 413 ? 413 : 400, { error: err.status === 413 ? 'the year ledger is too big' : 'not a year ledger' }); return; }
+    // Written by the store only over that version (If-Match), or only while there is none (If-None-Match: *): two devices
+    // on the same version cannot both write (the owner's ask of 10 December 2026); the other gets 409 and merges again.
+    const base = req.headers['x-base-etag'];
+    if (base === undefined) { send(res, 409, { error: 'changed' }); return; }
+    const etag = await s3.put(key, Buffer.from(JSON.stringify({ ledger })), { type: 'application/json', ...(base === 'none' ? { ifAbsent: true } : { ifMatch: base }) });
+    if (!etag) { send(res, 409, { error: 'changed' }); return; }
+    send(res, 200, { etag });
+  }
+
   // An account's files in the cloud: its saves (and their notes), data sets, tactics, background pictures (backgrounds.mjs) and unfinished
   // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   async function dropCloudFiles(sub) {
@@ -1335,6 +1374,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);
     for (const o of await s3.list(`unsent/${sub}/`)) await s3.delete(o.key);
     await s3.delete(tacticsKey(sub));
+    await s3.delete(ledgerKey(sub));
     log(`cloud: account ${sub}: its cloud files deleted`);
   }
 
@@ -1451,6 +1491,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       return tactics(req, res, user, method);
+    }
+    if (path === '/api/yearledger') {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      return yearLedger(req, res, user, method);
     }
     if (path === '/api/datasets' || path.startsWith('/api/datasets/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }

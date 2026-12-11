@@ -856,6 +856,10 @@ A Bosman Edition update goes to Club Legends first, on a second site (`https://p
 `web/deploy/README.md`, "Preview". The server's part is `preview.mjs` (the release of a site, `preview/state.json`), the
 page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.js` `legendState`).
 
+A feature the owner gives every player at once (the year story, `year-story`) keeps its line in `features.js` with
+`everyone: true`: no day is written for it (`early.mjs` leaves it out, and refuses to set one), it has no gate, and it
+has its row in "Features and their checks" as every other key.
+
 - It is also the owner's beta: a preview of the main site's own release is for admins only (preview.mjs `audience`;
   `cloud-deploy.sh --preview --legends / --admins` overrides), and a Club Legend there gets "This is a test version of
   the site, for admins only" (files.json 403 `for: 'admins'`). The main site offers a link only to a newer release
@@ -939,6 +943,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `year-story` | Help, Your 2026 in CM (20 December to 6 January): the year story, slide by slide, and its card (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the story: every slide in order on an iPhone 13", "the story's last slide: the card with Share…, Facebook, X, WhatsApp and Download") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
 
 
@@ -1096,6 +1101,16 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
 - On a phone the head's Save button reads "Save (23)" (the full label is its title), so Close stays in view (the owner,
   7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
+- **A large data set on an iPhone or iPad** (`bigset.js`; the triage of 10 December 2026, 3d: iOS closed the tab when
+  a data set of 152,479 players opened beside the running engine of 1,920 MB). For a data set of 150,000 players or more
+  (index.dat's player count; none stopped at 139,769) with the game running there, the page asks in its own box, with
+  three ways (the owner's decision on review C92): **Open it on its own** (recommended: save your game first; the page
+  waits for a save being written, stores the user folder and loads again with the editor alone, a note in
+  `sessionStorage` taken off as it is read), **Open it here anyway** (beside the game, as before), or Cancel. That visit is a normal start (user folder, vault, cloud saves) without
+  the game's `main`, so the engine's memory stays at its first 768 MB; its step is "in the editor on its own". Back
+  to the game (the editor's head, or the box behind it), or any later load, starts the game. Smaller data sets, the
+  game not running, and other devices: in place, as before. `test/editor-check.mjs` checks it with stand-in data sets
+  of 152,479 and 139,769 players.
 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
 for a season: the Databases tab of Saved games lists them under "Available to download" (name, season, size, note), and **Get** brings one
@@ -1716,7 +1731,8 @@ Upload in Saved games takes them back). The email: `drawmail.js` `cloudEndMail`
 ## Christmas 2026
 
 The design: `docs/superpowers/specs/2026-12-07-christmas-design.md` (agreed with the owner on 7 December 2026). A gift to
-every player, not a feature of the game: no `features.js` key, no early access. Every date is in `christmas.js`
+every player, not a feature of the game: no early access (the year story has its `features.js` line, `year-story`,
+`everyone: true`, only to record it and its check). Every date is in `christmas.js`
 (`CHRISTMAS`), for the page and the server alike; each window is from its first moment to the next day's 00:00 UTC.
 
 - **Christmas week as a Club Legend** (24 December 2026 00:00 to 1 January 2027 24:00 UTC): every signed-in account is
@@ -1743,34 +1759,71 @@ every player, not a feature of the game: no `features.js` key, no early access. 
   then answers as of that day's noon, as for a player without a level of its own (`planOf(user, fresh, { at,
   asPlayer })`), with `pretend: day`, and the page's clock for Christmas (`christmas.js` `pageNow`) follows it. The
   server's own gates are untouched: the admin keeps every right. The page reloads at each change.
-- **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone): a card made in the browser from the
-  saves in the user folder (local ones and the cloud saves the page has brought here), read as the Season review reads
-  them (`career.js`): the careers (one in two saves counts once), finished seasons, trophies won, clubs, the biggest
-  signing and the best scorer of a season. Play time is not in a save, so it is left out. A PNG of 1080 x 1350, with the buttons in the dialog's footer beside Close (always in view; the card shrinks to the window's
-  height): Share… (the main one: the system's share sheet with the PNG wherever it takes a file, a computer included;
-  with the line and the link where it takes none; with no share sheet, the picture to the clipboard, "Copied"),
-  Facebook, X and WhatsApp (their share pages with a line and cm0102.app, their marks drawn inline: no script of
-  theirs; they cannot carry the picture), and Download, an icon of the same size (no Copy image button: the owner, 10 December 2026; Share… still copies the
-  picture where there is no share sheet). On a phone they fit one line. The saves stay on the device; the card's figures and names go to the server to sign the share link (below). Help has it while it is on, and the
-  note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game to run). A first small
-  piece of the Career diary (`docs/features/ideas/career-diary`).
+- **"Your 2026 in CM"** (`yearcard.js`, 20 December to 6 January, for everyone, signed in or not): the year story, a
+  Spotify-Wrapped-style story made in the browser from the saves in the user folder (local ones and the cloud saves the
+  page has brought here), read as the Season review reads them (`career.js` `review`), and at its end the card to share
+  (the owner's mockups, `docs/design/year-story/`, 10 December 2026; `features.js` `year-story`, `everyone: true`: no
+  early access, a Christmas gift). `yearSummary` sums the year over every career (one in two saves counts once): the
+  finished seasons, the record (matches, wins, draws, losses, goals), the biggest win and worst defeat (by the margin,
+  then the goals), the best scorer and the player of a season, the biggest signing and sale, the trophies won, the
+  clubs, and the manager type (`managerType`; its rules in `docs/design/year-story/README.md`). Play time is not in a
+  save, so it is left out.
+  - **The slides**, in order, each only when the saves have something for it (`storySlides`): the intro (seasons
+    finished, careers), the clubs, the work (matches, wins in green, the W/D/L bar, goals for and against), the night to
+    remember (the biggest win), your hero (the best scorer, the player of the season), the big money (the biggest
+    signing and sale), the cabinet (the trophies, as badges), the one that hurt (the worst defeat), your manager type,
+    and the card. No career at all: one slide that says so.
+  - **The controls**: full screen on a phone, a phone-shaped frame on a laptop; a tap on the right goes on, on the left
+    (30%) back, a hold pauses, a swipe sideways goes on or back; each slide goes on by itself after 6 seconds
+    (`SLIDE_MS`), its bar at the top filling; the arrows go on and back. The X at the top right (44 px, named Close),
+    Escape, a swipe down on a touch screen and a click outside the frame (the backdrop, only for a press that began
+    there: review C93) close it; the focus is on the X when it opens and goes back to Help's button when it closes.
+    "Skip to your card" goes to the card. With
+    prefers-reduced-motion nothing moves and no slide goes on by itself (a tap does).
+  - **A slide shared**: each slide but the card has a small share button: the slide as a picture, 1080 x 1920
+    (`yearcardart.js` `drawSlideArt`), to the system's share sheet with the card's short link, else saved.
+  - **The card** (the last slide, `docs/design/year-story/final.html`): "That was your year / Show it off", the card (a
+    PNG of 1080 x 1350, `yearcardart.js` `drawCardArt`: the trophies in gold, seasons, wins, the best scorer, the biggest
+    win, the manager type, Merry Christmas and cm0102.app), the note, then the buttons: Share… (the main one: the
+    system's share sheet with the PNG wherever it takes a file, a computer included; with the line and the link where
+    it takes none; with no share sheet, the picture to the clipboard, "Copied"), Facebook (#1877F2), X (black, a light
+    border) and WhatsApp (#25D366) with white marks (their share pages with a line and the short link, drawn inline: no
+    script of theirs; they cannot carry the picture), and Download, an icon, each at least 44 px. One row where it fits;
+    else (a narrow phone, a longer Share…) Share… takes the first row and the four icons the second, spread evenly. No list of facts above the card and no Close at the bottom (the owner, 10 December 2026).
+    The saves stay on the device; the card's figures and names go to the server for the share link (below). Help has it
+    while it is on, and the note of 24 December has its button (whatsnew.js `show: 'yearcard'`, which waits for the game
+    to run). A first small piece of the Career diary (`docs/features/ideas/career-diary`).
 - **The card's link** (`yearlink.mjs`, `yearcardart.js`; the owner's choices of 10 December 2026): Share…, Facebook, X
-  and WhatsApp share `https://cm0102.app/y/2026?d=…&k=…`, whose preview in those apps is the player's own card. `d` is
-  the card's figures only (seasons, trophies, clubs, up to three trophy and club names, the biggest signing, the best
-  scorer, the language, the year), as url-safe base64 JSON, checked field by field (at most 1200 characters, whole
-  numbers in range, names of letters, digits and a few marks, at most 40 each, at most three in a list). `k` is a keyed
-  hash of `d` (HMAC-SHA256 with a key derived under its own label from `CM_YEARCARD_SECRET`, the same value on the
-  main site and the preview so a link made on one holds on the other, else from `CM_SESSION_SECRET`; 22 url-safe characters):
-  only links the site made show names; a missing or wrong `k` is the plain card. No record is kept (the pictures are cached in memory a while).
-  - `POST /api/yearcard/link` (the page, as soon as the card is drawn): the figures → `{ url }`. Checked as above, 20 a
-    minute an address, the figures never logged ("a link made"); without a secret, 503. The page always shares the main
-    site's address with the link's query (a link made on the preview holds on the main site with the same
-    `CM_YEARCARD_SECRET`). Until the link is back, or if it fails, a share carries the bare `https://cm0102.app`; an icon tapped
-    meanwhile opens its window at once and sends it on when the link comes.
-  - `GET /y/2026?d=…`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
-    the PNG below, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
-    on to the game (302 `/`).
-  - `GET /y/2026.png?d=…`: the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
+  and WhatsApp share a short link, `https://cm0102.app/y/<id>`, whose preview in those apps is the player's own card.
+  - `POST /api/yearcard/link` (the page, as soon as the story opens): the card's figures only (seasons, trophies,
+    clubs, up to three trophy and club names, the biggest signing, the best scorer, and since the story the wins, the
+    biggest win with its opponent and the manager type; the language, the year), checked
+    field by field (at most 4 KB; whole numbers in range; names of letters, digits and a few marks, at most 40 each, at
+    most three in a list), 20 a minute an address, never logged ("a link made"). They are kept in the store as
+    `yearcards/<id>.json` `{ f, at }`: the figures and the day, no account and no address. `<id>` is 11 url-safe
+    characters (66 bits), a keyed hash of the figures (HMAC-SHA256, a key derived from `CM_YEARCARD_SECRET`, the same on
+    the main site and the preview, else `CM_SESSION_SECRET`): the same card gets the same link, kept 90 days from the
+    last time it was made. Without the store or a secret: 503. The page shares the address of the site that made the
+    link (its own origin with the id, review C90): a link made on the preview names the preview, which serves `/y/`
+    to bots and people without a sign-in (its gate covers only the game's files); after the promote the main site
+    names itself. The main site must not get a page that makes short links before its server serves `/y/<id>`. Until the link is back, or if it fails, a share carries the bare
+    `https://cm0102.app`; an icon tapped meanwhile opens its window at once and sends it on when the link comes.
+  - Kept 90 days: older is gone on read already, and deleted by a sweep once a day on the main site (`sweep`, by the
+    store's time of the record; the preview shares the bucket and runs none). It deletes only the version it listed
+    (If-Match on the listed ETag): a card opened again between the list and the delete rewrites the record, the
+    store answers 412 and the refreshed link stays. Tigris's docs say a DELETE with a failed condition answers 412
+    but list If-Match only for PutObject; a store that ignores it deletes as before (`cloud.mjs` logs which, "the store
+    honours If-Match on DELETE").
+  - `GET /y/<id>`: for the apps' preview bots (`CRAWLER`) a page with the Open Graph and Twitter tags (`og:image`:
+    `/y/<id>.png`, 1200 x 630, `summary_large_image`), in the card's language, every field escaped; a person is sent
+    on to the game (302 `/`). An unknown or expired id, or no id at all: everyone to the site (302 `/`, so a bot sees
+    the site's own preview); its picture is a 404.
+  - The signed links of the first days on the preview (`/y/2026?d=…&k=…`, the figures in the link, `k` a keyed hash)
+    still show their card; nothing makes them any more.
+  - A record kept before the story (no wins, biggest win or type) still decodes and draws with what it has (clubs in
+    place of wins, the biggest signing in place of the biggest win). A link's `d` is at most 1600 characters (the
+    story's figures with every name 40 accented letters: 1202).
+  - `GET /y/<id>.png` (and `/y/2026.png?d=…`): the card drawn by the server with the page's own drawing (`drawCardArt`, the wide shape)
     on `@napi-rs/canvas` and the bundled font DejaVu Sans (`fonts/`, its licence beside it). Pictures
     cached by their bytes (24 MB at most), one drawing at a time (at most 4 waiting), at most 120 drawings a minute in
     all and 30 from one address (an IPv6 /64 counts as one; the counts kept for 5000 addresses at most, the oldest
@@ -1782,7 +1835,9 @@ every player, not a feature of the game: no `features.js` key, no early access. 
     cloud session, whose proxy and CA do not reach into `docker build` (the preview deploy of 10 December 2026).
     `--no-deps` stages without it. Without it (not installed, or it fails to load) the server starts as before and the
     picture is `yearcard-default.png`. Locally: `cd web && npm ci`.
-  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names go to our server, which may keep the card's picture for a while."
+  - The card's line says "Made in your browser from your saved games, which the card only reads. To make the share
+    links, the card's figures and names are kept on our server for 90 days." privacy.html, "Your year card", says the
+    same at length.
   - Untested before a deploy: the apps' own preview tools (Facebook's Sharing Debugger, X's card validator); the tags,
     the PNG and a bot's request are tested here (`test/yearlink.test.js`).
 - **The page at Christmas** (`snow.js`, 20 December to 1 January): snow on the start screen (a canvas in `#stage`,
@@ -1977,6 +2032,79 @@ What to know about the Asyncify engine:
 - Typing (`web/keyboard.js`): a hidden text field of the page gets the device's keyboard; what is typed goes to the
   runtime, which hands it to the game one key at a time. The runtime tells the page which row of the picture a text
   entry is on.
+
+## The year ledger
+
+`yearledger.js` (its records, page and server), `yearbook.js` (the page's looks, its storage and sync); the owner's
+design of 10 December 2026. A save holds only the game's dates, so the year card (`yearcard.js` `yearSummary`) counts
+every season of the saves: a season finished in 2026 and one in 2024 look the same. So from December 2026 the page keeps
+a small ledger, so that next December's story counts only what a player achieved that year. No feature of its own: it
+shows nothing and takes nothing (no `features.js` key; the story that reads it will be one).
+
+- **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
+  career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
+  finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
+  the season, biggest signing and sale: `factsOf`, a few hundred bytes), and each running season with the day first
+  seen. The facts are kept, not read again from the saves later: a finished season never changes, but its save can go
+  (deleted, written over with an older copy, a career started again under the same name, a cloud save replaced), and
+  December's story should still tell the season finished in March. Limits (`cleanLedger`): 200 careers, 1,500
+  seasons, names of 60 characters; 1 MB in the cloud.
+- **Light first, facts when the player opens** (review C96): the page's own looks never open a whole save beside the
+  running game, on any device. A look records a new season with its day and what the light read has (year, club,
+  league, place), marked `p: 1`. Its whole facts are filled (`fill`) when the player opens the year card (its careers,
+  `mountYearCard` `onCareers`) or a Season review (its career, `mountReview` `onCareer`: only its seasons without facts
+  are reviewed), which read the save anyway; the day stays the first seen. A season whose save goes before that keeps
+  only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
+  at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
+  side.
+- **Cost:** the light read is the Saved games row's (`hasSeasonReview`, now `career.js` `openSeasons`): the save's
+  header, the tables SaveGame reads, `general.dat`, `nonplayer.dat`, `staff records.dat` and `staff history.tmp` (3.0
+  MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
+  in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
+  fixtures) happens only when the player asks.
+- **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
+  after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
+  when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
+  engine's `rt_web_saving`; checked every 2 s, for 5 minutes at most, then it waits for the next look). A look skips
+  each save whose size and time it has seen (this browser's own list, never sent); a changed save is read light only.
+  One look at a time.
+- **Where:** in this browser, localStorage `cm0102-year-ledger` (with the page's other small records; it survives
+  reloads; clearing the browser's data for the site, or a private window, starts it again from that day: the seasons
+  then in the saves are seen that day). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
+  (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written by the store only over the
+  version last read (`x-base-etag` passed on as If-Match, or If-None-Match: * for the first; a 412 is a 409 to the page,
+  which reads and merges again, 3 rounds), so two devices writing at once cannot drop each other's seasons.
+- **One ledger per account** (the owner's asks of 10 December 2026): in the browser under `cm0102-year-ledger:<id>`
+  (`/api/me` `user.id`, the first 16 hex of SHA-256 of `cm0102-account:<sub>`: never the email), a guest's under
+  `cm0102-year-ledger`. They are never merged: on a shared browser the first account to sign in may be someone else's,
+  and an account's ledger records the saves it sees from its first look anyway (a guest's seasons then get the day of
+  that look, at worst a later year). A change of account (`setAccount`, from `account.onAccountChange` and the cloud's
+  start) begins a new epoch: a look, read or write on its way under the account before is dropped when it comes back.
+  Every request names the account the page means (`x-cm-account`); the server answers GET with its `account` and
+  refuses a PUT for another (403), so a switch in another tab, whose cookie this tab's requests carry at once, never
+  sends one account's ledger to the next. Each sync merges both
+  ways (`mergeLedgers`): per season the earliest day wins, with its facts. It syncs when the cloud starts (and at a
+  sign-in), and after a look that recorded something or after a sync that failed. Without Cloud Saves (signed out, or
+  a plan without them: 403) only the browser's. It goes with the cloud saves (`dropCloudFiles`: the account's
+  deletion, the end of Cloud Saves); an account whose only cloud file is its ledger loses it at cloudend's second look,
+  an hour after the first, with no email (review C95). The browser's stays.
+- **Years:** a day belongs to its UTC year: a season seen on 31 December 23:59 UTC is that year's, at 1 January 00:00
+  the next. The ledger began in 2026, so 2026 takes everything seen before 2027 ("before"); by 1 January 2027 every
+  season a player has is recorded as before 2027.
+- **For the story** (`claude/year-story`): `yearLedger.summaryFor(year)` (loader.js; `summaryOf(ledger, year)` in
+  yearbook.js) gives `yearSummary`'s shape over the seasons first seen finished in that year (careers, seasons, running,
+  clubs, trophies, signing, scorer); `careersOfYear(ledger, year)` (yearledger.js) gives those seasons' facts. This
+  year's card is unchanged: it still reads the saves.
+- **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
+  "Your year card").
+- Checks: `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
+  the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
+  kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,
+  the sync with a 409 and a failure, one look after saves), `test/cloud.test.js` (the route: 409, checks, 401, 403,
+  the page's own sync against the server, two PUTs on one version at once, two devices at once, another account's
+  PUT, the account's deletion), the accounts kept apart and a sync of A coming back after the switch to B
+  (`test/yearledger.test.js`), `test/cloudend.test.js` (a ledger alone, after
+  Cloud Saves end).
 
 ## Tests
 

@@ -54,14 +54,27 @@ export function cleanCrumb(c) {
 
 const mb = (b) => `${Math.round((b / 1048576) * 10) / 10} MB`;
 
-// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
-export function crumbLines(stop, now = Date.now()) {
-  const c = cleanCrumb(stop?.crumb);
-  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+// The engine's memory figures of a breadcrumb as the words of a log line (crumbLines, memoryNowLine).
+const memoryParts = (c) => {
   const parts = [];
   if (c.wasm) parts.push(`engine memory ${mb(c.wasm)}`);
   if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
+  return parts;
+};
+
+// The line for an engine that ended with no error at all (Firefox, a browser that dropped the run: the triage of 10
+// December 2026, 3a): the memory at that moment, numbers only, so the report says whether memory was high.
+export function memoryNowLine({ module = null, perf = globalThis.performance } = {}) {
+  const parts = memoryParts(memoryCrumb({ module, perf }));
+  return `page: memory when the engine ended: ${parts.length ? parts.join(', ') : 'no numbers (the browser told none)'}`;
+}
+
+// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
+export function crumbLines(stop, now = Date.now()) {
+  const c = cleanCrumb(stop?.crumb);
+  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+  const parts = memoryParts(c);
   if (c.loaded) parts.push(`save loaded ${mb(c.loaded)}`);
   if (c.writing) parts.push(`save being written ${mb(c.writing)}`);
   if (c.players) parts.push(`${c.players} players in the editor`);
@@ -81,6 +94,10 @@ export function memoryStopLines(stop) {
   if (!stop || stop.away || !/^(iPhone|iPad)$/.test(String(stop.device)) || !(c.wasm > MEMORY_STOP)) return [];
   return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
+
+// An Android phone's visit that was in the background when the page was last alive: the phone closed the tab to free
+// memory (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
+export const closedInBackground = (stop) => Boolean(stop?.android && stop.away);
 
 // The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit
 // mark and written at once at each change (a phase, a large file begun or done, the trial compile) and at most once a
@@ -176,6 +193,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
   const onChange = () => { if (visit.active && phaseNow() !== phase) write(); };
   return {
     tick: write,                                       // the timer (every 5 s)
+    saving,                                            // a save is being written now (the reload of bigset.js and the year ledger, yearbook.js, wait)
     phaseMayChange: onChange,                          // a step of the visit
     // The editor (Squad Hub): { phase: 'editor open' | 'editor writing', players, bytes }, or null when it is closed.
     editor(state) { editor = state && PHASES.includes(state.phase) ? state : null; write(); },
@@ -205,4 +223,11 @@ export function lifecycleLine(event, ms, detail = '') {
 export function deviceMemoryLine(nav = globalThis.navigator) {
   const gb = nav?.deviceMemory;
   return `page: device memory ${typeof gb === 'number' && gb > 0 ? `${gb} GB` : 'not given'}`;
+}
+
+// A device that tells it has 2 GB of memory or less (navigator.deviceMemory: Chrome and Edge; rounded down to a power of two):
+// the engine's reserve may not fit there (a Chromebook of 2 GB on Chrome 103, triage of 10 December 2026, 3c).
+export function lowMemoryDevice(nav = globalThis.navigator) {
+  const gb = nav?.deviceMemory;
+  return typeof gb === 'number' && gb > 0 && gb <= 2;
 }
