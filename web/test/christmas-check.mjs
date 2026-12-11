@@ -595,7 +595,7 @@ try {
   // is on, for a player with a save in this browser; the game only after the choice; afterwards a chip on the start box.
   {
     // A save in the browser's storage (the vault's record, as the game leaves it), then the page again.
-    const saveHere = async (p) => {
+    const saveHere = async (p, { reload = true } = {}) => {
       await p.evaluate(async (bytes) => {
         const r = indexedDB.open('cm0102-vault', 2);
         r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files'); };
@@ -605,7 +605,7 @@ try {
         await new Promise((ok) => { tx.oncomplete = ok; });
         d.close();
       }, Array.from(withCareer));
-      await p.reload();
+      if (reload) await p.reload();
     };
     const invite = (p) => p.waitForSelector('#overlay .year-invite', { timeout: 15000 }).then(() => true, () => false);
     const gameRuns = (p) => p.evaluate(() => Boolean(window.__fake && window.Module?.FS));
@@ -660,6 +660,21 @@ try {
       }
       await toGame(p);
       check('the invite: with the chip, Start the game starts the game', await gameRuns(p));
+      await ctx.close();
+    }
+    // The owner, 11 December 2026: a lookup of the saves that never answers (a stuck browser storage) must not keep the
+    // player from the game: past its time, no invite and no chip this time, said in the log, and not marked as had.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+      await saveHere(p, { reload: false });
+      await ctx.addInitScript(() => { indexedDB.databases = () => new Promise(() => {}); });
+      await p.reload();
+      const reached = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 8000 }).then(() => true, () => false);
+      await p.waitForTimeout(1500);
+      const after = await p.evaluate((k) => ({ invite: document.querySelectorAll('#overlay .year-invite, #yi-chip').length, had: localStorage.getItem(k),
+        log: /year story invite: skipped/.test(document.getElementById('log').textContent) }), INVITE_KEY);
+      check('the invite: a lookup of the saves that never answers: the game all the same, no invite, said in the log, not marked as had',
+        reached && after.invite === 0 && after.log && after.had === null, JSON.stringify({ reached, ...after }));
       await ctx.close();
     }
     // Outside the days: no invite, no chip, with a save.

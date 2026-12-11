@@ -2148,6 +2148,7 @@ function requirements(info) {
 // only after the choice, so it is never over a game. Afterwards the start box has a small chip to the story, and Help its
 // line. files.json yearInvite: false (the checks' stand-in site) turns both off.
 let yearSavesHere = 0, yearInviteOff = false;
+const YEAR_SAVES_MS = 1500;                          // the most the start waits to know whether there are saves
 const inviteHtml = () => `<div class="yi-snow" aria-hidden="true"></div><div class="yi-k">${esc(t('Your 2026 in CM'))}</div>
   <h1 class="yi-h">${esc(t("Let's wrap up your {year}.", { year: STORY_YEAR }))}</h1>
   <p class="yi-p">${esc(t('Your seasons, your trophies, your hero: your year, slide by slide.'))}</p>
@@ -2159,7 +2160,15 @@ const yearChip = () => (cardOn() && yearSavesHere > 0 && !yearInviteOff
 async function yearInvite(info) {
   yearInviteOff = info?.yearInvite === false;
   if (!cardOn() || yearInviteOff) return;
-  yearSavesHere = await savesInStorage().then((l) => l.length, (err) => { log(`page: year story invite: the saves not counted: ${err?.message}`); return 0; });
+  // The lookup has YEAR_SAVES_MS (the owner, 11 December 2026: a stuck browser storage must never keep a player from
+  // the game): past it, no invite and no chip this time, not marked as had (it may show next visit); its late answer
+  // is dropped.
+  const counted = await Promise.race([
+    savesInStorage().then((l) => l.length, (err) => { log(`page: year story invite: the saves not counted: ${err?.message}`); return 0; }),
+    new Promise((r) => setTimeout(() => r(null), YEAR_SAVES_MS)),
+  ]);
+  if (counted === null) { log(`page: year story invite: skipped: the browser's storage did not say within ${YEAR_SAVES_MS / 1000} s whether there are saves`); return; }
+  yearSavesHere = counted;
   let seen = false;
   try { seen = localStorage.getItem(INVITE_KEY) === '1'; } catch { /* not kept: shown this time */ }
   if (!inviteDue({ on: true, seen, saves: yearSavesHere })) return;
