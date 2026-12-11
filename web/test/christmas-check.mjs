@@ -19,7 +19,7 @@ import { careerSave } from './career-fake.mjs';
 import { richCareers } from './year-story-fake.mjs';
 import { decodeFigures, encodeFigures } from '../yearcardart.js';
 import { renderCard } from '../yearlink.mjs';
-import { INTRO_MS } from '../yearcard.js';
+import { INTRO_MS, INVITE_KEY } from '../yearcard.js';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -28,7 +28,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const TOKEN = 'an-admin-token-of-16-chars-x';
-const site = await startDemoSite({ adminToken: TOKEN });
+const site = await startDemoSite({ adminToken: TOKEN, yearInvite: true });
 const browser = await chromium.launch();
 const errors = [];
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -620,6 +620,102 @@ try {
       await p.waitForFunction(() => /No career in your saved games yet/.test(document.getElementById('yearcard-body').innerText), null, { timeout: 15000 });
       const took = await p.evaluate(() => performance.now() - window.__t.open);
       check('the story\'s loading: no saves, today\'s message after the whole loop', took >= INTRO_MS - 60, `${Math.round(took)} ms`);
+      await ctx.close();
+    }
+  }
+  // The invite before the game (the owner, 11 December 2026; docs/design/year-story/invite-*.png): once, while the story
+  // is on, for a player with a save in this browser; the game only after the choice; afterwards a chip on the start box.
+  {
+    // A save in the browser's storage (the vault's record, as the game leaves it), then the page again.
+    const saveHere = async (p, { reload = true } = {}) => {
+      await p.evaluate(async (bytes) => {
+        const r = indexedDB.open('cm0102-vault', 2);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files'); };
+        const d = await new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+        const tx = d.transaction('files', 'readwrite');
+        tx.objectStore('files').put({ size: bytes.length, mtime: Date.now(), blob: new Blob([new Uint8Array(bytes)]) }, '/user/Juventus 2002-05-30.sav');
+        await new Promise((ok) => { tx.oncomplete = ok; });
+        d.close();
+      }, Array.from(withCareer));
+      if (reload) await p.reload();
+    };
+    const invite = (p) => p.waitForSelector('#overlay .year-invite', { timeout: 15000 }).then(() => true, () => false);
+    const gameRuns = (p) => p.evaluate(() => Boolean(window.__fake && window.Module?.FS));
+    for (const [name, view] of [['a phone', { ...devices['iPhone 13'] }], ['a laptop', { viewport: { width: 1440, height: 900 } }]]) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view });
+      check(`the invite, ${name}: none for a player with no save`, !await invite(p) && await p.locator('#yi-chip').count() === 0);
+      await saveHere(p);
+      const shown = await invite(p);
+      const text = shown ? (await p.locator('#overlay .year-invite').innerText()).replace(/\s+/g, ' ') : '';
+      check(`the invite before the game: on its day, a player with a save (${name})`, shown && /Let's wrap up your 2026\./.test(text) && /Watch your year/.test(text) && /Start the game/.test(text), text);
+      check(`the invite, ${name}: before the game, never over it`, !await gameRuns(p));
+      const still = await p.evaluate(() => document.querySelector('#overlay .year-invite').getAnimations({ subtree: true }).length);
+      check(`the invite, ${name}: nothing moves`, still === 0, String(still));
+      const fits = await p.evaluate(() => { const b = document.querySelector('#overlay .year-invite').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; });
+      check(`the invite, ${name}: whole in view`, fits);
+      await shot(p, `invite-${name.replace(/\W+/g, '-')}`);
+      if (name === 'a phone') {
+        // Sign in still there: the bar's Account opens over it, and closes back to it.
+        await p.click('#account-open');
+        check('the invite: Account (sign in) opens over it', await p.waitForSelector('#account[open]', { timeout: 5000 }).then(() => true, () => false));
+        await p.keyboard.press('Escape');
+        // Watch your year: the story, from the saves in the browser's storage, before the game.
+        await p.tap('#yi-watch');
+        await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 });
+        const intro = (await p.locator('#yearcard-body').innerText()).replace(/\s+/g, ' ');
+        check('the invite: Watch your year opens the story, the saves read before the game', /seasons? finished/.test(intro) && !await gameRuns(p), intro.slice(0, 120));
+        await p.tap('#yearcard-x');
+        check('the invite: the story closed, the invite is there again, and still no game', await invite(p) && !await gameRuns(p));
+      }
+      // Start the game: the game starts as usual (the start box first when files are to be fetched).
+      await p.click('#yi-start');
+      await toGame(p);
+      check(`the invite, ${name}: Start the game starts the game`, await gameRuns(p) && await p.locator('#overlay .year-invite').count() === 0);
+      const had = await p.evaluate((k) => localStorage.getItem(k), INVITE_KEY);
+      check(`the invite, ${name}: had once (this browser keeps it)`, had === '1');
+      await ctx.close();
+    }
+    // Had already: no invite again; the start box (a first visit's files) has the chip to the story; Start the game
+    // and the box's links as before.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' } });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      check('the invite: had once, not again', await p.locator('#overlay .year-invite').count() === 0);
+      const chip = await p.locator('#yi-chip').isVisible().catch(() => false);
+      check('the invite: afterwards, the chip on the start box', chip, await p.locator('#overlay').innerText().catch(() => ''));
+      await shot(p, 'invite-chip');
+      if (chip) {
+        await p.click('#yi-chip');
+        await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 });
+        await p.click('#yearcard-x');
+      }
+      await toGame(p);
+      check('the invite: with the chip, Start the game starts the game', await gameRuns(p));
+      await ctx.close();
+    }
+    // The owner, 11 December 2026: a lookup of the saves that never answers (a stuck browser storage) must not keep the
+    // player from the game: past its time, no invite and no chip this time, said in the log, and not marked as had.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+      await saveHere(p, { reload: false });
+      await ctx.addInitScript(() => { indexedDB.databases = () => new Promise(() => {}); });
+      await p.reload();
+      const reached = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 8000 }).then(() => true, () => false);
+      await p.waitForTimeout(1500);
+      const after = await p.evaluate((k) => ({ invite: document.querySelectorAll('#overlay .year-invite, #yi-chip').length, had: localStorage.getItem(k),
+        log: /year story invite: skipped/.test(document.getElementById('log').textContent) }), INVITE_KEY);
+      check('the invite: a lookup of the saves that never answers: the game all the same, no invite, said in the log, not marked as had',
+        reached && after.invite === 0 && after.log && after.had === null, JSON.stringify({ reached, ...after }));
+      await ctx.close();
+    }
+    // Outside the days: no invite, no chip, with a save.
+    for (const day of ['2026-12-19T23:00:00Z', '2027-01-07T10:00:00Z']) {
+      const { ctx, p } = await page(ME(), { clock: day, local: seen });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      check(`the invite: ${day.slice(0, 10)}, none, and no chip`, await p.locator('#overlay .year-invite, #yi-chip').count() === 0);
       await ctx.close();
     }
   }

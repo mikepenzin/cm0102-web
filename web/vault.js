@@ -843,3 +843,49 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     held: () => [...managed].filter((n) => n.vault === 'in').length,
   };
 }
+
+// The saves this browser keeps, read before the game runs (the year story's invite and its story, yearcard.js): the
+// vault's records of saves (*.sav at the top of the user folder), then those an older engine's IDBFS keeps. [{ name,
+// blob() }], read only: nothing is written, and a storage that is not there yet is not made (its creation is aborted).
+export async function savesInStorage(idb = globalThis.indexedDB) {
+  if (!idb) return [];
+  const names = typeof idb.databases === 'function' ? await idb.databases().then((l) => l.map((d) => d.name), () => null) : null;
+  const SAVE = /^\/user\/([^/]+\.sav)$/i;
+  const out = [], seen = new Set();
+  const openAs = (name) => new Promise((ok) => {
+    let r;
+    try { r = idb.open(name); } catch { ok(null); return; }
+    r.onupgradeneeded = () => r.transaction.abort();               // not there: make nothing
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ok(null);
+    r.onblocked = () => ok(null);
+  });
+  for (const [db, store, blobOf] of [
+    [VAULT_DB, STORE, (rec, get) => (rec?.blob ? rec.blob : rec?.partsId
+      ? get(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1)), true).then((parts) => new Blob(parts.map((x) => x.blob)))
+      : new Blob([]))],
+    ['/user', IDBFS_STORE, (rec) => new Blob([rec?.contents ?? new Uint8Array(0)])],
+  ]) {
+    if (names && !names.includes(db)) continue;
+    const d = await openAs(db);
+    if (!d) continue;
+    try {
+      if (!d.objectStoreNames.contains(store)) continue;
+      const keys = await done(d.transaction([store], 'readonly').objectStore(store).getAllKeys());
+      for (const key of keys) {
+        const m = typeof key === 'string' && !isTemp(key) ? SAVE.exec(key) : null;
+        if (!m || seen.has(m[1])) continue;
+        seen.add(m[1]);
+        out.push({ name: m[1], blob: async () => {
+          const c = await openAs(db);
+          if (!c) throw new Error(`the browser's storage ${db} did not open`);
+          try {
+            const get = (k, all = false) => done(c.transaction([store], 'readonly').objectStore(store)[all ? 'getAll' : 'get'](k));
+            return await blobOf(await get(key), get);
+          } finally { c.close(); }
+        } });
+      }
+    } finally { d.close(); }
+  }
+  return out;
+}

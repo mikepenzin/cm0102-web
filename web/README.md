@@ -944,6 +944,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
 | `year-story` | Help, Your 2026 in CM (20 December to 6 January): the year story, slide by slide, and its card (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the story: every slide in order on an iPhone 13", "the story's last slide: the card with Share…, Facebook, X, WhatsApp and Download") |
+| `year-invite` | Before the game, 20 December to 6 January: the year story's invite, once, for a player with a save; then the chip on the start box (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the invite before the game: on its day, a player with a save", "the invite: afterwards, the chip on the start box") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
 
 
@@ -1785,6 +1786,16 @@ every player, not a feature of the game: no early access (the year story has its
     prefers-reduced-motion nothing moves and no slide goes on by itself (a tap does).
   - **A slide shared**: each slide but the card has a small share button: the slide as a picture, 1080 x 1920
     (`yearcardart.js` `drawSlideArt`), to the system's share sheet with the card's short link, else saved.
+  - **The invite before the game** (`loader.js` `yearInvite`; the owner, 11 December 2026; `features.js` `year-invite`,
+    `everyone: true`; mockups `docs/design/year-story/invite-*.png`): once in this browser while the story is on
+    (localStorage `cm0102-year-invite-2026`), for a player with at least one save here, signed in or not (`vault.js`
+    `savesInStorage` reads the browser's storage, read only, before the game runs), the page shows the story's card
+    alone: "Let's wrap up your 2026.", "Watch your year" (the story, read from the browser's storage) and "Start the
+    game" (the game, or the start box first when files are to be fetched). The game only starts after the choice, so it
+    is never over a game. Afterwards the start box, when it shows, has a chip "▶ Your 2026 in CM" to the story; Help
+    keeps its line. No save: no invite, no chip. Still (nothing moves). The checks' stand-in site turns it off
+    (`createApp({ yearInvite: false })`, files.json `yearInvite: false`; demo-site.mjs unless a check asks), so the
+    other checks never meet it in its window.
   - **The card** (the last slide, `docs/design/year-story/final.html`): "That was your year / Show it off", the card (a
     PNG of 1080 x 1350, `yearcardart.js` `drawCardArt`: the trophies in gold, seasons, wins, the best scorer, the biggest
     win, the manager type, Merry Christmas and cm0102.app), the note, then the buttons: Share… (the main one: the

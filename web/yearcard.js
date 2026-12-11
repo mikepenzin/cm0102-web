@@ -246,7 +246,9 @@ export function drawCard(canvas, s) {
 // as a picture (9:16) with the card's short link. FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help
 // (while the card is on) and from the note of 24 December in What's new. onCareers(careers): the careers read, for the
 // year ledger's facts (yearbook.js fill).
-export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {}, onCareers = () => {} }) {
+// saves(): the saves to read, [{ name, blob() }] (loader.js: the game's user folder once it runs, the browser's storage
+// before; vault.js savesInStorage). Without it: FS, readBlob and dir, the user folder as before.
+export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {}, toast = () => {}, onCareers = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
   const frame = $('yearcard-frame');
   let introTimer = 0, summary = null, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
@@ -527,8 +529,9 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   let reading = null;
   async function readYear() {
     const careers = [];
-    for (const f of listSaves(FS).saves) {
-      try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
+    const files = saves ? await saves() : listSaves(FS).saves.map((f) => ({ name: f.name, blob: () => readBlob(FS, `${dir}/${f.name}`) }));
+    for (const f of files) {
+      try { careers.push(...careersOf(await openCareer(await f.blob()))); }
       catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
     }
     const made = yearSummary(careers), list = storySlides(made);
@@ -576,6 +579,13 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   }
   return { open, get on() { return cardOn(); } };
 }
+
+// The invite before the game (the owner, 11 December 2026: "let's wrap up this year", as the slides): shown when the
+// story is on (christmas.js cardOn), this player has not had it yet in this browser, and has a save here (a player with
+// none would get only the "no career" slide). off: the site says not to (the checks' stand-in site, files.json
+// yearInvite: false, so that the other checks never meet it in the window).
+export const INVITE_KEY = `cm0102-year-invite-${YEAR}`;
+export const inviteDue = ({ on, seen, saves, off = false }) => Boolean(on && !seen && saves > 0 && !off);
 
 // One save's careers: each human manager with a season, its finished seasons reviewed (career.js review).
 export function careersOf(career) {

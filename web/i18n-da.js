@@ -1558,4 +1558,7 @@ export default {
   "goals a match": "mål pr. kamp",
   "Looking through your seasons…": "Vi kigger dine sæsoner igennem…",
   "Your saved games could not be read for your year. Try again in a moment.": "Dine gemte spil kunne ikke læses til dit år. Prøv igen om lidt.",
+  "Let's wrap up your {year}.": "Lad os runde dit {year} af.",
+  "Your seasons, your trophies, your hero: your year, slide by slide.": "Dine sæsoner, dine trofæer, din helt: dit år, side for side.",
+  "Watch your year": "Se dit år",
 };
