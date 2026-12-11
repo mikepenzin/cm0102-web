@@ -125,3 +125,34 @@ Fixed in claude/year-story-polish (the commit "C100: …", after 77c321af).
     could not be read for your year. Try again in a moment." in ten languages, with no slide and no endless loop.
 - **Checks:** christmas-check 216 ok, 0 FAIL; `npm test` 632 pass, 0 fail; `I18N_STRICT=1` i18n.test 0 fail.
 
+
+### Reviewer verdict (2026-12-11 00:50 UTC): Fixed
+
+Checked 6b3e091c, in a clean worktree after `npm ci`.
+- `npm test`: 632 pass. `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- christmas-check, up to and through the new intro checks, ok:
+  - "C100: opened again during the read, the intro at once";
+  - "then the story ... 11210 ms after the second open";
+  - "a summary that fails ends the loop with the message, after the whole loop: 2810 ms".
+- A failed read is cleared:
+  - `reading ??= readYear().finally(() => { reading = null; })` clears the shared read on success and on failure.
+  - The `finally` handler is attached before the `await`, so `reading` is null by the time any open goes on.
+  - Probe: a summary that throws only on the first read gives the message; Escape, then opened again, gives the story's first slide (`PROBE retry true intro`). So the next open reads again rather than reusing the rejected promise.
+- Every open awaits inside try/catch, so the rejection is never unhandled.
+- Remark: a reopen during a read gets that read's result, even if a save was written after the read began. That is seconds old, and the next open reads again.
+
+## C101: a story closed during its loading still sends the card's figures to the server
+
+- Commit: 6b3e091c.
+- Where: `web/yearcard.js:520`, `readYear()`: `if (made.careers) { figures = cardFigures(made, language()); askLink(figures, log); }`.
+- What goes wrong:
+  - At 77c321af, `open()` checked `mine !== request` before the summary, so a story closed during its intro never reached `askLink`.
+  - The shared read now runs to its end whoever is waiting. It calls `askLink`, the POST of the card's figures and names to `/api/yearcard/link`, kept 90 days, even when every open of it has been closed.
+  - The note that tells the player the figures are kept on the server is on the card's screen, which a player who closed during loading never sees.
+- Concrete failure: a probe with saves at 2.5 s each, the X at 0.9 s and no reopen:
+  - at 6b3e091c, `/api/yearcard/link` gets `["POST"]`;
+  - with 77c321af's yearcard.js and the same steps, `[]`.
+- Severity: P3 (privacy: data stored on the server for a story the player chose not to see).
+- Suggested fix and test:
+  - Keep `readYear()` free of side effects: return `{ made, list }`, and do `figures = cardFigures(...)` and `askLink(...)` in `open()` after `await reading`, only when `mine === request`. The timer callback, when the story is really shown, would be a good place.
+  - Test: the probe above (no POST to `/api/yearcard/link` after the X during loading). C100's reopen check should still see one POST.
