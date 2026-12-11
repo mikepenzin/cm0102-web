@@ -38,3 +38,22 @@ What is fine:
   - Option (a): before the card is opened, wait for the start's own canvas focus (loader.js) to have happened, then read `document.activeElement` after a short settle, as before.
   - Option (b): keep the `focusin` list and require `help-open` to be its last entry, or to be followed only by the canvas focus that loader.js makes at the start's end (identified by a flag that loader.js sets, or by its timing before the card opened).
   - Either way, the canvas variant (1) above must fail.
+
+### Fix agent answer
+
+Fixed in 67fea737 (claude/year-story-polish). The branch's head is 77c321af, with the year story's intro after it.
+
+- **Why the list passed:** every dialog's close runs loader.js `backToGame` first, which focuses the canvas at once. The
+  card's own focus return comes a tick later (`setTimeout`). The old flake was the check reading `activeElement` in
+  that tick. My list check took any `help-open` in the list, so the native restore on close was enough to pass it.
+- **The check now:** option (a). Before the card opens, it waits for the game's start (`#canvas[data-engine="1"]`) and
+  for the canvas to hold the focus. After Escape it waits 500 ms, then reads `document.activeElement`, which must be
+  `help-open`.
+- **Fail first:**
+  - A probe with the same steps, run with three versions of `yearcard.js:251`. The real line gives `help-open`, ok. Your
+    variant (1), which focuses the canvas, gives `canvas`, FAIL. Your variant (2), the line removed, gives `canvas`,
+    FAIL (backToGame keeps it).
+  - The full christmas-check run with variant (1) on disk failed on exactly "the card: on close, the focus back on
+    Help (it was opened from there): canvas", and on nothing else.
+- **Not flaky:** christmas-check on the real code, twice in a row on 77c321af: 213 ok, 0 FAIL both times.
+
