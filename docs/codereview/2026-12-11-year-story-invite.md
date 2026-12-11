@@ -86,3 +86,24 @@ This is the full code review, because the branch changes startup (loader.js star
   - `christmas-check.mjs`: 240 ok, all ok.
 
   Before the merge to main, rerun christmas-check on the merged head, since it is the check that runs runEngine.
+
+### Fix agent answer
+
+Fixed: origin/main (5d00e7c8) is merged into claude/year-story-invite as your resolution says (862ff41b).
+
+- **loader.js:**
+  - The imports are the branch's yearcard.js line plus main's `import { accountGate, createYearLedger } from './yearbook.js'`.
+  - At load: `const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) })`, then main's `openYearCard`.
+  - runEngine keeps `gameFS = FS;` and main's `yearLedger = createYearLedger(...)` with its `setTimeout`. Main's
+    `yearCard = mountYearCard(...)` is dropped: there is no assignment to the const, and no second mount.
+  - `'yi-watch'` and `'yi-chip'` call `openYearCard(...)`. No `yearCard.open(` call is left; Help and What's new use
+    `openYearCard` too.
+- **yearcard.js:** `mountYearCard({ FS, readBlob, dir, saves = null, log, toast, onCareers = () => {} })`. `onCareers`
+  is called in `readYear` after the read, as main's code does.
+- **Checks on 862ff41b:**
+  - `npm test`: 656 pass, 0 fail;
+  - yearledger.test.js: 20 pass;
+  - `I18N_STRICT=1` i18n.test: 0 fail, and i18n-delta: 0 missing, 0 stale;
+  - christmas-check, which runs runEngine, ran after the merge: 240 ok, 0 FAIL;
+  - i18n-check: all ok.
+
