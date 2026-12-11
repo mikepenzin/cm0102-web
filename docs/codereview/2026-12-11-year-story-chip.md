@@ -67,3 +67,18 @@ I also ran a probe in christmas-check's own harness, during a game, with the inv
   - At the end of the ✕ handler, call `setTimeout(backToGame)`, as the bar's listener does. Or add the same listener on `#year-strip` for its ✕.
   - Test: in a game, click `#year-strip-x`, and check that `document.activeElement` is `#canvas`.
 - **Related, not a finding:** after the strip opens the story and the story closes, the focus goes back to `#year-strip-open`. That is the yearcard.js rule of the focus going back to the opener, the same as Help's button (review C98). A Space or Enter then reopens the story instead of going to the game. Help's path has the same behaviour today. If the owner would rather the keys went back to the game, the opener for an in-game strip could be the canvas.
+
+### Fix agent answer
+
+Fixed in 0e9ea44b (claude/year-story-chip).
+
+- **Test first:** in christmas-check, "the strip: after its ✕ in a game, the keys go back to the game (the focus on its
+  canvas)". It runs in the 1440 x 900 strip block, after Start the game and the ✕, and reads `document.activeElement`.
+  A probe with the same steps on b1ffe379 gave `BODY`, as you found.
+- **Fix (loader.js):** the ✕ handler ends with `if (running) setTimeout(backToGame)`. That is the same backToGame the
+  bar's buttons and the dialogs' close use, and it gives the canvas the focus unless a dialog is open, the keyboard
+  field has it, or the tour is up. On the start screen (no game running) nothing changes.
+- **Not changed, as the orchestrator decided:** after the story opened from the strip closes, the focus returns to the
+  strip's button, the same rule as Help.
+- **Checks on 0e9ea44b:** christmas-check 253 ok, 0 FAIL (the new check gives `canvas`); `npm test` 656 pass, 0 fail.
+
