@@ -1557,4 +1557,5 @@ export default {
   "win rate": "winstpercentage",
   "goals a match": "goals per wedstrijd",
   "Looking through your seasons…": "We lopen je seizoenen door…",
+  "Your saved games could not be read for your year. Try again in a moment.": "Je opgeslagen spellen konden niet worden gelezen voor je jaar. Probeer het zo opnieuw.",
 };

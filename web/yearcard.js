@@ -248,7 +248,7 @@ export function drawCard(canvas, s) {
 export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
   const frame = $('yearcard-frame');
-  let introTimer = 0, summary = null, busy = false, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
+  let introTimer = 0, summary = null, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const autoplay = () => !reduced() && slides[at] && slides[at] !== 'final';
   const paused = () => held || sharing || document.hidden;
@@ -506,9 +506,22 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   onPageKey((e) => { if (document.querySelector('dialog[open]') === dialog) onKey(e); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
+  // The year read from the saves: { made: the summary, list: its slides }. One read at a time: a story closed and opened
+  // again while it runs waits for the same read under its new request (review C100).
+  let reading = null;
+  async function readYear() {
+    const careers = [];
+    for (const f of listSaves(FS).saves) {
+      try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
+      catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
+    }
+    const made = yearSummary(careers), list = storySlides(made);
+    log(`page: year card: ${made.careers} career(s), ${made.seasons} season(s), ${list.length} slide(s)`);
+    if (made.careers) { figures = cardFigures(made, language()); askLink(figures, log); }
+    return { made, list };
+  }
+
   async function open({ from = null } = {}) {
-    if (busy) return;
-    busy = true;
     if (!dialog.open) { opener = document.activeElement; returnTo = from; }
     const mine = ++request;
     summary = null; slides = []; at = 0;
@@ -521,28 +534,26 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const introStart = performance.now();
     if (!dialog.open) dialog.showModal();
     $('yearcard-x').focus({ preventScroll: true });
-    try {
-      const careers = [];
-      for (const f of listSaves(FS).saves) {
-        if (mine !== request) return;
-        try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
-        catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
-      }
+    reading ??= readYear().finally(() => { reading = null; });
+    let year = null;
+    try { year = await reading; }
+    catch (err) { log(`page: year card: not made: ${err?.message}`); }    // after the loop, the message (no endless loop)
+    if (mine !== request) return;
+    // Never cut the intro short: the story begins at the end of its loop (the first that has played whole), or after
+    // the still intro with reduced motion. The loop's ends are empty (the ball faded in the net): no jump.
+    const spent = performance.now() - introStart;
+    const wait = reduced() ? Math.max(0, INTRO_STILL_MS - spent) : Math.max(1, Math.ceil(spent / INTRO_MS)) * INTRO_MS - spent;
+    introTimer = setTimeout(() => {
       if (mine !== request) return;
-      const made = yearSummary(careers), list = storySlides(made);
-      log(`page: year card: ${made.careers} career(s), ${made.seasons} season(s), ${list.length} slide(s)`);
-      if (made.careers) { figures = cardFigures(made, language()); askLink(figures, log); }
-      // Never cut the intro short: the story begins at the end of its loop (the first that has played whole), or after
-      // the still intro with reduced motion. The loop's ends are empty (the ball faded in the net): no jump.
-      const spent = performance.now() - introStart;
-      const wait = reduced() ? Math.max(0, INTRO_STILL_MS - spent) : Math.max(1, Math.ceil(spent / INTRO_MS)) * INTRO_MS - spent;
-      introTimer = setTimeout(() => {
-        if (mine !== request) return;
-        delete body.dataset.loading;
-        summary = made; slides = list;
-        if (slides.length) go(0); else draw();
-      }, wait);
-    } finally { busy = false; }
+      delete body.dataset.loading;
+      if (!year) {
+        body.innerHTML = `<div class="ys-slide ys-bg-green ys-empty"><div class="ys-k">${esc(t('Championship Manager 01/02'))}</div>
+          <p class="ys-p">${esc(t('Your saved games could not be read for your year. Try again in a moment.'))}</p></div>`;
+        return;
+      }
+      summary = year.made; slides = year.list;
+      if (slides.length) go(0); else draw();
+    }, wait);
   }
   return { open, get on() { return cardOn(); } };
 }

@@ -1557,4 +1557,5 @@ export default {
   "win rate": "seiersprosent",
   "goals a match": "mål per kamp",
   "Looking through your seasons…": "Vi går gjennom sesongene dine…",
+  "Your saved games could not be read for your year. Try again in a moment.": "De lagrede spillene dine kunne ikke leses for året ditt. Prøv igjen om litt.",
 };

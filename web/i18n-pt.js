@@ -1557,4 +1557,5 @@ export default {
   "win rate": "aproveitamento",
   "goals a match": "gols por jogo",
   "Looking through your seasons…": "Revendo suas temporadas…",
+  "Your saved games could not be read for your year. Try again in a moment.": "Não foi possível ler seus jogos salvos para o seu ano. Tente de novo em instantes.",
 };

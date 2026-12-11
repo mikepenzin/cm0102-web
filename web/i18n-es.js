@@ -1557,4 +1557,5 @@ export default {
   "win rate": "victorias",
   "goals a match": "goles por partido",
   "Looking through your seasons…": "Repasando tus temporadas…",
+  "Your saved games could not be read for your year. Try again in a moment.": "No se pudieron leer tus partidas guardadas para tu año. Inténtalo de nuevo en un momento.",
 };

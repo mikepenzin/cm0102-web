@@ -12,7 +12,7 @@
 // The page's clock is set by a stand-in Date.now (christmas.js pageNow reads it).
 //   NODE_PATH=$(npm root -g) node web/test/christmas-check.mjs [folder for screenshots]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { careerSave } from './career-fake.mjs';
@@ -41,7 +41,7 @@ const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month'
 
 // A page with /api/me played (and files.json's channel, for the preview).
 // view: the context's options (a viewport, a phone); share: a stand-in share sheet that takes files (window.__shared).
-async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok', rich = false, richDelay = 0 } = {}) {
+async function page(me, { channel = null, clock = null, local = {}, reduced = false, view = { viewport: { width: 1280, height: 800 } }, share = false, draw = { on: false }, link = 'ok', rich = false, richDelay = 0, patch = null } = {}) {
   const ctx = await browser.newContext({ ...view, acceptDownloads: true, reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
   if (share) await ctx.addInitScript(() => {
     window.__shared = [];
@@ -52,6 +52,12 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
     };
   });
   if (rich) await richCareers(ctx, undefined, { delay: richDelay });
+  // patch: [find, replace] in yearcard.js as served (a fault the page must handle).
+  if (patch) {
+    const src = readFileSync(new URL('../yearcard.js', import.meta.url), 'utf8');
+    if (!src.includes(patch[0])) throw new Error(`patch: ${patch[0]} not in yearcard.js`);
+    await ctx.route(/\/yearcard\.js(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/javascript', body: src.replace(patch[0], patch[1]) }));
+  }
   const posted = [];
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v); }, { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off', ...local });
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
@@ -535,6 +541,35 @@ try {
       check('the story\'s loading: the X closes it at once, and no slide comes after', closed && !after.open && !after.slide, JSON.stringify(after));
       await openStory(p);
       check('the story\'s loading: opened again, it starts from its first slide', await slideOf(p) === 'intro');
+      await ctx.close();
+    }
+    // Review C100: closed during the read and opened again while it goes on: the intro at once, then the story once the
+    // read ends and a loop has played (the reviewer's probe: saves at 6 s each, the X at 0.9 s, open again at 1.2 s).
+    {
+      const { ctx, p } = await start({ rich: true, richDelay: 6000 });
+      await p.waitForTimeout(900);
+      await p.tap('#yearcard-x');
+      await p.waitForTimeout(300);
+      await timing(p);
+      await p.click('#help-open');
+      await p.click('#help-yearcard');
+      await p.waitForTimeout(500);
+      const again = await intro(p);
+      const open = await p.evaluate(() => document.getElementById('yearcard').open);
+      const came = await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false);
+      const t = await p.evaluate(() => window.__t), took = t.slide - t.open;
+      check('C100: opened again during the read, the intro at once', open && again?.loading, JSON.stringify(again));
+      check('C100: then the story, once the read has ended and at the end of a loop', came && took >= INTRO_MS - 60 && took % INTRO_MS <= 700 && await slideOf(p) === 'intro',
+        `${Math.round(took)} ms after the second open`);
+      await ctx.close();
+    }
+    // The summary fails (a fault in the saves the reading did not foresee): no endless loop; after the loop, the message.
+    {
+      const { ctx, p } = await start({ rich: true, patch: ['const made = yearSummary(careers)', 'const made = (() => { throw new Error(\'a test fault\'); })()'] });
+      const shown = await p.waitForFunction(() => /could not be read for your year/.test(document.getElementById('yearcard-body').innerText), null, { timeout: 15000 }).then(() => true, () => false);
+      const took = await p.evaluate(() => performance.now() - window.__t.open);
+      const state = await p.evaluate(() => ({ loading: 'loading' in document.getElementById('yearcard-body').dataset, slide: document.getElementById('yearcard-body').dataset.slide ?? null }));
+      check('the story\'s loading: a summary that fails ends the loop with the message, after the whole loop', shown && took >= INTRO_MS - 60 && !state.loading && !state.slide, `${Math.round(took)} ms ${JSON.stringify(state)}`);
       await ctx.close();
     }
     // No saves: today's message, after the loop.
