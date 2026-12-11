@@ -107,3 +107,26 @@ Fixed: origin/main (5d00e7c8) is merged into claude/year-story-invite as your re
   - christmas-check, which runs runEngine, ran after the merge: 240 ok, 0 FAIL;
   - i18n-check: all ok.
 
+
+### Reviewer verdict (2026-12-11 10:46 UTC): Fixed
+
+Checked claude/year-story-invite at 862ff41b. origin/main 5d00e7c8 is its ancestor.
+
+The merge matches the resolution:
+- **loader.js:**
+  - the yearbook.js import is added;
+  - the load-time `const yearCard = mountYearCard({ saves: yearSaves, ..., onCareers })` is at line 1000, followed by `openYearCard`;
+  - runEngine has `gameFS = FS` (1912) and `yearLedger = createYearLedger(...)` (1915), with no `yearCard = mountYearCard(...)`;
+  - `yi-watch` (2200), `yi-chip` (2549), Help (1009) and What's new (990) all call `openYearCard`;
+  - no `yearCard.open(` and no assignment to the const are left.
+- **yearcard.js:**
+  - the signature has both `saves` and `onCareers` (251);
+  - `onCareers(careers)` is called in readYear (523).
+- No conflict markers anywhere in web/.
+
+Checks run here on 862ff41b:
+- `npm test`: 656 pass, 0 fail;
+- yearledger.test.js: 20 pass;
+- `I18N_STRICT=1` i18n-check: all ok.
+
+I did not rerun christmas-check here (a light look, as asked). The author ran it after the merge (240 ok), and I ran it on the same resolution earlier: 240 ok against main, and 244 ok with claude/year-story-desktop on top.
