@@ -8,7 +8,7 @@
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, engineBytes, isAway, vaultNames } from './vault.js';
+import { createVault, engineBytes, isAway, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -48,7 +48,7 @@ import { reserveSaveRoom } from './room.js';
 import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
-import { mountYearCard } from './yearcard.js';
+import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
 import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -977,9 +977,14 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
       pinch: () => help('help-pinch'), yearcard: () => yearCard?.open() })[where]?.();
   } });
-// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
-// from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
-let yearCard = null;
+// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
+// the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
+// folder once the game runs, the browser's storage before (vault.js savesInStorage, read only).
+let gameFS = null;
+const yearSaves = async () => (gameFS
+  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
+  : savesInStorage());
+const yearCard = mountYearCard({ saves: yearSaves, log, toast });
 // The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
 // never over the game picture.
 const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
@@ -1888,7 +1893,7 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
-      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast });
+      gameFS = FS;                                     // the year story reads the game's user folder from now on
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
@@ -2135,6 +2140,37 @@ function requirements(info) {
   }
   if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
   return { problems, warnings };
+}
+
+// The invite before the game (the owner, 11 December 2026: "let's wrap up this year", as the slides; the mockups
+// docs/design/year-story/invite-*.png): once in this browser while the story is on (christmas.js cardOn, the page's
+// clock), for a player with a save here (vault.js savesInStorage), signed in or not; the game, or the start box, comes
+// only after the choice, so it is never over a game. Afterwards the start box has a small chip to the story, and Help its
+// line. files.json yearInvite: false (the checks' stand-in site) turns both off.
+let yearSavesHere = 0, yearInviteOff = false;
+const inviteHtml = () => `<div class="yi-snow" aria-hidden="true"></div><div class="yi-k">${esc(t('Your 2026 in CM'))}</div>
+  <h1 class="yi-h">${esc(t("Let's wrap up your {year}.", { year: STORY_YEAR }))}</h1>
+  <p class="yi-p">${esc(t('Your seasons, your trophies, your hero: your year, slide by slide.'))}</p>
+  <div class="yi-pitch" aria-hidden="true"><div class="yi-goal"></div><div class="yi-ball"></div></div>
+  <div class="yi-row"><button class="yi-go" id="yi-watch"><span aria-hidden="true">▶</span> ${esc(t('Watch your year'))}</button>
+    <button class="yi-later" id="yi-start">${esc(t('Start the game'))}</button></div>`;
+const yearChip = () => (cardOn() && yearSavesHere > 0 && !yearInviteOff
+  ? `<button class="yi-chip" id="yi-chip"><span class="yi-play" aria-hidden="true">▶</span>${esc(t('Your 2026 in CM'))}</button>` : '');
+async function yearInvite(info) {
+  yearInviteOff = info?.yearInvite === false;
+  if (!cardOn() || yearInviteOff) return;
+  yearSavesHere = await savesInStorage().then((l) => l.length, (err) => { log(`page: year story invite: the saves not counted: ${err?.message}`); return 0; });
+  let seen = false;
+  try { seen = localStorage.getItem(INVITE_KEY) === '1'; } catch { /* not kept: shown this time */ }
+  if (!inviteDue({ on: true, seen, saves: yearSavesHere })) return;
+  const had = () => { try { localStorage.setItem(INVITE_KEY, '1'); } catch { /* shown again next time */ } };
+  log(`page: year story invite shown (${yearSavesHere} save${yearSavesHere === 1 ? '' : 's'} here)`);
+  status(() => t('Ready'));
+  await new Promise((done) => overlay(inviteHtml, 'year-invite', {
+    'yi-watch': () => { had(); log('page: year story invite: Watch your year'); yearCard.open({ from: $('yi-watch') }); },
+    'yi-start': () => { had(); log('page: year story invite: Start the game'); done(); },
+  }));
+  overlay('');
 }
 
 function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
@@ -2456,6 +2492,7 @@ async function start() {
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
   await whatsNew.atStart({ returning: replay ? replay === 'returning' : have > 0 || tour.seenHere });
+  await yearInvite(info);
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
@@ -2469,7 +2506,7 @@ async function start() {
     status(() => t('Ready'));
     const me = await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
     await new Promise((r) => {
-      overlay(() => `<h1>${t('CM 01/02, in your browser')}</h1>
+      overlay(() => `${yearChip()}<h1>${t('CM 01/02, in your browser')}</h1>
       <p>${toGet > 0 ? (have ? t('{size} of game files download into this browser once ({here} are here already).', { size: mb(toGet), here: mb(have) })
         : t('{size} of game files download into this browser once.', { size: mb(toGet) }))
         : t('The game files are in this browser already.')} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
@@ -2478,7 +2515,8 @@ async function start() {
       ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
-      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });
+      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); },
+        'yi-chip': () => yearCard.open({ from: $('yi-chip') }) });
     });
   }
   if (!await myTurn()) return;

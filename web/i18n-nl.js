@@ -1558,4 +1558,7 @@ export default {
   "goals a match": "goals per wedstrijd",
   "Looking through your seasons…": "We lopen je seizoenen door…",
   "Your saved games could not be read for your year. Try again in a moment.": "Je opgeslagen spellen konden niet worden gelezen voor je jaar. Probeer het zo opnieuw.",
+  "Let's wrap up your {year}.": "Laten we je {year} afsluiten.",
+  "Your seasons, your trophies, your hero: your year, slide by slide.": "Je seizoenen, je prijzen, je held: je jaar, pagina voor pagina.",
+  "Watch your year": "Bekijk je jaar",
 };

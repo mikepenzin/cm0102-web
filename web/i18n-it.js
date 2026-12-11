@@ -1558,4 +1558,7 @@ export default {
   "goals a match": "gol a partita",
   "Looking through your seasons…": "Ripercorriamo le tue stagioni…",
   "Your saved games could not be read for your year. Try again in a moment.": "Non è stato possibile leggere le tue partite salvate per il tuo anno. Riprova tra un momento.",
+  "Let's wrap up your {year}.": "Facciamo il bilancio del tuo {year}.",
+  "Your seasons, your trophies, your hero: your year, slide by slide.": "Le tue stagioni, i tuoi trofei, il tuo eroe: il tuo anno, pagina dopo pagina.",
+  "Watch your year": "Guarda il tuo anno",
 };
