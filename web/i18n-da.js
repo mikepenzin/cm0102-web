@@ -1561,4 +1561,5 @@ export default {
   "Let's wrap up your {year}.": "Lad os runde dit {year} af.",
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Dine sæsoner, dine trofæer, din helt: dit år, side for side.",
   "Watch your year": "Se dit år",
+  "This device can't give a browser page that much memory: a TV box or an older phone often can't, whatever the browser's version. The game runs on a computer, an iPad, or a recent phone.": "Denne enhed kan ikke give en browserside så meget hukommelse: en tv-boks eller en ældre telefon kan det ofte ikke, uanset browserens version. Spillet kører på en computer, en iPad eller en nyere telefon.",
 };

@@ -1561,4 +1561,5 @@ export default {
   "Let's wrap up your {year}.": "Hagamos el balance de tu {year}.",
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Tus temporadas, tus trofeos, tu héroe: tu año, paso a paso.",
   "Watch your year": "Ver tu año",
+  "This device can't give a browser page that much memory: a TV box or an older phone often can't, whatever the browser's version. The game runs on a computer, an iPad, or a recent phone.": "Este dispositivo no puede dar tanta memoria a una página del navegador: un reproductor de TV o un teléfono antiguo a menudo no puede, sea cual sea la versión del navegador. El juego funciona en un ordenador, un iPad o un teléfono reciente.",
 };

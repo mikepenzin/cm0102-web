@@ -63,7 +63,7 @@ const PORT = 8097;
     };
     let g = await gate('no JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; } });
     check('a JSPI build in a browser without JSPI is blocked before any download',
-      /cannot run the game/.test(g.box) && /JSPI/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
+      /cannot run the game/.test(g.box) && /JSPI/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
     // An iPhone without JSPI (iOS 26 or before; jjcastle on Reddit, 14 November 2026): the box says to update iOS, as
     // every browser there is WebKit, Chrome too.
     g = await gate('iPhone without JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; },
@@ -74,6 +74,11 @@ const PORT = 8097;
     g = await gate('no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; } });
     check('a browser that refuses the memory is blocked before any download',
       /memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
+    check('a memory-only block says nothing of the browser\'s version (a TV box with Chrome 158), only that the device cannot give that memory',
+      !/Chrome 137|Safari 27/.test(g.box) && /This device can't give a browser page that much memory/.test(g.box), g.box.slice(0, 400));
+    g = await gate('no JSPI and no memory', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; } });
+    check('a block with the JSPI problem too keeps the version line, and shows both problems',
+      /JSPI/.test(g.box) && /memory that the engine needs/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box), g.box.slice(0, 400));
     g = await gate('bad engine', { wasm: Buffer.from('this is not WebAssembly'), click: true });
     const gameAsked = g.asked.filter((u) => u.startsWith('/game/')).length;
     check('an engine the browser cannot compile stops the download of the game files',

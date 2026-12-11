@@ -42,6 +42,7 @@ import { reloadForNewer, watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
+import { MEMORY_KEY, blockedNote } from './blockedtext.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -2128,7 +2129,7 @@ function appleMobile() {
 
 // The words for a browser that does not give the engine its memory: the check before the download, and the engine's own
 // refusal after it (an iPhone or iPad, whose check is light).
-const memoryProblem = (error) => ({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
+const memoryProblem = (error) => ({ key: MEMORY_KEY,
   vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error } });
 // The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
 // the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
@@ -2207,10 +2208,9 @@ function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
   stopped = true;                                    // no game to wait for: the cards show with the box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   status(() => t('This browser cannot run the game'));
-  const device = appleMobile(), system = device === 'iPad' ? 'iPadOS' : 'iOS';
+  const device = appleMobile();
   overlay(() => `<h1>${t('This browser cannot run the game')}</h1><ul>${problems.map((p) => `<li>${esc(shown(p))}</li>`).join('')}</ul>
-    <p>${device ? t('It runs on an {device} with {system} 27 or later, and on a computer in Chrome 137 or later or Safari 27 or later.', { device, system })
-      : t('It runs in Chrome 137 or later, and in Safari 27 or later: on an iPhone or iPad with iOS or iPadOS 27, in Safari or Chrome.')} ${esc(shown(note))}</p>`, 'error');
+    <p>${esc(shown(blockedNote(problems, device)))} ${esc(shown(note))}</p>`, 'error');
 }
 
 // The download's cuts for WebKit (Safari, every browser of an iPhone or iPad), where the tab's memory runs out first
