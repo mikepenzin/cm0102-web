@@ -904,7 +904,9 @@ there (skill `early-access`, step 6). A change that takes a feature off the play
 refactor) fails its check, **where that check runs**:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
-  review-check, backgrounds-check and the others the web-checks skill lists.
+  review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
+  the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
+  workflow's matrix.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
