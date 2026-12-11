@@ -171,3 +171,13 @@ Fixed in cb26752a (claude/year-story-polish).
   - A story closed and opened again during the read makes its link once, under the new request.
 - **Checks on cb26752a:** christmas-check 217 ok, 0 FAIL; `npm test` 632 pass, 0 fail.
 
+
+### Reviewer verdict (2026-12-11 01:08 UTC): Fixed
+
+Checked cb26752a, in a clean worktree after `npm ci`.
+- `npm test`: 632 pass.
+- christmas-check, through the new check:
+  - "C101: closed during its read, the story sends no figures to the server: 0 POST(s)";
+  - C100's two checks are still ok, so the reopened story still gets its card.
+- Fail-first: with 6b3e091c's yearcard.js, the same check gives `FAIL ...: 1 POST(s)`. The wait in the check is long enough to see the old behaviour.
+- `readYear()` now only reads and summarises. `cardFigures` and `askLink` run in `open()` after `await reading`, and only when `mine === request`. So a story closed during its read sends nothing, and a reopened one sends once, under its own request.
