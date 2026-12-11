@@ -57,3 +57,49 @@ Fixed in 67fea737 (claude/year-story-polish). The branch's head is 77c321af, wit
     Help (it was opened from there): canvas", and on nothing else.
 - **Not flaky:** christmas-check on the real code, twice in a row on 77c321af: 213 ok, 0 FAIL both times.
 
+
+### Reviewer verdict (2026-12-11 00:30 UTC): Fixed
+
+Checked 67fea737 (in claude/year-story-polish at 77c321af), in a clean worktree after `npm ci`.
+- The check now waits for the game's own start focus on its canvas before it opens the card. It then reads `document.activeElement` 500 ms after Escape.
+- Fail-first, with the check up to Escape:
+  - `yearcard.js:266` changed to focus the canvas: `FAIL ... the focus back on Help: canvas`;
+  - the line removed: also `FAIL ...: canvas` (loader.js's backToGame takes the focus first, so the card's own return is now what is tested);
+  - unchanged: `ok ...: help-open`.
+- Full `christmas-check.mjs`: 213 ok, 0 FAIL.
+
+## Review: the story's loading intro (9f3ded8, f5a6632, 77c321af), 2026-12-11 00:30 UTC
+
+Page only.
+- `npm test`: 632 pass. `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- `christmas-check.mjs`: 213 ok, 0 FAIL, including its intro checks:
+  - the first slide at 2806 ms with the data at once;
+  - slow saves end on a loop boundary (11206 ms);
+  - reduced motion: still, 1006 ms;
+  - transform and opacity only;
+  - the X during loading.
+- A probe of my own (below).
+
+The orchestrator's questions:
+- The loop timing: `wait = ceil(spent / INTRO_MS) * INTRO_MS - spent`, with at least one whole loop. With reduced motion it is `INTRO_STILL_MS - spent`. The timer holds `mine` and does nothing once `request` has moved on.
+  - If the data never comes (a read that never settles), the intro loops until the X. That was so before, with the "Reading your saved games…" text.
+  - A save that fails to read is logged and skipped inside the loop. An exception from `yearSummary`, `storySlides` or `cardFigures` would leave the intro looping (try/finally with no catch). This is unchanged from before, and those functions don't throw on the read careers. Remark only.
+- The X during loading: `close` clears `introTimer` and bumps `request`. The intro check confirms that no slide comes after the X.
+- Timers after close and reopen: `open()` and `close` both clear `introTimer`, and a stale timer checks `mine`. No timer is left that can draw into a later open. The CSS loops stop when `body.innerHTML` is replaced.
+
+## C100: the story cannot be opened again while the read it was closed during is still going on: the tap closes Help and opens nothing
+
+- Commit: 9f3ded8 (the intro, with the X during loading). The guard itself is older.
+- Where: `web/yearcard.js:510-511` (`open`: `if (busy) return; busy = true;`, cleared only in the `finally` once every save has been read).
+- What goes wrong:
+  - Closing the story during loading (the X, which this change offers) stops nothing: the reads of the saves go on, and `busy` stays true until they end.
+  - An `open()` in that time returns at once. Help's "Your 2026" button closes Help first (loader.js:989), so the player's tap closes Help and shows nothing.
+  - When the old reads end, nothing opens either.
+- Concrete failure (probe: a copy of christmas-check with `richCareers` at 6 s a save):
+  - X at 0.9 s, then Help → the story at 1.2 s.
+  - 0.5 s later: `{"open":false}`. 9.5 s later still `{"open":false,"slide":null,"help":false}`.
+  - On a slow phone with many saves, "close it, then change my mind" gives a dead button for as long as the reading takes (whole careers are read here).
+- Severity: P3.
+- Suggested fix:
+  - Let `open()` go on while a read is running. Either start a new request (the old one's results are dropped by `mine !== request`, at the cost of a second read), or better, keep the read's promise and let a reopen show the intro again and await the same read under its new `mine`.
+  - Test: the probe above, which must reach the intro at once and the first slide once the read ends.
