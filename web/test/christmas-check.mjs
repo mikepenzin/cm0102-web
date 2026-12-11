@@ -624,7 +624,7 @@ try {
     }
   }
   // The invite before the game (the owner, 11 December 2026; docs/design/year-story/invite-*.png): once, while the story
-  // is on, for a player with a save in this browser; the game only after the choice; afterwards a chip on the start box.
+  // is on, for a player with a save in this browser; the game only after the choice; afterwards the strip under the bar.
   {
     // A save in the browser's storage (the vault's record, as the game leaves it), then the page again.
     const saveHere = async (p, { reload = true } = {}) => {
@@ -643,11 +643,12 @@ try {
     const gameRuns = (p) => p.evaluate(() => Boolean(window.__fake && window.Module?.FS));
     for (const [name, view] of [['a phone', { ...devices['iPhone 13'] }], ['a laptop', { viewport: { width: 1440, height: 900 } }]]) {
       const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view });
-      check(`the invite, ${name}: none for a player with no save`, !await invite(p) && await p.locator('#yi-chip').count() === 0);
+      check(`the invite, ${name}: none for a player with no save`, !await invite(p) && await p.locator('#year-strip:not([hidden])').count() === 0);
       await saveHere(p);
       const shown = await invite(p);
       const text = shown ? (await p.locator('#overlay .year-invite').innerText()).replace(/\s+/g, ' ') : '';
       check(`the invite before the game: on its day, a player with a save (${name})`, shown && /Let's wrap up your 2026\./.test(text) && /Watch your year/.test(text) && /Start the game/.test(text), text);
+      check(`the strip, ${name}: not before the invite`, await p.locator('#year-strip').isHidden());
       check(`the invite, ${name}: before the game, never over it`, !await gameRuns(p));
       const still = await p.evaluate(() => document.querySelector('#overlay .year-invite').getAnimations({ subtree: true }).length);
       check(`the invite, ${name}: nothing moves`, still === 0, String(still));
@@ -673,25 +674,39 @@ try {
       check(`the invite, ${name}: Start the game starts the game`, await gameRuns(p) && await p.locator('#overlay .year-invite').count() === 0);
       const had = await p.evaluate((k) => localStorage.getItem(k), INVITE_KEY);
       check(`the invite, ${name}: had once (this browser keeps it)`, had === '1');
+      // The strip under the bar, in the game: above the picture, never over it.
+      const strip = await p.evaluate(() => { const s = document.getElementById('year-strip'), c = document.getElementById('canvas').getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(), b = s.getBoundingClientRect();
+        return { shown: !s.hidden && b.height > 0, text: s.innerText.replace(/\s+/g, ' ').trim(), clear: b.bottom <= c.top + 0.5 && b.bottom <= st.top + 0.5 }; });
+      check(`the strip after the invite, in the game (${name}): above the picture, never over it`, strip.shown && /Your 2026 in CM: watch your year/.test(strip.text) && strip.clear, JSON.stringify(strip));
+      await shot(p, `strip-game-${name.replace(/\W+/g, '-')}`);
       await ctx.close();
     }
-    // Had already: no invite again; the start box (a first visit's files) has the chip to the story; Start the game
-    // and the box's links as before.
+    // Had already: no invite again; the strip on the start screen opens the story; its ✕ hides it for good (after a
+    // reload too), and the game's picture takes the room back; Start the game and the box's links as before.
     {
       const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' } });
       await saveHere(p);
       await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
       check('the invite: had once, not again', await p.locator('#overlay .year-invite').count() === 0);
-      const chip = await p.locator('#yi-chip').isVisible().catch(() => false);
-      check('the invite: afterwards, the chip on the start box', chip, await p.locator('#overlay').innerText().catch(() => ''));
-      await shot(p, 'invite-chip');
-      if (chip) {
-        await p.click('#yi-chip');
-        await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 });
+      const strip = await p.locator('#year-strip').isVisible().catch(() => false);
+      check('the strip after the invite, on the start screen', strip && await p.locator('#overlay .yi-chip').count() === 0);
+      await shot(p, 'strip-start');
+      if (strip) {
+        await p.click('#year-strip-open');
+        check('the strip: it opens the story', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
         await p.click('#yearcard-x');
       }
       await toGame(p);
-      check('the invite: with the chip, Start the game starts the game', await gameRuns(p));
+      check('the strip: Start the game starts the game', await gameRuns(p));
+      const before = await p.evaluate(() => Math.round(document.getElementById('stage').getBoundingClientRect().height));
+      await p.click('#year-strip-x');
+      await p.waitForTimeout(400);
+      const after = await p.evaluate((k) => ({ hidden: document.getElementById('year-strip').hidden, stage: Math.round(document.getElementById('stage').getBoundingClientRect().height), key: localStorage.getItem(k) }), 'cm0102-year-chip-2026');
+      check('the strip: its ✕ hides it, and the game takes the room back', after.hidden && after.stage >= before + 30 && after.key === 'closed', JSON.stringify({ before, ...after }));
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await p.waitForTimeout(2000);
+      check('the strip: closed, it stays hidden after a reload', await p.locator('#year-strip').isHidden());
       await ctx.close();
     }
     // The owner, 11 December 2026: a lookup of the saves that never answers (a stuck browser storage) must not keep the
@@ -703,7 +718,7 @@ try {
       await p.reload();
       const reached = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 8000 }).then(() => true, () => false);
       await p.waitForTimeout(1500);
-      const after = await p.evaluate((k) => ({ invite: document.querySelectorAll('#overlay .year-invite, #yi-chip').length, had: localStorage.getItem(k),
+      const after = await p.evaluate((k) => ({ invite: document.querySelectorAll('#overlay .year-invite, #year-strip:not([hidden])').length, had: localStorage.getItem(k),
         log: /year story invite: skipped/.test(document.getElementById('log').textContent) }), INVITE_KEY);
       check('the invite: a lookup of the saves that never answers: the game all the same, no invite, said in the log, not marked as had',
         reached && after.invite === 0 && after.log && after.had === null, JSON.stringify({ reached, ...after }));
@@ -715,7 +730,7 @@ try {
       await saveHere(p);
       await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
       await p.waitForTimeout(800);
-      check(`the invite: ${day.slice(0, 10)}, none, and no chip`, await p.locator('#overlay .year-invite, #yi-chip').count() === 0);
+      check(`the invite: ${day.slice(0, 10)}, none, and no strip`, await p.locator('#overlay .year-invite, #year-strip:not([hidden])').count() === 0);
       await ctx.close();
     }
   }

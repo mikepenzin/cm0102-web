@@ -1561,4 +1561,5 @@ export default {
   "Let's wrap up your {year}.": "Nu knyter vi ihop ditt {year}.",
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Dina säsonger, dina troféer, din hjälte: ditt år, sida för sida.",
   "Watch your year": "Se ditt år",
+  "Your <b>2026</b> in CM: <em>watch your year</em>": "Ditt <b>2026</b> i CM: <em>se ditt år</em>",
 };

@@ -1561,4 +1561,5 @@ export default {
   "Let's wrap up your {year}.": "Facciamo il bilancio del tuo {year}.",
   "Your seasons, your trophies, your hero: your year, slide by slide.": "Le tue stagioni, i tuoi trofei, il tuo eroe: il tuo anno, pagina dopo pagina.",
   "Watch your year": "Guarda il tuo anno",
+  "Your <b>2026</b> in CM: <em>watch your year</em>": "Il tuo <b>2026</b> in CM: <em>guarda il tuo anno</em>",
 };
