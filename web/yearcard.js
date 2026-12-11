@@ -244,10 +244,11 @@ export function drawCard(canvas, s) {
 // the bars at the top show where it is; the X (and Escape, and a swipe down on a phone) closes it; "Skip to your card"
 // goes to the last slide, the card with its share buttons. Each slide but the card has a small share button: the slide
 // as a picture (9:16) with the card's short link. FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help
-// (while the card is on) and from the note of 24 December in What's new.
+// (while the card is on) and from the note of 24 December in What's new. onCareers(careers): the careers read, for the
+// year ledger's facts (yearbook.js fill).
 // saves(): the saves to read, [{ name, blob() }] (loader.js: the game's user folder once it runs, the browser's storage
 // before; vault.js savesInStorage). Without it: FS, readBlob and dir, the user folder as before.
-export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {}, toast = () => {} }) {
+export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {}, toast = () => {}, onCareers = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
   const frame = $('yearcard-frame');
   let introTimer = 0, summary = null, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
@@ -519,6 +520,7 @@ export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {},
       catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
     }
     const made = yearSummary(careers), list = storySlides(made);
+    try { onCareers(careers); } catch { /* the story first */ }
     log(`page: year card: ${made.careers} career(s), ${made.seasons} season(s), ${list.length} slide(s)`);
     return { made, list };
   }

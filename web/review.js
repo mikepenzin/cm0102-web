@@ -147,9 +147,9 @@ export function drawPicture(canvas, r) {
 }
 
 // FS, readBlob(FS, path), dir: the saves (saves.js). access(): { state, badge, locked } (loader.js featureAccess).
-// signIn(), joining(): early.js's links. Returns open(name) and known(file)/check(files, onLearn) for the Saved games
+// signIn(), joining(): early.js's links. onCareer(career): a career opened (the year ledger's facts, yearbook.js). Returns open(name) and known(file)/check(files, onLearn) for the Saved games
 // button (dimmed when the save has no finished season).
-export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, signIn = () => {}, joining = () => {} }) {
+export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, signIn = () => {}, joining = () => {}, onCareer = () => {} }) {
   const dialog = $('review'), body = $('review-body'), title = $('review-title');
   let career = null, file = null, version = '', manager = null, view = 'seasons', review = null, busy = false;
 
@@ -372,6 +372,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       career = read;
       log(`page: season review of ${name} opened in ${Date.now() - t0} ms`);
       draw();
+      try { onCareer(read); } catch { /* the review first */ }
     } catch (err) {
       log(`page: season review of ${name}: ${err.message}`);
       if (mine !== request) return;

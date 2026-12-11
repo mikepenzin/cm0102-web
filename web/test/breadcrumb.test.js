@@ -309,3 +309,19 @@ test('lowMemoryDevice: a device that tells 2 GB or less (ChromeOS Chrome 103: 2 
   assert.equal(lowMemoryDevice({ deviceMemory: 0 }), false, 'zero is no answer');
   assert.equal(lowMemoryDevice(null), false);
 });
+
+test('the tracker tells whether the game is saving now (the year ledger waits for it): the engine\'s flag, else the open save', () => {
+  let flag = 1;
+  const visit = { active: false, currentStep: 'in the game', crumb() {} };
+  assert.equal(createCrumbTracker({ visit, module: () => ({ _rt_web_saving: () => flag }) }).saving(), true);
+  flag = 0;
+  assert.equal(createCrumbTracker({ visit, module: () => ({ _rt_web_saving: () => flag }) }).saving(), false);
+  let t = 0;
+  const old = createCrumbTracker({ visit, module: () => ({}), now: () => t });
+  assert.equal(old.saving(), false);
+  old.opened('/user/a.sav', 'w');
+  assert.equal(old.saving(), true);
+  old.closed('/user/a.sav');
+  t = 10000;
+  assert.equal(old.saving(), false);
+});

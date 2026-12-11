@@ -49,6 +49,7 @@ import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
 import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
+import { accountGate, createYearLedger } from './yearbook.js';
 import { mountSnow } from './snow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -693,6 +694,15 @@ const keepMember = (me) => { const k = keptAccess(me); if (k) try { localStorage
 account.ready.then(keepMember);
 account.onAccountChange(keepMember);
 let cloud = null, cloudBehind = false, watcher = null, setSync = null, tacticSync = null;
+// The year ledger (yearbook.js, mounted once the game runs) and whether it syncs with the account's (Cloud Saves).
+// ledgerAt: the account the ledger is for (its id, null signed out) and whether it syncs, kept until the ledger mounts.
+let yearLedger = null, ledgerAt = { id: null, cloud: false };
+// Through accountGate (yearbook.js): only the account signed in now (account.me), never one read before a wait (review C99).
+const ledgerAccount = accountGate({ current: () => account.me?.user?.id ?? null,
+  apply: (id, cloud) => { ledgerAt = { id, cloud }; yearLedger?.setAccount(id, { cloud }); } });
+// Another account (or a sign-out): its own ledger at once, nothing of the one before sent anywhere (yearbook.js); the
+// cloud's start (startCloud) turns its sync on when it has Cloud Saves.
+account.onAccountChange((me) => { const id = me?.user?.id ?? null; if (id !== ledgerAt.id || !me?.user?.cloud) ledgerAccount(id, false); });
 // The release of the engine this page loaded (files.json game, at the start): fixed for the tab's life. The cloud sync
 // names it on each call, and a server of another release (a promote while this tab stayed open) pauses it (account.js).
 let tabGameSet = () => {};
@@ -710,6 +720,7 @@ async function startCloud(FS, { replace, onStep }) {
   tacticSync?.stop();
   tacticSync = null;
   account.setCloud(null);
+  ledgerAccount(me?.user?.id, false);
   if (!me?.user?.cloud) return null;
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
@@ -725,6 +736,7 @@ async function startCloud(FS, { replace, onStep }) {
   const jobs = await cloud.run({ replace, onStep, signal: onStep?.signal });
   cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
   const came = jobs?.filter((j) => j.do === 'down' && !jobs.failed.includes(j.name)).length ?? 0;
+  ledgerAccount(me.user.id, true);                       // the year ledger syncs with the account's (yearbook.js)
   if (jobs === null && !onStep?.signal?.aborted) toast(t('The cloud was not reached: the saves here are used, and go up later'), { kind: 'bad', ms: 7000 });
   else if (jobs?.failed.length) toast(notYet(jobs.failed), { kind: 'bad', ms: 7000 });
   else if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
@@ -975,23 +987,26 @@ const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: ((
     const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      pinch: () => help('help-pinch'), yearcard: () => yearCard?.open() })[where]?.();
+      pinch: () => help('help-pinch'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
-// folder once the game runs, the browser's storage before (vault.js savesInStorage, read only).
+// folder once the game runs, the browser's storage before (vault.js savesInStorage, read only). The careers it reads
+// go to the year ledger (yearbook.js fill).
 let gameFS = null;
 const yearSaves = async () => (gameFS
   ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
   : savesInStorage());
-const yearCard = mountYearCard({ saves: yearSaves, log, toast });
+const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
+// The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
+const openYearCard = (opts) => { yearLedger?.refresh(); yearCard?.open(opts); };
 // The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
 // never over the game picture.
 const snow = mountSnow({ stage: $('stage'), game: $('canvas'), brand: document.querySelector('.brand'), option: $('snow-option'), isRunning: () => running, log });
 account.ready?.then(() => snow.redraw()).catch(() => {});
 snowBusy = () => snow.gameBusy();
 const yearCardRow = () => { $('help-yearcard-row').hidden = !(yearCard && cardOn()); };
-$('help-yearcard').onclick = () => { $('help').close(); yearCard?.open({ from: $('help-open') }); };
+$('help-yearcard').onclick = () => { $('help').close(); openYearCard({ from: $('help-open') }); };
 account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
@@ -1890,13 +1905,19 @@ function runEngine(files, info) {
           lastSaves = now;
           sync();
           cloudAfterSave();
+          yearLedger?.soon();                          // the year ledger looks a while later (yearbook.js)
         }
         seen = now;
       }, 2000);
       gameFS = FS;                                     // the year story reads the game's user folder from now on
+      // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
+      // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
+      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
       const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
+        onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
       const editor = mountEditor({ opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
@@ -2176,7 +2197,7 @@ async function yearInvite(info) {
   log(`page: year story invite shown (${yearSavesHere} save${yearSavesHere === 1 ? '' : 's'} here)`);
   status(() => t('Ready'));
   await new Promise((done) => overlay(inviteHtml, 'year-invite', {
-    'yi-watch': () => { had(); log('page: year story invite: Watch your year'); yearCard.open({ from: $('yi-watch') }); },
+    'yi-watch': () => { had(); log('page: year story invite: Watch your year'); openYearCard({ from: $('yi-watch') }); },
     'yi-start': () => { had(); log('page: year story invite: Start the game'); done(); },
   }));
   overlay('');
@@ -2525,7 +2546,7 @@ async function start() {
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
       ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); },
-        'yi-chip': () => yearCard.open({ from: $('yi-chip') }) });
+        'yi-chip': () => openYearCard({ from: $('yi-chip') }) });
     });
   }
   if (!await myTurn()) return;

@@ -121,3 +121,22 @@ test('no mailer (no key): no one is told, so nothing is ever deleted', async () 
     assert.deepEqual(s.dropped, []);
   } finally { await s.close(); }
 });
+
+test('an account whose only cloud file is its year ledger (yearbook.js): the ledger goes an hour after, with no email (review C95)', async () => {
+  const s = await setUp();
+  try {
+    await s.s3.put('yearledger/3.json', Buffer.from('{"ledger":{"v":1,"careers":{}}}'), { type: 'application/json' });
+    await s.s3.put('yearledger/1.json', Buffer.from('{"ledger":{"v":1,"careers":{}}}'), { type: 'application/json' });
+    s.at('2026-12-29T00:00:00Z');
+    await s.end.tick();
+    assert.ok(await s.s3.head('yearledger/3.json'), 'not at the first sight (a failed read of a plan must not delete)');
+    s.at('2026-12-29T01:00:00Z');
+    await s.end.tick();
+    assert.equal(await s.s3.head('yearledger/3.json').catch(() => null), null, 'deleted');
+    assert.ok(await s.s3.head('yearledger/1.json'), 'a member keeps theirs');
+    assert.ok(!s.mails.some((m) => m.to === '3@example.com'), 'no email for a ledger alone');
+    assert.ok(!s.dropped.includes('3'));
+    await s.end.tick();
+    assert.ok(!s.mails.some((m) => m.to === '3@example.com'));
+  } finally { await s.close(); }
+});

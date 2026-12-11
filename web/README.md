@@ -2044,6 +2044,79 @@ What to know about the Asyncify engine:
   runtime, which hands it to the game one key at a time. The runtime tells the page which row of the picture a text
   entry is on.
 
+## The year ledger
+
+`yearledger.js` (its records, page and server), `yearbook.js` (the page's looks, its storage and sync); the owner's
+design of 10 December 2026. A save holds only the game's dates, so the year card (`yearcard.js` `yearSummary`) counts
+every season of the saves: a season finished in 2026 and one in 2024 look the same. So from December 2026 the page keeps
+a small ledger, so that next December's story counts only what a player achieved that year. No feature of its own: it
+shows nothing and takes nothing (no `features.js` key; the story that reads it will be one).
+
+- **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
+  career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
+  finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
+  the season, biggest signing and sale: `factsOf`, a few hundred bytes), and each running season with the day first
+  seen. The facts are kept, not read again from the saves later: a finished season never changes, but its save can go
+  (deleted, written over with an older copy, a career started again under the same name, a cloud save replaced), and
+  December's story should still tell the season finished in March. Limits (`cleanLedger`): 200 careers, 1,500
+  seasons, names of 60 characters; 1 MB in the cloud.
+- **Light first, facts when the player opens** (review C96): the page's own looks never open a whole save beside the
+  running game, on any device. A look records a new season with its day and what the light read has (year, club,
+  league, place), marked `p: 1`. Its whole facts are filled (`fill`) when the player opens the year card (its careers,
+  `mountYearCard` `onCareers`) or a Season review (its career, `mountReview` `onCareer`: only its seasons without facts
+  are reviewed), which read the save anyway; the day stays the first seen. A season whose save goes before that keeps
+  only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
+  at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
+  side.
+- **Cost:** the light read is the Saved games row's (`hasSeasonReview`, now `career.js` `openSeasons`): the save's
+  header, the tables SaveGame reads, `general.dat`, `nonplayer.dat`, `staff records.dat` and `staff history.tmp` (3.0
+  MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
+  in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
+  fixtures) happens only when the player asks.
+- **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
+  after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
+  when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the
+  engine's `rt_web_saving`; checked every 2 s, for 5 minutes at most, then it waits for the next look). A look skips
+  each save whose size and time it has seen (this browser's own list, never sent); a changed save is read light only.
+  One look at a time.
+- **Where:** in this browser, localStorage `cm0102-year-ledger` (with the page's other small records; it survives
+  reloads; clearing the browser's data for the site, or a private window, starts it again from that day: the seasons
+  then in the saves are seen that day). For an account with Cloud Saves also in the cloud: `GET`/`PUT /api/yearledger`
+  (cloud.mjs, `yearledger/<sub>.json`, `{ ledger }`, checked with `cleanLedger`), written by the store only over the
+  version last read (`x-base-etag` passed on as If-Match, or If-None-Match: * for the first; a 412 is a 409 to the page,
+  which reads and merges again, 3 rounds), so two devices writing at once cannot drop each other's seasons.
+- **One ledger per account** (the owner's asks of 10 December 2026): in the browser under `cm0102-year-ledger:<id>`
+  (`/api/me` `user.id`, the first 16 hex of SHA-256 of `cm0102-account:<sub>`: never the email), a guest's under
+  `cm0102-year-ledger`. They are never merged: on a shared browser the first account to sign in may be someone else's,
+  and an account's ledger records the saves it sees from its first look anyway (a guest's seasons then get the day of
+  that look, at worst a later year). A change of account (`setAccount`, from `account.onAccountChange` and the cloud's
+  start) begins a new epoch: a look, read or write on its way under the account before is dropped when it comes back.
+  Every request names the account the page means (`x-cm-account`); the server answers GET with its `account` and
+  refuses a PUT for another (403), so a switch in another tab, whose cookie this tab's requests carry at once, never
+  sends one account's ledger to the next. Each sync merges both
+  ways (`mergeLedgers`): per season the earliest day wins, with its facts. It syncs when the cloud starts (and at a
+  sign-in), and after a look that recorded something or after a sync that failed. Without Cloud Saves (signed out, or
+  a plan without them: 403) only the browser's. It goes with the cloud saves (`dropCloudFiles`: the account's
+  deletion, the end of Cloud Saves); an account whose only cloud file is its ledger loses it at cloudend's second look,
+  an hour after the first, with no email (review C95). The browser's stays.
+- **Years:** a day belongs to its UTC year: a season seen on 31 December 23:59 UTC is that year's, at 1 January 00:00
+  the next. The ledger began in 2026, so 2026 takes everything seen before 2027 ("before"); by 1 January 2027 every
+  season a player has is recorded as before 2027.
+- **For the story** (`claude/year-story`): `yearLedger.summaryFor(year)` (loader.js; `summaryOf(ledger, year)` in
+  yearbook.js) gives `yearSummary`'s shape over the seasons first seen finished in that year (careers, seasons, running,
+  clubs, trophies, signing, scorer); `careersOfYear(ledger, year)` (yearledger.js) gives those seasons' facts. This
+  year's card is unchanged: it still reads the saves.
+- **Privacy:** only what the card already reads, on the player's device or in their own cloud saves (privacy.html,
+  "Your year card").
+- Checks: `test/yearledger.test.js` (first-seen days, a copy and a second look add nothing, no whole open at a look,
+  the facts filled from the card and a Season review, a season left light, the debounce, the wait while saving,
+  kept across reloads, 31 December and 1 January, 2027 without 2026, the two devices' merge, the checks of a ledger,
+  the sync with a 409 and a failure, one look after saves), `test/cloud.test.js` (the route: 409, checks, 401, 403,
+  the page's own sync against the server, two PUTs on one version at once, two devices at once, another account's
+  PUT, the account's deletion), the accounts kept apart and a sync of A coming back after the switch to B
+  (`test/yearledger.test.js`), `test/cloudend.test.js` (a ledger alone, after
+  Cloud Saves end).
+
 ## Tests
 
 - `cd web && npm test`: the server lists and serves only the clean files, the season tables and the page, and refuses
