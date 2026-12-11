@@ -256,9 +256,9 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   const close = () => { if (dialog.open) dialog.close(); };
   $('yearcard-x').onclick = close;
   // On close, the focus goes back to what opened it, or where that is gone (Help closes as the story opens) to returnTo
-  // (Help's button). A click outside the frame (on a laptop, the dialog's dark sides: its backdrop) closes it, only
-  // for a press that began there too: a text drag from the note out onto it keeps it open (review C93).
-  let opener = null, returnTo = null, pressedOutside = false;
+  // (Help's button). A click outside the frame (a laptop's sides) no longer closes it (the owner, 11 December 2026: the
+  // sides carry the slide's colours now; review C93's backdrop close is gone): the X, Escape and a swipe down do.
+  let opener = null, returnTo = null;
   const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
   dialog.addEventListener('close', () => {
     request++; cancelAnimationFrame(raf); raf = 0; clearTimeout(introTimer);
@@ -266,8 +266,22 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     opener = returnTo = null;
     if (to) setTimeout(() => to.focus({ preventScroll: true }));
   });
-  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
-  dialog.addEventListener('click', (e) => { const out = pressedOutside && e.target === dialog; pressedOutside = false; if (out) close(); });
+  // The sides around the frame on a laptop (the owner, 11 December 2026: "on PC it looks like on iphone"): the current
+  // slide's own background, darkened to black towards the screen's edges (index.html .ys-backdrop). A new slide's
+  // colours fade in over the last (an instant switch with reduced motion).
+  const backdrop = $('yearcard-backdrop');
+  let backNow = '';
+  function setBack(back) {
+    if (!backdrop || back === backNow) return;
+    backNow = back;
+    const layer = document.createElement('div');
+    layer.className = `ys-back-layer ys-bg-${back}`;
+    backdrop.append(layer);
+    const old = [...backdrop.children].slice(0, -1);
+    const done = () => { for (const o of old) o.remove(); };
+    if (reduced()) { layer.classList.add('ys-in-now'); done(); return; }
+    requestAnimationFrame(() => { layer.classList.add('ys-in-now'); setTimeout(done, 600); });
+  }
   const num = (n) => Number(n).toLocaleString(language() === 'en' ? 'en-GB' : language());
   const view = (kind) => slideView(kind, summary, { t, tn, fee: feeText, num });
 
@@ -337,6 +351,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   function draw() {
     if (!summary) return;
     const s = summary;
+    setBack(slides[at] && slides[at] !== 'final' ? view(slides[at]).back : 'green');
     if (!slides.length) {
       bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
       body.innerHTML = `<div class="ys-slide ys-bg-green ys-empty"><div class="ys-k">${esc(t('Championship Manager 01/02'))}</div>
@@ -532,6 +547,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     body.dataset.loading = '';
     body.removeAttribute('aria-label');
     body.innerHTML = introHtml();
+    setBack('green');
     const introStart = performance.now();
     if (!dialog.open) dialog.showModal();
     $('yearcard-x').focus({ preventScroll: true });

@@ -1776,8 +1776,11 @@ every player, not a feature of the game: no early access (the year story has its
   - **The controls**: full screen on a phone, a phone-shaped frame on a laptop; a tap on the right goes on, on the left
     (30%) back, a hold pauses, a swipe sideways goes on or back; each slide goes on by itself after 6 seconds
     (`SLIDE_MS`), its bar at the top filling; the arrows go on and back. The X at the top right (44 px, named Close),
-    Escape, a swipe down on a touch screen and a click outside the frame (the backdrop, only for a press that began
-    there: review C93) close it; the focus is on the X when it opens and goes back to Help's button when it closes.
+    Escape and a swipe down on a touch screen close it; a click outside the frame does not (the owner, 11 December 2026:
+    the backdrop close of review C93 is gone); the focus is on the X when it opens and goes back to Help's button when
+    it closes. On a laptop the sides around the frame carry the current slide's own background, darker towards the
+    screen's edges (about half its colour at the frame, black at the edge), and change with the slide (a fade; at once
+    with reduced motion).
     "Skip to your card" goes to the card. With
     prefers-reduced-motion nothing moves and no slide goes on by itself (a tap does).
   - **A slide shared**: each slide but the card has a small share button: the slide as a picture, 1080 x 1920

@@ -364,8 +364,8 @@ try {
       await p.waitForTimeout(500);
       const back = await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
       check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
-      // A click outside the story's frame (the backdrop) closes it; one inside does not; a text drag from the note out
-      // onto it keeps it open (review C93).
+      // A click outside the story's frame (its sides, the slide's colours) keeps it open (the owner, 11 December 2026: no
+      // backdrop close any more, review C93's is gone); a text drag from the note out onto it too.
       await openStory(p);
       await toCard(p);
       const f = await p.evaluate(() => { const b = document.getElementById('yearcard-frame').getBoundingClientRect(), n = document.querySelector('#yearcard .yc-note').getBoundingClientRect();
@@ -373,8 +373,40 @@ try {
       await p.mouse.move(f.nx, f.ny); await p.mouse.down(); await p.mouse.move(f.right + 60, f.ny, { steps: 5 }); await p.mouse.up();
       check('the card: a text drag from the note out onto the backdrop keeps it open (C93)', await p.evaluate(() => document.getElementById('yearcard').open));
       await p.mouse.click(Math.max(4, f.left - 60), (f.top + f.bottom) / 2);
-      check('the card: a click on the backdrop closes it', await closed());
+      await p.waitForTimeout(400);
+      check('the card: a click on the sides keeps it open (the owner: the X, Escape and a swipe down close it)', await p.evaluate(() => document.getElementById('yearcard').open));
+      await p.click('#yearcard-x');
     }
+    await ctx.close();
+  }
+  // On a laptop (the owner, 11 December 2026: "on PC it looks like on iphone"): the sides around the frame carry the
+  // slide's own colours, darker towards the screen's edges, and change with the slide; with reduced motion at once.
+  for (const reduced of [false, true]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view: { viewport: { width: 1440, height: 900 } }, rich: true, reduced });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+    // The colour of the sides: beside the frame, and at the screen's edge (a screenshot's pixels).
+    const sides = async () => {
+      await p.waitForTimeout(reduced ? 80 : 700);
+      const f = await p.evaluate(() => { const b = document.getElementById('yearcard-frame').getBoundingClientRect(); return { left: b.left, top: b.top, h: b.height }; });
+      const img = await loadImage(await p.screenshot());
+      const c = createCanvas(img.width, img.height), g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const px = (x, y) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+      return { near: px(f.left - 12, f.top + f.h * 0.3), edge: px(3, f.top + f.h * 0.3), layer: await p.evaluate(() => document.querySelector('#yearcard-backdrop .ys-back-layer:last-child')?.className ?? '') };
+    };
+    const lum = (c) => c[0] + c[1] + c[2];
+    const intro = await sides();
+    if (SHOTS && !reduced) await shot(p, 'story-laptop-intro');
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+    const work = await sides();
+    check(`the story on a laptop${reduced ? ', reduced motion' : ''}: the sides carry the slide's colours, darker towards the edge`,
+      /ys-bg-green/.test(intro.layer) && lum(intro.near) > lum(intro.edge) + 15 && intro.near[1] > intro.near[2], JSON.stringify(intro));
+    check(`the story on a laptop${reduced ? ', reduced motion' : ''}: the sides change with the slide`,
+      /ys-bg-blue/.test(work.layer) && work.near[2] > work.near[1] && JSON.stringify(work.near) !== JSON.stringify(intro.near), JSON.stringify({ intro: intro.near, work: work.near }));
+    if (SHOTS && !reduced) { await toCard(p); await p.waitForTimeout(700); await shot(p, 'story-laptop-final'); }
     await ctx.close();
   }
   // The year story (the owner's mockups, docs/design/year-story/): a rich year on an iPhone 13, every slide in order.
