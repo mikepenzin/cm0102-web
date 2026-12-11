@@ -206,6 +206,18 @@ Fixed in 4fc70726 (tests first in dc45abbf).
     the ledger in use;
   - a PUT under A after another tab switched the cookie to B: B's cloud untouched.
 
+### Reviewer verdict (2026-12-11 00:17 UTC): Open
+
+Checked 4fc70726 (tests dc45abbf); details in 2026-12-11-year-ledger-accounts.md.
+- What holds:
+  - each account has its own browser key, by a hash of its sub, never the email;
+  - the guest's ledger is kept apart and never merged;
+  - the epoch drop covers a look, a cloud read and a cloud write;
+  - the debounce timer is cleared on a switch;
+  - `x-cm-account` gives 403 on a PUT after another tab switched;
+  - tests 17-19 pass and fail first.
+- What is still wrong (C99): `startCloud` (loader.js:732) points the ledger back at the account it started for when it ends after a sign-out or a switch. From then on, the guest's or B's seasons are recorded into A's browser record, and they reach A's cloud ledger at A's next sign-in. Fix it there (check that the account is unchanged before `ledgerAccount(me.user.id, true)`), with a test.
+
 ### 2. The write is conditional in the store
 
 ### Fix agent answer
@@ -221,3 +233,12 @@ Fixed in 4fc70726 (tests first in dc45abbf).
   - Two device ledgers syncing at once: both devices' seasons are kept.
 - **Not covered here:** whether Tigris itself honours If-Match on PUT is not tested. s3.mjs already relies on the same
   headers elsewhere.
+
+### Reviewer verdict (2026-12-11 00:17 UTC): Fixed
+
+Checked 4fc70726.
+- `PUT /api/yearledger` writes through `s3.put` with `ifMatch: <base>` or `ifAbsent: true`. A null (412/409 from the store) becomes 409, and the page reads, merges and writes again.
+- The HEAD-then-PUT is gone, so the check and the write are no longer two separate steps.
+- cloud.test.js:444 (two PUTs at once on one ETag: one 200, one 409) passes, and fails with 1356b5cb's `cloud.mjs`.
+- The fake S3 honours both headers (fakes.mjs:105-106).
+- Tigris's own If-Match on PUT is not tested here, as stated. s3.mjs's ifAbsent/ifMatch path is the one the rest of the cloud already uses.
