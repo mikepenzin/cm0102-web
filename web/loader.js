@@ -2177,9 +2177,27 @@ const inviteHtml = () => `<div class="yi-snow" aria-hidden="true"></div><div cla
   <div class="yi-pitch" aria-hidden="true"><div class="yi-goal"></div><div class="yi-ball"></div></div>
   <div class="yi-row"><button class="yi-go" id="yi-watch"><span aria-hidden="true">▶</span> ${esc(t('Watch your year'))}</button>
     <button class="yi-later" id="yi-start">${esc(t('Start the game'))}</button></div>`;
-const yearChip = () => (cardOn() && yearSavesHere > 0 && !yearInviteOff
-  ? `<button class="yi-chip" id="yi-chip"><span class="yi-play" aria-hidden="true">▶</span>${esc(t('Your 2026 in CM'))}</button>` : '');
+// The strip under the bar (the owner, 11 December 2026; docs/design/year-story/chip-row-*.png): after the invite, on
+// every screen while the story is on, for a player with a save here; the whole strip opens the story, its ✕ closes it
+// for good in this browser (STRIP_KEY). In the game it lays out above the picture (the stage shrinks, layout.js follows
+// it), never over it; full screen and a phone held sideways leave it out (the game has the whole height there).
+const STRIP_KEY = `cm0102-year-chip-${STORY_YEAR}`;
+function yearStrip() {
+  let had = false, closed = false;
+  try { had = localStorage.getItem(INVITE_KEY) === '1'; closed = localStorage.getItem(STRIP_KEY) === 'closed'; } catch { /* not kept: not shown */ }
+  $('year-strip').hidden = !(cardOn() && !yearInviteOff && yearSavesHere > 0 && had && !closed);
+}
+$('year-strip-open').onclick = () => { log('page: year story strip: opened the story'); openYearCard({ from: $('year-strip-open') }); };
+$('year-strip-x').onclick = () => {
+  try { localStorage.setItem(STRIP_KEY, 'closed'); } catch { /* shown again next time */ }
+  log('page: year story strip: closed for good');
+  $('year-strip').hidden = true;
+  if (running) setTimeout(backToGame);               // the keys back to the game, as after the bar's buttons (review C103)
+};
 async function yearInvite(info) {
+  try { await yearInviteStep(info); } finally { yearStrip(); }
+}
+async function yearInviteStep(info) {
   yearInviteOff = info?.yearInvite === false;
   if (!cardOn() || yearInviteOff) return;
   // The lookup has YEAR_SAVES_MS (the owner, 11 December 2026: a stuck browser storage must never keep a player from
@@ -2536,7 +2554,7 @@ async function start() {
     status(() => t('Ready'));
     const me = await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
     await new Promise((r) => {
-      overlay(() => `${yearChip()}<h1>${t('CM 01/02, in your browser')}</h1>
+      overlay(() => `<h1>${t('CM 01/02, in your browser')}</h1>
       <p>${toGet > 0 ? (have ? t('{size} of game files download into this browser once ({here} are here already).', { size: mb(toGet), here: mb(have) })
         : t('{size} of game files download into this browser once.', { size: mb(toGet) }))
         : t('The game files are in this browser already.')} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
@@ -2545,8 +2563,7 @@ async function start() {
       ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
-      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); },
-        'yi-chip': () => openYearCard({ from: $('yi-chip') }) });
+      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });
     });
   }
   if (!await myTurn()) return;
