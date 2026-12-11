@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, MAX_SEASONS, mergeLedgers, record } from '../yearledger.js';
-import { createYearLedger, LEDGER_KEY, summaryOf } from '../yearbook.js';
+import { accountGate, createYearLedger, LEDGER_KEY, summaryOf } from '../yearbook.js';
 import { yearSummary, careersOf } from '../yearcard.js';
 import { memFS } from './memfs.mjs';
 
@@ -407,4 +407,42 @@ test('accounts: a PUT under A after another tab switched the cookie to B is refu
   await l.setAccount('a', { cloud: true });
   assert.equal(cloud.kept.b, null, 'B\'s cloud has nothing');
   assert.ok(!(storage.m.get(`${LEDGER_KEY}:a`) ?? '').includes('"b"'));
+});
+
+// loader.js's cloud start, as far as the ledger goes: it reads the account (me), waits for the cloud saves (cloud.run:
+// minutes while saves come down), then turns the ledger's sync on for that account (review C99).
+async function cloudStart(me, held, gate) {
+  gate(me?.user?.id ?? null, false);
+  await held;
+  gate(me.user.id, true);
+}
+
+test('a cloud start held open across a sign-out, or a switch to B, never puts the ledger back on A (review C99)', async () => {
+  for (const after of [null, 'b']) {
+    const storage = store(), cloud = accountsCloud();
+    const b = bench(storage);
+    b.put('guest.sav', careerOf('Guest G', [{ year: 2005, clubName: 'Leeds' }], {}, b.counts));
+    let me = { user: { id: 'a', cloud: true } };
+    const l = b.ledger({ fetch: cloud.fetch, account: 'a' });
+    const gate = accountGate({ current: () => me?.user?.id ?? null, apply: (id, on) => l.setAccount(id, { cloud: on }) });
+    let release;
+    const held = new Promise((r) => { release = r; });
+    const start = cloudStart(me, held, gate);
+    me = after ? { user: { id: after, cloud: true } } : null;   // signed out, or B, while A's saves come down
+    cloud.signedIn = after ?? 'nobody';
+    gate(after, false);                                       // account.onAccountChange
+    release();
+    await start;
+    await l.refresh();
+    await l.idle;
+    assert.ok(!(storage.m.get(`${LEDGER_KEY}:a`) ?? '').includes('Guest G'), `${after ?? 'signed out'}: nothing lands in A's ledger`);
+    assert.equal(cloud.kept.a, null, `${after ?? 'signed out'}: nothing in A's cloud`);
+    assert.ok(JSON.stringify(l.ledger).includes('Guest G'), 'the folder\'s seasons go to the account now signed in (or the guest)');
+    assert.ok((storage.m.get(after ? `${LEDGER_KEY}:${after}` : LEDGER_KEY) ?? '').includes('Guest G'));
+  }
+  const applied = [];
+  const gate = accountGate({ current: () => 'b', apply: (id, on) => applied.push([id, on]) });
+  assert.equal(gate('a', true), false, 'refused: not the account signed in now');
+  assert.equal(gate('b', true), true);
+  assert.deepEqual(applied, [['b', true]]);
 });
