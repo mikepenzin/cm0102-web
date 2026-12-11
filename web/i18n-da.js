@@ -1472,7 +1472,6 @@ export default {
   "Merry Christmas!": "Glædelig jul!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ingen karriere i dine gemte spil endnu: start et spil, så vises dit år her.",
   "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "Lavet i din browser ud fra dine gemte spil, som kortet kun læser. For at lave delingslinkene gemmes kortets tal og navne på vores server i 90 dage.",
-  "Reading your saved games…": "Læser dine gemte spil…",
   "season": {"one":"sæson","other":"sæsoner"},
   "trophy": {"one":"trofæ","other":"trofæer"},
   "club": {"one":"klub","other":"klubber"},
@@ -1557,4 +1556,6 @@ export default {
   "win": {"one":"sejr","other":"sejre"},
   "win rate": "sejrsprocent",
   "goals a match": "mål pr. kamp",
+  "Looking through your seasons…": "Vi kigger dine sæsoner igennem…",
+  "Your saved games could not be read for your year. Try again in a moment.": "Dine gemte spil kunne ikke læses til dit år. Prøv igen om lidt.",
 };

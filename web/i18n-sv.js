@@ -1472,7 +1472,6 @@ export default {
   "Merry Christmas!": "God jul!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ingen karriär i dina sparade spel än: starta ett spel, så visas ditt år här.",
   "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "Gjort i din webbläsare av dina sparade spel, som kortet bara läser. För att skapa delningslänkarna sparas kortets siffror och namn på vår server i 90 dagar.",
-  "Reading your saved games…": "Läser dina sparade spel…",
   "season": {"one":"säsong","other":"säsonger"},
   "trophy": {"one":"trofé","other":"troféer"},
   "club": {"one":"klubb","other":"klubbar"},
@@ -1557,4 +1556,6 @@ export default {
   "win": {"one":"seger","other":"segrar"},
   "win rate": "vinstprocent",
   "goals a match": "mål per match",
+  "Looking through your seasons…": "Vi går igenom dina säsonger…",
+  "Your saved games could not be read for your year. Try again in a moment.": "Dina sparade spel kunde inte läsas för ditt år. Försök igen om en stund.",
 };

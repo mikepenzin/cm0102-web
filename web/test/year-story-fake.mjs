@@ -31,11 +31,13 @@ export const RICH = [
 ];
 
 // The page's career.js, its openCareer giving the stand-in (a career of RICH, under the manager Mike P).
-export async function richCareers(ctx, seasons = RICH) {
+// delay: ms each save's reading takes (the story's loading, a slow device).
+export async function richCareers(ctx, seasons = RICH, { delay = 0 } = {}) {
   const src = readFileSync(join(WEB, 'career.js'), 'utf8').replace('export async function openCareer(', 'async function openCareerSave(');
   const body = `${src}
 const RICH = ${JSON.stringify(seasons)};
 export async function openCareer() {
+  await new Promise((ok) => setTimeout(ok, ${Number(delay) || 0}));
   return { managers: () => [{ id: 1, name: 'Mike P' }], seasons: () => RICH.map((s) => ({ year: s.year, clubName: s.clubName, running: Boolean(s.running) })),
     review: (id, year) => ({ ...RICH.find((s) => s.year === year && !s.running) }) };
 }

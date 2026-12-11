@@ -1472,7 +1472,6 @@ export default {
   "Merry Christmas!": "Buon Natale!",
   "No career in your saved games yet: start a game, and your year shows here.": "Ancora nessuna carriera nelle tue partite salvate: inizia una partita e il tuo anno compare qui.",
   "Made in your browser from your saved games, which the card only reads. To make the share links, the card's figures and names are kept on our server for 90 days.": "Fatta nel tuo browser dalle tue partite salvate, che la card legge soltanto. Per creare i link da condividere, i numeri e i nomi della card restano sul nostro server per 90 giorni.",
-  "Reading your saved games…": "Lettura delle tue partite salvate…",
   "season": {"one":"stagione","many":"stagioni","other":"stagioni"},
   "trophy": {"one":"trofeo","many":"trofei","other":"trofei"},
   "club": {"one":"club","many":"club","other":"club"},
@@ -1557,4 +1556,6 @@ export default {
   "win": {"one":"vittoria","many":"vittorie","other":"vittorie"},
   "win rate": "vittorie",
   "goals a match": "gol a partita",
+  "Looking through your seasons…": "Ripercorriamo le tue stagioni…",
+  "Your saved games could not be read for your year. Try again in a moment.": "Non è stato possibile leggere le tue partite salvate per il tuo anno. Riprova tra un momento.",
 };
