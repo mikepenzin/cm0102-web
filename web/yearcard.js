@@ -506,7 +506,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   onPageKey((e) => { if (document.querySelector('dialog[open]') === dialog) onKey(e); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-  // The year read from the saves: { made: the summary, list: its slides }. One read at a time: a story closed and opened
+  // The year read from the saves: { made: the summary, list: its slides }; it sends nothing anywhere. One read at a time: a story closed and opened
   // again while it runs waits for the same read under its new request (review C100).
   let reading = null;
   async function readYear() {
@@ -517,7 +517,6 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     }
     const made = yearSummary(careers), list = storySlides(made);
     log(`page: year card: ${made.careers} career(s), ${made.seasons} season(s), ${list.length} slide(s)`);
-    if (made.careers) { figures = cardFigures(made, language()); askLink(figures, log); }
     return { made, list };
   }
 
@@ -539,6 +538,8 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     try { year = await reading; }
     catch (err) { log(`page: year card: not made: ${err?.message}`); }    // after the loop, the message (no endless loop)
     if (mine !== request) return;
+    // The card's figures go to the server (the short link) only for a story still open here (review C101).
+    if (year?.made.careers) { figures = cardFigures(year.made, language()); askLink(figures, log); }
     // Never cut the intro short: the story begins at the end of its loop (the first that has played whole), or after
     // the still intro with reduced motion. The loop's ends are empty (the ball faded in the net): no jump.
     const spent = performance.now() - introStart;

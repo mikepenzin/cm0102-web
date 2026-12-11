@@ -563,6 +563,16 @@ try {
         `${Math.round(took)} ms after the second open`);
       await ctx.close();
     }
+    // Review C101: a story closed during its read sends nothing to the server (the card's figures go only for a story
+    // that is shown). The reviewer's probe: saves at 2.5 s each, the X at 0.9 s.
+    {
+      const { ctx, p, posted } = await start({ rich: true, richDelay: 2500 });
+      await p.waitForTimeout(900);
+      await p.tap('#yearcard-x');
+      await p.waitForTimeout(2 * 2500 + INTRO_MS + 800);
+      check('C101: closed during its read, the story sends no figures to the server', posted.length === 0, `${posted.length} POST(s)`);
+      await ctx.close();
+    }
     // The summary fails (a fault in the saves the reading did not foresee): no endless loop; after the loop, the message.
     {
       const { ctx, p } = await start({ rich: true, patch: ['const made = yearSummary(careers)', 'const made = (() => { throw new Error(\'a test fault\'); })()'] });
