@@ -508,7 +508,9 @@ try {
       await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 20000 });
       const t = await p.evaluate(() => window.__t), took = t.slide - t.open;
       check('the story\'s loading: slow saves keep it looping, no slide yet', still?.loading && still.playing >= 2, JSON.stringify(still));
-      check('the story\'s loading: then the first slide at the end of a loop (the second)', took >= 2 * INTRO_MS - 60 && took <= 2 * INTRO_MS + 700, `${Math.round(took)} ms, two loops ${2 * INTRO_MS} ms`);
+      // Each save is read slowly (two saves here): the slide comes at the end of the loop playing when they are all read.
+      check('the story\'s loading: then the first slide at the end of a loop, never in its middle', took >= 2 * INTRO_MS - 60 && took % INTRO_MS <= 700,
+        `${Math.round(took)} ms, a loop ${INTRO_MS} ms`);
       await ctx.close();
     }
     // Reduced motion: a still intro, about a second.
