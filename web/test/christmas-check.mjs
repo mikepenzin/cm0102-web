@@ -684,7 +684,7 @@ try {
     // Had already: no invite again; the strip on the start screen opens the story; its ✕ hides it for good (after a
     // reload too), and the game's picture takes the room back; Start the game and the box's links as before.
     {
-      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' } });
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' }, view: { viewport: { width: 1440, height: 900 } } });
       await saveHere(p);
       await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
       check('the invite: had once, not again', await p.locator('#overlay .year-invite').count() === 0);
@@ -692,8 +692,10 @@ try {
       check('the strip after the invite, on the start screen', strip && await p.locator('#overlay .yi-chip').count() === 0);
       await shot(p, 'strip-start');
       if (strip) {
-        await p.click('#year-strip-open');
-        check('the strip: it opens the story', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
+        // The owner: the whole strip opens the story, not only its words (a click well away from them, 150 px in).
+        const b = await p.evaluate(() => { const r = document.getElementById('year-strip').getBoundingClientRect(); return { y: (r.top + r.bottom) / 2 }; });
+        await p.mouse.click(150, b.y);
+        check('the strip: a click anywhere on it, away from its words, opens the story', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
         await p.click('#yearcard-x');
       }
       await toGame(p);
@@ -701,6 +703,7 @@ try {
       const before = await p.evaluate(() => Math.round(document.getElementById('stage').getBoundingClientRect().height));
       await p.click('#year-strip-x');
       await p.waitForTimeout(400);
+      check('the strip: its ✕ does not open the story', !await p.evaluate(() => document.getElementById('yearcard').open));
       const after = await p.evaluate((k) => ({ hidden: document.getElementById('year-strip').hidden, stage: Math.round(document.getElementById('stage').getBoundingClientRect().height), key: localStorage.getItem(k) }), 'cm0102-year-chip-2026');
       check('the strip: its ✕ hides it, and the game takes the room back', after.hidden && after.stage >= before + 30 && after.key === 'closed', JSON.stringify({ before, ...after }));
       await p.reload();

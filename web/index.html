@@ -195,20 +195,23 @@
   .box.year-invite button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   /* The year story's strip under the bar (loader.js yearStrip): the story's colours, the text in the middle on a wide
      screen, at the left on a phone; the ✕ at the right. Still. */
-  #year-strip { flex: none; position: relative; display: flex; align-items: center; justify-content: center; height: 40px; padding: 0 48px;
+  #year-strip { flex: none; position: relative; display: flex; align-items: center; justify-content: center; height: 40px; padding: 0;
     background: radial-gradient(60% 220% at 20% 0%, #1f5c3a 0%, transparent 70%), radial-gradient(60% 220% at 85% 100%, #5a1220 0%, transparent 70%), #0b1410;
     border-bottom: 1px solid rgba(242,193,78,.35); color: #fff; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   #year-strip[hidden] { display: none; }
-  #year-strip .ystrip-open { display: inline-flex; align-items: center; gap: 10px; height: 36px; max-width: 100%; padding: 0 8px; margin: 0; border: 0; border-radius: 18px;
+  /* The whole strip is the button to the story (the owner, 11 December 2026), its words in the middle (at the left on a
+     phone); the ✕ is a button of its own above it, at the right. */
+  #year-strip .ystrip-open { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 0 48px; margin: 0; border: 0; border-radius: 0;
     background: transparent; color: #fff; font-family: inherit; font-weight: 700; font-size: 14px; line-height: 1; white-space: nowrap; overflow: hidden; cursor: pointer; }
   #year-strip .ystrip-open > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   #year-strip .ystrip-open b { color: #f2c14e; } #year-strip .ystrip-open em { font-style: normal; color: #3ddc84; }
   #year-strip .ystrip-play { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #3ddc84; color: #06210f; display: grid; place-items: center; font-size: 10px; }
-  #year-strip .ystrip-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 20px;
+  #year-strip .ystrip-x { position: absolute; z-index: 1; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 20px;
     background: transparent; color: rgba(255,255,255,.8); display: grid; place-items: center; cursor: pointer; }
   @media (hover: hover) and (pointer: fine) { #year-strip .ystrip-open:hover { background: rgba(255,255,255,.08); } #year-strip .ystrip-x:hover { background: rgba(255,255,255,.1); } }
   #year-strip button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-  @media (max-width: 600px) { #year-strip { justify-content: flex-start; padding: 0 44px 0 6px; } }
+  @media (max-width: 600px) { #year-strip .ystrip-open { justify-content: flex-start; padding: 0 44px 0 8px; } }
   #app.fs #year-strip { display: none; }
   .box.error { border-color: var(--bad); }
   .box.error h1 { color: var(--bad); }
