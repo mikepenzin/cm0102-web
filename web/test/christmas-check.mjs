@@ -341,24 +341,22 @@ try {
       // Keyboard: the focus on the X when it opens; the X first in the tab order (top right, as read), then the card's
       // buttons; no Close. Escape closes, and the focus goes back to Help's button (it was opened from there).
       await p.waitForSelector('#canvas[data-engine="1"]', { timeout: 120000 }).catch(() => {});
+      await p.waitForFunction(() => document.activeElement?.id === 'canvas', null, { timeout: 10000 }).catch(() => {});
       await openStory(p);
       const first = await p.evaluate(() => document.activeElement?.id);
       await toCard(p);
       const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]') && !e.hidden).map((e) => e.id || e.dataset.post));
       check('the card: the focus on the X when it opens; the tab order the X, Share…, the icons', first === 'yearcard-x'
         && JSON.stringify(order) === JSON.stringify(['yearcard-x', 'yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download']), `${first} ${JSON.stringify(order)}`);
-      // Every element that takes the focus once the card has closed, in order: the game may still take it for itself
-      // as its start ends (loader.js focuses its canvas), which is the game's, not the card's; the card's part is that
-      // Help's button gets it back.
-      await p.evaluate(() => {
-        window.__focusAfter = [];
-        document.addEventListener('focusin', (e) => { if (!document.getElementById('yearcard').open) window.__focusAfter.push(e.target.id || e.target.tagName); }, true);
-      });
+      // Review C98: the focus where it ends. Every dialog's close first gives the keys back to the game (loader.js
+      // backToGame focuses its canvas at once), and the card then puts them on Help's button, a tick later. So the read
+      // waits for that to settle; the game's own start focus was waited for before the card opened (above).
       await p.keyboard.press('Escape');
       const closed = () => p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false);
       check('the card: Escape closes it', await closed());
-      const back = await p.waitForFunction(() => window.__focusAfter.includes('help-open'), null, { timeout: 3000 }).then(() => true, () => false);
-      check('the card: on close, the focus back on Help (it was opened from there)', back, JSON.stringify(await p.evaluate(() => window.__focusAfter)));
+      await p.waitForTimeout(500);
+      const back = await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+      check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
       // A click outside the story's frame (the backdrop) closes it; one inside does not; a text drag from the note out
       // onto it keeps it open (review C93).
       await openStory(p);
