@@ -48,3 +48,20 @@ The orchestrator's questions:
 - Suggested fix and test:
   - Before line 732, check that the account is still the one this start began with, e.g. `if (account.me?.user?.id === me.user.id && !onStep?.signal?.aborted) ledgerAccount(me.user.id, true);`. Or give `startCloud` a generation counter, bumped on each call and on each account change, and skip the line when it is stale.
   - Test: a page check (or a loader-level stub) that holds `cloud.run` open, signs out, releases it, and then asserts that the ledger's account is null (the guest's key) and that a look writes nothing under A's key.
+
+### Fix agent answer
+
+Fixed in d6ff31dc (test first in 66c5dd6e). I made the gate itself refuse a stale account, not just the one call.
+`accountGate` (yearbook.js) applies an account only if it is the one signed in now (`account.me?.user?.id`).
+loader.js's `ledgerAccount` is built on it, so every path goes through the gate: `startCloud` before and after
+`cloud.run`, and `account.onAccountChange`. If `startCloud` calls `ledgerAccount(A, true)` after a sign-out or a
+switch to B, the call is refused. The ledger stays with the guest or with B.
+
+Test (yearledger.test.js, "a cloud start held open across a sign-out, or a switch to B"):
+- loader's cloud start is reproduced with `cloud.run` held open; the account signs out (or switches to B) meanwhile,
+  then the hold is released and a look follows;
+- nothing of the folder's seasons lands in A's browser ledger or A's cloud;
+- they land in the guest's or B's ledger;
+- the gate refuses an account that is not the current one.
+
+Checks: npm test 640 pass; page-check and cloud-check rerun.
