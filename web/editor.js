@@ -13,6 +13,7 @@ import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.
 import { scoutManager } from './shortlist.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
+import { setPlayers } from './bigset.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -66,7 +67,10 @@ export function dataSetNameProblem(name, taken) {
 // 'member', 'free', 'none'); invite: opens the Account dialog. onPageKey: keyboard.js's, for the tabs' arrow keys (its
 // guard keeps the page's keys from the elements' own listeners).
 // review(name): the Season review of a save (review.js), from the button in the head while a save is open; or null.
-export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
+// opensAlone({ name, players }): resolves true when the page takes a data set's opening over (bigset.js: a large one on
+// an iPhone or iPad while the game runs: the player chose the editor on its own, or Cancel), false to open it here; backToGame(): the editor runs on its own (no game), and
+// its head's Back to the game loads the game again; or null.
+export function mountEditor({ opensAlone = () => false, backToGame = null, FS, sync, log, toast, dir, onActivity = () => {}, gameData = '/game/Data', isRunning, onSaved = () => {}, onSetChange = () => {}, review = null,
   access = () => 'full', inviteKind = () => 'signin', invite = () => {}, onPageKey = null,
   shortlistAccess = () => ({ state: 'open', locked: '', badge: '' }), requestAccess = () => ({ state: 'open', locked: '', badge: '' }),
   nationAccess = () => ({ state: 'open', locked: '', badge: '' }), managerAccess = () => ({ state: 'open', locked: '', badge: '' }),
@@ -366,7 +370,16 @@ export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, 
     return baseData;
   }
 
+  // The players of a data set by its index.dat (bigset.js), before anything else of it is read; 0 if unknown.
+  async function playersOf(n) {
+    try {
+      const f = FS.readdir(`${DB_DIR}/${n}`).find((x) => x.toLowerCase() === 'index.dat');
+      return f ? setPlayers(await readBytes(FS, `${DB_DIR}/${n}/${f}`)) : 0;
+    } catch { return 0; }
+  }
+
   async function openSet(n) {
+    if (await opensAlone({ name: n, players: await playersOf(n) })) return;
     kind = 'set'; name = n; edited = new Set(); current = null; clubs = null; nations = null; lists = null;
     ownClub.reset(); ownPlayer.reset();
     if (!dialog.open) dialog.showModal();
@@ -1366,6 +1379,13 @@ export function mountEditor({ FS, sync, log, toast, dir, onActivity = () => {}, 
     onActivity(null);
     model = null;
     index = null;
+  };
+  // The editor on its own (bigset.js): back to the game, the changes not saved asked about first.
+  $('editor-back-game').hidden = !backToGame;
+  $('editor-back-game').onclick = () => {
+    if (edited.size && !confirm(tn(edited.size, { one: '{n} player changed and not saved. Close without saving?', other: '{n} players changed and not saved. Close without saving?' }))) return;
+    edited = new Set();
+    backToGame?.();
   };
   dialog.addEventListener('close', () => onActivity(null));   // Escape and the Close button alike
   dialog.addEventListener('cancel', (e) => { if (edited.size) { e.preventDefault(); $('editor-close').click(); } });

@@ -18,6 +18,9 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
   place (the Settings screen moved Language, Colours and Statistics: not early), the legal pages, the server's own
   admin tools, the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which
   version they are on; the owner's decision of 7 December 2026: to everyone at once, no features.js key).
+- **Everyone's from the first day** (the owner's call only, e.g. the year story at Christmas): its line in
+  `features.js` with `everyone: true` (no day, no gate; `early.mjs` leaves it out), and step 6's "it is there" check
+  and README row as for any key. Not a way to skip early access on your own.
 - **In doubt:** ask Mike before building. Don't decide silently that a feature is "too small" for early access.
 
 ## The period

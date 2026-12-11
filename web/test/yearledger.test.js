@@ -331,7 +331,12 @@ test('a real saved game (the fake Juventus career): the ledger keys its career a
   await l.fill(careers);
   const card = yearSummary(careers);
   assert.ok(card.seasons > 0);
-  assert.deepEqual(l.summaryFor(2026), card);
+  // A match is kept as the story reads it (yearcard.js: score, opponent, competition, club, season), not the fixture's
+  // own fields (home, day, order): the rest is the same.
+  const game = (g) => g && { us: g.us, them: g.them, opponent: g.opponent, compName: g.compName, clubName: g.clubName, year: g.year };
+  const asStory = (x) => ({ ...x, biggestWin: game(x.biggestWin), worstDefeat: game(x.worstDefeat) });
+  assert.deepEqual(asStory(l.summaryFor(2026)), asStory(card));
+  assert.ok(card.biggestWin, 'the fake save has a win to compare');
   assert.equal(l.summaryFor(2027).seasons, 0);
 });
 
