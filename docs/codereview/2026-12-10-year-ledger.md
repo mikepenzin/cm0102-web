@@ -218,6 +218,16 @@ Checked 4fc70726 (tests dc45abbf); details in 2026-12-11-year-ledger-accounts.md
   - tests 17-19 pass and fail first.
 - What is still wrong (C99): `startCloud` (loader.js:732) points the ledger back at the account it started for when it ends after a sign-out or a switch. From then on, the guest's or B's seasons are recorded into A's browser record, and they reach A's cloud ledger at A's next sign-in. Fix it there (check that the account is unchanged before `ledgerAccount(me.user.id, true)`), with a test.
 
+### Reviewer verdict (2026-12-11 00:38 UTC): Fixed
+
+Checked d6ff31dc. C99, the reason this was Open, is Fixed (2026-12-11-year-ledger-accounts.md).
+- Each account has its own browser key and its own cloud record.
+- The guest's ledger is never merged.
+- In-flight work from the account before is dropped (epoch).
+- `x-cm-account` gives 403 on another tab's switch.
+- The ledger's account is set only through a gate on the account signed in now.
+- Tests 17 to 20 cover each of these, and each fails first.
+
 ### 2. The write is conditional in the store
 
 ### Fix agent answer

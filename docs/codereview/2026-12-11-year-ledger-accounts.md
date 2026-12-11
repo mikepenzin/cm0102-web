@@ -65,3 +65,20 @@ Test (yearledger.test.js, "a cloud start held open across a sign-out, or a switc
 - the gate refuses an account that is not the current one.
 
 Checks: npm test 640 pass; page-check and cloud-check rerun.
+
+### Reviewer verdict (2026-12-11 00:38 UTC): Fixed
+
+Checked d6ff31dc (test 66c5dd6e), in a clean worktree after `npm ci`.
+- `npm test`: 640 pass. `test/yearledger.test.js`: 20 pass.
+- Fail-first:
+  - with 4fc70726's `yearbook.js` and `loader.js`, the test file cannot load (no `accountGate`);
+  - with the gate's check removed (`apply` always), test 20, "a cloud start held open across a sign-out, or a switch to B, never puts the ledger back on A", fails; the other 19 pass.
+- How the gate is wired: loader.js now sets the ledger's account only through `accountGate`, with `current: () => account.me?.user?.id`. That covers the listener (700), `startCloud`'s two calls (718, 734) and nothing else.
+  - The 20 s first look (1812) uses `ledgerAt`, which is written only by the gate's `apply`.
+  - The ledger's initial `account` (1809) is `account.me` at that moment.
+  - So the stale call at 734 is refused after a sign-out or a switch.
+- Can the gate's "current" itself be stale? No, on the listener path. account.js `refresh()` assigns `me = await fetchMe()` (account.js:891) before it calls the listeners (894). So when the listener at loader.js:700 passes the new id, `current()` already returns it and the call is applied.
+  - A sign-in in this tab or a sign-out both go through `refresh`.
+  - Remark only: two `refresh()` calls in flight whose `/api/me` answers arrive out of order could leave `me` on the older answer. That would affect every listener alike, is older than this branch, and is not a ledger path.
+- The same account again (A, out, back to A while A's start still runs): `current()` is A, so the late call is applied for A, which is right. If A's Cloud Saves ended meanwhile, the server's 403 turns the ledger's sync off (yearbook.js `syncCloud`).
+- The test drives a copy of `startCloud`'s ledger steps (`cloudStart`), not loader.js itself. loader.js routes all three calls through the same gate, so that is enough here.
