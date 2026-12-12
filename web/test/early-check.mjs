@@ -188,9 +188,15 @@ try {
     const n = { asked: 0, open: 0, most: 0, same: 0 };
     let mode = { hold: null, change: null };
     await c.route('**/api/admin/stats', async (route) => {
-      const { hold, change } = mode;
+      const { hold, change, late } = mode;
       n.asked++; n.open++; n.most = Math.max(n.most, n.open);
       try {
+        if (late) {                                        // the server's answer as it was when asked, handed over late
+          const r = await route.fetch(), body = await r.text();
+          await late;
+          await route.fulfill({ status: 200, contentType: 'application/json', body });
+          return;
+        }
         if (hold) await hold;
         if (!change) {
           const r = await route.fetch();
@@ -330,6 +336,73 @@ try {
     await p.waitForTimeout(400);
     check('the report box shows the report that is open, not an earlier one whose file came later', /the log of the second report/.test(await p.textContent('#report')), (await p.textContent('#report')).slice(0, 200));
     await p.click('#report-x');
+
+    // A report's state set while an answer of the statistics is on its way (asked before the change, so it still
+    // says Open): the report stays as the admin set it. (The owner, 12 December 2026: set to Ask Claude, "still
+    // visible like it's not". In production that answer took most of a minute, so nearly every change met one.)
+    {
+      const openRow = (text) => p.locator('#reports tr.rep', { hasText: text });
+      const chipN = async (k) => (await p.locator(`#err-states [data-es="${k}"] .n`).textContent()).trim();
+      let hand;
+      mode = { late: new Promise((r) => { hand = r; }) };
+      await p.click('#refresh');
+      await p.waitForTimeout(300);
+      await openRow('No id here').locator('select[data-state]').selectOption('claude');
+      await p.waitForFunction(() => ![...document.querySelectorAll('#reports tr.rep')].some((tr) => /No id here/.test(tr.textContent)));
+      mode = { hold: null, change: null };
+      hand();
+      await p.waitForTimeout(500);
+      check('a state set while an older answer is on its way stays set: the report leaves Open and counts under Ask Claude',
+        await openRow('No id here').count() === 0 && await chipN('claude') === '1', `in Open: ${await openRow('No id here').count()}, Ask Claude ${await chipN('claude')}`);
+      await p.click('#err-states [data-es="claude"]');
+      check('and it shows under Ask Claude, with that state chosen', await openRow('No id here').locator('select[data-state]').inputValue().catch(() => 'not there') === 'claude');
+      // Several reports at once: tick them (or all that show), choose a state, Set state.
+      await p.click('#err-states [data-es="all"]');
+      const tick = (text) => openRow(text).locator('input[data-pick]');
+      check('no selection: no bar', await p.locator('#err-picked').isHidden() && await p.locator('#reports input[data-pick]').count() === 2);
+      await tick('No id here').check();
+      check('one report ticked: the bar counts it', (await p.textContent('#pick-count')).trim() === '1 selected' && await p.locator('#err-picked').isVisible(), await p.textContent('#pick-count'));
+      mode = { hold: null, change: (d) => { d.totals.people = 666; d.reports[0].browser = 'Another browser'; return d; } };
+      await p.click('#refresh');
+      await p.waitForFunction(() => document.getElementById('n-people').textContent === '666');
+      await p.waitForTimeout(200);
+      mode = { hold: null, change: null };
+      check('the selection stays through a refresh with news', await tick('No id here').isChecked() && !(await tick('The game stopped at the start').isChecked())
+        && (await p.textContent('#pick-count')).trim() === '1 selected', await p.textContent('#pick-count'));
+      check('Select all: half ticked shows as such', await p.evaluate(() => document.getElementById('pick-all').indeterminate));
+      await p.click('#pick-shown');
+      check('Select all shown (the bar\'s button, for a phone, which has no table head)', await tick('The game stopped at the start').isChecked() && await p.isChecked('#pick-all'));
+      await p.uncheck('#pick-all');
+      await tick('No id here').check();
+      await p.check('#pick-all');
+      check('Select all the reports shown', await tick('The game stopped at the start').isChecked() && (await p.textContent('#pick-count')).trim() === '2 selected', await p.textContent('#pick-count'));
+      // The server refuses once: said, and the reports stay ticked.
+      let refuse = true;
+      await c.route('**/api/admin/errors', async (route) => {
+        if (route.request().method() === 'PUT' && refuse) { refuse = false; await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"the states could not be read; try again"}' }); } else await route.continue();
+      });
+      await p.selectOption('#pick-state', 'fixed');
+      await p.click('#pick-set');
+      await p.waitForSelector('#pick-msg:not([hidden])');
+      check('not saved: the page says how many and why, and the reports stay ticked', /^0 reports set to Fixed\. 2 not saved: the states could not be read/.test(await p.textContent('#pick-msg'))
+        && (await p.textContent('#pick-count')).trim() === '2 selected', await p.textContent('#pick-msg'));
+      await p.click('#pick-set');
+      await p.waitForFunction(() => /^2 reports set to Fixed\.$/.test(document.getElementById('pick-msg').textContent));
+      const fixed = await (await fetch(`${BASE}/api/admin/errors`, { headers: auth })).json();
+      check('Set state: every ticked report has it, on the server and in the list; the selection is done',
+        fixed.reports.length === 2 && fixed.reports.every((r) => r.state === 'fixed') && await p.locator('#err-picked').isHidden()
+        && (await p.locator('#reports select[data-state]').evaluateAll((l) => l.map((x) => x.value))).join() === 'fixed,fixed' && await chipN('fixed') === '2',
+        `${JSON.stringify(fixed.reports.map((r) => r.state))}, Fixed chip ${await chipN('fixed')}`);
+      await p.check('#pick-all');
+      await p.click('#pick-clear');
+      check('Clear selection', await p.locator('#err-picked').isHidden() && await p.locator('#reports input[data-pick]:checked').count() === 0);
+      await p.check('#pick-all');
+      await p.selectOption('#pick-state', 'open');
+      await p.click('#pick-set');
+      await p.waitForFunction(() => /^2 reports set to Open\.$/.test(document.getElementById('pick-msg').textContent));
+      await p.click('#err-states [data-es="open"]');
+      check('back to Open, both', await p.locator('#reports tr.rep').count() === 2);
+    }
     await p.close();
 
     // A server that takes longer than a minute to answer: the page has one request for the statistics at a time (a

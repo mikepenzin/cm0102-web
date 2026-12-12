@@ -479,8 +479,10 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (req.method === 'PUT') {
       const from = req.headers.origin;
       if (!bearer && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) { req.resume(); json(res, 403, { error: 'not from the admin page' }); return; }
-      const body = await readJson(req, 2048);
-      const r = await stats.setState(body?.key, body?.state, user?.email ?? (support ? 'support token' : 'admin token'));
+      // { keys: [...], state }: several at once (the page's selection; at most 100), { saved, failed }.
+      const body = await readJson(req, 16 << 10);
+      const by = user?.email ?? (support ? 'support token' : 'admin token');
+      const r = Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
       json(res, r.error ? r.status ?? 400 : 200, r);
       return;
     }

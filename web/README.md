@@ -429,7 +429,14 @@ comes from its account record (`cloud.accounts()`), marked "no play recorded", w
 sign-in. A search whose matches the chosen filter leaves out says so, with Show all matches. Error reports follow the
 account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: the messages that come most, then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
-without opening). A phone gets each row as a card.
+without opening). Each report has its state (Open, Fixed, No fix, No need to fix, Feature request, Ask Claude); several
+are set at once by ticking them (the box in the table's head, or Select all shown, ticks all that show), choosing a
+state and Set state: `PUT /api/admin/errors { keys, state }` (at most 100, `stats.mjs` `setStates`: one write of
+`reports/states.json`), which answers `{ saved, failed }`; the page says how many were set, and those not saved stay
+ticked. The selection is kept by report key, through the minute's refresh. A state set on the page is kept for 15 s
+over what an answer of the statistics says: an answer asked before the change, or from the other machine inside its
+10 s copy of the states, showed the report as it was before (the owner, 12 December 2026). A phone gets each row as a
+card.
 
 **How the admin page loads and refreshes (12 December 2026, `docs/research/admin-memory.md`).** The statistics and the
 part of the tab that shows are asked for first, the other parts after (their counts in the tabs come a moment later).

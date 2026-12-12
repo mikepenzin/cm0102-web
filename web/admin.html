@@ -141,6 +141,9 @@
   .group .text div:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .reports .rep td { vertical-align: top; }
   .reports .when { white-space: nowrap; }
+  #err-picked[hidden], #pick-msg[hidden] { display: none; }
+  .reports .pick { width: 28px; padding-right: 0; }
+  .reports .pick input, #pick-all { min-height: 0; width: 16px; height: 16px; padding: 0; cursor: pointer; }
   .reports .message { min-width: 260px; }
   .reports .message a { color: var(--text); text-decoration: none; }
   .reports .message a:hover { color: var(--accent); text-decoration: underline; }
@@ -273,7 +276,15 @@
       </div>
       <div class="tools" id="err-active"></div>
       <p class="status" id="errors-status"></p>
-      <table class="stack reports"><thead><tr><th>When</th><th>Who</th><th>Message</th><th>Browser</th><th></th></tr></thead><tbody id="reports"></tbody></table>
+      <div class="tools" id="err-picked" hidden>
+        <b id="pick-count" style="font-weight:500"></b>
+        <label class="small muted">Set them to <select id="pick-state" class="small" aria-label="State for the selected reports"></select></label>
+        <button id="pick-set" class="small primary">Set state</button>
+        <button id="pick-shown" class="small">Select all shown</button>
+        <button id="pick-clear" class="small">Clear selection</button>
+      </div>
+      <p class="small" id="pick-msg" role="status" hidden></p>
+      <table class="stack reports"><thead><tr><th class="pick"><input type="checkbox" id="pick-all" aria-label="Select all the reports shown"></th><th>When</th><th>Who</th><th>Message</th><th>Browser</th><th></th></tr></thead><tbody id="reports"></tbody></table>
       <div class="more-row" id="errors-more"></div>
     </div>
   </div>
@@ -410,6 +421,7 @@ const indexPeople = () => { peopleById = new Map((data.people ?? []).map((p) => 
 // minute on top of the last). The server answers 304 when nothing changed: nothing is read or drawn again.
 async function load({ auto = false } = {}) {
   if (auto && asking.stats) return;
+  const asked = Date.now();
   const r = await get('stats', '/api/admin/stats', data && statsTag ? { 'if-none-match': statsTag } : {});
   if (!r) return;
   if (!r.status) {
@@ -424,6 +436,7 @@ async function load({ auto = false } = {}) {
   if (!r.ok) { if (data) oops(`Not refreshed: the server answered ${r.status}.`); else gate(`<p class="msg bad">The server answered ${r.status}.</p>`); return; }
   statsTag = r.tag;
   data = r.body;
+  applyMine(asked);
   indexPeople();
   oops('');
   $('main').innerHTML = '';
@@ -740,6 +753,7 @@ let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', sho
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
 const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
+$('pick-state').innerHTML = STATES.map(([k, label]) => `<option value="${k}"${k === 'fixed' ? ' selected' : ''}>${label}</option>`).join('');
 const groups = (reports) => {
   const by = new Map();
   for (const r of reports) {
@@ -762,17 +776,75 @@ $('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b
 $('err-active').onclick = (e) => { const b = e.target.closest('[data-clear]'); if (b) { errState[b.dataset.clear] = null; renderErrors(); } };
 $('groups').onclick = (e) => { const b = e.target.closest('[data-group]'); if (b) { const m = shownGroups[Number(b.dataset.group)].message; errState.msg = errState.msg === m ? null : m; errState.shown = 25; renderErrors(); } };
 $('err-states').onclick = (e) => { const b = e.target.closest('[data-es]'); if (b) { errState.state = b.dataset.es; errState.shown = 25; renderErrors(); } };
+// What the admin set here, kept for a while over what an answer of the statistics says: an answer asked before the
+// change (it took most of a minute before 12 December 2026, so nearly every change met one), or one from the other
+// machine inside its 10 s copy of the states, still has the old state, and the report showed as it was before.
+const mineStates = new Map();            // report key -> { state, at }
+const KEEP_MINE = 15000;
+function applyMine(asked) {
+  for (const [key, m] of mineStates) {
+    if (m.at < asked - KEEP_MINE) { mineStates.delete(key); continue; }
+    const r = data.reports.find((x) => x.key === key);
+    if (r) r.state = m.state;
+  }
+}
+// Sets these reports to a state (PUT /api/admin/errors { keys, state }, 100 at a time): { saved: [key], failed:
+// [{ key, error }] }. A saved one changes in the list the page has now, whichever answer that is.
+async function saveStates(keys, state) {
+  const saved = [], failed = [];
+  for (let i = 0; i < keys.length; i += 100) {
+    const part = keys.slice(i, i + 100);
+    try {
+      const res = await fetch('/api/admin/errors', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ keys: part, state }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      saved.push(...body.saved); failed.push(...body.failed);
+    } catch (err) { failed.push(...part.map((key) => ({ key, error: err.message }))); }
+  }
+  for (const key of saved) {
+    mineStates.set(key, { state, at: Date.now() });
+    const r = data.reports.find((x) => x.key === key);
+    if (r) r.state = state;
+  }
+  return { saved, failed };
+}
 $('reports').onchange = async (e) => {
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { pick.checked ? picked.add(pick.dataset.pick) : picked.delete(pick.dataset.pick); $('pick-msg').hidden = true; renderPicked(); return; }
   const sel = e.target.closest('[data-state]');
   if (!sel) return;
   const r = data.reports[Number(sel.dataset.state)], was = r.state ?? 'open';
   sel.disabled = true;
-  try {
-    const res = await fetch('/api/admin/errors', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, state: sel.value }) });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
-    r.state = sel.value;
-  } catch (err) { sel.value = was; alert(`The state was not saved: ${err.message}`); }
+  const { failed } = await saveStates([r.key], sel.value);
+  if (failed.length) { sel.value = was; alert(`The state was not saved: ${failed[0].error}`); }
   sel.disabled = false;
+  renderErrors();
+};
+// The selection: reports ticked in the list, set to one state together. It is kept by report key, so it stays through
+// the minute's refresh, a filter and "Show more"; a report that left the page's list leaves it.
+const picked = new Set();
+let shownKeys = [];
+function renderPicked() {
+  const n = picked.size, shown = shownKeys.filter((k) => picked.has(k)).length;
+  $('err-picked').hidden = !n;
+  $('pick-count').textContent = n ? `${n} selected${shown < n ? ` (${n - shown} not in the list below)` : ''}` : '';
+  $('pick-all').checked = shownKeys.length > 0 && shown === shownKeys.length;
+  $('pick-all').indeterminate = shown > 0 && shown < shownKeys.length;
+  for (const box of $('reports').querySelectorAll('[data-pick]')) box.checked = picked.has(box.dataset.pick);
+}
+$('pick-all').onchange = (e) => { for (const k of shownKeys) e.target.checked ? picked.add(k) : picked.delete(k); $('pick-msg').hidden = true; renderPicked(); };
+$('pick-clear').onclick = () => { picked.clear(); renderPicked(); };
+$('pick-shown').onclick = () => { for (const k of shownKeys) picked.add(k); renderPicked(); };   // a phone has no table head, so no box for all there
+$('pick-set').onclick = async () => {
+  const keys = [...picked], state = $('pick-state').value, label = STATES.find(([k]) => k === state)[1];
+  if (!keys.length) return;
+  $('pick-set').disabled = true;
+  const { saved, failed } = await saveStates(keys, state);
+  $('pick-set').disabled = false;
+  for (const key of saved) picked.delete(key);            // those not saved stay ticked, to try again
+  $('pick-msg').hidden = false;
+  $('pick-msg').className = `small ${failed.length ? 'bad' : 'muted'}`;
+  $('pick-msg').textContent = `${saved.length} ${saved.length === 1 ? 'report' : 'reports'} set to ${label}.${failed.length ? ` ${failed.length} not saved: ${failed[0].error}.` : ''}`;
   renderErrors();
 };
 $('errors-more').onclick = () => { errState.shown += 25; renderErrors(); };
@@ -837,13 +909,15 @@ function renderErrors() {
     errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
   $('err-active').hidden = !errState.msg && !errState.who;
   const page = list.slice(0, errState.shown);
+  shownKeys = page.map((r) => r.key);
+  for (const key of picked) if (!all.some((r) => r.key === key)) picked.delete(key);
   $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the newest first` : '';
   // A report's row, and the answer box under it as a row of its own (what the admin types there stays in its
   // element while the report's row above is drawn again: its "3 min ago" changes each minute).
   const indexOf = new Map(all.map((r, i) => [r, i]));
   setRows($('reports'), page.length ? page.flatMap((r) => {
     const i = indexOf.get(r);
-    return [[r.key, `<tr class="rep"><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
+    return [[r.key, `<tr class="rep"><td class="pick"><input type="checkbox" data-pick="${esc(r.key)}" aria-label="Select this report"></td><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
       <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
       <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
         r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
@@ -852,16 +926,17 @@ function renderErrors() {
       <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
         <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
         <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>`],
-      ...(errState.answering === r.key ? [[`${r.key} answer`, `<tr class="answer-box"><td colspan="5"><label class="small" for="answer-text-${i}">Your answer to this report</label>
+      ...(errState.answering === r.key ? [[`${r.key} answer`, `<tr class="answer-box"><td colspan="6"><label class="small" for="answer-text-${i}">Your answer to this report</label>
         <textarea id="answer-text-${i}" data-answer-text="${i}" maxlength="2000">${esc(r.answer?.text ?? '')}</textarea>
         <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
           No personal data: no names, emails or saved game names. At most 2000 characters.</p>
         <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
           <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>`]] : [])];
-  }) : [['!none', `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`]]);
+  }) : [['!none', `<tr><td colspan="6" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`]]);
   // An answer box built again (the list moved) gets what the admin had typed.
   const box = errState.draft === null ? null : $('reports').querySelector('[data-answer-text]');
   if (box && box.value !== errState.draft) box.value = errState.draft;
+  renderPicked();
   setHtml($('errors-more'), list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '');
 }
 DRAW.errors = renderErrors;

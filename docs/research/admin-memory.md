@@ -109,6 +109,12 @@ Found by reading and reproduced by checks in `test/early-check.mjs` (each failed
    came later it filled the box under the second's title, and Copy copied it.
 6. **Members lost what was typed.** An account id typed into a Link box was wiped at the next minute's refresh.
 
+7. **A report's state came back.** Set to Ask Claude, the report showed Open again (the owner, the same day). The
+   statistics' answer that was on its way had been asked before the change; when it came, it replaced the list. On
+   main that answer took most of a minute, so nearly every change met one. The other machine's 10 s copy of the states
+   does the same for a refresh soon after. Now what the admin set is kept for 15 s over what an answer says. The index
+   (`data-state`) was right: it is the row's place in `data.reports`, and a row whose place moves is built again.
+
 Also: an address of no tab (`#nothing`) opened Overview and kept the wrong address; now it says `#overview`.
 
 Checked and found right: a reload on any of the eight tabs stays there; Back and Forward change tabs; each part draws
@@ -143,6 +149,9 @@ Page (`admin.html`):
 
 Nothing an admin could see or do is taken away. Two things read differently: the counts in the other tabs come a moment
 after the tab that shows, and "Updated 12:34" is the time of the last check when nothing had changed.
+
+Added on the owner's request the same day: **several reports to one state at once** in Error reports (a box a
+report, the head's box or Select all shown, one state control). `PUT /api/admin/errors { keys, state }`, at most 100.
 
 ## 6. Left
 
