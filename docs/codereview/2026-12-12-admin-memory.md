@@ -102,6 +102,25 @@ Fixed at `d32a7add` (claude/admin-memory), by the first suggestion: `plansOf` no
   all ok; the probe's server mode as before (statistics 0.20 s and 8 store requests, 5.0 s and 2,367 on the first
   request after a start).
 
+### Reviewer verdict (2026-12-12 09:59 UTC): Fixed
+
+Checked at `d32a7add` (commit `d32a7ad`):
+- `prime` is gone. `plansOf` passes its own `reads` to `planOfSub(sub, false, reads)` → `planOf(…, { reads })`. Nothing
+  of a list is written into `accounts`, `grants`, `memberLinks`, `prizes` or `members`. The only writes to those maps
+  are the default readers' own, and only for a record the list failed to read (read fresh from the store, which is
+  correct).
+- Equivalence: `planOf`'s membership read is now `memberAt(memberKey(email))`, with `email` trimmed and lowercased.
+  The old `member()` did `normalEmail` (`billing.mjs` 20: the same trim and lowercase) and returned null without
+  `coffee` or an email, and the new guard does the same. The linked read keeps its `coffee` guard. The prize window
+  is one function (`prizeNow`) for both paths. The snapshot's records are passed by reference, but `planOfSub` only
+  copies fields out of `planOf`'s answer, so nothing the admin is given aliases them.
+- Fail-first: with `c599fe8c`'s `cloud.mjs`, tests 8, 9 and 10 of `adminlists.test.js` fail: my test, the real
+  `DELETE /api/account` with the old cookie, and the lagging members list. With the fix the file passes 10/10.
+- `npm test` 696 tests, 690 pass, 0 fail. `cloud-check.mjs` and `early-check.mjs` all ok, run here.
+- CI Web run 48959871665 on `d32a7add`: unit, cloud and draw, christmas, the vault/early group and the review group
+  passed. The page check was cancelled, because the branch moved on to `497dc03`. That head is not reviewed here; the
+  orchestrator announced it separately.
+
 ## On the orchestrator's questions
 
 - **Wrong level, or a leak between accounts.** The cache is keyed per account and per record key exactly as
