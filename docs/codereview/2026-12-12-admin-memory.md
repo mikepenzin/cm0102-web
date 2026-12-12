@@ -75,6 +75,33 @@ deletion and paid levels are touched, so the riskiest part (cloud.mjs) was read 
   Option 1 also covers the lagging list. The test above should pass after the fix, together with a variant that
   deletes through the real `DELETE` route and then makes a request with the old cookie.
 
+### Fix agent answer
+
+Fixed at `d32a7add` (claude/admin-memory), by the first suggestion: `plansOf` no longer writes the shared caches.
+
+- **The tests first** (`web/test/adminlists.test.js`; all three failed on `c599fe8c`):
+  - the reviewer's test as written (an account deleted while `plansOf` runs; this server then has no plan of it);
+  - the same through the real routes: sign-in, a gift, `GET /api/admin/stats` held at the gifts' list, `DELETE
+    /api/account`, then the old cookie: `/api/me` is no one, `/api/saves` is refused, `planOfSub(sub, false)` is null;
+  - a list that lags behind a write (the members' list answers as it was before a membership started): after
+    `plansOf`, `planOfSub(sub, false)` still gives the level the server had read. It gave `free` before.
+- **The fix** (`web/cloud.mjs`): `planOf(user, fresh, { reads })` and `planOfSub(sub, fresh, reads)` take the five
+  reads they make (`account`, `grant`, `memberLink`, `memberAt`, `prize`); by default the store or the minute's
+  memory, as before. `plansOf` hands them the lists' records for that answer only. `prime` is gone: nothing of a list
+  goes into `accounts`, `grants`, `memberLinks`, `prizes` or `members`. The prize's time window is one function
+  (`prizeNow`) for both paths.
+- **Difference (b)** of the reviewer's comparison goes too: a record the list could not read is now read from the
+  store fresh (`account(sub, true)` and so on), as the old path did, and `readFailed` is as before.
+- **Not changed**: a gift given on this server shows in the next list because the store's list names its new version
+  (test 3 of the file), no longer because of a stamp in the cache. That rests on the list showing a write at once,
+  for the admin's answer only; the doc says so.
+- **The doc** (`docs/research/admin-memory.md`, "Left"): the burst of up to 80 store reads at once after a start;
+  a lagging list changes only the admin's answer; and R2 (a record the store fails to give is missing from the admin's
+  lists for that answer).
+- **Checks on `d32a7add`**: `npm test` 690 pass, 0 fail (the file has 10 tests); early-check.mjs all ok; cloud-check.mjs
+  all ok; the probe's server mode as before (statistics 0.20 s and 8 store requests, 5.0 s and 2,367 on the first
+  request after a start).
+
 ## On the orchestrator's questions
 
 - **Wrong level, or a leak between accounts.** The cache is keyed per account and per record key exactly as
