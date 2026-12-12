@@ -12,6 +12,8 @@
 //   TICK=60000 (soak: the page's minute as this many real ms; 60000 is real time)
 // server: each /api/admin endpoint alone: its time, the store requests it makes, its size.
 // load: each tab opened in a new browser: first paint, the tab's content, the last answer of the server, heap, DOM.
+// rss: as soak, with nothing attached to the page (the honest reading of a tab left open): the renderer's RssAnon
+//       each minute, and the heap and DOM once at the end.
 // soak: each tab open for MIN minutes in its own browser: each minute the renderer's memory (/proc), JS heap, DOM
 //       nodes, listeners, and the requests it made; a forced collection at the end.
 import { createRequire } from 'node:module';
@@ -20,6 +22,7 @@ import { readFileSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from 'n
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import http from 'node:http';
+import { spawn } from 'node:child_process';
 const E = process.env;
 const REPO = resolve(E.REPO ?? new URL('../../..', import.meta.url).pathname);
 const imp = (f) => import(`${REPO}/web/${f}`);
@@ -161,6 +164,8 @@ if (N('LIVE', 20)) setInterval(() => {
   const all = Object.values(stats.data.people);
   for (let k = 0; k < N('LIVE', 20); k++) { const p = all[Math.floor(Math.random() * all.length)]; p.last = Date.now(); p.seconds += 60; }
 }, 15000).unref();
+// MODE=rss: the browser is started by hand with no way to send the token, so here every request is the admin's.
+if (MODE === 'rss') server.prependListener('request', (req) => { req.headers.authorization = `Bearer ${TOKEN}`; });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 
@@ -256,6 +261,44 @@ try {
       save();
     }
     console.log('server, per request (last tab):'); for (const s of served) console.log(`  ${s.path.padEnd(28)} ${String(s.ms).padStart(6)} ms  ${String(s.store).padStart(6)} store requests  ${r1(s.bytes / 1024)} KB`);
+  } else if (MODE === 'rss') {
+    // Each tab in a Chrome of its own, started by hand with the address and nothing attached to the page (a DevTools
+    // session keeps each answer's body, some 3 MB a minute here, which the soak mode then counts as the page's).
+    // Each minute the renderer's RssAnon; at the end a session is attached for a forced collection, the heap and DOM.
+    const chrome = E.CHROME ?? chromium.executablePath();
+    const tabs = TABS.map((tab) => {
+      const dir = mkdtempSync(join(tmpdir(), 'admin-rss-')), mark = `${MARK}-${tab}-rss`;
+      const proc = spawn(chrome, [`--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-sandbox', '--no-first-run', '--headless=new', '--window-size=1440,900', mark, `${BASE}/admin#${tab}`], { stdio: 'ignore' });
+      return { tab, dir, mark, proc, samples: [] };
+    });
+    result.tabs = Object.fromEntries(tabs.map((t) => [t.tab, t.samples]));
+    await new Promise((r) => setTimeout(r, N('WARM', 90000)));          // every part has its first answer (55 s before the fix)
+    if (E.ALL) for (const t of tabs.filter((x) => x.tab === 'people')) {   // "Show all" pressed through a session that is then closed
+      const b = await chromium.connectOverCDP(`http://127.0.0.1:${readFileSync(join(t.dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]}`);
+      await b.contexts()[0].pages()[0].click('#people-more [data-more="all"]');
+      await b.close();
+      await new Promise((r) => setTimeout(r, 10000));
+    }
+    for (let min = 0; min <= MIN; min++) {
+      if (min) await new Promise((r) => setTimeout(r, 60000));
+      for (const t of tabs) t.samples.push({ min, RssAnon: renderers(t.mark)[0]?.RssAnon ?? null });
+      console.log(`${String(min).padStart(3)} min  ` + tabs.map((t) => `${t.tab} rss ${t.samples.at(-1).RssAnon}`).join(' | '));
+      save();
+    }
+    for (const t of tabs) {
+      try {
+        const port = readFileSync(join(t.dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+        const b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`), page = b.contexts()[0].pages()[0], cdp = await b.contexts()[0].newCDPSession(page);
+        await cdp.send('Performance.enable');
+        const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
+        await cdp.send('HeapProfiler.collectGarbage'); await new Promise((r) => setTimeout(r, 1000));
+        const m2 = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
+        t.samples.push({ min: 'gc', RssAnon: renderers(t.mark)[0]?.RssAnon ?? null, jsBefore: r1(m.JSHeapUsedSize / MB), js: r1(m2.JSHeapUsedSize / MB), nodes: m2.Nodes, listeners: m2.JSEventListeners,
+          rows: await page.evaluate(() => document.querySelectorAll('#people tr.person, #reports tr.rep, #member-rows tr, #view-members tbody tr').length), tab: await page.evaluate(() => document.body.dataset.tab) });
+      } catch (e) { t.samples.push({ min: 'gc', error: e.message }); }
+      t.proc.kill('SIGKILL'); rmSync(t.dir, { recursive: true, force: true });
+    }
+    console.log('after GC  ' + tabs.map((t) => { const x = t.samples.at(-1); return `${t.tab} rss ${x.RssAnon} js ${x.js} (${x.jsBefore} before) nodes ${x.nodes} lis ${x.listeners}`; }).join(' | '));
   } else if (MODE === 'soak') {
     const tabs = await Promise.all(TABS.map(async (tab) => {
       const b = await open(tab, '-soak');
