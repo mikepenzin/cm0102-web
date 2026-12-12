@@ -653,9 +653,11 @@ def moved_words(ref, this, regions):
                     break
             else:
                 # The word that ends at this byte, moved by the heap's shift the other way (NEGATED).
-                o, heap = i - 3, next((d for nm, lo, hi, d in regions if nm == "heap"), None)
-                if heap is not None and o >= covered and o + 4 <= n and \
-                        struct.unpack_from("<I", this, o)[0] == (struct.unpack_from("<I", ref, o)[0] - heap) & 0xffffffff:
+                # Its negative must be an address of the reference's heap (a small number less a heap address).
+                o, heap = i - 3, next(((lo, hi, d) for nm, lo, hi, d in regions if nm == "heap"), None)
+                was = struct.unpack_from("<I", ref, o)[0] if o >= 0 and o + 4 <= n else 0
+                if heap is not None and o >= covered and o + 4 <= n and heap[0] <= (-was) & 0xffffffff < heap[1] and \
+                        struct.unpack_from("<I", this, o)[0] == (was - heap[2]) & 0xffffffff:
                     counts[NEGATED] = counts.get(NEGATED, 0) + 1
                     covered = o + 4
                 else:

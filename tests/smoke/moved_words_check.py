@@ -53,6 +53,9 @@ check("a word that moved by the heap's shift the other way is its own kind", cou
 counts, other, _, _ = smoke_run.moved_words(words(0x8C9C0001), words(0xCC9C0002), REGIONS)
 check("with another changed byte it is a difference", other > 0, (counts, other))
 check("at most a few of them are accepted in a save", smoke_run.NEGATED_MAX <= 4)
+# Only when its negative is an address of the reference's heap: a small number that grew by 1 GB is a difference.
+counts, other, _, _ = smoke_run.moved_words(words(0x20), words(0x40000020), REGIONS)
+check("0x20 that became 0x40000020 is a difference, not that kind", other > 0 and smoke_run.NEGATED not in counts, (counts, other))
 
 counts, other, _, _ = smoke_run.moved_words(b"abcd", b"abcde", REGIONS)
 check("files of two sizes differ", other == -1)
