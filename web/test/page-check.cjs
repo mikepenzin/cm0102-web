@@ -354,6 +354,103 @@ const NO_CARD = { timeout: 300 };
       check('?ticksleep=0: the engine\'s own sleep runs, as before', await pg.evaluate(() => window.__sleeps > 3 && window.__tick.made === 0));
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await start();
+      // The busy sign while the game only waits (ui.js mountBusy): it rests after ten seconds of nothing, goes again
+      // at the player's input, and then shows when the thread is held, as it always did.
+      await pg.mouse.move(300, 300);
+      check('the busy sign goes while something happens', await pg.evaluate(() => !document.getElementById('busy').classList.contains('rest')));
+      const rested = await pg.waitForFunction(() => document.getElementById('busy').classList.contains('rest'), null, { timeout: 20000 }).then(() => true, () => false);
+      check('a JSPI engine that only waits: after ten seconds of nothing the busy sign rests (no animation runs on it)', rested
+        && await pg.evaluate(() => document.getElementById('busy').getAnimations({ subtree: true }).every((a) => a.playState === 'paused')
+          && getComputedStyle(document.getElementById('busy')).opacity === '0'),
+        JSON.stringify(await pg.evaluate(() => document.getElementById('busy').getAnimations({ subtree: true }).map((a) => a.playState))));
+      {
+        const cast = await c.newCDPSession(pg);
+        const frames = [];
+        cast.on('Page.screencastFrame', (f) => { frames.push({ t: Date.now(), data: f.data }); cast.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+        const pill = await pg.evaluate(() => { const r = document.getElementById('busy').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth }; });
+        await cast.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+        await pg.waitForTimeout(600);
+        await pg.mouse.move(320, 310);                          // the player's input comes before the work it asks for
+        const heldAt = Date.now();
+        pg.evaluate(() => { const end = Date.now() + 3600; while (Date.now() < end); }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 3300));
+        const free = frames.filter((f) => f.t <= heldAt).at(-1), held = frames.filter((f) => f.t > heldAt + 2300).at(-1);
+        await pg.waitForTimeout(900);
+        await cast.send('Page.stopScreencast').catch(() => {});
+        const differs = free && held ? await pg.evaluate(async ({ a, b, pill }) => {
+          const load = async (d) => createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob());
+          const [ia, ib] = [await load(a), await load(b)];
+          const k = ia.width / pill.vw, x = Math.round(pill.x * k), y = Math.round(pill.y * k), w = Math.round(pill.w * k), h = Math.round(pill.h * k);
+          const px = (img) => { const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d'); g.drawImage(img, x, y, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+          const pa = px(ia), pb = px(ib);
+          let sum = 0;
+          for (let i = 0; i < pa.length; i += 4) sum += Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
+          return sum / (pa.length / 4);
+        }, { a: free.data, b: held.data, pill }) : -1;
+        check('after a rest: input, then the thread held for seconds: the Working sign shows; it is gone when the thread is free',
+          differs > 12 && (await pg.evaluate(() => getComputedStyle(document.getElementById('busy')).opacity)) === '0',
+          `frames ${frames.length}, the sign's place differs by ${differs.toFixed?.(1) ?? differs} a pixel`);
+        await cast.detach().catch(() => {});
+      }
+      // The sound while nothing sounds (ui.js quietSound), with the browser's real nodes: a node as SDL makes it, whose
+      // handler gives zeros, then a sound whose samples count up. A second node records what reaches the output.
+      const sound = await pg.evaluate(async () => {
+        const ctx = new AudioContext();
+        await ctx.resume();
+        const src = ctx.createScriptProcessor(1024, 0, 2), rec = ctx.createScriptProcessor(1024, 2, 2);
+        const r = { state: ctx.state, events: 0, asks: 0, heard: [], second: true };
+        let left = 0, next = 1;
+        src.onaudioprocess = (e) => {
+          if (e instanceof AudioProcessingEvent) r.events++; else r.asks++;
+          const n = e.outputBuffer.getChannelData(0).length;
+          for (let ch = 0; ch < 2; ch++) { const d = e.outputBuffer.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = left > 0 ? (next + i) / 1e6 : 0; }
+          if (left > 0) { left--; next += n; }
+        };
+        rec.onaudioprocess = (e) => {
+          const a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1);
+          for (let i = 0; i < a.length; i++) { if (a[i]) r.heard.push(Math.round(a[i] * 1e6)); if (a[i] !== b[i]) r.second = false; }
+        };
+        src.connect(rec); rec.connect(ctx.destination);
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        await wait(4500);
+        const [e1, a1] = [r.events, r.asks];
+        await wait(1500);
+        r.restEvents = r.events - e1; r.restAsks = r.asks - a1;         // in 1.5 s of rest
+        left = 40;                                                      // a sound of 40 blocks (about a second)
+        await wait(3000);
+        r.afterEvents = r.events - e1;
+        await wait(3500);
+        const e2 = r.events;
+        await wait(1000);
+        r.restAgain = r.events - e2;
+        src.disconnect(); rec.disconnect(); await ctx.close();
+        const want = 40 * 1024;
+        r.whole = r.heard.length === want && r.heard.every((v, i) => v === i + 1);
+        r.heard = r.heard.length;
+        return r;
+      });
+      check('the sound, nothing sounding: after three seconds the node gets no events, and the page asks for the blocks itself',
+        sound.state === 'running' && sound.restEvents === 0 && sound.restAsks > 40, JSON.stringify(sound));
+      check('the sound after a silence: every sample reaches the output, in order, through the node\'s own events; then it rests again',
+        sound.whole && sound.second && sound.afterEvents >= 40 && sound.restAgain === 0, JSON.stringify(sound));
+      await pg.goto(`http://127.0.0.1:${PORT}/?busyrest=0&soundrest=0`);
+      await start();
+      await pg.waitForTimeout(12000);
+      check('?busyrest=0 and ?soundrest=0: the sign never rests and the sound\'s node keeps its events, as before',
+        await pg.evaluate(async () => {
+          if (document.getElementById('busy').classList.contains('rest')) return false;
+          const ctx = new AudioContext(); await ctx.resume();
+          const src = ctx.createScriptProcessor(1024, 0, 2); let events = 0, asks = 0;
+          src.onaudioprocess = (e) => { if (e instanceof AudioProcessingEvent) events++; else asks++; };
+          src.connect(ctx.destination);
+          await new Promise((ok) => setTimeout(ok, 4500));
+          const at = events;
+          await new Promise((ok) => setTimeout(ok, 1000));
+          src.disconnect(); await ctx.close();
+          return events - at > 20 && asks === 0;
+        }));
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await start();
       await pg.reload();
       await pg.waitForFunction(() => document.readyState === 'complete');
       check('a reload of the page ends the parked engine before the page goes',

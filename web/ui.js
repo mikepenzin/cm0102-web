@@ -42,11 +42,25 @@ export function calmNumberWheel(root = document) {
 // that would fade in after BUSY_MS, and a timer sets it back to its start four times a second. While the page's
 // thread is free the sign never shows; when the thread is held, the timer stops and the browser's compositor, which
 // goes on without the thread, plays the animation to its end.
-export const BUSY_MS = 1500;
-export function mountBusy(el) {
-  if (!el || !el.animate) return;
+// Each setting back costs Chrome a new style and frame, whose objects it frees only in a full collection, and an idle
+// game causes none (1.5 MB a minute, docs/research/idle-memory-growth.md). So the sign rests (its animation paused at
+// the start, its spinner too: class rest) once nothing has happened for BUSY_REST_MS, where the caller allows it
+// (mayRest: a JSPI engine, whose sleeps the page sees). What happens: the player's input (it comes before the work it
+// asks for), and note() from the caller (the engine at work). At either the sign is set going again, as before.
+export const BUSY_MS = 1500, BUSY_REST_MS = 10000;
+const BUSY_INPUT = ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'focus'];
+export function mountBusy(el, { restAfter = BUSY_REST_MS, now = () => performance.now(), set = (f, ms) => setInterval(f, ms),
+  clear = (id) => clearInterval(id), listen = (type, f) => addEventListener(type, f, { capture: true, passive: true }) } = {}) {
+  if (!el || !el.animate) return { note() {}, mayRest() {}, resting: () => false };
   const anim = el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: BUSY_MS, fill: 'forwards' });
-  setInterval(() => { anim.currentTime = 0; }, 250);
+  let timer = null, last = now(), may = false;
+  const rest = () => { clear(timer); timer = null; anim.pause(); anim.currentTime = 0; el.classList.add('rest'); };
+  const beat = () => { anim.currentTime = 0; if (may && now() - last >= restAfter) rest(); };
+  const go = () => { el.classList.remove('rest'); anim.currentTime = 0; anim.play(); timer = set(beat, 250); };
+  const note = (t) => { last = t ?? now(); if (timer === null) go(); };
+  for (const type of BUSY_INPUT) listen(type, () => note());
+  go();
+  return { note, mayRest(yes = true) { may = yes; last = now(); }, resting: () => timer === null };
 }
 
 // Asks before the page is left while a game runs: what was played since the last save would be lost. It also keeps the
@@ -126,6 +140,73 @@ export function workerTimer(makeWorker = () => new Worker(URL.createObjectURL(ne
     if (!worker) return null;
     return new Promise((resolve) => { const id = ++next; waiting.set(id, resolve); worker.postMessage({ id, ms: Math.max(0, ms | 0) }); });
   };
+}
+
+// The sound while nothing sounds. SDL asks the page for samples through a ScriptProcessorNode: an event for every
+// block (43 a second), sound or not, and Chrome frees an event's objects only in a full collection, which an idle game
+// does not cause (0.5 MB a minute, docs/research/idle-memory-growth.md). So after SOUND_REST_MS of blocks that are all
+// zero the node is taken off its output (no events then), and the page asks SDL for the blocks itself, at the same
+// rate, into buffers of its own that it uses again: the game's mixer is asked as before (a sound with no voice
+// playing takes nothing from it). The first block that is not silent is kept, the node goes back on its output, and
+// its next event gets the kept block; every later event asks SDL as before. So a sound after a silence has every
+// sample, in order, through SDL's own path, and starts a block or two later (some hundredths of a second).
+// restingSound wraps one node; quietSound wraps every output node an AudioContext makes from now on.
+export const SOUND_REST_MS = 3000;
+export function restingSound(node, { frames, channels, rate, restAfter = SOUND_REST_MS, state = () => 'running', hidden = () => false,
+  now = () => performance.now(), set = (f, ms) => setInterval(f, ms), clear = (id) => clearInterval(id) }) {
+  let proto = node, own = null;
+  while (proto && !(own = Object.getOwnPropertyDescriptor(proto, 'onaudioprocess'))) proto = Object.getPrototypeOf(proto);
+  if (!own?.set) return null;
+  const blockMs = frames / rate * 1000, restBlocks = Math.ceil(restAfter / blockMs);
+  const connect = node.connect.bind(node), disconnect = node.disconnect.bind(node);
+  const mine = Array.from({ length: channels }, () => new Float32Array(frames));
+  const ask = { outputBuffer: { numberOfChannels: channels, length: frames, sampleRate: rate, getChannelData: (c) => mine[c] } };
+  let handler = null, live = true, silent = 0, kept = null, timer = null, due = 0;
+  const outs = [];
+  const quiet = (data) => { for (let i = 0; i < data.length; i++) if (data[i] !== 0) return false; return true; };
+  const wake = () => { live = true; silent = 0; clear(timer); timer = null; for (const a of outs) connect(...a); };
+  const rest = () => { live = false; disconnect(); due = now(); timer = set(peek, Math.max(4, blockMs / 2)); };
+  // One block from SDL into the page's own buffers; true when the node went back on its output for it.
+  const pull = () => {
+    for (const d of mine) d.fill(0);
+    handler.call(node, ask);
+    if (mine.every(quiet)) return false;
+    kept = mine.map((d) => d.slice());
+    wake();
+    return true;
+  };
+  function peek() {
+    const t = now();
+    if (live || !handler || state() !== 'running') { due = t; return; }
+    const most = hidden() ? 100 : 4;                  // a hidden tab's timer comes once a second; a held thread loses blocks, as events did
+    if (t - due > most * blockMs) due = t - most * blockMs;
+    while (!live && t - due >= blockMs) { due += blockMs; pull(); }
+  }
+  own.set.call(node, (e) => {
+    if (!handler) return;
+    if (!live) { pull(); return; }                    // an event still on its way after the node was taken off
+    if (kept) { for (let c = 0; c < channels; c++) e.outputBuffer.getChannelData(c).set(kept[c]); kept = null; return; }
+    handler.call(node, e);
+    for (let c = 0; c < channels; c++) if (!quiet(e.outputBuffer.getChannelData(c))) { silent = 0; return; }
+    if (++silent >= restBlocks && outs.length) rest();
+  });
+  Object.defineProperty(node, 'onaudioprocess', { configurable: true, get: () => handler, set: (f) => { handler = typeof f === 'function' ? f : null; } });
+  node.connect = (...a) => { outs.push(a); return live ? connect(...a) : a[0]; };
+  node.disconnect = (...a) => { outs.length = 0; if (!live) wake(); return disconnect(...a); };
+  return { resting: () => !live };
+}
+export function quietSound(scope = globalThis) {
+  const proto = (scope.BaseAudioContext ?? scope.AudioContext ?? scope.webkitAudioContext)?.prototype;
+  const real = proto?.createScriptProcessor;
+  if (typeof real !== 'function') return false;
+  proto.createScriptProcessor = function (frames, ins, outs) {
+    const node = real.call(this, frames, ins, outs);
+    try {
+      if (!ins && outs) restingSound(node, { frames: node.bufferSize, channels: outs, rate: this.sampleRate, state: () => this.state, hidden: () => scope.document?.hidden });
+    } catch { /* the node as the browser made it */ }
+    return node;
+  };
+  return true;
 }
 
 // The engine's short sleeps in view. A game that waits for the player sleeps 1 ms at each input poll (user32.c), about

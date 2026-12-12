@@ -31,7 +31,7 @@ import { mountCards } from './cards.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
-import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, tickTimer, toast, workerTimer } from './ui.js';
+import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
@@ -568,7 +568,9 @@ $('right-click').onclick = () => {
   setRightButton(on);
   if (on) toast(t('Tap the game: that tap is a right click'), { ms: 2500 });
 };
-mountBusy($('busy'));
+// ?busyrest=0 and ?soundrest=0 in the address: the busy sign never rests, the sound's node stays on its output, as
+// before (to compare, docs/research/idle-memory-growth.md).
+const busy = mountBusy($('busy'));
 calmNumberWheel();
 fitBar($('bar'), $('app'));                            // icons only when the buttons do not fit in one row
 
@@ -1562,6 +1564,7 @@ const hiddenSleep = workerTimer();
 // takes the engine's own sleep for every length, to compare.
 const SHORT_SLEEP_MS = 16;
 const tickSleep = /[?&]ticksleep=0\b/.test(location.search) ? null : tickTimer();
+const WORK_MS = 4;
 
 // The imports of the engine (instantiateWasm): its sleep becomes one the page can end.
 function stoppableSleep(imports, unwatch) {
@@ -1569,12 +1572,19 @@ function stoppableSleep(imports, unwatch) {
   const sleep = suspendingMade.get(imports?.env?.emscripten_sleep);
   unwatch();
   if (typeof sleep !== 'function' || typeof Real !== 'function') return false;
+  // The busy sign may rest while the game only waits for the player (ui.js, mountBusy). The game at work: a sleep of
+  // 0 ms (host/web.c: rt_web_yield and rt_web_breathe, from inside its work; the wait for input sleeps 1 ms, user32.c
+  // idle_rest), or more than WORK_MS since its last sleep ended.
+  let wokeAt = 0;
+  if (!/[?&]busyrest=0\b/.test(location.search)) busy.mayRest();
   imports.env.emscripten_sleep = new Real((ms) => new Promise((resolve, reject) => {
     if (engine.letGo) { reject(new EngineLetGo()); return; }
+    const t = performance.now();
+    if (!(ms >= 1) || t - wokeAt > WORK_MS) busy.note(t);
     const wake = () => reject(new EngineLetGo());
     engine.wake = wake;
     const slept = (document.hidden && hiddenSleep(ms)) || (tickSleep && ms <= SHORT_SLEEP_MS ? tickSleep(ms) : sleep(ms));
-    slept.then((v) => { if (engine.wake === wake) engine.wake = null; resolve(v); }, reject);
+    slept.then((v) => { if (engine.wake === wake) engine.wake = null; wokeAt = performance.now(); resolve(v); }, reject);
   }));
   engine.stoppable = true;
   return true;
@@ -1712,6 +1722,7 @@ function runEngine(files, info) {
     .catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
+  if (jspi && !/[?&]soundrest=0\b/.test(location.search)) quietSound();      // ui.js: no sound events while nothing sounds
   window.Module = {
     canvas,
     ...(jspi ? { instantiateWasm: (imports, receive) => {

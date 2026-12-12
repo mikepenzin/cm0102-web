@@ -152,6 +152,7 @@ try {
   }, NEW);
   for (const name of (E.PATCH ?? '').split(',').filter(Boolean)) await ctx.addInitScript(PATCHES[name]);
   const p = await ctx.newPage();
+  p.on('pageerror', (e) => console.log('page error:', String(e.message).slice(0, 300)));
   const logText = () => p.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const query = [E.ENGINE && `engine=${E.ENGINE}`, E.OLDSLEEP && 'ticksleep=0'].filter(Boolean).join('&');
   await p.goto(`${BASE}/${query ? `?${query}` : ''}`);
