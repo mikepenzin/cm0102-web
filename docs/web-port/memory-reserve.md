@@ -650,7 +650,13 @@ layout holds 0x8C9C0001 and the new one 0xCC9C0001: it moved up by 1 GB where an
 number minus a heap address does. Every other file and byte is equal or a moved address, also in the days after it,
 so the game is the same. The comparer was not widened for it; the browser run reports it as a difference.
 
-The other runs of this layout (the same-save set, England in the browser, the page's checks) are in the handoff.
+The other checks on this layout, all passed: the same-save set from start.sav (57 runs; the desktop build as
+reference: 11,899 moved heap addresses), `--search`, the new game for 120 days (29,911 moved addresses); in the
+browser England 14 days against the old layout (20,213 moved addresses, nothing else), England with changing rules
+for 365 days (896 MB throughout, the engine's own heap unchanged), the Asyncify engine, `--host-full`,
+`breadcrumb-check.mjs` with a desktop-made save; `npm test` (673), `page-check.cjs` (179), `i18n-check.mjs`. Memory
+in the browser: 896 MB when the engine is made, on the first screen, in a new game of England and after a season;
+every league 1,056 MB in its new game and after 60 days (heap 194 MB).
 
 **The engine's own region (C105).** The Winter 2025 database of the site's library (79 MB of files, the largest
 set players use), England, changing rules on, in the browser: the engine's own heap reaches 0x095C0000, 134 MB of
