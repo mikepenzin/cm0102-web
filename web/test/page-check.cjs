@@ -289,6 +289,84 @@ const NO_CARD = { timeout: 300 };
           (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 160));
         await c.close();
       }
+      // The hop (the owner's iPhone, 12 December 2026: a tab opened by window.open runs in the old process; a page that
+      // goes to the site's other address and is sent straight back gets a fresh one). files.json names the other
+      // address (here localhost, played by the check: a redirect back, as the server's /hop). The first load's engine
+      // is refused: the page hops once, by itself, and the game starts in the load that comes back.
+      const withHop = async (c) => {
+        const hops = [];
+        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop`; await route.fulfill({ response: r, json: j }); });
+        await c.route(`http://localhost:${PORT}/hop*`, (route) => { const u = new URL(route.request().url()); hops.push(u.search); return route.fulfill({ status: 302, headers: { Location: `http://127.0.0.1:${PORT}/${u.search}`, 'Cache-Control': 'no-store' } }); });
+        return hops;
+      };
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          if (localStorage.getItem('check-refused')) return;       // only the first load is refused
+          localStorage.setItem('check-refused', '1');
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+          const Real = WebAssembly.Memory;
+          WebAssembly.Memory = function Memory(d) { if (d?.shared) throw new RangeError('Out of memory'); return new Real(d); };
+          WebAssembly.Memory.prototype = Real.prototype;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/?engine=asyncify`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
+        const log = await pg.textContent('#log');
+        check('the engine\'s memory refused at the start: the page hops once through the site\'s other address and the game starts, with no box',
+          started && hops.length === 1 && /fresh=1/.test(hops[0]) && /engine=asyncify/.test(hops[0]) && !(await pg.locator('.box.error').count())
+          && !/fresh=/.test(pg.url()) && /engine=asyncify/.test(pg.url()) && /page: this load came back from the hop/.test(log),
+          `${started} ${JSON.stringify(hops)} ${pg.url()} | ${(await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120)}`);
+        await c.close();
+      }
+      // Refused after the hop too: no second hop; the box, whose Start again and Open in a new tab go through the hop.
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; };
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+          const Real = WebAssembly.Memory;
+          WebAssembly.Memory = function Memory(d) { if (d?.shared) throw new RangeError('Out of memory'); return new Real(d); };
+          WebAssembly.Memory.prototype = Real.prototype;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('.box.error', { timeout: 60000 }).catch(() => {});
+        const after1 = hops.length, log = await pg.textContent('#log');
+        await pg.click('#fail-newtab').catch(() => {});
+        const opened = await pg.evaluate(() => window.__opened);
+        check('refused again after the hop: the box, no second hop; Open in a new tab opens the hop\'s address',
+          after1 === 1 && /page: this load came back from the hop/.test(log) && /no more hops/.test(log)
+          && opened.length === 1 && opened[0][0].startsWith(`http://localhost:${PORT}/hop?`) && /fresh=1/.test(opened[0][0]), `${after1} ${JSON.stringify(opened)}`);
+        await c.close();
+      }
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('#fail-again', { timeout: 60000 }).catch(() => {});
+        const before = hops.length;
+        await pg.click('#fail-again').catch(() => {});
+        await pg.waitForFunction(() => false, null, { timeout: 4000 }).catch(() => {});
+        check('Start again in the out-of-memory box goes through the hop (a fresh process), not a reload in the same one',
+          before === 1 && hops.length === 2, `${before} ${hops.length}`);
+        await c.close();
+      }
       // The two tabs for real: the first tab's engine is refused at every try; its Open in a new tab opens a tab that
       // starts the game by itself (this tab let the turn go), and this tab says that the game moved.
       {
