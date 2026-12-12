@@ -124,7 +124,7 @@ export const MEMORY_WAITS = [500, 1000, 2000];
 
 // Makes the engine: streamed, and from its bytes when that fails (engineBytes), as before. A refusal of memory is not
 // answered with the bytes (52 MB more in a tab that has none to spare): the page waits (waits, in ms) and makes it
-// again, streamed, and only the last refusal is thrown. Before each wait it has the browser collect what it can
+// again, streamed, and only the last refusal is thrown (after a nudge that was itself refused, the next refusal is the last). Before each wait it has the browser collect what it can
 // (memcheck.js nudgeCollection: in WebKit that frees the engine's memory of the pages before). waiting(n, ms): told
 // before each wait (the page's status).
 export async function makeEngine(url, imports, { log = () => {}, waits = MEMORY_WAITS, waiting = () => {},
@@ -135,6 +135,7 @@ export async function makeEngine(url, imports, { log = () => {}, waits = MEMORY_
     if (refused(e)) throw e;
     return wasm.instantiate(await bytes(url, { log }), imports);
   });
+  let nudged = null;                                   // what the nudge before this try said
   for (let n = 0; ; n++) {
     try {
       const made = await once();
@@ -142,7 +143,12 @@ export async function makeEngine(url, imports, { log = () => {}, waits = MEMORY_
       return made;
     } catch (e) {
       if (!refused(e) || n >= waits.length) throw e;
-      log(`page: the browser refused the engine's memory (${e?.message ?? e}), try ${n + 1} of ${waits.length + 1}: a collection asked for (${nudge(n)}), again in ${waits[n] / 1000} s`);
+      // The nudge before this try was refused: the browser collected everything then and had no room, and the engine
+      // is refused again. There is nothing more for a collection to free (the owner's iPhone, 12 December 2026: three
+      // such tries in a row, 3.5 s for nothing): the page says so now.
+      if (nudged === 'refused') { log('page: the browser collected and still refuses the engine\'s memory: no more tries'); throw e; }
+      nudged = nudge(n);
+      log(`page: the browser refused the engine's memory (${e?.message ?? e}), try ${n + 1} of ${waits.length + 1}: a collection asked for (${nudged}), again in ${waits[n] / 1000} s`);
       waiting(n + 1, waits[n]);
       await sleep(waits[n]);
     }

@@ -43,7 +43,7 @@ import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { MEMORY_KEY, blockedNote } from './blockedtext.js';
-import { ENGINE_NEED_MB, growAfterCollection, memoryCheck } from './memcheck.js';
+import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemory, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -94,6 +94,8 @@ const lines = [];
 // This visit is the editor on its own (bigset.js): a large data set asked for it on an iPhone or iPad, and the page
 // loaded again. The note is taken off as it is read, so the next load of the page starts the game.
 const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
+// The loads of the page in this tab (the tab's own storage): for the log of an out-of-memory box.
+const tabLoads = (() => { try { const n = (Number(tabStorage?.getItem('cm0102-loads')) || 0) + 1; tabStorage?.setItem('cm0102-loads', String(n)); return n; } catch { return 0; } })();
 const editorAlone = takeEditorAlone(tabStorage);
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
@@ -483,6 +485,8 @@ function fail(title, detail, { quiet = false } = {}) {
   // Safari, with none of the app's saves), so there is no Open in a new tab there, and the advice is to close the app
   // (review C109).
   const inApp = isStandalone();
+  // For the report: how much the browser still gives, and how many times the page was loaded in this tab.
+  if (outOfMemory) log(`page: out of memory: the largest memory the browser still gives is ${largestMemory().mb} MB (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
@@ -1626,7 +1630,36 @@ growAfterCollection(globalThis.WebAssembly?.Memory, { told: (delta, nudge, given
 
 // Any other way out of the page (a reload, a closed tab, another address): the sleep ends inside this event, and the
 // stack unwinds before the page is gone. A page that comes back from the browser's back/forward cache has no game.
-addEventListener('pagehide', () => { letEngineGo(); });
+// The page goes: what can keep a page, or its engine's memory, alive after it is let go too. On the owner's iPhone the
+// engine's memories of the pages before were still there after WebKit's own full collection (12 December 2026,
+// docs/web-port/ios-reload-memory.md, section 7): something there keeps the old pages or their engines. What it is is
+// not known; Linux WebKit shows no such thing. So this is a precaution, not a measured fix: the sound (SDL's node calls
+// into the engine for each buffer, and a running AudioContext is an active object of its document), SDL's timer, the
+// channel (the turn's lock stays: a write on its way asks whether the turn is still this tab's), and every name the page has for the engine's memory, functions and table, so that a
+// page that stays for any reason does not hold its engine. Only the engine's side: the file system in memory
+// (Module.FS), the vault and the cloud's data stay, and nothing is stored from here (the game may have been ended in
+// the middle of writing a save). A page that comes back from the back/forward cache loads again (pageshow below).
+const ENGINE_VIEWS = ['HEAP8', 'HEAPU8', 'HEAP16', 'HEAPU16', 'HEAP32', 'HEAPU32', 'HEAPF32', 'HEAPF64', 'HEAP64', 'HEAPU64'];
+function letPageGo() {
+  const quiet = (fn) => { try { fn(); } catch { /* gone already */ } };
+  const M = window.Module, made = window.wasmExports;
+  quiet(() => { clearInterval(M?.SDL2?.audio?.silenceTimer); });
+  quiet(() => { const node = M?.SDL2?.audio?.scriptProcessorNode; if (node) { node.onaudioprocess = null; node.disconnect(); } });
+  quiet(() => M?.SDL2?.audioContext?.close?.());
+  quiet(() => turnChannel?.close());
+  if (!M || !made || typeof made !== 'object') return;           // no engine was made (or the checks' stand-in)
+  for (const name of Object.keys(made)) {
+    quiet(() => { if (typeof M[`_${name}`] === 'function') M[`_${name}`] = null; });
+    quiet(() => { if (typeof window[`_${name}`] === 'function') window[`_${name}`] = null; });
+  }
+  for (const key of Object.keys(M)) quiet(() => { if (/^(_|dynCall_)/.test(key) && typeof M[key] === 'function') M[key] = null; });
+  for (const key of [...ENGINE_VIEWS, 'wasmMemory', 'wasmExports', 'wasmTable']) {
+    quiet(() => { if (key in window) window[key] = null; });
+    quiet(() => { if (key in M) M[key] = null; });
+  }
+  quiet(() => { if (Array.isArray(window.wasmTableMirror)) window.wasmTableMirror.length = 0; });
+}
+addEventListener('pagehide', () => { letEngineGo().then(letPageGo, letPageGo); });
 addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.reload(); });
 
 // ---- A large data set on an iPhone or iPad (bigset.js; docs/research/2026-12-10-report-triage.md, 3d) ----

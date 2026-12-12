@@ -16,7 +16,7 @@ Linux), which has JSPI. `main` of this repository was `fb298f09`.
   and so may be those of the pages before that. A new memory that is not shared is mapped with **no collection
   first**: when the address space for it is used up, it is refused at once ("Out of memory"). An iPhone or iPad has
   16 GB of that address space per process; a Mac has 64 GB.
-- **It is not a leak.** After any number of reloads, a forced collection frees every old engine memory (measured with
+- **It is not a leak in Linux WebKit; on the owner's iPhone something more is kept (section 7).** After any number of reloads, a forced collection frees every old engine memory (measured with
   the real engine). Nothing of the page keeps them. So dropping references before the page goes changes nothing, and
   the page cannot free a WebAssembly memory itself: the language has no way.
 - **What the page now does.** When the engine's memory is refused, the page asks for a *shared* memory of one page
@@ -34,7 +34,8 @@ Linux), which has JSPI. `main` of this repository was `fb298f09`.
 
   At each refusal 15 to 20 GB of old memories were in the process. WebKit's collector runs when it likes, so the load
   at which it happens differs from run to run.
-- **Only an iPhone can tell** whether this is the whole cause there (section 6).
+- **The owner's iPhone says it is not the whole cause there** (section 7): the old memories survived WebKit's own
+  collection. Open in a new tab is the way on there until the cause is known.
 
 ## 1. What WebKit does (source)
 
@@ -154,3 +155,40 @@ The test on the iPhone, on the preview: play, then load the page again in the sa
 shows. Then Help, Engine log. A line "the browser refused the engine's memory (…), try 1 of 4: a collection asked for
 (refused or reserved), again in 0.5 s" followed by "the engine's memory was given at try 2" is the fix at work. If
 the box comes all the same, its first button opens a new tab: the game should start there with the saves.
+
+## 7. The owner's iPhone, first test (12 December 2026): not fixed, and what it tells
+
+The preview (455b022d), iPhone Chrome, 81 tabs open, after reloads. The box came. Its log:
+
+- "the browser refused the engine's memory (Out of memory), try 1 of 4: a collection asked for (refused)", "this page
+  came by reload", and the same for try 2 and try 3 (refused each time), then "blocked late … 896 MB … (Out of memory)".
+
+What it tells. The nudge's answer "refused" is a `RangeError` from a shared memory. In `Memory::tryCreate` a shared
+reservation that fails makes `tryAllocate` run `collectSync(Full)` and try once more before it gives up
+(`WasmMemory.cpp` lines 72 to 91 and 247). So WebKit **did** collect, three times, and there was still no room for
+4 GB, 2 GB or 1 GB, nor for the engine's 896 MB. On that iPhone the address space stays used after a full
+collection. Section 2's "it is not a leak" holds for Linux WebKit only. What keeps it there is not known. Tested here
+and ruled out for Linux WebKit 26.6: a game stack parked in a `WebAssembly.Suspending` import and never ended does not
+keep a reloaded page's memory (5 reloads, forced collection: only the live page's memory left). The service worker
+(`web/sw.js`) handles the page's shell and the engine's files only, as responses, with no buffers of its own.
+
+So no nudge of any size, no wait and no garbage pressure can help in that state: the collection already ran. What
+this round changes:
+
+- **No futile tries.** After a nudge that was refused, the next refusal of the engine is the last: the box comes after
+  two tries (about 0.5 s), not four (3.5 s). A nudge that was given ("reserved") or is not there keeps the four tries.
+- **The log says more** (for the next report): "out of memory: the largest memory the browser still gives is N MB
+  (asked: 512, 256, 128, 64); load n of the page in this tab". 0 or 64 MB means the address space is all but gone;
+  256 or 512 MB means the engine's one large piece is what lacks.
+- **A precaution at `pagehide`** (`loader.js` `letPageGo`), not a measured fix: the sound is closed (SDL's node and
+  its `AudioContext`, which is an active object of its document), SDL's timer and the turn's channel are ended, and
+  every name the page has for the engine's memory, functions and table is set to null. If iOS keeps an old page alive,
+  this is what could keep its engine with it. In Linux WebKit it changes nothing measurable (section 2). It stores
+  nothing and leaves the file system in memory, the vault and the turn's lock alone.
+- **The box fits a narrow phone.** On the iPhone the box was wider than the screen: the text cut off on the right and
+  the three buttons past the edge. The buttons now wrap, and a long word of the log lines breaks
+  (`web/index.html`: `#overlay`, `.box`, `.box .row`). `page-check.cjs` holds it at 375 px; before the fix its click
+  on Open in a new tab timed out there.
+
+Open questions for the next test on the iPhone: whether Open in a new tab starts the game (a process of its own), and
+the new "out of memory:" line of the Engine log.

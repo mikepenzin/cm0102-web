@@ -380,7 +380,8 @@ WebAssembly memory when its collector finds it unused, not when its page goes, a
 one with no collection first: after a few reloads in one tab the old engine memories fill the process's 16 GB of
 address space, and the next engine is refused ("Out of memory"). When the engine's memory is refused, the page asks
 for a shared memory with a large maximum, which makes WebKit collect at once (`memcheck.js` `nudgeCollection`), waits
-and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). A refused grow in
+and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). When the
+browser collected and still had no room (the nudge itself refused), the second refusal is the last. A refused grow in
 mid-game is tried once more the same way (`growAfterCollection`). If the memory is still refused, the out-of-memory
 box has **Open in a new tab** before Start again: `window.open` with `noopener`, so the new tab has a process of its
 own, and this tab hands the game over to it as to any other tab (the saves go to the browser's storage first).
