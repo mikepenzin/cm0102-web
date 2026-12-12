@@ -502,3 +502,25 @@ test("a stop link whose entry cannot be read says so (try again), and changes no
     assert.equal((await s.draw.state(user('4'))).news, false);
   } finally { await s.close(); }
 });
+
+test('a server with no draw (the preview, CM_DRAW=off) answers the banner with the draw off, not 404', async () => {
+  const { createApp } = await import('../server.mjs');
+  const { createStats } = await import('../stats.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-draw-off-'));
+  mkdirSync(join(tmp, 'game')); mkdirSync(join(tmp, 'build'));
+  writeFileSync(join(tmp, 'game', 'cm0102.exe'), 'MZ');
+  writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), stats: createStats() });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r = await fetch(`${base}/api/draw`);
+    assert.equal(r.status, 200, 'the page asks it on every start: no 404 in the console');
+    assert.deepEqual(await r.json(), { on: false });
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal((await fetch(`${base}/api/draw/join`, { method: 'POST', headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: '{}' })).status, 404, 'nothing else of the draw exists');
+  } finally { await new Promise((r) => server.close(r)); rmSync(tmp, { recursive: true, force: true }); }
+});

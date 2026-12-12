@@ -623,6 +623,9 @@ export function createApp({ hopUrl = null, yearInvite = true, channel = null, ma
         return;
       }
       if (url.pathname === '/admin') { sendFile(req, res, join(HERE, 'admin.html'), TYPES['.html']); return; }
+      // No draw on this site (the preview and any channel, CM_DRAW=off, no store): the page asks on every start, and answers 404 filled
+      // its console; it gets the draw off, so it shows nothing (drawui.js).
+      if (!draw && url.pathname === '/api/draw' && req.method === 'GET') { json(res, 200, { on: false }); return; }
       if (draw && url.pathname.startsWith('/api/draw')) { drawRoute(req, res, url, { draw, cloud }).catch((err) => json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' })); return; }
       // A winner's use of Club Legend in the prize month (draw.mjs): the days the page opened signed in, the saves sent
       // to the cloud, the databases taken from the library.

@@ -144,5 +144,21 @@ try {
   await browser.close();
   await site.close();
 }
+// A site with no draw (the preview, CM_DRAW=off): the page's question gets a 200 with the draw off, nothing shows (no 404 in the console).
+{
+  const off = await startDemoSite({});
+  const b2 = await chromium.launch();
+  try {
+    const q = await (await b2.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
+    const answers = [], bad = [];
+    q.on('response', (r) => { if (new URL(r.url()).pathname === '/api/draw') answers.push(r.status()); });
+    q.on('console', (m) => { if (/404|Failed to load resource/.test(m.text())) bad.push(m.text()); });
+    await q.goto(off.BASE);
+    await toGame(q);
+    await q.waitForTimeout(2500);
+    check('no draw on the site: the page asks and gets 200, not 404, and the console is quiet', answers.length > 0 && answers.every((c) => c === 200) && bad.length === 0, JSON.stringify({ answers, bad }));
+    check('no draw on the site: no card, no Account line', await q.isHidden('#draw-card') && (await q.locator('#account-draw').count() === 0 || (await q.textContent('#account-draw')).trim() === ''));
+  } finally { await b2.close(); await off.close(); }
+}
 console.log(ok ? 'draw check: all ok' : 'draw check: FAILED');
 process.exit(ok ? 0 : 1);
