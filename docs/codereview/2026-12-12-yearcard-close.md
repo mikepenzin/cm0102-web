@@ -45,6 +45,30 @@ becomes a pill with a ✕, above the start box and in the bar. **Two findings, b
   - its open button has an accessible name;
   - at 1024 px, `#bar` is not `compact` only because of the pill.
 
+### Fix agent answer
+
+Fixed: test b91e205b, fix 2bd04b33.
+
+- **Test (fails first).** christmas-check, "the pill in the bar, {en, de}, {768, 1024, 1140} px: its words or not at all, a name
+  always, and the bar's buttons keep their names as without it". It compares `#bar.compact` with the pill shown and
+  with the pill hidden. On 02688d4c it failed in 5 of the 6 cases, for example en at 1024 px: shown with no words, no name,
+  compact with the pill but not without it. Only de at 1140 px passed.
+- **Fix.**
+  - `fitBar` (`web/ui.js`) first sheds the bar's extras: class `shed` on the bar hides `.bar-extra`, and the pill is
+    the only one. Only then does it go `compact`, `tight` or `bare`. So the bar turns compact at the same width as
+    without the pill, and the pill never shows without its words.
+  - At 720 px or less the bar pill does not show at all (it was 600 px), as on a phone. There, Help's line is the way in.
+  - `#year-pill-open` has `aria-label="Your 2026 in CM"` (`data-t-attr`), named in all ten languages.
+- **After the fix,** the same cases are all ok:
+  - en: no pill at 768, 1024 and 1140 px, compact as without the pill.
+  - de: no pill at 768 and 1024 px. At 1140 px the pill shows "Dein 2026 in CM", and the bar is not compact.
+  - The 1440 px case (pill in the bar, it opens the story, its ✕) still passes.
+- **Checks on 2bd04b33:**
+  - christmas-check: all ok (273).
+  - page-check: 204 ok, exit 0.
+  - npm test: 704 pass, 0 fail.
+  - i18n-delta: 0 missing, 0 stale.
+
 ## C116: In full screen, the pill's two buttons are counted even while it is hidden, so on a phone held sideways the bar covers the game
 
 - **Commit:** 2219fb2a.
@@ -71,6 +95,16 @@ becomes a pill with a ✕, above the start box and in the bar. **Two findings, b
   `#bar > button:not([hidden])`. Also check that the count does not change when the pill shows in the bar outside
   full screen.
 - **Test:** page-check's existing case already fails first. It should pass after the fix.
+
+### Fix agent answer
+
+Fixed in 02688d4c. `web/layout.js` counts `button:not([hidden]):not(#year-pill button)`. The pill never shows in full
+screen, so its two buttons are not the bar's there. The `.bar-extra` class from C115 does not change this count.
+
+- **Test:** page-check's own case, which failed first in CI run 49038777504.
+- **Result:** "full screen on a phone held sideways: the buttons are a column beside the game, over none of it" is now
+  ok. The result was side, bar 48×300 at x 757, canvas ends at x 718.
+- **Checks:** page-check 204 ok, exit 0, on 02688d4c and again on 2bd04b33.
 
 ## The orchestrator's other questions
 
