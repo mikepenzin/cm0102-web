@@ -24,8 +24,13 @@ is on main.
 - **A really hidden tab does not show it.** There the sleeps go through the worker (`ui.js` `workerTimer`), and Chrome
   collects often: the process went up and down between 517 and 583 MB over 10 minutes, with no trend.
 - **The fix on this branch** (page only, JSPI engine): in view, the sleeps of up to 16 ms wait on one repeating 4 ms
-  timer instead of a new timer each. The timer objects are gone (0 MB of `DOMTimer` after 30 minutes). What is left is
-  about 2 MB a minute from two smaller sources (below), also dead objects.
+  timer instead of a new timer each. The timer objects are gone (0 MB of `DOMTimer` after 120 minutes). What is left is
+  about 2.4 MB a minute from two smaller sources (below), also dead objects.
+- **The fix alone delays the cost, it does not remove it.** In a 120-minute run of the fixed page the tab reached the
+  same ceiling: Chrome collected at the same heap size (about 236 MB), between minute 109 and 110 instead of 39 and 40,
+  and the tab then sat at 907 MB. So a game left idle for under about 110 minutes is lighter (at 40 minutes: 751 MB
+  instead of 895), and one left for longer ends where it did before. The ceiling goes only when the two smaller
+  sources go too.
 - Two smaller sources, **not changed here**: the busy sign's animation (about 1.5 MB a minute in the game, 0.7 on the
   page before Start) and the sound's `AudioProcessingEvent`s (about 0.3 MB a minute). With the busy sign's animation
   switched off in a probe, the fixed page's Blink heap is flat.
@@ -205,7 +210,31 @@ Measured with the real engine (JSPI, headless, in the game, the fixed page):
 | 30 | 727.1 | 67.2 | 0 | 0 |
 | after a forced collection | 665.1 | 10.9 | 0 | |
 
-So 6.2 MB a minute became 2.2. (A 120-minute run of the fixed page is added below when it ends.)
+So 6.2 MB a minute became 2.2.
+
+The same page for 120 minutes (another run; its first minute is higher because the start had not settled):
+
+| Minute | renderer `RssAnon` | `blink_gc` | of it live objects | `AudioProcessingEvent` | `DOMTimer` |
+|---|---|---|---|---|---|
+| 10 | 680.3 | | | | |
+| 20 | 704.0 | 45.9 | 30.7 | 5.6 | 0 |
+| 40 | 751.1 | 89.0 | 61.4 | 11.5 | 0 |
+| 60 | 798.5 | 131.2 | 92.0 | 17.4 | 0 |
+| 80 | 845.8 | 173.5 | 122.7 | 23.4 | 0 |
+| 100 | 893.3 | 215.9 | 153.3 | 29.3 | 0 |
+| 109 | 914.5 | | | | |
+| 110 | 907.5 | | | | |
+| 120 | 907.5 | 236.0 | 17.5 | 3.1 | 0 |
+| after a forced collection | | 10.9 | 2.1 | 0.1 | 0 |
+
+A steady 2.4 MB a minute (680.3 → 914.5 in 99 minutes), with no slowing, until Chrome collected by itself between
+minute 109 and 110, at the same heap size as on the old page (about 236 MB; there 234 MB between minute 39 and 40).
+After it the objects were gone (153 → 17.5 MB) but the heap's room stayed with the process: `RssAnon` stayed at 907 MB
+for the last ten minutes, as the old page stayed at 900. (The probe did not read `RssAnon` after this run's forced
+collection; in the 30-minute run it went back to 665.1.)
+
+So the fix makes the idle tab reach the ceiling 2.7 times later (110 minutes, not 40), and does not lower the ceiling.
+A game left idle for longer than that costs the same 230 to 240 MB as before. Lowering it needs the two sources below.
 
 **What is left** (30 minutes, 41 MB of objects): `AudioProcessingEvent` 8.6 and its `ScriptValue` vectors 5.4 (the
 sound: SDL2's `ScriptProcessorNode` asks for samples all the time, sound or not); style and animation objects about 20
@@ -224,7 +253,8 @@ What a player can no longer see or do after it: nothing. The game runs as before
 
 1. **Review and ship the fix** of section 6. It changes how every Chrome player's game waits, so it is a candidate for
    the preview first (the orchestrator's and the owner's decision).
-2. **The busy sign**: start its animation only while the game works (the runtime already tells the page when a long
+2. **The busy sign** (the larger part of what is left; with it and the sound's events gone the heap is flat, and
+   only then does the ceiling of 230 to 240 MB go): start its animation only while the game works (the runtime already tells the page when a long
    stage begins: `win_progress_idle` and the progress lines), or let the spinner turn only once the sign is shown.
    Worth about 1.5 MB a minute. It is deliberate design (the sign must show while the page's thread is held), so it
    needs its own care and test.

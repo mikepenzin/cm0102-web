@@ -2040,7 +2040,9 @@ What to know about the Asyncify engine:
   second, and Emscripten's sleep makes a new timer each time. Chrome frees a timer's objects only in a full collection,
   which an idle game does not cause: the tab grew 6 MB a minute, to about 230 MB more after 40 minutes
   (`docs/research/idle-memory-growth.md`). So in view the wrapper waits for a sleep of up to 16 ms on one repeating
-  4 ms timer (`ui.js`, tickTimer; `test/ticktimer.test.js`); a longer sleep keeps the engine's own. `?ticksleep=0` in
+  4 ms timer (`ui.js`, tickTimer; `test/ticktimer.test.js`); a longer sleep keeps the engine's own. With it the tab
+  grows 2.4 MB a minute (the busy sign's animation and the sound's events, not changed) and reaches the same 230 MB
+  after 110 minutes. `?ticksleep=0` in
   the address takes the engine's own sleep for every length, to compare. JSPI engine only.
 - Files: the page puts the game files into Emscripten's file system before `main` starts; the runtime's POSIX host
   (`host/posix.c`) reads them as on Linux. The page keeps the game files in the browser's cache storage, each under
