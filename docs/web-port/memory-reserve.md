@@ -10,6 +10,11 @@ scratch builds outside the repository; their diff is quoted in full so that it c
 
 ## Summary
 
+**Update, 12 December 2026 (section 10):** (b) and (a) are built on `claude/memory-reserve-build`, the browser's
+memory starts at 704 MB, and the checks found one thing this summary did not know: in a game of every league the
+later days depend on where the heap sits, so such a game takes another course in the compact layout. Games of
+England alone stayed the same. Read section 10 before deciding.
+
 - **What is used.** A new game (England, base game) writes about **270 MB** of the engine's 1,920 MB:
   107 MB of guest heap, 150 MB of the engine's own C heap, 8 MB of PE image, 4 MB of static block. After a whole
   season the guest heap is **106 MB** (native, same layout). A game of every league: 160 MB of heap in its new game, 408 MB after its first season. Everything
@@ -292,6 +297,8 @@ of 1,216).
 
 ## 8. Needs the owner
 
+(As asked on 11 December. Section 10 has what the build found: point 2's cost is larger than stated here.)
+
 1. **(a)** (the check memory in a Worker, and its size the engine's real need): a change of the page only. Players
    see no change. Go, together with (b) or alone?
 2. **(b)**, the compact layout in the browser only. It changes the engine's memory, so it goes to the preview first
@@ -319,6 +326,161 @@ of 1,216).
    - the memory again: this page's table, and Chrome's task manager on a Windows PC.
 3. With (c3): the search's runs (`smoke_run.py --search`, both layouts) through the new comparer, and a search in a
    game of every league in the browser.
+
+## 10. Phase 2: what was built, and what the checks showed (12 December 2026)
+
+Branch `claude/memory-reserve-build`. Built: (b), the compact layout, in the browser build only, with (a). The
+owner's three decisions of section 8 are still open: each is one switch (below).
+
+**The code.**
+
+- `src/recomp_rt/rt_layout.h` holds both layouts. `RT_LAYOUT_COMPACT` is 1 in the browser build and 0 in every other
+  build; the CMake option `CM0102_COMPACT_LAYOUT` (ON or OFF) says otherwise. The desktop's numbers are unchanged,
+  and the unit tests keep them. The zone's size is one constant (`RT_ZONE_SIZE`, 256 MB): the host function names
+  and the heap follow it, so 64 MB there gives a start of 512 MB.
+- The host function names moved to the 16 MB between the zone and the heap (0x23000000), below 0x80000000 as on the
+  desktop, instead of the 0xF1000000 of section 6.
+- `host/web.c`: the memory starts at `WEB_START` (the heap's base and 128 MB = 704 MB), which is also
+  `-sINITIAL_MEMORY` (no grow at the start, option c2). The engine's own heap is checked at every growth
+  (`__wrap_sbrk`, the link option `-Wl,--wrap=sbrk`): past its region lie the game's stack, static block, zone and
+  heap, so the game stops with a message before a block of malloc could be the game's memory too. The check at each
+  yield stays.
+- The page: `web/memcheck.js` asks for the engine's start size (704 MB with a 4 GB maximum) in a Worker that is ended
+  at once, and in the page where no Worker can be made. An iPhone or iPad keeps its light check. A refusal later (a
+  large game that grows past what the browser gives) says what the game needed then. The iOS memory-stop line of the
+  report follows the start size (`breadcrumb.js` `MEMORY_STOP`).
+- Tests: `tests/smoke/smoke_run.py --ref-moved` (the comparer of section 5, point 3) with
+  `tests/smoke/moved_words_check.py`; `web/test/memcheck.test.js` (the Worker, and the three places that hold the
+  start size agree); `web/test/memory-check.mjs` (the real engine in Chromium: memory and regions at each moment, the
+  heap's limit, a save to compare); `web/test/page-check.cjs` (the blocked cases with the Worker).
+
+**The pre-existing finding (section 7).** In the compact layout the zone is outside the engine's range, so
+`rt_readable` answers for its addresses and the guard of a compact build does not cover it. In the desktop layout
+it stays as it is (`rt_layout.h` says so): the desktop's answers must not change. A game that the engine's own heap
+could overwrite no longer exists in the browser: every growth is checked.
+
+**Memory (Chromium on Linux, the real engines of this branch, `web/test/memory-check.mjs`).**
+
+| Moment | layout of 0.8.1 | compact |
+|---|---|---|
+| the engine is made | 768 MB | 704 MB |
+| first-start settings screen | 1,920 MB | 704 MB |
+| new game, England, first news | 1,920 MB | 704 MB |
+| the same after 14 game days | 1,920 MB | 704 MB |
+| England, changing rules on, after 365 game days | | 704 MB (heap 106 MB) |
+| every league, new game | 2,080 MB (section 2) | 845 MB (heap 169 MB) |
+| every league after 200 game days | | 1,010 MB (heap 354 MB, past 256 MB; no fault) |
+
+The page's check: 704 MB in a Worker instead of 1,856 MB in the page, and the page itself makes no memory.
+
+**The engine's own region.** What section 2 called "133 MB of malloc" comes with changing rules: without them the
+engine's own data and heap hold 35 MB and reach 61 MB above their start; with them 150 MB, reaching 0x0BFD0000,
+176 MB of the region's 240 MB, in both layouts and from the new game on. Those pages hold copies of the data set's
+tables (club and staff names). The mark is the same in a game of every league and after a season with a season
+change (365 days). A native build's own heap peaks near 20 MB in the same new game, so the rest is the browser
+build's; which code holds it is not found. 64 MB are free above the mark. If a game ever needs more, it stops with
+"the browser build's own heap is full" (tested: `memory-check.mjs --host-full`), where the layout of 0.8.1 had
+992 MB. This is the layout's weakest point: see "Needs the owner", point 4.
+
+**Q152, the result. Read this before the merge.**
+
+The game was compared across layouts with `--ref-moved` (only words that are an address of a region in one save and
+that address plus the region's shift in the other may differ), natively (a build with `-DCM0102_COMPACT_LAYOUT=ON`
+against a desktop build of the same commit) and in the browser (the engine of this branch against the same commit
+built with `-DCM0102_COMPACT_LAYOUT=OFF`, both through the page with the same clicks).
+
+| Game | Where | Days | Result |
+|---|---|---|---|
+| England, base game (changing rules off), new game | native | 14 | same game: 19,553 moved heap addresses, nothing else |
+| the same | native | 120 | same game: 29,911 moved heap addresses |
+| the same | browser, both layouts | 14 | same game: 20,213 moved heap addresses (two runs of the new engine: equal byte for byte) |
+| start.sav (a desktop save), the 55 option runs of the same-save set | native compact | 14 | each run equals its reference; the desktop build from the same save: 11,899 moved heap addresses |
+| start.sav with the player search opened (the zone), full player search off, on, on again | native | 14 | equal; the desktop build: moved addresses only |
+| a save made by the compact build, loaded in the desktop build | native | 14 | same game: moved addresses only |
+| England, changing rules on, new game | browser, both layouts | 120 | same game: 30,759 moved heap addresses |
+| every league (changing rules on), from allleagues.sav | native | 14 | same game (heap moved by 448 MB inside the compact build: moved addresses only) |
+| every league, new game | **browser, both layouts** | **60** | **another game**: 162 files differ in more than addresses (heap 194 MB, below 256 MB) |
+| every league, from allleagues.sav | **native** | **60, 120** | **another game** (147 to 178 files) |
+
+Each run was repeatable: the same build and clicks gave the same save byte for byte (native every league 120 days,
+both layouts, also with the guard on; the browser's base game).
+
+What this means:
+
+- For the base game the layouts play the same game, as section 5 found, also in the browser itself.
+- **A constant shift is not always harmless.** In a game of every league the later days depend on where the heap sits, also
+  when every address stays below 0x80000000 and the heap below 256 MB. Tested natively in the compact build with the
+  test switch `RECOMP_HEAP_START_MB` (the heap moved up by a constant, everything else in place), 120 days from
+  allleagues.sav: the heap at 0x24000000, at +64 MB and at +320 MB gave three different games; at +448 MB and at
+  +960 MB the same game as each other; at +1,216 MB (0x70000000, the desktop's place) a save equal **byte for byte**
+  to the desktop build's. So the static block, the zone, the host function names and `rt_readable`'s range change
+  nothing here: the heap's place alone does. After 14 days all of them were still the same game; after 60 days not.
+  Section 5 tested the base game only, where a shift is harmless as far as it was played. The 0x80000000 line of
+  section 5 is then most likely one case of this, not a rule of its own.
+- So the compact layout plays **a large game** (every league seen; how many leagues it takes is not known)
+  **another way** than the engine of 0.8.1 and than the desktop from some day of its first two months on: the same
+  clicks give other results. It is a valid game each way, and nothing says which is closer to the original (its heap
+  on Windows sat low, below 0x10000000 for small games, so no layout here equals it). A player with such a save sees
+  nothing at the update; the save goes on, on another course than it would have taken. Games of England alone, with
+  or without changing rules, stayed the same in every check.
+- No stray access: the compact build under `RECOMP_GUARD=1` (its own data's range 0x01000000 to 0x10000000 and the
+  memory past the heap protected) played 120 days of every league with no fault and gave the same save as without
+  the guard. The desktop build under its guard (0x21000000 to 0x60000000) had none either, and a probe build that
+  logs every value of that range which the runtime asks `rt_readable` about logged none in 120 days: no number was
+  taken for a pointer there. So the dependence is not a pointer test of the runtime; it is the game's own code using
+  address values as numbers (as `docs/research/2026-12-05-team-selection-speed.md` found for bytes left on the
+  stack). The code that does it was not found.
+- Cross-loads: start.sav, made by a desktop build, loaded in the compact build and played 14 days under all 55
+  option runs of the same-save set: each equals its reference, and the desktop build from the same save differs only
+  in 11,899 moved heap addresses. In the browser the new engine loads that desktop save and plays
+  (`breadcrumb-check.mjs`).
+
+**Checks run on this branch** (head of 12 December 2026; none of the game runs is in CI):
+
+- the desktop is unchanged: a desktop build of this branch against a desktop build of main's code, start.sav, 14
+  days: the saves are equal byte for byte (`--ref-build`, no `--ref-moved`).
+- native: the same-save set from start.sav on the compact build (57 runs, PASS, with the desktop build as
+  `--ref-build --ref-moved desktop-compact`); the new game for 14 and 120 days with `again` and the desktop build;
+  `--search`; the cross-load the other way; `ctest -R "heap|moved_words"`. prematch.sav and yeovil.sav (and so
+  `--match`) are not on this machine: not run.
+- browser (Chromium, the real engines built from this branch in the deploy's Docker image, JSPI and Asyncify):
+  `web/test/memory-check.mjs` (England 14 days; England with changing rules 120 and 365 days; every league 60 and
+  200 days; the Asyncify engine 14 days; `--host-full`; the old-layout engine for the pairs),
+  `web/test/breadcrumb-check.mjs` with the desktop-made start.sav.
+- the page: `npm test` (672 tests), `page-check.cjs` (179 checks), `i18n-check.mjs`.
+
+**Needs the owner (replaces section 8 where they differ).**
+
+1. (a), the check in a Worker: built. Off: `web/memcheck.js` `CHECK_IN_WORKER = false` (the check then runs in the
+   page, with the new size).
+2. (b), the browser's compact layout: built, the desktop untouched. **The question has changed.** Section 8 said the
+   browser and the desktop part ways only for a game whose heap passes 256 MB. The checks show: a game of every
+   league takes another course in the compact layout within its first two months (above), and a save of such a game
+   made before the update goes on differently after it. England games did not change. Is that acceptable for the
+   browser? Off: build the engines with `-DCM0102_COMPACT_LAYOUT=OFF` and set `memcheck.js` `ENGINE_NEED_PAGES` to
+   `0x78000000 / PAGE` (the tests then want the old numbers back: `memcheck.test.js`, the 704 MB lines of
+   `page-check.cjs` and `breadcrumb.test.js`).
+   (b′), the desktop in step, would add: `RT_LAYOUT_COMPACT` 1 for every build (one line of `rt_layout.h`); the
+   Unicorn reference runs moved with it (`tests/recomp/reference.py` and the bump heap of `load_driver.c` at
+   0x70000000, `guards_driver.c`); every same-save comparison against an older build through `--ref-moved`; and for
+   desktop players the same change of course in large games, from 0.8.1 to the next release. It would make the
+   browser and the desktop equal again and let a desktop `RECOMP_GUARD` run play the browser's layout.
+3. The zone: 256 MB kept (the 704 MB figure is with 256 MB). 64 MB: `rt_layout.h` `RT_ZONE_SIZE 0x04000000u`,
+   `web.cmake` `CM0102_WEB_INITIAL_MEMORY 536870912`, `memcheck.js` `0x20000000 / PAGE`: 512 MB at the start. It moves
+   the heap by 192 MB, so for large games it is one more change of course: decide it with point 2, not later.
+4. New: the engine's own region is 240 MB and a game with changing rules holds 176 MB of it (above). Nothing grew it
+   in a season, but what holds it is not found, and beyond 240 MB the game stops with a message. The other layout of
+   section 6 (the engine's region above the game stack, 512 MB) removes the doubt and costs the start size: about
+   1,216 MB instead of 704 (1,024 MB with a 64 MB zone). Which one?
+5. New: the memory now grows with the game. A device that gives the 704 MB but not what a large game needs later is
+   told in mid-game ("This browser does not give a page the 912 MB of memory that the engine needs"), where 0.8.1
+   refused it at the start. The work since the last save is lost then.
+6. For the desktop's tests: a desktop build's `RECOMP_GUARD` now guards the old browser range. The guard runs of
+   `docs/TESTING.md` (the data sweep with all nations) say what the browser does only on a build with
+   `-DCM0102_COMPACT_LAYOUT=ON`.
+
+Not measured: Windows (Chrome's task manager for the tab, expected about 700 MB plus what the page holds) and a
+32-bit device.
 
 ## How this was measured (for a rerun)
 

@@ -4,6 +4,7 @@
 // phase, and the next visit's sudden-stop report carries the last of them: the memory at the moment of the stop.
 // Numbers and the phase only: no save name, no path, no account (lastvisit.js crumb keeps only these fields).
 // Diagnostics, not a feature: no features.js key.
+import { ENGINE_NEED_PAGES, PAGE } from './memcheck.js';
 
 export const PHASES = ['download', 'initialising', 'in game', 'saving', 'loading save', 'editor open', 'editor writing'];
 // The fields of a breadcrumb, each a number but the phase.
@@ -85,13 +86,14 @@ export function crumbLines(stop, now = Date.now()) {
 
 // The line of the sudden-stop report when the stop was most likely iOS closing the tab for its memory: an iPhone or iPad,
 // in the foreground (a stop in the background is the system freeing memory for another app), and the engine's memory
-// over MEMORY_STOP at the last breadcrumb. iOS says nothing to the page (report 7ksrt3, 8 December 2026: Chrome on an
-// iPhone, the Asyncify engine, a new game stopped after "Initialising Leagues"). The engine's memory is its reserve
-// (1,856 MB once the game runs, web/README.md, Browser requirements), not what the tab used: "probably".
-export const MEMORY_STOP = 1024 * 1048576;
+// at MEMORY_STOP or over it at the last breadcrumb: the engine had its memory (memcheck.js: 704 MB from its start,
+// growing with the game; up to 0.8.1 a reserve of 1,856 MB once the game ran, and this mark 1,024 MB). iOS says nothing
+// to the page (report 7ksrt3, 8 December 2026: Chrome on an iPhone, the Asyncify engine, a new game stopped after
+// "Initialising Leagues"). The engine's memory is not all the tab used: "probably".
+export const MEMORY_STOP = ENGINE_NEED_PAGES * PAGE;
 export function memoryStopLines(stop) {
   const c = cleanCrumb(stop?.crumb);
-  if (!stop || stop.away || !/^(iPhone|iPad)$/.test(String(stop.device)) || !(c.wasm > MEMORY_STOP)) return [];
+  if (!stop || stop.away || !/^(iPhone|iPad)$/.test(String(stop.device)) || !(c.wasm >= MEMORY_STOP)) return [];
   return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
 

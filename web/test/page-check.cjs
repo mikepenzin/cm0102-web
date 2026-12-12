@@ -59,12 +59,18 @@ const NO_CARD = { timeout: 300 };
       await pg.waitForSelector('#go, .box.error');
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent') };
+      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent'), log: await pg.textContent('#log') };
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
       return result;
     };
+    // A browser that refuses the engine's memory. The check before the download runs in a Worker (memcheck.js), which an
+    // init script of the page does not reach, so the same refusal is also put before the source of each Worker that the
+    // page makes from a Blob.
+    const REFUSE_ALL = 'WebAssembly.Memory = function () { throw new RangeError("could not allocate memory"); };';
+    const REFUSE_LARGE = '{ const M = WebAssembly.Memory; WebAssembly.Memory = function (d) { if (d.initial > 1000) throw new RangeError("could not allocate memory"); return new M(d); }; WebAssembly.Memory.prototype = M.prototype; }';
+    const inWorkersToo = (src) => `${src}\n{ const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => make(b instanceof Blob && /javascript/.test(b.type) ? new Blob([${JSON.stringify(`${src}\n`)}, b], { type: b.type }) : b); }`;
     let g = await gate('no JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; } });
     check('a JSPI build in a browser without JSPI is blocked before any download',
       /cannot run the game/.test(g.box) && /JSPI/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
@@ -75,12 +81,19 @@ const NO_CARD = { timeout: 300 };
     check('an iPhone without JSPI is told to update iOS to 27 (Settings, General, Software Update), before any download',
       /this iPhone does not have yet\. iOS 27 has it, in every browser \(Safari and Chrome alike\): update in Settings, General, Software Update/.test(g.box)
         && /It runs on an iPhone with iOS 27 or later/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 260));
-    g = await gate('no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; } });
-    check('a browser that refuses the memory is blocked before any download',
-      /memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
+    g = await gate('no memory', { init: inWorkersToo(REFUSE_ALL) });
+    check('a browser that refuses the memory is blocked before any download: the 704 MB of the engine\'s start',
+      /This browser does not give a page the 704 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
+    check('the check ran in a Worker, which gave the refusal, and the log says so',
+      /page: the memory check \(704 MB at the engine's start, in a worker, ended at once\): could not allocate memory/.test(g.log), (g.log.split('\n').find((l) => /memory check/.test(l)) ?? '').slice(0, 200));
+    // No Worker in this browser (or its blob: address is refused): the check runs in the page, as before.
+    g = await gate('no memory, no Worker', { init: `${REFUSE_ALL}\nwindow.Worker = function () { throw new Error('no Worker'); };` });
+    check('without a Worker the check runs in the page, and blocks the same way',
+      /This browser does not give a page the 704 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0
+        && /page: the memory check \(704 MB at the engine's start, in the page\): could not allocate memory/.test(g.log), g.box.slice(0, 120));
     check('a memory-only block says nothing of the browser\'s version (a TV box with Chrome 158), only that the device cannot give that memory',
       !/Chrome 137|Safari 27/.test(g.box) && /This device can't give a browser page that much memory/.test(g.box), g.box.slice(0, 400));
-    g = await gate('no JSPI and no memory', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; } });
+    g = await gate('no JSPI and no memory', { suspend: 'jspi', init: `delete WebAssembly.Suspending;\n${inWorkersToo(REFUSE_ALL)}` });
     check('a block with the JSPI problem too keeps the version line, and shows both problems',
       /JSPI/.test(g.box) && /memory that the engine needs/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box), g.box.slice(0, 400));
     g = await gate('bad engine', { wasm: Buffer.from('this is not WebAssembly'), click: true });
@@ -93,6 +106,8 @@ const NO_CARD = { timeout: 300 };
     g = await gate('touch only', { ctx: { hasTouch: true, isMobile: true } });
     check('the start box has no Made with line: it is the page\'s footer', !/Made with/.test(g.box), g.box.slice(-80));
     check('a touch device is told the gestures and may start', /tap to click, long press for the right button \(keep the finger down to drag with it\), two fingers to scroll/.test(g.box) && g.start === 1, g.box.slice(0, 200));
+    check('a browser that gives the memory: the check in a Worker, ended at once, says given',
+      /page: the memory check \(704 MB at the engine's start, in a worker, ended at once\): given/.test(g.log), (g.log.split('\n').find((l) => /memory check/.test(l)) ?? '').slice(0, 200));
 
     // WebKit's download (loader.js webkitCuts; the owner's iPhone, 9 December 2026): on an iPhone at most two game files
     // at once, language.ldb with no other, no trial compile of the engine while the files come, and the download
@@ -157,22 +172,21 @@ const NO_CARD = { timeout: 300 };
     }
 
     // The memory check on an iPhone or iPad (loader.js requirements, the owner's go of 10 December 2026): no second
-    // 1,856 MB memory before the download there, only a memory of one page with the engine's maximum. A device that
-    // refuses even that is blocked before the download as before; one whose engine is refused its memory later is told
-    // in the same words.
+    // large memory before the download there (704 MB since the compact layout, 1,856 MB before), only a memory of one
+    // page with the engine's maximum. A device that refuses even that is blocked before the download as before; one
+    // whose engine is refused its memory later is told in the same words, with the size the game needed then.
     {
       const IPHONE = { hasTouch: true, isMobile: true,
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' };
-      const growRefused = () => { const g = WebAssembly.Memory.prototype.grow; window.__grows = 0;
-        WebAssembly.Memory.prototype.grow = function (n) { window.__grows++; if (n > 1000) throw new RangeError('could not allocate memory'); return g.call(this, n); }; };
-      g = await gate('iPhone, no big grow', { init: growRefused, ctx: IPHONE });
-      check('an iPhone: the memory check grows no 1,856 MB memory before the download (the start box shows)', g.start === 1 && !/memory that the engine needs/.test(g.box), g.box.slice(0, 120));
-      g = await gate('iPhone, no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; }, ctx: IPHONE });
+      g = await gate('iPhone, no large memory', { init: inWorkersToo(REFUSE_LARGE), ctx: IPHONE });
+      check('an iPhone: the memory check makes no large memory before the download (the start box shows)',
+        g.start === 1 && !/memory that the engine needs/.test(g.box) && /page: the memory check \(704 MB at the engine's start, the light check of an iPhone or iPad\): given/.test(g.log), g.box.slice(0, 120));
+      g = await gate('iPhone, no memory', { init: inWorkersToo(REFUSE_ALL), ctx: IPHONE });
       check('an iPhone that refuses even the light check is blocked before any download, in the same words',
-        /This browser does not give a page the 1856 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
-      g = await gate('desktop, no big grow', { init: growRefused });
-      check('a computer still grows the full memory before the download, and is blocked when refused',
-        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && g.start === 0, g.box.slice(0, 120));
+        /This browser does not give a page the 704 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
+      g = await gate('desktop, no large memory', { init: inWorkersToo(REFUSE_LARGE) });
+      check('a computer still asks for the engine\'s full start memory before the download, and is blocked when refused',
+        /This browser does not give a page the 704 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
       // The engine refused its memory after the download (host/web.c ensure: rt_fatal, exit 70).
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, ...IPHONE });
       const pg = await c.newPage();
@@ -180,23 +194,24 @@ const NO_CARD = { timeout: 300 };
       await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
-      await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 1856 MB'); window.Module.onExit(70); });
+      // The engine's memory grows with the game (the compact layout): a large game can be refused more in mid-game.
+      await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 912 MB'); window.Module.onExit(70); });
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
-      check('an engine refused its memory later: the same words as the check before the download',
-        /This browser cannot run the game/.test(box) && /This browser does not give a page the 1856 MB of memory that the engine needs \(the browser gave no more memory: the game needs 1856 MB\)/.test(box), box.slice(0, 200));
+      check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
+        /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
       await c.close();
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
       g = await gate('iPhone, engine memory refused', { click: true, ctx: IPHONE, init: () => {
         const no = () => Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory'));
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
-        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+        /This browser does not give a page the 704 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
       // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).
       g = await gate('iPhone, out of executable memory', { click: true, ctx: IPHONE, init: () => {
         const no = () => Promise.reject(new RangeError('Out of executable memory'));
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
-      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the 1,856 MB memory',
-        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
+      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the engine\'s memory',
+        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/704 MB|memory that the engine needs/.test(g.box), g.box.slice(0, 200));
     }
 
     // A browser whose storage estimate never answers (review C83): the breadcrumb's estimate before the user folder is

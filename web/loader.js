@@ -43,6 +43,7 @@ import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { MEMORY_KEY, blockedNote } from './blockedtext.js';
+import { ENGINE_NEED_MB, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -2113,10 +2114,6 @@ function runEngine(files, info) {
 
 // What the engine needs of the browser. Each hard requirement that fails is a reason the game cannot run, and the page
 // stops before it downloads anything. The warnings are things that make it worse, not impossible.
-const PAGE = 65536;
-const ENGINE_START_PAGES = 12288;                    // -sINITIAL_MEMORY=768 MB (web/web.cmake)
-const ENGINE_NEED_PAGES = 0x74000000 / PAGE;         // host/web.c grows the memory to the guest heap at 0x70000000 + 64 MB
-const ENGINE_MAX_PAGES = 65536;                      // -sMAXIMUM_MEMORY=4GB
 
 // An iPhone or an iPad, by name, or null: every browser there is WebKit inside (Chrome too), so the answer is the
 // system's version, not another browser. An iPad asks for the desktop site and says Mac, with a touch screen.
@@ -2128,9 +2125,11 @@ function appleMobile() {
 }
 
 // The words for a browser that does not give the engine its memory: the check before the download, and the engine's own
-// refusal after it (an iPhone or iPad, whose check is light).
+// refusal after it (an iPhone or iPad, whose check is light; any device whose game grew past what its browser gives:
+// the engine's memory grows with the game since the compact layout, memcheck.js). The size is the engine's at its
+// start, or what the game needed when the engine was refused more ("the game needs 900 MB", host/web.c ensure).
 const memoryProblem = (error) => ({ key: MEMORY_KEY,
-  vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error } });
+  vars: { size: Number(/the game needs (\d+) MB/.exec(error)?.[1]) || ENGINE_NEED_MB, error } });
 // The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
 // the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
 function memoryRefused(error) {
@@ -2140,7 +2139,7 @@ function memoryRefused(error) {
 }
 
 // Each problem and warning is a text as english() and shown() take them: the log and the statistics get the English.
-function requirements(info) {
+async function requirements(info) {
   const problems = [], warnings = [];
   if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiate !== 'function') {
     problems.push({ key: 'This browser has no WebAssembly, which the engine is made of.' });
@@ -2151,15 +2150,14 @@ function requirements(info) {
       ? { key: 'The engine needs JSPI, a WebAssembly feature that this {device} does not have yet. {system} 27 has it, in every browser (Safari and Chrome alike): update in Settings, General, Software Update, then open the game again.',
         vars: { device: appleMobile(), system: appleMobile() === 'iPad' ? 'iPadOS' : 'iOS' } }
       : { key: 'The engine needs JSPI, a WebAssembly feature that this browser lacks, and this server has no engine for other browsers. Chrome 137 or later has it, and Safari 27 (iOS and iPadOS 27, in every browser of an iPhone or iPad).' });
-  // The engine's own memory plan, on a memory that is then dropped. An iPhone or iPad gets a light check: a memory of one
-  // page with the engine's maximum, not grown, as a second 1,856 MB memory before the download costs a tab there what
+  // The engine's memory at its start, on a memory that is then dropped: in a Worker that is ended at once, so the check's
+  // memory is gone before the engine's own is made (memcheck.js). An iPhone or iPad gets a light check in the page: a
+  // memory of one page with the engine's maximum, as a second large memory before the download costs a tab there what
   // iOS counts (the owner's go, 10 December 2026); the engine's own refusal later gets the same words (memoryRefused).
-  try {
-    if (appleMobile()) new WebAssembly.Memory({ initial: 1, maximum: ENGINE_MAX_PAGES });
-    else new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES }).grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
-  } catch (e) {
-    problems.push(memoryProblem(e.message));
-  }
+  const memory = await memoryCheck({ light: Boolean(appleMobile()) });
+  if (memory.error !== null) problems.push(memoryProblem(memory.error));
+  log(`page: the memory check (${ENGINE_NEED_MB} MB at the engine's start, ${memory.how === 'light' ? 'the light check of an iPhone or iPad'
+    : memory.how === 'worker' ? 'in a worker, ended at once' : 'in the page'}): ${memory.error === null ? 'given' : memory.error}`);
   if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
   return { problems, warnings };
 }
@@ -2473,7 +2471,7 @@ async function start() {
       if (now !== answersFor) { answersFor = now; answers.accountChanged(); } else answers.refresh();
     });
   }
-  const { problems, warnings } = requirements(info);
+  const { problems, warnings } = await requirements(info);
   // A device of 2 GB or less: told once, in the start box, before the engine starts (nothing is blocked: the button goes on).
   const LOW_KEY = 'cm0102-low-memory-told';
   const lowTold = (() => { try { return localStorage.getItem(LOW_KEY) === '1'; } catch { return false; } })();

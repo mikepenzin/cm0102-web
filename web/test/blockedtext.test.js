@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MEMORY_KEY, blockedNote, memoryOnly } from '../blockedtext.js';
 
-const memory = { key: MEMORY_KEY, vars: { size: 1856, error: 'WebAssembly.Memory.grow(): Unable to grow instance memory' } };
+const memory = { key: MEMORY_KEY, vars: { size: 704, error: 'WebAssembly.Memory.grow(): Unable to grow instance memory' } };
 const jspi = { key: 'The engine needs JSPI, a WebAssembly feature that this browser lacks, and this server has no engine for other browsers. Chrome 137 or later has it, and Safari 27 (iOS and iPadOS 27, in every browser of an iPhone or iPad).' };
 const english = (n) => n.key;
 

@@ -6,7 +6,7 @@ Usage:
         [--database 3.9.60|3.9.65|3.9.68] [--record] [--tolerance n]
     python3 tests/smoke/smoke_run.py <cm0102_recomp> <game folder> --same-save [--mode classic|widescreen] [--days n] [--ref-build <program>]
         [--ref-050 <0.5.0 program>] [--ref-setup <name>] [--jobs n] [--runs a,b] [--custom-db <folder>]
-        [--save start.sav|prematch.sav|yeovil.sav]
+        [--save start.sav|prematch.sav|yeovil.sav] [--ref-moved desktop-compact|compact-desktop|<lo:hi:shift,...>]
     python3 tests/smoke/smoke_run.py <cm0102_recomp> <game folder> --match [--days n] [--speed very-fast|faster|fastest] [--ref-build <program>] [--sleep-danger]
 
 --tolerance n: a colour channel that differs by n or less counts as equal. The Linux build differs from the
@@ -591,6 +591,89 @@ def without_intro_click(steps):
 # --ref-build <program>: one more run, with the options of the first run, plays another build (for example the
 # build of main). For a change with no option, such as the crash guards: its save must equal the first run's.
 REF_BUILD = None
+# --ref-moved <layouts>: the reference build has another layout of guest memory (src/recomp_rt/rt_layout.h: the
+# browser's compact layout against the desktop's, docs/web-port/memory-reserve.md). A save holds addresses of the
+# game's blocks (about 20,000 words after 14 days), so the saves of the two builds can never be equal byte for byte.
+# With this switch a run of the reference build is the same game when every byte that differs lies in a 4-byte word
+# (at any byte offset: many records are packed) that holds an address of a region in the reference build's save and
+# that address plus the region's shift in this build's. Any other difference fails, as without the switch.
+# "desktop-compact": the reference build has the desktop layout and this build the compact one; "compact-desktop" the
+# other way round; or the regions themselves, "lo:hi:shift,..." in hex (a layout with another zone size).
+LAYOUT_SHIFTS = {
+    # (name, from, to, shift): the reference build's addresses from..to are at + shift in this build
+    "desktop-compact": [("heap", 0x70000000, 0xEF000000, 0x24000000 - 0x70000000),
+                        ("static block", 0x60000000, 0x62000000, 0x11000000 - 0x60000000),
+                        ("zone", 0x50000000, 0x60000000, 0x13000000 - 0x50000000),
+                        ("host functions", 0x63000000, 0x63001000, 0x23000000 - 0x63000000)],
+}
+LAYOUT_SHIFTS["compact-desktop"] = [(n, lo + d, hi + d, -d) for n, lo, hi, d in LAYOUT_SHIFTS["desktop-compact"]]
+MOVED = None
+
+
+def moved_regions(text):
+    """The regions of --ref-moved: a name of LAYOUT_SHIFTS, or "lo:hi:shift,..." in hex."""
+    if text in LAYOUT_SHIFTS:
+        return LAYOUT_SHIFTS[text]
+    out = []
+    for i, part in enumerate(text.split(",")):
+        lo, hi, shift = (int(v, 16) for v in part.split(":"))
+        out.append((f"region {i + 1}", lo, hi, shift))
+    return out
+
+
+def moved_words(ref, this, regions):
+    """Compares a file of the reference build's save (ref) with the same file of this build's (this). Returns
+    (counts, other, low, high): counts {region name: words that are an address of that region in ref and the address
+    plus its shift in this}, other: the bytes that differ and lie in no such word (-1: the sizes differ), and the
+    lowest and highest moved address of ref."""
+    counts, other, low, high = {}, 0, None, None
+    if len(ref) != len(this):
+        return counts, -1, low, high
+    n, covered, step = len(ref), 0, 1 << 16
+    for at in range(0, n, step):
+        if ref[at:at + step] == this[at:at + step]:
+            continue
+        for i in range(at, min(at + step, n)):
+            if ref[i] == this[i] or i < covered:
+                continue
+            for o in range(max(i - 3, covered, 0), min(i, n - 4) + 1):
+                a = struct.unpack_from("<I", ref, o)[0]
+                b = struct.unpack_from("<I", this, o)[0]
+                name = next((nm for nm, lo, hi, d in regions if lo <= a < hi and b == (a + d) & 0xffffffff), None)
+                if name:
+                    counts[name] = counts.get(name, 0) + 1
+                    low, high = min(a, low or a), max(a, high or a)
+                    covered = o + 4
+                    break
+            else:
+                other += 1
+    return counts, other, low, high
+
+
+def moved_compare(ref_path, this_path, regions):
+    """The saves of the reference build and of this build, file by file (save_files). Returns (bad, counts, files,
+    low, high): bad: the files with a difference that is no moved address (and the header, when it differs)."""
+    a, b = save_files(ref_path), save_files(this_path)
+    bad, counts, files, low, high = [], {}, 0, None, None
+    for k in sorted(set(a) | set(b)):
+        if a.get(k) == b.get(k):
+            continue
+        if k not in a or k not in b or a[k][1] != b[k][1]:
+            bad.append(k)
+            continue
+        c, other, lo, hi = moved_words(a[k][0], b[k][0], regions)
+        if other:
+            bad.append(k)
+        if c:
+            files += 1
+            for nm, v in c.items():
+                counts[nm] = counts.get(nm, 0) + v
+            low, high = min(lo, low or lo), max(hi, high or hi)
+    if open(ref_path, "rb").read(8) != open(this_path, "rb").read(8):
+        bad.append("the file header (version and flags)")
+    return bad, counts, files, low, high
+
+
 # --jobs n: at most n games at the same time (default: all runs at once). --runs a,b,...: only the first run
 # and these runs, for a short check on a busy machine. An unknown name or fewer than two runs stops the check.
 JOBS = 0
@@ -914,6 +997,20 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
         compared += 1
         if open(saves[name], "rb").read() == open(saves[base], "rb").read():
             print(f"ok    {name}: the save is the same as {base}")
+            continue
+        programs = {n: o.get("_program") for n, o in runs}
+        if MOVED and programs.get(name) != programs.get(base):      # one of the two is the reference build's
+            ref_run, this_run = (name, base) if programs.get(name) else (base, name)
+            bad, counts, files, low, high = moved_compare(saves[ref_run], saves[this_run], MOVED)
+            what = ", ".join(f"{v} of the {k}" for k, v in sorted(counts.items())) or "none"
+            span = f", the reference's from {low:#x} to {high:#x}" if counts else ""
+            if bad:
+                failed += 1
+                print(f"FAIL  {name}: the save differs from {base} in more than moved addresses in: {', '.join(bad)}"
+                      f" (moved addresses: {what})")
+            else:
+                print(f"ok    {name}: the save differs from {base} only in moved addresses ({what}, in {files} "
+                      f"files{span})")
             continue
         a, b = save_parts(saves[base]), save_parts(saves[name])
         merged = any(k.lower().endswith(".parts") for k in list(a) + list(b))
@@ -1340,7 +1437,9 @@ def main(argv):
     if len(argv) < 4:
         print(__doc__)
         return 2
-    global REF_BUILD, REF_050, REF_SETUP, JOBS, ONLY_RUNS, CUSTOM_DB
+    global REF_BUILD, REF_050, REF_SETUP, JOBS, ONLY_RUNS, CUSTOM_DB, MOVED
+    if "--ref-moved" in argv[3:]:
+        MOVED = moved_regions(argv[argv.index("--ref-moved") + 1])
     if "--custom-db" in argv[3:]:
         CUSTOM_DB = os.path.abspath(argv[argv.index("--custom-db") + 1])
     if "--jobs" in argv[3:]:

@@ -30,15 +30,16 @@ uint8_t *rt_web_memory(void);   /* host/web.c: the guest addresses are the wasm 
 /* RECOMP_GUARD=1, a test switch of the native game (macOS, Linux): the guest memory that the browser build does not
  * give the game faults here too, so a stray access that does harm only in the browser stops the native game where it
  * happens, under gdb with its stack. Two parts (host/web.c):
- * - from GLOBAL_BASE 0x21000000 to the static block at 0x60000000: the browser build's own data, C stack and heap. A
- *   write there breaks the page's engine at some later time ("memory access out of bounds" in 2026-11-10-league-sizes.md,
- *   the French National).
+ * - RT_HOST_FROM to RT_HOST_TO (rt_layout.h; on the desktop from GLOBAL_BASE 0x21000000 to the static block at
+ *   0x60000000, the browser's range up to 0.8.1): the browser build's own data, C stack and heap. A write there breaks
+ *   the page's engine at some later time ("memory access out of bounds" in 2026-11-10-league-sizes.md, the French
+ *   National). A build with the compact layout (CM0102_COMPACT_LAYOUT=ON) guards the browser's range of today.
  * - past the top of the game's heap and 64 MB: the end of the browser's memory, where an access stops the game.
  *   The guard follows the top as the heap grows (rt_guard_heap_top, heap.c).
  * Each fault prints its guest address first. */
 #ifndef __EMSCRIPTEN__                       /* the browser build is what the guard plays: it has none */
-#define GUARD_HOST_FROM 0x21000000u          /* host/web.c WEB_GLOBAL_BASE */
-#define GUARD_HOST_TO 0x60000000u            /* the static block (kernel32.c) */
+#define GUARD_HOST_FROM RT_HOST_FROM          /* host/web.c WEB_GLOBAL_BASE */
+#define GUARD_HOST_TO RT_HOST_TO
 #define GUARD_SLACK (64u << 20)              /* host/web.c WEB_SLACK */
 #define GUARD_ALIGN 0x10000u                 /* a wasm page, and a whole number of host pages */
 #define GUARD_SPAN (((uint64_t)1 << 32) + 0x10000u)   /* the reserved block */

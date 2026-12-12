@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground, lowMemoryDevice } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, MEMORY_STOP, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground, lowMemoryDevice } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -145,20 +145,24 @@ test('an engine without the save flag: saving from a write open to a quiet secon
 });
 
 // Report 7ksrt3 (8 December 2026): an iPhone's tab stopped in the foreground while a new game was created, with no word
-// to the page. A stop in the foreground on an iPhone or iPad, with the engine's memory over 1 GB at the last breadcrumb,
-// is named as what it most likely was.
-test('a stop in the foreground on an iPhone with the engine over 1 GB: probably closed by iOS for memory', () => {
-  const crumb = { wasm: 1856 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
+// to the page. A stop in the foreground on an iPhone or iPad, with the engine's memory at its start size or over it at
+// the last breadcrumb (704 MB since the compact layout, memcheck.js; that report's engine had 1,856 MB), is named as
+// what it most likely was.
+test('a stop in the foreground on an iPhone with the engine at its memory: probably closed by iOS for memory', () => {
+  const crumb = { wasm: 704 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
   const [line] = memoryStopLines({ step: 'Initialising Leagues', device: 'iPhone', crumb });
   assert.match(line, /probably closed by iOS for memory/);
-  assert.match(line, /1856 MB/);
+  assert.match(line, /704 MB/);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPad', crumb }).length, 1);
+  assert.equal(MEMORY_STOP, 704 * 1048576);
+  // An engine of 0.8.1 (1,856 MB), and a large game whose memory grew: the line too.
+  assert.match(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { ...crumb, wasm: 1856 * 1048576 } })[0], /1856 MB/);
 });
 
-test('no such line in the background, below 1 GB, without a breadcrumb, or off an iPhone or iPad', () => {
-  const crumb = { wasm: 1856 * 1048576, phase: 'in game', at: 1 };
+test('no such line in the background, below the engine\'s memory, without a breadcrumb, or off an iPhone or iPad', () => {
+  const crumb = { wasm: 704 * 1048576, phase: 'in game', at: 1 };
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', away: true, crumb }), []);
-  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { wasm: 800 * 1048576, at: 1 } }), []);
+  assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { wasm: 640 * 1048576, at: 1 } }), []);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone' }), []);
   assert.deepEqual(memoryStopLines({ step: 'x', crumb }), []);
   assert.deepEqual(memoryStopLines(null), []);

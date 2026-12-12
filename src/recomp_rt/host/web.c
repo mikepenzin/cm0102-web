@@ -4,12 +4,23 @@
  *
  * Memory. Natively rt.c reserves 4 GB at some host address and adds it to every guest address (g_mem). WebAssembly
  * (wasm32) has one memory of at most 4 GB, so here a guest address IS a memory address: g_mem is 0. The guest uses
- * the low page (fs:[0]), the PE image from 0x400000, the game stack at 0x10000000 (main.c), the static block at
- * 0x60000000 (kernel32.c) and the heap from 0x70000000 to 0xEF000000 (rt_host.h). The addresses at 0x63000000 (host
- * functions) and 0xF0000000 (standard handles) are names, never memory. The browser build's own data, its C stack and
- * its malloc heap start at GLOBAL_BASE 0x21000000 (the link options in CMakeLists.txt), in the free gap below the
- * static block, and must stay below it: web_check_host_heap stops the game with a message if they ever reach it. Each
- * guest address keeps its native value, so blocks sit where they sit on the desktop (rule Q152 depends on that).
+ * the low page (fs:[0]), the PE image from 0x400000, the game stack at 0x10000000 (main.c), and above the stack the
+ * static block (kernel32.c), the player search's zone and the heap (rt_layout.h, the compact layout: 0x11000000,
+ * 0x13000000 and 0x24000000). The host functions' addresses (RT_HOST_FN_BASE) and the standard handles at 0xF0000000
+ * are names, never memory. The browser build's own data, its C stack and its malloc heap start at GLOBAL_BASE
+ * (RT_HOST_FROM 0x01000000, the link options in web/web.cmake), in the gap between the PE image and the game stack,
+ * and must stay below the stack: 240 MB. A game with changing rules had 176 MB of it in use from its new game on (the
+ * runtime's copies of the data set's tables; 61 MB without changing rules), the same after a season. malloc takes its
+ * memory from sbrk alone, and each sbrk passes __wrap_sbrk below (the link option -Wl,--wrap=sbrk), which stops the
+ * game with a message before a block could ever lie in the game's stack or beyond it.
+ *
+ * The memory starts at WEB_START (704 MB: the heap's base and twice WEB_SLACK), which is also the engine's
+ * -sINITIAL_MEMORY and what the page asks of the browser before it downloads anything (web/memcheck.js), and it
+ * grows with the heap (rt_web_heap_top). Up to 0.8.1 the browser build had the desktop's layout (the heap at
+ * 0x70000000, its own data from 0x21000000), and with it 1,920 MB of memory from the start, most of it never written;
+ * Chrome on Windows counted all of it against the tab (docs/web-port/memory-reserve.md). In the compact layout each
+ * block keeps its place inside its region, so an address differs from the desktop's by one constant per region, and
+ * the game is the same (rule Q152; the doc's section 5). -DCM0102_COMPACT_LAYOUT=OFF builds the old layout.
  *
  * Time. The page draws and takes input only while the game gives it time. The game never returns from its screen
  * loop, so the browser build is linked with JSPI (or Asyncify) and the runtime sleeps through emscripten_sleep: at
@@ -23,14 +34,19 @@
 #include <emscripten.h>
 #include <emscripten/heap.h>
 #include <emscripten/stack.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <sys/stat.h>
 
-#define WEB_GLOBAL_BASE 0x21000000u     /* the link option -sGLOBAL_BASE */
-#define WEB_HOST_LIMIT 0x5F000000u      /* the host heap stops 16 MB before the static block at 0x60000000 */
+#define WEB_GLOBAL_BASE RT_HOST_FROM     /* the link option -sGLOBAL_BASE (web/web.cmake) */
+/* Where the engine's own heap stops: the end of its region in the compact layout (each sbrk is checked, __wrap_sbrk);
+ * in the layout of 0.8.1 16 MB before the static block, as then. */
+#define WEB_HOST_LIMIT (RT_LAYOUT_COMPACT ? RT_HOST_TO : RT_HOST_TO - (16u << 20))
 #define WEB_SLACK (64u << 20)           /* grow the memory this far past what the guest needs, to grow less often */
+#define WEB_START ((uint64_t)RT_HEAP_BASE + 2 * WEB_SLACK)   /* the memory before the game's first instruction */
 #define WEB_MEMORY_MAX 0xFFFF0000u      /* 4 GB less one page: the largest wasm32 memory */
 #define YIELD_MS 12.0
 
@@ -48,6 +64,29 @@ static void ensure(uint64_t top)
     memory_size = emscripten_get_heap_size();
 }
 
+/* Every growth of the engine's own heap (Emscripten's malloc takes memory from sbrk only; -Wl,--wrap=sbrk in
+ * web/web.cmake sends its calls here). Past WEB_HOST_LIMIT lie the game's stack, static block, zone and heap: a block
+ * of malloc there would be the game's memory at the same time, and nothing would say so until the game or a save broke.
+ * So the game stops here, with its message, before such a block exists. */
+void *__real_sbrk(intptr_t increment);
+void *__wrap_sbrk(intptr_t increment)
+{
+    if (increment > 0) {
+        uintptr_t brk = (uintptr_t)__real_sbrk(0);
+        if (brk >= WEB_GLOBAL_BASE && (uint64_t)brk + (uint64_t)increment > WEB_HOST_LIMIT) {
+            static int told;
+            if (!told) {
+                told = 1;
+                rt_fatal("the browser build's own heap is full: %lu MB more at %#lx would pass its end at %#x",
+                         (unsigned long)((uintptr_t)increment >> 20), (unsigned long)brk, WEB_HOST_LIMIT);
+            }
+            errno = ENOMEM;
+            return (void *)-1;
+        }
+    }
+    return __real_sbrk(increment);
+}
+
 static void web_check_host_heap(void)
 {
     uintptr_t brk = (uintptr_t)sbrk(0);
@@ -57,18 +96,27 @@ static void web_check_host_heap(void)
 
 uint8_t *rt_web_memory(void)
 {
-    /* The layout this file relies on: the host's data and stack above GLOBAL_BASE, below the static block. */
+    /* The layout this file relies on: the host's data and stack above GLOBAL_BASE, below the end of its region. */
     static int probe;
     uintptr_t data = (uintptr_t)&probe, stack = emscripten_stack_get_base(), end = emscripten_stack_get_end();
     if (data < WEB_GLOBAL_BASE || stack < WEB_GLOBAL_BASE || end < WEB_GLOBAL_BASE || data >= WEB_HOST_LIMIT)
         rt_fatal("the browser build has its data at %#lx and its stack at %#lx to %#lx, not above %#x: link it with "
-                 "-sGLOBAL_BASE=%u (CMakeLists.txt)", (unsigned long)data, (unsigned long)end, (unsigned long)stack,
+                 "-sGLOBAL_BASE=%u (web/web.cmake)", (unsigned long)data, (unsigned long)end, (unsigned long)stack,
                  WEB_GLOBAL_BASE, WEB_GLOBAL_BASE);
     memory_size = emscripten_get_heap_size();
-    ensure((uint64_t)RT_HEAP_BASE + WEB_SLACK);          /* every fixed region and the start of the heap */
+    ensure(WEB_START - WEB_SLACK);                       /* every fixed region and the start of the heap: to WEB_START */
     web_check_host_heap();
     fprintf(stderr, "recomp: web memory %zu MB, host data at %#lx, host heap at %#lx\n", memory_size >> 20,
             (unsigned long)data, (unsigned long)(uintptr_t)sbrk(0));
+    /* RECOMP_TEST_HOST_HEAP_MB=n, a test switch (web/test/memory-check.mjs --host-full): the engine asks its own heap
+     * for a block of n MB here. One that does not fit below WEB_HOST_LIMIT must stop the game with the message above. */
+    const char *test = getenv("RECOMP_TEST_HOST_HEAP_MB");
+    if (test && *test) {
+        void *block = malloc((size_t)strtoul(test, NULL, 10) << 20);
+        fprintf(stderr, "recomp: test: a block of %s MB of the browser build's own heap at %#lx\n", test,
+                (unsigned long)(uintptr_t)block);
+        free(block);
+    }
     return (uint8_t *)0;
 }
 

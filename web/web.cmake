@@ -18,6 +18,17 @@ if(CM0102_WEB_SUSPEND STREQUAL "asyncify")
     string(APPEND CM0102_WEB_RUNTIME ",Asyncify")
 endif()
 
+# Where the engine's own data starts and how large its memory is at the start: the numbers of the layout
+# (src/recomp_rt/rt_layout.h RT_HOST_FROM, host/web.c WEB_START). web/memcheck.js asks the browser for the same start
+# size before the download; web/test/memcheck.test.js fails when the three do not agree.
+if(CM0102_LAYOUT_IS_COMPACT)
+    set(CM0102_WEB_GLOBAL_BASE 16777216)       # 0x01000000: between the PE image and the game stack
+    set(CM0102_WEB_INITIAL_MEMORY 738197504)   # 704 MB: the heap's base 0x24000000 and 128 MB; it grows with the heap
+else()
+    set(CM0102_WEB_GLOBAL_BASE 553648128)      # 0x21000000: the free gap of the desktop layout, as up to 0.8.1
+    set(CM0102_WEB_INITIAL_MEMORY 805306368)   # 768 MB; host/web.c grows it to 1,920 MB (the heap at 0x70000000)
+endif()
+
 set(CM0102_WEB_LINK
     -sUSE_SDL=2
     -sENVIRONMENT=web
@@ -26,9 +37,10 @@ set(CM0102_WEB_LINK
     -sFORCE_FILESYSTEM=1
     -lidbfs.js                            # the user folder (saves, settings.txt) is kept in the browser
     "-sEXPORTED_RUNTIME_METHODS=${CM0102_WEB_RUNTIME}"
-    -sGLOBAL_BASE=553648128               # 0x21000000: the host's data in the free gap of guest memory (host/web.c)
-    -sINITIAL_MEMORY=805306368            # 768 MB; host/web.c grows the memory to the guest heap at 0x70000000
+    -sGLOBAL_BASE=${CM0102_WEB_GLOBAL_BASE}       # the host's data in the free gap of guest memory (host/web.c)
+    -sINITIAL_MEMORY=${CM0102_WEB_INITIAL_MEMORY}
     -sALLOW_MEMORY_GROWTH=1
+    -Wl,--wrap=sbrk                       # host/web.c __wrap_sbrk: the engine's own heap stops at the end of its region
     -sMAXIMUM_MEMORY=4GB
     -sSTACK_SIZE=8MB                      # every call of the original is a host call (CMakeLists.txt gives 256 MB on a Mac)
     -O2
@@ -37,7 +49,7 @@ set(CM0102_WEB_LINK
 if(CM0102_WEB_SUSPEND STREQUAL "asyncify")
     # The Asyncify engine (web/README.md, "Other browsers"). Each sleep unwinds the whole call stack of the game into
     # this buffer, every recompiled function on it with its locals; a release build does not check the buffer's end,
-    # so it has room to spare (the browser build's own heap, below 0x5F000000).
+    # so it has room to spare (the browser build's own heap, host/web.c WEB_HOST_LIMIT).
     list(APPEND CM0102_WEB_LINK -sASYNCIFY -sASYNCIFY_STACK_SIZE=8388608)
     # The game files out of memory (web/README.md, "The game files out of memory"): the engine's open and read may wait
     # for the browser's cache, as under JSPI. Asyncify must know these two imports can unwind, or a wait inside them
