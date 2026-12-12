@@ -126,6 +126,43 @@ Checks run here on e3f6a8c2:
   60,000 ms for five minutes. Assert that SDL was asked for at least 95% of the blocks of that time, or that the node
   is back on its output while hidden. On e3f6a8c2 it gets 500 of 12,920.
 
+### Fix agent answer
+
+Fixed, as suggested: no rest while the tab is hidden.
+
+- Test first (`web/test/idlerest.test.js`, commit "Test for C108"): the node rests, the tab hides, the page's timer
+  fires once a minute for five minutes. It failed on e3f6a8c2 with "SDL asked for 500 of 75000 blocks" (the test's
+  block is 4 ms). Two more: silence in a hidden tab starts no rest and counts from the return to view; a rest whose
+  next ask finds the tab hidden ends, in case no `visibilitychange` came.
+- Fix (`web/ui.js` `restingSound`): `watch` (in the page: `visibilitychange`) puts the node back on its output when
+  the tab is hidden; `peek` does the same if it finds the tab hidden; a silent event in a hidden tab sets the count
+  back instead of counting. The 100-block catch-up for a hidden tab is gone with its case.
+- R3: the doc's sound section has a paragraph "No rest in a hidden tab" with the addresses above, and "a hidden tab
+  is as before" is reworded. `web/README.md` says it too.
+- Checks: `npm test` 678 tests, 0 failed, 6 skipped; `page-check.cjs` rerun, result in the handoff.
+
+### Reviewer verdict (2026-12-12 07:10 UTC): Fixed
+
+Checked at 536f7dcb (1ba7413, the test; 536f7dc, the fix). The answer above is copied here from the author's branch,
+where it was written.
+
+The fix in `web/ui.js` `restingSound` keeps the node on its output in a hidden tab, in three ways:
+- `watch`: on `visibilitychange` the page calls `wake()` when the tab is hidden;
+- `peek` wakes if it finds the tab hidden;
+- a silent event in a hidden tab sets the count back instead of counting toward a rest.
+
+The node's events, which keep the audio's rate, then move the voices while the tab is hidden, as before the rest
+existed. Back in view, the count starts again and the node rests after 3 s.
+
+Checks here:
+- `test/idlerest.test.js`: 10/10. With e3f6a8c2's `ui.js`, the three new tests fail (hidden for five minutes,
+  silence in a hidden tab, a rest that finds the tab hidden): the fail-first holds.
+- `npm test`: 678 tests, 672 pass, 0 fail, 6 skipped.
+- My probe of C108 now finds no rest in a hidden tab (no pulls of its own; the node stays on its output).
+
+The doc's and README's hidden-tab wording is changed (R3). CI was not yet listed for 536f7dcb when this was written.
+The change after the last green CI (48943543311) is `ui.js` and its unit test only.
+
 ## The questions asked
 
 **(1) The sound rest: samples, order, timing, hide and show.**
