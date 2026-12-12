@@ -151,7 +151,49 @@ without a sleep. `?ticksleep=0` in the address gives the old sleep, to compare. 
 Why 4 ms: a browser runs a chain of 0 or 1 ms timers every 4 ms (the HTML rule for nested timers), which is the 243 a
 second measured. The tick is the same rate (250 a second). One difference: a 0 ms sleep in the middle of work (every
 12 ms, `rt_web_yield`) waited 4 ms and now waits for the next tick, 2 ms on average. A day's work gets slightly more of
-the time. The game's decisions do not depend on the time (same-save, Q152), and no game code changed.
+the time. No game code changed, and the game is the same (below).
+
+### The same game (Q152)
+
+**Played.** `tools/research/idle-memory/samegame_probe.mjs` plays the same-save check's run in the browser with the
+real engine: `-seed 1`, `RECOMP_FIXED_CLOCK=1`, a new game (England, Arsenal), Go on Holiday, and the runtime's test
+save (`RECOMP_SAVE_AFTER_DAYS`, `testrun.c`). `compare_saves.py` compares the saves file by file as the game reads
+them (`smoke_run.save_files`). The runs play with `?vault=0`, so the save stays in memory where the probe reads it.
+
+| Days | Run | Sleep | Timers made by sleeps | Ticks | Seconds | Against `old` |
+|---|---|---|---|---|---|---|
+| 14 | old | `?ticksleep=0` | 7,969 | 0 | 91 | |
+| 14 | again | `?ticksleep=0` | 7,966 | 0 | 91 | 111 files, the same |
+| 14 | tick | the fix | 0 | 8,988 | 91 | 111 files, the same |
+| 60 | old | `?ticksleep=0` | 9,311 | 0 | 126 | |
+| 60 | tick | the fix | 0 | 10,197 | 121 | 112 files, the same |
+
+**Read.** What the game can know of time, from `cm0102.exe` (disassembled for this; it agrees with
+`docs/research/2026-10-14-import-inventory.md`, 4.2):
+
+- The import table has no `GetTickCount`, `timeGetTime`, `QueryPerformanceCounter`, `SetTimer` and no `Sleep`. The
+  clocks are `GetSystemTimeAsFileTime` (slot 0x967144), `GetLocalTime` (0x967148) and `GetSystemTime` (0x96714c).
+- `clock()`, 0x947299: `GetSystemTimeAsFileTime` (call at 0x9472a3) minus the start time at 0xde2ff0, divided by
+  10,000 (0x9472cd): milliseconds since the start. Its start is set at 0x9472dc. It has two callers: the pump at
+  0x68d5a2 and the wrapper 0x90c510.
+- `time()`, 0x946ebb: `GetLocalTime` (0x946ec8) and `GetSystemTime` (0x946ed2). 19 call sites.
+- The two seeds from time: 0x696d4b calls `time()` and gives it to 0x9469fa at 0x696d51 (the seed of `rand()`,
+  `kernel32.c`); 0x81b95e calls 0x90c510 (`clock()`) and stores it at 0xdd7120 (the random seed when there is no
+  `-seed`, import inventory line 101).
+
+So the game reads the host's clock and nothing else: it does not count sleeps or wake-ups, and the fix changes
+neither clock (`kernel32.c` `clock_us`, `system_time`). A seed taken from the clock differs from one start of the
+game to the next with or without the fix; with `-seed` and the test clock the game is the same (the table above).
+What reads the millisecond clock while playing only waits: the holiday hold (0x762245 to 0x762259, `holiday.c`: "counts
+time, not passes of the screen loop, and changes no game state") and the text and hover timers. That sleeping itself
+changes no decision is already a same-save run on the desktop (`smoke_run.py` `sleep-off`, `RECOMP_IDLE_SLEEP=0`). The
+runtime's own sleep code is unchanged (`user32.c` `idle_rest`, `host/web.c` `rt_web_yield`): the fix is in the page's
+wrapper, after the game has asked to sleep.
+
+Not run: the native same-save set (no native build on this machine, and no game code changed), a loaded save, a
+match, and a game with the vault on.
+
+### Memory with the fix
 
 Measured with the real engine (JSPI, headless, in the game, the fixed page):
 
