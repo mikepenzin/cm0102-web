@@ -42,7 +42,7 @@ async function play([name, query = '']) {
       localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); localStorage.setItem('cm0102-stats', 'off');
     }, { s: SCRIPT, days: DAYS });
     const p = await ctx.newPage();
-    await p.goto(`${BASE}/${query ? `?${query}` : ''}`);
+    await p.goto(`${BASE}/?vault=0${query ? `&${query}` : ''}`);      // vault=0: the save stays in memory, where this probe reads it
     await p.waitForSelector('#go, #canvas[data-engine="1"], #whatsnew[open]', { timeout: 600000 });
     if (await p.locator('#whatsnew[open]').isVisible().catch(() => false)) await p.click('#whatsnew-ok');
     await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 600000 });
