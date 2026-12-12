@@ -3,7 +3,7 @@
 // the Dockerfile and fly.toml. `fly deploy` in that folder puts it on Fly.io.
 //
 //   node web/deploy/stage.mjs --game ~/cm0102-game [--build build-web] [--asyncify build-web-asyncify] [--out web/deploy/stage]
-//     [--jspi-only]
+//     [--jspi-only] [--no-deps]
 //
 // --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari before 27, every iPad and iPhone
 // browser before iPadOS and iOS 27: web/README.md, "Other browsers"). The stage stops when it holds no engine: a deploy
@@ -14,8 +14,17 @@
 // tools/clean_files/manifest.tsv), or when the engine is not built. A fly.toml already in the stage folder stays
 // (fly launch wrote the app name into it). A file that did not change since the last stage is left as it is, with its
 // time and its brotli copy, so a deploy rebuilds and uploads only the layers whose files changed (Dockerfile).
+//
+// The server's dependencies (web/package-lock.json: @napi-rs/canvas, the year card's link preview) are installed here,
+// on the host, into deps/node_modules (the Dockerfile copies them to /app/node_modules): the image build needs no
+// network (a cloud session's proxy and its CA do not reach into docker build: the preview deploy of 10 December 2026
+// failed at npm ci). npm ci checks every package against the lock's integrity hashes; --os=linux --cpu=x64 takes the
+// image's builds (node:22-slim on Fly: linux x64 glibc), whatever the host (a Mac too); the musl build, which npm
+// takes as well, is dropped. Installed again only when the lock changes (deps/.lock-sha256).
 import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
   statSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -26,11 +35,32 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const KEEP_BR = 0.9;          // a .br is kept when it is at most 90% of the file
 
+// The dependencies into <out>/deps: { installed } (false: the lock is as last time). npm: the command, as an array.
+export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) {
+  const dir = join(out, 'deps'), modules = join(dir, 'node_modules'), stamp = join(dir, '.lock-sha256');
+  const lock = readFileSync(join(web, 'package-lock.json'));
+  const sha = createHash('sha256').update(lock).digest('hex');
+  if (existsSync(stamp) && readFileSync(stamp, 'utf8') === sha && existsSync(modules)) return { installed: false };
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(web, 'package.json'), join(dir, 'package.json'));
+  writeFileSync(join(dir, 'package-lock.json'), lock);
+  execFileSync(npm[0], [...npm.slice(1), 'ci', '--omit=dev', '--no-audit', '--no-fund', '--ignore-scripts', '--os=linux', '--cpu=x64'], { cwd: dir, stdio: 'inherit' });
+  const scoped = join(modules, '@napi-rs');
+  if (existsSync(scoped)) for (const n of readdirSync(scoped)) if (/-musl$/.test(n)) rmSync(join(scoped, n), { recursive: true, force: true });
+  if (lock.includes('"node_modules/@napi-rs/canvas"') && !existsSync(join(scoped, 'canvas-linux-x64-gnu'))) {
+    throw new Error('the dependencies have no linux-x64-gnu build of @napi-rs/canvas: the image could not draw the year card');
+  }
+  writeFileSync(stamp, sha);
+  return { installed: true };
+}
+
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
     manifest: join(ROOT, 'tools/clean_files/manifest.tsv') };
   for (let i = 0; i < argv.length; i += 2) {
     if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
+    if (argv[i] === '--no-deps') { out.deps = false; i--; continue; }
     const key = argv[i].replace(/^--/, '');
     if (!['game', 'build', 'asyncify', 'out', 'manifest'].includes(key) || argv[i + 1] === undefined) throw new Error(`unknown argument ${argv[i]}`);
     out[key] = resolve(argv[i + 1]);
@@ -146,10 +176,16 @@ export async function stage(opts) {
   for (const sub of ['web', 'tools', 'game', 'build-web', 'build-web-asyncify']) {
     for (const p of walk(join(opts.out, sub))) if (!want.has(p)) { rmSync(p); removed++; }
   }
+  // The server's dependencies (stageDeps); without them (--no-deps) an empty folder, which the Dockerfile copies all the
+  // same, and the server runs without the year card's link preview.
+  let deps = { installed: false, skipped: true };
+  // An earlier stage's installed modules and stamp go first: reusing the folder must not keep the native canvas module.
+  if (opts.deps === false) { rmSync(join(opts.out, 'deps'), { recursive: true, force: true }); mkdirSync(join(opts.out, 'deps/node_modules'), { recursive: true }); writeFileSync(join(opts.out, 'deps/node_modules/.keep'), ''); }
+  else deps = stageDeps(opts.out, { npm: opts.npm });
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');
   return { game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
-    asyncify: Boolean(second) };
+    asyncify: Boolean(second), deps };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -161,6 +197,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} compressed, ${r.removed} removed`);
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
+    console.log(r.deps.skipped ? 'no dependencies (--no-deps): the server runs without the year card\'s link preview'
+      : r.deps.installed ? 'dependencies installed (npm ci, linux x64) into deps/node_modules' : 'dependencies as last time (the lock is unchanged)');
     console.log(r.keptToml ? 'kept the fly.toml of the stage folder' : 'new fly.toml: run fly launch once (web/deploy/README.md)');
     if (r.oldToml) console.log('your fly.toml has no health check and may have a 256 MB machine: web/deploy/README.md, "Size of the machine"');
     console.log(`next: cd ${r.out} && fly deploy`);

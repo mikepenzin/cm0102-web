@@ -13,6 +13,9 @@ import { corsOrigins, createCloud, cloudFromEnv, validSaveName } from '../cloud.
 import { createS3, signV4 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+import { emptyLedger, record } from '../yearledger.js';
+import { createYearLedger } from '../yearbook.js';
+import { memFS } from './memfs.mjs';
 
 let tmp, s3fake, google, base, server, logs, cloudApi;
 const created = [];                                     // the welcomes the server would send (onAccountCreated)
@@ -412,6 +415,78 @@ test("an account deleted with its cleanup unfinished is made again only once the
   assert.equal(cleanupAsked.filter((x) => x === '2000097').length, 2);
 });
 
+test('the year ledger in the cloud: one record per account, written over its last version only, checked, a round trip', async () => {
+  google.user = { sub: '2000078', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  const b = browser();
+  await b.signIn();
+  const id = (await (await b.get('/api/me')).json()).user.id;
+  assert.match(id, /^[0-9a-f]{16}$/, 'the account\'s id for the page: not its email, not its sub');
+  assert.ok(!id.includes('2000078'));
+  let r = await b.get('/api/yearledger');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ledger: null, etag: null, account: id });
+  const put = (body, base, account = id) => b.send('PUT', '/api/yearledger', typeof body === 'string' ? body : JSON.stringify(body),
+    { 'content-type': 'application/json', 'x-base-etag': base, ...(account ? { 'x-cm-account': account } : {}) });
+  const l = emptyLedger();
+  record(l, { seasons: [{ career: 'Mike P|2001/Watford', key: '2001/Watford', facts: { year: 2001, clubName: 'Watford', trophies: [{ compName: 'Division One', won: true }] } }] }, '2026-12-10');
+  r = await put({ ledger: { ...l, careers: { ...l.careers, 'Bad|x': { s: { '1/x': { d: 'never' } } } } } }, 'none');
+  assert.equal(r.status, 200, await r.clone().text());
+  const { etag } = await r.json();
+  const got = await (await b.get('/api/yearledger')).json();
+  assert.deepEqual(Object.keys(got.ledger.careers), ['Mike P|2001/Watford'], 'what is no season is dropped');
+  assert.equal(got.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10');
+  assert.equal(got.etag, etag);
+  assert.equal((await put({ ledger: l }, 'none')).status, 409, 'another device wrote it since');
+  assert.equal((await put({ ledger: l }, '"stale"')).status, 409);
+  assert.equal((await put({ ledger: l })).status, 409, 'no base: never written over');
+  assert.equal((await put({ ledger: l }, etag, 'ffffffffffffffff')).status, 403, 'a page that thinks it is another account (a switch in another tab)');
+  assert.equal((await put({ ledger: l }, etag, null)).status, 403, 'no account named');
+  // Two devices on the same version at once: the store writes one, the other gets 409 (If-Match, not a check then a write).
+  const devices = ['Phone', 'Laptop'].map((n) => { const x = emptyLedger(); record(x, { seasons: [{ career: `${n}|2001/A`, key: '2001/A', facts: { year: 2001, clubName: 'A' } }] }, '2026-12-11'); return x; });
+  const both = await Promise.all(devices.map((x) => put({ ledger: x }, etag)));
+  assert.deepEqual(both.map((x) => x.status).sort(), [200, 409], 'one written, one told to read again');
+  const two = await Promise.all([put({ ledger: l }, 'none'), put({ ledger: l }, 'none')]);
+  assert.deepEqual(two.map((x) => x.status), [409, 409], 'none: only while there is none');
+  // Back to the one season for what follows.
+  const etagNow = (await (await put({ ledger: l }, (await (await b.get('/api/yearledger')).json()).etag)).json()).etag;
+  assert.equal((await put('not json', etagNow)).status, 400);
+  assert.equal((await put({ ledger: { careers: [] } }, etagNow)).status, 400);
+  assert.equal((await put(JSON.stringify({ ledger: l, pad: 'x'.repeat(1 << 20) }), etagNow)).status, 413);
+  // The page's own sync (yearbook.js) against this server: a second device's ledger merged, the earliest day kept.
+  const FS = memFS();
+  FS.writeFile('/user/a.sav', 'a');
+  const career = { managers: () => [{ id: 1, name: 'Mike P' }], seasons: () => [{ year: 2002, clubName: 'Arsenal' }, { year: 2001, clubName: 'Watford' }],
+    review: (id, year) => ({ year, clubName: year === 2002 ? 'Arsenal' : 'Watford', trophies: [] }) };
+  const fetchOf = (who) => (url, opts = {}) => (opts.method === 'PUT' ? who.send('PUT', url, opts.body, opts.headers) : who.get(url, opts.headers));
+  const page = createYearLedger({ FS, dir: '/user', now: () => Date.parse('2027-02-01T10:00:00Z'), readBlob: async () => 'a',
+    openLight: async () => career, fetch: fetchOf(b) });
+  await page.setAccount(id, { cloud: true });
+  const c = (await (await b.get('/api/yearledger')).json()).ledger.careers['Mike P|2001/Watford'];
+  assert.deepEqual([c.s['2001/Watford'].d, c.s['2002/Arsenal'].d], ['2026-12-10', '2027-02-01'], 'the earlier day kept, the new season added');
+  assert.equal(page.ledger.careers['Mike P|2001/Watford'].s['2001/Watford'].d, '2026-12-10', 'and the page takes the cloud\'s day');
+  assert.equal(page.summaryFor(2027).seasons, 1);
+  // Two devices syncing at the same moment: both their seasons are kept (409, read, merge, write again).
+  const deviceOf = (name, year, club) => {
+    const fs = memFS();
+    fs.writeFile('/user/x.sav', 'x');
+    const c = { managers: () => [{ id: 1, name }], seasons: () => [{ year, clubName: club }] };
+    return createYearLedger({ FS: fs, dir: '/user', now: () => Date.parse('2027-03-01T10:00:00Z'), readBlob: async () => 'x', openLight: async () => c, fetch: fetchOf(b) });
+  };
+  const phone = deviceOf('Phone P', 2010, 'Leeds'), laptop = deviceOf('Laptop L', 2011, 'Celtic');
+  await Promise.all([phone.setAccount(id, { cloud: true }), laptop.setAccount(id, { cloud: true })]);
+  const keys = Object.keys((await (await b.get('/api/yearledger')).json()).ledger.careers).sort();
+  assert.deepEqual(keys, ['Laptop L|2011/Celtic', 'Mike P|2001/Watford', 'Phone P|2010/Leeds'], 'nothing of either device lost');
+  google.user = { sub: '3000078', email: 'nocloud@example.com', email_verified: true, name: 'No cloud' };
+  const other = browser();
+  await other.signIn();
+  assert.equal((await other.get('/api/yearledger')).status, 403, 'an account without cloud saves');
+  assert.equal((await browser().get('/api/yearledger')).status, 401, 'signed out');
+  google.user = { sub: '2000078', email: 'listed@example.com', email_verified: true, name: 'Listed' };
+  assert.ok(s3fake.objects.has('yearledger/2000078.json'));
+  assert.equal((await b.send('DELETE', '/api/account')).status, 204);
+  assert.ok(!s3fake.objects.has('yearledger/2000078.json'), 'the account\'s deletion removes its ledger');
+});
+
 test('tactics in the cloud: one record per account, changed only from its last version, its files checked', async () => {
   google.user = { sub: '2000077', email: 'listed@example.com', email_verified: true, name: 'Listed' };
   const b = browser();
@@ -465,7 +540,7 @@ test('a plan of "cloud" in the account record gives cloud saves', async () => {
 
   // An admin gives Cloud Saves (the admin page): a file of its own, grants/<id>.json; the record stays as it was.
   assert.deepEqual(await cloudApi.planOfSub('3000004'), { level: 'free', cloud: false, from: null, given: false, givenLevel: null, givenAt: null, until: null,
-    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null, cloudOwn: false, ownLevel: 'free', readFailed: false });
+    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null, christmasUntil: null, cloudOwn: false, ownLevel: 'free', readFailed: false });
   const given = await cloudApi.give('3000004', true, 'boss@example.com');
   assert.deepEqual([given.cloud, given.from, given.given], [true, 'given', true]);
   let me = (await (await c.get('/api/me')).json()).user;

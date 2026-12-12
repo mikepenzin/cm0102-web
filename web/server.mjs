@@ -36,6 +36,9 @@ import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
 import { createDraw } from './draw.mjs';
+import { createChristmas } from './christmas.mjs';
+import { createYearLink, yearLinkSecret } from './yearlink.mjs';
+import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
 import { sealer } from './auth.mjs';
 import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
@@ -46,10 +49,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -528,8 +531,10 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 // preview is for now, 'legends' (Club Legends and admins) or 'admins' (the owner's beta; preview.mjs audience).
 // CM_ASYNCIFY_READS: where the Asyncify engine's large game files are read from (loader.js, lazyEngine).
 export const ASYNCIFY_READS = ['webkit', 'all', 'memory'];
-export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now() }) {
+// yearInvite: false for a site whose pages must not show the year story's invite (the checks' stand-in site, demo-site.mjs:
+// the other checks never meet it in its window); files.json says so. The real sites leave it on.
+export function createApp({ yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -555,7 +560,8 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
         return;
       }
       if (stats && (url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
-        || url.pathname.startsWith('/api/report/') || url.pathname.startsWith('/api/admin/'))) {
+        || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
+        // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
         statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
@@ -595,6 +601,15 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
         backgrounds.handle(req, res, url).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
+        });
+        return;
+      }
+      if (yearLink && (url.pathname.startsWith('/y/') || url.pathname === '/api/yearcard/link')) {          // a shared "Your 2026 in CM" card's link (yearlink.mjs)
+        yearLink.handle(req, res, url).then((mine) => {
+          if (!mine) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); }
+        }).catch((err) => {
+          if (res.headersSent) { res.destroy(err); return; }
+          json(res, 500, { error: 'the server failed' });
         });
         return;
       }
@@ -673,6 +688,7 @@ export function createApp({ channel = null, mainUrl = 'https://cm0102.app', stop
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
+          ...(yearInvite ? {} : { yearInvite: false }),                    // the checks' stand-in site: no year story invite
           library: Boolean(library),                                       // Get a database (library.mjs)      // the footer's "Made with ♥ by" (CM_SELLER)
           stats: stats ? { mode: statsMode } : null,
           move: moveInfo,                                                  // the move to a new address (move.js)
@@ -910,13 +926,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The steps of an account's deletion beyond the account itself (forgetAccount); each module is set further down.
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
-  const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
+  let christmas = null;                                    // christmas.mjs, made below
+  const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw], ['christmas', christmas]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
   const move = moveFromEnv(process.env, channel);
   console.log(move ? `the move: from ${move.from.join(', ')} to ${move.to}, from ${move.start}; the old address runs the game until ${moveDates(move).stops}, sends visitors on ${moveDates(move).ends ?? 'never'} (move.js)` : 'the move: none (CM_MOVE_DATE)');
   const { cloud, missing } = cloudFromEnv(process.env, undefined, { onAccountDeleted: async (sub) => { await forgetAccount(sub, forgetSteps(), { s3: store, exists: accountThere }); }, beforeAccountCreated: (sub) => finishPending(sub, forgetSteps(), { s3: store }), onMemberStarts: (m) => welcome(m), onAccountCreated: (a) => hello(a),
-    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview, move });
+    isAdmin: (email) => Boolean(stats) && adminEmails.has(email), early, game: inv.game, preview, move,
+    // Christmas 2026 (christmas.js): every signed-in account a Club Legend in the week (CM_CHRISTMAS=off: none); an
+    // admin's "Pretend the date is …" only on the preview.
+    // CM_CHRISTMAS_PREVIEW=off on the preview's app: the week's level is not given there (the preview stays for whom it
+    // is for), while an admin's pretend day still shows it.
+    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level, pretendOn: channel === 'preview',
+    christmasLive: !(channel === 'preview' && process.env.CM_CHRISTMAS_PREVIEW === 'off') });
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const coffee = coffeeFromEnv(process.env);
   console.log(cloud ? `accounts and cloud saves: on${process.env.CM_CLOUD_FOR === 'everyone' ? ', for every account'
@@ -953,6 +976,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
   const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
+    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level,      // the December draw on 1 January (review C80)
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
     ...newsLinks(process.env.CM_SESSION_SECRET) }) : null;
@@ -978,14 +1002,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
-  const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+  // After the Christmas week (christmas.mjs): the cloud saves it brought follow the draw prize's rule, a warm reminder
+  // then two weeks; never cloudend's goodbye. The main site only, like the draw.
+  christmas = !channel && store && cloud && process.env.CM_CHRISTMAS !== 'off' ? createChristmas({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+    site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
+  christmas?.start();
+  // A shared year card's link (yearlink.mjs): short links kept in the store 90 days; their sweep on the main site only
+  // (the preview shares the bucket).
+  const yearLink = createYearLink({ site: () => (process.env.CM_PUBLIC_URL ?? '').replace(/\/+$/, ''), secret: yearLinkSecret(process.env),
+    s3: store, log: (t) => console.log(t) });
+  if (!channel && store) yearLink.start();
+  const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),
     from: /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_CLOUD_GRACE_FROM ?? '') ? process.env.CM_CLOUD_GRACE_FROM : '2026-12-29',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null });
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null,
+    // A shared year card's short link (yearlink.mjs, made above): its figures kept 90 days in the store.
+    yearLink });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
   // Fly stops a machine with SIGINT (fly.toml kill_signal) or SIGTERM: the statistics are written first.
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await stats?.stop(); await draw?.stop(); process.exit(0); });

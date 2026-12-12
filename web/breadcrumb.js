@@ -54,14 +54,27 @@ export function cleanCrumb(c) {
 
 const mb = (b) => `${Math.round((b / 1048576) * 10) / 10} MB`;
 
-// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
-export function crumbLines(stop, now = Date.now()) {
-  const c = cleanCrumb(stop?.crumb);
-  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+// The engine's memory figures of a breadcrumb as the words of a log line (crumbLines, memoryNowLine).
+const memoryParts = (c) => {
   const parts = [];
   if (c.wasm) parts.push(`engine memory ${mb(c.wasm)}`);
   if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
+  return parts;
+};
+
+// The line for an engine that ended with no error at all (Firefox, a browser that dropped the run: the triage of 10
+// December 2026, 3a): the memory at that moment, numbers only, so the report says whether memory was high.
+export function memoryNowLine({ module = null, perf = globalThis.performance } = {}) {
+  const parts = memoryParts(memoryCrumb({ module, perf }));
+  return `page: memory when the engine ended: ${parts.length ? parts.join(', ') : 'no numbers (the browser told none)'}`;
+}
+
+// The line of the sudden-stop report for the last visit's breadcrumb (none: no line).
+export function crumbLines(stop, now = Date.now()) {
+  const c = cleanCrumb(stop?.crumb);
+  if (!Object.keys(c).some((k) => k !== 'at' && k !== 'phase')) return [];
+  const parts = memoryParts(c);
   if (c.loaded) parts.push(`save loaded ${mb(c.loaded)}`);
   if (c.writing) parts.push(`save being written ${mb(c.writing)}`);
   if (c.players) parts.push(`${c.players} players in the editor`);
@@ -82,14 +95,22 @@ export function memoryStopLines(stop) {
   return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
 
+// An Android phone's visit that was in the background when the page was last alive: the phone closed the tab to free
+// memory (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
+export const closedInBackground = (stop) => Boolean(stop?.android && stop.away);
+
 // The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit
 // mark and written at once at each change (a phase, a large file begun or done, the trial compile) and at most once a
 // second for the bytes, so the report of a stop during the download or the engine's start says where it was (the
 // owner's iPhone, 9 December 2026: restarts in the first download, then "stopped while starting the engine" with an
 // empty log). Numbers, the phase, and the paths of game files being fetched (the server's list: no player's data).
-export const DL_PHASES = ['download', 'engine load', 'files install', 'user folder', 'engine main'];
+// Inside "user folder" (10 December 2026, an iPhone's Asyncify start that died there in a loop): the vault opened, its
+// restore, the user folder read from the browser's storage, the cloud saves. "files into memory": the game files read
+// whole when the engine's reads are not hooked (they come while the user folder is read: intoMemory says how much).
+export const DL_PHASES = ['download', 'engine load', 'files install', 'files into memory', 'user folder', 'vault open', 'vault restore',
+  'user folder read', 'cloud saves', 'engine main'];
 export const COMPILE_STATES = ['running', 'done', 'skipped', 'failed'];
-const DL_NUMS = ['got', 'total', 'done', 'files', 'conns', 'at'];
+const DL_NUMS = ['got', 'total', 'done', 'files', 'conns', 'at', 'intoMemory', 'vaultFiles', 'vaultBytes', 'stored', 'readFiles', 'readBytes'];
 const gamePath = (p) => typeof p === 'string' && /^[\w .()/+-]{1,120}$/.test(p) && !p.includes('..');
 
 // Only the download breadcrumb's own fields: numbers, a phase of DL_PHASES, a compile state, and at most 8 files in
@@ -99,6 +120,7 @@ export function cleanDownload(d) {
   if (!d || typeof d !== 'object') return out;
   if (DL_PHASES.includes(d.phase)) out.phase = d.phase;
   if (COMPILE_STATES.includes(d.compile)) out.compile = d.compile;
+  if (typeof d.hooked === 'boolean') out.hooked = d.hooked;
   for (const k of DL_NUMS) if (num(d[k]) !== undefined) out[k] = d[k];
   if (Array.isArray(d.open)) {
     const open = d.open.filter((f) => gamePath(f?.path)).slice(0, 8)
@@ -117,6 +139,11 @@ export function downloadLines(stop, now = Date.now()) {
   if (d.files) parts.push(`${d.done ?? 0} of ${d.files} files`);
   if (d.conns) parts.push(`${d.conns} connection${d.conns > 1 ? 's' : ''}`);
   if (d.compile) parts.push(`trial compile ${d.compile}`);
+  if (typeof d.hooked === 'boolean') parts.push(`the engine's reads ${d.hooked ? 'hooked' : 'not hooked'}`);
+  if (d.intoMemory) parts.push(`${mb(d.intoMemory)} of game files coming into memory`);
+  if (d.vaultFiles !== undefined || d.vaultBytes) parts.push(`the vault's restore: ${d.vaultFiles ?? 0} files, ${mb(d.vaultBytes ?? 0)}`);
+  if (d.stored) parts.push(`the browser's storage before the user folder was read: ${mb(d.stored)}`);
+  if (d.readFiles !== undefined || d.readBytes) parts.push(`the user folder read: ${d.readFiles ?? 0} files, ${mb(d.readBytes ?? 0)}`);
   const when = d.at ? `, ${Math.round((now - d.at) / 1000)} s before this visit` : '';
   const lines = [`page: the start at the last download breadcrumb${when}: ${parts.join(', ')}`];
   for (const f of d.open ?? []) lines.push(`page:   in flight: ${f.path}, ${mb(f.got)} of ${mb(f.size)}`);
@@ -166,6 +193,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
   const onChange = () => { if (visit.active && phaseNow() !== phase) write(); };
   return {
     tick: write,                                       // the timer (every 5 s)
+    saving,                                            // a save is being written now (the reload of bigset.js and the year ledger, yearbook.js, wait)
     phaseMayChange: onChange,                          // a step of the visit
     // The editor (Squad Hub): { phase: 'editor open' | 'editor writing', players, bytes }, or null when it is closed.
     editor(state) { editor = state && PHASES.includes(state.phase) ? state : null; write(); },
@@ -195,4 +223,11 @@ export function lifecycleLine(event, ms, detail = '') {
 export function deviceMemoryLine(nav = globalThis.navigator) {
   const gb = nav?.deviceMemory;
   return `page: device memory ${typeof gb === 'number' && gb > 0 ? `${gb} GB` : 'not given'}`;
+}
+
+// A device that tells it has 2 GB of memory or less (navigator.deviceMemory: Chrome and Edge; rounded down to a power of two):
+// the engine's reserve may not fit there (a Chromebook of 2 GB on Chrome 103, triage of 10 December 2026, 3c).
+export function lowMemoryDevice(nav = globalThis.navigator) {
+  const gb = nav?.deviceMemory;
+  return typeof gb === 'number' && gb > 0 && gb <= 2;
 }

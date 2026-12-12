@@ -15,13 +15,15 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { NEWS } from '../news.js';
+import { outOn } from '../whatsnew.js';
 import { FEATURES } from '../features.js';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const LATEST = NEWS[0].id;
+// The latest release the page shows today (news.js: an entry shows from its date until its until).
+const LATEST = outOn(NEWS, new Date().toISOString().slice(0, 10))[0].id;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const site = await startDemoSite({ statsMode: 'optin', features: FEATURES.slice(0, 3) });
@@ -277,7 +279,8 @@ try {
       rows.length === 2 && rows.every((r) => r.badge && r.show === 'Show me') && rows[0].name === 'Scout to shortlist', JSON.stringify(rows));
     check('Club Legend: nothing under Coming soon', !(await p.evaluate(() => /Coming soon/.test(document.getElementById('whatsnew-body').textContent))));
     await shot(p, 'legend-panel-desktop');
-    await p.locator('.wn-show').nth(1).click();
+    // By the feature, not by place: on 24 December to 1 January the note's own button comes first (review C81).
+    await p.locator('#whatsnew .wn-list li', { hasText: 'Game options' }).locator('.wn-show').click();
     await toGame(p);
     const opened = await p.waitForFunction(() => document.getElementById('account')?.open && !document.getElementById('settings-options').hidden, null, { timeout: 10000 }).then(() => true, () => false);
     check('Club Legend: Show me of Game options opens Settings, Options once the game runs', opened);

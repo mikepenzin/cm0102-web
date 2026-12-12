@@ -53,6 +53,14 @@ test('a feature first seen gets 14 days, written once; set changes the day or op
   await assert.rejects(b.set('x', 'soon'), /a day/);
 });
 
+test('a feature for everyone (everyone: true): no day written, never early, set refuses it', async () => {
+  const features = [{ key: 'gift', name: 'Gift', everyone: true }, { key: 'z', name: 'Z' }];
+  const e = createEarly({ s3, features, now: () => NOV23 });
+  assert.deepEqual(await e.dates(true), { z: '2026-12-07' }, 'only the other feature gets its 14 days');
+  assert.deepEqual(Object.keys(await e.early(true)), ['z']);
+  await assert.rejects(e.set('gift', '2027-01-01'), /every player's from the start/);
+});
+
 test('a failed read writes nothing, and the feature counts as open', async () => {
   let puts = 0;
   const broken = { getBuffer: async () => { throw new Error('store down'); }, put: async () => { puts++; } };

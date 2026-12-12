@@ -45,3 +45,20 @@ export function readsFromCache(info, { suspending = typeof WebAssembly === 'obje
   if (chosen.forced) return true;
   return info.asyncifyReads === 'all' || (info.asyncifyReads === 'webkit' && webkit);
 }
+
+// Where the saves live (vault.js): in the vault, out of the page's memory, when the vault hooked the engine's open and
+// read: a JSPI engine, or an Asyncify one that gives its Asyncify (since 8 December 2026). An iPhone on the Asyncify
+// engine read every stored save into memory at the start, and iOS closed the tab in a loop (the owner's iPhone,
+// 10 December 2026): the vault runs there too now (the owner's go). An unhooked engine reads them into memory (IDBFS,
+// and the vault's restore), as before.
+export function savesInVault(chosen, hooked) {
+  return Boolean(hooked) && (chosen?.suspend === 'jspi' || chosen?.suspend === 'asyncify');
+}
+
+// The data set choice (datasets.js chooseForNextGame) goes through WebAssembly.promising only for a JSPI engine with the
+// vault on (its open is then a Suspending import). The Asyncify engine's open waits through its own Asyncify, and its
+// raw exports are never wrapped (Emscripten's ccall keeps its Asyncify bookkeeping): a browser with JSPI running the
+// Asyncify engine (?engine=asyncify) uses the plain call. The choice opens no save (season_screen.c rt_web_choose_data_set).
+export function choicePromising(chosen, { vaultActive, promising }) {
+  return chosen?.suspend === 'jspi' && Boolean(vaultActive) && Boolean(promising);
+}

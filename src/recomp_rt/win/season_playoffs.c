@@ -42,6 +42,7 @@
  * RECOMP_PLAYOFFS=off turns the kind off. */
 #include "season_sizes_arg.h"
 #include "win.h"
+#include "season_load.h"
 #include "season.h"
 #include "season_change.h"
 #include "season_cro_gre_places.h"
@@ -437,6 +438,11 @@ RT_WRAP(0051a150, playoff_level_test)
     static int on = -1;
     if (on < 0) on = getenv("RECOMP_TEST_PLAYOFF_LEVEL") && *getenv("RECOMP_TEST_PLAYOFF_LEVEL") == '1';
     uint32_t fx = rd32(g_mem, cpu.esp + 4);
+    season_stage_fixture_check(cpu.ecx, fx, "Cup::process_fixture");
+    if (season_stage_fixture_missing(cpu.ecx, fx, "Cup::process_fixture")) {   /* (4): dropped, returns 0 as after the box */
+        rt_ret_stdcall(0, 2);
+        return;
+    }
     if (on && test_stage && cpu.ecx == test_stage && fx && (int16_t)rd16(g_mem, fx + 0x34) == 1) {
         uint32_t b = fx + 0x43;
         uint16_t flags = rd16(g_mem, fx + 0x38);

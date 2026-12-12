@@ -170,6 +170,49 @@
     box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
   .box h1 { font-size: 19px; margin: 0 0 8px; letter-spacing: -.01em; }
   .box p { margin: 0 0 14px; color: var(--muted); }
+  /* The year story's invite before the game (loader.js yearInvite; docs/design/year-story/invite-*.png): the story's card,
+     alone on the page; still (nothing moves, reduced motion or not). Its chip at the head of the start box afterwards. */
+  .box.year-invite { position: relative; overflow: hidden; max-width: 420px; padding: 26px 22px 22px; border: 0; border-radius: 18px; color: #fff;
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08);
+    background: radial-gradient(90% 70% at 15% 0%, #2a7a4c 0%, transparent 60%), radial-gradient(80% 60% at 100% 100%, #8a1426 0%, transparent 60%), linear-gradient(160deg, #10301f, #0a140f 50%, #1d0a0e); }
+  .box.year-invite > * { position: relative; }
+  .box.year-invite .yi-snow { position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(1.5px 1.5px at 20% 30%, #fff9, transparent), radial-gradient(1.5px 1.5px at 70% 12%, #fff9, transparent), radial-gradient(1px 1px at 40% 70%, #fff7, transparent),
+      radial-gradient(1.5px 1.5px at 85% 60%, #fff8, transparent), radial-gradient(1px 1px at 92% 25%, #fff8, transparent); }
+  .box.year-invite .yi-k { color: #f2c14e; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+  .box.year-invite .yi-h { margin: 10px 0 6px; font-size: clamp(30px, 9vw, 40px); line-height: 1.05; font-weight: 900; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .box.year-invite .yi-p { margin: 0; font-size: 15px; color: rgba(255,255,255,.82); line-height: 1.35; }
+  .box.year-invite .yi-pitch { position: relative; height: 64px; margin: 24px 0 22px; }
+  .box.year-invite .yi-pitch::after { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; background: rgba(255,255,255,.22); }
+  .box.year-invite .yi-goal { position: absolute; right: 0; bottom: 4px; width: 46px; height: 54px; border: 3px solid #fff; border-bottom: 0; border-radius: 3px 3px 0 0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 1px, transparent 1px 7px), repeating-linear-gradient(0deg, rgba(255,255,255,.28) 0 1px, transparent 1px 7px); }
+  .box.year-invite .yi-ball { position: absolute; left: 60%; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #111 0 3px, #fff 3.5px); box-shadow: inset 0 0 0 1px #ddd; }
+  .box.year-invite .yi-row { display: flex; flex-direction: column; gap: 8px; }
+  .box.year-invite .yi-row button { height: 50px; width: 100%; margin: 0; border-radius: 12px; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .box.year-invite .yi-go { border: 0; background: #3ddc84; color: #06210f; font-weight: 800; }
+  .box.year-invite .yi-later { border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) { .box.year-invite .yi-go:hover { filter: brightness(1.06); } .box.year-invite .yi-later:hover { background: rgba(255,255,255,.08); } }
+  .box.year-invite button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  /* The year story's strip under the bar (loader.js yearStrip): the story's colours, the text in the middle on a wide
+     screen, at the left on a phone; the ✕ at the right. Still. */
+  #year-strip { flex: none; position: relative; display: flex; align-items: center; justify-content: center; height: 40px; padding: 0;
+    background: radial-gradient(60% 220% at 20% 0%, #1f5c3a 0%, transparent 70%), radial-gradient(60% 220% at 85% 100%, #5a1220 0%, transparent 70%), #0b1410;
+    border-bottom: 1px solid rgba(242,193,78,.35); color: #fff; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  #year-strip[hidden] { display: none; }
+  /* The whole strip is the button to the story (the owner, 11 December 2026), its words in the middle (at the left on a
+     phone); the ✕ is a button of its own above it, at the right. */
+  #year-strip .ystrip-open { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 0 48px; margin: 0; border: 0; border-radius: 0;
+    background: transparent; color: #fff; font-family: inherit; font-weight: 700; font-size: 14px; line-height: 1; white-space: nowrap; overflow: hidden; cursor: pointer; }
+  #year-strip .ystrip-open > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  #year-strip .ystrip-open b { color: #f2c14e; } #year-strip .ystrip-open em { font-style: normal; color: #3ddc84; }
+  #year-strip .ystrip-play { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #3ddc84; color: #06210f; display: grid; place-items: center; font-size: 10px; }
+  #year-strip .ystrip-x { position: absolute; z-index: 1; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; margin: 0; border: 0; border-radius: 20px;
+    background: transparent; color: rgba(255,255,255,.8); display: grid; place-items: center; cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { #year-strip .ystrip-open:hover { background: rgba(255,255,255,.08); } #year-strip .ystrip-x:hover { background: rgba(255,255,255,.1); } }
+  #year-strip button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  @media (max-width: 600px) { #year-strip .ystrip-open { justify-content: flex-start; padding: 0 44px 0 8px; } }
+  #app.fs #year-strip { display: none; }
   .box.error { border-color: var(--bad); }
   .box.error h1 { color: var(--bad); }
   .box ul { margin: 0 0 14px; padding-left: 18px; color: var(--muted); }
@@ -331,6 +374,8 @@
   .card-wait { display: none !important; }
   /* What's new (whatsnew.js): a panel once for each release, and from Help; the dot on Help until it is seen. */
   #whatsnew { width: min(560px, calc(100vw - 24px)); }
+  #bigset-ask { width: min(520px, calc(100vw - 24px)); }
+  #bigset-ask .dlg-foot { flex-wrap: wrap; gap: 8px; }
   #whatsnew h3 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #whatsnew section:first-of-type h3 { margin-top: 6px; }
   #whatsnew .wn-date { margin: -2px 0 0; color: var(--muted); }
@@ -479,6 +524,184 @@
   #review .rv-fact .s { font-size: 12px; color: var(--muted); }
   #review .row { margin-top: 12px; flex-wrap: wrap; }
   #review .rv-text { white-space: pre-line; margin-top: 8px; }
+  /* Christmas 2026 (snow.js): the snow over the start screen (never over the game), the hat on the badge. */
+  #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .brand { position: relative; }
+  .santa-hat { position: absolute; left: -7px; top: -9px; width: 20px; height: 18px; transform: rotate(-18deg); pointer-events: none; }
+  .santa-hat svg { display: block; width: 100%; height: 100%; }
+  /* "Your 2026 in CM", the year story (yearcard.js; the owner's mockups, docs/design/year-story/): full screen on a
+     phone, a phone-shaped frame in the middle of a laptop's window; no motion with prefers-reduced-motion. */
+  dialog#yearcard { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; border-radius: 0; background: #050807; color: #fff; overflow: hidden; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  dialog#yearcard::backdrop { background: #050807; }
+  /* The sides around the frame (a laptop): the slide's own background (the same .ys-bg-* classes), its colour at about
+     half at the frame's edges, black at the screen's (the owner, 11 December 2026). A new slide's fades in over the last. */
+  #yearcard .ys-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #yearcard .ys-back-layer { position: absolute; top: 0; bottom: 0; left: 50%; width: max(100%, 100dvh * 1.8); transform: translateX(-50%);
+    opacity: 0; transition: opacity .5s ease; filter: brightness(1.7) saturate(1.3); }
+  #yearcard .ys-back-layer.ys-in-now { opacity: 1; }
+  #yearcard .ys-backdrop::after { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 50% 110% at 50% 50%, rgba(5, 8, 7, .2) 0%, rgba(5, 8, 7, .45) 38%, rgba(5, 8, 7, .85) 78%, #050807 100%); }
+  @media (prefers-reduced-motion: reduce) { #yearcard .ys-back-layer { transition: none; } }
+  #yearcard .ys-frame { position: relative; height: 100%; width: min(100%, 100vh * 0.5625); width: min(100%, 100dvh * 0.5625); min-width: min(100%, 390px); margin: 0 auto;
+    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  @media (max-width: 600px) { #yearcard .ys-frame { width: 100%; } }
+  #yearcard .ys-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  #yearcard .ys-bars { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 4px; z-index: 3; pointer-events: none; }
+  #yearcard .ys-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; }
+  #yearcard .ys-bars i b { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+  #yearcard .ys-bars i.done b { transform: scaleX(1); }
+  #yearcard .yc-x { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 12px); right: 8px; width: 44px; height: 44px; padding: 0; margin: 0;
+    border: 0; border-radius: 22px; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 4; }
+  @media (hover: hover) and (pointer: fine) { #yearcard .yc-x:hover { background: rgba(255,255,255,.12); } }
+  #yearcard .yc-x svg, #yearcard .ys-slide-share svg { display: block; }
+  #yearcard .ys-stage { position: absolute; inset: 0; z-index: 1; }
+  #yearcard .ys-slide { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+    padding: calc(max(14px, env(safe-area-inset-top)) + 62px) 28px calc(64px + env(safe-area-inset-bottom)); }
+  #yearcard .ys-slide > * { flex: none; position: relative; }
+  /* The slide's words and numbers, shrunk together where the frame is short (yearcard.js fitSlide; review C94). */
+  #yearcard .ys-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #yearcard .ys-in > * { flex: none; position: relative; }
+  @media (prefers-reduced-motion: no-preference) {
+    #yearcard .ys-slide { animation: ys-in .35s ease-out both; }
+    @keyframes ys-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  }
+  #yearcard .ys-held .ys-slide { filter: brightness(.85); }
+  #yearcard .ys-bg-green { background: radial-gradient(120% 80% at 20% 0%, #1f5c3a, #0b1d14 60%, #2a0d10); }
+  #yearcard .ys-bg-blue { background: linear-gradient(160deg, #0d2a4a, #081321 60%, #1a0f2e); }
+  #yearcard .ys-bg-teal { background: radial-gradient(110% 70% at 80% 10%, #13606b, #071a1f 65%, #0f1a2e); }
+  #yearcard .ys-bg-red { background: radial-gradient(100% 70% at 80% 20%, #7a1020, #1a0609 70%); }
+  #yearcard .ys-bg-gold { background: linear-gradient(170deg, #3b2a05, #140e02 65%, #0b1d14); }
+  #yearcard .ys-bg-purple { background: radial-gradient(120% 80% at 50% 0%, #24124a, #0c0718 70%); }
+  #yearcard .ys-bg-money { background: radial-gradient(110% 70% at 20% 10%, #1f6b45, #06150e 65%, #1b2a05); }
+  #yearcard .ys-bg-cold { background: radial-gradient(110% 70% at 30% 0%, #2b3a4f, #0d1118 65%, #0a0d12); }
+  #yearcard .ys-snow::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(2px 2px at 20% 30%, #fff8, transparent), radial-gradient(2px 2px at 70% 12%, #fff8, transparent), radial-gradient(1.5px 1.5px at 40% 70%, #fff6, transparent),
+      radial-gradient(2px 2px at 85% 60%, #fff7, transparent), radial-gradient(1.5px 1.5px at 10% 85%, #fff6, transparent), radial-gradient(2px 2px at 55% 45%, #fff5, transparent); }
+  #yearcard .ys-k { color: #f2c14e; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  #yearcard .ys-h { font-size: clamp(28px, 9.5vw, 40px); font-weight: 800; line-height: 1.08; margin-top: 14px; overflow-wrap: anywhere; }
+  #yearcard .ys-big { font-size: clamp(80px, 30vw, 124px); font-weight: 900; line-height: .95; letter-spacing: -.04em; margin-top: 30px; white-space: nowrap; }
+  #yearcard .ys-big.ys-long { font-size: clamp(56px, 19vw, 96px); }
+  #yearcard .ys-big.ys-longer { font-size: clamp(36px, 11.5vw, 80px); }
+  #yearcard .ys-s-intro .ys-h { margin-top: clamp(16px, 9vh, 110px); }
+  #yearcard .ys-big + .ys-h { margin-top: 6px; }
+  #yearcard .ys-green { color: #3ddc84; } #yearcard .ys-gold { color: #f2c14e; }
+  #yearcard .ys-p { font-size: 19px; line-height: 1.4; opacity: .85; margin-top: 14px; }
+  #yearcard .ys-teams { font-size: 22px; margin-top: 14px; font-weight: 700; }
+  #yearcard .ys-score { display: flex; align-items: center; gap: 16px; margin-top: 30px; }
+  #yearcard .ys-score b { font-size: clamp(72px, 25vw, 96px); font-weight: 900; line-height: 1; } #yearcard .ys-score span { font-size: 40px; opacity: .5; }
+  #yearcard .ys-bar { height: 14px; border-radius: 7px; background: rgba(255,255,255,.15); margin-top: 22px; overflow: hidden; display: flex; }
+  #yearcard .ys-bar i:nth-child(1) { background: #3ddc84; } #yearcard .ys-bar i:nth-child(2) { background: #9aa; } #yearcard .ys-bar i:nth-child(3) { background: #e5484d; }
+  #yearcard .ys-row { display: flex; justify-content: space-between; font-size: 15px; margin-top: 8px; opacity: .85; }
+  #yearcard .ys-stats { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; }
+  #yearcard .ys-s-type .ys-stats { margin-top: 28px; }
+  #yearcard .ys-stats div { font-size: 13px; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+  #yearcard .ys-stats b { display: block; font-size: 44px; font-weight: 900; letter-spacing: 0; opacity: 1; }
+  #yearcard .ys-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  #yearcard .ys-chips span { background: rgba(242,193,78,.14); border: 1px solid rgba(242,193,78,.45); color: #f7dc96; border-radius: 20px; padding: 7px 12px; font-size: 14px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+  #yearcard .ys-you { margin-top: 56px; }
+  #yearcard .ys-type { max-width: 100%; }
+  #yearcard .ys-break { overflow-wrap: anywhere; hyphens: auto; }
+  #yearcard .ys-type { display: inline-block; margin-top: 14px; font-size: clamp(36px, 12vw, 46px); font-weight: 900; line-height: 1.05;
+    background: linear-gradient(90deg, #f2c14e, #ff7a59); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #yearcard .ys-foot-line { margin-top: auto; margin-bottom: 8px; font-size: 14px; opacity: .55; }
+  #yearcard .ys-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+    padding: 0 8px env(safe-area-inset-bottom); height: calc(56px + env(safe-area-inset-bottom)); pointer-events: none; }
+  #yearcard .ys-foot > * { pointer-events: auto; }
+  #yearcard .ys-skip { background: transparent; border: 0; color: #fff; opacity: .7; font-size: 13px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+  #yearcard .ys-slide-share { position: absolute; right: 8px; bottom: env(safe-area-inset-bottom); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px;
+    background: rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  /* The last slide: the card (docs/design/year-story/final.html). */
+  #yearcard .ys-final { align-items: center; padding: calc(max(14px, env(safe-area-inset-top)) + 58px) 24px calc(16px + env(safe-area-inset-bottom));
+    background: radial-gradient(120% 70% at 50% 0%, #1f5c3a, #0b1d14 55%, #2a0d10); }
+  #yearcard .ys-final .ys-k { align-self: flex-start; }
+  #yearcard .ys-t { font-size: 30px; font-weight: 800; align-self: flex-start; margin: 4px 0 12px; }
+  #yearcard .ys-cardbox { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; container-type: size; }
+  #yearcard .yc-canvas { display: block; width: min(100cqw, 100cqh * 0.8); height: auto; aspect-ratio: 4 / 5; border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+  #yearcard .yc-note { font-size: 12px; opacity: .6; text-align: center; margin: 12px 6px 0; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  #yearcard .yc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; width: 100%; }
+  #yearcard .yc-actions > * { height: 48px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; padding: 0; margin: 0; flex: none; }
+  #yearcard .yc-share { flex: 1 0 auto; gap: 6px; background: #3ddc84; color: #06210f; border: 0; font-weight: 700; font-size: 16px; padding: 0 10px; white-space: nowrap; }
+  #yearcard .yc-social { width: 48px; color: #fff; border: 0; }
+  #yearcard .yc-stack { justify-content: space-between; }
+  #yearcard .yc-stack .yc-share { flex-basis: 100%; }
+  /* The story's loading (the owner, 11 December 2026): while the saves are read, the wordmark, a ball rolled into the
+     net (it bulges), light snow and a line. One loop is INTRO_MS (yearcard.js, 2.8 s): it always plays whole, and the
+     first slide comes at the end of a loop. Transform and opacity only, on layers of their own. Reduced motion: still. */
+  #yearcard .ys-loading { align-items: center; justify-content: center; text-align: center; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  #yearcard .ys-wordmark { font-size: clamp(40px, 13vw, 56px); font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+  #yearcard .ys-wordmark b { color: #f2c14e; font-weight: 900; }
+  #yearcard .ys-wordmark small { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: rgba(255,255,255,.7); }
+  #yearcard .ys-pitch { position: relative; width: min(100%, 300px); height: 96px; margin: 40px auto 8px; }
+  #yearcard .ys-pitch::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; background: rgba(255,255,255,.25); border-radius: 1px; }
+  #yearcard .ys-goal { position: absolute; right: 0; bottom: 7px; width: 64px; height: 72px; }
+  #yearcard .ys-net { position: absolute; right: 4px; bottom: 7px; width: 54px; height: 66px; transform-origin: 0 50%; will-change: transform;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 1px, transparent 1px 9px), repeating-linear-gradient(0deg, rgba(255,255,255,.28) 0 1px, transparent 1px 9px);
+    animation: ys-net 2.8s linear infinite; }
+  #yearcard .ys-track { position: absolute; left: 0; bottom: 7px; width: 100%; height: 26px; will-change: transform, opacity; animation: ys-track 2.8s linear infinite; }
+  #yearcard .ys-ball { display: block; width: 26px; height: 26px; will-change: transform; animation: ys-spin 2.8s linear infinite; }
+  #yearcard .ys-loading .ys-p { margin-top: 18px; }
+  #yearcard .ys-flakes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #yearcard .ys-flakes i { position: absolute; top: 0; width: 4px; height: 100%; will-change: transform; animation: ys-snowfall 6s linear infinite; }
+  #yearcard .ys-flakes i::before { content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.7); }
+  #yearcard .ys-flakes i:nth-child(1) { left: 8%; animation-duration: 7s; animation-delay: -1s; }
+  #yearcard .ys-flakes i:nth-child(2) { left: 22%; animation-duration: 9s; animation-delay: -5s; }
+  #yearcard .ys-flakes i:nth-child(3) { left: 37%; animation-duration: 6.5s; animation-delay: -3s; }
+  #yearcard .ys-flakes i:nth-child(4) { left: 51%; animation-duration: 8s; animation-delay: -6s; }
+  #yearcard .ys-flakes i:nth-child(5) { left: 66%; animation-duration: 7.5s; animation-delay: -2s; }
+  #yearcard .ys-flakes i:nth-child(6) { left: 79%; animation-duration: 9.5s; animation-delay: -7s; }
+  #yearcard .ys-flakes i:nth-child(7) { left: 91%; animation-duration: 6s; animation-delay: -4s; }
+  /* The ball: in from the left, rolls to the goal line, into the net (which bulges), and fades there; the loop's ends
+     are empty, so a loop runs into the next, or into the first slide, with no jump. */
+  @keyframes ys-track {
+    0% { transform: translateX(-8%); opacity: 0; }
+    8% { opacity: 1; }
+    58% { transform: translateX(72%); opacity: 1; }
+    66% { transform: translateX(80%); opacity: 1; }
+    84% { transform: translateX(80%); opacity: 0; }
+    100% { transform: translateX(80%); opacity: 0; }
+  }
+  @keyframes ys-spin { 0% { transform: rotate(0deg); } 58% { transform: rotate(900deg); } 66%, 100% { transform: rotate(990deg); } }
+  @keyframes ys-net { 0%, 59% { transform: scaleX(1); } 66% { transform: scaleX(1.22); } 76% { transform: scaleX(.96); } 84%, 100% { transform: scaleX(1); } }
+  @keyframes ys-snowfall { from { transform: translateY(-6%); } to { transform: translateY(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    #yearcard .ys-loading *, #yearcard .ys-loading *::before { animation: none !important; }
+    #yearcard .ys-loading .ys-track { transform: translateX(78%); }
+    #yearcard .ys-flakes i:nth-child(odd) { transform: translateY(30%); } #yearcard .ys-flakes i:nth-child(even) { transform: translateY(65%); }
+  }
+  /* A short frame (review C94): the card's screen tighter; a phone in landscape: a wider frame, and the card's screen in
+     two columns, the card on the left at the frame's height, the words and buttons on the right. */
+  @media (max-height: 640px) {
+    #yearcard .ys-final { padding-top: calc(max(14px, env(safe-area-inset-top)) + 50px); }
+    #yearcard .ys-t { font-size: 24px; margin: 2px 0 8px; }
+    #yearcard .yc-note { font-size: 11px; margin-top: 8px; line-height: 1.3; }
+    #yearcard .yc-actions { margin-top: 10px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #yearcard .ys-frame { width: min(100%, 780px); }
+    #yearcard .ys-slide { padding-top: calc(max(14px, env(safe-area-inset-top)) + 34px); padding-bottom: calc(50px + env(safe-area-inset-bottom)); padding-right: 64px; }
+    #yearcard .ys-s-intro .ys-h { margin-top: 8px; }
+    /* The work slide: the big number of wins beside its line, so the slide is shrunk little (the reviewer's remark on C94). */
+    #yearcard .ys-s-work .ys-in { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-content: start; }
+    #yearcard .ys-s-work .ys-in > * { grid-column: 1 / -1; }
+    #yearcard .ys-s-work .ys-in > .ys-k { grid-row: 1; }
+    #yearcard .ys-s-work .ys-in > .ys-h { grid-row: 2; }
+    #yearcard .ys-s-work .ys-in > .ys-big { grid-column: 1; grid-row: 3 / span 2; margin-top: 10px; align-self: center; }
+    #yearcard .ys-s-work .ys-in > .ys-p { grid-column: 2; grid-row: 3; align-self: end; margin: 10px 0 0; }
+    #yearcard .ys-s-work .ys-in > .ys-stats { grid-column: 2; grid-row: 4; margin-top: 8px; }
+    #yearcard .ys-s-work .ys-in > .ys-bar { grid-row: 5; margin-top: 16px; }
+    #yearcard .ys-s-work .ys-in > .ys-row { grid-row: 6; }
+    #yearcard .ys-final { display: grid; grid-template-columns: calc((100dvh - 70px) * 0.8) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto;
+      column-gap: 24px; align-items: start; padding: calc(max(14px, env(safe-area-inset-top)) + 40px) 24px 16px; }
+    #yearcard .ys-final .ys-cardbox { grid-column: 1; grid-row: 1 / -1; height: 100%; }
+    #yearcard .ys-final > :not(.ys-cardbox) { grid-column: 2; }
+    #yearcard .ys-final .yc-note { text-align: left; margin: 8px 0 0; align-self: end; }
+    #yearcard .ys-final .yc-actions { align-self: end; }
+  }
+  #yearcard .yc-social:focus-visible, #yearcard .yc-share:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #yearcard .yc-post-facebook { background: #1877F2; } #yearcard .yc-post-x { background: #000; border: 1px solid #444; }
+  #yearcard .yc-post-whatsapp { background: #25D366; } #yearcard .yc-download { background: #1f2630; }
   #review .rv-picture canvas { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: var(--r); border: 1px solid var(--line); }
   td.acts button + button { margin-left: 6px; }
   td.acts .btns button + button { margin-left: 0; }   /* the wrapper's gap spaces them */
@@ -506,6 +729,9 @@
   .oc-squad-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: stretch; }
   .oc-squad-row .oc-again { height: auto; padding: 0; display: grid; place-items: center; font-size: 18px; }
   .oc-tools { display: flex; gap: 6px; } .oc-tools button { height: 32px; padding: 0 12px; }   /* the height of the panel's buttons (.ed-name) */
+  .ed-name.oc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }   /* Create club's head: the action in a column of its own, right */
+  .oc-head-text { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
+  .oc-head > button { grid-column: 2; align-self: start; }
   .oc-steps { margin: 4px 0 10px; } .oc-steps b { color: var(--text); }
   .oc-steps button.link { padding: 0; font-size: inherit; }
   .oc-steps-list { display: none; } @media (max-width: 760px) { .oc-steps-list { display: block; } }   /* the squad list's step line: a phone's */
@@ -683,6 +909,7 @@
     #app:not(.fs) #bar .brand, #app:not(.fs) #bar #status, #app:not(.fs) #bar button span, #app:not(.fs) #bar a.coffee span { display: none; }
     #app:not(.fs) #bar button, #app:not(.fs) #bar a.coffee { flex: none; width: 42px; height: 36px; padding: 0; justify-content: center; }
     #app:not(.fs) #stage { min-width: 0; }
+    #year-strip { display: none; }
   }
   /* ... and on a touch screen, kept off the top edge: iOS keeps it for its own swipe (Notification Centre) and a tap
      there may never reach the page. The game's Action button sits in the picture's top right corner, and two players
@@ -775,6 +1002,10 @@
     <button id="bar-fold" aria-expanded="true" aria-label="Hide these buttons" title="Hide these buttons" data-t-attr="aria-label,title">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
   </header>
+  <div id="year-strip" hidden>
+    <button type="button" id="year-strip-open" class="ystrip-open"><span class="ystrip-play" aria-hidden="true">▶</span><span data-t-html>Your <b>2026</b> in CM: <em>watch your year</em></span></button>
+    <button type="button" id="year-strip-x" class="ystrip-x" aria-label="Close" title="Close" data-t-attr="aria-label,title"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
+  </div>
   <div id="stage">
     <canvas id="canvas" tabindex="0" width="1280" height="800" aria-label="The game" data-t-attr="aria-label"></canvas>
     <div id="fx" aria-hidden="true"></div>
@@ -858,10 +1089,24 @@
     <div class="row dlg-foot"><span class="spacer"></span><button id="review-close" data-t>Close</button></div>
   </dialog>
 
+  <dialog id="yearcard" aria-labelledby="yearcard-title">
+    <div class="ys-backdrop" id="yearcard-backdrop" aria-hidden="true"></div>
+    <div class="ys-frame" id="yearcard-frame">
+      <h2 id="yearcard-title" class="ys-sr" data-t>Your 2026 in CM</h2>
+      <div class="ys-bars" id="yearcard-bars" aria-hidden="true"></div>
+      <button type="button" id="yearcard-x" class="yc-x" aria-label="Close" title="Close" data-t-attr="aria-label,title"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
+      <div class="ys-stage" id="yearcard-body" role="group" aria-roledescription="slide" aria-live="polite"></div>
+      <div class="ys-foot">
+        <button type="button" id="yearcard-skip" class="ys-skip" data-t hidden>Skip to your card</button>
+        <button type="button" id="yearcard-slide-share" class="ys-slide-share" aria-label="Share this slide" title="Share this slide" data-t-attr="aria-label,title" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="ed-head"><button class="link" id="editor-home-button" type="button" data-t>← Squad Hub</button>
       <h2 id="editor-title">Squad Hub</h2><span id="editor-file" class="small"></span>
-      <span class="spacer"></span><button id="editor-review" type="button" hidden data-t>Season review</button><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
+      <span class="spacer"></span><button id="editor-back-game" type="button" hidden data-t>Back to the game</button><button id="editor-review" type="button" hidden data-t>Season review</button><button class="primary" id="editor-save" hidden disabled>Save</button><button id="editor-close" data-t>Close</button></div>
     <p id="editor-note" class="small" role="status"></p>
     <div id="editor-home"></div>
     <div class="ed-body" hidden>
@@ -940,6 +1185,11 @@
       <div id="help-colours-locked" hidden></div>
       <p class="small" data-t>The attribute numbers in the game, from the next screen it opens, and in Squad Hub.</p>
     </div>
+    <!-- Christmas 2026 (snow.js): snow on the start screen and a Santa hat on the badge, 20 December to 1 January. -->
+    <div id="snow-option" hidden>
+      <p class="row lang-row"><label class="check"><input type="checkbox" id="snow-on" checked> <span data-t>Christmas snow and hat</span></label></p>
+      <p class="small" data-t>Light snow on the start screen and a Santa hat on the badge, until 1 January. Never during a match.</p>
+    </div>
     <p id="help-machine" class="small" hidden><span data-t>Translated by machine: tell us a better word.</span>
       <button id="help-machine-report" class="link" data-t hidden>Send to the developer</button></p>
     <h3 data-t>The game</h3>
@@ -972,6 +1222,7 @@
       <span id="help-colours-go-wrap" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
     <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
+    <p class="small" id="help-yearcard-row" hidden><button id="help-yearcard" class="link" data-t>Your 2026 in CM</button> · <span data-t>a card of your year, made from your saved games, to share.</span></p>
     <div id="help-answers" hidden>
       <h3 data-t>Answers to your reports</h3>
       <p class="small" data-t>The developer read what you sent and answered:</p>
@@ -1027,9 +1278,21 @@
       <p class="small"><b data-t>Replay the start</b> · <span data-t>Beta, for admins: this site's next visit starts as a player's would. Your saves, game files and settings stay as they are, and your account keeps what it has seen.</span></p>
       <p class="row"><button id="replay-returning" data-t>As a returning player</button><button id="replay-new" data-t>As a new player</button></p>
     </div>
+    <div id="help-pretend" hidden>
+      <p class="small"><b data-t>Pretend the date is …</b> · <span data-t>For admins on the preview: the page shows Christmas as a player without a level sees it that day. Your own level and saves stay as they are.</span></p>
+      <p class="row" id="pretend-days"></p>
+    </div>
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="help-close" data-t>Close</button></div>
+  </dialog>
+
+  <!-- A large data set on an iPhone or iPad while the game runs (bigset.js, loader.js opensAlone): three ways. -->
+  <dialog id="bigset-ask" aria-labelledby="bigset-ask-title">
+    <h2 id="bigset-ask-title" data-t>A large data set</h2>
+    <div class="dlg-body"><p id="bigset-ask-text"></p></div>
+    <div class="row dlg-foot"><button id="bigset-cancel" type="button" data-t>Cancel</button><span class="spacer"></span>
+      <button id="bigset-here" type="button" data-t>Open it here anyway</button><button id="bigset-alone" class="primary" type="button" data-t>Open it on its own (recommended)</button></div>
   </dialog>
 
   <dialog id="whatsnew" aria-labelledby="whatsnew-title">

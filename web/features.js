@@ -2,7 +2,8 @@
 // when it is built, { key, name } (key: a-z, 0-9 and -, the name in English for the admin page), and gates its entry
 // point with early.js (earlyState, lockedHtml). The server (early.mjs) gives a key it sees for the first time 14 days
 // of Club Legends only; the admin page's Early access tab changes the day. Features already out are not listed. A new
-// option of the game is a feature too: its own key here, and in settings.js GROUPS.
+// option of the game is a feature too: its own key here, and in settings.js GROUPS. A feature the owner gives every
+// player at once has everyone: true: no day, no gate (early.mjs leaves it out), and a check that shows it as any other.
 // What's new (whatsnew.js) shows a feature to the players it opens to: title (its name for the player), line (one line
 // of what it does) and where (where Show me takes the player: squad-hub, saves, options, patches, colours, backgrounds,
 // pinch). title and line are English texts of the page, translated in the tables (web-languages skill).
@@ -82,6 +83,9 @@ export const FEATURES = [
   { key: 'pinch-zoom', name: 'Pinch to zoom',
     title: 'Pinch to zoom', where: 'pinch',
     line: 'On a touch screen, pinch the game to zoom in and look around.' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table
+  // Everyone's from the first day (everyone: true): no day, no gate, never locked; the line records it and its check.
+  { key: 'year-story', name: 'Your 2026 in CM: the year story', everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
+  { key: 'year-invite', name: 'Your 2026 in CM: the invite before the game', everyone: true },   // before the game, once, for a player with a save, then the strip under the bar (loader.js yearInvite, yearStrip; the owner, 11 December 2026)
   // The Club Legends' for good (legends: true): no day, never opens to everyone (the owner, 7 December 2026).
   { key: 'preview', name: 'Preview of the next update', legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
 ];

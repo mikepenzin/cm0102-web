@@ -51,8 +51,11 @@ const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(
 // newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
 // Without them no news is sent (an email with no way to stop it is not sent). pace: ms between two news emails (Resend
 // takes 10 a second).
+// christmas: the Christmas week's window (christmas.js CHRISTMAS.level), or null. A draw made in it or in the two days
+// after it (the December draw, on 1 January) counts as the winner's "had before" only cloud files from before the week:
+// files of the week came with the Christmas level, and they keep the prize's two weeks (review C80).
 export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
-  newsToken = null, newsSub = null, pace = 250 }) {
+  newsToken = null, newsSub = null, pace = 250, christmas = null }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
     const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
@@ -147,7 +150,10 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     if (!await s3.put(`draws/${month}.json`, json(r), { type: 'application/json', ifAbsent: true })) return null;   // the other machine drew it
     log(`draw: ${month} drawn: ${can.length} could win; ${w ? `the winner ${w.sub} (${w.shown})` : 'no winner'}`);
     if (w) {
-      const had = (await s3.list(`saves/${w.sub}/`).catch(() => [])).length + (await s3.list(`sets/${w.sub}/`).catch(() => [])).length > 0;
+      const xmasFrom = christmas ? Date.parse(christmas.from) : NaN;
+      const inWeek = christmas && now() >= xmasFrom && now() < Date.parse(christmas.until) + 2 * DAY;
+      const files = [...await s3.list(`saves/${w.sub}/`).catch(() => []), ...await s3.list(`sets/${w.sub}/`).catch(() => [])];
+      const had = files.some((o) => !inWeek || !(Date.parse(o.modified) >= xmasFrom));
       const deleteAfter = had ? null : new Date(Date.parse(prize.until) + GRACE_DAYS * DAY).toISOString();
       await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month, ...(deleteAfter ? { deleteAfter } : {}) }), { type: 'application/json' });
       await loaded;

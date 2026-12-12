@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountVisitMark } from '../lastvisit.js';
-import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines } from '../breadcrumb.js';
+import { memoryCrumb, crumbLines, phaseOf, createCrumbTracker, memoryStopLines, lifecycleLine, deviceMemoryLine, cleanDownload, downloadLines, memoryNowLine, closedInBackground, lowMemoryDevice } from '../breadcrumb.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const MB = 1024 * 1024;
@@ -259,4 +259,69 @@ test('the download breadcrumb stays with the visit mark through its steps, and g
   c.download({ phase: 'download' });
   c.download(null);
   assert.equal(JSON.parse(s.getItem('cm0102-visit')).dl, undefined);
+});
+
+// The start's steps inside "user folder" (10 December 2026: an iPhone's Asyncify start died there in a loop): the
+// sub-step, whether the engine's reads are hooked, the game files coming into memory, the vault's restore and the user
+// folder read, numbers only.
+test('the download breadcrumb names the user folder\'s sub-steps and what came into memory', () => {
+  const MB = 1048576;
+  const d = cleanDownload({ phase: 'user folder read', hooked: false, intoMemory: 466 * MB, vaultFiles: 2, vaultBytes: 900 * MB,
+    stored: 1400 * MB, readFiles: 3, readBytes: 1300 * MB, conns: 2, at: 1000, name: 'Harbour City.sav' });
+  assert.deepEqual(d, { phase: 'user folder read', hooked: false, conns: 2, at: 1000, intoMemory: 466 * MB, vaultFiles: 2,
+    vaultBytes: 900 * MB, stored: 1400 * MB, readFiles: 3, readBytes: 1300 * MB });
+  assert.deepEqual(downloadLines({ dl: d }, 3000), [
+    'page: the start at the last download breadcrumb, 2 s before this visit: phase user folder read, 2 connections, the engine\'s reads not hooked, 466 MB of game files coming into memory, the vault\'s restore: 2 files, 900 MB, the browser\'s storage before the user folder was read: 1400 MB, the user folder read: 3 files, 1300 MB',
+  ]);
+  for (const phase of ['files into memory', 'vault open', 'vault restore', 'user folder read', 'cloud saves']) assert.equal(cleanDownload({ phase }).phase, phase);
+  assert.equal(cleanDownload({ hooked: 'yes' }).hooked, undefined);
+  assert.match(downloadLines({ dl: { phase: 'vault open', hooked: true } })[0], /the engine's reads hooked/);
+});
+
+test('memoryNowLine: the numbers of the moment the engine ended with no error (Firefox), numbers only', () => {
+  assert.equal(memoryNowLine({ module: engine, perf }), 'page: memory when the engine ended: engine memory 1920 MB, guest heap high-water 1264 MB, JavaScript heap 80 of 4096 MB');
+  assert.equal(memoryNowLine({ module: engine, perf: {} }), 'page: memory when the engine ended: engine memory 1920 MB, guest heap high-water 1264 MB', 'Firefox has no performance.memory');
+  assert.equal(memoryNowLine({ module: null, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)');
+  assert.equal(memoryNowLine({ module: { get HEAPU8() { throw new Error('gone'); } }, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)', 'a dead engine does not throw');
+});
+
+test('closedInBackground: an Android visit that was in the background when it stopped (the phone freed its memory)', () => {
+  assert.equal(closedInBackground({ step: 'in the game', away: true, android: true }), true);
+  assert.equal(closedInBackground({ step: 'in the game', android: true }), false, 'in front: a real stop');
+  assert.equal(closedInBackground({ step: 'in the game', away: true }), false, 'a computer: no such word');
+  assert.equal(closedInBackground({ step: 'in the game', away: true, device: 'iPhone' }), false, 'iOS has its own line');
+  assert.equal(closedInBackground(null), false);
+});
+
+test('the visit mark keeps that the device was an Android phone, and that it went to the background', () => {
+  const storage = store(), a = mountVisitMark({ storage, id: 'a' });
+  a.begin({ step: 'in the game', android: true });
+  a.away(true);
+  const last = mountVisitMark({ storage, id: 'b' }).takeLastStop();
+  assert.equal(closedInBackground(last), true);
+});
+
+test('lowMemoryDevice: a device that tells 2 GB or less (ChromeOS Chrome 103: 2 GB), not one that tells nothing', () => {
+  assert.equal(lowMemoryDevice({ deviceMemory: 2 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 0.5 }), true);
+  assert.equal(lowMemoryDevice({ deviceMemory: 4 }), false);
+  assert.equal(lowMemoryDevice({}), false, 'Safari and Firefox tell none: no warning');
+  assert.equal(lowMemoryDevice({ deviceMemory: 0 }), false, 'zero is no answer');
+  assert.equal(lowMemoryDevice(null), false);
+});
+
+test('the tracker tells whether the game is saving now (the year ledger waits for it): the engine\'s flag, else the open save', () => {
+  let flag = 1;
+  const visit = { active: false, currentStep: 'in the game', crumb() {} };
+  assert.equal(createCrumbTracker({ visit, module: () => ({ _rt_web_saving: () => flag }) }).saving(), true);
+  flag = 0;
+  assert.equal(createCrumbTracker({ visit, module: () => ({ _rt_web_saving: () => flag }) }).saving(), false);
+  let t = 0;
+  const old = createCrumbTracker({ visit, module: () => ({}), now: () => t });
+  assert.equal(old.saving(), false);
+  old.opened('/user/a.sav', 'w');
+  assert.equal(old.saving(), true);
+  old.closed('/user/a.sav');
+  t = 10000;
+  assert.equal(old.saving(), false);
 });

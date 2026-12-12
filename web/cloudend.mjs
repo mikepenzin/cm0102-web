@@ -3,9 +3,11 @@
 // again by then. Each hour, from the day: an account with cloud files and no Cloud Saves gets cloudend/<id>.json { seen, deleteAfter } and an
 //   email with the day (the two weeks start when the email is accepted; a failed send is tried again each hour and
 //   nothing is deleted meanwhile); one with Cloud Saves again loses its record (kept); at deleteAfter, still without Cloud Saves,
-//   its cloud files go (cloud.mjs dropCloudFiles: saves, data sets, tactics, background pictures). Players who stopped
+//   its cloud files go (cloud.mjs dropCloudFiles: saves, data sets, tactics, background pictures, the year ledger; a
+//   year ledger alone goes at the second look, an hour on, with no email). Players who stopped
 //   paying before the day get their two weeks from it.
-// A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter).
+// A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter), and so do the cloud saves of the
+// Christmas week (christmas.mjs).
 import { cloudEndMail } from './drawmail.js';
 
 const GRACE_DAYS = 14, DAY = 86400000;
@@ -26,7 +28,8 @@ const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day:
 
 // cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
 // contact: the developer's address (CM_CONTACT), where a reply to the email goes.
-export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '' }) {
+// christmas: christmas.mjs, whose covers(sub) says the Christmas rule has the account's cloud files (no goodbye then).
+export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '', christmas = null }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
   const putJson = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
   const start = Date.parse(`${from}T00:00:00Z`);
@@ -35,7 +38,9 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
     const saves = (await s3.list(`saves/${sub}/`)).length, sets = (await s3.list(`sets/${sub}/`)).length;
     const tactics = (await s3.head(`tactics/${sub}.json`).catch(() => null)) ? 1 : 0;
     const pictures = (await s3.list(`backgrounds/users/${sub}/`)).length;      // a Club Legend's backgrounds (backgrounds.mjs)
-    return { saves, any: saves + sets + tactics + pictures > 0 };
+    // The year ledger (yearbook.js, cloud.mjs) is no file the player keeps: it goes too, but alone it needs no email.
+    const ledger = Boolean(await s3.head(`yearledger/${sub}.json`).catch(() => null));
+    return { saves, any: saves + sets + tactics + pictures > 0, ledger };
   };
 
   async function tick() {
@@ -55,16 +60,25 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
       if (rec?.deleted) continue;
       const prize = await getJson(`prizes/${a.sub}.json`);
       if (prize?.deleteAfter && !prize.kept) continue;    // the prize's own two weeks (draw.mjs)
+      // After Christmas (christmas.mjs): cloud saves that came only through the Christmas week keep its warm rule. Not
+      // read: an hour later.
+      if (christmas && await christmas.covers(a.sub).catch(() => true)) continue;
       if (!rec) {
         // Seen once without Cloud Saves: noted, told only if still so an hour later (a failed read of a membership
         // must not tell a paying member their saves go).
-        if ((await filesOf(a.sub)).any) await putJson(key, { seen: new Date(now()).toISOString() });
+        const f = await filesOf(a.sub);
+        if (f.any || f.ledger) await putJson(key, { seen: new Date(now()).toISOString() });
         continue;
       }
       if (!rec.deleteAfter) {
         if (now() - Date.parse(rec.seen) < 50 * 60000) continue;
         const f = await filesOf(a.sub);
-        if (!f.any) { await s3.delete(key); continue; }
+        if (!f.any) {
+          // Only the year ledger (review C95): seen twice without Cloud Saves, an hour apart: it goes, without an email.
+          if (f.ledger) { await s3.delete(`yearledger/${a.sub}.json`); log(`cloudend: ${a.sub}: no Cloud Saves: its year ledger deleted`); }
+          await s3.delete(key);
+          continue;
+        }
         // The two weeks start only when the email is accepted: without it (no mailer, no address, a refusal) the record
         // stays pending, the send is tried again at the next hour, and nothing is deleted.
         const deleteAfter = new Date(now() + GRACE_DAYS * DAY).toISOString();
