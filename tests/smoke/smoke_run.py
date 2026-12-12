@@ -597,6 +597,10 @@ REF_BUILD = None
 # With this switch a run of the reference build is the same game when every byte that differs lies in a 4-byte word
 # (at any byte offset: many records are packed) that holds an address of a region in the reference build's save and
 # that address plus the region's shift in this build's. Any other difference fails, as without the switch.
+# One more kind is told apart and counted on its own: a word that moved by the heap's shift the other way, as a number
+# less a heap address does (one word of staff history.tmp in the browser's game of every league, 60 days:
+# 0x8C9C0001 and 0xCC9C0001). Such a word has no range to test, so at most NEGATED_MAX of them are accepted in a save
+# and the line names their count; more fail.
 # "desktop-compact": the reference build has the desktop layout and this build the compact one; "compact-desktop" the
 # other way round; or the regions themselves, "lo:hi:shift,..." in hex (a layout with another zone size).
 LAYOUT_SHIFTS = {
@@ -608,6 +612,8 @@ LAYOUT_SHIFTS = {
 }
 LAYOUT_SHIFTS["compact-desktop"] = [(n, lo + d, hi + d, -d) for n, lo, hi, d in LAYOUT_SHIFTS["desktop-compact"]]
 MOVED = None
+NEGATED = "a number less a heap address"
+NEGATED_MAX = 4
 
 
 def moved_regions(text):
@@ -646,7 +652,14 @@ def moved_words(ref, this, regions):
                     covered = o + 4
                     break
             else:
-                other += 1
+                # The word that ends at this byte, moved by the heap's shift the other way (NEGATED).
+                o, heap = i - 3, next((d for nm, lo, hi, d in regions if nm == "heap"), None)
+                if heap is not None and o >= covered and o + 4 <= n and \
+                        struct.unpack_from("<I", this, o)[0] == (struct.unpack_from("<I", ref, o)[0] - heap) & 0xffffffff:
+                    counts[NEGATED] = counts.get(NEGATED, 0) + 1
+                    covered = o + 4
+                else:
+                    other += 1
     return counts, other, low, high
 
 
@@ -671,6 +684,8 @@ def moved_compare(ref_path, this_path, regions):
             low, high = min(lo, low or lo), max(hi, high or hi)
     if open(ref_path, "rb").read(8) != open(this_path, "rb").read(8):
         bad.append("the file header (version and flags)")
+    if counts.get(NEGATED, 0) > NEGATED_MAX:
+        bad.append(f"{counts[NEGATED]} words that moved the other way (at most {NEGATED_MAX} are accepted)")
     return bad, counts, files, low, high
 
 
@@ -1002,7 +1017,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
         if MOVED and programs.get(name) != programs.get(base):      # one of the two is the reference build's
             ref_run, this_run = (name, base) if programs.get(name) else (base, name)
             bad, counts, files, low, high = moved_compare(saves[ref_run], saves[this_run], MOVED)
-            what = ", ".join(f"{v} of the {k}" for k, v in sorted(counts.items())) or "none"
+            what = ", ".join(f"{v} times {k}" if k == NEGATED else f"{v} of the {k}" for k, v in sorted(counts.items())) or "none"
             span = f", the reference's from {low:#x} to {high:#x}" if counts else ""
             if bad:
                 failed += 1

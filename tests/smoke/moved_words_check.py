@@ -47,6 +47,13 @@ for name, a, b in [("an address moved by another amount", words(0x70001230), wor
     counts, other, _, _ = smoke_run.moved_words(a, b, REGIONS)
     check(f"{name} is another difference", other > 0, (counts, other))
 
+# A number less a heap address moves the other way: its own kind, counted, and too many of them fail a save.
+counts, other, _, _ = smoke_run.moved_words(words(7, 0x8C9C0001, 7), words(7, 0xCC9C0001, 7), REGIONS)
+check("a word that moved by the heap's shift the other way is its own kind", counts == {smoke_run.NEGATED: 1} and other == 0, (counts, other))
+counts, other, _, _ = smoke_run.moved_words(words(0x8C9C0001), words(0xCC9C0002), REGIONS)
+check("with another changed byte it is a difference", other > 0, (counts, other))
+check("at most a few of them are accepted in a save", smoke_run.NEGATED_MAX <= 4)
+
 counts, other, _, _ = smoke_run.moved_words(b"abcd", b"abcde", REGIONS)
 check("files of two sizes differ", other == -1)
 

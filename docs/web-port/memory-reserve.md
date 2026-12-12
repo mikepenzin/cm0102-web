@@ -669,14 +669,26 @@ shows the margin.
 
 1. (a), the Worker check: built; off with `memcheck.js` `CHECK_IN_WORKER = false`.
 2. (b): the browser's compact layout with the heap at 0x30000000: **896 MB at the start instead of 1,920 MB, and
-   the same game.** The question of section 10, point 2 (large games changing course) is gone with this layout. The
+   the same game while the heap stays below 256 MB.** The change of course of section 10, point 2 (from the first
+   two months of any large game) is gone with this layout; what remains is below. The
    other choice is still there: the heap at 0x24000000 saves 192 MB more (704 MB) and changes the course of large
    games (`rt_layout.h` `RT_HEAP_BASE`, `web.cmake`, `memcheck.js`; and `LAYOUT_SHIFTS` of `smoke_run.py`). Off
    altogether: `-DCM0102_COMPACT_LAYOUT=OFF` and `ENGINE_NEED_PAGES` 0x78000000 / PAGE. (b′), the desktop in step, is
    no longer needed for the browser and the desktop to agree.
-   What is not shown: a game whose heap passes 256 MB. The desktop's heap then crosses 0x80000000 and the browser's
-   does not; section 5 found that this line changes the base game. Such a game (every league, late in its first
-   season) may still part from the desktop there, as section 8 said from the start.
+   **What remains (review C107).** A game whose heap passes 256 MB. On the desktop, and in the browser of 0.8.1,
+   which had the desktop's layout, the heap then crosses 0x80000000; in the new browser engine it does not. Section 5
+   found that this crossing by itself changes the game (base game: +200 and +256 MB changed it within 14 days, +64,
+   +128 and −128 MB did not), and it is a separate effect from the 512 MB rule, so the 1 GB shift does not cancel
+   it. So: **a browser game whose heap passes 256 MB plays on differently from then, both from the desktop and from
+   what the browser of 0.8.1 would have played.** That is a long game of every league: 354 MB of heap at 200 days
+   from a new game, 408 MB after a season; a loaded every-league save started near 190 MB and reached 210 MB in 120
+   days. A player who continues such a 0.8.1 save sees nothing at the update, and the save goes on, on another
+   course than 0.8.1 would have given it from that day. It is the browser that then matches the original:
+   cm0102.exe is not large-address aware (section 5), so the original never had an address at or above 0x80000000,
+   and the desktop and 0.8.1 do there what the original never did. No run here shows the size of it; one native
+   run would (an every-league new game, desktop against compact, 200 days).
+   The comparer counts one more kind since the review: a word that moved by the heap's shift the other way (a number
+   less a heap address; the one word of `staff history.tmp` above), at most 4 in a save.
 3. The zone stays 256 MB. 64 MB no longer changes the start size.
 4. The engine's own region: 240 MB, 176 MB held at most in the runs (above). The gap between the zone and the heap
    (0x23000000 to 0x30000000, 208 MB) is free; with a 64 MB zone it would be 400 MB and could hold the engine's own
