@@ -82,7 +82,7 @@ test('growAfterCollection: a refused grow is tried once more after the nudge; a 
   assert.deepEqual([calls, nudged, told], [[16], [], []]);
   refuse = 1;
   assert.equal(m.grow(32), 7);
-  assert.deepEqual([calls, nudged, told], [[16, 32, 32], [NUDGE_PAGES[0]], [[32, 'refused', true]]]);
+  assert.deepEqual([calls, nudged, told], [[16, 32, 32], [NUDGE_PAGES.at(-1)], [[32, 'refused', true]]]);
   refuse = 2;
   assert.throws(() => m.grow(64), /Out of memory/);
   assert.deepEqual(told.at(-1), [64, 'refused', false]);

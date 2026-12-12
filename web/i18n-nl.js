@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Je saves blijven in deze browser.",
   "Start again": "Opnieuw starten",
   "Open in a new tab": "In nieuw tabblad openen",
+  "Close the app and open it again": "Sluit de app en open hem opnieuw",
   "Waiting for the browser to free memory…": "Wachten tot de browser geheugen vrijmaakt…",
   "Send to the developer": "Naar de ontwikkelaar sturen",
   "Tap the game: that tap is a right click": "Tik op het spel: die tik is een rechtsklik",

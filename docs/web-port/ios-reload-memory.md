@@ -96,7 +96,8 @@ count of memory (`JSC_logWasmMemory=1`):
   The bar says "Waiting for the browser to free memory…" meanwhile. It is done on every refusal, not only after a
   reload: a page reached by Back or by a link in the same tab has the same process. The log says how the page came.
 - `web/memcheck.js` `growAfterCollection`: `WebAssembly.Memory.prototype.grow` is wrapped: a refused grow is tried
-  once more after the nudge, before the engine stops with "the browser gave no more memory". A grow that is given is
+  once more after the nudge (of 1 GB; Emscripten's resize asks for up to three sizes, so one refused resize can be
+  three nudges), before the engine stops with "the browser gave no more memory". A grow that is given is
   untouched.
 - The out-of-memory box (`loader.js` `fail`): **Open in a new tab** is its first button, and Start again stays. It
   calls `window.open(location.href, '_blank', 'noopener')` from the click. `noopener` matters: a window that knows its
@@ -104,6 +105,11 @@ count of memory (`JSC_logWasmMemory=1`):
   then hands the game over as it does when another tab asks for it (`stopHere`): the user folder goes to the
   browser's storage, the turn is let go, and its box says that the game moved and that the tab can be closed. The new
   tab waits 1.5 s for the turn (`myTurn`); after a store that takes longer it offers Play here, as for any second tab.
+
+  In the app on the home screen (`isStandalone`) the button is not offered: a new window opens there in the system's
+  browser, whose storage is not the app's, so it would have none of the saves. The box keeps Start again first and
+  says to close the app and open it again (review C109). The engine's own refusal in mid-game ("the browser gave no
+  more memory") gets the same box as a refusal at the start (review C110).
 
 Not built, and why:
 

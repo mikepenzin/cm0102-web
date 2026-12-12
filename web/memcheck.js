@@ -81,14 +81,17 @@ export function nudgeCollection(maxPages = NUDGE_PAGES[0], Memory = globalThis.W
 // The engine's memory grows with the game (memory.grow, from the engine's own script). In WebKit without its "fast
 // memory" (an iPhone or iPad) a grow maps a whole new memory and copies, again with no collection first: a refused
 // grow is answered with the nudge and tried once more, before the engine hears of it ("the browser gave no more
-// memory"). Returns what puts the browser's own grow back. told(delta, nudge, given): for the log.
+// memory"). The nudge asks for the least (1 GB): what stays of it when it is given is in the way of the grow that
+// follows. The engine's script asks for up to three sizes in one resize (Emscripten's emscripten_resize_heap), so one
+// refused resize can be three nudges and six grows; it is the path that ends the game otherwise.
+// Returns what puts the browser's own grow back. told(delta, nudge, given): for the log.
 export function growAfterCollection(Memory = globalThis.WebAssembly?.Memory, { nudge = nudgeCollection, told = () => {} } = {}) {
   const real = Memory?.prototype?.grow;
   if (typeof real !== 'function') return () => {};
   const grow = function grow(delta) {
     try { return real.call(this, delta); } catch (e) {
       if (!(e instanceof RangeError)) throw e;
-      const how = nudge(NUDGE_PAGES[0], Memory);
+      const how = nudge(NUDGE_PAGES.at(-1), Memory);
       try {
         const was = real.call(this, delta);
         told(delta, how, true);

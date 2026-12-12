@@ -257,6 +257,7 @@ export default {
   "Your saves stay in this browser.": "I tuoi salvataggi restano in questo browser.",
   "Start again": "Riavvia",
   "Open in a new tab": "Apri in nuova scheda",
+  "Close the app and open it again": "Chiudi l'app e riaprila",
   "Waiting for the browser to free memory…": "In attesa che il browser liberi memoria…",
   "Send to the developer": "Invia allo sviluppatore",
   "Tap the game: that tap is a right click": "Tocca il gioco: quel tocco è un clic destro",

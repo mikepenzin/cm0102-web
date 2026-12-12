@@ -476,12 +476,18 @@ function fail(title, detail, { quiet = false } = {}) {
   const last = lines.slice(-8).join('\n');
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
-  const outOfMemory = OUT_OF_MEMORY.test(detailEn);
+  // The engine's own refusal in mid-game names no browser error ("the browser gave no more memory", host/web.c ensure):
+  // it is out of memory all the same (review C110).
+  const outOfMemory = OUT_OF_MEMORY.test(detailEn) || /the browser gave no more memory/.test(detailEn);
+  // The app on the home screen: a new window opens in the system's browser, whose storage is not the app's (an iPhone:
+  // Safari, with none of the app's saves), so there is no Open in a new tab there, and the advice is to close the app
+  // (review C109).
+  const inApp = isStandalone();
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
-    t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${t('Close this tab and open the game in a new one')}</b>` })} ${
+    t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
   overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
-    <div class="row">${outOfMemory ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
+    <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
     // Out of memory: the game in a new tab, from the click. noopener: a tab that knows nothing of this one gets a
     // process of its own in WebKit (every browser of an iPhone or iPad), so none of what this tab's pages left counts
@@ -489,6 +495,7 @@ function fail(title, detail, { quiet = false } = {}) {
     // asks for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
     // the game moved. The new tab waits a moment for the turn (myTurn); after a long store it offers Play here.
     'fail-newtab': () => {
+      if (inApp) return;
       log('page: out of memory: the game opens in a new tab');
       window.open(location.href, '_blank', 'noopener');
       stopHere(true);

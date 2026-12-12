@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Lagringene dine blir i denne nettleseren.",
   "Start again": "Start på nytt",
   "Open in a new tab": "Åpne i en ny fane",
+  "Close the app and open it again": "Lukk appen og åpne den igjen",
   "Waiting for the browser to free memory…": "Venter på at nettleseren frigjør minne…",
   "Send to the developer": "Send til utvikleren",
   "Tap the game: that tap is a right click": "Trykk på spillet: det trykket er et høyreklikk",
