@@ -430,6 +430,22 @@ sign-in. A search whose matches the chosen filter leaves out says so, with Show 
 account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: the messages that come most, then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
 without opening). A phone gets each row as a card.
+
+**How the admin page loads and refreshes (12 December 2026, `docs/research/admin-memory.md`).** The statistics and the
+part of the tab that shows are asked for first, the other parts after (their counts in the tabs come a moment later).
+Each part has one request at a time: a newer one (Refresh, or after a change) stops the older, and a late answer to an
+older request is dropped. Each minute, while the tab is in view, the page asks for the statistics and the members
+again, unless the last answer is still on its way. `/api/admin/stats` names its version (`ETag`: a hash of everything
+but the time of the answer) and answers 304 to a page that has it; the lists of the admin page go out packed (gzip) to
+a browser that takes it. Only the tab that shows is drawn; another tab whose data changed is drawn when it opens. In
+People, Error reports and Members a row is kept under its key (the person's id, the report's key, the membership's):
+a row that says what it said keeps its elements, with what the admin typed, chose or selected in it. A tab opened by a
+click starts at its top; Back and Forward return to a tab where it was left; an address of no tab opens Overview.
+On the server the accounts, gifts, links, prizes and memberships come from the store's lists (`cloud.mjs` `snapshot`:
+one request for each 1000 objects names each record's version, and only a new or changed record is read), and every
+account's level is worked out from them by `planOf` itself (`plansOf`), so the lists are as fresh as a read of each
+record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
+`test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, nothing else, for a developer's session (Claude Code) to investigate
@@ -615,7 +631,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
-agree at once. The store has an id (`meta/store.json`, made at the first start on a bucket) that the lists name: when
+agree at once (the admin page's People by the store's list of the gifts, which names each one's version: `plansOf`). The store has an id (`meta/store.json`, made at the first start on a bucket) that the lists name: when
 the server is pointed at another bucket (`BUCKET_NAME` or its key changed), each page sends its saves and data sets to
 it again instead of showing them as Only here. Gifts, accounts and statistics are files of the bucket too, so another
 bucket starts without them.

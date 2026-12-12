@@ -315,52 +315,125 @@ let data = null, library = null, coffee = null;
 
 // ---- Tabs: the address's #part picks one, so a link or a reload opens the same part. ----
 const TABS = ['overview', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw'];
+const tabOf = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
+// A part is drawn only while its tab shows: one whose data changes behind another tab waits, and is drawn when its
+// tab opens (each minute's refresh drew every part, shown or not).
+const DRAW = {};                         // tab -> the function that draws it (set with each part, below)
+const waiting = new Set();
+function redraw(tab) { if (document.body.dataset.tab === tab) DRAW[tab]?.(); else waiting.add(tab); }
+// Where each tab was scrolled to: a tab opened with a click starts at its top, one come back to with the browser's
+// Back or Forward is where it was left. (The page is one document: a long People list left the next tab scrolled to
+// the same place, and the browser's own memory of the place is of the page, not of the tab.)
+const scrollOf = {};
+let fromClick = false;
+history.scrollRestoration = 'manual';
 function showTab() {
-  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  if (location.hash && !TABS.includes(location.hash.slice(1))) history.replaceState(null, '', '#overview');   // an address of no tab: Overview, and the address says so
+  const tab = tabOf(), was = document.body.dataset.tab;
+  if (was !== tab) scrollOf[was] = window.scrollY;
   document.body.dataset.tab = tab;
   document.querySelectorAll('nav.tabs a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  if (waiting.delete(tab)) DRAW[tab]?.();
+  if (fromClick) window.scrollTo({ top: 0 });
+  else if (was !== tab) window.scrollTo({ top: scrollOf[tab] ?? 0 });
+  fromClick = false;
+  loadRest();                            // a tab opened before its part was asked for: now
 }
-const go = (tab) => { if (location.hash !== `#${tab}`) location.hash = tab; else showTab(); window.scrollTo({ top: 0 }); };
+const go = (tab) => { fromClick = true; if (location.hash !== `#${tab}`) location.hash = tab; else showTab(); };
 window.addEventListener('hashchange', showTab);
+// A link to a tab (the tabs themselves, Overview's cards): by go, so the browser does not scroll to an element that
+// has the tab's name as its id (#people is the table's body: a click on People while in People jumped down to it).
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || !TABS.includes(a.getAttribute('href').slice(1)) || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  go(a.getAttribute('href').slice(1));
+});
+let loadRest = () => {};                 // set at the end, with the parts
 showTab();
 
-let lastStats = '';
+// One request of each part at a time. A newer one (Refresh, or after a change) stops the older, whose late answer is
+// dropped: null. Else { status (0: the server did not answer), ok, body, tag }.
+const asking = {};
+async function get(part, url, headers = {}) {
+  asking[part]?.abort();
+  const c = asking[part] = new AbortController();
+  try {
+    const r = await fetch(url, { credentials: 'same-origin', headers, signal: c.signal });
+    return { status: r.status, ok: r.ok, body: r.ok ? await r.json() : null, tag: r.headers.get('etag') };
+  } catch { return c.signal.aborted ? null : { status: 0, ok: false, body: null }; }
+  finally { if (asking[part] === c) delete asking[part]; }
+}
+// HTML into an element only when it is not what is there already.
+const drawn = new WeakMap();
+function setHtml(el, html) { if (drawn.get(el) === html) return false; drawn.set(el, html); el.innerHTML = html; return true; }
+// The rows of a table, each under a key ([key, html], the html one or more <tr>). A row whose HTML is what it was
+// keeps its elements, with what the admin typed, chose or selected in it; only a new or changed row is built. (Each
+// refresh built every row again: with "Show all" that is the whole People table each minute.)
+const rowsOf = new WeakMap();            // tbody -> Map key -> { html, nodes }
+const rowMaker = document.createElement('template');
+function setRows(tbody, rows) {
+  const had = rowsOf.get(tbody) ?? new Map(), hadKeys = [...had.keys()], next = new Map(), changed = [];
+  let sameOrder = hadKeys.length === rows.length;
+  rows.forEach(([key, html], i) => {
+    let row = had.get(key);
+    if (hadKeys[i] !== key) sameOrder = false;
+    if (!row || row.html !== html) {
+      rowMaker.innerHTML = html;
+      const made = { html, nodes: [...rowMaker.content.children] };
+      if (row) changed.push([row, made]);
+      row = made;
+    }
+    next.set(key, row);
+  });
+  rowsOf.set(tbody, next);
+  if (!sameOrder) { tbody.replaceChildren(...[...next.values()].flatMap((r) => r.nodes)); return; }
+  for (const [old, made] of changed) { old.nodes[0].before(...made.nodes); old.nodes.forEach((n) => n.remove()); }
+}
+
+let statsTag = null;                     // the version of the statistics the page shows (the server's ETag)
 // The people by id (emailOf and whoOf ran a search of the whole list for each report row).
 let peopleById = new Map();
 const indexPeople = () => { peopleById = new Map((data.people ?? []).map((p) => [p.id, p])); };
-async function load() {
-  let r;
-  try { r = await fetch('/api/admin/stats', { credentials: 'same-origin' }); } catch {
+// auto: the minute's refresh, which waits for an answer still on its way (a slow server got a new request each
+// minute on top of the last). The server answers 304 when nothing changed: nothing is read or drawn again.
+async function load({ auto = false } = {}) {
+  if (auto && asking.stats) return;
+  const r = await get('stats', '/api/admin/stats', data && statsTag ? { 'if-none-match': statsTag } : {});
+  if (!r) return;
+  if (!r.status) {
     if (data) { oops('Not refreshed: the server did not answer. The figures are from before.'); return; }
     gate('<p class="msg bad">The server did not answer.</p>'); return;
   }
   if (r.status === 401) { gate('<p class="msg">Sign in with Google <a href="/">on the game\'s page</a> with an admin account (CM_ADMIN_EMAILS), then come back here.</p>'); return; }
   if (r.status === 403) { gate('<p class="msg">This account is not an admin. The server\'s CM_ADMIN_EMAILS lists the admins.</p>'); return; }
+  // Nothing changed: the tab that shows is drawn from what the page has, for its "5 min ago"s, which builds only the
+  // rows where that text moved.
+  if (r.status === 304) { oops(''); renderAll(new Date()); return; }
   if (!r.ok) { if (data) oops(`Not refreshed: the server answered ${r.status}.`); else gate(`<p class="msg bad">The server answered ${r.status}.</p>`); return; }
-  const text = await r.text();
-  if (data && text === lastStats) { oops(''); return; }      // nothing changed: no redraw
-  lastStats = text;
-  data = JSON.parse(text);
+  statsTag = r.tag;
+  data = r.body;
   indexPeople();
   oops('');
   $('main').innerHTML = '';
   document.body.classList.remove('gated');
   renderAll();
 }
-function gate(html) { document.body.classList.add('gated'); $('main').innerHTML = html; }
+function gate(html) { document.body.classList.add('gated'); $('main').innerHTML = html; statsTag = null; }
+function stamp(t) {
+  $('at').textContent = `Updated ${new Date(t).toLocaleTimeString(undefined, { timeStyle: 'short' })} · every minute`;
+  $('at').title = when(t);
+}
 function oops(text) { $('oops').textContent = text; $('oops').classList.toggle('on', Boolean(text)); }
 
-function renderAll() {
-  $('at').textContent = `Updated ${new Date(data.at).toLocaleTimeString(undefined, { timeStyle: 'short' })} · every minute`;
-  $('at').title = when(data.at);
+function renderAll(at = data.at) {
+  stamp(at);
   $('n-people').textContent = num(data.totals.people);
   const week = data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= Date.now() - 7 * DAY_MS).length;
   $('n-errors').textContent = week || '';
   $('n-errors').className = `count${data.reports.filter(isOpen).some((r) => Date.parse(r.at) >= Date.now() - DAY_MS) ? ' alert' : ''}`;
-  renderOverview();
-  renderPeople();
-  renderErrors();
-  if (coffee) renderMembers();
+  for (const tab of ['overview', 'people', 'errors']) redraw(tab);
+  if (coffee) redraw('members');
 }
 
 // ---- Overview ----
@@ -434,7 +507,7 @@ function renderOverview() {
   const openN = data.reports.filter(isOpen).length;
   const answers = t.allowed30 + t.declined30;
   const card = (label, value, sub = '', href = '') => `<${href ? `a href="${href}"` : 'div'} class="card"><div class="label">${label}</div><b>${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</${href ? 'a' : 'div'}>`;
-  $('view-overview').innerHTML = `
+  const drawnNew = setHtml($('view-overview'), `
     <div class="panel"><h2>To look at</h2><div class="attention">${attention().map((a, i) => `<div class="item t-${a.tone}"><span class="dot"></span>
       <div class="what">${a.text}${a.sub ? `<span class="small muted">${esc(a.sub)}</span>` : ''}</div>${a.act ? `<button class="small" data-act="${i}">${a.label}</button>` : ''}</div>`).join('')}</div></div>
     <div class="cards">
@@ -461,14 +534,15 @@ function renderOverview() {
     <div class="panel"><h2>Days <span class="spacer"></span><span class="seg" role="group" aria-label="How many days">${[7, 30, 90].map((n) =>
       `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</span></h2>
       <div class="charts">${METRICS.map(chartHtml).join('')}</div>
-      <p class="small muted" style="margin:10px 0 0">Point at a bar for its day. Days run in UTC; today is still counting.</p></div>`;
+      <p class="small muted" style="margin:10px 0 0">Point at a bar for its day. Days run in UTC; today is still counting.</p></div>`);
+  if (!drawnNew) return;                 // the same as it shows: its buttons and charts stay as they are
   const items = attention();
   $('view-overview').querySelectorAll('[data-act]').forEach((b) => {
     b.onclick = () => {
       const a = items[Number(b.dataset.act)];
       if (a.act === 'library') { go('library'); return; }
       errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', msg: a.act === 'msg' ? a.msg : null, who: null, shown: 25 };
-      renderErrors();
+      redraw('errors');
       go('errors');
     };
   });
@@ -490,6 +564,7 @@ function renderOverview() {
     plot.onpointerleave = () => { plot.classList.remove('hovering'); bars.forEach((b) => b.classList.remove('on')); out.classList.remove('live'); out.innerHTML = rest; };
   });
 }
+DRAW.overview = renderOverview;
 
 // ---- People ----
 const SORTS = [['last', 'Last seen'], ['first', 'First seen'], ['seconds', 'Played'], ['sessions', 'Visits'], ['days', 'Days played'], ['saves', 'Saves'],
@@ -614,7 +689,7 @@ function renderPeople() {
   const base = data.people.filter((p) => showLinked || !p.account);
   const f = filter.trim().toLowerCase();
   const found = base.filter((p) => !f || `${p.email ?? ''} ${p.name ?? ''} ${p.id} ${p.browser ?? ''}`.toLowerCase().includes(f));
-  $('kinds').innerHTML = KINDS.map(([k, label, test]) => `<button class="chip" data-kind="${k}" aria-pressed="${kind === k}">${label}<span class="n">${num(found.filter(test).length)}</span></button>`).join('');
+  setHtml($('kinds'), KINDS.map(([k, label, test]) => `<button class="chip" data-kind="${k}" aria-pressed="${kind === k}">${label}<span class="n">${num(found.filter(test).length)}</span></button>`).join(''));
   const list = found.filter(KINDS.find(([k]) => k === kind)[2]);
   // A search whose matches the chosen filter leaves out (a Free account while Club Legend is chosen): said, with All.
   const hidden = f && kind !== 'all' ? found.length - list.length : 0;
@@ -623,27 +698,31 @@ function renderPeople() {
   list.sort((a, b) => { const x = keyOf(a, sortKey), y = keyOf(b, sortKey); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
   $('sort').value = sortKey;
   $('sort-dir').textContent = sortDir < 0 ? '↓' : '↑';
-  $('people-head').innerHTML = COLS.map(([k, label, cls]) => `<th data-k="${k}" class="${cls ?? ''}" aria-sort="${sortKey === k ? (sortDir < 0 ? 'descending' : 'ascending') : 'none'}">${label}${sortKey === k ? (sortDir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('') + '<th></th>';
+  setHtml($('people-head'), COLS.map(([k, label, cls]) => `<th data-k="${k}" class="${cls ?? ''}" aria-sort="${sortKey === k ? (sortDir < 0 ? 'descending' : 'ascending') : 'none'}">${label}${sortKey === k ? (sortDir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('') + '<th></th>');
   const page = list.slice(0, peopleShown);
   $('people-status').textContent = list.length ? `${page.length < list.length ? `${num(page.length)} of ` : ''}${num(list.length)} ${list.length === 1 ? 'person' : 'people'}${showLinked ? '' : '. A browser that signed in counts with its account.'}` : '';
-  $('people').innerHTML = hiddenRow + (page.length ? page.map((p) => {
+  // The open reports of each person (of the reports the page has), counted once for the page.
+  const openOf = new Map();
+  for (const r of data.reports) if (isOpen(r)) openOf.set(r.id, (openOf.get(r.id) ?? 0) + 1);
+  setRows($('people'), [...(hiddenRow ? [['!hidden', hiddenRow]] : []), ...(page.length ? page.map((p) => {
     const open = expanded.has(p.id);
-    return `<tr class="person${p.account ? ' linked' : ''}${open ? ' open' : ''}" data-id="${esc(p.id)}">
+    return [p.id, `<tr class="person${p.account ? ' linked' : ''}${open ? ' open' : ''}" data-id="${esc(p.id)}">
       <td class="who">${whoHtml(p, byId, browsersOf)}</td>
       <td class="plan">${planCell(p)}</td>
       <td data-label="Last seen" title="${esc(when(p.last))}">${esc(ago(p.last))}</td>
       <td class="num" data-label="Played">${hours(p.seconds)}</td>
       <td class="num" data-label="Saves">${num(p.saves?.n ?? 0)}</td>
       <td class="num" data-label="Errors">${(() => {               // red: the open ones (of the reports the page has); then all they sent
-        const open = data.reports.filter((r) => isOpen(r) && r.id === p.id).length;
+        const open = openOf.get(p.id) ?? 0;
         return p.reports ? `${open ? `<span class="bad" title="open">${open}</span> <span class="muted">/ ` : '<span class="muted">'}${p.reports}</span>` : '0';
       })()}</td>
       <td class="more"><button class="small" data-toggle aria-expanded="${open}" aria-label="Details" style="min-width:30px;padding:2px 6px"><span class="chev">▾</span></button></td></tr>
-      ${open ? detailHtml(p, browsersOf) : ''}`;
-  }).join('') : hidden ? '' : `<tr><td colspan="${COLS.length + 1}" class="empty">No one${f ? ` matches “${esc(filter)}”` : ''}.</td></tr>`);
+      ${open ? detailHtml(p, browsersOf) : ''}`];
+  }) : hidden ? [] : [['!none', `<tr><td colspan="${COLS.length + 1}" class="empty">No one${f ? ` matches “${esc(filter)}”` : ''}.</td></tr>`]])]);
   const left = list.length - page.length;
-  $('people-more').innerHTML = left > 0 ? `<button data-more="page">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button data-more="all">Show all ${num(list.length)}</button>` : ''}` : '';
+  setHtml($('people-more'), left > 0 ? `<button data-more="page">Show ${Math.min(PAGE, left)} more</button>${left > PAGE ? `<button data-more="all">Show all ${num(list.length)}</button>` : ''}` : '');
 }
+DRAW.people = renderPeople;
 
 // ---- Error reports ----
 let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25, answering: null, draft: null };
@@ -664,7 +743,7 @@ const whoOf = (id) => { const p = peopleById.get(id); return p?.email ?? (p?.acc
 function showErrorsOf(id) {
   const ids = new Set([id, ...data.people.filter((p) => p.account === id).map((p) => p.id)]);
   errState = { ...errState, kind: 'all', state: 'all', msg: null, who: { ids, label: whoOf(id) }, shown: 25 };
-  renderErrors();
+  redraw('errors');
   go('errors');
 }
 $('err-filter').oninput = (e) => { errState.text = e.target.value; errState.shown = 25; renderErrors(); };
@@ -718,7 +797,7 @@ $('reports').onclick = (e) => {
   const remove = e.target.closest('[data-answer-remove]');
   if (remove) { saveAnswer(Number(remove.dataset.answerRemove), ''); return; }
   const who = e.target.closest('[data-who]');
-  if (who) { filter = who.dataset.who; $('filter').value = filter; kind = 'all'; showLinked = true; $('linked').checked = true; peopleShown = PAGE; renderPeople(); go('people'); }
+  if (who) { filter = who.dataset.who; $('filter').value = filter; kind = 'all'; showLinked = true; $('linked').checked = true; peopleShown = PAGE; redraw('people'); go('people'); }
 };
 let shownGroups = [];
 
@@ -731,26 +810,29 @@ function renderErrors() {
   $('groups-panel').hidden = !inState.length;
   const stateName = (STATES.find(([k]) => k === errState.state)?.[1] ?? '').toLowerCase();
   $('groups-note').textContent = inState.length ? `of the ${inState.length} ${stateName ? `${stateName} ` : ''}${inState.length === 1 ? 'report' : 'reports'}` : '';
-  $('groups').innerHTML = shownGroups.map((g, i) => `<button class="group" data-group="${i}" aria-pressed="${errState.msg === g.message}">
-    <span class="times">×${g.n}</span><span class="text"><div>${esc(g.message)}</div><div class="small muted">last ${esc(ago(g.last))} · ${g.who.size} ${g.who.size === 1 ? 'person' : 'people'}${g.sent ? ` · ${g.sent} sent by the player` : ''}</div></span></button>`).join('');
+  setHtml($('groups'), shownGroups.map((g, i) => `<button class="group" data-group="${i}" aria-pressed="${errState.msg === g.message}">
+    <span class="times">×${g.n}</span><span class="text"><div>${esc(g.message)}</div><div class="small muted">last ${esc(ago(g.last))} · ${g.who.size} ${g.who.size === 1 ? 'person' : 'people'}${g.sent ? ` · ${g.sent} sent by the player` : ''}</div></span></button>`).join(''));
   const f = errState.text.trim().toLowerCase();
   const byText = all.filter((r) => !f || `${r.message} ${r.note ?? ''} ${whoOf(r.id)} ${r.browser ?? ''}`.toLowerCase().includes(f))
     .filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id));
   const stateOf = (r) => r.state ?? 'open';
-  $('err-states').innerHTML = [...STATES, ['all', 'Any state']].map(([k, label]) =>
-    `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => k === 'all' || stateOf(r) === k).length}</span></button>`).join('');
+  setHtml($('err-states'), [...STATES, ['all', 'Any state']].map(([k, label]) =>
+    `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => k === 'all' || stateOf(r) === k).length}</span></button>`).join(''));
   const byState = byText.filter((r) => errState.state === 'all' || stateOf(r) === errState.state);
-  $('err-kinds').innerHTML = [['all', 'All'], ['sent', 'Sent by the player']].map(([k, label]) =>
-    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byState.filter((r) => k === 'all' || r.sent).length}</span></button>`).join('');
+  setHtml($('err-kinds'), [['all', 'All'], ['sent', 'Sent by the player']].map(([k, label]) =>
+    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byState.filter((r) => k === 'all' || r.sent).length}</span></button>`).join(''));
   const list = byState.filter((r) => errState.kind === 'all' || r.sent);
-  $('err-active').innerHTML = [errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
-    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join('');
+  setHtml($('err-active'), [errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
+    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
   $('err-active').hidden = !errState.msg && !errState.who;
   const page = list.slice(0, errState.shown);
   $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the newest first` : '';
-  $('reports').innerHTML = page.length ? page.map((r) => {
-    const i = all.indexOf(r);
-    return `<tr class="rep"><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
+  // A report's row, and the answer box under it as a row of its own (what the admin types there stays in its
+  // element while the report's row above is drawn again: its "3 min ago" changes each minute).
+  const indexOf = new Map(all.map((r, i) => [r, i]));
+  setRows($('reports'), page.length ? page.flatMap((r) => {
+    const i = indexOf.get(r);
+    return [[r.key, `<tr class="rep"><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
       <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
       <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
         r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
@@ -758,16 +840,20 @@ function renderErrors() {
       <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
       <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
         <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
-        <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>${
-      errState.answering === r.key ? `<tr class="answer-box"><td colspan="5"><label class="small" for="answer-text-${i}">Your answer to this report</label>
-        <textarea id="answer-text-${i}" data-answer-text="${i}" maxlength="2000">${esc(errState.draft ?? r.answer?.text ?? '')}</textarea>
+        <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>`],
+      ...(errState.answering === r.key ? [[`${r.key} answer`, `<tr class="answer-box"><td colspan="5"><label class="small" for="answer-text-${i}">Your answer to this report</label>
+        <textarea id="answer-text-${i}" data-answer-text="${i}" maxlength="2000">${esc(r.answer?.text ?? '')}</textarea>
         <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
           No personal data: no names, emails or saved game names. At most 2000 characters.</p>
         <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
-          <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>` : ''}`;
-  }).join('') : `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`;
-  $('errors-more').innerHTML = list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '';
+          <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>`]] : [])];
+  }) : [['!none', `<tr><td colspan="5" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`]]);
+  // An answer box built again (the list moved) gets what the admin had typed.
+  const box = errState.draft === null ? null : $('reports').querySelector('[data-answer-text]');
+  if (box && box.value !== errState.draft) box.value = errState.draft;
+  setHtml($('errors-more'), list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '');
 }
+DRAW.errors = renderErrors;
 
 // The whole report (its log), from the store, kept for a second open or copy.
 const reportCache = new Map();
@@ -818,8 +904,9 @@ async function copy(text, button) {
   }
 }
 
-let openFull = null;
+let openFull = null, openTurn = 0;
 async function openReport(r) {
+  const turn = ++openTurn;
   const dlg = $('report-dialog'), box = $('report'), head = $('report-head');
   $('report-title').textContent = r.message;
   $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
@@ -831,7 +918,7 @@ async function openReport(r) {
   if (!dlg.open) dlg.showModal();
   box.scrollTop = 0;
   const full = await fullReport(r);
-  if (!dlg.open) return;
+  if (!dlg.open || turn !== openTurn) return;   // closed, or another report opened since: its own answer fills the box
   openFull = full;
   box.textContent = full ? reportText(full) : 'The report file is not in the store.';
   ['report-copy', 'report-copy-log', 'report-txt'].forEach((id) => { $(id).disabled = !full; });
@@ -866,6 +953,8 @@ async function openReport(r) {
   }
 }
 $('report-x').onclick = () => $('report-dialog').close();
+// Closed: the log (up to 2000 lines) leaves the page; the last five reports stay in reportCache for a second open.
+$('report-dialog').addEventListener('close', () => { openTurn++; openFull = null; $('report').textContent = ''; $('report-head').innerHTML = ''; });
 $('report-dialog').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); };   // a click on the backdrop
 $('report-copy').onclick = (e) => openFull && copy(reportText(openFull), e.currentTarget);
 $('report-copy-log').onclick = (e) => openFull && copy((openFull.log ?? []).join('\n'), e.currentTarget);
@@ -885,20 +974,21 @@ const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 let editing = null;
 const CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 async function loadLibrary() {
-  const r = await fetch('/api/admin/library', { credentials: 'same-origin' }).catch(() => null);
-  if (!r || !r.ok) {
+  const r = await get('library', '/api/admin/library');
+  if (!r) return;
+  if (!r.ok) {
     $('library').hidden = true;
     $('library-none').hidden = false;
-    $('library-none').textContent = r?.status === 404 ? 'The library needs the bucket (BUCKET_NAME and its key).' : r?.status === 401 || r?.status === 403 ? '' : 'The library did not load.';
+    $('library-none').textContent = r.status === 404 ? 'The library needs the bucket (BUCKET_NAME and its key).' : r.status === 401 || r.status === 403 ? '' : 'The library did not load.';
     return;
   }
-  library = (await r.json()).entries;
+  library = r.body.entries;
   $('library').hidden = false;
   $('library-none').hidden = true;
   $('n-library').textContent = library.length || '';
   renderLibrary();
   renderEarly();
-  if (data) renderOverview();
+  if (data) redraw('overview');
 }
 function renderLibrary() {
   const seasons = [];
@@ -1008,13 +1098,14 @@ let bgSets = null;
 const bgSay = (t, bad = false) => { const m = $('bg-msg'); if (m) { m.textContent = t; m.className = `small ${bad ? 'bad' : 'muted'}`; } };
 const bgId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 async function loadBackgrounds() {
-  const r = await fetch('/api/admin/backgrounds', { credentials: 'same-origin' }).catch(() => null);
-  if (!r || !r.ok) {
-    $('view-backgrounds').innerHTML = r?.status === 401 || r?.status === 403 ? ''
-      : `<p class="msg">${r?.status === 404 ? 'The backgrounds need the bucket (BUCKET_NAME and its key).' : 'The backgrounds did not load.'}</p>`;
+  const r = await get('backgrounds', '/api/admin/backgrounds');
+  if (!r) return;
+  if (!r.ok) {
+    $('view-backgrounds').innerHTML = r.status === 401 || r.status === 403 ? ''
+      : `<p class="msg">${r.status === 404 ? 'The backgrounds need the bucket (BUCKET_NAME and its key).' : 'The backgrounds did not load.'}</p>`;
     return;
   }
-  bgSets = (await r.json()).sets;
+  bgSets = r.body.sets;
   $('n-backgrounds').textContent = bgSets.length || '';
   renderBackgrounds();
 }
@@ -1096,15 +1187,18 @@ async function bgPictures(file) {
 
 // ---- Buy Me a Coffee members (cloud.mjs, memberships): every membership its webhook told the server of, whether or not
 // the member has signed in here, and the last notification, so a missing member can be traced. ----
-async function loadMembers() {
-  const r = await fetch('/api/admin/members', { credentials: 'same-origin' }).catch(() => null);
-  if (!r || !r.ok) { if (r?.status !== 401 && r?.status !== 403) $('view-members').innerHTML = '<p class="msg bad">The members did not load.</p>'; return; }
-  coffee = await r.json();
-  renderMembers();
+async function loadMembers({ auto = false } = {}) {
+  if (auto && asking.members) return;
+  const r = await get('members', '/api/admin/members');
+  if (!r) return;
+  if (!r.ok) { if (r.status !== 401 && r.status !== 403) $('view-members').innerHTML = '<p class="msg bad">The members did not load.</p>'; return; }
+  coffee = r.body;
+  $('n-members').textContent = coffee.members.filter((m) => m.cloud).length || '';
+  redraw('members');
 }
 function renderMembers() {
   const c = coffee;
-  $('n-members').textContent = c.members.filter((m) => m.cloud).length || '';
+  if (!c) return;
   if (!c.on) {
     $('view-members').innerHTML = '<p class="msg">Buy Me a Coffee memberships are not set up on this server: BMC_WEBHOOK_SECRET and CM_COFFEE_URL (web/deploy/README.md).</p>';
     return;
@@ -1117,25 +1211,29 @@ function renderMembers() {
   const last = c.last
     ? `<b style="font-weight:500">${esc(c.last.type ?? 'a notification')}</b> · ${esc(ago(c.last.at))} · <span class="${/^refused/.test(c.last.result) ? 'bad' : 'muted'}">${esc(c.last.result)}</span>`
     : '<span class="warn">None yet.</span> Buy Me a Coffee has sent nothing here: in Buy Me a Coffee, Integrations, Webhooks, the address is this site + /api/coffee/webhook with the membership events, and Send test event shows here.';
-  $('view-members').innerHTML = `<div class="panel"><h2>Last notification from Buy Me a Coffee</h2><p class="small" style="margin:0">${last}</p>
+  // Two parts, each drawn when it changes: the last notification (its "5 min ago" moves each minute), and the table,
+  // whose rows keep their elements while they say the same (an account id typed into a row's Link box stays).
+  if (!$('members-top')) $('view-members').innerHTML = '<div id="members-top"></div><div id="members-list"></div>';
+  setHtml($('members-top'), `<div class="panel"><h2>Last notification from Buy Me a Coffee</h2><p class="small" style="margin:0">${last}</p>
     <p class="small muted" style="margin:8px 0 0">${c.levels?.names ? `Buy Me a Coffee levels, lowest first (CM_LEVELS): ${c.levels.names.map((n, i) => `${esc(n)} = ${['Supporter', 'Squad Player', 'Club Legend'][Math.min(i, 2)]}`).join(', ')}. Squad Player and up have Membership; Club Legends early access too.`
       : `Levels that give Membership: ${c.levels?.legacyCloud?.length ? c.levels.legacyCloud.map(esc).join(', ') : 'every level'} (BMC_CLOUD_LEVELS; CM_LEVELS replaces it and names Club Legend).`}
-      A member gets it once they sign in here with Google using the same email as on Buy Me a Coffee. A one-off coffee is not a membership and is not listed.</p></div>
-    <div class="panel"><h2>Memberships <span class="count">${c.members.length}</span></h2>
-    ${c.members.length ? `<table class="stack"><thead><tr><th>Email</th><th>Level</th><th>Counts as</th><th>Status</th><th>Membership</th><th>Signed in here</th><th>Account</th><th>Linked to</th><th>Last change</th></tr></thead><tbody>
-      ${c.members.map((m) => { const p = seen.get(String(m.email).toLowerCase());
-        return `<tr><td><b style="font-weight:500">${esc(m.email)}</b></td><td data-label="Level">${esc(m.level ?? '–')}</td><td data-label="Counts as">${siteLevel(m)}</td><td data-label="Status">${esc(m.status ?? '–')}</td>
+      A member gets it once they sign in here with Google using the same email as on Buy Me a Coffee. A one-off coffee is not a membership and is not listed.</p></div>`);
+  setHtml($('members-list'), `<div class="panel"><h2>Memberships <span class="count">${c.members.length}</span></h2>
+    ${c.members.length ? `<table class="stack"><thead><tr><th>Email</th><th>Level</th><th>Counts as</th><th>Status</th><th>Membership</th><th>Signed in here</th><th>Account</th><th>Linked to</th><th>Last change</th></tr></thead><tbody id="member-rows">
+    </tbody></table>
+    <p class="small muted">Linked to: a supporter who pays with another email than their Google sign-in. Paste their account id
+    (People, g:…) and Link: the account has the membership's level while it runs, with its renewals and its end. One
+    account per membership.</p>` : '<p class="empty">No membership yet.</p>'}</div>`);
+  if (c.members.length) setRows($('member-rows'), c.members.map((m) => { const p = seen.get(String(m.email).toLowerCase());
+        return [m.key, `<tr><td><b style="font-weight:500">${esc(m.email)}</b></td><td data-label="Level">${esc(m.level ?? '–')}</td><td data-label="Counts as">${siteLevel(m)}</td><td data-label="Status">${esc(m.status ?? '–')}</td>
         <td data-label="Membership">${state(m)}</td><td data-label="Signed in here">${p ? `yes · ${esc(ago(p.last))}` : '<span class="muted" title="Not in People: not signed in yet, another Google email, or the statistics are off for them">not seen</span>'}</td>
         <td class="small" data-label="Account" title="The account whose Google email is this membership's">${m.account ? esc(m.account) : '<span class="muted">none</span>'}</td>
         <td class="small" data-label="Linked to">${m.linkedTo
           ? `${esc(m.linkedTo)} <button class="small" data-unlink="${esc(m.key)}" data-account="${esc(m.linkedTo)}">Unlink</button>`
           : `<input class="small" data-link-id="${esc(m.key)}" placeholder="g:… account id" size="14" aria-label="Account id to link"> <button class="small" data-link="${esc(m.key)}">Link</button>`}</td>
-        <td class="small muted" data-label="Last change">${esc(m.event ?? '')} · ${esc(day(m.at))}</td></tr>`; }).join('')}
-    </tbody></table>
-    <p class="small muted">Linked to: a supporter who pays with another email than their Google sign-in. Paste their account id
-    (People, g:…) and Link: the account has the membership's level while it runs, with its renewals and its end. One
-    account per membership.</p>` : '<p class="empty">No membership yet.</p>'}</div>`;
+        <td class="small muted" data-label="Last change">${esc(m.event ?? '')} · ${esc(day(m.at))}</td></tr>`]; }));
 }
+DRAW.members = renderMembers;
 // Links a membership (by its key) to an account, or takes the link away (cloud.mjs linkMember).
 async function linkMember(id, member) {
   const r = await fetch('/api/admin/member-link', { method: 'POST', credentials: 'same-origin',
@@ -1161,8 +1259,9 @@ const todayUTC = () => new Date().toISOString().slice(0, 10);
 const addDaysUTC = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 let earlyData = null;
 async function loadEarly() {
-  const r = await fetch('/api/admin/early', { credentials: 'same-origin' }).catch(() => null);
-  earlyData = r?.ok ? await r.json() : { features: [], today: todayUTC(), none: r?.status === 404 };
+  const r = await get('early', '/api/admin/early');
+  if (!r) return;
+  earlyData = r.ok ? r.body : { features: [], today: todayUTC(), none: r.status === 404 };
   renderEarly();
 }
 function renderEarly() {
@@ -1206,8 +1305,9 @@ function renderEarly() {
 // winner's use of the prize month and level now; the new accounts of each month. ----
 let drawData = null;
 async function loadDraw() {
-  const r = await fetch('/api/admin/draw', { credentials: 'same-origin' }).catch(() => null);
-  drawData = r?.ok ? await r.json() : { none: true, status: r?.status };
+  const r = await get('draw', '/api/admin/draw');
+  if (!r) return;
+  drawData = r.ok ? r.body : { none: true, status: r.status || undefined };
   renderDraw();
 }
 const prevMonthOf = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7); };
@@ -1258,16 +1358,24 @@ function renderDraw() {
   });
 }
 
-$('refresh').onclick = () => { load(); loadLibrary().then(loadEarly); loadBackgrounds(); loadMembers(); loadDraw(); };
-load();
-loadLibrary().then(loadEarly);
-loadBackgrounds();
-loadMembers();
-loadDraw();
+// The parts, each with its own request. The statistics (they open the page, or say who may not see it) and the part
+// of the tab that shows go first; the others once those have their answers, or when their tab opens before that.
+const PARTS = { members: loadMembers, library: () => loadLibrary().then(loadEarly), backgrounds: loadBackgrounds, draw: loadDraw };
+const partOf = (tab) => (tab === 'early' ? 'library' : PARTS[tab] ? tab : null);
+let toLoad = new Set();
+loadRest = () => { const parts = [...toLoad]; toLoad = new Set(); for (const k of parts) PARTS[k](); };
+async function loadAll() {
+  const first = partOf(tabOf());
+  toLoad = new Set(Object.keys(PARTS).filter((k) => k !== first));
+  await Promise.all([load(), first ? PARTS[first]() : null]);
+  loadRest();
+}
+$('refresh').onclick = loadAll;
+loadAll();
 // Every minute while the tab shows; nothing while it is hidden (a tab left open for hours fetched and drew everything
 // each minute, and Chrome flagged it as slowing the browser); back in view after a minute or more, at once.
 let refreshedAt = Date.now();
-const refresh = () => { refreshedAt = Date.now(); load(); loadMembers(); };
+const refresh = () => { refreshedAt = Date.now(); load({ auto: true }); loadMembers({ auto: true }); };
 setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - refreshedAt >= 60000) refresh(); });
 </script>

@@ -181,6 +181,164 @@ try {
   }
   await ctx.close();
 
+  // ---- The admin page: its tabs, its refresh, and a slow server (docs/research/admin-memory.md) ----
+  {
+    const c = await browser.newContext({ viewport: { width: 900, height: 300 }, extraHTTPHeaders: auth });
+    // The statistics as a step wants them: held back (hold, a promise), changed (change), or as the server gives them.
+    const n = { asked: 0, open: 0, most: 0, same: 0 };
+    let mode = { hold: null, change: null };
+    await c.route('**/api/admin/stats', async (route) => {
+      const { hold, change } = mode;
+      n.asked++; n.open++; n.most = Math.max(n.most, n.open);
+      try {
+        if (hold) await hold;
+        if (!change) {
+          const r = await route.fetch();
+          if (r.status() === 304) n.same++;
+          await route.fulfill({ response: r });
+        } else {
+          const { 'if-none-match': tag, ...headers } = route.request().headers();
+          const d = change(await (await route.fetch({ headers })).json());
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
+        }
+      } catch { /* the page dropped the request */ } finally { n.open--; }
+    });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => check('no page error on the admin page (tabs and refresh)', false, e.message));
+    const seen = [];
+    p.on('request', (r) => { const m = /\/api\/admin\/(\w+)$/.exec(r.url()); if (m) seen.push(`ask ${m[1]}`); });
+    p.on('response', (r) => { const m = /\/api\/admin\/(\w+)$/.exec(r.url()); if (m) seen.push(`got ${m[1]}`); });
+    await p.goto(`${BASE}/admin#library`);
+    await p.waitForSelector('#library table tbody tr');
+    await p.waitForFunction(() => document.getElementById('n-members').textContent !== '');
+    const at = (x) => seen.indexOf(x);
+    check('the tab that shows first: its part and the statistics are asked for before the other parts', at('ask library') < at('ask members') && at('got library') < at('ask members')
+      && at('got stats') < at('ask members') && at('got stats') < at('ask draw') && at('ask backgrounds') > at('got library'), seen.join(', '));
+    check('the other tabs\' counts still come', /^\d+$/.test(await p.textContent('#n-members')) && /^\d+$/.test(await p.textContent('#n-people')) && /^\d+$/.test(await p.textContent('#n-library')), `${await p.textContent('#n-members')} / ${await p.textContent('#n-people')}`);
+    // The tabs. A click on the tab that shows does not jump down the page (#people is the table's body).
+    const y = () => p.evaluate(() => Math.round(window.scrollY));
+    await p.click('nav.tabs a[data-tab="people"]');
+    await p.waitForSelector('#people tr.person');
+    const tall = await p.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    await p.click('nav.tabs a[data-tab="people"]');
+    await p.waitForTimeout(150);
+    check('a click on the tab that shows stays at the top', tall > 150 && await y() === 0, `scrolled to ${await y()}, room ${tall}`);
+    await p.evaluate(() => window.scrollTo(0, 120));
+    await p.click('nav.tabs a[data-tab="errors"]');
+    await p.waitForSelector('#reports tr');
+    await p.waitForTimeout(150);
+    const errorsRoom = await p.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    check('another tab opens at its top, not where the last one was scrolled to', errorsRoom > 120 && await y() === 0, `scrolled to ${await y()}, room ${errorsRoom}`);
+    await p.goBack();
+    await p.waitForFunction(() => document.body.dataset.tab === 'people');
+    await p.waitForTimeout(150);
+    check('Back: the tab before, where it was left', await y() === 120, `scrolled to ${await y()}`);
+    await p.goForward();
+    await p.waitForFunction(() => document.body.dataset.tab === 'errors');
+    await p.waitForTimeout(150);
+    check('Forward: the tab after, where it was left', await y() === 0, `scrolled to ${await y()}`);
+    await p.reload();
+    await p.waitForSelector('#reports tr.rep');
+    check('a reload stays on its tab', await p.evaluate(() => document.body.dataset.tab) === 'errors' && await p.locator('nav.tabs a[aria-current="page"]').getAttribute('data-tab') === 'errors');
+    await p.goto(`${BASE}/admin#no-such-tab`);
+    await p.waitForTimeout(150);
+    check('an address of no tab: Overview, and the address says so', await p.evaluate(() => `${document.body.dataset.tab} ${location.hash}`) === 'overview #overview');
+    await p.goBack();
+    await p.waitForFunction(() => document.body.dataset.tab === 'errors');
+
+    // An older answer that comes after a newer one is dropped (Refresh twice, the first answer late).
+    const people = (count) => (d) => { d.totals.people = count; return d; };
+    let release;
+    mode = { hold: new Promise((r) => { release = r; }), change: people(111) };
+    await p.click('#refresh');
+    await p.waitForTimeout(150);
+    mode = { hold: null, change: people(222) };
+    await p.click('#refresh');
+    await p.waitForFunction(() => document.getElementById('n-people').textContent === '222');
+    release();
+    await p.waitForTimeout(400);
+    check('a late answer to an older request does not replace the newer one', await p.textContent('#n-people') === '222', await p.textContent('#n-people'));
+
+    // Only the tab that shows is drawn; a row that says the same keeps its element.
+    await p.click('nav.tabs a[data-tab="people"]');
+    await p.waitForSelector('#people tr.person');
+    await p.click('nav.tabs a[data-tab="errors"]');
+    const mark = () => p.evaluate(() => { for (const tr of document.querySelectorAll('#people tr.person')) tr.kept = true; });
+    const rows = () => p.evaluate(() => [...document.querySelectorAll('#people tr.person')].map((tr) => `${tr.querySelector('.who .main').textContent} ${tr.kept ? 'kept' : 'new'} ${tr.querySelector('[data-label="Played"]').textContent}`));
+    await mark();
+    const before = await rows();
+    mode = { hold: null, change: (d) => { d.totals.people = 333; d.people.find((x) => x.email === 'free@example.com').seconds += 7200; return d; } };
+    await p.click('#refresh');
+    await p.waitForFunction(() => document.getElementById('n-people').textContent === '333');
+    check('news while another tab shows: the tab\'s count changes, People is not drawn', JSON.stringify(await rows()) === JSON.stringify(before), JSON.stringify(await rows()));
+    await p.click('nav.tabs a[data-tab="people"]');
+    await p.waitForFunction(() => /2\.0 h/.test(document.querySelector('#people').textContent));
+    const after = await rows();
+    check('People, when its tab opens: the row that changed is new, the others are the elements they were',
+      after.filter((r) => /new/.test(r)).length === 1 && /free@example\.com new 2\.0 h/.test(after.find((r) => /new/.test(r))) && after.length === before.length, JSON.stringify(after));
+    // Nothing changed: the server says so (304), and nothing is drawn again.
+    mode = { hold: null, change: null };
+    await p.click('#refresh');
+    await p.waitForFunction(() => document.getElementById('n-people').textContent !== '333');
+    await mark();
+    const sameBefore = n.same;
+    await p.click('#refresh');
+    await p.waitForTimeout(500);
+    check('a refresh with no news: the server answers 304 and every row stays', n.same === sameBefore + 1 && (await rows()).every((r) => /kept/.test(r)), `304s ${n.same - sameBefore}, ${JSON.stringify(await rows())}`);
+
+    // Members: an account id typed into a row's Link box stays through a refresh with news.
+    await p.click('nav.tabs a[data-tab="members"]');
+    await p.locator('#view-members [data-link-id]').first().fill('g:7100002');
+    mode = { hold: null, change: (d) => { d.totals.people = 444; d.people[0].seconds += 60; return d; } };
+    await p.click('#refresh');
+    await p.waitForFunction(() => document.getElementById('n-people').textContent === '444');
+    await p.waitForTimeout(300);
+    check('Members: what the admin typed in a Link box stays through a refresh', await p.locator('#view-members [data-link-id]').first().inputValue() === 'g:7100002',
+      await p.locator('#view-members [data-link-id]').first().inputValue().catch((e) => e.message));
+    mode = { hold: null, change: null };
+
+    // A report opened, closed, and another opened while the first is still coming: the box shows the second.
+    let first = true, letFirst;
+    const firstHeld = new Promise((r) => { letFirst = r; });
+    await c.route('**/api/admin/report?key=*', async (route) => {
+      const mine = first; first = false;
+      if (mine) await firstHeld;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ at: new Date().toISOString(), id: 'a:unknown', browser: 'b', engine: 'e',
+        message: mine ? 'first' : 'second', log: [mine ? 'the log of the first report' : 'the log of the second report'] }) }).catch(() => {});
+    });
+    await p.click('nav.tabs a[data-tab="errors"]');
+    await p.locator('#reports tr.rep').nth(0).locator('button[data-report]').click();
+    await p.waitForSelector('#report-dialog[open]');
+    await p.click('#report-x');
+    await p.locator('#reports tr.rep').nth(1).locator('button[data-report]').click();
+    await p.waitForFunction(() => /the log of the second report/.test(document.getElementById('report').textContent));
+    letFirst();
+    await p.waitForTimeout(400);
+    check('the report box shows the report that is open, not an earlier one whose file came later', /the log of the second report/.test(await p.textContent('#report')), (await p.textContent('#report')).slice(0, 200));
+    await p.click('#report-x');
+    await p.close();
+
+    // A server that takes longer than a minute to answer: the minute's refresh waits for the answer, it does not
+    // ask again on top (the requests piled up, each a full read of the store).
+    const q = await c.newPage();
+    await q.clock.install();
+    await q.goto(`${BASE}/admin#overview`);
+    await q.waitForSelector('#view-overview .chart');
+    let done;
+    mode = { hold: new Promise((r) => { done = r; }), change: null };
+    const askedBefore = n.asked;
+    n.most = 0;
+    for (let i = 0; i < 3; i++) { await q.clock.runFor(60e3); await q.waitForTimeout(150); }
+    check('a slow server: one request for the statistics at a time', n.most === 1 && n.asked - askedBefore === 1, `${n.asked - askedBefore} asked, ${n.most} at once`);
+    done();
+    await q.waitForTimeout(300);
+    mode = { hold: null, change: null };
+    await q.clock.runFor(60e3);
+    await q.waitForTimeout(300);
+    check('and once it has answered, the next minute asks again', n.asked - askedBefore === 2, `${n.asked - askedBefore} asked`);
+    await c.close();
+  }
+
   // ---- The game page: an early database (the demo library's newest, early for three days). ----
   google.user = { sub: '7100002', email: 'free@example.com', email_verified: true, name: 'Free' };
   const pctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
