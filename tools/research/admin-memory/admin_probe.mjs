@@ -8,6 +8,7 @@
 //   PEOPLE=6000 (statistics records; a third are accounts)  ACCOUNTS=2000  MEMBERS=300  LIBRARY=40  SETS=6 (x 20 pictures)  DRAW=300 (entries)
 //   LAT=30 (ms a store request takes)   MIN=30 (soak: minutes)   TABS=overview,people,... (default: all eight)
 //   ALL=1 (soak: People with "Show all" pressed, the heaviest state of the page)
+//   LIVE=20 (people whose record changes every 15 s, as on a site in use; 0: nothing changes)
 //   TICK=60000 (soak: the page's minute as this many real ms; 60000 is real time)
 // server: each /api/admin endpoint alone: its time, the store requests it makes, its size.
 // load: each tab opened in a new browser: first paint, the tab's content, the last answer of the server, heap, DOM.
@@ -154,6 +155,11 @@ server.prependListener('request', (req, res) => {
   const t0 = performance.now(), s0 = storeRequests;
   res.on('finish', () => served.push({ path: req.url, ms: Math.round(performance.now() - t0), store: storeRequests - s0, bytes: Number(res.getHeader('content-length') ?? 0) }));
 });
+// A site in use: every 15 s LIVE people play another minute (their record changes, so each minute's statistics do).
+if (N('LIVE', 20)) setInterval(() => {
+  const all = Object.values(stats.data.people);
+  for (let k = 0; k < N('LIVE', 20); k++) { const p = all[Math.floor(Math.random() * all.length)]; p.last = Date.now(); p.seconds += 60; }
+}, 15000).unref();
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 

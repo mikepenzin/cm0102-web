@@ -168,6 +168,7 @@ test('/api/admin/stats: the accounts with their levels; packed for a browser tha
   assert.equal(same.status, 304);
   assert.equal(same.body.length, 0);
   assert.equal((await ask('/api/admin/stats', { 'if-none-match': '"another"' })).status, 200);
+  assert.equal((await ask('/api/admin/stats', { 'if-none-match': `W/${tag}` })).status, 304, 'a version a proxy marked weak is the same one');
   // News: a gift. The version changes, and the answer has it.
   await cloudApi.give('5000001', 'legend', 'the admin');
   const news = await ask('/api/admin/stats', { 'if-none-match': tag });

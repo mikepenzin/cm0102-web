@@ -186,7 +186,8 @@ const json = (res, status, body) => {
 const packed = promisify(gzip);
 async function bigJson(req, res, body, { etag = null } = {}) {
   const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(etag ? { ETag: etag } : {}) };
-  if (etag && req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+  // W/: a proxy that packs the answer itself marks the version weak; it is the same one.
+  if (etag && String(req.headers['if-none-match'] ?? '').replace(/^W\//, '') === etag) { res.writeHead(304, head); res.end(); return; }
   const text = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
   if (text.length < 1024 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) { res.writeHead(200, head); res.end(text); return; }
   res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
