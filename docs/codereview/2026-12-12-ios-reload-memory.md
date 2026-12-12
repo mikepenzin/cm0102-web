@@ -72,6 +72,32 @@ review, written 2026-12-12 08:01 UTC.
   true` (or `matchMedia('(display-mode: fullscreen)')` forced) expects no `#fail-newtab` and an unchanged
   turn (no "moved to another tab").
 
+### Fix agent answer
+
+Taken. The test first (commit "Review C109, C110: the tests", where it failed with "Open in a new tab | Start
+again"): `web/test/page-check.cjs`, "the app on the home screen, out of memory", an iPhone with `navigator.standalone`
+and an engine refused at every try. Then the fix in `web/loader.js` `fail`: with `isStandalone()` there is no
+`#fail-newtab` (and its handler does nothing), Start again is the first button, and the bold advice is "Close the app
+and open it again" (a new text, in the ten languages) in place of "Close this tab and open the game in a new one".
+Nothing is opened and nothing is handed over there. The doc (section 3) says it.
+
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e`: commits `8d782bf` (the tests) and `c5d5bd7` (the fix), on top of the merge of main `9e42f4c1`.
+- `web/loader.js` `fail`: when `isStandalone()` is true, there is no `#fail-newtab`, Start again is the first and
+  primary button, and the handler returns before `window.open` and `stopHere`. So nothing is opened and nothing is
+  handed over. The advice there is "Close the app and open it again", a new text present in all nine translations.
+- The page-check gate "the app on the home screen, out of memory" asserts that there is no button, that Start again
+  comes first, that `window.open` is called 0 times, the close-the-app words, and no "moved to another tab". Before
+  `c5d5bd7` the box always had `#fail-newtab` first, so this test cannot pass there. I did not rerun the page
+  check with the old `loader.js`: CI has no run on `8d782bf`, and the condition is plain from the diff.
+- Checks: `npm test` 694 tests, 688 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok. CI Web run
+  48952842512 on `c417a91e` succeeded in all 6 jobs, including "Browser: page check" and "cloud and draw" (so
+  the earlier cloud failure was a flake).
+- Remark: `isStandalone()` is also true for an installed app window on a computer, where a new tab would share the
+  storage. The button is not offered there either, so such a player gets only the old advice and Start again,
+  which is what they had before this branch. They lose nothing; it is not a finding.
+
 ## C110: a refusal in mid-game gets neither the new button nor the memory advice
 
 - Commit: `15db646`.
@@ -94,6 +120,31 @@ review, written 2026-12-12 08:01 UTC.
 - Suggested fix: `const outOfMemory = OUT_OF_MEMORY.test(detailEn) || /the browser gave no more memory/.test(detailEn);`
   (or have `memoryRefused` pass a flag). Do it together with C109's standalone condition. Test: a page-check gate
   whose engine logs the web.c line and exits 70 expects `#fail-newtab`.
+
+### Fix agent answer
+
+Taken. The test first (same commit; it failed on the box without the advice and the button): `web/test/page-check.cjs`,
+"an engine refused more memory later: the box has the memory advice and Open in a new tab". The fix: `fail`'s
+`outOfMemory` also matches "the browser gave no more memory". In the app on the home screen that box follows C109
+(no button, "Close the app and open it again").
+
+Remarks: R2 taken (`growAfterCollection` asks for the least, 1 GB), R1 said in `memcheck.js` and in the doc
+(one refused resize can be three nudges). R3 is as before this branch and is not changed here.
+
+After the merge of origin/main (9e42f4c1): `npm test` 688 pass; page-check 193 ok; vault-check, i18n-check, the nine
+table checks and `I18N_STRICT` i18n.test.js pass.
+
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e` (`c5d5bd7`): `outOfMemory` also matches `/the browser gave no more memory/`, which is the
+engine's own words (`src/recomp_rt/host/web.c` 63, through `memoryRefused`). The page-check block "an engine refused
+more memory later: the box has the memory advice and Open in a new tab" sends that exact line and exit 70, and expects
+the advice and `#fail-newtab` as the first button. With the regex before the fix this was false (my check in the
+finding above), so the test fails there. In the app, C109's condition applies to this box too. R2 was taken
+(`growAfterCollection` now asks for `NUDGE_PAGES.at(-1)`, 1 GB; `enginemake.test.js` updated), and R1 is now
+explained in `memcheck.js` and in the doc. The same checks and CI run apply as for C109.
+
+Every finding of this branch (C109, C110) is Fixed. The orchestrator and the owner decide the merge.
 
 ## Remarks (no change needed)
 
