@@ -31,9 +31,10 @@ is on main.
   and the tab then sat at 907 MB. So a game left idle for under about 110 minutes is lighter (at 40 minutes: 751 MB
   instead of 895), and one left for longer ends where it did before. The ceiling goes only when the two smaller
   sources go too.
-- Two smaller sources, **not changed here**: the busy sign's animation (about 1.5 MB a minute in the game, 0.7 on the
-  page before Start) and the sound's `AudioProcessingEvent`s (about 0.3 MB a minute). With the busy sign's animation
-  switched off in a probe, the fixed page's Blink heap is flat.
+- Two smaller sources, **now also changed on this branch** (section 6): the busy sign's animation (about 1.5 MB a
+  minute in the game) and the sound's `AudioProcessingEvent`s (about 0.5 MB a minute). The busy sign rests while
+  nothing happens, and the sound's node gets no events while nothing sounds. With all three the idle heap is flat
+  (8 minutes: 666.3 → 667.0 MB; the 120-minute run is added when it ends).
 
 ## 1. How it was measured
 
@@ -242,6 +243,40 @@ sound: SDL2's `ScriptProcessorNode` asks for samples all the time, sound or not)
 while nobody sees it). With the busy sign's animation off in the probe (`PATCH=nobusy`), 10 minutes: `RssAnon` 666.6 →
 671.7 (0.5 a minute), `blink_gc` 13.8 → 14.6, of which `AudioProcessingEvent` 2.4.
 
+### The busy sign and the sound (added after the 120-minute run above)
+
+**The busy sign** (`ui.js` `mountBusy`). It is an animation that would fade in after 1.5 s, set back to its start four
+times a second by a timer; each setting back is a new style and frame for Chrome, and with it the spinner's turn is
+worked out again. Its look and its timing are unchanged. What is new: once nothing has happened for 10 seconds it
+rests (the animation paused at its start, the spinner paused, no timer), and it goes again at the first thing that
+happens:
+
+- the player's input (pointer, key, wheel, touch, the window's focus; listeners at the window, before the game sees
+  the input), and
+- the engine at work: more than 8 ms between the end of one of its sleeps and the next (`loader.js` `stoppableSleep`).
+  A game that waits sleeps again within a fraction of a millisecond; one at work sleeps every 12 ms (`host/web.c`
+  `rt_web_yield`) or 100 ms (`rt_web_breathe`).
+
+It rests only with a JSPI engine (the page sees its sleeps); with the Asyncify engine and before the engine starts it
+goes all the time, as before. `?busyrest=0` gives the old behaviour.
+
+A first version took a 0 ms sleep for work. The wait for input also sleeps 0 ms every 12 ms (`rt_web_yield` at each
+poll), so the sign never rested in the real game (1 MB a minute stayed) though the page check, whose stand-in engine
+sleeps 5 ms, passed. The real-engine probe now prints at each sample whether the sign rests and which animations run.
+
+**The sound** (`ui.js` `restingSound`, `quietSound`). SDL asks for samples through a `ScriptProcessorNode`: an event
+for each block of 1024 frames, 43 a second, sound or not. After 3 seconds of blocks that are all zero the page takes
+the node off its output (Chrome then sends it no events) and asks SDL's handler for the blocks itself, at the same
+rate, into two buffers of its own that it uses again. The game's mixer (`dsound.c` `mix`) is asked as before: voices
+that play but are muted (the window without focus) move on as before, and with no voice playing nothing is taken. The
+first block that is not all zero is kept; the node goes back on its output and its next event gets the kept block;
+every later event asks SDL as before. So a sound has every sample, in order, through SDL's own node. A context that
+is suspended is not asked (no event came then either). JSPI engine only; `?soundrest=0` gives the old behaviour.
+
+What differs for a player: a sound that follows 3 seconds or more of silence starts later by the wait for the node's
+next event, one to two blocks (23 to 46 ms at 44.1 kHz) plus up to 12 ms of the page's asking. A sound that follows
+another within 3 seconds is exactly as before.
+
 **Checks run on this branch**: `npm test` in `web/` (668 tests, 0 failed; `test/ticktimer.test.js` is new);
 `page-check.cjs` (177 ok, no FAIL; main: 176) and `whatsnew-check.mjs` (all ok). The page check's JSPI case is changed: it asked that the stand-in engine's own
 sleep runs; it now asks that in view the engine's own sleep is *not* called and exactly one 4 ms timer ticks, and that
@@ -253,13 +288,10 @@ What a player can no longer see or do after it: nothing. The game runs as before
 
 1. **Review and ship the fix** of section 6. It changes how every Chrome player's game waits, so it is a candidate for
    the preview first (the orchestrator's and the owner's decision).
-2. **The busy sign** (the larger part of what is left; with it and the sound's events gone the heap is flat, and
-   only then does the ceiling of 230 to 240 MB go): start its animation only while the game works (the runtime already tells the page when a long
-   stage begins: `win_progress_idle` and the progress lines), or let the spinner turn only once the sign is shown.
-   Worth about 1.5 MB a minute. It is deliberate design (the sign must show while the page's thread is held), so it
-   needs its own care and test.
-3. **The sound**: suspend the `AudioContext` while the game plays nothing (`Module.SDL2.audioContext.suspend()` after
-   some seconds of silence, `resume()` at the next sound). Worth about 0.3 MB a minute, and some battery.
+2. (Built, section 6: the busy sign.)
+3. (Built, section 6: the sound.) A further step would be an engine build whose SDL feeds an `AudioWorklet`, which
+   would also end the 43 events a second while a sound plays; while a sound plays the player is there, and Chrome
+   collects.
 4. **The Asyncify engine** (iPhone, iPad, Safari) keeps Emscripten's sleep. It is not wrapped by the page. If WebKit
    shows the same on a real device (Safari's Web Inspector, Timelines, Memory), the same tick can be given to it
    through `Module` before the engine starts. Not measured here: no WebKit on this machine.
@@ -273,4 +305,9 @@ What a player can no longer see or do after it: nothing. The game runs as before
 ## Needs the owner
 
 - Nothing a player sees or does is removed.
+- The sound: a sound after 3 seconds or more of silence starts 23 to 58 ms later than before (it is whole and in
+  order). Not tested with a sound of the real game: the probe's run reaches no match.
+- The busy sign: it looks and times as before. One case in which it would not show: the game starts seconds of
+  work by itself, with no input in the 10 seconds before and no work of more than 8 ms in that time. I know of no
+  such case (work follows a click or a key, or goes on from earlier work).
 - The fix changes the engine's waiting for every Chrome player. Straight to main as a small fix, or the preview first?
