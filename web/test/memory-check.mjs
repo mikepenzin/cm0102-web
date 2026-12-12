@@ -14,6 +14,8 @@
 // --all-leagues: Select All on Select League(s): a game of every league (its memory grows past the start size),
 //   with changing rules on.
 // --changing-rules: England only, with changing rules on (2001/02), as most players' games.
+// --data-set <folder>: a data set's folder (as the page's Databases tab keeps one, unpacked): the new game plays it as
+//   a custom data set (database = folder:<name>), with changing rules on. For the engine's own region with a large set.
 // --minutes n: give up after n minutes of holiday (default 90).
 // --host-full: only this: the engine asks its own heap for 300 MB at its start (RECOMP_TEST_HOST_HEAP_MB), more than
 //   its region below the game stack holds, and must stop with its message (host/web.c __wrap_sbrk) and the page's box
@@ -23,8 +25,8 @@
 // Needs Playwright, a browser build of the engine (web/README.md, step 4) and the game files of
 // tools/clean_files/manifest.tsv. It runs in no CI: it needs the game files.
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { resolve, join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
 import { createStats } from '../stats.mjs';
@@ -38,7 +40,8 @@ const flag = (name) => args.includes(name);
 const value = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const build = resolve(args[0] ?? ''), game = resolve(args[1] ?? '');
 const days = Number(value('--days', 14)), minutes = Number(value('--minutes', 90));
-const asyncify = flag('--asyncify'), all = flag('--all-leagues'), rules = all || flag('--changing-rules'), out = value('--out', null);
+const dataSet = value('--data-set', null);
+const asyncify = flag('--asyncify'), all = flag('--all-leagues'), rules = all || flag('--changing-rules') || Boolean(dataSet), out = value('--out', null);
 const sets = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]] : []));
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
@@ -67,7 +70,7 @@ const STEPS = `wait screen:0x823950 600000; 8200 click 835 362; 8500 click 1059 
   + `wait screen:0x822260; ${TEAM}; wait screen:0x454900; 1000 click 1155 18; wait screen:0x822aa0; 1000 click 1128 762; `
   + 'wait screen:0x81ff10; 1000 click 1128 762; wait first-news 3600000; 2500 click 72 220; wait popup; 1000 click 199 474; '
   + 'wait screen:0x6b2d80; 1000 click 1128 762';
-const SETTINGS = ['display = widescreen', 'database = 3.9.68', `changing_rules = ${rules ? 'on' : 'off'}`, 'faster_days = on', ...sets.map((s) => s.replace('=', ' = '))].join('\n') + '\n';
+const SETTINGS = ['display = widescreen', `database = ${dataSet ? `folder:${basename(resolve(dataSet))}` : '3.9.68'}`, `changing_rules = ${rules ? 'on' : 'off'}`, 'faster_days = on', ...sets.map((s) => s.replace('=', ' = '))].join('\n') + '\n';
 
 // An Asyncify build's folder says so itself (its CMakeCache.txt), and the page then plays it in any browser.
 const server = createApp({ gameDir: game, buildDir: build,
@@ -179,6 +182,24 @@ try {
   check(`the engine's memory is ${START_MB} MB on the settings screen of the first start`, m?.size === START_MB * MB, `${m?.size / MB} MB`);
   if (m) row('first-start settings screen', m);
 
+  if (dataSet) {
+    const name = basename(resolve(dataSet)), files = readdirSync(dataSet).filter((f) => statSync(join(dataSet, f)).isFile());
+    await ctx.exposeFunction('__memoryCheckFile', (f) => readFileSync(join(dataSet, f)).toString('base64'));
+    const bytes = await p.evaluate(async ({ name, files }) => {
+      const FS = window.Module.FS;
+      let n = 0;
+      FS.mkdirTree(`/user/Databases/${name}`);
+      for (const f of files) {
+        const bin = atob(await window.__memoryCheckFile(f)), u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        FS.writeFile(`/user/Databases/${name}/${f}`, u);
+        n += u.length;
+      }
+      return n;
+    }, { name, files });
+    console.log(`… the data set ${name}: ${files.length} files, ${(bytes / MB).toFixed(1)} MB, into the user folder`);
+    await new Promise((r) => setTimeout(r, 20000));               // the vault takes them
+  }
   console.log('… the settings go into the user folder; the game starts again with the test script');
   await p.evaluate((s) => window.Module.FS.writeFile('/user/settings.txt', s), SETTINGS);
   await new Promise((r) => setTimeout(r, 8000));                  // the user folder goes to the browser's storage
