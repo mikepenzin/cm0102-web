@@ -176,6 +176,8 @@ guest address in the old run and that address plus the shift in the other.
 | heap −128 MB | 120 | many | 31,150 | **none** |
 | heap +200 MB (top passes 0x80000000) | 14 | 63 | 3,841 | **60 parts**: player.dat, staff.dat, finance.dat, news.dat, … |
 | heap +256 MB (from 0x80000000) | 14 | 72 | 4,056 | **57 parts**, other sizes |
+| control (review R1): base 0x68000000 and +200 MB start = heap at 0x74800000, net +72 MB, top stays below 0x80000000 | 14 | 31 | 19,816 | 15 parts, 2 to 278 bytes each; **player.dat, staff.dat, club.dat, finance.dat, news.dat equal** (below) |
+| +200 MB start on the normal base (top past 0x80000000), the same run | 14 | many | | as the +200 row: another game |
 | compact layout (diff below) | 120 | many | 31,150 (all heap; no static or zone address is in a save) | **none** |
 | compact layout with `RECOMP_GUARD=1` | 120 | none against the compact run: the same save, no fault | | |
 
@@ -191,7 +193,17 @@ guest address in the old run and that address plus the shift in the other.
 - **The 0x80000000 line.** Every shift that kept the heap below 0x80000000 gave the same game. Both runs that crossed
   it gave another game, already in 14 days. The likely cause: somewhere the original compares addresses as signed
   numbers (a sort, or a "valid pointer" test). The code was not found: that would need a trace of the first decision
-  that differs.
+  that differs. The runtime is not the cause as far as read: `heap.c`, `rt.h` and `rt.c` keep addresses as `uint32_t`
+  and cast none to a signed type. The other runtime files were not read for this.
+- **The control (review R1) separates the line from the size of the shift.** With the same 200 MB start offset but
+  the heap's top below the line (base 0x68000000), the decision parts stay equal (player.dat, staff.dat, club.dat,
+  finance.dat, news.dat). Only the line changes the game. The 15 parts with leftover bytes hold stale *top bytes* of
+  addresses whose low bytes were overwritten later (`ff ff ff 76` against `ff ff ff 7a`; `general.dat` 0x71 against
+  0x78). For those, the change of the top byte depends on the lost low bytes (a carry), so a shift that is not a
+  multiple of 16 MB (+72 MB here) cannot be matched word by word. Every shift that is a multiple of 16 MB (+64, +128,
+  −128, the compact layout's −0x4C000000, −0x4F000000 and −0x3D000000) left no such byte. **Rule for phase 2: every
+  region moves by a multiple of 16 MB**, or the comparer cannot prove the same game. The +16 MB run's 117 bytes are the
+  same kind (top bytes 0x71/0x73 against 0x74).
 - **The original never had an address at or above 0x80000000.** cm0102.exe is not large-address aware (its PE
   characteristics are 0x10F, without `IMAGE_FILE_LARGE_ADDRESS_AWARE` 0x20). On Windows such a 32-bit program gets only
   the low 2 GB, so the original's heap always sat below 0x80000000. A recompiled heap above that line (`RT_HEAP_BASE`
@@ -287,6 +299,8 @@ of 1,216).
   at 0x2C000000, so this has not happened. `rt_readable` (`rt.h`) also answers "not readable" for every zone address
   (the zone is in `RT_HOST_FROM` to `RT_HOST_TO`). And the native `RECOMP_GUARD=1` protects 0x21000000 to 0x60000000,
   so a guard run that opens the player search should fault at the zone's first block. Under (b) the zone leaves this range.
+  `rt_readable` is called only by heap.c's diagnostics of freed blocks (heap.c 383 to 416, review R2), so its wrong
+  answer for the zone changes no decision of the game, only what those log lines print.
 - **The Android reports** (the orchestrator's question of 11 December). "The game stopped: RuntimeError: memory access
   out of bounds" is a wasm load or store past the memory's end. A grow that fails does not look like that: `ensure`
   (`host/web.c`) stops the game with "the browser gave no more memory: the game needs … MB" (`rt_fatal`, exit 70).
@@ -322,9 +336,25 @@ of 1,216).
    (admins, then Club Legends), then to everyone. The cost: for a game whose heap passes 256 MB (in the probes, only
    a game of every league, from about January of its first season), the browser and the desktop play on differently from the day the desktop crosses that line. Is that
    acceptable? Or must the desktop move in step (b′)? Nothing a player can see or do is removed.
+   Put plainly (review C104): **after this update, an existing browser save of a big game (heap past 256 MB: every
+   league, from about January of its first season) plays on differently from how it would have played before the
+   update.** The same save gives another season than it would have yesterday. (b′) does not avoid this: it moves the
+   desktop's big games the same way.
    A second risk of (b): stray reads that today give zeros inside the big memory would stop the game in the small one
    (section 7, the Android reports). Phase 2 check 3 runs the browser's bounds natively to find them before players do.
-3. If (b): may the player-search zone be 64 MB instead of 256 (c3)? The full player search used 2.0 MB in the base
+3. If (b): **where does the engine's own memory go?** (review C104) Today its malloc may grow from 0x21000000 to
+   0x5F000000 (992 MB). In the low gap of (b) it has 189 MB free above its 43 MB of data and stack. A new game uses
+   133 MB of that, a new game of every league the same. Past the limit, `web_check_host_heap` stops the game with "the
+   browser build's own heap reached the game's memory". That is a new way for a long browser game to stop. The choices:
+   - (i) the low gap: 704 MB at the start, 1,216 MB less on Windows. The risk is a long game that outgrows 189 MB.
+   - (ii) a 512 MB region above the zone: about 1,150 MB at the start, about 770 MB less on Windows. No such risk in
+     sight.
+   - (iii) measure first: a season, and a season of every league, in the browser, with the malloc's top (phase 2,
+     check 5), then choose (i) if the top stays 32 MB or more below the limit, else (ii).
+   My advice is (iii), and it is the order the build brief follows. What is known now: in the browser the malloc's top stayed at 0x2BFD0000 (133 MB of malloc) from the
+   new game's first news through 60 minutes of holiday (run 1), and again in a later run towards 365 days. How many
+   game days those minutes cover is not known: the engine's log names no game date. So it does not settle (iii).
+4. If (b): may the player-search zone be 64 MB instead of 256 (c3)? The full player search used 2.0 MB in the base
    game and 7.5 MB in a game of every league. A search that ever needed more than 64 MB would stop the game with "the
    memory of the player search is full", where today it has 256 MB.
 
@@ -391,23 +421,29 @@ breadcrumb, so production shows the margin below `WEB_HOST_LIMIT`.
    finding for the review, with its stack.
 4. **The same-save check inside the new layout** (skill `same-save-check`, the full set): option pairs on the
    web-layout build. Nothing new, but the runs must pass there too.
-5. **The browser**: build the engine (web/README.md step 4), `web-checks` for the page files touched (page-check,
+5. **The engine's malloc over seasons, before the preview** (owner's question 3): in the browser, with the low-gap
+   layout, a season of the base game and a season of every league (`page_memory.mjs` with `RECOMP_SAVE_AFTER_DAYS`
+   in the script's environment, or the breadcrumb's new malloc field). Pass: the malloc's top stays 32 MB or more
+   below `WEB_HOST_LIMIT`. Fail: build (ii), the region above the zone, and say so in the handoff.
+6. **The browser**: build the engine (web/README.md step 4), `web-checks` for the page files touched (page-check,
    i18n-check if a text changed, `breadcrumb-check.mjs` with the real engine). Then
    `tools/research/memory-reserve/page_memory.mjs` with the base game and with `ALL=1`: the memory must be 704 MB (or
    512) at the start and the regions where 9.1 puts them. Then one browser game against the native web-layout build
    (same clicks, `RECOMP_SAVE_AFTER_DAYS`): the saves must be equal byte for byte. Both use the same layout.
-6. **Windows**: on a Windows PC, Chrome's task manager, "Memory footprint" of the tab at Setup Game and in a new game:
+7. **Windows**: on a Windows PC, Chrome's task manager, "Memory footprint" of the tab at Setup Game and in a new game:
    before and after. This is the number players see. The owner or a tester can do it on the preview.
-7. Handoff: the branch, the head, the checks above with their results, and "Needs the owner" carried over. It goes
+8. Handoff: the branch, the head, the checks above with their results, and "Needs the owner" carried over. It goes
    to the preview first (CLAUDE.md: the engine).
 
 ### 9.4 What a player could lose, and the answer
 
-- Nothing a player sees or does is removed. The game's capacity stays: the arena is the same size, the engine's malloc
-  has 189 MB of room against 133 MB used (watched by the new breadcrumb field), and the zone stays 256 MB unless the
-  owner says 64.
+- Nothing a player sees or does is removed. The arena keeps its size. The zone stays 256 MB unless the owner says 64.
+- The engine's malloc gets 189 MB of room against 133 MB used in a new game, unless the owner chose (ii) of question 3.
+  A long game past that room would stop, a stop that today's layout does not have. Check 5 measures it before the
+  preview. The breadcrumb field watches it after.
 - A game whose desktop heap passes 256 MB (every league, first season) plays on differently in the browser than on the
-  desktop from that day (section 5). It is the owner's question 2.
+  desktop from that day. An existing browser save of such a game also plays on differently than it would have before
+  the update (section 5). It is the owner's question 2.
 
 ## How this was measured (for a rerun)
 
