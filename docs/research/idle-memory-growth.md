@@ -163,7 +163,7 @@ Measured with the real engine (JSPI, headless, in the game, the fixed page):
 | 30 | 727.1 | 67.2 | 0 | 0 |
 | after a forced collection | 665.1 | 10.9 | 0 | |
 
-So 6.2 MB a minute became 2.2. PENDING-120
+So 6.2 MB a minute became 2.2. (A 120-minute run of the fixed page is added below when it ends.)
 
 **What is left** (30 minutes, 41 MB of objects): `AudioProcessingEvent` 8.6 and its `ScriptValue` vectors 5.4 (the
 sound: SDL2's `ScriptProcessorNode` asks for samples all the time, sound or not); style and animation objects about 20
