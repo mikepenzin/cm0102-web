@@ -62,6 +62,27 @@ fix first, so no failing test: the numbers asked for, and one addition.
   0x23000000 to 0x30000000 (208 MB; 400 MB with a 64 MB zone), which could hold the engine's own region instead of
   the 240 MB below the stack. Not built: it is the owner's point 4 (section 11).
 
+### Reviewer verdict (2026-12-12 06:38 UTC): Fixed
+
+Checked at 97a1f49d. The measurement asked for is in the doc's section 11 and in point 4:
+- the largest set players use, the Winter 2025 database (79 MB), with changing rules on: the engine's own heap
+  reaches 134 MB at the new game and after 30 days;
+- that is below the game's own database (176 MB), so in that run the holder does not grow with the set.
+
+New since the finding: the memory breadcrumb carries `hostTop` and `hostRoom` (`host/web.c` `rt_web_host_top` and
+`rt_web_host_room`, `breadcrumb.js` `memoryCrumb` and `memoryParts`), so a player's stop report shows the margin.
+`breadcrumb.test.js` passes here.
+
+I did not rerun the browser measurement: there is no engine or data set in this container. A multi-season save and
+every league on a large set are still not run. The doc says so, the breadcrumb will show it in the preview, and
+`__wrap_sbrk` stops with a message rather than corrupting memory. Point 4 (the 208 MB gap between the zone and the
+heap as a larger region) stays the owner's.
+
+Checks on 97a1f49d:
+- `npm test`: 673 tests, 667 pass, 0 fail, 6 skipped.
+- `memcheck.test.js` and `breadcrumb.test.js`: 29/29.
+- CI run 48941855956: success (unit tests and all five browser groups, the page check included).
+
 ## C106: Owner point 2 lacks the option the author's own shift table points to, and the run that would show it
 
 - Commit: 1d7939c5 (doc §10, "Q152, the result", and point 2).
@@ -131,6 +152,43 @@ Run, and the layout is rebuilt on it: `claude/memory-reserve-build` @ 97a1f49d, 
   passes; the counts per run are in the doc, and the `again` runs are byte-equal. R2: agreed; the compact guard runs
   (120 days of every league) had no fault. R3: agreed, said in the README.
 
+### Reviewer verdict (2026-12-12 06:38 UTC): Fixed
+
+Checked at 97a1f49d.
+- `rt_layout.h`: `RT_HEAP_BASE` is 0x30000000.
+- `web.cmake`: `-sINITIAL_MEMORY` is 939524096 (896 MB). `memcheck.js`: 0x38000000 / PAGE. `smoke_run.py`
+  `LAYOUT_SHIFTS` is updated, and the arena ends at 0xAF000000, below the standard handles.
+- The new static asserts hold: the regions don't overlap, each moves by a multiple of 16 MB, the heap moves by a
+  multiple of 512 MB, and `main.c`'s stack numbers equal the layout's. A test file compiles with
+  `RT_LAYOUT_COMPACT` 1 and 0 (gcc `-fsyntax-only`).
+- Fail-first: the old base 0x24000000 stops the build with "the heap moves by an amount that is no multiple of 512 MB".
+- `moved_words_check.py`: all ok.
+
+The author's runs (doc §11) decide between the two readings:
+- +192 MB against +1,216 MB: the same game, 160,458 moved addresses, nothing else;
+- +32 MB against +0: another game;
+- the heap tops: 187 to 210 MB, so no run crossed 0x80000000 and +64 never reached 0x40000000.
+
+So (B) holds and (A) does not. The every-league comparisons then pass:
+- natively with the guard on: 60 and 120 days;
+- in the browser: 60 days, with the one `staff history.tmp` word (below).
+
+I did not rerun the game runs: there is no native build or data here.
+
+On the one word of `staff history.tmp` (the orchestrator's question): 0x8C9C0001 in the old layout and 0xCC9C0001 in
+the new. Read as a 32-bit number, each is the negation of a heap address of its own layout:
+- -0x8C9C0001 = 0x7363FFFF, inside the desktop heap of that day (0x70000000 to about 0x7C200000);
+- -0xCC9C0001 = 0x3363FFFF, the same address less 1 GB.
+
+So it is "0 minus an address" (or 0x0001 beside the high half of -0x73640000), a value derived from an address. It
+differs only by 2^30, which is 0 modulo 2^29: by the rule the branch now relies on, the game cannot tell the two apart.
+The days after it stayed the same game. I judge it benign: of the same kind as the stale address words that section 5
+found the loader carries over unread.
+
+If the browser check is to run green, `moved_words` could count a "negated moved address" (the reference word's
+negation in a region, and this build's word's negation equal to that plus the shift) as a kind of its own, reported
+apart. Not required for the merge.
+
 ## The questions asked
 
 **(1) The address dependence.** It is not found here: there is no build or data in this container to trace it. What is
@@ -186,3 +244,64 @@ Nothing else: no screen, option or text is removed, and the memory texts keep th
 - R3: `breadcrumb.js` `memoryStopLines` now flags every foreground stop on an iPhone or iPad once the engine exists:
   its memory is at least 704 MB from the start. Before, only a game that had grown past 1 GB was flagged. It only
   affects report text ("probably").
+
+# Re-review at 97a1f49d (2026-12-12 06:38 UTC)
+
+Commits since 1d7939c5:
+- 661b227: overlap asserts and the breadcrumb fields;
+- bdd002d: the test aids (the heap-top line in `testrun.c`, `memory-check.mjs --data-set`);
+- da86137, 97de700 and 97a1f49: the heap at 0x30000000 and the docs;
+- the research scripts in `tools/research/memory-reserve/`.
+
+Code read: `rt_layout.h`, `heap.c`, `main.c`, `testrun.c`, `host/web.c`, `web.cmake`, `memcheck.js`, `breadcrumb.js`,
+`smoke_run.py` and `moved_words_check.py`. Checks: listed under the verdicts above, plus CI 48941855956: success.
+
+## C107: Owner point 2 says the change of course is gone, but a session past 256 MB still parts from 0.8.1's browser too
+
+- Commit: 97a1f49d (doc §11, "Needs the owner, as it stands now", point 2).
+- What goes wrong: point 2 says "The question of section 10, point 2 (large games changing course) is gone with this
+  layout". It then names the remaining case only against the desktop: "Such a game ... may still part from the
+  desktop there". But the browser of 0.8.1 had the desktop's layout (heap at 0x70000000). So a browser game of 0.8.1
+  whose heap passes 256 MB also crossed 0x80000000, and the new engine (heap at 0x30000000) does not.
+
+  Section 5 shows the crossing alone changes the game. In the base game, shifts of +64, +128 and −128 MB kept it the
+  same; +200 and +256 MB, which cross, changed it within 14 days. Under rule (B) those base-game shifts would not
+  matter, so the crossing is a separate effect from (B), and the 1 GB shift does not cancel it.
+- Failure scenario: a player continues an every-league game from a 0.8.1 browser save after the update. The doc
+  measured 354 MB of heap at 200 days from a new game, and 408 MB after a season. Once their session's heap passes
+  256 MB, 0.8.1 would have crossed 0x80000000 and the new engine does not. From there their game takes another course
+  than it would have on 0.8.1, the same kind of change the original point 2 put to the owner (and C104's
+  existing-save sentence). It applies only to long sessions: a loaded every-league save started near 190 MB and
+  reached 210 MB in 120 days.
+- Severity: P3 (the wording of an owner question; no code defect).
+- Suggested fix: in point 2, say plainly that a browser game whose heap passes 256 MB in one session plays on
+  differently from 0.8.1 and from the desktop, and that it is the browser that now matches the original. cm0102.exe
+  is not large-address aware, so the original never had an address at or above 0x80000000 (section 5). If the owner
+  wants the size of it, one native run shows it: an every-league new game, desktop against compact, 200 days, which
+  should part after the heap passes 256 MB.
+
+## The questions of the re-review
+
+**(1) The `staff history.tmp` word:** benign. See the C106 verdict.
+
+**(2) The brief's items not done:**
+- `test_crashguards.py`: not needed for this change. Every guard in `tools/recomp/crashguards.py` is a NULL test or,
+  for 0x409E25, a vtable compare (0x96d0f0). None reads the layout or `rt_readable`. The test runs its own Unicorn
+  work area through `guards_driver.c`, so the browser's layout cannot change what it checks. The stray-access risk it
+  was meant to probe is covered by the compact `RECOMP_GUARD=1` every-league runs (60 and 120 days, no guard line).
+- `same_save_views.py` (tactics, match tactics, options), the smoke pictures, and prematch.sav and yeovil.sav (so
+  `--match`): not run, because those saves are not on the author's machine. A screen draws the game's state, so if
+  the game is the same these follow. The every-league runs also play every AI match through the match engine. What
+  stays untested is the human's live match: the match screen and its tactics changes, where the game reads its
+  state in other orders. Rule (B) is inferred from the every-league path only, and a code path that tests bit 30
+  (the only bit a 1 GB shift changes) would not be caught by it. My recommendation: these runs do not block the merge
+  to the admin preview, but they should pass before `--promote`. Run `smoke_run.py --match` and the
+  `same_save_views` checks with the compact build against the desktop build (`--ref-moved`) on a machine that has
+  the saves. CLAUDE.md already sends an engine change to the preview first.
+
+**(3) The 256 MB point:** C107. The case is real, and it reaches 0.8.1's browser saves too, not only the desktop.
+Measuring it is optional: the browser is the side that matches the original.
+
+**What a player can no longer see or do:** nothing new at this head. The start is 896 MB instead of 704; no text,
+screen or option changes. A device that gave 704 MB but not 896 MB would be refused at the start, but 0.8.1 asked for
+1,856 MB, so no such device ran the game before either.
