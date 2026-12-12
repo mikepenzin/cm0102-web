@@ -31,7 +31,7 @@ import { mountCards } from './cards.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
-import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
+import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, tickTimer, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
@@ -1557,6 +1557,11 @@ function watchSuspending() {
 // The engine's sleeps while the tab is hidden (ui.js, workerTimer): a hidden tab's timers are slowed to once a second, then
 // once a minute, and the game's days stopped while the player was in another window.
 const hiddenSleep = workerTimer();
+// The engine's short sleeps in view (ui.js, tickTimer): on one repeating timer, so an idle game makes no timer objects
+// (6 MB a minute in Chrome otherwise). A longer sleep is rare and keeps the engine's own. ?ticksleep=0 in the address
+// takes the engine's own sleep for every length, to compare.
+const SHORT_SLEEP_MS = 16;
+const tickSleep = /[?&]ticksleep=0\b/.test(location.search) ? null : tickTimer();
 
 // The imports of the engine (instantiateWasm): its sleep becomes one the page can end.
 function stoppableSleep(imports, unwatch) {
@@ -1568,7 +1573,7 @@ function stoppableSleep(imports, unwatch) {
     if (engine.letGo) { reject(new EngineLetGo()); return; }
     const wake = () => reject(new EngineLetGo());
     engine.wake = wake;
-    const slept = (document.hidden && hiddenSleep(ms)) || sleep(ms);
+    const slept = (document.hidden && hiddenSleep(ms)) || (tickSleep && ms <= SHORT_SLEEP_MS ? tickSleep(ms) : sleep(ms));
     slept.then((v) => { if (engine.wake === wake) engine.wake = null; resolve(v); }, reject);
   }));
   engine.stoppable = true;

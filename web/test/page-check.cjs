@@ -323,6 +323,12 @@ const NO_CARD = { timeout: 300 };
       fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), PARKED);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=jspi\n');
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
+      // The 4 ms repeating timers the page makes and their ticks (ui.js tickTimer: the engine's short sleeps in view).
+      await c.addInitScript(() => {
+        window.__tick = { made: 0, ticks: 0 };
+        const si = window.setInterval;
+        window.setInterval = (f, ms, ...a) => (ms === 4 ? (window.__tick.made++, si(() => { window.__tick.ticks++; f(); }, ms)) : si(f, ms, ...a));
+      });
       const pg = await c.newPage();
       const errs = [];
       pg.on('pageerror', (e) => errs.push(e.message));
@@ -333,13 +339,21 @@ const NO_CARD = { timeout: 300 };
           await pg.click('#consent-no', NO_CARD).catch(() => {});
           await pg.click('#go');
         }
-        await pg.waitForFunction(() => window.__parked && window.__sleeps > 3, null, { timeout: 120000 });
+        await pg.waitForFunction(() => window.__parked && (window.__sleeps > 3 || window.__tick.ticks > 250), null, { timeout: 120000 });
         // What main's promise ends with, kept over the reload.
         await pg.evaluate(() => { sessionStorage.removeItem('engine-ended'); window.__main.catch((e) => sessionStorage.setItem('engine-ended', e?.name ?? String(e))); });
       };
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await start();
-      check('a JSPI engine runs through the page\'s sleep (parked between frames)', await pg.evaluate(() => window.__sleeps > 3));
+      // The stand-in engine sleeps 5 ms in a loop. In view the page waits for each on its one repeating timer: the
+      // engine's own sleep (a new timer each time: 6 MB a minute in Chrome, docs/research/idle-memory-growth.md) is not called.
+      check('a JSPI engine in view sleeps on the page\'s one repeating timer, not on a new timer each time (parked between frames)',
+        await pg.evaluate(() => window.__sleeps === 0 && window.__tick.made === 1 && window.__tick.ticks > 250), JSON.stringify(await pg.evaluate(() => ({ sleeps: window.__sleeps, ...window.__tick }))));
+      await pg.goto(`http://127.0.0.1:${PORT}/?ticksleep=0`);
+      await start();
+      check('?ticksleep=0: the engine\'s own sleep runs, as before', await pg.evaluate(() => window.__sleeps > 3 && window.__tick.made === 0));
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await start();
       await pg.reload();
       await pg.waitForFunction(() => document.readyState === 'complete');
       check('a reload of the page ends the parked engine before the page goes',

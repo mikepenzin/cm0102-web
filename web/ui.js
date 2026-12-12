@@ -127,3 +127,30 @@ export function workerTimer(makeWorker = () => new Worker(URL.createObjectURL(ne
     return new Promise((resolve) => { const id = ++next; waiting.set(id, resolve); worker.postMessage({ id, ms: Math.max(0, ms | 0) }); });
   };
 }
+
+// The engine's short sleeps in view. A game that waits for the player sleeps 1 ms at each input poll (user32.c), about
+// 240 times a second, and Emscripten's sleep makes a new timer each time. Chrome frees a timer's objects only in a
+// full collection, and an idle game causes none: measured with the real engine, the tab grew 6 MB a minute for an hour
+// and gave it all back at a forced collection (docs/research/idle-memory-growth.md). So the short sleeps wait on one
+// repeating timer: a sleep ends at the first tick after its time. A browser runs a chain of 0 or 1 ms timers every
+// 4 ms, and so does this tick. The timer stops after a second without a sleep and starts again at the next one.
+export const TICK_MS = 4;
+export function tickTimer({ every = TICK_MS, restAfter = 250, set = (f, ms) => setInterval(f, ms), clear = (id) => clearInterval(id),
+  now = () => performance.now() } = {}) {
+  let waiting = [], timer = null, empty = 0;
+  const tick = () => {
+    if (!waiting.length) {
+      if (++empty >= restAfter) { clear(timer); timer = null; }
+      return;
+    }
+    empty = 0;
+    const t = now(), due = waiting.filter((w) => w.until <= t);
+    if (!due.length) return;
+    waiting = waiting.filter((w) => w.until > t);
+    for (const w of due) w.resolve();
+  };
+  return (ms) => new Promise((resolve) => {
+    waiting.push({ resolve, until: now() + Math.max(0, Number(ms) || 0) });
+    if (timer === null) { empty = 0; timer = set(tick, every); }
+  });
+}

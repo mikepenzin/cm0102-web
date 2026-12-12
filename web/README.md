@@ -2036,6 +2036,12 @@ What to know about the Asyncify engine:
   (`ui.js`, workerTimer), which the browser does not slow so; in view, the engine's own sleep runs. A run of the real
   engine with the tab hidden throughout (a new game and a holiday) took its usual time, and the game was the same
   (`-seed 7`). JSPI engine only; Safari on an iPhone or iPad stops a hidden tab whatever its timers do.
+- A tab in view with a game that waits for the player: the engine sleeps 1 ms at each input poll, about 240 times a
+  second, and Emscripten's sleep makes a new timer each time. Chrome frees a timer's objects only in a full collection,
+  which an idle game does not cause: the tab grew 6 MB a minute, to about 230 MB more after 40 minutes
+  (`docs/research/idle-memory-growth.md`). So in view the wrapper waits for a sleep of up to 16 ms on one repeating
+  4 ms timer (`ui.js`, tickTimer; `test/ticktimer.test.js`); a longer sleep keeps the engine's own. `?ticksleep=0` in
+  the address takes the engine's own sleep for every length, to compare. JSPI engine only.
 - Files: the page puts the game files into Emscripten's file system before `main` starts; the runtime's POSIX host
   (`host/posix.c`) reads them as on Linux. The page keeps the game files in the browser's cache storage, each under
   its version (its SHA-256 in the manifest), so a later start downloads nothing. With a JSPI engine, the files larger
