@@ -285,3 +285,98 @@ route `/hop`, `files.json` `hop`, and the page's own hop on a refusal at the sta
 ## CI (second review)
 
 - Web run 48958726018 on `96dd9978`: success, all jobs.
+
+# Third review: claude/ios-reload-memory at e620e55f, the hop (2026-12-12 10:20 UTC)
+
+The commits after `96dd9978` are `bd3cafe` (the tests, which fail on the code before) and `e620e55` (the hop). C112 and
+C113 (above) are not answered yet; this section reviews only the hop.
+
+## Checks run (worktree at e620e55f)
+
+- `npm test`: 697 tests, 691 pass, 0 fail.
+- Fail-first: with `bd3cafe`'s `server.mjs`, `server.test.js` fails on "/hop: a redirect to the site's own address only,
+  with the query; files.json names the other address".
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- I ran a probe of my own (Chromium, the page-check's server, the page-check's iPhone context and `withHop` route).
+  It is not pushed; it is under C114.
+- CI Web run 48961139737 on `e620e55f`: success.
+
+## What was checked
+
+- **Open redirect** (`server.mjs` 565-570). The 302's `Location` is always `${canonical}/` plus `url.search`.
+  - `canonical` comes from `CM_PUBLIC_URL` (550), and neither the `Host` header nor the path is used.
+  - A request target such as `//evil.example/hop` parses to the path `/hop`, and still goes to `canonical`.
+  - `url.search` is the WHATWG parser's: it starts with `?`, is percent-encoded, and has no CR or LF, so it can
+    neither change the host nor split the header.
+  - The query is passed along as it came. A crafted `…fly.dev/hop?x` therefore lands on `canonical/?x`, which is no
+    more than a direct link to `canonical/?x`.
+  - With no `canonical` the route answers 404.
+  - There is no open redirect.
+- **`files.json` `hop`** (715, `hopFromEnv` 538-545):
+  - It is null without a site address of its own, and `off` turns it off.
+  - `CM_HOP_URL` is the owner's setting.
+  - Otherwise it is `https://$FLY_APP_NAME.fly.dev/hop`, only when that is not the site's own address. On the
+    preview it is `cm0102-web-preview.fly.dev`, which bounces to the preview's own address.
+  - The page takes it only when it matches `^https?://`.
+- **The preview's admin gate.** `/hop` is answered before every other route (the www and move redirects, and the
+  preview's gate), and it only redirects: it serves nothing and reads no cookie. The gate stays where it was, on the
+  preview's own address, where the page lands. The hop opens nothing past the gate.
+- **The service worker** (`web/sw.js` 47-58). A worker registered on the `fly.dev` origin (from before the move, when
+  that was the site's address) sees the `/hop` navigation and answers it `serverFirst`. The server's 302 passes
+  through as the navigation's redirect. A `fly.dev` machine that is slow to wake has no kept `/hop` copy to fall
+  back to, so the navigation waits for the server. Nothing stale is served.
+- **The move.** `/hop` comes before the move's "send visitors on" for the old hosts (576), so it works on the
+  `fly.dev` address during and after the move.
+- **A running game or a save in flight.**
+  - `hopOnce` is called only from `engineFailed` (1813), that is, when the engine was not made. No game ever ran, and
+    the user folder was not read, so nothing of this visit is written (`folderRead`).
+  - In the box, Start again hops only after `storeEverything()` and `letEngineGo()`, as its reload did, and Open in a
+    new tab after `stopHere(true)`, which stores first.
+  - The turn lock goes with the page.
+  - The app on the home screen never hops (`hopAddress` checks `isStandalone`).
+- **Loops.** Once the note is written, the tab hops once in 10 minutes, then shows the box. I saw this in my probe:
+  1 hop, then the box. Open in a new tab gives a tab with no note: one more hop at most, then its own box, and every
+  further step is the player's click. One automatic loop remains: C114.
+
+## C114: when the tab's note cannot be written, the page hops again at every return
+
+- Commit: `e620e55`.
+- Where: `web/loader.js` 1780-1789 (`hopNow`: `try { tabStorage?.setItem(HOP_KEY, …) } catch { /* no note: the box's
+  buttons still hop */ }`) with 1791-1798 (`hopOnce`). Its guard `if (!tabStorage) return false` checks only that
+  the storage object exists.
+- What goes wrong: `hopOnce` counts on the note to stop a second automatic hop, but `hopNow` hops even when writing
+  the note threw. Then the load that comes back reads `hopTime()` as 0, is refused again, and hops again, with no
+  end. Each round is a page load, a `files.json`, the engine's download (or cache), four tries, and a redirect, until
+  the player closes the tab. They never see the box that tells them what to do.
+- Proof (my probe; the page-check's iPhone context and `withHop`; the engine is refused at every load; one variant
+  makes `sessionStorage.setItem('cm0102-hop', …)` throw `QuotaExceededError`):
+  - the note written: 1 hop, then the box. Correct.
+  - the note not written: **6 hops and no box**, when my probe stopped it at its cap of 6.
+- When it can happen: the tab's storage refuses a write. It can be full (the page also keeps the editor-alone note
+  and the load count there, and other scripts of the origin share it), or a browser can throw on any write, as some
+  private modes have done. These are rare, and an endless redirect loop is a bad way to fail.
+- Severity: P3.
+- Suggested fix: in `hopOnce`, write the note and read it back before hopping; if `hopTime()` is not the value just
+  written, do not hop (`memoryRefused` shows the box). The box's buttons may still hop without the note: they are
+  the player's clicks. Test: a page-check case with `setItem` throwing for `cm0102-hop` that expects no hop, or at
+  most one, and the box.
+
+### Fix agent answer
+
+Taken. The test first (commit "Review C114: the test", where it failed with 8 hops in a row and no box):
+`web/test/page-check.cjs`, "the tab's storage keeps no note of the hop", a tab whose `sessionStorage.setItem` throws
+for the note. The fix in `hopOnce` (`web/loader.js`): the note is written and read back before the hop; when it is
+not there the page logs "this browser keeps no note for the tab: no hop by itself" and shows the box. The box's Start
+again and Open in a new tab still hop there: each is one click of the player, not a loop.
+
+R9 taken: `hopAddress` builds the address with `URL` and `searchParams` (the same test gives the other address a
+query of its own and expects one "?").
+
+## Remarks
+
+- **R9.** `hopAddress` appends `?${q}` to `hopBase`. A `CM_HOP_URL` that carries a query of its own would become
+  `…?a=b?fresh=1`. The deploy README says to set `…/hop`, so it is fine as documented. A `new URL(hopBase)` with
+  `searchParams.set` would be safe either way.
+- **R10.** On a computer, a refusal at the start now costs one round trip to the `fly.dev` address before the box
+  (the same app, so the machine is awake). The status line says "Starting again with fresh memory…" meanwhile.
+  That is acceptable, and it is the same path, so the iPhone's evidence will tell whether it is worth it there.

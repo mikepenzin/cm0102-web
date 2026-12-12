@@ -1773,9 +1773,13 @@ let hopBase = null;                                    // files.json hop: the si
 const hopTime = () => { try { return Number(tabStorage?.getItem(HOP_KEY)) || 0; } catch { return 0; } };
 function hopAddress() {
   if (!hopBase || isStandalone()) return null;
-  const q = new URLSearchParams(location.search);
-  q.set('fresh', '1');
-  return `${hopBase}?${q}`;
+  // The other address may have a query of its own (CM_HOP_URL): the page's goes with it, and the hop's mark (review R9).
+  try {
+    const to = new URL(hopBase);
+    for (const [k, v] of new URLSearchParams(location.search)) to.searchParams.set(k, v);
+    to.searchParams.set('fresh', '1');
+    return to.href;
+  } catch { return null; }
 }
 // The load that came back: its address loses the hop's mark.
 (() => {
@@ -1798,8 +1802,13 @@ function hopNow(why) {
 // The engine's memory refused at the start: once by itself. false: no hop (none here, or one was just made).
 function hopOnce() {
   if (!hopAddress()) return false;
-  if (!tabStorage) return false;                       // no note for the tab: a hop that does not help would repeat
   if (Date.now() - hopTime() < HOP_AGAIN_MS) { log('page: the engine\'s memory is refused after the hop too: no more hops'); return false; }
+  // The note first, and read back (review C114): a tab whose storage does not keep it (none, full, refused) would hop
+  // again at each refusal, for ever, with no box. No note, no hop by itself; the box's buttons still hop, from a click.
+  const now = Date.now();
+  let kept = false;
+  try { tabStorage?.setItem(HOP_KEY, String(now)); kept = tabStorage?.getItem(HOP_KEY) === String(now); } catch { /* not kept */ }
+  if (!kept) { log('page: this browser keeps no note for the tab: no hop by itself'); return false; }
   status(() => t('Starting again with fresh memory…'));
   overlay(() => `<div class="row"><i class="spin"></i>${t('Starting again with fresh memory…')}</div>`);
   return hopNow('the engine\'s memory was refused');
