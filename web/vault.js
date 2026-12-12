@@ -31,6 +31,8 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
+
 export const VAULT_DB = 'cm0102-vault';
 // Version 2 shuts out the pages from before one tab at a time (loader.js, myTurn): such a page takes no turn, and its
 // rounds removed the records of other tabs. Opening version 2 asks its connection to close; the page then cannot open
@@ -110,6 +112,40 @@ export async function engineBytes(url, { againMs = 2000, log = () => {} } = {}) 
     log(`page: the engine's file did not come (${e?.message ?? e}): asked for again in ${againMs / 1000} s`);
     await new Promise((ok) => setTimeout(ok, againMs));
     try { return await once(); } catch (e2) { throw Object.assign(e2 instanceof Error ? e2 : new Error(String(e2)), { notLoaded: true }); }
+  }
+}
+
+// The browser refused memory (an engine's own, when it is made or grown): WebKit says "Out of memory", Chrome "could not
+// allocate memory" or "Array buffer allocation failed". WebKit's "Out of executable memory" (its JIT) is not this.
+export const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
+// The waits before the engine is made again after the browser refused its memory (docs/web-port/ios-reload-memory.md):
+// a page loaded again in the same tab can come before the browser has freed the engine's memory of the page before it.
+export const MEMORY_WAITS = [500, 1000, 2000];
+
+// Makes the engine: streamed, and from its bytes when that fails (engineBytes), as before. A refusal of memory is not
+// answered with the bytes (52 MB more in a tab that has none to spare): the page waits (waits, in ms) and makes it
+// again, streamed, and only the last refusal is thrown. Before each wait it has the browser collect what it can
+// (memcheck.js nudgeCollection: in WebKit that frees the engine's memory of the pages before). waiting(n, ms): told
+// before each wait (the page's status).
+export async function makeEngine(url, imports, { log = () => {}, waits = MEMORY_WAITS, waiting = () => {},
+  nudge = (n) => nudgeCollection(NUDGE_PAGES[Math.min(n, NUDGE_PAGES.length - 1)]),
+  sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), wasm = WebAssembly, get = (u) => fetch(u), bytes = engineBytes } = {}) {
+  const refused = (e) => OUT_OF_MEMORY.test(String(e?.message ?? e));
+  const once = () => wasm.instantiateStreaming(get(url), imports).catch(async (e) => {
+    if (refused(e)) throw e;
+    return wasm.instantiate(await bytes(url, { log }), imports);
+  });
+  for (let n = 0; ; n++) {
+    try {
+      const made = await once();
+      if (n) log(`page: the engine's memory was given at try ${n + 1}`);
+      return made;
+    } catch (e) {
+      if (!refused(e) || n >= waits.length) throw e;
+      log(`page: the browser refused the engine's memory (${e?.message ?? e}), try ${n + 1} of ${waits.length + 1}: a collection asked for (${nudge(n)}), again in ${waits[n] / 1000} s`);
+      waiting(n + 1, waits[n]);
+      await sleep(waits[n]);
+    }
   }
 }
 
@@ -589,10 +625,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // ASYNCIFY_IMPORTS gives, web/web.cmake): a wait then unwinds the game's stack as its sleep does, and the import,
   // called again when the stack is rewound, gives the answer (asyncifyImport). Returns false when this engine or browser
   // cannot: the caller then instantiates as Emscripten does. failed(error): the engine did not compile or instantiate,
-  // streamed nor from its bytes (the page says so: without it Emscripten waits for receive for good).
+  // streamed nor from its bytes (the page says so: without it Emscripten waits for receive for good). waiting: as
+  // makeEngine's (a refusal of the engine's memory is tried again after a wait).
   let gameOpens = 0;                            // the engine's own opens in progress: FS.open lets those through
   let gameFiles = 0;                            // game files made placeholders (gameFile)
-  function instantiate(info, receive, wasmUrl, { asyncify = null, failed = () => {} } = {}) {
+  function instantiate(info, receive, wasmUrl, { asyncify = null, failed = () => {}, waiting = () => {} } = {}) {
     const env = info?.env, orig = env?.__syscall_openat;
     const wasi = info?.wasi_snapshot_preview1 ?? env, origRead = wasi?.fd_read;
     if (typeof orig !== 'function') return false;
@@ -643,10 +680,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (env !== wasi && env.fd_read === origRead) env.fd_read = read;
     }
     const go = (r) => { memory = r.instance.exports.memory; exportsOf = r.instance.exports; receive(r.instance, r.module); };
-    WebAssembly.instantiateStreaming(fetch(wasmUrl), info).then(go).catch(async () => {
-      const bytes = await engineBytes(wasmUrl, { log });
-      go(await WebAssembly.instantiate(bytes, info));
-    }).catch(failed);
+    makeEngine(wasmUrl, info, { log, waiting }).then(go).catch(failed);
     return true;
   }
 

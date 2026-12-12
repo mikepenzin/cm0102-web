@@ -1,0 +1,149 @@
+# The engine's memory after reloads on an iPhone (12 December 2026)
+
+The owner's report (iPhone, Chrome, many tabs open): after the game's tab was loaded again a few times, the page
+stops with "blocked late: This browser does not give a page the 1856 MB of memory that the engine needs (Out of
+memory)". The box says to close the tab and open a new one. The question: can the page clean up, before a reload or
+at its start, so that this does not happen?
+
+Every browser of an iPhone or iPad is WebKit. The WebKit source read here is its `main` at
+`8c3613cc7dfb39bda821bbfb030f150a63bed41e`. The WebKit measured is Playwright's (`webkit-2359`, "Version/26.6", on
+Linux), which has JSPI. `main` of this repository was `fb298f09`.
+
+## Summary
+
+- **Cause (read in WebKit's source, and reproduced).** WebKit frees a WebAssembly memory when its collector finds it
+  unused, not when its page goes. After a reload the engine's memory of the page before is still in the tab's process,
+  and so may be those of the pages before that. A new memory that is not shared is mapped with **no collection
+  first**: when the address space for it is used up, it is refused at once ("Out of memory"). An iPhone or iPad has
+  16 GB of that address space per process; a Mac has 64 GB.
+- **It is not a leak.** After any number of reloads, a forced collection frees every old engine memory (measured with
+  the real engine). Nothing of the page keeps them. So dropping references before the page goes changes nothing, and
+  the page cannot free a WebAssembly memory itself: the language has no way.
+- **What the page now does.** When the engine's memory is refused, the page asks for a *shared* memory of one page
+  with a large maximum. For that kind WebKit does collect, at once, when there is no room, and the old engine memories
+  are freed. Then it waits and makes the engine again: up to three more tries (after 0.5 s, 1 s and 2 s). The same is
+  done once when the engine is refused more memory in mid-game. If all four tries fail, the box has a new first button,
+  **Open in a new tab**, which opens the game in a tab with a process of its own.
+- **Measured** (WebKit with 16 GB of address space and no fast memory, a test page that makes a memory of the engine's
+  size and is loaded again 60 times, 4 runs each):
+
+  | Engine | One try, as before | The page's code |
+  |---|---|---|
+  | 1,920 MB (0.8.1) | refused in 2 of 4 runs, at load 10 and 18 | 0 of 4 runs refused; 3 loads needed a second try |
+  | 896 MB (the compact layout) | refused in 4 of 4 runs, at load 22, 31, 53 and 55 | 0 of 4 runs refused; 1 load needed a second try |
+
+  At each refusal 15 to 20 GB of old memories were in the process. WebKit's collector runs when it likes, so the load
+  at which it happens differs from run to run.
+- **Only an iPhone can tell** whether this is the whole cause there (section 6).
+
+## 1. What WebKit does (source)
+
+- `Source/JavaScriptCore/wasm/WasmMemory.cpp`, `Memory::tryCreate` (line 157). First the count of bytes
+  (`BufferMemoryManager::tryAllocatePhysicalBytes`, `runtime/BufferMemoryHandle.cpp` line 197): past the limit, the
+  helper `tryAllocate` (line 72) runs `vm.heap.collectSync(CollectionScope::Full)` and tries once more. The limit is
+  three times the device's memory (`BufferMemoryHandle.h` line 117, `ramSize() * 3`), so on a phone with much memory
+  it is far above what the address space holds, and this collection never comes.
+- Then the memory itself. With "fast memory" (a Mac, Linux) a refused reservation also collects (line 190). Without it,
+  a memory that is not shared is mapped by `Gigacage::tryAllocateZeroedVirtualPages(Gigacage::Primitive, initialBytes)`
+  (line 238), and a failure returns at once: **no collection**. A *shared* memory goes through `tryAllocate` again
+  (line 247, `tryAllocateGrowableBoundsCheckingMemory` of its maximum, `BufferMemoryHandle.cpp` line 124): a refused
+  reservation collects everything and tries once more.
+- A grow of a memory that is not shared and not fast maps a whole new memory and copies (`Memory::grow`, line 397),
+  again with no collection when the mapping fails.
+- The address space: `Source/bmalloc/bmalloc/Gigacage.h` line 57 to 67: `hasCapacityToUseLargeGigacage` is false on
+  `IOS_FAMILY`, and the budget for these allocations is then 16 GB (64 GB elsewhere). `Options.cpp` line 1574 says
+  that fast memory goes with the large cage; where that is applied was not found in the files read, so "an iPhone has
+  no fast memory" is an inference. With fast memory the refusal would collect, and the owner's refusals would have
+  another cause.
+- `WebAssembly.Memory({ shared: true })` needs no cross-origin isolation in WebKit
+  (`wasm/js/WebAssemblyMemoryConstructor.cpp` line 131: such a memory can be made, only not sent to a worker).
+- The back/forward cache (`Source/WebCore/history/BackForwardCache.cpp`): a page that was itself loaded by a reload is
+  never kept (line 294, `FrameLoadType::Reload`), nor is the page a reload replaces. An `unload` listener does not
+  keep a page out of it in WebKit (no such test in `canCachePage`); `Cache-Control: no-store` on an https page does
+  (line 156). The page already loads again when it comes back from that cache (`pageshow` with `persisted`,
+  `loader.js`). This cache is not the cause of the report.
+
+## 2. What was measured
+
+`web/test/reload-memory-check.mjs` (the real page, the production engine and game files, WebKit) reads WebKit's own
+count of memory (`JSC_logWasmMemory=1`):
+
+- **A reload leaves the old engine memory uncollected.** At each start after the first, the engine's memory of the
+  page before (1,920 MB with the 0.8.1 engine) was still in the process when the new one was made; in some starts two
+  of them (3,841 MB). Over 24 reloads it never grew past two there: this WebKit's collector kept up with the real
+  page, which allocates a lot while it loads.
+- **Nothing is left for good.** After 4 reloads the page was made to fill the process's limit: WebKit collected, and
+  the count was the probe's own and the running engine's, 0 MB more.
+- **A page that is still there keeps its engine's memory in WebKit, whatever it lets go of.** After a `pagehide` (the
+  game's stack ended, as today), the engine's memory stayed through a forced collection. It stayed too with every
+  global of the engine set to null, its timers and listeners removed, `Module` gone and the canvas removed. It went
+  when the page went. (In Chromium the same dropping frees it.) So a cleanup at `pagehide` was built, measured, and
+  taken out again: it changes nothing where the report is from.
+- **With the address space of an iPhone, the refusal comes, and the page's code gets past it**: the table above
+  (`web/test/webkit-collect-check.mjs`). With the real page and engine in the same 16 GB (and in 4 GB), 24 and 12
+  reloads were never refused, before or after the change: the collector kept up. The real page cannot show the
+  refusal on Linux; the test page does.
+
+## 3. What was built
+
+- `web/memcheck.js` `nudgeCollection`: asks for `new WebAssembly.Memory({ initial: 1, maximum, shared: true })` and
+  drops it. `refused`: nothing is left of it. `reserved`: it was given (after the collection, or because there was
+  room), and its reservation goes at a later collection, so the three tries ask for 4, 2 and 1 GB. It is only called
+  after a refusal, never before the first try: with room, it would only add a reservation.
+- `web/vault.js` `makeEngine`: the engine is made streamed, and from its bytes when that fails, as before. A refusal of
+  memory is no longer answered with the bytes (52 MB more in a tab with none to spare): the nudge, a wait, and the
+  streamed try again. Both ways the page makes the engine use it (`loader.js` `plainInstantiate`, `vault.instantiate`).
+  The bar says "Waiting for the browser to free memory…" meanwhile. It is done on every refusal, not only after a
+  reload: a page reached by Back or by a link in the same tab has the same process. The log says how the page came.
+- `web/memcheck.js` `growAfterCollection`: `WebAssembly.Memory.prototype.grow` is wrapped: a refused grow is tried
+  once more after the nudge, before the engine stops with "the browser gave no more memory". A grow that is given is
+  untouched.
+- The out-of-memory box (`loader.js` `fail`): **Open in a new tab** is its first button, and Start again stays. It
+  calls `window.open(location.href, '_blank', 'noopener')` from the click. `noopener` matters: a window that knows its
+  opener stays in the opener's process in WebKit. The player's place is the address and the saves: the user folder
+  goes to the browser's storage as Start again does it, and the new tab takes the turn from this one (`takeTurn`),
+  which stores once more before it lets go. The old tab then says that it can be closed.
+
+Not built, and why:
+
+- **A cleanup at `pagehide`** (the engine's references, the sound, the workers): measured above, no effect in WebKit.
+  The game's stack is already ended there (`letEngineGo`).
+- **A store of the saves at `pagehide`**: `letEngineGo` may end the game in the middle of writing a save, and a store
+  right after it could put that half file in the browser's storage. The storage keeps what the page's last sync wrote (it runs
+  every 15 s); the page asks before a running game is left (`guardLeave`). Unchanged.
+- **The nudge before the first try**, or at every start: with room it leaves a reservation of its own behind.
+- **`Cache-Control: no-store` on the page** (to keep it out of the back/forward cache): not the cause, and it changes
+  how the page is cached.
+
+## 4. The saves
+
+No path of this change writes or removes a save. The retries happen before the engine exists, so before the user
+folder is read. The grow retry is inside one call of the engine. Open in a new tab stores as Start again does, and
+the hand-over between tabs is the existing one. `web/test/page-check.cjs` holds the box, the tries and the button.
+
+## 5. Checks
+
+- `web/test/enginemake.test.js` (unit, in `npm test`): the tries and waits, the bytes only for another failure, the
+  nudge's three answers, the grow tried once more.
+- `web/test/page-check.cjs`: an engine refused at every try (four tries, three nudges of 4, 2 and 1 GB, then the box
+  with Open in a new tab, which calls `window.open` with `noopener`), and one refused once (the game starts).
+- `web/test/webkit-collect-check.mjs` and `web/test/reload-memory-check.mjs`: the measurements above; WebKit, in no CI.
+  WebKit for Playwright 1.63 installs beside the Chromium of this environment without touching it:
+  `PLAYWRIGHT_BROWSERS_PATH=<a folder> node <playwright>/cli.js install webkit`, and its libraries by `apt-get`
+  (libgtk-4-1, libgraphene-1.0-0, libevent-2.1-7t64, libgstreamer-gl1.0-0, libgstreamer-plugins-bad1.0-0, libavif16,
+  libwayland-server0, libmanette-0.2-0, libenchant-2-2, libsecret-1-0, libgles2).
+
+## 6. What only an iPhone can tell
+
+- Whether the refusal there is this one. The source says an iPhone maps the engine's memory with no collection; the
+  measurement is of the same WebKit code on Linux with the iPhone's two settings forced. iOS's own collector timing,
+  and its JSPI (new in iOS 27), were not run.
+- Whether a kept old memory there is ever one that a collection cannot free (a real leak in iOS). Then the tries end
+  in the box, and Open in a new tab is the way on.
+- Whether Chrome on the iPhone gives the new tab a process of its own (WebKit does for a `noopener` window; Chrome
+  there is WebKit inside Chrome's app).
+
+The test on the iPhone, on the preview: play, then load the page again in the same tab, ten times or until something
+shows. Then Help, Engine log. A line "the browser refused the engine's memory (…), try 1 of 4: a collection asked for
+(refused or reserved), again in 0.5 s" followed by "the engine's memory was given at try 2" is the fix at work. If
+the box comes all the same, its first button opens a new tab: the game should start there with the saves.

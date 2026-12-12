@@ -55,3 +55,47 @@ export function memoryCheck({ light = false, inWorker = CHECK_IN_WORKER, makeWor
     }
   });
 }
+
+// ---- WebKit's uncollected memories (docs/web-port/ios-reload-memory.md) ----
+// WebKit frees a WebAssembly memory when its collector finds it unused, not when its page goes: after a reload, the
+// engine's memory of the page before (and of the pages before that) is still in the tab's process, and on an iPhone
+// or iPad, where a process has 16 GB of address space for such memories, the next engine is refused ("Out of memory")
+// with no collection first (WasmMemory.cpp, Memory::tryCreate: a memory that is not shared is mapped without one).
+// A shared memory is different: when its reservation is refused, WebKit collects everything, at once, and tries again
+// (tryAllocate: collectSync). So after the engine was refused, the page asks for a shared memory of one page with a
+// large maximum: there is no room for it either, WebKit collects, and the engine's old memories are freed.
+//   'refused': not given, after the collection: nothing is left of the try.
+//   'reserved': given (after the collection, or because there was room): its reservation of maxPages is dropped here
+//     and goes at a later collection, so each try asks for less (NUDGE_PAGES).
+//   'unsupported': this browser makes no shared memory.
+export const NUDGE_PAGES = [65536, 32768, 16384];      // 4 GB, 2 GB, 1 GB
+export function nudgeCollection(maxPages = NUDGE_PAGES[0], Memory = globalThis.WebAssembly?.Memory) {
+  try {
+    new Memory({ initial: 1, maximum: maxPages, shared: true });
+    return 'reserved';
+  } catch (e) {
+    return e instanceof RangeError ? 'refused' : 'unsupported';
+  }
+}
+
+// The engine's memory grows with the game (memory.grow, from the engine's own script). In WebKit without its "fast
+// memory" (an iPhone or iPad) a grow maps a whole new memory and copies, again with no collection first: a refused
+// grow is answered with the nudge and tried once more, before the engine hears of it ("the browser gave no more
+// memory"). Returns what puts the browser's own grow back. told(delta, nudge, given): for the log.
+export function growAfterCollection(Memory = globalThis.WebAssembly?.Memory, { nudge = nudgeCollection, told = () => {} } = {}) {
+  const real = Memory?.prototype?.grow;
+  if (typeof real !== 'function') return () => {};
+  const grow = function grow(delta) {
+    try { return real.call(this, delta); } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      const how = nudge(NUDGE_PAGES[0], Memory);
+      try {
+        const was = real.call(this, delta);
+        told(delta, how, true);
+        return was;
+      } catch (again) { told(delta, how, false); throw again; }
+    }
+  };
+  Memory.prototype.grow = grow;
+  return () => { if (Memory.prototype.grow === grow) Memory.prototype.grow = real; };
+}

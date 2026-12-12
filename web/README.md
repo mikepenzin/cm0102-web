@@ -375,6 +375,16 @@ parked. With that the process stays near 800 MB over 45 loads. An engine whose s
 (`*.tmp`, the parts of the game in play, written at a load and at each save) do not go to IndexedDB (`skipWorkFiles`,
 `saves.js`): a save packs them into its `.sav`, and copying them at every sync held tens of MB more in memory.
 
+**The engine's memory refused after reloads (WebKit; `docs/web-port/ios-reload-memory.md`).** WebKit frees a
+WebAssembly memory when its collector finds it unused, not when its page goes, and on an iPhone or iPad it maps a new
+one with no collection first: after a few reloads in one tab the old engine memories fill the process's 16 GB of
+address space, and the next engine is refused ("Out of memory"). When the engine's memory is refused, the page asks
+for a shared memory with a large maximum, which makes WebKit collect at once (`memcheck.js` `nudgeCollection`), waits
+and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). A refused grow in
+mid-game is tried once more the same way (`growAfterCollection`). If the memory is still refused, the out-of-memory
+box has **Open in a new tab** before Start again: `window.open` with `noopener`, so the new tab has a process of its
+own; the saves go to the browser's storage first, as for Start again.
+
 ## Statistics and the admin panel
 
 The page sends a heartbeat each minute while the game runs (`stats.js`): the seconds played since the last one (the
@@ -2288,6 +2298,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   moment. `--host-full`: only that a block too large for the engine's own region stops the game with its message.
   `--desktop-layout`: the same run for an engine with the layout of 0.8.1 (its 1,920 MB), for the numbers before and
   for a save to compare (`tests/smoke/smoke_run.py` `moved_compare`). It needs the game files, so it runs in no CI.
+- `PLAYWRIGHT_BROWSERS_PATH=<folder with webkit> NODE_PATH=$(npm root -g) node web/test/webkit-collect-check.mjs`: in
+  WebKit with an iPhone's address space, a test page makes a memory of the engine's size and is loaded again 60 times:
+  once with one try, as before (it is refused in most runs), once with the page's `makeEngine` (never). And
+  `web/test/reload-memory-check.mjs <build-web folder> <game folder>`: the real page and engine over reloads, with
+  WebKit's own count of memory (what the pages before left, and that a collection frees all of it). Both need
+  Playwright's WebKit (`docs/web-port/ios-reload-memory.md`, Checks) and run in no CI.
   Needs Playwright.
 
 GitHub runs the unit tests and the page, editor and cloud checks on each push that changes `web/`

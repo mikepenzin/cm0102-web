@@ -8,7 +8,7 @@
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, engineBytes, isAway, savesInStorage, vaultNames } from './vault.js';
+import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -43,7 +43,7 @@ import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { MEMORY_KEY, blockedNote } from './blockedtext.js';
-import { ENGINE_NEED_MB, memoryCheck } from './memcheck.js';
+import { ENGINE_NEED_MB, growAfterCollection, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -459,7 +459,6 @@ function userFolderSizes(FS) {
 // copies, data sets) in memory while the game runs.
 // The engine's own refusal of memory (host/web.c ensure), as the runtime logs it before it exits with 70.
 const MEMORY_FATAL = /^recomp: (the browser gave no more memory: .+)$/;
-const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
 let stats = null;                                    // stats.js, once files.json told the server's mode
 let answersPanel = null;                               // the developer's answers (answers.js), when the server takes reports
 let report = null, saveInPlay = () => null;          // Send to the developer (report.js), when the server takes reports
@@ -477,12 +476,25 @@ function fail(title, detail, { quiet = false } = {}) {
   const last = lines.slice(-8).join('\n');
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
-  const memory = () => (OUT_OF_MEMORY.test(detailEn) ? `<p>${t('The browser ran out of memory for the game.')} ${
+  const outOfMemory = OUT_OF_MEMORY.test(detailEn);
+  const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
   overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
-    <div class="row"><button class="primary" id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
+    <div class="row">${outOfMemory ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
+    // Out of memory: the game in a new tab, from the click. noopener: a tab that knows nothing of this one gets a
+    // process of its own in WebKit (every browser of an iPhone or iPad), so none of what this tab's pages left counts
+    // against it (docs/web-port/ios-reload-memory.md). The user folder goes to the browser's storage from here as
+    // Start again does it; the new tab asks this one for the turn (takeTurn), which stores once more before it lets go.
+    'fail-newtab': () => {
+      log('page: out of memory: the game opens in a new tab');
+      running = false;
+      window.open(location.href, '_blank', 'noopener');
+      storeEverything().then(() => letEngineGo()).catch(() => {});
+      if (!turnGone) overlay(() => `<h1>${t('The game opens in a new tab')}</h1><p>${t('You can close this one.')} ${t('Your saves stay in this browser.')}</p>
+        <div class="row"><button id="fail-newtab">${t('Open in a new tab')}</button></div>`, '', overlayOn);
+    },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
       running = false; leaving = true;
@@ -1586,6 +1598,11 @@ function letEngineGo() {
   }
   return engine.stoppable ? engine.ended : Promise.resolve();
 }
+// The engine's memory grows with the game: a grow that WebKit refuses is tried once more after a collection
+// (memcheck.js growAfterCollection), before the engine stops with "the browser gave no more memory".
+growAfterCollection(globalThis.WebAssembly?.Memory, { told: (delta, nudge, given) =>
+  log(`page: the browser refused the engine ${Math.round(delta / 16)} MB more memory; after a collection (${nudge}) it was ${given ? 'given' : 'refused again'}`) });
+
 // Any other way out of the page (a reload, a closed tab, another address): the sleep ends inside this event, and the
 // stack unwinds before the page is gone. A page that comes back from the browser's back/forward cache has no game.
 addEventListener('pagehide', () => { letEngineGo(); });
@@ -1703,23 +1720,27 @@ function runEngine(files, info) {
     log(`page: the engine does not compile here: ${error}`);
     fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
   };
-  const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
-    .catch(async () => receive((await WebAssembly.instantiate(await engineBytes(wasmUrl, { log }), imports)).instance))
-    .catch(engineFailed);
+  // The browser refused the engine's memory: the page waits and makes the engine again (vault.js makeEngine) before it
+  // says so. How this page came (a reload keeps the tab's process, and with it what the page before left) is in the log.
+  const waiting = (n) => {
+    if (n === 1) log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}`);
+    status(() => t('Waiting for the browser to free memory…'));
+  };
+  const plainInstantiate = (imports, receive) => makeEngine(wasmUrl, imports, { log, waiting }).then((r) => receive(r.instance)).catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
   window.Module = {
     canvas,
     ...(jspi ? { instantiateWasm: (imports, receive) => {
       if (!stoppableSleep(imports, unwatch)) log('page: this engine\'s sleep cannot be ended: a reload of the page keeps its memory');
-      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl, { failed: engineFailed }) : false;
+      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl, { failed: engineFailed, waiting }) : false;
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),
     // The Asyncify engine: its open and read wait for the cache through its Asyncify (an engine built before gives none:
     // vault.instantiate says no, and every game file comes into memory).
     ...(asyncify && lazy && vault ? { instantiateWasm: (imports, receive) => {
-      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify, failed: engineFailed });
+      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify, failed: engineFailed, waiting });
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),

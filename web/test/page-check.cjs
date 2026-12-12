@@ -46,7 +46,7 @@ const NO_CARD = { timeout: 300 };
   const b = await chromium.launch();
   try {
     // The requirement gate: each case in a fresh browser, counting what the page asks the server for.
-    const gate = async (name, { suspend = 'asyncify', wasm = null, init = null, ctx = {}, click = false }) => {
+    const gate = async (name, { suspend = 'asyncify', wasm = null, init = null, ctx = {}, click = false, after = null }) => {
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), `CM0102_WEB_SUSPEND:STRING=${suspend}\n`);
       const good = fs.readFileSync(path.join(build, 'cm0102_recomp.wasm'));
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), wasm);
@@ -60,6 +60,7 @@ const NO_CARD = { timeout: 300 };
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
       const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent'), log: await pg.textContent('#log') };
+      if (after) result.after = await after(pg);
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
@@ -201,11 +202,55 @@ const NO_CARD = { timeout: 300 };
         /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
       await c.close();
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
+      // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
+      // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
       g = await gate('iPhone, engine memory refused', { click: true, ctx: IPHONE, init: () => {
-        const no = () => Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory'));
-        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
+        window.__made = 0; window.__nudges = []; window.__opened = [];
+        const no = () => { window.__made++; return Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory')); };
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        const Real = WebAssembly.Memory;
+        WebAssembly.Memory = function Memory(d) { if (d?.shared) { window.__nudges.push(d.maximum); throw new RangeError('Out of memory'); } return new Real(d); };
+        WebAssembly.Memory.prototype = Real.prototype;
+        window.open = (...a) => { window.__opened.push(a); return null; };
+      }, after: async (pg) => {
+        const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges),
+          buttons: await pg.locator('#overlay button').allTextContents() };
+        await pg.click('#fail-newtab');
+        return { ...before, opened: await pg.evaluate(() => window.__opened), href: pg.url(), box: (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim() };
+      } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
         /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+      check('before that box the engine was made four times, streamed (never from its 52 MB of bytes), with a collection asked for before each new try (4, 2, 1 GB)',
+        g.after.made === 4 && JSON.stringify(g.after.nudges) === '[65536,32768,16384]'
+        && (g.log.match(/the browser refused the engine's memory \(.*\), try \d of 4: a collection asked for \(refused\)/g) ?? []).length === 3
+        && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
+      check('the out-of-memory box: Open in a new tab first, Start again still there',
+        g.after.buttons[0] === 'Open in a new tab' && g.after.buttons.includes('Start again'), g.after.buttons.join(' | '));
+      check('Open in a new tab: window.open from the click, this address, a new tab that does not know this one (noopener); the box says so',
+        g.after.opened.length === 1 && g.after.opened[0][0] === g.after.href && g.after.opened[0][1] === '_blank' && g.after.opened[0][2] === 'noopener'
+        && /The game opens in a new tab/.test(g.after.box) && /You can close this one\./.test(g.after.box) && /Your saves stay in this browser\./.test(g.after.box),
+        `${JSON.stringify(g.after.opened)} ${g.after.box.slice(0, 120)}`);
+      // The engine's memory refused once (a page loaded again before the browser freed the one before): the second try starts the game.
+      {
+        const c = await b.newContext({ viewport: { width: 1100, height: 760 }, ...IPHONE });
+        await c.addInitScript(() => {
+          window.__made = 0;
+          for (const name of ['instantiateStreaming', 'instantiate']) {
+            const real = WebAssembly[name].bind(WebAssembly);
+            WebAssembly[name] = (...a) => (window.__made++ === 0 ? Promise.reject(new RangeError('Out of memory')) : real(...a));
+          }
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 60000 }).then(() => pg.evaluate(() => Boolean(window.__fake)), () => false);
+        const log = await pg.textContent('#log');
+        check('an engine whose memory is refused once: the game starts at the second try, with no box',
+          started && /try 1 of 4: a collection asked for/.test(log) && /the engine's memory was given at try 2/.test(log) && !(await pg.locator('.box.error').count()),
+          (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 160));
+        await c.close();
+      }
       // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).
       g = await gate('iPhone, out of executable memory', { click: true, ctx: IPHONE, init: () => {
         const no = () => Promise.reject(new RangeError('Out of executable memory'));
