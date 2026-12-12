@@ -321,9 +321,9 @@ const NO_CARD = { timeout: 300 };
       // goes to the site's other address and is sent straight back gets a fresh one). files.json names the other
       // address (here localhost, played by the check: a redirect back, as the server's /hop). The first load's engine
       // is refused: the page hops once, by itself, and the game starts in the load that comes back.
-      const withHop = async (c) => {
+      const withHop = async (c, query = '') => {
         const hops = [];
-        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop`; await route.fulfill({ response: r, json: j }); });
+        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop${query}`; await route.fulfill({ response: r, json: j }); });
         await c.route(`http://localhost:${PORT}/hop*`, (route) => { const u = new URL(route.request().url()); hops.push(u.search); return route.fulfill({ status: 302, headers: { Location: `http://127.0.0.1:${PORT}/${u.search}`, 'Cache-Control': 'no-store' } }); });
         return hops;
       };
@@ -349,6 +349,31 @@ const NO_CARD = { timeout: 300 };
           started && hops.length === 1 && /fresh=1/.test(hops[0]) && /engine=asyncify/.test(hops[0]) && !(await pg.locator('.box.error').count())
           && !/fresh=/.test(pg.url()) && /engine=asyncify/.test(pg.url()) && /page: this load came back from the hop/.test(log),
           `${started} ${JSON.stringify(hops)} ${pg.url()} | ${(await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120)}`);
+        await c.close();
+      }
+      // Review C114: a tab whose storage does not keep the hop's note (full, or refused): no hop by itself (it would
+      // hop for ever), the box at once. R9: the other address may carry a query of its own.
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c, '?via=1');
+        await c.addInitScript(() => {
+          window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; };
+          const set = Storage.prototype.setItem;
+          Storage.prototype.setItem = function setItem(k, v) { if (this === sessionStorage && k === 'cm0102-hop') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const boxed = await pg.waitForSelector('#fail-newtab', { timeout: 40000 }).then(() => true, () => false);
+        const n = hops.length;
+        if (boxed) await pg.click('#fail-newtab').catch(() => {});
+        const opened = boxed ? await pg.evaluate(() => window.__opened) : [];
+        check('the tab\'s storage keeps no note of the hop: no hop by itself, the box; the other address with a query of its own gets one "?"',
+          boxed && n === 0 && /keeps no note for the tab: no hop by itself/.test(await pg.textContent('#log'))
+          && opened.length === 1 && opened[0][0] === `http://localhost:${PORT}/hop?via=1&fresh=1`, `${boxed} ${n} ${JSON.stringify(opened)}`);
         await c.close();
       }
       // Refused after the hop too: no second hop; the box, whose Start again and Open in a new tab go through the hop.
