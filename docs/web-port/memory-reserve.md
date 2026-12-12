@@ -212,7 +212,7 @@ What this means for a compact layout:
    counts it as a memory-layout change.
 3. The byte-for-byte same-save check cannot compare two layouts: the saves always differ in the stored addresses. A
    layout change needs a comparer that accepts exactly "this guest address moved by this region's shift" and
-   nothing else (`ptrmulti.py` of this research, to go into `smoke_run.py`).
+   nothing else (`tools/research/memory-reserve/compare_layouts.py`).
 4. Cross-loading is part of the check: a desktop save opened in the browser and the other way round. The probe with
    `RECOMP_GUARD=1` faults if any stale 0x7xxxxxxx address of a desktop save is read through. Done for 30 days: a 120-day desktop save, loaded in the compact build with the guard on ("guard on: 0x1000000 to 0x10000000, and from 0x28000000"), played to the same game with no fault. A compact save loaded in the normal build: the same game too. Both only differ in moved heap addresses.
 
@@ -259,22 +259,22 @@ What this means for a compact layout:
 | Guest address | today | (b) |
 |---|---|---|
 | PE image | 0x00400000 | same |
-| engine data, C stack, malloc | 0x21000000 to 0x5F000000 | **0x01000000 to 0x10000000** (`-sGLOBAL_BASE`, `WEB_HOST_LIMIT`) |
+| engine data, C stack, malloc | 0x21000000 to 0x5F000000 | **0x01000000 to 0x0F800000** (`-sGLOBAL_BASE`, `WEB_HOST_LIMIT`) |
 | game stack | 0x10000000 | same |
 | static block, 32 MB | 0x60000000 | **0x11000000** |
 | zone, 256 MB (or less, c3) | 0x50000000 | **0x13000000** |
 | guest heap | 0x70000000 | **0x24000000** (memory at start: `ensure(0x24000000 + 64 MB)` = 704 MB) |
-| host function names | 0x63000000 | must move out of the arena (e.g. 0xF1000000, between `RT_HEAP_ARENA`'s end 0xEF000000 and the standard handles' 0xF0000000 range, checked in phase 2) |
+| host function names | 0x63000000 | **0xE0000000**, out of the new arena (9.1) |
 
 What else must change with it (read in the code): `rt.h` `RT_HOST_FROM`/`RT_HOST_TO` (`rt_readable` refuses that
 range), `rt.c` `GUARD_HOST_FROM`/`GUARD_HOST_TO`, `host/web.c` `WEB_GLOBAL_BASE`, `WEB_HOST_LIMIT` and its header,
 `web/web.cmake` `-sGLOBAL_BASE` and `-sINITIAL_MEMORY`, `loader.js` `ENGINE_NEED_PAGES` and its text, `web/README.md`
-(the 1,856 MB lines), the breadcrumb (`rt_web_heap_mark` stays relative to `RT_HEAP_BASE`). Web only: every native
-constant stays behind `#ifdef __EMSCRIPTEN__`, so the desktop downloads do not change.
+(the 1,856 MB lines), the breadcrumb (`rt_web_heap_mark` stays relative to `RT_HEAP_BASE`). Web only: the new values
+stand behind `#if defined(__EMSCRIPTEN__) || defined(RECOMP_WEB_LAYOUT)` (9.1), so the desktop downloads do not change.
 
 **The open size: the engine's own malloc.** It held 133 MB in a new game, and the same in a new game of every league
-(the region ends at 0x2BFD0000 in both): it does not grow with the leagues. 240 MB less 43 MB of data and stack
-leaves 197 MB, so 64 MB to spare. Its growth over seasons in the browser was not measured (the browser runs here reach
+(the region ends at 0x2BFD0000 in both): it does not grow with the leagues. With the limit 8 MB below the game stack
+(0x0F800000), 232 MB less 43 MB of data and stack leaves 189 MB, so 56 MB to spare. Its growth over seasons in the browser was not measured (the browser runs here reach
 weeks, not seasons). If that is not enough, the alternative puts the engine's region above the zone (e.g. 512 MB):
 the memory at start is then about 1,150 MB instead of 704, and the saving on Windows is smaller (about 770 MB instead
 of 1,216).
@@ -287,6 +287,30 @@ of 1,216).
   at 0x2C000000, so this has not happened. `rt_readable` (`rt.h`) also answers "not readable" for every zone address
   (the zone is in `RT_HOST_FROM` to `RT_HOST_TO`). And the native `RECOMP_GUARD=1` protects 0x21000000 to 0x60000000,
   so a guard run that opens the player search should fault at the zone's first block. Under (b) the zone leaves this range.
+- **The Android reports** (the orchestrator's question of 11 December). "The game stopped: RuntimeError: memory access
+  out of bounds" is a wasm load or store past the memory's end. A grow that fails does not look like that: `ensure`
+  (`host/web.c`) stops the game with "the browser gave no more memory: the game needs … MB" (`rt_fatal`, exit 70).
+  The engine's own malloc never grows the memory either: its whole range lies below the 1,920 MB grown at the start. So
+  these stops are stray accesses (a garbage or stale address read through), the class of
+  `docs/research/2026-12-07-save-size.md` and `2026-12-06-ask-claude-reports.md`, not memory pressure. A smaller
+  reserve will not remove them. It may **add** some: today a stray read between the heap's top + 64 MB and 0x78000000
+  lands inside the memory and gives zeros. With the compact memory it stops the game. Phase 2 check 3 looks for
+  exactly those.
+  "Sudden stop … while in the game" (17 to 50 a day) can be tabs killed for memory. On 64-bit Android Chrome the
+  system and Chrome count touched pages only (section 3), so the untouched reserve is not what gets the tab killed: the
+  ~270 to 330 MB the game writes, the compiled engine and the page are. (b) does not change those. On 32-bit Chrome
+  (32-bit-only devices, such as the TV boxes) the 1.9 GB of address space in one piece is a likely cause of failed
+  allocations, and (b) should help there. Which Android players run 32-bit Chrome is not known from the reports.
+  64-bit Chrome is the norm on 64-bit phones since 2021 (press: [Android Authority](https://androidauthority.com/64-bit-chrome-android-1134847)).
+- **A real-engine tab sitting idle grows about 6 MB a minute (Linux, headless Chromium, measured twice).** New game
+  (England), first news, then 10 minutes without a click and without this research's memory scans: the renderer's
+  `RssAnon` 667 → 721 MB, PSS 744 → 797 MB, the same in both runs. Over the same 10 minutes the page's JS heap stayed
+  at 10 MB and the engine log at 7 KB. In the 60-minute holiday of run 1 the wasm memory's non-zero pages grew by only
+  2.5 MB. So the growth is neither the engine's memory nor the page's JavaScript. It may be compiled code (V8 tiering
+  up the engine), the canvas and compositor, or something of headless Chromium alone. Not attributed. If it is real
+  in Chrome on a phone, it is about 350 MB an hour, and a likely cause of the "sudden stop … while in the game" reports.
+  (b) does not touch it. It is worth a session of its own, with Chrome's `chrome://tracing` memory-infra dump or
+  `about:memory`-style breakdown on a real device.
 - **The check asks for 1,856 MB, the engine takes 1,920 MB** (section 4). A device that can give 1,900 MB but not 1,920 passes
   the check and then stops in the engine with "the browser gave no more memory".
 
@@ -298,27 +322,92 @@ of 1,216).
    (admins, then Club Legends), then to everyone. The cost: for a game whose heap passes 256 MB (in the probes, only
    a game of every league, from about January of its first season), the browser and the desktop play on differently from the day the desktop crosses that line. Is that
    acceptable? Or must the desktop move in step (b′)? Nothing a player can see or do is removed.
+   A second risk of (b): stray reads that today give zeros inside the big memory would stop the game in the small one
+   (section 7, the Android reports). Phase 2 check 3 runs the browser's bounds natively to find them before players do.
 3. If (b): may the player-search zone be 64 MB instead of 256 (c3)? The full player search used 2.0 MB in the base
    game and 7.5 MB in a game of every league. A search that ever needed more than 64 MB would stop the game with "the
    memory of the player search is full", where today it has 256 MB.
 
-## 9. Phase 2 plan (after the owner's choice)
+## 9. Build brief for phase 2 (for a fresh author)
 
-1. (a): `loader.js` `requirements()` grows its memory inside a Worker made from a Blob and ends the Worker. Its
-   answer (ok, or the error's text) comes back by message. Checks: `page-check` (the blocked box cases),
-   `i18n-check` if a text changes.
-2. (b): the constants above behind `__EMSCRIPTEN__`, the host function names out of the arena, `INITIAL_MEMORY` at the
-   new floor. Then the checks:
-   - a native scratch probe of exactly the browser's layout. The new comparer (`smoke_run.py`: "moved addresses only",
-     per region) against `main` for start.sav, prematch.sav, a new game and yeovil.sav, 14 days and 120 days. Cross
-     loads both ways with `RECOMP_GUARD=1`;
-   - the same in the browser (the page-driven run of this research: the engine's save against the native save of the
-     same clicks);
-   - `same-save-check` as usual (option on/off pairs inside the new layout), `web-checks` for the page, the breadcrumb
-     check (`breadcrumb-check.mjs`) and a large game in the browser (every league, a season);
-   - the memory again: this page's table, and Chrome's task manager on a Windows PC.
-3. With (c3): the search's runs (`smoke_run.py --search`, both layouts) through the new comparer, and a search in a
-   game of every league in the browser.
+Build (b) on its own branch, with (a) in it, unless the owner chose otherwise. Read sections 1, 5 and 6 first. Nothing
+here changes the desktop downloads. Every new value is web-only, behind `#if defined(__EMSCRIPTEN__) ||
+defined(RECOMP_WEB_LAYOUT)`. `RECOMP_WEB_LAYOUT` is a new CMake option (off by default) that builds the native game
+with the browser's layout. Without it, the native guard cannot play the browser's bounds and the comparer has nothing
+to compare (step 3).
+
+### 9.1 The layout (all guest addresses; the zone's size is the owner's question 3)
+
+| Region | Constant (file) | Today | Web layout, 256 MB zone | Web layout, 64 MB zone (c3) |
+|---|---|---|---|---|
+| engine data, C stack, malloc | `-sGLOBAL_BASE` (`web/web.cmake`), `WEB_GLOBAL_BASE` (`host/web.c`) | 0x21000000 | 0x01000000 | same |
+| engine malloc's limit | `WEB_HOST_LIMIT` (`host/web.c`) | 0x5F000000 | 0x0F800000 (8 MB before the game stack) | same |
+| refused by `rt_readable` | `RT_HOST_FROM`/`RT_HOST_TO` (`rt.h`) | 0x21000000/0x60000000 | 0x01000000/0x10000000 | same |
+| native guard's engine range | `GUARD_HOST_FROM`/`GUARD_HOST_TO` (`rt.c`, native only) | 0x21000000/0x60000000 | 0x01000000/0x10000000 (with `RECOMP_WEB_LAYOUT`) | same |
+| game stack | `GAME_STACK_BASE` (`win/main.c`) | 0x10000000 | unchanged | unchanged |
+| static block, 32 MB | `STATIC_BASE` (`win/kernel32.c`) | 0x60000000 | 0x11000000 | 0x11000000 |
+| zone | `RT_ZONE_BASE`, `RT_ZONE_SIZE` (`rt_host.h`) | 0x50000000, 256 MB | 0x13000000, 256 MB | 0x13000000, 64 MB (0x04000000) |
+| guest heap | `RT_HEAP_BASE` (`rt_host.h`) | 0x70000000 | 0x24000000 | 0x18000000 |
+| heap arena | `RT_HEAP_ARENA` (`rt_host.h`) | 0x7F000000 (to 0xEF000000) | unchanged (to 0xA3000000) | unchanged (to 0x97000000) |
+| host function names | `RT_HOST_FN_BASE` (`rt_host.h`) | 0x63000000 | 0xE0000000 (inside the new arena they could meet a heap block after about 1 GB of heap; 0xE0000000 is past the arena and below the standard handles at 0xF0000000) | same |
+| memory at start | `-sINITIAL_MEMORY` (`web/web.cmake`) = `RT_HEAP_BASE + 2 × WEB_SLACK` | 768 MB, grown to 1,920 | 738197504 (704 MB), no grow at the start | 536870912 (512 MB) |
+| the loader's check | `ENGINE_START_PAGES`, `ENGINE_NEED_PAGES` (`web/loader.js`) | 12288, 0x74000000/64K | both = the memory at start / 65536 | same |
+
+Checks to keep in the code: `rt_web_memory` (host/web.c) already fails if the engine's data is outside
+`[WEB_GLOBAL_BASE, WEB_HOST_LIMIT)`. Add a compile-time check that the regions do not overlap: PE image end
+(0x00E00000 measured) < `WEB_GLOBAL_BASE`, `WEB_HOST_LIMIT` ≤ `GAME_STACK_BASE`, stack end ≤ `STATIC_BASE`, static end ≤
+`RT_ZONE_BASE`, zone end ≤ `RT_HEAP_BASE`, arena end ≤ `RT_HOST_FN_BASE`. Today's zone overlap (section 7) shows why.
+`rt_web_heap_mark` and the breadcrumb stay relative to `RT_HEAP_BASE`. Add the engine malloc's top (`sbrk(0)`) to the
+breadcrumb, so production shows the margin below `WEB_HOST_LIMIT`.
+
+### 9.2 The page and the words
+
+- `web/loader.js` `requirements()`: make and grow the check memory inside a Worker made from a Blob, end the Worker
+  after its answer, and keep the same problem text (its `{size}` follows `ENGINE_NEED_PAGES`). No new text, so no
+  i18n change, unless the wording is touched.
+- `web/breadcrumb.js` (line 77 comment) and `web/README.md` line 1244 (`memoryStopLines`): "1,856 MB once the game runs" →
+  the new size. The iOS line "probably closed by iOS for memory" fires on an engine memory over 1 GB, which a small
+  game will no longer reach. That is a change of a diagnostic, not of anything a player sees. Say it in the handoff.
+- `web/README.md` lines 1758, 1804 (the 1,856 MB requirement), 1810 ("starts at 0x21000000 … where it sits on the
+  desktop": the browser's blocks now sit lower than the desktop's, by a constant per region), 1969 (the guard's range).
+- `src/recomp_rt/host/web.c` header, `rt.c` and `rt.h` comments: the new layout and this page.
+
+### 9.3 The checks (risk: engine and saves, the full review)
+
+1. **Same game, two layouts** (the Q152 evidence): build `main` natively, and the branch natively with
+   `-DRECOMP_WEB_LAYOUT=ON`. `tools/research/memory-reserve/layout_runs.py <main build> <game> 14 web=<web-layout build>`
+   and the same for 120 days, then `compare_layouts.py` on `normal` and `web` with the three region specs (heap, static,
+   zone). Pass = "same game, only moved addresses". Also with start.sav, prematch.sav and yeovil.sav loaded
+   (`cross_load.py` with the same save into both builds). A difference that is not a moved address stops the work:
+   report it.
+2. **Cross loads with the browser's bounds**: `cross_load.py` with `GUARD=1`: a 120-day save of `main` into the
+   web-layout build, and the other way, 30 days each. No `recomp: guard:` line, and `compare_layouts.py` passes.
+3. **Stray accesses that the smaller memory would turn into stops** (the main new risk, section 8): with the compact
+   memory, a stray read anywhere from the heap's top + 64 MB up to 0x78000000 stops the browser game. Today that
+   range is inside the memory and gives zeros or stale bytes. Run the web-layout build with `RECOMP_GUARD=1` (it
+   protects exactly that) through `tests/recomp/test_crashguards.py`, the screen checks of `same-save-check`
+   (`same_save_views.py --check tactics`, `--check match-tactics`, `--options`, `--search`), `smoke_run.py` in both
+   modes, a season jump (`docs/TESTING.md`, "Memory and big saves") and a season of every league. Any guard line is a
+   finding for the review, with its stack.
+4. **The same-save check inside the new layout** (skill `same-save-check`, the full set): option pairs on the
+   web-layout build. Nothing new, but the runs must pass there too.
+5. **The browser**: build the engine (web/README.md step 4), `web-checks` for the page files touched (page-check,
+   i18n-check if a text changed, `breadcrumb-check.mjs` with the real engine). Then
+   `tools/research/memory-reserve/page_memory.mjs` with the base game and with `ALL=1`: the memory must be 704 MB (or
+   512) at the start and the regions where 9.1 puts them. Then one browser game against the native web-layout build
+   (same clicks, `RECOMP_SAVE_AFTER_DAYS`): the saves must be equal byte for byte. Both use the same layout.
+6. **Windows**: on a Windows PC, Chrome's task manager, "Memory footprint" of the tab at Setup Game and in a new game:
+   before and after. This is the number players see. The owner or a tester can do it on the preview.
+7. Handoff: the branch, the head, the checks above with their results, and "Needs the owner" carried over. It goes
+   to the preview first (CLAUDE.md: the engine).
+
+### 9.4 What a player could lose, and the answer
+
+- Nothing a player sees or does is removed. The game's capacity stays: the arena is the same size, the engine's malloc
+  has 189 MB of room against 133 MB used (watched by the new breadcrumb field), and the zone stays 256 MB unless the
+  owner says 64.
+- A game whose desktop heap passes 256 MB (every league, first season) plays on differently in the browser than on the
+  desktop from that day (section 5). It is the owner's question 2.
 
 ## How this was measured (for a rerun)
 
@@ -329,4 +418,6 @@ of 1,216).
 - Native: `cmake -DCM0102_EXE=… -DRECOMP_PYTHON=python3` on Linux (SDL2 from the system), the runs through
   `smoke_run.compare_runs` with `_env` and `_program`. The touched pages come from `/proc/<pid>/pagemap` over the 4 GB
   reservation.
-- The scripts are not in the repository. They belong in phase 2 as tests, if the owner chooses (b).
+- The scripts are in `tools/research/memory-reserve/`: `page_memory.mjs` (the browser), `guest_pages.py` (native touched
+  pages, with a full player search), `layout_runs.py` (the same game in other layouts), `compare_layouts.py` (moved
+  addresses only) and `cross_load.py` (a save into another build).
