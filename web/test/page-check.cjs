@@ -200,7 +200,23 @@ const NO_CARD = { timeout: 300 };
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
       check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
         /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
+      // Review C110: that box is an out-of-memory box too (the engine's words name no browser error): the advice and the button.
+      check('an engine refused more memory later: the box has the memory advice and Open in a new tab',
+        /The browser ran out of memory for the game/.test(box) && await pg.locator('#fail-newtab').count() === 1
+        && (await pg.locator('#overlay button').allTextContents())[0] === 'Open in a new tab', box.slice(0, 200));
       await c.close();
+      // Review C109: in the app on the home screen a new window opens in Safari, whose storage is not the app's (no
+      // saves there): no Open in a new tab, Start again first, and the advice is to close the app. Nothing is handed over.
+      g = await gate('iPhone app on the home screen, engine memory refused', { click: true, ctx: IPHONE, init: () => {
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        window.__opened = 0; window.open = () => { window.__opened++; return null; };
+        const no = () => Promise.reject(new RangeError('Out of memory'));
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+      }, after: async (pg) => ({ newtab: await pg.locator('#fail-newtab').count(), buttons: await pg.locator('#overlay button').allTextContents(),
+        primary: await pg.locator('#overlay button.primary').allTextContents(), opened: await pg.evaluate(() => window.__opened) }) });
+      check('the app on the home screen, out of memory: no Open in a new tab, Start again first, "close the app" as the advice, nothing handed over',
+        g.after.newtab === 0 && g.after.buttons[0] === 'Start again' && g.after.primary.join() === 'Start again' && g.after.opened === 0
+        && /Close the app and open it again/.test(g.box) && !/Close this tab/.test(g.box) && !/moved to another tab/.test(g.box), `${g.after.buttons.join(' | ')} :: ${g.box.slice(0, 260)}`);
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
       // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
       // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
