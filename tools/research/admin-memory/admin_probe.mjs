@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import http from 'node:http';
 const E = process.env;
 const REPO = resolve(E.REPO ?? new URL('../../..', import.meta.url).pathname);
 const imp = (f) => import(`${REPO}/web/${f}`);
@@ -219,8 +220,15 @@ try {
       const t0 = performance.now(), s0 = storeRequests;
       const r = await fetch(`${BASE}/api/admin/${path}`, { headers: { authorization: `Bearer ${TOKEN}` } }), body = await r.text();
       const row = { path, round, status: r.status, ms: Math.round(performance.now() - t0), store: storeRequests - s0, KB: r1(body.length / 1024) };
+      if (round === 2) {                                                // as it goes over the wire to a browser, and with the version the page has
+        const raw = await new Promise((ok) => http.get(`${BASE}/api/admin/${path}`, { headers: { authorization: `Bearer ${TOKEN}`, 'accept-encoding': 'gzip', ...(r.headers.get('etag') ? { 'if-none-match': r.headers.get('etag') } : {}) } },
+          (res) => { let n = 0; res.on('data', (d) => { n += d.length; }).on('end', () => ok({ status: res.statusCode, n })); }));
+        const wire = await new Promise((ok) => http.get(`${BASE}/api/admin/${path}`, { headers: { authorization: `Bearer ${TOKEN}`, 'accept-encoding': 'gzip' } },
+          (res) => { let n = 0; res.on('data', (d) => { n += d.length; }).on('end', () => ok(n)); }));
+        row.wireKB = r1(wire / 1024); row.again = raw.status;
+      }
       result.endpoints.push(row);
-      console.log(`${path.padEnd(22)} round ${round}  ${row.status}  ${String(row.ms).padStart(6)} ms  ${String(row.store).padStart(6)} store requests  ${row.KB} KB`);
+      console.log(`${path.padEnd(22)} round ${round}  ${row.status}  ${String(row.ms).padStart(6)} ms  ${String(row.store).padStart(6)} store requests  ${row.KB} KB${row.wireKB ? `  (${row.wireKB} KB over the wire; asked again with its version: ${row.again})` : ''}`);
     }
   } else if (MODE === 'load') {
     result.tabs = {};
