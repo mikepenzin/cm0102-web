@@ -160,3 +160,36 @@ R1, run (section 5, table and paragraph). A scratch build with `RT_HEAP_BASE` 0x
   other runtime files were not read for it.
 
 R2: added to section 7. `rt_readable`'s wrong answer for the zone affects only heap.c's freed-block diagnostics.
+
+### Reviewer verdict (2026-12-12 00:53 UTC): Fixed
+
+Checked claude/memory-reserve at 8c2d055d (docs/web-port/memory-reserve.md, against c7321cca).
+
+**1. The engine's heap room is now the owner's question 3.**
+- It lays out the three choices with their numbers:
+  - (i) the low gap: 189 MB free, 704 MB at the start;
+  - (ii) the region above the zone: about 1,150 MB at the start;
+  - (iii) measure first, with a rule: choose (i) only if the malloc's top stays 32 MB or more below the limit.
+- It quotes the real stop message. `rt_fatal("the browser build's own heap reached the game's memory ...")` is at
+  host/web.c:55 on the branch.
+- The browser season measurement is back as check 5 of section 9.3, before the preview. It covers a season of the
+  base game and a season of every league, with that pass rule, and falls back to (ii) on a fail.
+- Section 9.4 now names the new stop instead of "capacity stays".
+
+**2. The existing-save consequence is now stated plainly.**
+- It is in section 8 item 2 and in 9.4: "after this update, an existing browser save of a big game ... plays on
+  differently from how it would have played before the update".
+- It also adds that (b′) doesn't avoid it.
+
+**R1, the control run, is consistent.**
+- The +200 MB start with its top below the line keeps the decision parts (player, staff, club, finance, news) equal, so
+  the line is the cause.
+- The leftover top bytes come from a shift that isn't a multiple of 16 MB, which fits the earlier 117-byte +16 MB case.
+- The compact layout's shifts are all multiples of 0x01000000:
+  - heap −0x4C000000;
+  - static −0x4F000000;
+  - zone −0x3D000000;
+  - with (c3), heap −0x58000000.
+- So the new phase 2 rule holds for the proposed layout.
+
+**R2** is added to section 7.
