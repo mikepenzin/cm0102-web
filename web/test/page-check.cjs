@@ -205,6 +205,20 @@ const NO_CARD = { timeout: 300 };
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
       check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
         /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
+      // Review R4: a page kept for the back button and shown again has no game (pagehide let it go): it loads again.
+      {
+        const c2 = await b.newContext({ viewport: { width: 1000, height: 700 } });
+        const p2 = await c2.newPage();
+        await p2.goto(`http://127.0.0.1:${PORT}/`);
+        await p2.click('#consent-no', NO_CARD).catch(() => {});
+        await p2.click('#go');
+        await p2.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+        await p2.evaluate(() => { window.__kept = true; });
+        const again = p2.waitForFunction(() => !window.__kept, null, { timeout: 20000 }).then(() => true, () => false);
+        await p2.evaluate(() => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }).catch(() => {});
+        check('pagehide and pageshow of a page kept for the back button: the page lets go without an error and loads again', await again);
+        await c2.close();
+      }
       // Review C110: that box is an out-of-memory box too (the engine's words name no browser error): the advice and the button.
       check('an engine refused more memory later: the box has the memory advice and Open in a new tab',
         /The browser ran out of memory for the game/.test(box) && await pg.locator('#fail-newtab').count() === 1
@@ -226,6 +240,7 @@ const NO_CARD = { timeout: 300 };
       // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
       // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
       g = await gate('iPhone, engine memory refused', { click: true, ctx: { ...IPHONE, viewport: { width: 375, height: 667 } }, init: `${inWorkersToo(REFUSE_OVER_128)}\n(${String(() => {
+        try { localStorage.setItem('cm0102-stats', 'on'); } catch { /* no storage */ }      // a player who said yes: the box is reported
         window.__made = 0; window.__nudges = []; window.__opened = [];
         const no = () => { window.__made++; return Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory')); };
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
@@ -240,6 +255,7 @@ const NO_CARD = { timeout: 300 };
         window.open = (...a) => { window.__opened.push(a); return null; };
       })})();`, after: async (pg) => {
         await pg.waitForFunction(() => /page: out of memory:/.test(document.getElementById('log').textContent), null, { timeout: 8000 }).catch(() => {});
+        await pg.waitForTimeout(300);                              // the report goes right after the line
         // The box on a narrow phone (the owner's iPhone, 12 December 2026: the text cut off on the right, the buttons
         // past the edge): nothing of it is wider than the window, with a long word in its log lines too.
         const fits = () => pg.evaluate(() => {

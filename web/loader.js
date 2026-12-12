@@ -43,7 +43,7 @@ import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { MEMORY_KEY, blockedNote } from './blockedtext.js';
-import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemory, memoryCheck } from './memcheck.js';
+import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemoryNow, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -473,9 +473,9 @@ function fail(title, detail, { quiet = false } = {}) {
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
-  if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
-  else log(`page: ${titleEn}: ${detailEn}`);
+  if (quiet) log(`page: ${titleEn}: ${detailEn}`);
   const last = lines.slice(-8).join('\n');
+  const tell = () => { if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail'); };
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
   // The engine's own refusal in mid-game names no browser error ("the browser gave no more memory", host/web.c ensure):
@@ -485,8 +485,15 @@ function fail(title, detail, { quiet = false } = {}) {
   // Safari, with none of the app's saves), so there is no Open in a new tab there, and the advice is to close the app
   // (review C109).
   const inApp = isStandalone();
-  // For the report: how much the browser still gives, and how many times the page was loaded in this tab.
-  if (outOfMemory) log(`page: out of memory: the largest memory the browser still gives is ${largestMemory().mb} MB (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+  // For the report: how much the browser still gives, and how many times the page was loaded in this tab. Asked in a
+  // Worker that is ended at once (review C113), and logged before the report is sent, so that it carries the line
+  // (review C112): the report of an out-of-memory box waits for the Worker's answer, 2 s at most.
+  if (outOfMemory) {
+    largestMemoryNow().catch(() => ({ mb: null })).then((r) => {
+      log(`page: out of memory: the largest memory the browser still gives is ${r.mb === null ? 'not known (no Worker answered)' : `${r.mb} MB`} (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+      tell();
+    });
+  } else tell();
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
@@ -1638,7 +1645,8 @@ growAfterCollection(globalThis.WebAssembly?.Memory, { told: (delta, nudge, given
 // into the engine for each buffer, and a running AudioContext is an active object of its document), SDL's timer, the
 // channel (the turn's lock stays: a write on its way asks whether the turn is still this tab's), and every name the page has for the engine's memory, functions and table, so that a
 // page that stays for any reason does not hold its engine. Only the engine's side: the file system in memory
-// (Module.FS), the vault and the cloud's data stay, and nothing is stored from here (the game may have been ended in
+// (Module.FS), the vault and the cloud's data stay (to read: a write into the file system fails after this, as its
+// code compares with the engine's views; nothing writes there once the game has ended), and nothing is stored from here (the game may have been ended in
 // the middle of writing a save). A page that comes back from the back/forward cache loads again (pageshow below).
 const ENGINE_VIEWS = ['HEAP8', 'HEAPU8', 'HEAP16', 'HEAPU16', 'HEAP32', 'HEAPU32', 'HEAPF32', 'HEAPF64', 'HEAP64', 'HEAPU64'];
 function letPageGo() {

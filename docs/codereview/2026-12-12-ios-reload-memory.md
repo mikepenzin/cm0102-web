@@ -81,6 +81,23 @@ and an engine refused at every try. Then the fix in `web/loader.js` `fail`: with
 and open it again" (a new text, in the ten languages) in place of "Close this tab and open the game in a new one".
 Nothing is opened and nothing is handed over there. The doc (section 3) says it.
 
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e`: commits `8d782bf` (the tests) and `c5d5bd7` (the fix), on top of the merge of main `9e42f4c1`.
+- `web/loader.js` `fail`: when `isStandalone()` is true, there is no `#fail-newtab`, Start again is the first and
+  primary button, and the handler returns before `window.open` and `stopHere`. So nothing is opened and nothing is
+  handed over. The advice there is "Close the app and open it again", a new text present in all nine translations.
+- The page-check gate "the app on the home screen, out of memory" asserts that there is no button, that Start again
+  comes first, that `window.open` is called 0 times, the close-the-app words, and no "moved to another tab". Before
+  `c5d5bd7` the box always had `#fail-newtab` first, so this test cannot pass there. I did not rerun the page
+  check with the old `loader.js`: CI has no run on `8d782bf`, and the condition is plain from the diff.
+- Checks: `npm test` 694 tests, 688 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok. CI Web run
+  48952842512 on `c417a91e` succeeded in all 6 jobs, including "Browser: page check" and "cloud and draw" (so
+  the earlier cloud failure was a flake).
+- Remark: `isStandalone()` is also true for an installed app window on a computer, where a new tab would share the
+  storage. The button is not offered there either, so such a player gets only the old advice and Start again,
+  which is what they had before this branch. They lose nothing; it is not a finding.
+
 ## C110: a refusal in mid-game gets neither the new button nor the memory advice
 
 - Commit: `15db646`.
@@ -117,6 +134,18 @@ Remarks: R2 taken (`growAfterCollection` asks for the least, 1 GB), R1 said in `
 After the merge of origin/main (9e42f4c1): `npm test` 688 pass; page-check 193 ok; vault-check, i18n-check, the nine
 table checks and `I18N_STRICT` i18n.test.js pass.
 
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e` (`c5d5bd7`): `outOfMemory` also matches `/the browser gave no more memory/`, which is the
+engine's own words (`src/recomp_rt/host/web.c` 63, through `memoryRefused`). The page-check block "an engine refused
+more memory later: the box has the memory advice and Open in a new tab" sends that exact line and exit 70, and expects
+the advice and `#fail-newtab` as the first button. With the regex before the fix this was false (my check in the
+finding above), so the test fails there. In the app, C109's condition applies to this box too. R2 was taken
+(`growAfterCollection` now asks for `NUDGE_PAGES.at(-1)`, 1 GB; `enginemake.test.js` updated), and R1 is now
+explained in `memcheck.js` and in the doc. The same checks and CI run apply as for C109.
+
+Every finding of this branch (C109, C110) is Fixed. The orchestrator and the owner decide the merge.
+
 ## Remarks (no change needed)
 
 - **R1.** Emscripten's `emscripten_resize_heap` tries up to three sizes (`cutDown` 1, 2, 4, in Emscripten's `library.js`; the built engine glue is not in this repository, so this is its stock code, not read from the engine), each through
@@ -142,3 +171,117 @@ table checks and `I18N_STRICT` i18n.test.js pass.
   here ("cloud check: all ok" both times). Main's own CI is flaky in the same way (run 48946428783 on `9e42f4c1`
   failed in a browser group, and 48945564927 on the same SHA passed). I read it as a flake, not a defect of this branch.
   A rerun of the failed job should come back green before the merge.
+
+# Second review: claude/ios-reload-memory at 96dd9978 (2026-12-12 09:48 UTC)
+
+The commits after `c417a91e` are `1f2aeae` (the tests, which fail on the code before) and `96dd997` (the fix). This
+round, written up in the doc's section 7, changes four things:
+- the tries stop after a refused nudge;
+- the log line "out of memory: the largest memory the browser still gives …";
+- a pagehide clean-up (`letPageGo`);
+- the box at 375 px.
+
+## Checks run (worktree at 96dd9978)
+
+- `npm test`: 696 tests, 690 pass, 0 fail.
+- `enginemake.test.js`: 10/10. Fail-first: with `1f2aeae`'s `vault.js` and `memcheck.js` swapped back in, the two new
+  tests fail ("the nudge refused … no more tries" and "largestMemory").
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- I wrote a probe of my own (Chromium, the page-check's server and engine stand-in, not pushed). It dispatches
+  `pagehide` and then `pageshow`, both with `persisted: true`. Two cases: a running game, and the start box before
+  any engine. In both the page loads again (a navigation, and the old page's marker is gone) with no page error.
+  After the `pagehide` the user folder in memory (`Module.FS`) was still readable. The stand-in has no
+  `wasmExports`, so `letPageGo`'s nulling loop was not exercised by it; I read that part.
+- CI: see the end of this section.
+
+## The pagehide clean-up (the orchestrator's question)
+
+`letPageGo` (`web/loader.js` 1643-1661) runs after `letEngineGo()` settles (1662).
+- **The back/forward cache.** `letEngineGo` sets `engine.letGo = true` at every pagehide (1617-1618), and the
+  `pageshow` handler loads the page again whenever `persisted && engine.letGo` (1663). So a page that comes back
+  from that cache never runs with the closed channel, the closed `AudioContext` or the nulled engine names: it
+  reloads first. My probe confirms this for both cases.
+- **A save in flight.** Nothing is stored and nothing of `Module.FS` or the vault is touched. One effect to know:
+  Emscripten's `MEMFS.write` compares `buffer.buffer === HEAP8.buffer`, so with the global `HEAP8` set to null, any
+  `FS.write` after the clean-up throws. That can only be a write that lands after the pagehide, in a page that is
+  being destroyed or will reload, so it loses nothing the reload would not lose anyway. The doc could name it (R5).
+- **The turn lock.** The lock is not released here. It goes with the document, or with `stopHere`, as before. Closing
+  the channel only stops this page hearing "take", and after a pagehide it is gone or frozen anyway.
+- **More than one tab.** Each tab closes its own `BroadcastChannel` object. Other tabs' channels and locks are
+  untouched.
+- I found no way for it to break any of these. It is a precaution (the doc says so).
+
+## C112: the automatic error report is sent before the new "out of memory" line is logged
+
+- Commit: `96dd997`.
+- Where: `web/loader.js` 476 (`stats?.report(…, lines.slice(-60), 'fail')`) and 489 (the new `log('page: out of
+  memory: the largest memory …')`).
+- What goes wrong: `fail` sends the report with a copy of the last 60 log lines first, and only then logs the line
+  this round adds "for the next report" (doc §7). So the automatic report of the box never carries it.
+  The admin's error reports are where a box from a player's phone is read. Only the Engine log in Help, or a
+  later Send to the developer, has it.
+- Failure scenario: the next iPhone refusal arrives in the error reports with the four refusal lines but no
+  "largest memory … MB; load n" line. The question section 7 wants answered (address space gone, or one piece
+  missing) stays open, unless the player also opens Help and sends the log.
+- Severity: P3.
+- Suggested fix: compute `outOfMemory` (and the probe line) before the `stats?.report` call. Test: a page-check gate
+  that reads the report the server received (`/api/admin/errors`, as other gates do) and expects "the largest
+  memory the browser still gives".
+
+### Fix agent answer
+
+Taken. The test first (commit "Review C112, C113: the tests", failing): `web/test/page-check.cjs`, "the box's
+automatic report has the "out of memory" line" (the gate now keeps the bodies of `/api/report`). The fix in `fail`
+(`web/loader.js`): for an out-of-memory box the report is sent after the line is logged (it waits for the probe's
+Worker, 2 s at most); every other box reports at once, as before.
+
+## C113: the probe makes up to 512 MB in the page, which the memory check keeps out of the page on purpose
+
+- Commit: `96dd997`.
+- Where: `web/memcheck.js` 109-117 (`PROBE_MB`, `largestMemory`), called from `web/loader.js` 489. The design it departs from is
+  `web/memcheck.js` 14-18 (`CHECK_IN_WORKER`).
+- What goes wrong: `largestMemory` makes `new WebAssembly.Memory({ initial: mb * 16, maximum: mb * 16 })` in the
+  page, 512 MB first, and drops it. The memory check runs in a Worker that is ended at once for two reasons
+  (memcheck.js 14-17): a memory made in the page lives until the collector takes it, and Chrome on Windows counts
+  every page of it against the tab from the moment it is made. On the iPhone this branch is about, a memory that is
+  not shared is not collected before the next one is made (doc §1). So when the probe *is* given its 512 MB (the
+  case "the engine's one large piece is what lacks"), that 512 MB stays in the process. The box's Start again then
+  reloads in the same process with 512 MB less, the very state the box is about. In the app on the home screen,
+  Start again is the first button (C109). On Chrome for Windows, 512 MB is committed against a tab that just ran out
+  of memory.
+- Failure scenario: an iPhone player in the home-screen app, with fragmented address space, sees the box. The probe
+  gets 512 MB and logs "512 MB", and they press Start again, the first button. Every try of the next start is
+  refused with 512 MB more of garbage in the way. The nudge collects only when its own shared reservation is refused.
+- Severity: P3. It happens only after a refusal, and the nudge often collects it.
+- Suggested fix: run the probe in a Worker that is terminated after it answers, as `memoryCheck` does (the
+  `probeMemory` source pattern). Its memories then go with the Worker. Or, in the page, ask only sizes the log
+  needs and say in the doc that the answer costs that much until a collection. Test: the unit test with a
+  `makeWorker` stand-in, as `memcheck.test.js` does for `memoryCheck`.
+
+### Fix agent answer
+
+Taken, the Worker. The test first (same commit, failing): `web/test/enginemake.test.js` "largestMemoryNow" with a
+`makeWorker` stand-in, and in `page-check.cjs` "the probe of the largest memory makes nothing in the page". The fix:
+`memcheck.js` `largestMemoryNow` runs `largestMemory` in a Worker that is ended when it has answered; with no Worker or
+no answer in time the probe is not made at all (the line then says "not known"), never in the page.
+
+Remarks: R4 taken (page-check: "pagehide and pageshow of a page kept for the back button … loads again"); R5 said in
+the comment of `letPageGo`; R6 noted, nothing changed.
+
+On top of this head: the hop (doc section 8, commits "The hop …"), which the second review has not seen: a new server
+route `/hop`, `files.json` `hop`, and the page's own hop on a refusal at the start.
+
+## Remarks
+
+- **R4.** No check exercises `letPageGo` itself. The page-check stand-in has no `wasmExports`, and
+  `reload-memory-check.mjs` is WebKit-only and in no CI. A page-check gate that dispatches `pagehide` and `pageshow`
+  with `persisted` and expects a reload would hold the back/forward cache behaviour (my probe above, in a few lines).
+- **R5.** After `letPageGo`, `FS.write` throws (the `HEAP8` comparison in `MEMFS.write`). That is harmless as
+  explained above, but worth one line in the comment, since the comment says the file system "stays".
+- **R6.** The box at 375 px (`web/index.html`: `grid-template-columns: minmax(0, 1fr)`, `min-width: 0`,
+  `overflow-wrap: anywhere`, `flex-wrap: wrap`) touches every `.box`. The page-check passes at 375 px and at
+  the desktop sizes (CI). The author's run covered the tour and What's new boxes.
+
+## CI (second review)
+
+- Web run 48958726018 on `96dd9978`: success, all jobs.
