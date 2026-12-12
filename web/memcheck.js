@@ -106,7 +106,9 @@ export function growAfterCollection(Memory = globalThis.WebAssembly?.Memory, { n
 // For the log of an out-of-memory box: the largest memory the browser still gives, of the sizes asked (MB, largest
 // first). Each try is a memory of that size with no room to grow, dropped at once. It tells a process whose address
 // space is all but used up (64 MB at most) from one that only lacks one large piece.
-export const PROBE_MB = [512, 256, 128, 64];
+// 768, 640 and 576: how near the engine's 896 MB the browser still comes (the owner's iPhone gave 512 when that was the
+// most asked, 12 December 2026).
+export const PROBE_MB = [768, 640, 576, 512, 256, 128, 64];
 export function largestMemory(sizes = PROBE_MB, Memory = globalThis.WebAssembly?.Memory) {
   const asked = [];
   for (const mb of sizes) {
