@@ -289,7 +289,6 @@ export default {
   "Your saves stay in this browser.": "Dina sparfiler stannar i den här webbläsaren.",
   "Start again": "Starta igen",
   "Open in a new tab": "Öppna i en ny flik",
-  "The game opens in a new tab": "Spelet öppnas i en ny flik",
   "Waiting for the browser to free memory…": "Väntar på att webbläsaren frigör minne…",
   "Send to the developer": "Skicka till utvecklaren",
   "Tap the game: that tap is a right click": "Tryck på spelet: det trycket är ett högerklick",

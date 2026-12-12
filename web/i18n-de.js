@@ -289,7 +289,6 @@ export default {
   "Your saves stay in this browser.": "Deine Spielstände bleiben in diesem Browser.",
   "Start again": "Neu starten",
   "Open in a new tab": "In neuem Tab öffnen",
-  "The game opens in a new tab": "Das Spiel öffnet sich in einem neuen Tab",
   "Waiting for the browser to free memory…": "Warten, bis der Browser Arbeitsspeicher freigibt…",
   "Send to the developer": "An den Entwickler senden",
   "Tap the game: that tap is a right click": "Tippe auf das Spiel: Dieses Tippen ist ein Rechtsklick",

@@ -383,7 +383,7 @@ for a shared memory with a large maximum, which makes WebKit collect at once (`m
 and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). A refused grow in
 mid-game is tried once more the same way (`growAfterCollection`). If the memory is still refused, the out-of-memory
 box has **Open in a new tab** before Start again: `window.open` with `noopener`, so the new tab has a process of its
-own; the saves go to the browser's storage first, as for Start again.
+own, and this tab hands the game over to it as to any other tab (the saves go to the browser's storage first).
 
 ## Statistics and the admin panel
 

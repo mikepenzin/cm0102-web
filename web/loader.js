@@ -485,15 +485,13 @@ function fail(title, detail, { quiet = false } = {}) {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
     // Out of memory: the game in a new tab, from the click. noopener: a tab that knows nothing of this one gets a
     // process of its own in WebKit (every browser of an iPhone or iPad), so none of what this tab's pages left counts
-    // against it (docs/web-port/ios-reload-memory.md). The user folder goes to the browser's storage from here as
-    // Start again does it; the new tab asks this one for the turn (takeTurn), which stores once more before it lets go.
+    // against it (docs/web-port/ios-reload-memory.md). This tab then hands the game over as it does when another tab
+    // asks for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
+    // the game moved. The new tab waits a moment for the turn (myTurn); after a long store it offers Play here.
     'fail-newtab': () => {
       log('page: out of memory: the game opens in a new tab');
-      running = false;
       window.open(location.href, '_blank', 'noopener');
-      storeEverything().then(() => letEngineGo()).catch(() => {});
-      if (!turnGone) overlay(() => `<h1>${t('The game opens in a new tab')}</h1><p>${t('You can close this one.')} ${t('Your saves stay in this browser.')}</p>
-        <div class="row"><button id="fail-newtab">${t('Open in a new tab')}</button></div>`, '', overlayOn);
+      stopHere(true);
     },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {

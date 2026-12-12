@@ -100,9 +100,10 @@ count of memory (`JSC_logWasmMemory=1`):
   untouched.
 - The out-of-memory box (`loader.js` `fail`): **Open in a new tab** is its first button, and Start again stays. It
   calls `window.open(location.href, '_blank', 'noopener')` from the click. `noopener` matters: a window that knows its
-  opener stays in the opener's process in WebKit. The player's place is the address and the saves: the user folder
-  goes to the browser's storage as Start again does it, and the new tab takes the turn from this one (`takeTurn`),
-  which stores once more before it lets go. The old tab then says that it can be closed.
+  opener stays in the opener's process in WebKit. The player's place is the address and the saves: this tab
+  then hands the game over as it does when another tab asks for it (`stopHere`): the user folder goes to the
+  browser's storage, the turn is let go, and its box says that the game moved and that the tab can be closed. The new
+  tab waits 1.5 s for the turn (`myTurn`); after a store that takes longer it offers Play here, as for any second tab.
 
 Not built, and why:
 
@@ -118,8 +119,8 @@ Not built, and why:
 ## 4. The saves
 
 No path of this change writes or removes a save. The retries happen before the engine exists, so before the user
-folder is read. The grow retry is inside one call of the engine. Open in a new tab stores as Start again does, and
-the hand-over between tabs is the existing one. `web/test/page-check.cjs` holds the box, the tries and the button.
+folder is read. The grow retry is inside one call of the engine. Open in a new tab hands over with the existing
+hand-over between tabs, which stores first. `web/test/page-check.cjs` holds the box, the tries and the button.
 
 ## 5. Checks
 

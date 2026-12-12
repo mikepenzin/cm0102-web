@@ -216,6 +216,7 @@ const NO_CARD = { timeout: 300 };
         const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges),
           buttons: await pg.locator('#overlay button').allTextContents() };
         await pg.click('#fail-newtab');
+        await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
         return { ...before, opened: await pg.evaluate(() => window.__opened), href: pg.url(), box: (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim() };
       } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
@@ -226,9 +227,9 @@ const NO_CARD = { timeout: 300 };
         && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
       check('the out-of-memory box: Open in a new tab first, Start again still there',
         g.after.buttons[0] === 'Open in a new tab' && g.after.buttons.includes('Start again'), g.after.buttons.join(' | '));
-      check('Open in a new tab: window.open from the click, this address, a new tab that does not know this one (noopener); the box says so',
+      check('Open in a new tab: window.open from the click, this address, a new tab that does not know this one (noopener); this tab hands the game over and says so',
         g.after.opened.length === 1 && g.after.opened[0][0] === g.after.href && g.after.opened[0][1] === '_blank' && g.after.opened[0][2] === 'noopener'
-        && /The game opens in a new tab/.test(g.after.box) && /You can close this one\./.test(g.after.box) && /Your saves stay in this browser\./.test(g.after.box),
+        && /The game moved to another tab/.test(g.after.box) && /You can close this one\./.test(g.after.box),
         `${JSON.stringify(g.after.opened)} ${g.after.box.slice(0, 120)}`);
       // The engine's memory refused once (a page loaded again before the browser freed the one before): the second try starts the game.
       {
@@ -249,6 +250,33 @@ const NO_CARD = { timeout: 300 };
         check('an engine whose memory is refused once: the game starts at the second try, with no box',
           started && /try 1 of 4: a collection asked for/.test(log) && /the engine's memory was given at try 2/.test(log) && !(await pg.locator('.box.error').count()),
           (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 160));
+        await c.close();
+      }
+      // The two tabs for real: the first tab's engine is refused at every try; its Open in a new tab opens a tab that
+      // starts the game by itself (this tab let the turn go), and this tab says that the game moved.
+      {
+        const c = await b.newContext({ viewport: { width: 1100, height: 760 }, ...IPHONE });
+        await c.addInitScript(() => {
+          if (localStorage.getItem('check-refused')) return;       // only the first tab is refused
+          localStorage.setItem('check-refused', '1');
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('#fail-newtab', { timeout: 60000 });
+        const [tab] = await Promise.all([c.waitForEvent('page'), pg.click('#fail-newtab')]);
+        await tab.waitForSelector('#go, #canvas[data-engine="1"], .box', { timeout: 30000 }).catch(() => {});
+        if (await tab.locator('#go').isVisible().catch(() => false)) await tab.click('#go');
+        const started = await tab.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
+        const tabBox = (await tab.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+        await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
+        const first = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+        check('Open in a new tab, two real tabs: the new tab has no opener, starts the game with no question, and the first says the game moved',
+          started && await tab.evaluate(() => window.opener === null) && !/open in another tab/.test(tabBox)
+          && /The game moved to another tab/.test(first) && /with your saves/.test(first), `${started} | ${tabBox.slice(0, 80)} | ${first.slice(0, 120)}`);
         await c.close();
       }
       // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).

@@ -289,7 +289,6 @@ export default {
   "Your saves stay in this browser.": "Dine gemte spil bliver i denne browser.",
   "Start again": "Start igen",
   "Open in a new tab": "Åbn i en ny fane",
-  "The game opens in a new tab": "Spillet åbner i en ny fane",
   "Waiting for the browser to free memory…": "Venter på, at browseren frigiver hukommelse…",
   "Send to the developer": "Send til udvikleren",
   "Tap the game: that tap is a right click": "Tryk på spillet: det tryk er et højreklik",
