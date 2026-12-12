@@ -218,7 +218,9 @@ console.log(`seeded: ${s3fake.objects.size} objects; ${BASE}`);
 const result = { mode: MODE, repo: REPO, head: null, data: { PEOPLE, ACCOUNTS, MEMBERS, LIBRARY, SETS, DRAW: N('DRAW', 300), reports: 200 }, LAT, version: null };
 const save = () => writeFileSync(out, JSON.stringify(result, null, 1));
 try {
-  if (MODE === 'server') {
+  if (MODE === 'hold') {                // the server only, for a hand-made experiment against BASE (the token: TOKEN above)
+    await new Promise((r) => setTimeout(r, N('HOLD', 600000)));
+  } else if (MODE === 'server') {
     // Each endpoint alone, twice (the second within the server's minute of memory): time, store requests, size.
     result.endpoints = [];
     for (const round of [1, 2]) for (const path of (E.PATHS ?? 'stats,members,errors,library,backgrounds,early,draw').split(',')) {

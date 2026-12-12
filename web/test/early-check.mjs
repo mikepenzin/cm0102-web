@@ -276,10 +276,21 @@ try {
     const after = await rows();
     check('People, when its tab opens: the row that changed is new, the others are the elements they were',
       after.filter((r) => /new/.test(r)).length === 1 && /free@example\.com new 2\.0 h/.test(after.find((r) => /new/.test(r))) && after.length === before.length, JSON.stringify(after));
+    // A row whose place changes (the person seen last goes to the top): it moves, the others stay the elements they were.
+    await mark();
+    const lastOne = (await rows()).at(-1).split(' ')[0];
+    mode = { hold: null, change: (d) => { d.totals.people = 334; const x = d.people.find((q) => q.email === lastOne); x.last = Date.now() + 5000; x.seconds += 7200;
+      d.people.find((q) => q.email === 'free@example.com').seconds += 7200; return d; } };
+    await p.click('#refresh');
+    await p.waitForFunction(() => document.getElementById('n-people').textContent === '334');
+    const moved = await rows();
+    check('People: a person seen just now moves to the top; the rows in between keep their elements, in their order',
+      moved.length === after.length && moved[0].startsWith(`${lastOne} new`) && moved.slice(1).every((r) => /kept/.test(r))
+      && JSON.stringify(moved.slice(1).map((r) => r.split(' ')[0])) === JSON.stringify(after.slice(0, -1).map((r) => r.split(' ')[0])), JSON.stringify(moved));
     // Nothing changed: the server says so (304), and nothing is drawn again.
     mode = { hold: null, change: null };
     await p.click('#refresh');
-    await p.waitForFunction(() => document.getElementById('n-people').textContent !== '333');
+    await p.waitForFunction(() => !/^33[34]$/.test(document.getElementById('n-people').textContent));
     await mark();
     const sameBefore = n.same;
     await p.click('#refresh');
