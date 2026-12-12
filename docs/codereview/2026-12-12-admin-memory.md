@@ -165,3 +165,65 @@ Checked at `d32a7add` (commit `d32a7ad`):
 
 - Web run 48958452673 on `c599fe8c`: success, all 6 jobs (unit, page check, cloud and draw, the vault/early group,
   review group, christmas). CI has no test that deletes an account while a list runs, so it cannot see C111.
+
+# Review of 497dc031 (with d32a7add): the Errors tab's state, and several reports at once (2026-12-12 10:16 UTC)
+
+The commit is `497dc03`, on top of `d32a7ad` (C111, Fixed above). It touches `web/admin.html`, `web/stats.mjs`
+(`setStates`, `MAX_STATES_AT_ONCE`), `web/server.mjs` (`PUT /api/admin/errors` with `{ keys, state }`), the tests
+and the doc. There are no findings.
+
+## What was checked
+
+- **The route** (`server.mjs` 479-487). It goes through the same `PUT` branch as one key: the same bearer check, the
+  same `x-cm: 1` with a same-host `Origin` for the page, and the same support-token allowance (334-335). The body
+  limit is 16 KB. 100 keys of about 45 characters fit, and anything larger is refused by `readJson`. A body with no
+  `keys` array keeps the old one-key path.
+- **The validation** (`stats.mjs` 434-453):
+  - The state comes from `REPORT_STATES`.
+  - The array has 1 to 100 keys, counted before de-duplication, so a client cannot pass the limit with repeats.
+  - Each key is `String`ed and must match `REPORT_KEY` and be a report, either in `data.reports` or in the store
+    (the same rule as `setState`).
+  - A key that is no report goes into `failed` alone. When none is a report, nothing is written.
+  The tests cover these: `stats.test.js` (refused keys, 0 and 101 keys, a bad state, open removes) and the route
+  tests (200 with `failed`, 400 for 101 keys or a bad state, 403 for a wrong token, 401 for no one).
+- **Concurrent writes to `states.json`.** `setStates` goes through `changeStates`, the same queue as `setState`: one
+  read and one write, one change at a time on this machine. So a batch and a single change made at the same time
+  are ordered, and neither loses the other. Between two machines, the read-then-write has no condition, exactly as
+  for one key before this commit. That is pre-existing, and not made worse: one batch is one write, where 100
+  single PUTs were 100.
+- **Store reads per batch.** A key not in `data.reports` is checked with a full `store.get` of the report file. The
+  page only offers keys from `errorsList()`, which is `data.reports`, so the store fallback is only for a report
+  that left the list meanwhile. That bounds the cost in practice (R7).
+- **The state bug** (`admin.html` `applyMine`). The admin's own change is re-applied over any statistics answer
+  asked less than 15 s after the change. An answer asked earlier, however late it arrives, has the old state, and
+  is overridden. One asked later is trusted: the other machine's copy of the states is at most 10 s old
+  (`stats.mjs` `states()`), so 15 s covers it. `saveStates` sets the state on the `data` the page holds *after* the
+  PUT returns, so an answer that lands while the PUT is in flight is also corrected. A 304 keeps the corrected
+  `data`.
+- **The selection** is kept by key. A report that leaves the list leaves the selection. Saved keys are unticked and
+  failed ones stay ticked. `data-pick` is escaped. The colspans are now 6.
+- **What can an admin no longer see or do?** Nothing: the per-row state select still works, and now goes through
+  the same `saveStates`.
+- Fail-first: with `d32a7ad`'s `admin.html`, `early-check.mjs` fails on "a state set while an older answer is on its
+  way stays set …" (twice) and "no selection: no bar". With `497dc03` it passes.
+- `npm test`: 696 tests, 690 pass, 0 fail. `early-check.mjs`: all ok.
+
+## CI
+
+- Web run 48960569854 on `497dc031`: the page check failed on one check; every other job passed. The failing check
+  was "the sound after a silence: every sample reaches the output … then it rests again". It came with
+  `"heard":40832` and `"whole":false`, which is one 128-sample block short of 40960. That check is the idle-memory
+  branch's sound rest (C108, now on main), and this branch does not touch the sound. I ran `page-check.cjs` here on
+  the same head: 186 ok, no FAIL, that check with `"heard":40960,"whole":true`.
+- I read it as a timing flake, not a defect of this branch. But it is worth the orchestrator's eye: a dropped block
+  on a slow CI runner may be a real gap in the wake from the rest. R8 below.
+
+## Remarks
+
+- **R7.** `setStates` (as `setState`) checks a key that is not in `data.reports` with a whole `store.get` of the
+  report file (up to about 800 KB), one after another, up to 100. `store.head` would answer the same question
+  without the bodies. It is cheap to change and not urgent, since the page only sends listed keys.
+- **R8 (for the sound rest on main, not this branch).** The CI failure above shows one 128-sample block missing in
+  "the sound after a silence". If it recurs, the wake from the rest (`ui.js`, the C108 code) may drop the first block
+  after a silence on a slow machine. I suggest rerunning the page check job: once green, it is a flake. If it fails
+  again, it needs a look by the idle-memory author.
