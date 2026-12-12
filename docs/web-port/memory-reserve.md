@@ -10,10 +10,12 @@ scratch builds outside the repository; their diff is quoted in full so that it c
 
 ## Summary
 
-**Update, 12 December 2026 (section 10):** (b) and (a) are built on `claude/memory-reserve-build`, the browser's
-memory starts at 704 MB, and the checks found one thing this summary did not know: in a game of every league the
-later days depend on where the heap sits, so such a game takes another course in the compact layout. Games of
-England alone stayed the same. Read section 10 before deciding.
+**Update, 12 December 2026 (sections 10 and 11):** (b) and (a) are built on `claude/memory-reserve-build`. The first
+build put the heap at 0x24000000 (704 MB at the start) and found that a game of every league then takes another
+course (section 10). The review's runs found the rule: the game depends on the heap's addresses modulo 512 MB. The
+branch now has the heap at 0x30000000, 1 GB below the desktop's: **896 MB at the start, and the same game as the
+desktop and as 0.8.1, large games included** (section 11). Section 11 is the state of the branch; section 10 is how
+it got there.
 
 - **What is used.** A new game (England, base game) writes about **270 MB** of the engine's 1,920 MB:
   107 MB of guest heap, 150 MB of the engine's own C heap, 8 MB of PE image, 4 MB of static block. After a whole
@@ -606,6 +608,76 @@ What this means:
 
 Not measured: Windows (Chrome's task manager for the tab, expected about 700 MB plus what the page holds) and a
 32-bit device.
+
+## 11. After the review (C105, C106): the heap at 0x30000000 (12 December 2026)
+
+**The rule (C106).** Native runs in the compact build from allleagues.sav, the heap moved up by the test switch
+`RECOMP_HEAP_START_MB`, 60 days, compared with `--ref-moved` regions for each shift:
+
+| Heap from | Against | Result |
+|---|---|---|
+| +32 MB | +0 | another game (153 files) |
+| +192 MB (0x30000000) | +0 | another game (161 files) |
+| +192 MB (0x30000000) | +1,216 MB (0x70000000, the desktop's game) | **the same game**: 160,458 moved addresses, nothing else |
+| +448 MB | +192 MB | another game |
+| +448 MB | +960 MB (120 days, section 10) | the same game |
+
+The heap was 187 to 194 MB at day 60 and 210 MB at day 120 in each run (the new log line "heap top at the test
+save", `testrun.c`), so no run crossed 0x80000000: the line plays no part here. The review's reading (B) holds and
+(A) does not: **the game depends on the heap's addresses modulo 2^29 (512 MB)**. Shifts of 512 MB and 1 GB keep the
+game; 32, 64, 192, 256, 320 and 448 MB change it. The code in the original that uses an address this way was not
+found (an address times 8, or its low 29 bits, as a number: a hash or a key); the base game does not reach it in
+120 days, a game of every league does between day 14 and day 60.
+
+**The layout now.** `RT_HEAP_BASE` 0x30000000 in the compact layout: the desktop's 0x70000000 less 1 GB. Everything
+else as in section 10. `rt_layout.h` asserts the multiple of 512 MB, that no two regions overlap, and that each
+region moves by a multiple of 16 MB. The memory starts at **896 MB** (`-sINITIAL_MEMORY` 939524096, `memcheck.js`
+0x38000000 / 65536). The places that give the desktop's game are 0x10000000 (the game stack is there), 0x30000000
+and 0x50000000; 0x30000000 is the lowest that is free. The zone's size no longer moves the heap, so a 64 MB zone
+would save nothing at the start.
+
+**The same game, on this layout** (the compact native build with `RECOMP_GUARD=1`, and the browser engine, both
+against the desktop layout of the same code):
+
+| Game | Where | Days | Result |
+|---|---|---|---|
+| every league, from allleagues.sav | native, guard on | 60 | same game: 160,458 moved heap addresses, nothing else, no guard line |
+| the same | native, guard on | 120 | same game: 186,906 moved heap addresses, nothing else |
+| every league, new game | browser, both layouts | 60 | same game: 190,892 moved heap addresses, and one word of `staff history.tmp` (below) |
+
+The one word: at one place of `staff history.tmp` (one of the five layout parts of the same-save rule) the old
+layout holds 0x8C9C0001 and the new one 0xCC9C0001: it moved up by 1 GB where an address moves down by 1 GB, as a
+number minus a heap address does. Every other file and byte is equal or a moved address, also in the days after it,
+so the game is the same. The comparer was not widened for it; the browser run reports it as a difference.
+
+The other runs of this layout (the same-save set, England in the browser, the page's checks) are in the handoff.
+
+**The engine's own region (C105).** The Winter 2025 database of the site's library (79 MB of files, the largest
+set players use), England, changing rules on, in the browser: the engine's own heap reaches 0x095C0000, 134 MB of
+the 240 MB, at the new game and after 30 days: less than the game's own database with changing rules (176 MB). Not
+run: a save of several seasons on that database (none here), and every league on it. The memory breadcrumb now
+carries the engine's own heap and its room (`rt_web_host_top`, `rt_web_host_room`), so each stop report of a player
+shows the margin.
+
+**Needs the owner, as it stands now.**
+
+1. (a), the Worker check: built; off with `memcheck.js` `CHECK_IN_WORKER = false`.
+2. (b): the browser's compact layout with the heap at 0x30000000: **896 MB at the start instead of 1,920 MB, and
+   the same game.** The question of section 10, point 2 (large games changing course) is gone with this layout. The
+   other choice is still there: the heap at 0x24000000 saves 192 MB more (704 MB) and changes the course of large
+   games (`rt_layout.h` `RT_HEAP_BASE`, `web.cmake`, `memcheck.js`; and `LAYOUT_SHIFTS` of `smoke_run.py`). Off
+   altogether: `-DCM0102_COMPACT_LAYOUT=OFF` and `ENGINE_NEED_PAGES` 0x78000000 / PAGE. (b′), the desktop in step, is
+   no longer needed for the browser and the desktop to agree.
+   What is not shown: a game whose heap passes 256 MB. The desktop's heap then crosses 0x80000000 and the browser's
+   does not; section 5 found that this line changes the base game. Such a game (every league, late in its first
+   season) may still part from the desktop there, as section 8 said from the start.
+3. The zone stays 256 MB. 64 MB no longer changes the start size.
+4. The engine's own region: 240 MB, 176 MB held at most in the runs (above). The gap between the zone and the heap
+   (0x23000000 to 0x30000000, 208 MB) is free; with a 64 MB zone it would be 400 MB and could hold the engine's own
+   region instead of the 240 MB below the stack. That is a further change, not built.
+5. Memory grows with the game (section 10, point 5): unchanged. As the review says, no device that ran a game on
+   0.8.1 is refused it now.
+6. The guard note of section 10, point 6: unchanged.
 
 ## How this was measured (for a rerun)
 

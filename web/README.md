@@ -1110,7 +1110,7 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   three ways (the owner's decision on review C92): **Open it on its own** (recommended: save your game first; the page
   waits for a save being written, stores the user folder and loads again with the editor alone, a note in
   `sessionStorage` taken off as it is read), **Open it here anyway** (beside the game, as before), or Cancel. That visit is a normal start (user folder, vault, cloud saves) without
-  the game's `main`, so the engine's memory stays at its first size (704 MB; 768 MB then); its step is "in the editor on its own". Back
+  the game's `main`, so the engine's memory stays at its first size (896 MB; 768 MB then); its step is "in the editor on its own". Back
   to the game (the editor's head, or the box behind it), or any later load, starts the game. Smaller data sets, the
   game not running, and other devices: in place, as before. `test/editor-check.mjs` checks it with stand-in data sets
   of 152,479 and 139,769 players.
@@ -1263,7 +1263,7 @@ band in six leagues, three seeds each).
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
-    memory at its start size or over it (704 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
+    memory at its start size or over it (896 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
     the report (`memoryStopLines`; report 7ksrt3, 8 December 2026). The engine has that memory from its start, so on
     those devices nearly every foreground stop after the start gets the line: it names the likely cause, it does not
     measure it. (Up to 0.8.1 the mark was 1 GB, and the engine a reserve of 1,856 MB once the game ran.) Numbers only,
@@ -1945,7 +1945,7 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
 no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (`memcheck.js`: the page asks for what the engine takes at its start, a memory of
-704 MB with a 4 GB maximum, in a Worker that is ended as soon as it has answered, so that memory is gone before the
+896 MB with a 4 GB maximum, in a Worker that is ended as soon as it has answered, so that memory is gone before the
 engine's own is made; without a Worker, in the page. On an iPhone or iPad only a memory of one page with that
 maximum, in the page, as a second large memory before the download costs the tab there. An engine refused its memory
 later, at its start or when a large game grows, gets the same words, "This browser cannot run the game", with the
@@ -2008,38 +2008,40 @@ What to know about the Asyncify engine:
   (no Asyncify for the page) or `asyncifyReads` = memory keeps every save, older copy and data set file in memory, as
   before: a player with many saves can run the tab out of memory; Saved games, Download all and Delete keep the folder
   small.
-- The engine needs 704 MB of memory at its start, and more as a large game grows (Browser requirements, "The
+- The engine needs 896 MB of memory at its start, and more as a large game grows (Browser requirements, "The
   engine's memory"). An iPad with little memory refuses it, and the page says so before it downloads anything. Try it
   on a real iPad before you tell players it works there.
 
 ## The engine's memory
 
-Design, measurements and the checks: `docs/web-port/memory-reserve.md`. In short:
+Design, measurements and the checks: `docs/web-port/memory-reserve.md` (section 10 for what was built). In short:
 
 - Up to 0.8.1 the engine had the desktop's layout of guest memory: the game's heap at 0x70000000, so the
   WebAssembly memory was grown to 1,920 MB before the game's first instruction, although a new game writes about
   270 MB of it. Chrome on Windows counts every page of a WebAssembly memory against the tab once it is made, written
-  or not, and marks a tab over 800 MB; a 32-bit device seldom has 1,856 MB of address space in one piece.
+  or not; a 32-bit device seldom has 1,856 MB of address space in one piece.
 - Now the browser build has the **compact layout** (`src/recomp_rt/rt_layout.h`): its own data from 0x01000000
   (between the game's image and its stack), then the stack as before, the static block at 0x11000000, the player
-  search's zone at 0x13000000 (256 MB, one constant: `RT_ZONE_SIZE`), 16 MB of host function names and the heap from
-  0x24000000. The memory starts at **704 MB** (`-sINITIAL_MEMORY`, `host/web.c` `WEB_START`) and grows with the heap,
-  64 MB at a time. Measured in Chromium with the real engine (`test/memory-check.mjs`): 704 MB when the engine is
-  made, on the first screen, in a new game of England and after a season of it; a game of every league has 845 MB
-  in its new game and 1,010 MB after 200 game days (its heap then 354 MB). The desktop builds keep their layout.
-- The page asks the browser for those 704 MB before it downloads anything (`memcheck.js`), in a Worker that is ended
+  search's zone at 0x13000000 (256 MB, one constant: `RT_ZONE_SIZE`), the host function names, and the heap from
+  **0x30000000**. The memory starts at **896 MB** (`-sINITIAL_MEMORY`, `host/web.c` `WEB_START`) and grows with the
+  heap, 64 MB at a time. The desktop builds keep their layout.
+- Why the heap is not lower: the game's later days depend on the heap's addresses modulo 512 MB (found in a game of
+  every league: with the heap 32 MB higher or lower it was another game by day 60, with it 512 MB or 1 GB away the
+  same game). 0x30000000 is the desktop's 0x70000000 less 1 GB, so the browser plays what the desktop plays and what
+  the engine of 0.8.1 played, and a save made before goes on as it would have. The lowest place, 0x24000000, would
+  start at 704 MB and send large games another way.
+- The page asks the browser for those 896 MB before it downloads anything (`memcheck.js`), in a Worker that is ended
   as soon as it has answered, so the check's memory never lives beside the engine's.
 - The engine's own data and malloc heap have 240 MB (0x01000000 to 0x10000000). A game with changing rules holds
-  176 MB of it from its new game on (the runtime's copies of the data set's tables), the same after a season and in
-  a game of every league; without changing rules 61 MB. `host/web.c` `__wrap_sbrk` checks every growth of that heap
-  and stops the game with "the browser build's own heap is full" before a block could lie in the game's stack
-  (`test/memory-check.mjs --host-full`).
-- The game is the same in both layouts as far as the checks reach for an ordinary game (England, with or without
-  changing rules): the saves differ only in the addresses they store, each moved by its region's shift
-  (`tests/smoke/smoke_run.py --ref-moved`; the browser's own run with both layouts gave 20,213 moved addresses and
-  nothing else after 14 days; England with changing rules the same after 120). A game of every league is the same
-  for 14 days and another game after 60: its later days depend on where the heap sits (the doc's section 10). A save
-  made by either layout loads in the other.
+  176 MB of it from its new game on (the same after a season and in a game of every league; 134 MB with the Winter
+  2025 database; 61 MB without changing rules). `host/web.c` `__wrap_sbrk` checks every growth of that heap and stops
+  the game with "the browser build's own heap is full" before a block could lie in the game's stack
+  (`test/memory-check.mjs --host-full`). The memory breadcrumb carries that heap and its room, so a report shows the
+  margin.
+- The same game, checked: the saves of the two layouts differ only in the addresses they store, each moved by its
+  region's shift (`tests/smoke/smoke_run.py --ref-moved`), natively for England and for every league (120 days) and
+  in the browser itself, the engine of this layout against the same code built with the old one. A save made by
+  either layout loads in the other.
 - `-DCM0102_COMPACT_LAYOUT=OFF` builds the engine of 0.8.1 again; `memcheck.js` `ENGINE_NEED_PAGES` must then be
   0x78000000 / 65536 (`test/memcheck.test.js` holds the three numbers together).
 
@@ -2048,7 +2050,7 @@ Design, measurements and the checks: `docs/web-port/memory-reserve.md`. In short
 - Memory (`src/recomp_rt/host/web.c`, `src/recomp_rt/rt_layout.h`): WebAssembly has one memory of at most 4 GB, so a
   guest address is a memory address. The browser build has the compact layout: its own data starts at 0x01000000,
   between the game's image and its stack, and the static block, the player search's zone and the heap follow the
-  stack (0x11000000, 0x13000000, 0x24000000). The memory starts at 704 MB and grows as the game's heap grows. Every
+  stack (0x11000000, 0x13000000, 0x30000000). The memory starts at 896 MB and grows as the game's heap grows. Every
   block of the game sits where it sits on the desktop inside its region, so an address differs from the desktop's by
   one constant per region, and the game is the same ("The engine's memory").
 - Time: the game's screen loop never returns. With JSPI the runtime's sleeps hand the time to the page: the idle
@@ -2279,7 +2281,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
-  the page's check in a Worker, 704 MB when the engine is made and in a new game, its own data below the game stack,
+  the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,
   then n game days on holiday (the game saves itself and ends), with the memory and what each region holds at each
   moment. `--host-full`: only that a block too large for the engine's own region stops the game with its message.
   `--desktop-layout`: the same run for an engine with the layout of 0.8.1 (its 1,920 MB), for the numbers before and
