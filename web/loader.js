@@ -493,21 +493,22 @@ function fail(title, detail, { quiet = false } = {}) {
   overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
     <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
-    // Out of memory: the game in a new tab, from the click. noopener: a tab that knows nothing of this one gets a
-    // process of its own in WebKit (every browser of an iPhone or iPad), so none of what this tab's pages left counts
-    // against it (docs/web-port/ios-reload-memory.md). This tab then hands the game over as it does when another tab
-    // asks for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
+    // Out of memory: the game in a new tab, from the click. A tab that window.open makes runs in this tab's process in
+    // WebKit, noopener or not (measured; the owner's iPhone: the new tab was refused the same way), so the new tab
+    // goes through the hop where the site has one. This tab then hands the game over as it does when another tab asks
+    // for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
     // the game moved. The new tab waits a moment for the turn (myTurn); after a long store it offers Play here.
     'fail-newtab': () => {
       if (inApp) return;
       log('page: out of memory: the game opens in a new tab');
-      window.open(location.href, '_blank', 'noopener');
+      window.open(hopAddress() ?? location.href, '_blank', 'noopener');
       stopHere(true);
     },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
       running = false; leaving = true;
-      const go = () => location.reload();
+      // Out of memory: through the hop, for a fresh process (a reload keeps the old one), where the site has one.
+      const go = () => { if (!(outOfMemory && hopNow('Start again, out of memory'))) location.reload(); };
       storeEverything().then(() => letEngineGo()).then(go, go);
       setTimeout(go, 15000);                             // a storage that does not answer
     },
@@ -1751,6 +1752,51 @@ function aloneStarted(editor) {
   else { log(`page: the editor on its own: the data set ${editorAlone.set} is not here`); editor.open(); }
 }
 
+// ---- The hop: a fresh process for the page (docs/web-port/ios-reload-memory.md, section 8) ----
+// WebKit keeps a tab's process over a reload, and over window.open too (a tab opened from the page runs in the page's
+// process, noopener or not: measured). On the owner's iPhone that process had no room left for the engine's memory, even
+// after WebKit's own collection. A page that goes to another site and is sent straight back by a redirect lands in a
+// process of its own (measured in WebKit). The site's other address answers /hop that way (server.mjs; files.json
+// hop). So when the engine's memory is refused at the start, the page hops once by itself; and in the out-of-memory
+// box, Start again and Open in a new tab go through the hop. Not in the app on the home screen (another address may
+// leave the app), and not again within ten minutes in a tab (a hop that did not help ends in the box).
+const HOP_KEY = 'cm0102-hop', HOP_AGAIN_MS = 10 * 60e3;
+let hopBase = null;                                    // files.json hop: the site's other address, or none
+const hopTime = () => { try { return Number(tabStorage?.getItem(HOP_KEY)) || 0; } catch { return 0; } };
+function hopAddress() {
+  if (!hopBase || isStandalone()) return null;
+  const q = new URLSearchParams(location.search);
+  q.set('fresh', '1');
+  return `${hopBase}?${q}`;
+}
+// The load that came back: its address loses the hop's mark.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('fresh')) return;
+  q.delete('fresh');
+  try { history.replaceState(history.state, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+  log(`page: this load came back from the hop${hopTime() ? `, asked for ${Math.round((Date.now() - hopTime()) / 1000)} s ago` : ''}`);
+})();
+function hopNow(why) {
+  const to = hopAddress();
+  if (!to) return false;
+  try { tabStorage?.setItem(HOP_KEY, String(Date.now())); } catch { /* no note: the box's buttons still hop */ }
+  log(`page: ${why}: the page goes to the site's other address and comes back, for a fresh process`);
+  leaving = true;
+  visit.end();                                         // the page goes on its own: not a sudden stop
+  location.replace(to);
+  return true;
+}
+// The engine's memory refused at the start: once by itself. false: no hop (none here, or one was just made).
+function hopOnce() {
+  if (!hopAddress()) return false;
+  if (!tabStorage) return false;                       // no note for the tab: a hop that does not help would repeat
+  if (Date.now() - hopTime() < HOP_AGAIN_MS) { log('page: the engine\'s memory is refused after the hop too: no more hops'); return false; }
+  status(() => t('Starting again with fresh memory…'));
+  overlay(() => `<div class="row"><i class="spin"></i>${t('Starting again with fresh memory…')}</div>`);
+  return hopNow('the engine\'s memory was refused');
+}
+
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
   // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
@@ -1764,7 +1810,7 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
-    if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
+    if (OUT_OF_MEMORY.test(error)) { if (!hopOnce()) memoryRefused(error); return; }
     // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
     if (e?.notLoaded) {
       log(`page: the engine's file did not come: ${error}`);
@@ -2496,6 +2542,7 @@ async function start() {
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
   catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());

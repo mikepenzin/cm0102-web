@@ -486,6 +486,15 @@ Since one tab at a time (November 2026) the saves' vault in each browser is Inde
 `VAULT_VERSION`). A page of an earlier commit opens version 1, which the browser then refuses: that page turns the
 vault off and lists none of the player's saves. So do not deploy a commit from before it again; fix forward instead.
 
+
+## The hop (the app's fly.dev address)
+
+A site with a domain of its own (`CM_PUBLIC_URL`) keeps its `https://<your-app>.fly.dev` address working: the page
+uses it for the hop (`web/README.md`, "The engine's memory refused after reloads"): `/hop` there redirects straight
+back to `CM_PUBLIC_URL`, which gives an iPhone's page a fresh process when the engine's memory is refused. Nothing to
+set: the server names that address in `files.json` from `FLY_APP_NAME`. `CM_HOP_URL=https://<another address>/hop`
+names another one (it must be another site for a browser, and reach this server); `CM_HOP_URL=off` turns the hop off.
+
 ## If something goes wrong
 
 | What you see | What to do |

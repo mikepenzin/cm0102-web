@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Lagringene dine blir i denne nettleseren.",
   "Start again": "Start på nytt",
   "Open in a new tab": "Åpne i en ny fane",
+  "Starting again with fresh memory…": "Starter på nytt med ledig minne…",
   "Close the app and open it again": "Lukk appen og åpne den igjen",
   "Waiting for the browser to free memory…": "Venter på at nettleseren frigjør minne…",
   "Send to the developer": "Send til utvikleren",

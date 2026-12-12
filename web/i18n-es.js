@@ -257,6 +257,7 @@ export default {
   "Your saves stay in this browser.": "Tus partidas se quedan en este navegador.",
   "Start again": "Empezar de nuevo",
   "Open in a new tab": "Abrir en pestaña nueva",
+  "Starting again with fresh memory…": "Reiniciando con memoria libre…",
   "Close the app and open it again": "Cierra la app y vuelve a abrirla",
   "Waiting for the browser to free memory…": "Esperando a que el navegador libere memoria…",
   "Send to the developer": "Enviar al desarrollador",

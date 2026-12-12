@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Vos sauvegardes restent dans ce navigateur.",
   "Start again": "Relancer",
   "Open in a new tab": "Ouvrir dans un onglet",
+  "Starting again with fresh memory…": "Redémarrage avec de la mémoire libre…",
   "Close the app and open it again": "Fermez l'app et rouvrez-la",
   "Waiting for the browser to free memory…": "En attente que le navigateur libère de la mémoire…",
   "Send to the developer": "Envoyer au développeur",

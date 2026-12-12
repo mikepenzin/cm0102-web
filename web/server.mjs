@@ -533,7 +533,17 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
 export const ASYNCIFY_READS = ['webkit', 'all', 'memory'];
 // yearInvite: false for a site whose pages must not show the year story's invite (the checks' stand-in site, demo-site.mjs:
 // the other checks never meet it in its window); files.json says so. The real sites leave it on.
-export function createApp({ yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+// The site's other address for the hop (docs/web-port/ios-reload-memory.md, section 8): CM_HOP_URL, else the app's
+// fly.dev address when the site has an address of its own (CM_PUBLIC_URL) that is another one. off: none.
+export function hopFromEnv(env) {
+  const own = (env.CM_PUBLIC_URL ?? '').replace(/\/+$/, '');
+  if (!own || env.CM_HOP_URL === 'off') return null;
+  if (env.CM_HOP_URL) return env.CM_HOP_URL;
+  const fly = env.FLY_APP_NAME ? `https://${env.FLY_APP_NAME}.fly.dev` : '';
+  return fly && fly !== own ? `${fly}/hop` : null;
+}
+
+export function createApp({ hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
@@ -548,6 +558,16 @@ export function createApp({ yearInvite = true, channel = null, mainUrl = 'https:
   return http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
+      // The hop: a page of the site comes here by its other address (another site for the browser) and is sent straight
+      // back to the site's own address. WebKit gives the page that comes back a process of its own, where a reload
+      // keeps the old one and what its pages left (an iPhone out of memory after reloads). Only ever to the site's
+      // own address, whatever the query says; the query goes along (the page's own: fresh, engine).
+      if (url.pathname === '/hop') {
+        if (!canonical) { res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('no hop here\n'); return; }
+        res.writeHead(302, { Location: `${canonical}/${url.search}`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       if (wwwHost && req.headers.host === wwwHost) {     // www: the one address (the sign-in knows only that one)
         res.writeHead(301, { Location: `${canonical}${url.pathname}${url.search}`, 'Cache-Control': 'no-store' });
         res.end();
@@ -692,6 +712,7 @@ export function createApp({ yearInvite = true, channel = null, mainUrl = 'https:
           library: Boolean(library),                                       // Get a database (library.mjs)      // the footer's "Made with ♥ by" (CM_SELLER)
           stats: stats ? { mode: statsMode } : null,
           move: moveInfo,                                                  // the move to a new address (move.js)
+          hop: canonical ? hopUrl : null,                                  // the site's other address, for a fresh process (/hop above)
           release: releaseOf(inv),
           game: inv.game,                                                  // the release of the engines (preview.mjs)
           channel,                                                         // 'preview' on the Club Legends preview
@@ -1019,7 +1040,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   cloudEnd?.start();
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null,
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null, hopUrl: hopFromEnv(process.env),
     // A shared year card's short link (yearlink.mjs, made above): its figures kept 90 days in the store.
     yearLink });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));
