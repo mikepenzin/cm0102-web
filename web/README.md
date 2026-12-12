@@ -2045,7 +2045,8 @@ What to know about the Asyncify engine:
   (`ui.js`, mountBusy; it goes again at the player's input and when the engine works more than 8 ms between two
   sleeps; `?busyrest=0`), and the sound's node, which is taken off its output after 3 seconds of silence while the
   page asks SDL for the blocks itself, and goes back on at the first block that sounds, which is kept and played
-  (`ui.js`, restingSound; `?soundrest=0`). `test/idlerest.test.js`, and page-check.cjs's JSPI case with the browser's
+  (`ui.js`, restingSound; `?soundrest=0`). Never in a hidden tab: there the mixer is silent while its voices play, the
+  game waits for a sound to end, and the page's timers are too slow to ask in its place. `test/idlerest.test.js`, and page-check.cjs's JSPI case with the browser's
   real sound nodes. `?ticksleep=0` in
   the address takes the engine's own sleep for every length, to compare. JSPI engine only.
 - Files: the page puts the game files into Emscripten's file system before `main` starts; the runtime's POSIX host

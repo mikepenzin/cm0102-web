@@ -275,6 +275,15 @@ first block that is not all zero is kept; the node goes back on its output and i
 every later event asks SDL as before. So a sound has every sample, in order, through SDL's own node. A context that
 is suspended is not asked (no event came then either). JSPI engine only; `?soundrest=0` gives the old behaviour.
 
+**No rest in a hidden tab** (review C108). A hidden tab lacks focus, so the mixer writes zeros while its voices
+play (`dsound.c` `mix`, `muted`), and the game waits for a sound to end: `Match_Events::is_line_finished` 0x6d8c70
+calls `ScreenManager::is_sound_playing` 0x8029f0 (at 0x6d8cc0), which asks the buffer's status through 0x84cc80. The
+page's asking runs on a timer, and Chrome runs a hidden page's timers once a second and, after five minutes, once a
+minute; the node's events are not timers. The first version rested there too and asked for 500 of the 12,920 blocks
+of five such minutes, so a commentary line with a sound would have lasted about 26 times as long. Now the node goes
+back on its output when the tab is hidden (`visibilitychange`, and at the page's next ask), and silence in a hidden
+tab starts no rest. A hidden tab is collected by Chrome (section 4, "Really hidden"), so this costs no memory.
+
 What differs for a player: a sound that follows 3 seconds or more of silence starts later by the wait for the node's
 next event, one to two blocks (23 to 46 ms at 44.1 kHz) plus up to 12 ms of the page's asking. A sound that follows
 another within 3 seconds is exactly as before.
@@ -310,7 +319,9 @@ player reads is changed), WebKit, Android, a sound of the real game. The page ch
 sleep runs; it now asks that in view the engine's own sleep is *not* called and exactly one 4 ms timer ticks, and that
 `?ticksleep=0` gives the old behaviour. Run against the page with the old sleep, the first of these fails (`{"sleeps":5,"made":0,"ticks":0}`).
 
-What a player can no longer see or do after it: nothing. The game runs as before; a hidden tab is as before.
+What a player can no longer see or do after it: nothing. The game runs as before. In a hidden tab the sound does not rest
+(C108 above), so the game's sounds and its waits for them are as before; the busy sign may rest there, where no one
+sees it, and goes at the first input as in view.
 
 ## 7. Proposed next steps (not built)
 

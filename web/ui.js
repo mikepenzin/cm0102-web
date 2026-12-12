@@ -153,7 +153,7 @@ export function workerTimer(makeWorker = () => new Worker(URL.createObjectURL(ne
 // restingSound wraps one node; quietSound wraps every output node an AudioContext makes from now on.
 export const SOUND_REST_MS = 3000;
 export function restingSound(node, { frames, channels, rate, restAfter = SOUND_REST_MS, state = () => 'running', hidden = () => false,
-  now = () => performance.now(), set = (f, ms) => setInterval(f, ms), clear = (id) => clearInterval(id) }) {
+  now = () => performance.now(), set = (f, ms) => setInterval(f, ms), clear = (id) => clearInterval(id), watch = () => {} }) {
   let proto = node, own = null;
   while (proto && !(own = Object.getOwnPropertyDescriptor(proto, 'onaudioprocess'))) proto = Object.getPrototypeOf(proto);
   if (!own?.set) return null;
@@ -178,8 +178,8 @@ export function restingSound(node, { frames, channels, rate, restAfter = SOUND_R
   function peek() {
     const t = now();
     if (live || !handler || state() !== 'running') { due = t; return; }
-    const most = hidden() ? 100 : 4;                  // a hidden tab's timer comes once a second; a held thread loses blocks, as events did
-    if (t - due > most * blockMs) due = t - most * blockMs;
+    if (hidden()) { wake(); return; }
+    if (t - due > 4 * blockMs) due = t - 4 * blockMs; // a held thread loses blocks, as events did
     while (!live && t - due >= blockMs) { due += blockMs; pull(); }
   }
   own.set.call(node, (e) => {
@@ -188,8 +188,13 @@ export function restingSound(node, { frames, channels, rate, restAfter = SOUND_R
     if (kept) { for (let c = 0; c < channels; c++) e.outputBuffer.getChannelData(c).set(kept[c]); kept = null; return; }
     handler.call(node, e);
     for (let c = 0; c < channels; c++) if (!quiet(e.outputBuffer.getChannelData(c))) { silent = 0; return; }
+    if (hidden()) { silent = 0; return; }
     if (++silent >= restBlocks && outs.length) rest();
   });
+  // No rest in a hidden tab (review C108). There the mixer writes zeros while its voices play (no focus), the game
+  // waits for a sound to end (a commentary line), and a hidden page's timers come once a second, then once a minute:
+  // only the node's events keep the audio's rate. Chrome collects a hidden tab, so nothing piles up there.
+  watch(() => { if (hidden() && !live) wake(); });
   Object.defineProperty(node, 'onaudioprocess', { configurable: true, get: () => handler, set: (f) => { handler = typeof f === 'function' ? f : null; } });
   node.connect = (...a) => { outs.push(a); return live ? connect(...a) : a[0]; };
   node.disconnect = (...a) => { outs.length = 0; if (!live) wake(); return disconnect(...a); };
@@ -202,7 +207,8 @@ export function quietSound(scope = globalThis) {
   proto.createScriptProcessor = function (frames, ins, outs) {
     const node = real.call(this, frames, ins, outs);
     try {
-      if (!ins && outs) restingSound(node, { frames: node.bufferSize, channels: outs, rate: this.sampleRate, state: () => this.state, hidden: () => scope.document?.hidden });
+      if (!ins && outs) restingSound(node, { frames: node.bufferSize, channels: outs, rate: this.sampleRate, state: () => this.state, hidden: () => scope.document?.hidden,
+        watch: (f) => scope.document?.addEventListener?.('visibilitychange', f) });
     } catch { /* the node as the browser made it */ }
     return node;
   };
