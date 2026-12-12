@@ -329,3 +329,17 @@ test('the tracker tells whether the game is saving now (the year ledger waits fo
   t = 10000;
   assert.equal(old.saving(), false);
 });
+
+// The engine's own heap and its room (host/web.c rt_web_host_top, rt_web_host_room; the compact layout gives it
+// 240 MB, and past them the game stops): in the breadcrumb, so a stop's report shows the margin.
+test('the breadcrumb has the engine\'s own heap and its room, and the report line says both', () => {
+  const module = { _rt_web_memory_size: () => 704 * MB, _rt_web_heap_mark: () => 106 * MB, _rt_web_host_top: () => 176 * MB, _rt_web_host_room: () => 240 * MB };
+  const c = memoryCrumb({ module, perf: {}, phase: 'in game', now: 5 });
+  assert.equal(c.hostTop, 176 * MB);
+  assert.equal(c.hostRoom, 240 * MB);
+  const [line] = crumbLines({ crumb: c }, 5);
+  assert.match(line, /engine's own heap 176 MB of 240 MB/);
+  // An engine built before these calls: the breadcrumb is as it was.
+  const older = memoryCrumb({ module: { _rt_web_memory_size: () => 1920 * MB }, perf: {}, phase: 'in game', now: 5 });
+  assert.equal('hostTop' in older, false);
+});

@@ -169,6 +169,10 @@ EMSCRIPTEN_KEEPALIVE uint32_t rt_web_heap_mark(void) { return rt_heap_top() - RT
 /* The engine's memory (the WebAssembly memory, which grows with the guest heap), and the size of the save that the
  * game loaded last (season.c load_game notes it: rt_web_note_save_loaded), for the same breadcrumb. */
 EMSCRIPTEN_KEEPALIVE uint32_t rt_web_memory_size(void) { return (uint32_t)emscripten_get_heap_size(); }
+/* The engine's own heap: how far it has grown above the start of its region, and the region's room, for the same
+ * breadcrumb: the reports of players' stops then show the margin below WEB_HOST_LIMIT (__wrap_sbrk). */
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_host_top(void) { return (uint32_t)(uintptr_t)sbrk(0) - WEB_GLOBAL_BASE; }
+EMSCRIPTEN_KEEPALIVE uint32_t rt_web_host_room(void) { return WEB_HOST_LIMIT - WEB_GLOBAL_BASE; }
 static uint32_t save_loaded;
 void rt_web_note_save_loaded(const char *host_path)
 {

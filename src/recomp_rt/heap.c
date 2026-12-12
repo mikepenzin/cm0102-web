@@ -42,6 +42,8 @@ void rt_guard_heap_top(uint32_t top);   /* rt.c: the test switch RECOMP_GUARD fo
 #define HEAP_GREW() rt_guard_heap_top(heap_top)
 #endif
 
+_Static_assert(RT_HEAP_ARENA == RT_LAYOUT_ARENA, "rt_layout.h has another size for the heap's arena");
+
 int rt_heap_bump = 0;
 static uint32_t heap_top = RT_HEAP_BASE;
 static uint32_t carve_addr, carve_room;         /* after the join at the end of the arena: the span that small

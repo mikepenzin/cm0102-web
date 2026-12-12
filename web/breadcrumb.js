@@ -9,7 +9,7 @@ import { ENGINE_NEED_PAGES, PAGE } from './memcheck.js';
 export const PHASES = ['download', 'initialising', 'in game', 'saving', 'loading save', 'editor open', 'editor writing'];
 // The fields of a breadcrumb, each a number but the phase.
 // players, editorBytes: the data set or save open in the editor (players) and the bytes the editor writes (Squad Hub).
-export const CRUMB_FIELDS = ['wasm', 'heapTop', 'jsUsed', 'jsLimit', 'loaded', 'writing', 'players', 'editorBytes', 'phase', 'at'];
+export const CRUMB_FIELDS = ['wasm', 'heapTop', 'hostTop', 'hostRoom', 'jsUsed', 'jsLimit', 'loaded', 'writing', 'players', 'editorBytes', 'phase', 'at'];
 
 // The phase of the visit mark's step (lastvisit.js): saving while the game writes a save.
 export function phaseOf(step, saving = false) {
@@ -28,6 +28,8 @@ export function memoryCrumb({ module = null, perf = globalThis.performance, phas
   const put = (k, v) => { const n = num(v); if (n !== undefined && (n > 0 || k === 'at')) out[k] = n; };
   try { put('wasm', module?.HEAPU8?.buffer?.byteLength ?? (typeof module?._rt_web_memory_size === 'function' ? module._rt_web_memory_size() >>> 0 : undefined)); } catch { /* no engine yet */ }
   try { if (typeof module?._rt_web_heap_mark === 'function') put('heapTop', module._rt_web_heap_mark() >>> 0); } catch { /* an older engine */ }
+  // The engine's own heap and its room (host/web.c: 240 MB in the compact layout; past it the game stops).
+  try { if (typeof module?._rt_web_host_top === 'function') { put('hostTop', module._rt_web_host_top() >>> 0); put('hostRoom', module._rt_web_host_room() >>> 0); } } catch { /* an older engine */ }
   const m = perf?.memory;
   put('jsUsed', m?.usedJSHeapSize);
   put('jsLimit', m?.jsHeapSizeLimit);
@@ -60,6 +62,7 @@ const memoryParts = (c) => {
   const parts = [];
   if (c.wasm) parts.push(`engine memory ${mb(c.wasm)}`);
   if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
+  if (c.hostTop) parts.push(`engine's own heap ${mb(c.hostTop)}${c.hostRoom ? ` of ${mb(c.hostRoom)}` : ''}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
   return parts;
 };

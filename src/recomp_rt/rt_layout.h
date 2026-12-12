@@ -65,4 +65,30 @@
 
 #endif
 
+/* The regions must not overlap (the desktop's zone inside RT_HOST_FROM to RT_HOST_TO is the one known overlap, above).
+ * RT_LAYOUT_IMAGE_END: the end of cm0102.exe's image (0x00400000 and its SizeOfImage 0x009E7000), with room.
+ * The stack's numbers are win/main.c's GAME_STACK_BASE and GAME_STACK_SIZE; the arena's size rt_host.h's RT_HEAP_ARENA. */
+#define RT_LAYOUT_IMAGE_END 0x00E00000u
+#define RT_LAYOUT_STACK_BASE 0x10000000u
+#define RT_LAYOUT_STACK_END 0x11000000u
+#define RT_LAYOUT_ARENA 0x7F000000u
+#if RT_LAYOUT_COMPACT
+_Static_assert(RT_LAYOUT_IMAGE_END <= RT_HOST_FROM, "the engine's own region starts inside the game's image");
+_Static_assert(RT_HOST_TO <= RT_LAYOUT_STACK_BASE, "the engine's own region reaches the game stack");
+_Static_assert(RT_LAYOUT_STACK_END <= RT_STATIC_BASE, "the static block starts inside the game stack");
+_Static_assert(RT_STATIC_BASE + RT_STATIC_SIZE <= RT_ZONE_BASE, "the zone starts inside the static block");
+_Static_assert(RT_ZONE_BASE + RT_ZONE_SIZE <= RT_HOST_FN_BASE, "the host function names start inside the zone");
+_Static_assert(RT_HOST_FN_BASE + 0x1000u <= RT_HEAP_BASE, "the heap starts inside the host function names");
+/* Each region moves from its desktop place by a multiple of 16 MB, so an address changes in its top byte only and
+ * the comparer of smoke_run.py --ref-moved can tell a moved address from any other change. */
+_Static_assert((0x70000000u - RT_HEAP_BASE) % 0x01000000u == 0 && (0x60000000u - RT_STATIC_BASE) % 0x01000000u == 0 &&
+               (0x50000000u - RT_ZONE_BASE) % 0x01000000u == 0 && (0x63000000u - RT_HOST_FN_BASE) % 0x01000000u == 0,
+               "a region moves by an amount that is no multiple of 16 MB");
+#else
+_Static_assert(RT_LAYOUT_STACK_END <= RT_ZONE_BASE && RT_ZONE_BASE + RT_ZONE_SIZE <= RT_STATIC_BASE &&
+               RT_STATIC_BASE + RT_STATIC_SIZE <= RT_HOST_FN_BASE && RT_HOST_FN_BASE + 0x1000u <= RT_HEAP_BASE,
+               "the desktop layout's regions overlap");
+#endif
+_Static_assert((unsigned long long)RT_HEAP_BASE + RT_LAYOUT_ARENA <= 0xF0000000ull, "the heap's arena reaches the standard handles");
+
 #endif
