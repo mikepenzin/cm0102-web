@@ -102,3 +102,31 @@ becomes a pill with a ✕, above the start box and in the bar. **Two findings, b
   - the bar and the pill in all ten languages at 601, 640, 700, 720, 721, 780, 840 and 900 px;
   - the pill's spans from 1440 to 601 px;
   - `#bar.compact` with the pill and with it closed, from 1440 to 900 px in steps of 20, in en, de and pt.
+
+## Follow-up review of 02688d4c — 2026-12-12 23:47 UTC
+
+Commit 02688d4c (163222b4..02688d4c). No fix answer was written in this file. The orchestrator's message names this
+commit as the fix for the page-check failure, which is C116.
+
+### Reviewer verdict on C116 (2026-12-12 23:47 UTC): Fixed
+
+- `web/layout.js:127` now counts `button:not([hidden]):not(#year-pill button)`. That leaves the pill's two buttons out
+  of the full-screen column length. The pill is never shown in full screen (`web/index.html:216`), so none of the
+  bar's real buttons is left out.
+- `:not()` with a selector list or a complex selector is Selectors Level 4. Every browser the page supports has it:
+  Safari 9, Chrome 88 and Firefox 84 onwards.
+- CI run 49040930503 on 02688d4c: all 6 jobs success. Page check: "ok full screen on a phone held sideways: the buttons
+  are a column beside the game, over none of it" (side bar 48 x 300 at x 757). The same check failed on 163222b4
+  (CI run 49038777504, and my local run). That is the fail-first.
+- 02688d4c also brings the comment at `web/features.js:88` up to date ("the pill"); there is no behaviour change.
+
+### C115: still open
+
+02688d4c does not touch `web/index.html`:
+- The pill's ▶ and words are still hidden by `#bar button span` in the 720 px media query (`web/index.html:75`) and by
+  `#bar.compact button span` (`:77`).
+- The open button still has no `aria-label`.
+
+So on screens from 601 px to about 1140 px wide, the pill in the bar is still an empty shape with a ✕, and the bar
+still drops the other buttons' names from 1140 px instead of 960 px while the pill shows (see C115 above). The
+suggested fix and test stand.
