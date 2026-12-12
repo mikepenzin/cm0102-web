@@ -125,9 +125,11 @@ statistics took, which reads as a blank page.
 Server (`cloud.mjs`, `server.mjs`):
 - `snapshot(prefix)`: the store's list names each record's version (ETag); only a new or changed record is read.
   `accounts()`, `memberships()` and the links use it; calls at the same moment share one pass.
-- `plansOf(subs)`: every account's level from those lists. The records go into the minute's memory `planOf` reads, so
-  the levels are worked out by `planOf` itself. A record this server read or wrote after the list was asked stays; one
-  the list could not read is read by `planOf` (which says `readFailed` when that fails too).
+- `plansOf(subs)`: every account's level from those lists. The records are handed to `planOf` as its reads, so the
+  levels are worked out by `planOf` itself, and nothing of the list goes into the minute's memory that sign-in and
+  the players' gates read (review C111: the first version wrote them there, and a list asked before an account was
+  deleted put the account back for a minute). A record the list could not read is read from the store, fresh
+  (`planOf` says `readFailed` when that fails too).
 - `/api/admin/stats` has an `ETag` (a hash of everything but the time of the answer) and answers 304; the admin lists
   go out packed (gzip) to a client that asks for it.
 
@@ -151,6 +153,11 @@ after the tab that shows, and "Updated 12:34" is the time of the last check when
   the draw itself reads its entries through the same function.
 - **The first request after a server start** reads every record once: 5 s for 2,000 accounts at 30 ms. Over 45 s
   (some 18,000 accounts) the page would give up and ask again; the server keeps reading, so the second request is fast.
+  That pass reads five kinds of record 16 at a time each, so up to 80 store reads at once beside the players'
+  traffic, once after a start (the 6-hourly membership sweep makes the same pass).
 - **The store's list** is trusted to show a write at once (S3 and Tigris say so within a region). A list that lagged
-  would show a level a moment old until the next refresh.
+  would show the admin a level a moment old until the next refresh. It changes nothing a player gets: only the admin's
+  answer is made from the list.
+- **A record the store fails to give** is missing from the admin's lists (People's accounts with no play, Members)
+  for that answer, and read again at the next; its level is still read from the store.
 - The live site's real counts: the People, Members and Draw counts in the tabs would say how close this data is.

@@ -444,8 +444,9 @@ a row that says what it said keeps its elements, with what the admin typed, chos
 click starts at its top; Back and Forward return to a tab where it was left; an address of no tab opens Overview.
 On the server the accounts, gifts, links, prizes and memberships come from the store's lists (`cloud.mjs` `snapshot`:
 one request for each 1000 objects names each record's version, and only a new or changed record is read), and every
-account's level is worked out from them by `planOf` itself (`plansOf`), so the lists are as fresh as a read of each
-record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
+account's level is worked out from them by `planOf` itself (`plansOf`: the list's records are its reads for that
+answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
+of each record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
 `test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin

@@ -476,18 +476,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       p = buf ? JSON.parse(buf.toString()) : null;
       prizes.set(sub, { prize: p, at: Date.now() });
     }
-    return p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null;
+    return prizeNow(p);
   }
+  const prizeNow = (p) => (p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null);
+  // What planOf reads, each from the store or the minute's memory. plansOf (the admin page) gives its own, from the
+  // store's lists, so the admin's answer never goes through, or into, the memory that sign-in and the gates read.
+  const READS = { account, grant, memberLink, memberAt, prize };
 
   // at: the time the Christmas week is judged at (an admin's pretend day); asPlayer: the account as a player without a
   // level of its own (the pretend: what a player sees that day). Neither changes a gate of the server: /api/me only.
-  async function planOf(user, fresh = false, { at = clock(), asPlayer = false } = {}) {
+  async function planOf(user, fresh = false, { at = clock(), asPlayer = false, reads = READS } = {}) {
     let a = null, g = null, m = null, won = null, readFailed = false;   // readFailed: a part not read, the level may be low
-    try { a = await account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
+    try { a = await reads.account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
     let paid = null;
-    try { m = await member(user.email, fresh); } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
+    try { m = coffee && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
     if (running(m)) {
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
@@ -495,15 +499,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // A membership an admin linked to this account (another email at Buy Me a Coffee): the same, as its paid level.
     let lm = null;
     try {
-      const l = await memberLink(user.sub, fresh);
-      lm = l ? await memberAt(memberKeyOf(l.member), fresh) : null;
+      const l = await reads.memberLink(user.sub, fresh);
+      lm = l && coffee ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
     } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
     if (running(lm)) {
       const pl = memberLevel(lm);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: lm.until, cancelAt: lm.cancelAt, linked: true };
     }
-    try { g = await grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
-    try { won = await prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
+    try { g = await reads.grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
+    try { won = await reads.prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
@@ -529,42 +533,34 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
-  async function planOfSub(sub, fresh = true) {
-    const a = await account(sub, fresh);
+  async function planOfSub(sub, fresh = true, reads = READS) {
+    const a = await reads.account(sub, fresh);
     if (!a) return null;
-    const p = await planOf({ sub, email: a.email }, fresh);
+    const p = await planOf({ sub, email: a.email }, fresh, { reads });
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
       known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
       prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed };
   }
   // The admin page's People: the level of each of these accounts, Map google id -> what planOfSub gives. The records
-  // come from the lists above (snapshot): each goes into the minute's memory that planOf reads, so the levels are
-  // worked out by planOf itself, with no read of the store for an account. A record this server read or wrote after
-  // the list was asked (a gift just given here) stays as it is; one the list could not read is read by planOf.
+  // come from the lists above (snapshot) and are handed to planOf as its reads, so the levels are worked out by planOf
+  // itself with no read of the store for an account, and nothing of the list goes into the minute's memory that
+  // sign-in and the players' gates read (review C111: a list asked before an account was deleted put the account
+  // back there for a minute). A record the list could not read is read from the store, as before the lists.
   async function plansOf(subs) {
     const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/'), snapshot('grants/'), snapshot('links/'), snapshot('prizes/'),
       coffee ? snapshot('members/') : null]);
-    const prime = (map, id, field, snap, key) => {
-      if (snap.failed.has(key)) return;
-      const c = map.get(id);
-      if (c && c.at > snap.at) return;
-      const v = snap.records.get(key);
-      map.set(id, { [field]: v ? structuredClone(v) : null, at: Date.now() });
+    const from = (snap, key, read) => (snap && !snap.failed.has(key) ? snap.records.get(key) ?? null : read());
+    const reads = {
+      account: (sub) => from(acc, accountKey(sub), () => account(sub, true)),
+      grant: (sub) => from(gr, grantKey(sub), () => grant(sub, true)),
+      memberLink: (sub) => from(li, linkKey(sub), () => memberLink(sub, true)),
+      memberAt: (key) => from(me, key, () => memberAt(key, true)),
+      prize: async (sub) => (pr.failed.has(`prizes/${sub}.json`) ? prize(sub, true) : prizeNow(pr.records.get(`prizes/${sub}.json`) ?? null)),
     };
-    for (const sub of subs) {
-      prime(accounts, sub, 'account', acc, accountKey(sub));
-      prime(grants, sub, 'grant', gr, grantKey(sub));
-      prime(memberLinks, sub, 'link', li, linkKey(sub));
-      prime(prizes, sub, 'prize', pr, `prizes/${sub}.json`);
-      if (!me) continue;
-      const email = normalEmail(accounts.get(sub)?.account?.email), linked = memberLinks.get(sub)?.link?.member;
-      if (email) prime(members, memberKey(email), 'member', me, memberKey(email));
-      if (linked) prime(members, memberKeyOf(linked), 'member', me, memberKeyOf(linked));
-    }
     const out = new Map();
     for (const sub of subs) {
-      try { out.set(sub, await planOfSub(sub, false)); } catch { out.set(sub, null); }
+      try { out.set(sub, await planOfSub(sub, false, reads)); } catch { out.set(sub, null); }
     }
     return out;
   }
