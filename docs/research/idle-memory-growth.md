@@ -33,8 +33,10 @@ is on main.
   sources go too.
 - Two smaller sources, **now also changed on this branch** (section 6): the busy sign's animation (about 1.5 MB a
   minute in the game) and the sound's `AudioProcessingEvent`s (about 0.5 MB a minute). The busy sign rests while
-  nothing happens, and the sound's node gets no events while nothing sounds. With all three the idle heap is flat
-  (8 minutes: 666.3 → 667.0 MB; the 120-minute run is added when it ends).
+  nothing happens, and the sound's node gets no events while nothing sounds. With all three, 120 minutes idle: 666.4 MB
+  at minute 2, 684.8 MB at minute 120 (0.16 MB a minute, against 6 before any change and 2.4 with the timer fix
+  alone), no collection by Chrome, and 670.5 MB after a forced one. Not exactly flat: what is left is the page's own
+  housekeeping (below). At this rate the heap reaches the size at which Chrome collected (236 MB) after about 40 hours.
 
 ## 1. How it was measured
 
@@ -277,8 +279,34 @@ What differs for a player: a sound that follows 3 seconds or more of silence sta
 next event, one to two blocks (23 to 46 ms at 44.1 kHz) plus up to 12 ms of the page's asking. A sound that follows
 another within 3 seconds is exactly as before.
 
-**Checks run on this branch**: `npm test` in `web/` (668 tests, 0 failed; `test/ticktimer.test.js` is new);
-`page-check.cjs` (177 ok, no FAIL; main: 176) and `whatsnew-check.mjs` (all ok). The page check's JSPI case is changed: it asked that the stand-in engine's own
+**120 minutes with all three** (real engine, a new game left on its first screen, the window in view and in focus;
+the same probe as the run above). The busy sign rested at every one of the 120 samples (no animation running), no
+page error.
+
+| Minute | Timer fix alone, MB | All three, MB | `blink_gc` objects, all three, MB |
+|---|---|---|---|
+| 2 | 665.4 | 666.4 | |
+| 20 | 704.0 | 667.9 | 3.3 |
+| 40 | 751.1 | 671.1 | 5.1 |
+| 60 | 798.5 | 674.1 | 6.9 |
+| 80 | 845.8 | 677.7 | 8.8 |
+| 100 | 893.3 | 681.0 | 10.8 |
+| 120 | 907.5 (after Chrome's collection) | 684.8 | 12.6 |
+| after a forced collection | | 670.5 | 1.7 |
+
+`DOMTimer`, `ScheduledAction` and `AudioProcessingEvent` are 0 in every dump. The rise is 18.4 MB in 118 minutes,
+0.16 MB a minute: `blink_gc` objects 0.09 (dead: a forced collection frees them), `malloc` 0.07 (81.1 → 89.1, 85.5
+after the collection), V8 0.03. At minute 120 the largest classes are `Event` 1.8 MB, `IDBTransaction` 1.6,
+`IDBRequest` 0.9, `IDBAny` 0.5, the `LockManagerSnapshot` of `navigator.locks.query()` 0.3: the page's own regular
+work on the browser's storage while a game runs (`loader.js`: `sync` every 15 s, and the question "is the turn still
+this tab's" before each write, `stillMine`), not the engine. It was there before any change, under the larger sources.
+It is not changed here: it is the saves' path.
+
+**Checks run on this branch** (on the code with all three changes): `npm test` in `web/` (675 tests, 0 failed, 6
+skipped; `test/ticktimer.test.js` and `test/idlerest.test.js` are new); `page-check.cjs` (183 ok, no FAIL; main: 176)
+and `whatsnew-check.mjs` (all ok). The same game, old page (`?ticksleep=0&busyrest=0&soundrest=0`) against new: 14
+days, 111 files the same; 60 days, 112 files the same. Not run: the other browser checks, `i18n-check` (no text a
+player reads is changed), WebKit, Android, a sound of the real game. The page check's JSPI case is changed: it asked that the stand-in engine's own
 sleep runs; it now asks that in view the engine's own sleep is *not* called and exactly one 4 ms timer ticks, and that
 `?ticksleep=0` gives the old behaviour. Run against the page with the old sleep, the first of these fails (`{"sleeps":5,"made":0,"ticks":0}`).
 
@@ -299,7 +327,10 @@ What a player can no longer see or do after it: nothing. The game runs as before
    sleep after some seconds without input (16 ms) would cut both. Engine code: its own branch, same-save checks.
 6. **The hidden tab's worker sleep** runs 890 times a second. Holding it to 4 ms would cost nothing in speed for an
    idle game; for a holiday in a hidden tab it would slow the days, so it needs a measurement first.
-7. A check on a real Android phone (chrome://inspect, a memory-infra trace or `chrome://tracing`) of the unfixed and
+7. **The page's storage housekeeping** while idle (0.09 MB a minute of dead `IDBRequest`, `IDBTransaction`, `Event`
+   and lock snapshots, section 6): what is left of the idle growth. `sync` every 15 s could skip its reads while the
+   engine has written nothing since the last one. Saves and sync: its own branch and review.
+8. A check on a real Android phone (chrome://inspect, a memory-infra trace or `chrome://tracing`) of the unfixed and
    the fixed page: is the idle growth there, and when does Chrome collect.
 
 ## Needs the owner
