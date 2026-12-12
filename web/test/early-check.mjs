@@ -278,14 +278,17 @@ try {
       after.filter((r) => /new/.test(r)).length === 1 && /free@example\.com new 2\.0 h/.test(after.find((r) => /new/.test(r))) && after.length === before.length, JSON.stringify(after));
     // A row whose place changes (the person seen last goes to the top): it moves, the others stay the elements they were.
     await mark();
-    const lastOne = (await rows()).at(-1).split(' ')[0];
+    const lastOne = (await rows()).at(-1).split(' ')[0], firstOne = (await rows())[0].split(' ')[0];   // the first one's hours change too, in its place
     mode = { hold: null, change: (d) => { d.totals.people = 334; const x = d.people.find((q) => q.email === lastOne); x.last = Date.now() + 5000; x.seconds += 7200;
-      d.people.find((q) => q.email === 'free@example.com').seconds += 7200; return d; } };
+      d.people.find((q) => q.email === 'free@example.com').seconds += 7200;      // as it was in the step before
+      d.people.find((q) => q.email === firstOne).seconds += 36000; return d; } };
+    await p.evaluate(() => { window.put = 0; new MutationObserver((l) => { for (const m of l) window.put += m.addedNodes.length; }).observe(document.getElementById('people'), { childList: true }); });
     await p.click('#refresh');
     await p.waitForFunction(() => document.getElementById('n-people').textContent === '334');
     const moved = await rows();
+    check('People: only the row that moved and the row that changed are put into the table', await p.evaluate(() => window.put) === 2, `${await p.evaluate(() => window.put)} rows put in`);
     check('People: a person seen just now moves to the top; the rows in between keep their elements, in their order',
-      moved.length === after.length && moved[0].startsWith(`${lastOne} new`) && moved.slice(1).every((r) => /kept/.test(r))
+      moved.length === after.length && moved[0].startsWith(`${lastOne} new`) && moved[1].startsWith(`${firstOne} new`) && moved.slice(2).every((r) => /kept/.test(r))
       && JSON.stringify(moved.slice(1).map((r) => r.split(' ')[0])) === JSON.stringify(after.slice(0, -1).map((r) => r.split(' ')[0])), JSON.stringify(moved));
     // Nothing changed: the server says so (304), and nothing is drawn again.
     mode = { hold: null, change: null };

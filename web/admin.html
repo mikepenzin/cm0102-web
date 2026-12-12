@@ -395,6 +395,8 @@ function setRows(tbody, rows) {
   // Another order, or rows that came or went: each element is put in its place only if it is not there already, so
   // the rows that stay where they are are not taken out and put back (that laid the whole table out again: with
   // "Show all", twice its memory until the browser collected the old one).
+  for (const [old] of changed) old.nodes.forEach((n) => n.remove());           // first, so the walk meets only rows that stay
+  for (const [key, row] of had) if (!next.has(key)) row.nodes.forEach((n) => n.remove());
   let at = tbody.firstChild;
   for (const row of next.values()) for (const node of row.nodes) { if (node === at) at = at.nextSibling; else tbody.insertBefore(node, at); }
   while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
