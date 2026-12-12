@@ -320,3 +320,31 @@ Measuring it is optional: the browser is the side that matches the original.
 **What a player can no longer see or do:** nothing new at this head. The start is 896 MB instead of 704; no text,
 screen or option changes. A device that gave 704 MB but not 896 MB would be refused at the start, but 0.8.1 asked for
 1,856 MB, so no such device ran the game before either.
+
+### Reviewer verdict (2026-12-12 06:41 UTC): Fixed
+
+Checked at 53ce466e (`docs/web-port/memory-reserve.md` summary and section 11, point 2; `web/README.md`, "The engine's
+memory"). Point 2 now says what C107 asked for:
+- the same game only while the heap stays below 256 MB;
+- past that, another course than both the desktop and 0.8.1's browser (both cross 0x80000000, the new engine does not);
+- that this is separate from the 512 MB rule;
+- whom it reaches, with the measured heaps;
+- that the browser is then the side that matches the original;
+- the one native run that would show the size of it, not run.
+
+The comparer change (`smoke_run.py` `moved_words`, the "a number less a heap address" kind, at most `NEGATED_MAX` 4
+in a save):
+- `moved_words_check.py`: all ok here.
+- The observed word passes as the new kind (0x8C9C0001 to 0xCC9C0001). A second changed byte beside it is still a
+  difference. The count is summed over the save's files before the cap applies (`moved_compare`).
+
+R4 (not a finding): the new kind has no range test. Any word whose only change is its top byte raised by 0x40 counts as
+one. In a probe, `0x00000020` to `0x40000020` (a plain number) passed, and so did a single packed byte changed from 0x10
+to 0x50. So a real divergence of one to four such bytes would pass, while a larger one still fails on its other bytes.
+A cheap tightening that the observed word meets: also require that the negated reference word, `(-ref) & 0xffffffff`,
+lie in the reference's heap region. For the observed word, -0x8C9C0001 = 0x7363FFFF, which is in the heap. Not
+required for the merge.
+
+All findings on this branch (C105, C106, C107) are now Fixed. Still open as recommendations, not findings: the
+live-match and screen checks (`--match`, `same_save_views`) before `--promote`, and the owner's points 1 to 6 of
+section 11.
