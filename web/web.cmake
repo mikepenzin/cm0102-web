@@ -23,7 +23,7 @@ endif()
 # size before the download; web/test/memcheck.test.js fails when the three do not agree.
 if(CM0102_LAYOUT_IS_COMPACT)
     set(CM0102_WEB_GLOBAL_BASE 16777216)       # 0x01000000: between the PE image and the game stack
-    set(CM0102_WEB_INITIAL_MEMORY 738197504)   # 704 MB: the heap's base 0x24000000 and 128 MB; it grows with the heap
+    set(CM0102_WEB_INITIAL_MEMORY 939524096)   # 896 MB: the heap's base 0x30000000 and 128 MB; it grows with the heap
 else()
     set(CM0102_WEB_GLOBAL_BASE 553648128)      # 0x21000000: the free gap of the desktop layout, as up to 0.8.1
     set(CM0102_WEB_INITIAL_MEMORY 805306368)   # 768 MB; host/web.c grows it to 1,920 MB (the heap at 0x70000000)

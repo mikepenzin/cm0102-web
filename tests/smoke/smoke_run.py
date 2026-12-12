@@ -601,7 +601,7 @@ REF_BUILD = None
 # other way round; or the regions themselves, "lo:hi:shift,..." in hex (a layout with another zone size).
 LAYOUT_SHIFTS = {
     # (name, from, to, shift): the reference build's addresses from..to are at + shift in this build
-    "desktop-compact": [("heap", 0x70000000, 0xEF000000, 0x24000000 - 0x70000000),
+    "desktop-compact": [("heap", 0x70000000, 0xEF000000, 0x30000000 - 0x70000000),
                         ("static block", 0x60000000, 0x62000000, 0x11000000 - 0x60000000),
                         ("zone", 0x50000000, 0x60000000, 0x13000000 - 0x50000000),
                         ("host functions", 0x63000000, 0x63001000, 0x23000000 - 0x63000000)],

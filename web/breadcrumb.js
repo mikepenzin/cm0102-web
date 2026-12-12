@@ -89,7 +89,7 @@ export function crumbLines(stop, now = Date.now()) {
 
 // The line of the sudden-stop report when the stop was most likely iOS closing the tab for its memory: an iPhone or iPad,
 // in the foreground (a stop in the background is the system freeing memory for another app), and the engine's memory
-// at MEMORY_STOP or over it at the last breadcrumb: the engine had its memory (memcheck.js: 704 MB from its start,
+// at MEMORY_STOP or over it at the last breadcrumb: the engine had its memory (memcheck.js: 896 MB from its start,
 // growing with the game; up to 0.8.1 a reserve of 1,856 MB once the game ran, and this mark 1,024 MB). iOS says nothing
 // to the page (report 7ksrt3, 8 December 2026: Chrome on an iPhone, the Asyncify engine, a new game stopped after
 // "Initialising Leagues"). The engine's memory is not all the tab used: "probably".

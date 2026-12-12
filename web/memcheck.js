@@ -1,13 +1,13 @@
 // The memory the engine takes at its start, and the check that the browser gives it, before anything is downloaded
 // (loader.js requirements). Pure but for the Worker, for the test.
 //
-// The engine (the compact layout, src/recomp_rt/rt_layout.h; docs/web-port/memory-reserve.md) starts with 704 MB:
+// The engine (the compact layout, src/recomp_rt/rt_layout.h; docs/web-port/memory-reserve.md) starts with 896 MB:
 // its -sINITIAL_MEMORY (web/web.cmake) and what host/web.c wants before the game's first instruction (WEB_START: the
-// heap's base 0x24000000 and 128 MB). It grows from there with the game's heap. Up to 0.8.1 it took 1,920 MB at the
+// heap's base 0x30000000 and 128 MB). It grows from there with the game's heap. Up to 0.8.1 it took 1,920 MB at the
 // start, and this check asked for 1,856 MB. web/test/memcheck.test.js fails when this number, the layout's and the
 // link option do not agree. An engine built with -DCM0102_COMPACT_LAYOUT=OFF needs 0x78000000 / PAGE here.
 export const PAGE = 65536;
-export const ENGINE_NEED_PAGES = 0x2C000000 / PAGE;    // 704 MB
+export const ENGINE_NEED_PAGES = 0x38000000 / PAGE;    // 896 MB
 export const ENGINE_MAX_PAGES = 65536;                 // -sMAXIMUM_MEMORY=4GB
 export const ENGINE_NEED_MB = Math.round(ENGINE_NEED_PAGES * PAGE / 1048576);
 

@@ -31,7 +31,7 @@ test('the check asks for what the engine takes at its start: the layout, the lin
   const compact = cmake.slice(cmake.indexOf('if(CM0102_LAYOUT_IS_COMPACT)'), cmake.indexOf('else()', cmake.indexOf('if(CM0102_LAYOUT_IS_COMPACT)')));
   assert.equal(Number(/CM0102_WEB_INITIAL_MEMORY (\d+)/.exec(compact)[1]), start, 'web.cmake -sINITIAL_MEMORY');
   assert.equal(Number(/CM0102_WEB_GLOBAL_BASE (\d+)/.exec(compact)[1]), value('RT_HOST_FROM'), 'web.cmake -sGLOBAL_BASE');
-  assert.equal(ENGINE_NEED_MB, 704);
+  assert.equal(ENGINE_NEED_MB, 896);
   assert.equal(Number.isInteger(ENGINE_NEED_PAGES), true);
   assert.equal(ENGINE_MAX_PAGES, 65536);
 });
@@ -44,7 +44,8 @@ test('the compact layout: its regions follow each other above the game stack, th
   assert.equal(value('RT_STATIC_BASE'), 0x11000000);
   assert.equal(value('RT_ZONE_BASE'), value('RT_STATIC_BASE') + value('RT_STATIC_SIZE'));
   assert.equal(value('RT_HOST_FN_BASE'), value('RT_ZONE_BASE') + value('RT_ZONE_SIZE'));
-  assert.equal(value('RT_HEAP_BASE'), value('RT_HOST_FN_BASE') + 0x01000000);
+  assert.equal(value('RT_HEAP_BASE'), 0x30000000, 'the heap: 1 GB below the desktop\'s, a multiple of 512 MB');
+  assert.equal(value('RT_HOST_FN_BASE') + 0x1000 <= value('RT_HEAP_BASE'), true);
   assert.equal(value('RT_ZONE_SIZE'), 0x10000000, 'the zone: 256 MB (64 MB is the owner\'s decision)');
 });
 

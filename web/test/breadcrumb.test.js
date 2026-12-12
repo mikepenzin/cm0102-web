@@ -146,21 +146,21 @@ test('an engine without the save flag: saving from a write open to a quiet secon
 
 // Report 7ksrt3 (8 December 2026): an iPhone's tab stopped in the foreground while a new game was created, with no word
 // to the page. A stop in the foreground on an iPhone or iPad, with the engine's memory at its start size or over it at
-// the last breadcrumb (704 MB since the compact layout, memcheck.js; that report's engine had 1,856 MB), is named as
+// the last breadcrumb (896 MB since the compact layout, memcheck.js; that report's engine had 1,856 MB), is named as
 // what it most likely was.
 test('a stop in the foreground on an iPhone with the engine at its memory: probably closed by iOS for memory', () => {
-  const crumb = { wasm: 704 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
+  const crumb = { wasm: 896 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
   const [line] = memoryStopLines({ step: 'Initialising Leagues', device: 'iPhone', crumb });
   assert.match(line, /probably closed by iOS for memory/);
-  assert.match(line, /704 MB/);
+  assert.match(line, /896 MB/);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPad', crumb }).length, 1);
-  assert.equal(MEMORY_STOP, 704 * 1048576);
+  assert.equal(MEMORY_STOP, 896 * 1048576);
   // An engine of 0.8.1 (1,856 MB), and a large game whose memory grew: the line too.
   assert.match(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { ...crumb, wasm: 1856 * 1048576 } })[0], /1856 MB/);
 });
 
 test('no such line in the background, below the engine\'s memory, without a breadcrumb, or off an iPhone or iPad', () => {
-  const crumb = { wasm: 704 * 1048576, phase: 'in game', at: 1 };
+  const crumb = { wasm: 896 * 1048576, phase: 'in game', at: 1 };
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', away: true, crumb }), []);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone', crumb: { wasm: 640 * 1048576, at: 1 } }), []);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPhone' }), []);
@@ -333,7 +333,7 @@ test('the tracker tells whether the game is saving now (the year ledger waits fo
 // The engine's own heap and its room (host/web.c rt_web_host_top, rt_web_host_room; the compact layout gives it
 // 240 MB, and past them the game stops): in the breadcrumb, so a stop's report shows the margin.
 test('the breadcrumb has the engine\'s own heap and its room, and the report line says both', () => {
-  const module = { _rt_web_memory_size: () => 704 * MB, _rt_web_heap_mark: () => 106 * MB, _rt_web_host_top: () => 176 * MB, _rt_web_host_room: () => 240 * MB };
+  const module = { _rt_web_memory_size: () => 896 * MB, _rt_web_heap_mark: () => 106 * MB, _rt_web_host_top: () => 176 * MB, _rt_web_host_room: () => 240 * MB };
   const c = memoryCrumb({ module, perf: {}, phase: 'in game', now: 5 });
   assert.equal(c.hostTop, 176 * MB);
   assert.equal(c.hostRoom, 240 * MB);

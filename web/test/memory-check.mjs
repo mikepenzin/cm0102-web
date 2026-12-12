@@ -1,6 +1,6 @@
 // The engine's memory with the real engine (docs/web-port/memory-reserve.md, the compact layout of
 // src/recomp_rt/rt_layout.h): the page's check asks for the engine's start size in a Worker, the engine starts with
-// that memory (704 MB) and no more, a new game leaves it there, its own data stays below the game stack, and the game
+// that memory (896 MB) and no more, a new game leaves it there, its own data stays below the game stack, and the game
 // plays on holiday for some days. It prints the memory at each moment, with the part of each region that holds
 // anything (64 KB pages with a byte that is not zero: a lower bound of "touched").
 //
@@ -53,9 +53,9 @@ const REGIONS = old
   ? [['PE image', 0x00400000, 0x01000000], ['game stack', 0x10000000, 0x11000000], ['engine\'s own', 0x21000000, 0x50000000], ['zone', 0x50000000, 0x60000000],
     ['static block', 0x60000000, 0x62000000], ['names gap', 0x62000000, 0x70000000], ['guest heap', 0x70000000, 0x100000000]]
   : [['PE image', 0x00400000, 0x01000000], ['engine\'s own', 0x01000000, 0x10000000], ['game stack', 0x10000000, 0x11000000],
-    ['static block', 0x11000000, 0x13000000], ['zone', 0x13000000, 0x23000000], ['names gap', 0x23000000, 0x24000000], ['guest heap', 0x24000000, 0x100000000]];
+    ['static block', 0x11000000, 0x13000000], ['zone', 0x13000000, 0x23000000], ['names gap', 0x23000000, 0x30000000], ['guest heap', 0x30000000, 0x100000000]];
 const HOST_LIMIT = old ? 0x5F000000 : 0x10000000;      // host/web.c WEB_HOST_LIMIT
-const HEAP_BASE = old ? 0x70000000 : 0x24000000;
+const HEAP_BASE = old ? 0x70000000 : 0x30000000;
 const START_MB = old ? 1920 : ENGINE_NEED_MB;          // the memory before the game's first instruction
 const FIRST_MB = old ? 768 : ENGINE_NEED_MB;           // -sINITIAL_MEMORY
 

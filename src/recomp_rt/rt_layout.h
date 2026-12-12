@@ -4,10 +4,13 @@
  *   up to 0.8.1. The heap starts at 0x70000000, so a browser's memory had to reach 1,920 MB before the game's first
  *   instruction, most of it never written.
  * - the compact layout (RT_LAYOUT_COMPACT 1), the browser build's: the same regions, moved down to just above the game
- *   stack, and the browser build's own data moved below the stack. The browser's memory starts at 704 MB and grows
+ *   stack, and the browser build's own data moved below the stack. The browser's memory starts at 896 MB and grows
  *   with the heap. Each block of the game keeps its place inside its region, so every address of the static block, the
- *   zone and the heap differs from the desktop's by one constant per region, and the game is the same (Q152: tested
- *   natively, the doc's section 5, and tests/smoke/smoke_run.py --ref-moved).
+ *   zone and the heap differs from the desktop's by one constant per region. The heap's constant is 1 GB, a multiple
+ *   of 512 MB: the game's later days depend on the heap's addresses modulo 512 MB (a game of every league, the doc's
+ *   section 10: 32 MB more or less gave another game by day 60, 512 MB or 1 GB more the same game), so the heap
+ *   sits at 0x30000000 and not at the lowest free place. Then the game is the same (Q152: tested natively and in the
+ *   browser, the doc's section 10, and tests/smoke/smoke_run.py --ref-moved).
  *
  *                              desktop                      compact
  *   the low page (fs:[0])      0x00000000                   same
@@ -17,7 +20,7 @@
  *   the static block, 32 MB    0x60000000                   0x11000000                 RT_STATIC_BASE, RT_STATIC_SIZE
  *   the zone                   0x50000000, 256 MB           0x13000000, RT_ZONE_SIZE   RT_ZONE_BASE
  *   host function names        0x63000000                   after the zone             RT_HOST_FN_BASE
- *   the heap                   0x70000000                   16 MB after the zone       RT_HEAP_BASE
+ *   the heap                   0x70000000                   0x30000000                 RT_HEAP_BASE
  *
  * Which layout: the browser build has the compact one, every other build the desktop one. The CMake option
  * CM0102_COMPACT_LAYOUT (ON or OFF) says otherwise: ON in a desktop build is the test build that plays the browser's
@@ -46,12 +49,15 @@
 #define RT_STATIC_BASE 0x11000000u        /* the end of the game stack */
 #define RT_ZONE_BASE (RT_STATIC_BASE + RT_STATIC_SIZE)
 /* The size of the player search's zone: the one number to change for a smaller zone (0x04000000u: 64 MB). The host
- * function names and the heap follow it, and with them the browser's memory at the start: 704 MB with 256 MB, 512 MB
- * with 64 MB. web/web.cmake (-sINITIAL_MEMORY) and web/memcheck.js (ENGINE_NEED_PAGES) hold that start size too;
- * web/test/memcheck.test.js fails when the three do not agree. */
+ * function names follow it. The heap does not: its place is fixed by the rule above, so a smaller zone leaves the
+ * browser's memory at the start as it is (896 MB: the heap's base and 128 MB). web/web.cmake (-sINITIAL_MEMORY) and
+ * web/memcheck.js (ENGINE_NEED_PAGES) hold that start size too; web/test/memcheck.test.js fails when the three do
+ * not agree. */
 #define RT_ZONE_SIZE 0x10000000u
-#define RT_HOST_FN_BASE (RT_ZONE_BASE + RT_ZONE_SIZE)     /* names in the 16 MB between the zone and the heap */
-#define RT_HEAP_BASE (RT_HOST_FN_BASE + 0x01000000u)
+#define RT_HOST_FN_BASE (RT_ZONE_BASE + RT_ZONE_SIZE)     /* names in the gap between the zone and the heap */
+/* 0x70000000 less 1 GB. (0x24000000, right after the names, gives 704 MB at the start and another course for large
+ * games: the doc's section 10.) */
+#define RT_HEAP_BASE 0x30000000u
 
 #else
 
@@ -81,6 +87,7 @@ _Static_assert(RT_ZONE_BASE + RT_ZONE_SIZE <= RT_HOST_FN_BASE, "the host functio
 _Static_assert(RT_HOST_FN_BASE + 0x1000u <= RT_HEAP_BASE, "the heap starts inside the host function names");
 /* Each region moves from its desktop place by a multiple of 16 MB, so an address changes in its top byte only and
  * the comparer of smoke_run.py --ref-moved can tell a moved address from any other change. */
+_Static_assert((0x70000000u - RT_HEAP_BASE) % 0x20000000u == 0, "the heap moves by an amount that is no multiple of 512 MB");
 _Static_assert((0x70000000u - RT_HEAP_BASE) % 0x01000000u == 0 && (0x60000000u - RT_STATIC_BASE) % 0x01000000u == 0 &&
                (0x50000000u - RT_ZONE_BASE) % 0x01000000u == 0 && (0x63000000u - RT_HOST_FN_BASE) % 0x01000000u == 0,
                "a region moves by an amount that is no multiple of 16 MB");
