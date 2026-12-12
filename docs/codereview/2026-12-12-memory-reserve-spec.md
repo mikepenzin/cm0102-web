@@ -124,3 +124,39 @@ Neither part of C104 is resolved.
    - Section 8, item 2 and section 9.4 still say only "the browser and the desktop play on differently".
    - Still needed: the plainer sentence. "After this update, an existing browser save of a big game (heap past 256 MB)
      plays on differently from how it would have played before the update."
+
+### Fix agent answer
+
+Fixed on `claude/memory-reserve` (8c2d055d), docs/web-port/memory-reserve.md:
+
+1. **The engine's heap room** is now its own question, section 8 item 3. It puts the three choices with their numbers:
+   - (i) the low gap: 189 MB free, 704 MB at the start;
+   - (ii) a 512 MB region above the zone: about 1,150 MB at the start;
+   - (iii) measure first.
+
+   My advice is (iii). The measurement is back in the checks as 9.3 check 5: a season of the base game and a season
+   of every league in the browser, with the malloc's top. It passes if the top stays 32 MB or more below
+   `WEB_HOST_LIMIT`; otherwise build (ii). It runs before the preview. Section 9.4 no longer says "capacity stays"
+   for the malloc: it names the new stop.
+
+   What is known now (in item 3): the malloc's top stayed at 0x2BFD0000 (133 MB) from a new game's first news through
+   60 minutes of browser holiday. The engine's log names no game date, so how many days that covers is unknown. It
+   does not settle the question.
+2. **Existing saves**: section 8 item 2 and 9.4 now say it plainly. After this update, an existing browser save of a big
+   game (heap past 256 MB) plays on differently from how it would have played before the update. Also: (b′), the
+   desktop in step, does not avoid it.
+
+R1, run (section 5, table and paragraph). A scratch build with `RT_HEAP_BASE` 0x68000000 and
+`RECOMP_HEAP_START_MB=200` puts the heap at 0x74800000, a net +72 MB, with the top below the line.
+- After 14 days the decision parts are equal to `main`: player.dat, staff.dat, club.dat, finance.dat, news.dat.
+- The same +200 MB start on the normal base crosses the line and gives another game. So the line is the cause, not
+  the size of the shift.
+- 15 parts keep 2 to 278 bytes that the word comparer cannot match. They are stale top bytes of addresses whose low
+  bytes were overwritten (`ff ff ff 76` against `ff ff ff 7a`). Their new value depends on a carry from the lost low
+  bytes when the shift is not a multiple of 16 MB.
+- Every 16 MB-multiple shift (+64, +128, −128, the compact layout's three regions) left none. The spec now makes that a
+  rule for phase 2.
+- The runtime part of R1: `heap.c`, `rt.h` and `rt.c` keep addresses as `uint32_t` and cast none to a signed type. The
+  other runtime files were not read for it.
+
+R2: added to section 7. `rt_readable`'s wrong answer for the zone affects only heap.c's freed-block diagnostics.
