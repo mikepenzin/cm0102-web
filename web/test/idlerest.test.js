@@ -70,7 +70,9 @@ function fakeSound({ frames = 4, restAfter = 40 } = {}) {
   const node = Object.assign(Object.create(proto), { connected: [], connects: 0,
     connect(to) { node.connected.push(to); node.connects++; return to; }, disconnect() { node.connected = []; } });
   const g = { c, node, sounding: false, next: 1, asked: 0, heard: [], state: 'running', hidden: false };
-  g.rest = restingSound(node, { frames, channels: 2, rate: 1000, restAfter, state: () => g.state, hidden: () => g.hidden, now: () => c.t, set: c.set, clear: c.clear });
+  g.rest = restingSound(node, { frames, channels: 2, rate: 1000, restAfter, state: () => g.state, hidden: () => g.hidden, now: () => c.t, set: c.set, clear: c.clear,
+    watch: (f) => { g.changed = f; } });
+  g.hide = (yes) => { g.hidden = yes; g.changed?.(); };   // the tab goes behind another, or comes back
   node.onaudioprocess = (e) => {                      // SDL's handler
     g.asked++;
     for (let ch = 0; ch < 2; ch++) { const d = e.outputBuffer.getChannelData(ch); for (let i = 0; i < frames; i++) d[i] = g.sounding ? g.next + i : 0; }
@@ -149,11 +151,46 @@ test('the sound: a context that does not run is not asked, and a held thread los
   const before = g.asked;
   g.c.run(4);
   assert.ok(g.asked - before <= 5, `after a held thread ${g.asked - before} blocks, not 1250`);
-  g.hidden = true;
-  g.c.t += 300;                                       // a hidden tab: the timer came late
-  const then = g.asked;
+});
+
+// Review C108. A hidden tab lacks focus, so the mixer writes zeros while its voices play, and the game waits for a
+// sound to end (a commentary line). Chrome runs a hidden page's timers once a second, and after five minutes once a
+// minute; the node's events are not timers and keep the audio's rate. So a hidden tab does not rest.
+test('the sound: hidden for five minutes with timers once a minute, SDL is still asked for the blocks of that time', () => {
+  const g = fakeSound();                              // a block is 4 ms
+  for (let k = 0; k < 10; k++) g.event();
+  assert.equal(g.rest.resting(), true);
+  g.hide(true);
+  const before = g.asked, blocks = 300000 / 4;
+  for (let minute = 0; minute < 5; minute++) {
+    for (let k = 0; k < 60000 / 4; k++) g.event();    // the browser's events, if the node is on its output
+    g.c.t += 60000;
+    g.c.fn?.();                                       // the page's timer, once a minute
+  }
+  assert.ok(g.asked - before >= 0.95 * blocks, `SDL asked for ${g.asked - before} of ${blocks} blocks`);
+  assert.equal(g.rest.resting(), false, 'no rest while hidden');
+  assert.deepEqual(g.node.connected, ['speakers']);
+});
+
+test('the sound: silence in a hidden tab starts no rest; back in view it rests after its time', () => {
+  const g = fakeSound();
+  g.hide(true);
+  for (let k = 0; k < 500; k++) g.event();
+  assert.equal(g.rest.resting(), false);
+  assert.equal(g.asked, 500);
+  g.hide(false);
+  for (let k = 0; k < 9; k++) g.event();
+  assert.equal(g.rest.resting(), false, 'the silence counts from the return');
+  g.event();
+  assert.equal(g.rest.resting(), true);
+});
+
+test('the sound: a rest that finds the tab hidden at its next ask ends, whatever became of the event', () => {
+  const g = fakeSound();
+  for (let k = 0; k < 10; k++) g.event();
+  g.hidden = true;                                    // no visibilitychange reached the page
   g.c.run(4);
-  assert.ok(g.asked - then >= 70, `hidden: the blocks of the time between are asked for (${g.asked - then})`);
+  assert.equal(g.rest.resting(), false);
 });
 
 test('the sound: SDL closing its device while the node rests', () => {
