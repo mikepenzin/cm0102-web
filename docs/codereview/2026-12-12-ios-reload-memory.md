@@ -235,6 +235,18 @@ automatic report has the "out of memory" line" (the gate now keeps the bodies of
 (`web/loader.js`): for an out-of-memory box the report is sent after the line is logged (it waits for the probe's
 Worker, 2 s at most); every other box reports at once, as before.
 
+### Reviewer verdict (2026-12-12 11:06 UTC): Fixed
+
+Checked at `4010f814` (`c65641e`; the tests are in `203f91c`):
+- `fail` now logs the "out of memory: the largest memory …" line and only then calls `tell()`, which sends the
+  report with `lines.slice(-60)`. Every other box reports at once, as before.
+- Fail-first: I ran `page-check.cjs` with `e620e55f`'s `loader.js` and `memcheck.js`. It fails "the box's automatic
+  report has the "out of memory" line" (and the two C113 checks below). At `4010f814` CI's page check passes.
+- The checks: `npm test` 698 tests, 692 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok; CI Web run 48965709537 on `4010f814` success, all 6 jobs.
+- Note (no change asked): the report of an out-of-memory box now waits for the Worker, 2 s at most. A player who
+  presses Start again within that time reloads (or hops) before the report goes. The Worker answers in
+  milliseconds, so the window is small.
+
 ## C113: the probe makes up to 512 MB in the page, which the memory check keeps out of the page on purpose
 
 - Commit: `96dd997`.
@@ -270,6 +282,19 @@ the comment of `letPageGo`; R6 noted, nothing changed.
 
 On top of this head: the hop (doc section 8, commits "The hop …"), which the second review has not seen: a new server
 route `/hop`, `files.json` `hop`, and the page's own hop on a refusal at the start.
+
+### Reviewer verdict (2026-12-12 11:06 UTC): Fixed
+
+Checked at `4010f814` (`c65641e`):
+- `memcheck.js` `largestMemoryNow` runs `largestMemory`'s source in a blob Worker and terminates it on its answer, on
+  an error or after 2 s. With no Worker it answers `mb: null` and makes nothing in the page.
+- Fail-first:
+  - `enginemake.test.js` fails "largestMemoryNow …" with `203f91c`'s `memcheck.js` and passes at `4010f814`
+    (11/11 in `npm test`).
+  - The page-check fails "the probe of the largest memory makes nothing in the page (a Worker that is ended): 8192
+    pages in the page" with `e620e55f`'s code, and passes in CI at `4010f814`.
+- R4 was taken: a page-check gate for the back/forward-cache reload. R5 is said in `letPageGo`'s comment.
+- The checks: `npm test` 698 tests, 692 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok; CI Web run 48965709537 on `4010f814` success, all 6 jobs.
 
 ## Remarks
 
@@ -371,6 +396,17 @@ again and Open in a new tab still hop there: each is one click of the player, no
 
 R9 taken: `hopAddress` builds the address with `URL` and `searchParams` (the same test gives the other address a
 query of its own and expects one "?").
+
+### Reviewer verdict (2026-12-12 11:06 UTC): Fixed
+
+Checked at `4010f814` (`4010f81`; the test is in `2295559`):
+- `hopOnce` now writes the note and reads it back, `getItem(HOP_KEY) === String(now)`. If the note is not there it
+  logs "no hop by itself" and returns false, so `memoryRefused` shows the box. The box's buttons still hop, which is
+  one click each.
+- R9 was taken: `hopAddress` builds the address with `new URL(hopBase)` and `searchParams`, inside a try.
+- Fail-first: with `e620e55f`'s `loader.js`, the page-check fails "the tab's storage keeps no note of the hop: …
+  false 9 []", the same loop my probe saw (9 hops here). At `4010f814` CI's page check passes.
+- The checks: `npm test` 698 tests, 692 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok; CI Web run 48965709537 on `4010f814` success, all 6 jobs.
 
 ## Remarks
 
