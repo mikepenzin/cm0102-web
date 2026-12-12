@@ -55,12 +55,15 @@ const NO_CARD = { timeout: 300 };
       const pg = await c.newPage();
       const asked = [];
       pg.on('request', (r) => { const u = new URL(r.url()); if (/^\/(game|engine)\//.test(u.pathname)) asked.push(u.pathname); });
+      const reports = [];
+      pg.on('request', (r) => { if (new URL(r.url()).pathname === '/api/report') reports.push(r.postData() ?? ''); });
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go, .box.error');
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
       const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent'), log: await pg.textContent('#log') };
       if (after) result.after = await after(pg);
+      result.reports = reports;
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
@@ -70,6 +73,8 @@ const NO_CARD = { timeout: 300 };
     // init script of the page does not reach, so the same refusal is also put before the source of each Worker that the
     // page makes from a Blob.
     const REFUSE_ALL = 'WebAssembly.Memory = function () { throw new RangeError("could not allocate memory"); };';
+    // In a Worker: no memory over 128 MB (the out-of-memory probe, memcheck.js largestMemoryNow).
+    const REFUSE_OVER_128 = '{ const R = WebAssembly.Memory; if (typeof WorkerGlobalScope !== "undefined") { WebAssembly.Memory = function (d) { if (d && d.initial > 2048) throw new RangeError("Out of memory"); return new R(d); }; } }';
     const REFUSE_LARGE = '{ const M = WebAssembly.Memory; WebAssembly.Memory = function (d) { if (d.initial > 1000) throw new RangeError("could not allocate memory"); return new M(d); }; WebAssembly.Memory.prototype = M.prototype; }';
     const inWorkersToo = (src) => `${src}\n{ const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => make(b instanceof Blob && /javascript/.test(b.type) ? new Blob([${JSON.stringify(`${src}\n`)}, b], { type: b.type }) : b); }`;
     let g = await gate('no JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; } });
@@ -220,7 +225,7 @@ const NO_CARD = { timeout: 300 };
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
       // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
       // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
-      g = await gate('iPhone, engine memory refused', { click: true, ctx: { ...IPHONE, viewport: { width: 375, height: 667 } }, init: () => {
+      g = await gate('iPhone, engine memory refused', { click: true, ctx: { ...IPHONE, viewport: { width: 375, height: 667 } }, init: `${inWorkersToo(REFUSE_OVER_128)}\n(${String(() => {
         window.__made = 0; window.__nudges = []; window.__opened = [];
         const no = () => { window.__made++; return Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory')); };
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
@@ -228,12 +233,13 @@ const NO_CARD = { timeout: 300 };
         // No room for a shared reservation even after WebKit's collection, and none for a memory over 128 MB (the probe).
         WebAssembly.Memory = function Memory(d) {
           if (d?.shared) { window.__nudges.push(d.maximum); throw new RangeError('Out of memory'); }
-          if (d?.initial > 2048) throw new RangeError('Out of memory');
+          window.__inPage = Math.max(window.__inPage ?? 0, d?.initial ?? 0);      // the largest memory made in the page itself
           return new Real(d);
         };
         WebAssembly.Memory.prototype = Real.prototype;
         window.open = (...a) => { window.__opened.push(a); return null; };
-      }, after: async (pg) => {
+      })})();`, after: async (pg) => {
+        await pg.waitForFunction(() => /page: out of memory:/.test(document.getElementById('log').textContent), null, { timeout: 8000 }).catch(() => {});
         // The box on a narrow phone (the owner's iPhone, 12 December 2026: the text cut off on the right, the buttons
         // past the edge): nothing of it is wider than the window, with a long word in its log lines too.
         const fits = () => pg.evaluate(() => {
@@ -245,6 +251,7 @@ const NO_CARD = { timeout: 300 };
         await pg.evaluate(() => { const pre = document.querySelector('#overlay pre'); if (pre) pre.textContent += `\npage: at getWasmTableEntry@https://preview.example.app/engine/cm0102_recomp.js?v=${'x'.repeat(80)}:1:97336`; });
         const fitLong = await fits();
         const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges), fit, fitLong,
+          inPage: await pg.evaluate(() => window.__inPage ?? 0), logNow: await pg.textContent('#log'),
           buttons: await pg.locator('#overlay button').allTextContents() };
         await pg.click('#fail-newtab');
         await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
@@ -258,8 +265,13 @@ const NO_CARD = { timeout: 300 };
         && /page: the browser collected and still refuses the engine's memory: no more tries/.test(g.log)
         && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
       check('the log for the developer: the largest memory the browser still gives, and the loads of the page in this tab',
-        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.log),
-        (g.log.match(/page: out of memory:.*/) ?? ['no line'])[0]);
+        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.after.logNow),
+        (g.after.logNow.match(/page: out of memory:.*/) ?? ['no line'])[0]);
+      // Review C113: the probe's memories are a Worker's (ended at once); the page itself made none over one page.
+      check('the probe of the largest memory makes nothing in the page (a Worker that is ended)', g.after.inPage <= 1, `${g.after.inPage} pages in the page`);
+      // Review C112: the automatic report of the box carries that line.
+      check('the box\'s automatic report has the "out of memory" line',
+        g.reports.some((r) => /the largest memory the browser still gives is 128 MB/.test(r)), `${g.reports.length} reports; ${g.reports.map((r) => r.length).join(',')}`);
       check('the out-of-memory box on a phone of 375 px: nothing wider than the window, the buttons wrap',
         g.after.fit.ok && g.after.fitLong.ok, JSON.stringify([g.after.fit, g.after.fitLong]));
       check('the out-of-memory box: Open in a new tab first, Start again still there',

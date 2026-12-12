@@ -123,3 +123,21 @@ test('growAfterCollection on this engine\'s own WebAssembly.Memory: a grow works
     assert.throws(() => m.grow(5), RangeError);
   } finally { undo(); }
 });
+
+// Review C113: the probe's memories are made in a Worker that is ended at once, never in the page.
+test('largestMemoryNow: asked in a Worker that is ended when it has answered; no Worker or no answer: not asked at all', async () => {
+  const { largestMemoryNow, largestMemory } = await import('../memcheck.js');
+  const made = [];
+  const fakeWorker = ({ answer = true } = {}) => (source) => {
+    const w = { source, terminated: false, onmessage: null, onerror: null, terminate() { w.terminated = true; },
+      postMessage(sizes) { if (answer) queueMicrotask(() => w.onmessage({ data: { mb: 256, asked: sizes.slice(0, 2) } })); } };
+    made.push(w);
+    return w;
+  };
+  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker() }), { mb: 256, asked: [512, 256], how: 'worker' });
+  assert.equal(made[0].terminated, true);
+  assert.ok(made[0].source.includes(String(largestMemory)), 'the Worker runs largestMemory itself');
+  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker({ answer: false }), wait: 20 }), { mb: null, asked: [], how: 'none' });
+  assert.equal(made[1].terminated, true, 'the silent Worker is ended');
+  assert.deepEqual(await largestMemoryNow({ makeWorker: () => { throw new Error('no Worker'); } }), { mb: null, asked: [], how: 'none' });
+});
