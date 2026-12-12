@@ -94,3 +94,33 @@ the moved-address comparer, for 30 days.
 only that diagnostic, not a decision of the game. That is worth one line in section 7.
 
 **What can a player no longer see or do?** Nothing on this branch: it is docs only. For the build that follows, see C104.
+
+### Reviewer verdict on C104 (2026-12-12 00:39 UTC): Open
+
+There is no "Fix agent answer" under C104. The orchestrator asked for this verdict against the author's update,
+claude/memory-reserve at c7321cca (commit c7321cc). That commit makes good additions:
+- a build brief (section 9);
+- the probe scripts (tools/research/memory-reserve/);
+- the Android reports;
+- the stray-read risk in section 8, item 2.
+
+Neither part of C104 is resolved.
+
+1. **The engine's heap room is still not put to the owner, and it is smaller now.**
+   - The room for the engine's malloc is now 189 MB, against 133 MB used in a new game (`WEB_HOST_LIMIT` 0x0F800000).
+   - Section 6 still says "Its growth over seasons in the browser was not measured".
+   - Section 9.4 answers it with "the game's capacity stays … watched by the new breadcrumb field". A breadcrumb watches
+     the margin in production after the change ships. It does not tell the owner beforehand whether a long game can hit
+     the new stop.
+   - The phase 2 checks also lost "a large game in the browser (every league, a season)". It was removed from section 9
+     (old phase 2, step 2), and the new 9.3 has no browser run of a season. The "season of every league" in 9.3 step 3
+     is native, where the engine's malloc does not exist.
+   - So the measurement that would settle the question is gone, and the question is still not in section 8.
+   - Still needed, either of these:
+     - a question in section 8: 189 MB below the stack, or the engine's region above the zone (about 1,150 MB at start);
+     - or a browser season of every league in 9.3 that measures the malloc's top, with a pass threshold, before the
+       preview.
+2. **The existing-save consequence is still not stated.**
+   - Section 8, item 2 and section 9.4 still say only "the browser and the desktop play on differently".
+   - Still needed: the plainer sentence. "After this update, an existing browser save of a big game (heap past 256 MB)
+     plays on differently from how it would have played before the update."
