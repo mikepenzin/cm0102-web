@@ -220,16 +220,31 @@ const NO_CARD = { timeout: 300 };
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
       // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
       // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
-      g = await gate('iPhone, engine memory refused', { click: true, ctx: IPHONE, init: () => {
+      g = await gate('iPhone, engine memory refused', { click: true, ctx: { ...IPHONE, viewport: { width: 375, height: 667 } }, init: () => {
         window.__made = 0; window.__nudges = []; window.__opened = [];
         const no = () => { window.__made++; return Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory')); };
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
         const Real = WebAssembly.Memory;
-        WebAssembly.Memory = function Memory(d) { if (d?.shared) { window.__nudges.push(d.maximum); throw new RangeError('Out of memory'); } return new Real(d); };
+        // No room for a shared reservation even after WebKit's collection, and none for a memory over 128 MB (the probe).
+        WebAssembly.Memory = function Memory(d) {
+          if (d?.shared) { window.__nudges.push(d.maximum); throw new RangeError('Out of memory'); }
+          if (d?.initial > 2048) throw new RangeError('Out of memory');
+          return new Real(d);
+        };
         WebAssembly.Memory.prototype = Real.prototype;
         window.open = (...a) => { window.__opened.push(a); return null; };
       }, after: async (pg) => {
-        const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges),
+        // The box on a narrow phone (the owner's iPhone, 12 December 2026: the text cut off on the right, the buttons
+        // past the edge): nothing of it is wider than the window, with a long word in its log lines too.
+        const fits = () => pg.evaluate(() => {
+          const w = document.documentElement.clientWidth, box = document.querySelector('#overlay .box').getBoundingClientRect();
+          const out = [...document.querySelectorAll('#overlay .box, #overlay .box *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5); });
+          return { ok: out.length === 0 && box.right <= w && document.querySelector('#overlay').scrollWidth <= w, w, box: Math.round(box.right), out: out.slice(0, 3).map((el) => `${el.tagName}#${el.id} ${Math.round(el.getBoundingClientRect().right)}`) };
+        });
+        const fit = await fits();
+        await pg.evaluate(() => { const pre = document.querySelector('#overlay pre'); if (pre) pre.textContent += `\npage: at getWasmTableEntry@https://preview.example.app/engine/cm0102_recomp.js?v=${'x'.repeat(80)}:1:97336`; });
+        const fitLong = await fits();
+        const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges), fit, fitLong,
           buttons: await pg.locator('#overlay button').allTextContents() };
         await pg.click('#fail-newtab');
         await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
@@ -237,10 +252,16 @@ const NO_CARD = { timeout: 300 };
       } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
         /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
-      check('before that box the engine was made four times, streamed (never from its 52 MB of bytes), with a collection asked for before each new try (4, 2, 1 GB)',
-        g.after.made === 4 && JSON.stringify(g.after.nudges) === '[65536,32768,16384]'
-        && (g.log.match(/the browser refused the engine's memory \(.*\), try \d of 4: a collection asked for \(refused\)/g) ?? []).length === 3
+      check('a collection that frees nothing (the nudge refused, then the engine again): the box after two tries, not four',
+        g.after.made === 2 && JSON.stringify(g.after.nudges) === '[65536]'
+        && (g.log.match(/the browser refused the engine's memory \(.*\), try \d of 4: a collection asked for \(refused\)/g) ?? []).length === 1
+        && /page: the browser collected and still refuses the engine's memory: no more tries/.test(g.log)
         && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
+      check('the log for the developer: the largest memory the browser still gives, and the loads of the page in this tab',
+        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.log),
+        (g.log.match(/page: out of memory:.*/) ?? ['no line'])[0]);
+      check('the out-of-memory box on a phone of 375 px: nothing wider than the window, the buttons wrap',
+        g.after.fit.ok && g.after.fitLong.ok, JSON.stringify([g.after.fit, g.after.fitLong]));
       check('the out-of-memory box: Open in a new tab first, Start again still there',
         g.after.buttons[0] === 'Open in a new tab' && g.after.buttons.includes('Start again'), g.after.buttons.join(' | '));
       check('Open in a new tab: window.open from the click, this address, a new tab that does not know this one (noopener); this tab hands the game over and says so',
