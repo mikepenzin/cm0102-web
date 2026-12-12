@@ -434,7 +434,8 @@ without opening). A phone gets each row as a card.
 **How the admin page loads and refreshes (12 December 2026, `docs/research/admin-memory.md`).** The statistics and the
 part of the tab that shows are asked for first, the other parts after (their counts in the tabs come a moment later).
 Each part has one request at a time: a newer one (Refresh, or after a change) stops the older, and a late answer to an
-older request is dropped. Each minute, while the tab is in view, the page asks for the statistics and the members
+older request is dropped; one whose answer has not come whole after 45 s (a body that stalls too) is given up, so
+the next refresh asks again. Each minute, while the tab is in view, the page asks for the statistics and the members
 again, unless the last answer is still on its way. `/api/admin/stats` names its version (`ETag`: a hash of everything
 but the time of the answer) and answers 304 to a page that has it; the lists of the admin page go out packed (gzip) to
 a browser that takes it. Only the tab that shows is drawn; another tab whose data changed is drawn when it opens. In

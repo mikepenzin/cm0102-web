@@ -353,16 +353,20 @@ let loadRest = () => {};                 // set at the end, with the parts
 showTab();
 
 // One request of each part at a time. A newer one (Refresh, or after a change) stops the older, whose late answer is
-// dropped: null. Else { status (0: the server did not answer), ok, body, tag }.
-const asking = {};
+// dropped: null. Else { status (0: the server did not answer), ok, body, tag }. A request whose answer has not come
+// whole after ASK_MS (its headers, or a body that stalls) is given up as one the server did not answer, so the part
+// is no longer "being asked for" and the next minute's refresh asks again.
+const asking = {}, ASK_MS = 45000;
 async function get(part, url, headers = {}) {
   asking[part]?.abort();
   const c = asking[part] = new AbortController();
+  let late = false;
+  const timer = setTimeout(() => { late = true; c.abort(); }, ASK_MS);
   try {
     const r = await fetch(url, { credentials: 'same-origin', headers, signal: c.signal });
     return { status: r.status, ok: r.ok, body: r.ok ? await r.json() : null, tag: r.headers.get('etag') };
-  } catch { return c.signal.aborted ? null : { status: 0, ok: false, body: null }; }
-  finally { if (asking[part] === c) delete asking[part]; }
+  } catch { return c.signal.aborted && !late ? null : { status: 0, ok: false, body: null }; }
+  finally { clearTimeout(timer); if (asking[part] === c) delete asking[part]; }
 }
 // HTML into an element only when it is not what is there already.
 const drawn = new WeakMap();

@@ -318,24 +318,58 @@ try {
     await p.click('#report-x');
     await p.close();
 
-    // A server that takes longer than a minute to answer: the minute's refresh waits for the answer, it does not
-    // ask again on top (the requests piled up, each a full read of the store).
+    // A server that takes longer than a minute to answer: the page has one request for the statistics at a time (a
+    // request is given up after 45 s, the next minute asks again); before, each minute's request went on top of the
+    // last, each a full read of the store.
     const q = await c.newPage();
     await q.clock.install();
     await q.goto(`${BASE}/admin#overview`);
     await q.waitForSelector('#view-overview .chart');
+    const live = { open: 0, most: 0, asked: 0 };
+    const isStats = (r) => r.url().includes('/api/admin/stats');
+    q.on('request', (r) => { if (isStats(r)) { live.asked++; live.open++; live.most = Math.max(live.most, live.open); } });
+    q.on('requestfinished', (r) => { if (isStats(r)) live.open--; });
+    q.on('requestfailed', (r) => { if (isStats(r)) live.open--; });
     let done;
     mode = { hold: new Promise((r) => { done = r; }), change: null };
-    const askedBefore = n.asked;
-    n.most = 0;
     for (let i = 0; i < 3; i++) { await q.clock.runFor(60e3); await q.waitForTimeout(150); }
-    check('a slow server: one request for the statistics at a time', n.most === 1 && n.asked - askedBefore === 1, `${n.asked - askedBefore} asked, ${n.most} at once`);
+    check('a slow server: one request for the statistics at a time', live.most === 1 && live.asked === 3, `${live.asked} asked, ${live.most} at once`);
+    check('a slow server: the page says the figures are from before', /Not refreshed/.test(await q.textContent('#oops')), await q.textContent('#oops'));
     done();
-    await q.waitForTimeout(300);
     mode = { hold: null, change: null };
     await q.clock.runFor(60e3);
-    await q.waitForTimeout(300);
-    check('and once it has answered, the next minute asks again', n.asked - askedBefore === 2, `${n.asked - askedBefore} asked`);
+    await q.waitForTimeout(400);
+    check('and once it answers again, the page is refreshed', live.asked === 4 && await q.textContent('#oops') === '', `${live.asked} asked; ${await q.textContent('#oops')}`);
+
+    // An answer that stalls in its body (the headers came, the rest never does): the request is given up after a
+    // while, and the next minute's refresh asks again and draws what it gets.
+    const z = await c.newPage();
+    await z.clock.install();
+    await z.addInitScript(() => {
+      const real = window.fetch;
+      window.stall = false; window.stalled = 0;
+      window.fetch = (url, opts = {}) => {
+        if (!window.stall || !String(url).includes('/api/admin/stats')) return real(url, opts);
+        window.stalled++;
+        const body = new ReadableStream({ start(ctl) { ctl.enqueue(new TextEncoder().encode('{"at":')); opts.signal?.addEventListener('abort', () => ctl.error(new DOMException('aborted', 'AbortError'))); } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+      };
+    });
+    await z.goto(`${BASE}/admin#overview`);
+    await z.waitForSelector('#view-overview .chart');
+    await z.evaluate(() => { window.stall = true; });
+    await z.clock.runFor(60e3);
+    await z.waitForTimeout(150);
+    check('a stalled answer: the minute\'s refresh got it', await z.evaluate(() => window.stalled) === 1, String(await z.evaluate(() => window.stalled)));
+    mode = { hold: null, change: (d) => { d.totals.people = 555; return d; } };
+    await z.evaluate(() => { window.stall = false; });
+    await z.clock.runFor(60e3);
+    await z.waitForTimeout(400);
+    const said = await z.textContent('#oops');
+    await z.clock.runFor(60e3);
+    await z.waitForTimeout(400);
+    check('a stalled answer is given up, and the next refresh asks again and draws', await z.textContent('#n-people') === '555', `people ${await z.textContent('#n-people')}; said: ${said}`);
+    mode = { hold: null, change: null };
     await c.close();
   }
 
