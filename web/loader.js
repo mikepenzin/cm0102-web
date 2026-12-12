@@ -1564,7 +1564,7 @@ const hiddenSleep = workerTimer();
 // takes the engine's own sleep for every length, to compare.
 const SHORT_SLEEP_MS = 16;
 const tickSleep = /[?&]ticksleep=0\b/.test(location.search) ? null : tickTimer();
-const WORK_MS = 4;
+const WORK_MS = 8;
 
 // The imports of the engine (instantiateWasm): its sleep becomes one the page can end.
 function stoppableSleep(imports, unwatch) {
@@ -1572,15 +1572,16 @@ function stoppableSleep(imports, unwatch) {
   const sleep = suspendingMade.get(imports?.env?.emscripten_sleep);
   unwatch();
   if (typeof sleep !== 'function' || typeof Real !== 'function') return false;
-  // The busy sign may rest while the game only waits for the player (ui.js, mountBusy). The game at work: a sleep of
-  // 0 ms (host/web.c: rt_web_yield and rt_web_breathe, from inside its work; the wait for input sleeps 1 ms, user32.c
-  // idle_rest), or more than WORK_MS since its last sleep ended.
+  // The busy sign may rest while the game only waits for the player (ui.js, mountBusy). The game at work: more than
+  // WORK_MS between the end of one sleep and the next. A game that waits sleeps again within a fraction of a
+  // millisecond (user32.c idle_rest); one at work sleeps when YIELD_MS (12) or BREATHE_MS (100) have passed
+  // (host/web.c). The length of the sleep does not tell: the wait for input also sleeps 0 ms every 12 ms.
   let wokeAt = 0;
   if (!/[?&]busyrest=0\b/.test(location.search)) busy.mayRest();
   imports.env.emscripten_sleep = new Real((ms) => new Promise((resolve, reject) => {
     if (engine.letGo) { reject(new EngineLetGo()); return; }
     const t = performance.now();
-    if (!(ms >= 1) || t - wokeAt > WORK_MS) busy.note(t);
+    if (t - wokeAt > WORK_MS) busy.note(t);
     const wake = () => reject(new EngineLetGo());
     engine.wake = wake;
     const slept = (document.hidden && hiddenSleep(ms)) || (tickSleep && ms <= SHORT_SLEEP_MS ? tickSleep(ms) : sleep(ms));
