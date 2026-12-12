@@ -268,6 +268,7 @@ const NO_CARD = { timeout: 300 };
         const fitLong = await fits();
         const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges), fit, fitLong,
           inPage: await pg.evaluate(() => window.__inPage ?? 0), logNow: await pg.textContent('#log'),
+          boxNow: (await pg.textContent('#overlay')).replace(/\s+/g, ' '),
           buttons: await pg.locator('#overlay button').allTextContents() };
         await pg.click('#fail-newtab');
         await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
@@ -283,6 +284,10 @@ const NO_CARD = { timeout: 300 };
       check('the log for the developer: the largest memory the browser still gives, and the loads of the page in this tab',
         /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.after.logNow),
         (g.after.logNow.match(/page: out of memory:.*/) ?? ['no line'])[0]);
+      // The owner's screenshots of the box (12 December 2026) could not carry that line: it is logged after the box is
+      // drawn. The box is drawn again with it.
+      check('the out-of-memory box itself shows the "largest memory" line, for a screenshot',
+        /page: out of memory: the largest memory the browser still gives is 128 MB/.test(g.after.boxNow), g.after.boxNow.slice(-260));
       // Review C113: the probe's memories are a Worker's (ended at once); the page itself made none over one page.
       check('the probe of the largest memory makes nothing in the page (a Worker that is ended)', g.after.inPage <= 1, `${g.after.inPage} pages in the page`);
       // Review C112: the automatic report of the box carries that line.
