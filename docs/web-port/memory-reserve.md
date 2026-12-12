@@ -14,7 +14,8 @@ scratch builds outside the repository; their diff is quoted in full so that it c
 build put the heap at 0x24000000 (704 MB at the start) and found that a game of every league then takes another
 course (section 10). The review's runs found the rule: the game depends on the heap's addresses modulo 512 MB. The
 branch now has the heap at 0x30000000, 1 GB below the desktop's: **896 MB at the start, and the same game as the
-desktop and as 0.8.1, large games included** (section 11). Section 11 is the state of the branch; section 10 is how
+desktop and as 0.8.1 while the heap stays below 256 MB** (section 11; past 256 MB the desktop and 0.8.1 cross
+0x80000000 and the browser no longer does). Section 11 is the state of the branch; section 10 is how
 it got there.
 
 - **What is used.** A new game (England, base game) writes about **270 MB** of the engine's 1,920 MB:

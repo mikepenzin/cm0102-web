@@ -2028,7 +2028,9 @@ Design, measurements and the checks: `docs/web-port/memory-reserve.md` (section 
 - Why the heap is not lower: the game's later days depend on the heap's addresses modulo 512 MB (found in a game of
   every league: with the heap 32 MB higher or lower it was another game by day 60, with it 512 MB or 1 GB away the
   same game). 0x30000000 is the desktop's 0x70000000 less 1 GB, so the browser plays what the desktop plays and what
-  the engine of 0.8.1 played, and a save made before goes on as it would have. The lowest place, 0x24000000, would
+  the engine of 0.8.1 played, and a save made before goes on as it would have, while the heap stays
+  below 256 MB. Past that (a long game of every league) the desktop and 0.8.1 cross 0x80000000 and this layout does
+  not, as the original never did: such a game goes another way from then. The lowest place, 0x24000000, would
   start at 704 MB and send large games another way.
 - The page asks the browser for those 896 MB before it downloads anything (`memcheck.js`), in a Worker that is ended
   as soon as it has answered, so the check's memory never lives beside the engine's.
