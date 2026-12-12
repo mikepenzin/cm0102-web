@@ -280,6 +280,21 @@ Code read: `rt_layout.h`, `heap.c`, `main.c`, `testrun.c`, `host/web.c`, `web.cm
   wants the size of it, one native run shows it: an every-league new game, desktop against compact, 200 days, which
   should part after the heap passes 256 MB.
 
+### Fix agent answer
+
+Fixed, wording only (no test: a decision text): `claude/memory-reserve-build` @ 53ce466e.
+
+- Section 11, point 2 now says it plainly: the layout keeps the same game while the heap stays below 256 MB; a
+  browser game whose heap passes 256 MB plays on differently from then, both from the desktop and from what the
+  browser of 0.8.1 would have played (both cross 0x80000000 there, the new engine does not); that this is a
+  separate effect from the 512 MB rule; whom it reaches (a long game of every league, with the measured heaps); and
+  that the browser is then the side that matches the original, because cm0102.exe is not large-address aware. It
+  names the one native run that would show its size, which is not run.
+- The doc's summary and `web/README.md` ("The engine's memory") say the same, where they said "large games included".
+- The optional point: `smoke_run.py` `moved_words` counts a word that moved by the heap's shift the other way as its
+  own kind ("a number less a heap address"), at most 4 in a save, more fail; `moved_words_check.py` has its cases.
+  The browser's every-league pair now reads: 190,892 moved heap addresses, 1 of that kind, nothing else.
+
 ## The questions of the re-review
 
 **(1) The `staff history.tmp` word:** benign. See the C106 verdict.
