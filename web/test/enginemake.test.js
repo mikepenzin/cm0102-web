@@ -130,11 +130,11 @@ test('largestMemoryNow: asked in a Worker that is ended when it has answered; no
   const made = [];
   const fakeWorker = ({ answer = true } = {}) => (source) => {
     const w = { source, terminated: false, onmessage: null, onerror: null, terminate() { w.terminated = true; },
-      postMessage(sizes) { if (answer) queueMicrotask(() => w.onmessage({ data: { mb: 256, asked: sizes.slice(0, 2) } })); } };
+      postMessage(sizes) { if (answer) queueMicrotask(() => w.onmessage({ data: { mb: 256, asked: sizes.slice(0, 5) } })); } };
     made.push(w);
     return w;
   };
-  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker() }), { mb: 256, asked: [512, 256], how: 'worker' });
+  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker() }), { mb: 256, asked: [768, 640, 576, 512, 256], how: 'worker' });
   assert.equal(made[0].terminated, true);
   assert.ok(made[0].source.includes(String(largestMemory)), 'the Worker runs largestMemory itself');
   assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker({ answer: false }), wait: 20 }), { mb: null, asked: [], how: 'none' });

@@ -282,7 +282,7 @@ const NO_CARD = { timeout: 300 };
         && /page: the browser collected and still refuses the engine's memory: no more tries/.test(g.log)
         && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
       check('the log for the developer: the largest memory the browser still gives, and the loads of the page in this tab',
-        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.after.logNow),
+        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 768, 640, 576, 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.after.logNow),
         (g.after.logNow.match(/page: out of memory:.*/) ?? ['no line'])[0]);
       // The owner's screenshots of the box (12 December 2026) could not carry that line: it is logged after the box is
       // drawn. The box is drawn again with it.
