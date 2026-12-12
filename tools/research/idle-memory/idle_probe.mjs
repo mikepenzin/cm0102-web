@@ -186,11 +186,13 @@ try {
   const maps0 = mappings(rpid); let mapsMid = null;
   const sample = async (min) => {
     const page = await p.evaluate(() => ({ js: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 104857.6) / 10, log: (document.getElementById('log')?.textContent ?? '').length,
-      n: window.__n ? { ...window.__n } : undefined, hidden: document.hidden })).catch(() => null);
+      n: window.__n ? { ...window.__n } : undefined, hidden: document.hidden,
+      anims: document.getAnimations().filter((a) => a.playState === 'running').map((a) => `${a.effect?.target?.id || a.effect?.target?.className || a.effect?.target?.tagName}:${a.animationName ?? 'script'}`).join(' '),
+      rest: document.getElementById('busy')?.classList.contains('rest') })).catch(() => null);
     const s = { min, procs: procs(), page };
     result.samples.push(s);
     const r = s.procs.find((x) => x.pid === rpid), g = s.procs.find((x) => x.type === 'gpu-process'), b = s.procs.find((x) => x.type === 'browser');
-    console.log(`${String(min).padStart(3)} min  renderer RssAnon ${r?.RssAnon} Pss ${r?.Pss} Shmem ${r?.RssShmem} | gpu ${g?.RssAnon ?? '-'} | browser ${b?.RssAnon} | js ${page?.js} log ${page?.log}${page?.n ? ' n ' + JSON.stringify(page.n) : ''}`);
+    console.log(`${String(min).padStart(3)} min  renderer RssAnon ${r?.RssAnon} Pss ${r?.Pss} Shmem ${r?.RssShmem} | gpu ${g?.RssAnon ?? '-'} | browser ${b?.RssAnon} | js ${page?.js} log ${page?.log}${page?.n ? ' n ' + JSON.stringify(page.n) : ''} | busy ${page?.rest ? 'rests' : 'goes'}; running: ${page?.anims || 'none'}`);
     save();
   };
   await dump('0'); await sample(0);
