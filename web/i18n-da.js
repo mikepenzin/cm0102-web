@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Dine gemte spil bliver i denne browser.",
   "Start again": "Start igen",
   "Open in a new tab": "Åbn i en ny fane",
+  "Starting again with fresh memory…": "Starter igen med fri hukommelse…",
   "Close the app and open it again": "Luk appen, og åbn den igen",
   "Waiting for the browser to free memory…": "Venter på, at browseren frigiver hukommelse…",
   "Send to the developer": "Send til udvikleren",

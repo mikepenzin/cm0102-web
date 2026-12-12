@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Je saves blijven in deze browser.",
   "Start again": "Opnieuw starten",
   "Open in a new tab": "In nieuw tabblad openen",
+  "Starting again with fresh memory…": "Opnieuw starten met vrij geheugen…",
   "Close the app and open it again": "Sluit de app en open hem opnieuw",
   "Waiting for the browser to free memory…": "Wachten tot de browser geheugen vrijmaakt…",
   "Send to the developer": "Naar de ontwikkelaar sturen",

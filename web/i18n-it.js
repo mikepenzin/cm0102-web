@@ -257,6 +257,7 @@ export default {
   "Your saves stay in this browser.": "I tuoi salvataggi restano in questo browser.",
   "Start again": "Riavvia",
   "Open in a new tab": "Apri in nuova scheda",
+  "Starting again with fresh memory…": "Riavvio con memoria libera…",
   "Close the app and open it again": "Chiudi l'app e riaprila",
   "Waiting for the browser to free memory…": "In attesa che il browser liberi memoria…",
   "Send to the developer": "Invia allo sviluppatore",

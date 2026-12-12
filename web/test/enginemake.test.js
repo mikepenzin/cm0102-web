@@ -25,21 +25,40 @@ test('the engine is made at once: one try, no wait, no nudge', async () => {
 test('a refusal of memory: a collection is asked for, the page waits and makes the engine again, streamed, never from its bytes', async () => {
   const wasm = fakeWasm({ streamed: [refusal(), refusal(), made] }), slept = [], nudged = [], told = [], log = [];
   const r = await makeEngine('/e.wasm', {}, { ...quiet, wasm, log: (l) => log.push(l), waiting: (n, ms) => told.push([n, ms]),
-    sleep: async (ms) => slept.push(ms), nudge: (n) => { nudged.push(n); return 'refused'; } });
+    sleep: async (ms) => slept.push(ms), nudge: (n) => { nudged.push(n); return 'reserved'; } });
   assert.equal(r, made);
   assert.deepEqual(wasm.calls, ['streamed', 'streamed', 'streamed']);
   assert.deepEqual(slept, MEMORY_WAITS.slice(0, 2));
   assert.deepEqual(nudged, [0, 1]);
   assert.deepEqual(told, [[1, MEMORY_WAITS[0]], [2, MEMORY_WAITS[1]]]);
-  assert.match(log[0], /refused the engine's memory \(Out of memory\), try 1 of 4: a collection asked for \(refused\), again in 0\.5 s/);
+  assert.match(log[0], /refused the engine's memory \(Out of memory\), try 1 of 4: a collection asked for \(reserved\), again in 0\.5 s/);
   assert.match(log.at(-1), /given at try 3/);
 });
 
-test('refused at every try: the last refusal is thrown, after the three waits', async () => {
-  const wasm = fakeWasm({ streamed: [refusal(), refusal(), refusal(), refusal()] }), slept = [];
-  await assert.rejects(makeEngine('/e.wasm', {}, { ...quiet, wasm, sleep: async (ms) => slept.push(ms), nudge: () => 'unsupported' }), /Out of memory/);
-  assert.deepEqual(slept, [500, 1000, 2000]);
-  assert.equal(wasm.calls.length, 4);
+test('refused at every try while the nudge is given or not there: the last refusal is thrown, after the three waits', async () => {
+  for (const answer of ['unsupported', 'reserved']) {
+    const wasm = fakeWasm({ streamed: [refusal(), refusal(), refusal(), refusal()] }), slept = [];
+    await assert.rejects(makeEngine('/e.wasm', {}, { ...quiet, wasm, sleep: async (ms) => slept.push(ms), nudge: () => answer }), /Out of memory/);
+    assert.deepEqual(slept, [500, 1000, 2000]);
+    assert.equal(wasm.calls.length, 4);
+  }
+});
+
+test('the nudge refused (the browser collected) and the engine refused again: nothing more to free, so no more tries', async () => {
+  const wasm = fakeWasm({ streamed: [refusal(), refusal(), made] }), slept = [], nudged = [], log = [];
+  await assert.rejects(makeEngine('/e.wasm', {}, { ...quiet, wasm, log: (l) => log.push(l), sleep: async (ms) => slept.push(ms),
+    nudge: (n) => { nudged.push(n); return 'refused'; } }), /Out of memory/);
+  assert.deepEqual([wasm.calls.length, slept, nudged], [2, [500], [0]]);
+  assert.match(log.at(-1), /collected and still refuses the engine's memory: no more tries/);
+});
+
+test('largestMemory: the first size the browser gives, of those asked', async () => {
+  const { largestMemory } = await import('../memcheck.js');
+  const asked = [];
+  const Memory = function Memory(d) { asked.push(d); if (d.initial > 2048) throw new RangeError('Out of memory'); };
+  assert.deepEqual(largestMemory([512, 256, 128, 64], Memory), { mb: 128, asked: [512, 256, 128] });
+  assert.deepEqual(asked.map((d) => [d.initial, d.maximum]), [[8192, 8192], [4096, 4096], [2048, 2048]]);
+  assert.deepEqual(largestMemory([64], function Memory() { throw new RangeError('no'); }), { mb: 0, asked: [64] });
 });
 
 test('a streamed instantiate that fails for another reason: from the bytes, as before, with no wait', async () => {
@@ -103,4 +122,22 @@ test('growAfterCollection on this engine\'s own WebAssembly.Memory: a grow works
     assert.equal(m.buffer.byteLength, 2 * 65536);
     assert.throws(() => m.grow(5), RangeError);
   } finally { undo(); }
+});
+
+// Review C113: the probe's memories are made in a Worker that is ended at once, never in the page.
+test('largestMemoryNow: asked in a Worker that is ended when it has answered; no Worker or no answer: not asked at all', async () => {
+  const { largestMemoryNow, largestMemory } = await import('../memcheck.js');
+  const made = [];
+  const fakeWorker = ({ answer = true } = {}) => (source) => {
+    const w = { source, terminated: false, onmessage: null, onerror: null, terminate() { w.terminated = true; },
+      postMessage(sizes) { if (answer) queueMicrotask(() => w.onmessage({ data: { mb: 256, asked: sizes.slice(0, 2) } })); } };
+    made.push(w);
+    return w;
+  };
+  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker() }), { mb: 256, asked: [512, 256], how: 'worker' });
+  assert.equal(made[0].terminated, true);
+  assert.ok(made[0].source.includes(String(largestMemory)), 'the Worker runs largestMemory itself');
+  assert.deepEqual(await largestMemoryNow({ makeWorker: fakeWorker({ answer: false }), wait: 20 }), { mb: null, asked: [], how: 'none' });
+  assert.equal(made[1].terminated, true, 'the silent Worker is ended');
+  assert.deepEqual(await largestMemoryNow({ makeWorker: () => { throw new Error('no Worker'); } }), { mb: null, asked: [], how: 'none' });
 });

@@ -380,10 +380,17 @@ WebAssembly memory when its collector finds it unused, not when its page goes, a
 one with no collection first: after a few reloads in one tab the old engine memories fill the process's 16 GB of
 address space, and the next engine is refused ("Out of memory"). When the engine's memory is refused, the page asks
 for a shared memory with a large maximum, which makes WebKit collect at once (`memcheck.js` `nudgeCollection`), waits
-and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). A refused grow in
+and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). When the
+browser collected and still had no room (the nudge itself refused), the second refusal is the last. A refused grow in
 mid-game is tried once more the same way (`growAfterCollection`). If the memory is still refused, the out-of-memory
 box has **Open in a new tab** before Start again: `window.open` with `noopener`, so the new tab has a process of its
 own, and this tab hands the game over to it as to any other tab (the saves go to the browser's storage first).
+On the owner's iPhone the old memories survived that collection, and a tab from `window.open` was refused too: it
+runs in the opener's process. So the page can take **the hop**: it goes to the site's other address (`files.json`
+`hop`: the app's `fly.dev` address, or `CM_HOP_URL`), whose `/hop` redirects straight back to the site's own address
+(`CM_PUBLIC_URL`), and WebKit gives the page that comes back a process of its own. The page hops once by itself when
+the engine's memory is refused at the start ("Starting again with fresh memory…"; not again within ten minutes in a
+tab), and Start again and Open in a new tab of the out-of-memory box go through it. Not in the app on the home screen.
 
 ## Statistics and the admin panel
 
@@ -2342,6 +2349,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `web/test/reload-memory-check.mjs <build-web folder> <game folder>`: the real page and engine over reloads, with
   WebKit's own count of memory (what the pages before left, and that a collection frees all of it). Both need
   Playwright's WebKit (`docs/web-port/ios-reload-memory.md`, Checks) and run in no CI.
+- `web/test/webkit-process-check.mjs` (the same WebKit): which process a page lands in after `window.open`, a reload
+  and the hop.
   Needs Playwright.
 
 GitHub runs the unit tests and the page, editor and cloud checks on each push that changes `web/`

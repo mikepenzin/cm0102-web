@@ -81,6 +81,23 @@ and an engine refused at every try. Then the fix in `web/loader.js` `fail`: with
 and open it again" (a new text, in the ten languages) in place of "Close this tab and open the game in a new one".
 Nothing is opened and nothing is handed over there. The doc (section 3) says it.
 
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e`: commits `8d782bf` (the tests) and `c5d5bd7` (the fix), on top of the merge of main `9e42f4c1`.
+- `web/loader.js` `fail`: when `isStandalone()` is true, there is no `#fail-newtab`, Start again is the first and
+  primary button, and the handler returns before `window.open` and `stopHere`. So nothing is opened and nothing is
+  handed over. The advice there is "Close the app and open it again", a new text present in all nine translations.
+- The page-check gate "the app on the home screen, out of memory" asserts that there is no button, that Start again
+  comes first, that `window.open` is called 0 times, the close-the-app words, and no "moved to another tab". Before
+  `c5d5bd7` the box always had `#fail-newtab` first, so this test cannot pass there. I did not rerun the page
+  check with the old `loader.js`: CI has no run on `8d782bf`, and the condition is plain from the diff.
+- Checks: `npm test` 694 tests, 688 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok. CI Web run
+  48952842512 on `c417a91e` succeeded in all 6 jobs, including "Browser: page check" and "cloud and draw" (so
+  the earlier cloud failure was a flake).
+- Remark: `isStandalone()` is also true for an installed app window on a computer, where a new tab would share the
+  storage. The button is not offered there either, so such a player gets only the old advice and Start again,
+  which is what they had before this branch. They lose nothing; it is not a finding.
+
 ## C110: a refusal in mid-game gets neither the new button nor the memory advice
 
 - Commit: `15db646`.
@@ -117,6 +134,18 @@ Remarks: R2 taken (`growAfterCollection` asks for the least, 1 GB), R1 said in `
 After the merge of origin/main (9e42f4c1): `npm test` 688 pass; page-check 193 ok; vault-check, i18n-check, the nine
 table checks and `I18N_STRICT` i18n.test.js pass.
 
+### Reviewer verdict (2026-12-12 08:43 UTC): Fixed
+
+Checked at `c417a91e` (`c5d5bd7`): `outOfMemory` also matches `/the browser gave no more memory/`, which is the
+engine's own words (`src/recomp_rt/host/web.c` 63, through `memoryRefused`). The page-check block "an engine refused
+more memory later: the box has the memory advice and Open in a new tab" sends that exact line and exit 70, and expects
+the advice and `#fail-newtab` as the first button. With the regex before the fix this was false (my check in the
+finding above), so the test fails there. In the app, C109's condition applies to this box too. R2 was taken
+(`growAfterCollection` now asks for `NUDGE_PAGES.at(-1)`, 1 GB; `enginemake.test.js` updated), and R1 is now
+explained in `memcheck.js` and in the doc. The same checks and CI run apply as for C109.
+
+Every finding of this branch (C109, C110) is Fixed. The orchestrator and the owner decide the merge.
+
 ## Remarks (no change needed)
 
 - **R1.** Emscripten's `emscripten_resize_heap` tries up to three sizes (`cutDown` 1, 2, 4, in Emscripten's `library.js`; the built engine glue is not in this repository, so this is its stock code, not read from the engine), each through
@@ -142,3 +171,212 @@ table checks and `I18N_STRICT` i18n.test.js pass.
   here ("cloud check: all ok" both times). Main's own CI is flaky in the same way (run 48946428783 on `9e42f4c1`
   failed in a browser group, and 48945564927 on the same SHA passed). I read it as a flake, not a defect of this branch.
   A rerun of the failed job should come back green before the merge.
+
+# Second review: claude/ios-reload-memory at 96dd9978 (2026-12-12 09:48 UTC)
+
+The commits after `c417a91e` are `1f2aeae` (the tests, which fail on the code before) and `96dd997` (the fix). This
+round, written up in the doc's section 7, changes four things:
+- the tries stop after a refused nudge;
+- the log line "out of memory: the largest memory the browser still gives …";
+- a pagehide clean-up (`letPageGo`);
+- the box at 375 px.
+
+## Checks run (worktree at 96dd9978)
+
+- `npm test`: 696 tests, 690 pass, 0 fail.
+- `enginemake.test.js`: 10/10. Fail-first: with `1f2aeae`'s `vault.js` and `memcheck.js` swapped back in, the two new
+  tests fail ("the nudge refused … no more tries" and "largestMemory").
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- I wrote a probe of my own (Chromium, the page-check's server and engine stand-in, not pushed). It dispatches
+  `pagehide` and then `pageshow`, both with `persisted: true`. Two cases: a running game, and the start box before
+  any engine. In both the page loads again (a navigation, and the old page's marker is gone) with no page error.
+  After the `pagehide` the user folder in memory (`Module.FS`) was still readable. The stand-in has no
+  `wasmExports`, so `letPageGo`'s nulling loop was not exercised by it; I read that part.
+- CI: see the end of this section.
+
+## The pagehide clean-up (the orchestrator's question)
+
+`letPageGo` (`web/loader.js` 1643-1661) runs after `letEngineGo()` settles (1662).
+- **The back/forward cache.** `letEngineGo` sets `engine.letGo = true` at every pagehide (1617-1618), and the
+  `pageshow` handler loads the page again whenever `persisted && engine.letGo` (1663). So a page that comes back
+  from that cache never runs with the closed channel, the closed `AudioContext` or the nulled engine names: it
+  reloads first. My probe confirms this for both cases.
+- **A save in flight.** Nothing is stored and nothing of `Module.FS` or the vault is touched. One effect to know:
+  Emscripten's `MEMFS.write` compares `buffer.buffer === HEAP8.buffer`, so with the global `HEAP8` set to null, any
+  `FS.write` after the clean-up throws. That can only be a write that lands after the pagehide, in a page that is
+  being destroyed or will reload, so it loses nothing the reload would not lose anyway. The doc could name it (R5).
+- **The turn lock.** The lock is not released here. It goes with the document, or with `stopHere`, as before. Closing
+  the channel only stops this page hearing "take", and after a pagehide it is gone or frozen anyway.
+- **More than one tab.** Each tab closes its own `BroadcastChannel` object. Other tabs' channels and locks are
+  untouched.
+- I found no way for it to break any of these. It is a precaution (the doc says so).
+
+## C112: the automatic error report is sent before the new "out of memory" line is logged
+
+- Commit: `96dd997`.
+- Where: `web/loader.js` 476 (`stats?.report(…, lines.slice(-60), 'fail')`) and 489 (the new `log('page: out of
+  memory: the largest memory …')`).
+- What goes wrong: `fail` sends the report with a copy of the last 60 log lines first, and only then logs the line
+  this round adds "for the next report" (doc §7). So the automatic report of the box never carries it.
+  The admin's error reports are where a box from a player's phone is read. Only the Engine log in Help, or a
+  later Send to the developer, has it.
+- Failure scenario: the next iPhone refusal arrives in the error reports with the four refusal lines but no
+  "largest memory … MB; load n" line. The question section 7 wants answered (address space gone, or one piece
+  missing) stays open, unless the player also opens Help and sends the log.
+- Severity: P3.
+- Suggested fix: compute `outOfMemory` (and the probe line) before the `stats?.report` call. Test: a page-check gate
+  that reads the report the server received (`/api/admin/errors`, as other gates do) and expects "the largest
+  memory the browser still gives".
+
+### Fix agent answer
+
+Taken. The test first (commit "Review C112, C113: the tests", failing): `web/test/page-check.cjs`, "the box's
+automatic report has the "out of memory" line" (the gate now keeps the bodies of `/api/report`). The fix in `fail`
+(`web/loader.js`): for an out-of-memory box the report is sent after the line is logged (it waits for the probe's
+Worker, 2 s at most); every other box reports at once, as before.
+
+## C113: the probe makes up to 512 MB in the page, which the memory check keeps out of the page on purpose
+
+- Commit: `96dd997`.
+- Where: `web/memcheck.js` 109-117 (`PROBE_MB`, `largestMemory`), called from `web/loader.js` 489. The design it departs from is
+  `web/memcheck.js` 14-18 (`CHECK_IN_WORKER`).
+- What goes wrong: `largestMemory` makes `new WebAssembly.Memory({ initial: mb * 16, maximum: mb * 16 })` in the
+  page, 512 MB first, and drops it. The memory check runs in a Worker that is ended at once for two reasons
+  (memcheck.js 14-17): a memory made in the page lives until the collector takes it, and Chrome on Windows counts
+  every page of it against the tab from the moment it is made. On the iPhone this branch is about, a memory that is
+  not shared is not collected before the next one is made (doc §1). So when the probe *is* given its 512 MB (the
+  case "the engine's one large piece is what lacks"), that 512 MB stays in the process. The box's Start again then
+  reloads in the same process with 512 MB less, the very state the box is about. In the app on the home screen,
+  Start again is the first button (C109). On Chrome for Windows, 512 MB is committed against a tab that just ran out
+  of memory.
+- Failure scenario: an iPhone player in the home-screen app, with fragmented address space, sees the box. The probe
+  gets 512 MB and logs "512 MB", and they press Start again, the first button. Every try of the next start is
+  refused with 512 MB more of garbage in the way. The nudge collects only when its own shared reservation is refused.
+- Severity: P3. It happens only after a refusal, and the nudge often collects it.
+- Suggested fix: run the probe in a Worker that is terminated after it answers, as `memoryCheck` does (the
+  `probeMemory` source pattern). Its memories then go with the Worker. Or, in the page, ask only sizes the log
+  needs and say in the doc that the answer costs that much until a collection. Test: the unit test with a
+  `makeWorker` stand-in, as `memcheck.test.js` does for `memoryCheck`.
+
+### Fix agent answer
+
+Taken, the Worker. The test first (same commit, failing): `web/test/enginemake.test.js` "largestMemoryNow" with a
+`makeWorker` stand-in, and in `page-check.cjs` "the probe of the largest memory makes nothing in the page". The fix:
+`memcheck.js` `largestMemoryNow` runs `largestMemory` in a Worker that is ended when it has answered; with no Worker or
+no answer in time the probe is not made at all (the line then says "not known"), never in the page.
+
+Remarks: R4 taken (page-check: "pagehide and pageshow of a page kept for the back button … loads again"); R5 said in
+the comment of `letPageGo`; R6 noted, nothing changed.
+
+On top of this head: the hop (doc section 8, commits "The hop …"), which the second review has not seen: a new server
+route `/hop`, `files.json` `hop`, and the page's own hop on a refusal at the start.
+
+## Remarks
+
+- **R4.** No check exercises `letPageGo` itself. The page-check stand-in has no `wasmExports`, and
+  `reload-memory-check.mjs` is WebKit-only and in no CI. A page-check gate that dispatches `pagehide` and `pageshow`
+  with `persisted` and expects a reload would hold the back/forward cache behaviour (my probe above, in a few lines).
+- **R5.** After `letPageGo`, `FS.write` throws (the `HEAP8` comparison in `MEMFS.write`). That is harmless as
+  explained above, but worth one line in the comment, since the comment says the file system "stays".
+- **R6.** The box at 375 px (`web/index.html`: `grid-template-columns: minmax(0, 1fr)`, `min-width: 0`,
+  `overflow-wrap: anywhere`, `flex-wrap: wrap`) touches every `.box`. The page-check passes at 375 px and at
+  the desktop sizes (CI). The author's run covered the tour and What's new boxes.
+
+## CI (second review)
+
+- Web run 48958726018 on `96dd9978`: success, all jobs.
+
+# Third review: claude/ios-reload-memory at e620e55f, the hop (2026-12-12 10:20 UTC)
+
+The commits after `96dd9978` are `bd3cafe` (the tests, which fail on the code before) and `e620e55` (the hop). C112 and
+C113 (above) are not answered yet; this section reviews only the hop.
+
+## Checks run (worktree at e620e55f)
+
+- `npm test`: 697 tests, 691 pass, 0 fail.
+- Fail-first: with `bd3cafe`'s `server.mjs`, `server.test.js` fails on "/hop: a redirect to the site's own address only,
+  with the query; files.json names the other address".
+- `I18N_STRICT=1 node test/i18n-check.mjs`: all ok.
+- I ran a probe of my own (Chromium, the page-check's server, the page-check's iPhone context and `withHop` route).
+  It is not pushed; it is under C114.
+- CI Web run 48961139737 on `e620e55f`: success.
+
+## What was checked
+
+- **Open redirect** (`server.mjs` 565-570). The 302's `Location` is always `${canonical}/` plus `url.search`.
+  - `canonical` comes from `CM_PUBLIC_URL` (550), and neither the `Host` header nor the path is used.
+  - A request target such as `//evil.example/hop` parses to the path `/hop`, and still goes to `canonical`.
+  - `url.search` is the WHATWG parser's: it starts with `?`, is percent-encoded, and has no CR or LF, so it can
+    neither change the host nor split the header.
+  - The query is passed along as it came. A crafted `…fly.dev/hop?x` therefore lands on `canonical/?x`, which is no
+    more than a direct link to `canonical/?x`.
+  - With no `canonical` the route answers 404.
+  - There is no open redirect.
+- **`files.json` `hop`** (715, `hopFromEnv` 538-545):
+  - It is null without a site address of its own, and `off` turns it off.
+  - `CM_HOP_URL` is the owner's setting.
+  - Otherwise it is `https://$FLY_APP_NAME.fly.dev/hop`, only when that is not the site's own address. On the
+    preview it is `cm0102-web-preview.fly.dev`, which bounces to the preview's own address.
+  - The page takes it only when it matches `^https?://`.
+- **The preview's admin gate.** `/hop` is answered before every other route (the www and move redirects, and the
+  preview's gate), and it only redirects: it serves nothing and reads no cookie. The gate stays where it was, on the
+  preview's own address, where the page lands. The hop opens nothing past the gate.
+- **The service worker** (`web/sw.js` 47-58). A worker registered on the `fly.dev` origin (from before the move, when
+  that was the site's address) sees the `/hop` navigation and answers it `serverFirst`. The server's 302 passes
+  through as the navigation's redirect. A `fly.dev` machine that is slow to wake has no kept `/hop` copy to fall
+  back to, so the navigation waits for the server. Nothing stale is served.
+- **The move.** `/hop` comes before the move's "send visitors on" for the old hosts (576), so it works on the
+  `fly.dev` address during and after the move.
+- **A running game or a save in flight.**
+  - `hopOnce` is called only from `engineFailed` (1813), that is, when the engine was not made. No game ever ran, and
+    the user folder was not read, so nothing of this visit is written (`folderRead`).
+  - In the box, Start again hops only after `storeEverything()` and `letEngineGo()`, as its reload did, and Open in a
+    new tab after `stopHere(true)`, which stores first.
+  - The turn lock goes with the page.
+  - The app on the home screen never hops (`hopAddress` checks `isStandalone`).
+- **Loops.** Once the note is written, the tab hops once in 10 minutes, then shows the box. I saw this in my probe:
+  1 hop, then the box. Open in a new tab gives a tab with no note: one more hop at most, then its own box, and every
+  further step is the player's click. One automatic loop remains: C114.
+
+## C114: when the tab's note cannot be written, the page hops again at every return
+
+- Commit: `e620e55`.
+- Where: `web/loader.js` 1780-1789 (`hopNow`: `try { tabStorage?.setItem(HOP_KEY, …) } catch { /* no note: the box's
+  buttons still hop */ }`) with 1791-1798 (`hopOnce`). Its guard `if (!tabStorage) return false` checks only that
+  the storage object exists.
+- What goes wrong: `hopOnce` counts on the note to stop a second automatic hop, but `hopNow` hops even when writing
+  the note threw. Then the load that comes back reads `hopTime()` as 0, is refused again, and hops again, with no
+  end. Each round is a page load, a `files.json`, the engine's download (or cache), four tries, and a redirect, until
+  the player closes the tab. They never see the box that tells them what to do.
+- Proof (my probe; the page-check's iPhone context and `withHop`; the engine is refused at every load; one variant
+  makes `sessionStorage.setItem('cm0102-hop', …)` throw `QuotaExceededError`):
+  - the note written: 1 hop, then the box. Correct.
+  - the note not written: **6 hops and no box**, when my probe stopped it at its cap of 6.
+- When it can happen: the tab's storage refuses a write. It can be full (the page also keeps the editor-alone note
+  and the load count there, and other scripts of the origin share it), or a browser can throw on any write, as some
+  private modes have done. These are rare, and an endless redirect loop is a bad way to fail.
+- Severity: P3.
+- Suggested fix: in `hopOnce`, write the note and read it back before hopping; if `hopTime()` is not the value just
+  written, do not hop (`memoryRefused` shows the box). The box's buttons may still hop without the note: they are
+  the player's clicks. Test: a page-check case with `setItem` throwing for `cm0102-hop` that expects no hop, or at
+  most one, and the box.
+
+### Fix agent answer
+
+Taken. The test first (commit "Review C114: the test", where it failed with 8 hops in a row and no box):
+`web/test/page-check.cjs`, "the tab's storage keeps no note of the hop", a tab whose `sessionStorage.setItem` throws
+for the note. The fix in `hopOnce` (`web/loader.js`): the note is written and read back before the hop; when it is
+not there the page logs "this browser keeps no note for the tab: no hop by itself" and shows the box. The box's Start
+again and Open in a new tab still hop there: each is one click of the player, not a loop.
+
+R9 taken: `hopAddress` builds the address with `URL` and `searchParams` (the same test gives the other address a
+query of its own and expects one "?").
+
+## Remarks
+
+- **R9.** `hopAddress` appends `?${q}` to `hopBase`. A `CM_HOP_URL` that carries a query of its own would become
+  `…?a=b?fresh=1`. The deploy README says to set `…/hop`, so it is fine as documented. A `new URL(hopBase)` with
+  `searchParams.set` would be safe either way.
+- **R10.** On a computer, a refusal at the start now costs one round trip to the `fly.dev` address before the box
+  (the same app, so the machine is awake). The status line says "Starting again with fresh memory…" meanwhile.
+  That is acceptable, and it is the same path, so the iPhone's evidence will tell whether it is worth it there.

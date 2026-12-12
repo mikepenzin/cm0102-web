@@ -43,7 +43,7 @@ import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
 import { MEMORY_KEY, blockedNote } from './blockedtext.js';
-import { ENGINE_NEED_MB, growAfterCollection, memoryCheck } from './memcheck.js';
+import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemoryNow, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
@@ -94,6 +94,8 @@ const lines = [];
 // This visit is the editor on its own (bigset.js): a large data set asked for it on an iPhone or iPad, and the page
 // loaded again. The note is taken off as it is read, so the next load of the page starts the game.
 const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
+// The loads of the page in this tab (the tab's own storage): for the log of an out-of-memory box.
+const tabLoads = (() => { try { const n = (Number(tabStorage?.getItem('cm0102-loads')) || 0) + 1; tabStorage?.setItem('cm0102-loads', String(n)); return n; } catch { return 0; } })();
 const editorAlone = takeEditorAlone(tabStorage);
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
@@ -471,9 +473,9 @@ function fail(title, detail, { quiet = false } = {}) {
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
-  if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
-  else log(`page: ${titleEn}: ${detailEn}`);
+  if (quiet) log(`page: ${titleEn}: ${detailEn}`);
   const last = lines.slice(-8).join('\n');
+  const tell = () => { if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail'); };
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
   // The engine's own refusal in mid-game names no browser error ("the browser gave no more memory", host/web.c ensure):
@@ -483,27 +485,37 @@ function fail(title, detail, { quiet = false } = {}) {
   // Safari, with none of the app's saves), so there is no Open in a new tab there, and the advice is to close the app
   // (review C109).
   const inApp = isStandalone();
+  // For the report: how much the browser still gives, and how many times the page was loaded in this tab. Asked in a
+  // Worker that is ended at once (review C113), and logged before the report is sent, so that it carries the line
+  // (review C112): the report of an out-of-memory box waits for the Worker's answer, 2 s at most.
+  if (outOfMemory) {
+    largestMemoryNow().catch(() => ({ mb: null })).then((r) => {
+      log(`page: out of memory: the largest memory the browser still gives is ${r.mb === null ? 'not known (no Worker answered)' : `${r.mb} MB`} (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+      tell();
+    });
+  } else tell();
   const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
     t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
   overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
     <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
-    // Out of memory: the game in a new tab, from the click. noopener: a tab that knows nothing of this one gets a
-    // process of its own in WebKit (every browser of an iPhone or iPad), so none of what this tab's pages left counts
-    // against it (docs/web-port/ios-reload-memory.md). This tab then hands the game over as it does when another tab
-    // asks for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
+    // Out of memory: the game in a new tab, from the click. A tab that window.open makes runs in this tab's process in
+    // WebKit, noopener or not (measured; the owner's iPhone: the new tab was refused the same way), so the new tab
+    // goes through the hop where the site has one. This tab then hands the game over as it does when another tab asks
+    // for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
     // the game moved. The new tab waits a moment for the turn (myTurn); after a long store it offers Play here.
     'fail-newtab': () => {
       if (inApp) return;
       log('page: out of memory: the game opens in a new tab');
-      window.open(location.href, '_blank', 'noopener');
+      window.open(hopAddress() ?? location.href, '_blank', 'noopener');
       stopHere(true);
     },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
       running = false; leaving = true;
-      const go = () => location.reload();
+      // Out of memory: through the hop, for a fresh process (a reload keeps the old one), where the site has one.
+      const go = () => { if (!(outOfMemory && hopNow('Start again, out of memory'))) location.reload(); };
       storeEverything().then(() => letEngineGo()).then(go, go);
       setTimeout(go, 15000);                             // a storage that does not answer
     },
@@ -1626,7 +1638,37 @@ growAfterCollection(globalThis.WebAssembly?.Memory, { told: (delta, nudge, given
 
 // Any other way out of the page (a reload, a closed tab, another address): the sleep ends inside this event, and the
 // stack unwinds before the page is gone. A page that comes back from the browser's back/forward cache has no game.
-addEventListener('pagehide', () => { letEngineGo(); });
+// The page goes: what can keep a page, or its engine's memory, alive after it is let go too. On the owner's iPhone the
+// engine's memories of the pages before were still there after WebKit's own full collection (12 December 2026,
+// docs/web-port/ios-reload-memory.md, section 7): something there keeps the old pages or their engines. What it is is
+// not known; Linux WebKit shows no such thing. So this is a precaution, not a measured fix: the sound (SDL's node calls
+// into the engine for each buffer, and a running AudioContext is an active object of its document), SDL's timer, the
+// channel (the turn's lock stays: a write on its way asks whether the turn is still this tab's), and every name the page has for the engine's memory, functions and table, so that a
+// page that stays for any reason does not hold its engine. Only the engine's side: the file system in memory
+// (Module.FS), the vault and the cloud's data stay (to read: a write into the file system fails after this, as its
+// code compares with the engine's views; nothing writes there once the game has ended), and nothing is stored from here (the game may have been ended in
+// the middle of writing a save). A page that comes back from the back/forward cache loads again (pageshow below).
+const ENGINE_VIEWS = ['HEAP8', 'HEAPU8', 'HEAP16', 'HEAPU16', 'HEAP32', 'HEAPU32', 'HEAPF32', 'HEAPF64', 'HEAP64', 'HEAPU64'];
+function letPageGo() {
+  const quiet = (fn) => { try { fn(); } catch { /* gone already */ } };
+  const M = window.Module, made = window.wasmExports;
+  quiet(() => { clearInterval(M?.SDL2?.audio?.silenceTimer); });
+  quiet(() => { const node = M?.SDL2?.audio?.scriptProcessorNode; if (node) { node.onaudioprocess = null; node.disconnect(); } });
+  quiet(() => M?.SDL2?.audioContext?.close?.());
+  quiet(() => turnChannel?.close());
+  if (!M || !made || typeof made !== 'object') return;           // no engine was made (or the checks' stand-in)
+  for (const name of Object.keys(made)) {
+    quiet(() => { if (typeof M[`_${name}`] === 'function') M[`_${name}`] = null; });
+    quiet(() => { if (typeof window[`_${name}`] === 'function') window[`_${name}`] = null; });
+  }
+  for (const key of Object.keys(M)) quiet(() => { if (/^(_|dynCall_)/.test(key) && typeof M[key] === 'function') M[key] = null; });
+  for (const key of [...ENGINE_VIEWS, 'wasmMemory', 'wasmExports', 'wasmTable']) {
+    quiet(() => { if (key in window) window[key] = null; });
+    quiet(() => { if (key in M) M[key] = null; });
+  }
+  quiet(() => { if (Array.isArray(window.wasmTableMirror)) window.wasmTableMirror.length = 0; });
+}
+addEventListener('pagehide', () => { letEngineGo().then(letPageGo, letPageGo); });
 addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.reload(); });
 
 // ---- A large data set on an iPhone or iPad (bigset.js; docs/research/2026-12-10-report-triage.md, 3d) ----
@@ -1718,6 +1760,60 @@ function aloneStarted(editor) {
   else { log(`page: the editor on its own: the data set ${editorAlone.set} is not here`); editor.open(); }
 }
 
+// ---- The hop: a fresh process for the page (docs/web-port/ios-reload-memory.md, section 8) ----
+// WebKit keeps a tab's process over a reload, and over window.open too (a tab opened from the page runs in the page's
+// process, noopener or not: measured). On the owner's iPhone that process had no room left for the engine's memory, even
+// after WebKit's own collection. A page that goes to another site and is sent straight back by a redirect lands in a
+// process of its own (measured in WebKit). The site's other address answers /hop that way (server.mjs; files.json
+// hop). So when the engine's memory is refused at the start, the page hops once by itself; and in the out-of-memory
+// box, Start again and Open in a new tab go through the hop. Not in the app on the home screen (another address may
+// leave the app), and not again within ten minutes in a tab (a hop that did not help ends in the box).
+const HOP_KEY = 'cm0102-hop', HOP_AGAIN_MS = 10 * 60e3;
+let hopBase = null;                                    // files.json hop: the site's other address, or none
+const hopTime = () => { try { return Number(tabStorage?.getItem(HOP_KEY)) || 0; } catch { return 0; } };
+function hopAddress() {
+  if (!hopBase || isStandalone()) return null;
+  // The other address may have a query of its own (CM_HOP_URL): the page's goes with it, and the hop's mark (review R9).
+  try {
+    const to = new URL(hopBase);
+    for (const [k, v] of new URLSearchParams(location.search)) to.searchParams.set(k, v);
+    to.searchParams.set('fresh', '1');
+    return to.href;
+  } catch { return null; }
+}
+// The load that came back: its address loses the hop's mark.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('fresh')) return;
+  q.delete('fresh');
+  try { history.replaceState(history.state, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+  log(`page: this load came back from the hop${hopTime() ? `, asked for ${Math.round((Date.now() - hopTime()) / 1000)} s ago` : ''}`);
+})();
+function hopNow(why) {
+  const to = hopAddress();
+  if (!to) return false;
+  try { tabStorage?.setItem(HOP_KEY, String(Date.now())); } catch { /* no note: the box's buttons still hop */ }
+  log(`page: ${why}: the page goes to the site's other address and comes back, for a fresh process`);
+  leaving = true;
+  visit.end();                                         // the page goes on its own: not a sudden stop
+  location.replace(to);
+  return true;
+}
+// The engine's memory refused at the start: once by itself. false: no hop (none here, or one was just made).
+function hopOnce() {
+  if (!hopAddress()) return false;
+  if (Date.now() - hopTime() < HOP_AGAIN_MS) { log('page: the engine\'s memory is refused after the hop too: no more hops'); return false; }
+  // The note first, and read back (review C114): a tab whose storage does not keep it (none, full, refused) would hop
+  // again at each refusal, for ever, with no box. No note, no hop by itself; the box's buttons still hop, from a click.
+  const now = Date.now();
+  let kept = false;
+  try { tabStorage?.setItem(HOP_KEY, String(now)); kept = tabStorage?.getItem(HOP_KEY) === String(now); } catch { /* not kept */ }
+  if (!kept) { log('page: this browser keeps no note for the tab: no hop by itself'); return false; }
+  status(() => t('Starting again with fresh memory…'));
+  overlay(() => `<div class="row"><i class="spin"></i>${t('Starting again with fresh memory…')}</div>`);
+  return hopNow('the engine\'s memory was refused');
+}
+
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
   // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
@@ -1731,7 +1827,7 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
-    if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
+    if (OUT_OF_MEMORY.test(error)) { if (!hopOnce()) memoryRefused(error); return; }
     // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
     if (e?.notLoaded) {
       log(`page: the engine's file did not come: ${error}`);
@@ -2463,6 +2559,7 @@ async function start() {
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
   catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());

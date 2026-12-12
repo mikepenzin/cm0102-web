@@ -16,14 +16,14 @@ Linux), which has JSPI. `main` of this repository was `fb298f09`.
   and so may be those of the pages before that. A new memory that is not shared is mapped with **no collection
   first**: when the address space for it is used up, it is refused at once ("Out of memory"). An iPhone or iPad has
   16 GB of that address space per process; a Mac has 64 GB.
-- **It is not a leak.** After any number of reloads, a forced collection frees every old engine memory (measured with
+- **It is not a leak in Linux WebKit; on the owner's iPhone something more is kept (section 7).** After any number of reloads, a forced collection frees every old engine memory (measured with
   the real engine). Nothing of the page keeps them. So dropping references before the page goes changes nothing, and
   the page cannot free a WebAssembly memory itself: the language has no way.
 - **What the page now does.** When the engine's memory is refused, the page asks for a *shared* memory of one page
   with a large maximum. For that kind WebKit does collect, at once, when there is no room, and the old engine memories
   are freed. Then it waits and makes the engine again: up to three more tries (after 0.5 s, 1 s and 2 s). The same is
   done once when the engine is refused more memory in mid-game. If all four tries fail, the box has a new first button,
-  **Open in a new tab**, which opens the game in a tab with a process of its own.
+  **Open in a new tab**. (That such a tab has a process of its own was wrong: section 8, with the hop that replaces it.)
 - **Measured** (WebKit with 16 GB of address space and no fast memory, a test page that makes a memory of the engine's
   size and is loaded again 60 times, 4 runs each):
 
@@ -34,7 +34,8 @@ Linux), which has JSPI. `main` of this repository was `fb298f09`.
 
   At each refusal 15 to 20 GB of old memories were in the process. WebKit's collector runs when it likes, so the load
   at which it happens differs from run to run.
-- **Only an iPhone can tell** whether this is the whole cause there (section 6).
+- **The owner's iPhone says it is not the whole cause there** (section 7): the old memories survived WebKit's own
+  collection. Open in a new tab is the way on there until the cause is known.
 
 ## 1. What WebKit does (source)
 
@@ -100,8 +101,8 @@ count of memory (`JSC_logWasmMemory=1`):
   three nudges), before the engine stops with "the browser gave no more memory". A grow that is given is
   untouched.
 - The out-of-memory box (`loader.js` `fail`): **Open in a new tab** is its first button, and Start again stays. It
-  calls `window.open(location.href, '_blank', 'noopener')` from the click. `noopener` matters: a window that knows its
-  opener stays in the opener's process in WebKit. The player's place is the address and the saves: this tab
+  calls `window.open(…, '_blank', 'noopener')` from the click. (Written here first: "`noopener` gives the new tab a
+  process of its own". Measured later: it does not, section 8; the tab now goes through the hop.) The player's place is the address and the saves: this tab
   then hands the game over as it does when another tab asks for it (`stopHere`): the user folder goes to the
   browser's storage, the turn is let go, and its box says that the game moved and that the tab can be closed. The new
   tab waits 1.5 s for the turn (`myTurn`); after a store that takes longer it offers Play here, as for any second tab.
@@ -154,3 +155,95 @@ The test on the iPhone, on the preview: play, then load the page again in the sa
 shows. Then Help, Engine log. A line "the browser refused the engine's memory (…), try 1 of 4: a collection asked for
 (refused or reserved), again in 0.5 s" followed by "the engine's memory was given at try 2" is the fix at work. If
 the box comes all the same, its first button opens a new tab: the game should start there with the saves.
+
+## 7. The owner's iPhone, first test (12 December 2026): not fixed, and what it tells
+
+The preview (455b022d), iPhone Chrome, 81 tabs open, after reloads. The box came. Its log:
+
+- "the browser refused the engine's memory (Out of memory), try 1 of 4: a collection asked for (refused)", "this page
+  came by reload", and the same for try 2 and try 3 (refused each time), then "blocked late … 896 MB … (Out of memory)".
+
+What it tells. The nudge's answer "refused" is a `RangeError` from a shared memory. In `Memory::tryCreate` a shared
+reservation that fails makes `tryAllocate` run `collectSync(Full)` and try once more before it gives up
+(`WasmMemory.cpp` lines 72 to 91 and 247). So WebKit **did** collect, three times, and there was still no room for
+4 GB, 2 GB or 1 GB, nor for the engine's 896 MB. On that iPhone the address space stays used after a full
+collection. Section 2's "it is not a leak" holds for Linux WebKit only. What keeps it there is not known. Tested here
+and ruled out for Linux WebKit 26.6: a game stack parked in a `WebAssembly.Suspending` import and never ended does not
+keep a reloaded page's memory (5 reloads, forced collection: only the live page's memory left). The service worker
+(`web/sw.js`) handles the page's shell and the engine's files only, as responses, with no buffers of its own.
+
+So no nudge of any size, no wait and no garbage pressure can help in that state: the collection already ran. What
+this round changes:
+
+- **No futile tries.** After a nudge that was refused, the next refusal of the engine is the last: the box comes after
+  two tries (about 0.5 s), not four (3.5 s). A nudge that was given ("reserved") or is not there keeps the four tries.
+- **The log says more** (for the next report): "out of memory: the largest memory the browser still gives is N MB
+  (asked: 512, 256, 128, 64); load n of the page in this tab". 0 or 64 MB means the address space is all but gone;
+  256 or 512 MB means the engine's one large piece is what lacks.
+- **A precaution at `pagehide`** (`loader.js` `letPageGo`), not a measured fix: the sound is closed (SDL's node and
+  its `AudioContext`, which is an active object of its document), SDL's timer and the turn's channel are ended, and
+  every name the page has for the engine's memory, functions and table is set to null. If iOS keeps an old page alive,
+  this is what could keep its engine with it. In Linux WebKit it changes nothing measurable (section 2). It stores
+  nothing and leaves the file system in memory, the vault and the turn's lock alone.
+- **The box fits a narrow phone.** On the iPhone the box was wider than the screen: the text cut off on the right and
+  the three buttons past the edge. The buttons now wrap, and a long word of the log lines breaks
+  (`web/index.html`: `#overlay`, `.box`, `.box .row`). `page-check.cjs` holds it at 375 px; before the fix its click
+  on Open in a new tab timed out there.
+
+Open questions for the next test on the iPhone: whether Open in a new tab starts the game (a process of its own), and
+the new "out of memory:" line of the Engine log.
+
+## 8. The second test: the new tab was refused too; the hop (12 December 2026)
+
+The owner: Open in a new tab opened a tab, and the new tab showed the same box. Four reports from the preview
+(Chrome 158, iPhone, the JSPI engine): the light check (one page, 4 GB at most) is given; the engine's 896 MB is
+refused; the nudges are refused; the new tab's log is the same, with "this page came by navigate".
+
+**Section 3 was wrong about `noopener`.** Measured (`web/test/webkit-process-check.mjs`): a tab that `window.open`
+makes runs in the opener's process in WebKit, with `noopener` or without (its process counted the first tab's 100 MB).
+A tab opened by hand has a process of its own. So the owner's new tab was the same used-up process. (The source:
+`WebPageProxy::createNewPage`, `WebPageProxy.cpp` line 13850 on: with no opener the new page loads the address from
+the browser's side, in the page it was made as, and a navigation to the same site keeps the process.)
+
+**Address space, not the system's limit.** "Out of memory" is thrown where `Memory::tryCreate` gives nothing
+(`WebAssemblyMemoryConstructor.cpp` line 153). Two checks end there: the count of bytes (limit `ramSize() * 3`) and
+the mapping in the 16 GB cage. The nudge tells them apart: a shared memory of one 64 KB page with 1 to 4 GB reserved
+was refused, and only the mapping can refuse that. iOS's own limit (jetsam) does not throw; it ends the process.
+WebKit maps lazily: the 896 MB are not committed until they are written.
+
+**Starting smaller is no quick way.** A WebAssembly memory is one piece from address 0, and the heap must sit at
+0x30000000 to keep the desktop's game (`memory-reserve.md`, section 11): 768 MB and the first heap, so 896 MB is
+about the floor. Lower means moving the game stack and the heap in the engine, with the whole same-save set. And on
+an iPhone a memory that grows is mapped anew and copied at each grow.
+
+**The hop: a fresh process from inside the page.** Measured in WebKit (the same check):
+
+| The way | Lands in |
+|---|---|
+| a reload; a tab from `window.open` (noopener or not) | the old process |
+| the same tab, to a page of another site that goes back by script | the old process |
+| the same tab, to another site that answers with a redirect straight back | **a process of its own** |
+| a tab from `window.open` to another site that redirects straight back | **a process of its own** |
+
+Built:
+
+- `web/server.mjs`: `GET /hop` answers 302 to the site's own address (`CM_PUBLIC_URL`) with the query, from whatever
+  address it was asked at, and to nowhere else. `files.json` `hop` names the site's other address: `CM_HOP_URL`, else
+  the app's `fly.dev` address (`FLY_APP_NAME`) when that is not the site's own; `CM_HOP_URL=off` for none.
+  `fly.dev` is a site of its own for a browser (the public suffix list), so `cm0102-web.fly.dev` is another site than
+  `cm0102.app`, and `cm0102-web-preview.fly.dev` than `preview.cm0102.app`. No setting is needed on either.
+- `web/loader.js`: when the engine's memory is refused at the start (after the tries of section 3), the page hops
+  **once by itself**: "Starting again with fresh memory…", then the load that comes back starts the game. A note in
+  the tab's storage keeps it from a second hop within ten minutes: refused after the hop too, the box comes. In the
+  out-of-memory box, **Start again** goes through the hop (a reload would keep the process), and **Open in a new
+  tab** opens the hop's address. Not in the app on the home screen (another address may leave the app), and not on a
+  site without another address (the box is as before).
+- The saves: at the start nothing of the game ran. From the box, Start again stores first, as before; the hop only
+  changes where the page loads again.
+
+Not known until the iPhone test: whether Chrome on iOS gives the page that comes back a process of its own, as WebKit
+does here, and whether that process then has room. The Engine log of the load that came back begins with "this load
+came back from the hop"; a box after it has "refused after the hop too: no more hops" and the "out of memory:" line.
+
+Also worth one try by hand on the iPhone, to learn where the limit sits: close the game's tab, open a new tab and
+type the address (WebKit here gives that a process of its own); and quit Chrome and open it again.

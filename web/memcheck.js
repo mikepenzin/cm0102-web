@@ -102,3 +102,42 @@ export function growAfterCollection(Memory = globalThis.WebAssembly?.Memory, { n
   Memory.prototype.grow = grow;
   return () => { if (Memory.prototype.grow === grow) Memory.prototype.grow = real; };
 }
+
+// For the log of an out-of-memory box: the largest memory the browser still gives, of the sizes asked (MB, largest
+// first). Each try is a memory of that size with no room to grow, dropped at once. It tells a process whose address
+// space is all but used up (64 MB at most) from one that only lacks one large piece.
+export const PROBE_MB = [512, 256, 128, 64];
+export function largestMemory(sizes = PROBE_MB, Memory = globalThis.WebAssembly?.Memory) {
+  const asked = [];
+  for (const mb of sizes) {
+    asked.push(mb);
+    try { new Memory({ initial: mb * 16, maximum: mb * 16 }); return { mb, asked }; } catch { /* refused: the next size */ }
+  }
+  return { mb: 0, asked };
+}
+
+// The same, asked in a Worker that is ended as soon as it has answered (review C113): a memory the probe is given goes
+// with the Worker, where one made in the page would stay until a collection, in the way of the next start. A Worker is
+// of the page's process, so its answer is the page's. No Worker here, or no answer in time: not asked at all (how
+// 'none', mb null); the probe is never made in the page.
+export function largestMemoryNow({ sizes = PROBE_MB, makeWorker = blobWorker, wait = 2000 } = {}) {
+  return new Promise((resolve) => {
+    let worker = null, timer = null, done = false;
+    const end = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { worker?.terminate(); } catch { /* gone already */ }
+      resolve(result ?? { mb: null, asked: [], how: 'none' });
+    };
+    try {
+      worker = makeWorker(`onmessage = (e) => postMessage((${largestMemory})(e.data));`);
+      worker.onmessage = (e) => end({ mb: e.data?.mb ?? null, asked: e.data?.asked ?? [], how: 'worker' });
+      worker.onerror = () => end(null);
+      timer = setTimeout(() => end(null), wait);
+      worker.postMessage(sizes);
+    } catch {
+      end(null);
+    }
+  });
+}

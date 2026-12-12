@@ -289,6 +289,7 @@ export default {
   "Your saves stay in this browser.": "Deine Spielstände bleiben in diesem Browser.",
   "Start again": "Neu starten",
   "Open in a new tab": "In neuem Tab öffnen",
+  "Starting again with fresh memory…": "Neustart mit freiem Arbeitsspeicher…",
   "Close the app and open it again": "Schließe die App und öffne sie erneut",
   "Waiting for the browser to free memory…": "Warten, bis der Browser Arbeitsspeicher freigibt…",
   "Send to the developer": "An den Entwickler senden",
