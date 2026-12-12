@@ -41,6 +41,27 @@ Checks run here (no engine build, no game data and no saves in this container, s
   the 512 MB region. Finding the holder (a heap profile of the engine's own malloc after a new game: `emmalloc`
   stats, or `--memoryprofiler`) would settle it for good.
 
+### Fix agent answer
+
+Measured, on `claude/memory-reserve-build` @ 97a1f49d (docs/web-port/memory-reserve.md, section 11). No code defect to
+fix first, so no failing test: the numbers asked for, and one addition.
+
+- The largest set players use: the Winter 2025 database of the site's public library (79 MB of files), played as a
+  custom data set (`memory-check.mjs --data-set`, new), England, changing rules on, in Chromium with the real engine:
+  the engine's own heap reaches 0x095C0000, **134 MB of the 240 MB**, at the new game and after 30 days. That is less
+  than the game's own database with changing rules (176 MB, the same after 365 days and in a game of every league for
+  60 and 200 days; Asyncify 177 MB). So the holder does not grow with the set's size in this run.
+- Not run: a save of three or more seasons on that database (there is none on this machine, and no multi-season
+  browser run fits a session), and every league on it. The holder is still not found: a native build's own heap
+  peaks near 20 MB in the same new game, so it is the browser build's.
+- Added so that the open part is seen in production: the memory breadcrumb carries the engine's own heap and its
+  room (`host/web.c` `rt_web_host_top`, `rt_web_host_room`; `breadcrumb.js`; a unit test and `breadcrumb-check.mjs`
+  with the real engine), so every stop report shows the margin. `__wrap_sbrk` stops the game with a message at the
+  limit (`memory-check.mjs --host-full`).
+- The room of reading (A) does not exist under (B) (C106). What (B) leaves: the gap between the zone and the heap,
+  0x23000000 to 0x30000000 (208 MB; 400 MB with a 64 MB zone), which could hold the engine's own region instead of
+  the 240 MB below the stack. Not built: it is the owner's point 4 (section 11).
+
 ## C106: Owner point 2 lacks the option the author's own shift table points to, and the run that would show it
 
 - Commit: 1d7939c5 (doc §10, "Q152, the result", and point 2).
@@ -81,6 +102,34 @@ Checks run here (no engine build, no game data and no saves in this container, s
 
   Also give the heap tops at day 120 of the +0 and +64 runs. If either reading holds, add its layout to point 2 with
   its start size. If neither does, say so in point 2: then the "cannot be helped" wording is earned.
+
+### Fix agent answer
+
+Run, and the layout is rebuilt on it: `claude/memory-reserve-build` @ 97a1f49d, section 11 of the doc.
+
+- The two runs (native, compact build, allleagues.sav, 60 days): `RECOMP_HEAP_START_MB=32` against +0: **another game**
+  (153 files). `=192` (the heap at 0x30000000) against +0: another game; against +1,216 (0x70000000, which equals the
+  desktop build byte for byte): **the same game**, 160,458 moved addresses and nothing else. So reading **(B)** holds
+  and (A) does not: the game depends on the heap's addresses modulo 2^29.
+- The heap tops (a new log line at the test save, `testrun.c`): 187 to 194 MB at day 60 in every run, and at day 120
+  210 MB in both the +0 and the +64 run. So +64 never reached 0x40000000, and no run crossed 0x80000000: that line
+  plays no part in these runs.
+- Built as the branch's layout: `RT_HEAP_BASE` 0x30000000 (the desktop's less 1 GB), **896 MB at the start**.
+  `rt_layout.h` asserts the multiple of 512 MB. The test that failed first: the every-league comparison itself, which
+  failed on the 0x24000000 layout (162 files in the browser, 147 to 178 natively) and passes now: natively against the
+  desktop build with the guard on, 60 days (160,458 moved addresses) and 120 days (186,906), nothing else; in the
+  browser, the old-layout engine against the new one, 60 days: 190,892 moved addresses and one word of
+  `staff history.tmp` that moved up by 1 GB where an address moves down (a number minus a heap address; the comparer
+  was not widened and reports it; see section 11). The full same-save set, `--search`, the 120-day new game and the
+  browser's England runs pass on this layout too.
+- Point 2 is rewritten (section 11): the layout no longer changes the course of large games; 0x24000000 (704 MB,
+  another course) stays as the other choice. What is still open there: a game whose heap passes 256 MB, where the
+  desktop crosses 0x80000000 and the browser does not (section 5's line; no run here reaches it).
+- The code in the original that makes the low 29 bits matter: not found. A first-difference trace between +0 and
+  +32 (they part between day 14 and day 60) would find it; it is not needed for the layout any more.
+- R1 (a one-byte divergence could pass the comparer): with a 1 GB shift only the top byte 0x70..0xEE less 0x40
+  passes; the counts per run are in the doc, and the `again` runs are byte-equal. R2: agreed; the compact guard runs
+  (120 days of every league) had no fault. R3: agreed, said in the README.
 
 ## The questions asked
 
