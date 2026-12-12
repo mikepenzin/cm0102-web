@@ -56,3 +56,61 @@ link. On main, Enter in Help therefore opened Settings, which was an accident ra
   branch, the dialog itself has the focus; after Escape, the canvas does.
 - CI run 49004088437 on 036f389f: success. focus-check runs in the "vault, editor…" group.
 - Not run: page-check (CI ran it) and same-save (no game code changed).
+
+## Follow-up review of b0f5a602 (the four keys back) — 2026-12-12 18:38 UTC
+
+Commits 7ab9e530 and b0f5a602, 036f389f..b0f5a602. The owner wants only the visible focus gone, so the four keys I
+listed above are back, and the dialog itself keeps the focus. **No findings.** Items 1–4 of "What a player can no longer
+do" above are therefore no longer lost.
+
+### The orchestrator's questions
+
+- **No keys taken from the game or from fields inside the dialogs.** Each new handler acts only when `e.target` is
+  the dialog itself or its tab row:
+  - `web/loader.js:564-566`: Saved games.
+  - `web/loader.js:1707`: the large data set box.
+  - `web/editor.js:1315`, `:1328` and `:1334`: Squad Hub.
+  - `web/settings.js:106-107` and `:116`: Settings.
+  - `web/yearcard.js:535`: the year card. It acts on the dialog itself, or on `document.body` after Skip has removed
+    the focused button. It runs only while `dialog[open]` is the card.
+
+  The game gets no key while a dialog is open anyway (`pageOwns`, `web/keyboard.js:23`). With no dialog open, none of
+  these targets can be focused, because a closed dialog is not rendered. A select, input or button inside a dialog is
+  its own target, so these handlers pass its keys by.
+- **Handlers end with their dialog.** Only the large data set box adds a handler per opening. Its `offKey` is removed
+  in `answer`, which runs on every way out: the three buttons, and Escape through `onclose`
+  (`web/loader.js:1707-1713`). The handlers of Squad Hub, Settings, Saved games and the year card are added once at
+  mount, as the earlier tab-row and year-card handlers were. They can do nothing while their dialog is closed, for the
+  reason above.
+- **No letter taken from a focused input.** `typeKey` returns unless `e.target === dialog`
+  (`web/editor.js:1328`). It also returns:
+  - when a modifier key is held;
+  - for keys that are not a single character;
+  - on any pane but Players, with no save or data set open, or with the search hidden;
+  - on a coarse pointer, i.e. a phone.
+
+  focus-check and editor-check type into the search field and find exactly what was typed ("del").
+- **editor-check no longer clicks #bigset-alone at line 250.** That is fine. That case now presses Enter (the new
+  path), and the click is still used at `web/test/editor-check.mjs:284`, so both ways in are tested.
+
+### Remarks (not findings)
+
+- **R14:** the new `dialog.addEventListener('keydown', …)` listeners never fire on the page. They are in
+  `web/editor.js:1333` and `web/settings.js:115`, and the existing `#settings-tabs` listener is the same.
+  `guardKeys` stops every key of an open dialog at the window in the capture phase, and only the `onPageKey` copies
+  run. They are harmless fallbacks.
+- **R15:** with the Squad Hub dialog focused on Players, Space moves the focus to the search field and types a space
+  there. On main the search had the focus, so this matches main.
+
+### Evidence
+
+- On b0f5a602:
+  - `npm test`: 710 tests, 704 pass, 0 fail.
+  - `focus-check.mjs`, `editor-check.mjs` and `christmas-check.mjs`: all ok.
+- Fail-first: on the branch's tests with 036f389f's `loader.js`, `editor.js`, `settings.js` and `yearcard.js`:
+  - focus-check fails "Right switches the tab" for Settings and for Saved games.
+  - editor-check fails "Right switches the tab" and "a letter typed … goes into the search".
+  - christmas-check fails "Enter closes it with the dialog itself focused".
+  - With only the old `loader.js`, editor-check stops with a TimeoutError at the large data set box's Enter, which is
+    the line after "the box opens with no button focused".
+- CI run 49009988602 on b0f5a602: success.
