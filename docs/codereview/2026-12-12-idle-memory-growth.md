@@ -66,3 +66,106 @@ preview, per the orchestrator.
   runtime caller sleeps that long today. If one ever does, `SHORT_SLEEP_MS = 4` (only sleeps of up to one tick go to the tick timer) would keep the longer ones on time.
 - R2: not run by the author or by me: the native same-save set (no game code changed), a match, a loaded save, and the
   browser same-game run with the vault on.
+
+# Re-review at e3f6a8c2 (2026-12-12 06:52 UTC): the busy sign's rest and the sound's rest
+
+Commits since 729f47a7:
+- 762dc39, a473b0a: `ui.js` `mountBusy` (rest), `restingSound` and `quietSound`; `loader.js` `stoppableSleep`
+  (`busy.note`, `mayRest`) and `runEngine` (`quietSound`); `index.html` `#busy.rest`;
+- `test/idlerest.test.js`, new;
+- `page-check.cjs` cases;
+- the doc and the probe.
+
+Checks run here on e3f6a8c2:
+- `npm test`: 675 tests, 669 pass, 0 fail, 6 skipped.
+- `node --test test/idlerest.test.js test/ticktimer.test.js`: 10/10.
+- A probe of `restingSound` itself in a hidden tab (C108).
+- CI run 48943543311 on e3f6a8c2: success.
+
+## C108: In a tab hidden for more than five minutes the sound's rest starves the mixer, and a match's commentary waits about 26 times longer
+
+- Commit: 762dc39 (`web/ui.js` `restingSound`; `peek` and its `most = hidden() ? 100 : 4`).
+- What goes wrong:
+  - **While the window lacks focus, every block is all zeros.** `dsound.c` `mix` writes `muted ? 0.f : acc[i]`
+    (dsound.c:103, `win_sound_focus`), and a hidden tab lacks focus. So the node rests after 3 s, and it never wakes
+    while hidden: no block is ever non-silent.
+  - **From then on only `peek` moves the voices,** and it runs on `setInterval`. Its catch-up is capped at 100 blocks
+    (2.3 s) per firing.
+  - **Chrome throttles that timer.** In a hidden tab it fires once a second, which the cap covers. After five minutes
+    hidden, in a page that has been silent for 30 s, Chrome's intensive throttling fires it once a minute. That is the
+    slowing `loader.js` names for `hiddenSleep`: "slowed to once a second, then once a minute".
+  - **So the voices move at about 4% of real time.** A probe of this module's `restingSound` (fake node, SDL's handler
+    writing zeros as a muted mix does, `hidden: () => true`) shows it:
+
+    | Timer | Blocks SDL is asked for | Needed |
+    |---|---|---|
+    | once a second, 60 s | 2,640 | 2,584 |
+    | once a minute, 300 s | 500 | 12,920 |
+
+  - **The game waits for its sounds to end.** `Match_Events::is_line_finished` 0x6d8c70 calls
+    `ScreenManager::is_sound_playing` 0x8029f0 (at 0x6d8cc0), which calls 0x84cc80 (at 0x802a28). That function asks
+    the buffer's GetStatus (`call [ecx+0x24]` at 0x84cca5, `test [esp+4], 5`). So a commentary line is not finished
+    while its sound still plays. `game_main_day_loop` 0x5cccd0 also loops on 0x84cc80 around the message pump
+    0x68d520 (0x5cce15 to 0x5cce35) until its sound ends. With the voices at 4% of their speed, each such wait lasts
+    about 26 times its sound.
+  - **Before this change the AudioProcessingEvents came at the audio rate in a hidden tab** (they are not timers). The
+    voices moved in real time, and the commentary kept its pace.
+- Failure scenario: a player starts their match, or a Continue through a match day with the commentary, and goes to
+  another tab for longer than five minutes. The game goes on there through the worker's sleeps (`hiddenSleep`), but
+  from the fifth minute each commentary line with a sound stays on screen until about 100 blocks a minute have used
+  the sound up. A 3 s sound takes about 80 s. The match that used to be over when they came back is still in its
+  first half. The doc says "a hidden tab is as before" and "voices that play but are muted ... move on as before",
+  which holds only for the first five minutes.
+- Severity: P2. Only a long background tab, but there the game plays measurably slower, and the doc says otherwise.
+- Suggested fix and test: do not rest while the tab is hidden. In `restingSound`, call `wake()` on `visibilitychange`
+  to hidden, and rest only when `!hidden()`. This costs nothing in memory: the doc's own hidden run (§5, "Really
+  hidden") shows Chrome collects a hidden tab. Alternatively, drive `peek` from the worker timer (`workerTimer`) while
+  hidden, as the hidden sleeps already are.
+
+  The test should fail first. With `fakeSound` and `g.hidden = true`, rest the node, then fire the interval once per
+  60,000 ms for five minutes. Assert that SDL was asked for at least 95% of the blocks of that time, or that the node
+  is back on its output while hidden. On e3f6a8c2 it gets 500 of 12,920.
+
+## The questions asked
+
+**(1) The sound rest: samples, order, timing, hide and show.**
+- **In view, the tests and the code agree.** The silent blocks pulled while resting are only discarded when every
+  sample is 0. The first non-silent block is kept and given to the node's next event, without asking SDL again (the
+  `kept` branch). Every later event asks SDL. So nothing is lost, reordered or doubled.
+- **An event still in flight after `rest()` calls `pull()`** while `peek` also pulls. SDL is then asked twice in that
+  block's time. That is harmless while silent, and if it finds a sound it wakes, and the loop stops (`!live`).
+- **Clock drift:** the page's `due` follows `performance.now`, not the audio clock. Over a rest the two drift by
+  parts per million, and only silence is pulled then. That is negligible.
+- **A suspended context is not asked,** and no event came then either: right.
+- **Hide and show:** C108. The once-a-second throttle is covered by the 100-block cap (2,640 asked for 2,584 needed;
+  slightly ahead, so a sound ends up to about 2% early). The once-a-minute throttle is not. On show, the next `peek`
+  caps the backlog at 4 blocks, so the voices lose the hidden minutes for good. Before, events kept them in time.
+- **The later start in view:** within the doc's 23 to 58 ms. The kept block's samples left the voice at pull time, so
+  `GetStatus` says "ended" up to that much before the speaker does. That is far below anything the commentary can
+  show.
+
+**(2) The busy sign:** acceptable.
+- **The sign rests** only after 10 s with no input and no engine work (a gap of more than 8 ms between sleeps), and
+  only with a JSPI engine. Input sets it going before the game sees the input (capture listeners on the window), and
+  any yield of a working engine sets it going too.
+- **The case left (the author's):** a hold of the thread longer than 1.5 s that starts at least 10 s after the last
+  input and the last engine work. The engine notes its work only at the next sleep, so such a hold would show no
+  sign. I found no such path in the engine: a game day, a save and a load all start from input. On the page's side,
+  the 15 s `sync` and the vault's rounds are short.
+
+**(3) The same game:**
+- The changes are in the page only. The game's result does not depend on how fast a sound is used up: the commentary
+  waits in real time, and Q152's native runs have no page.
+- The author's old page against the new: 14 and 60 days, the same files. Not rerun here.
+
+**(4) What a player can no longer see or hear:**
+- in view, nothing: a sound after 3 s of silence starts 23 to 58 ms later, and none is lost;
+- in a tab hidden for more than five minutes, the commentary's pace (C108).
+
+## Remarks (not findings)
+
+- R2: `restingSound` waits for SDL's handler as `node.onaudioprocess` and gives its own (`own.set`). If a later
+  Emscripten sets the handler with `addEventListener('audioprocess', …)` instead, `quietSound` silently stops
+  resting, and with no harm (the events then flow as before). A line in the probe that reports "resting: false"
+  after 10 s of silence would tell.
+- R3: the doc's "What a player can no longer see or do: nothing … a hidden tab is as before" should change with C108.
