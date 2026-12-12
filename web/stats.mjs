@@ -28,6 +28,7 @@ export const MAX_ANSWER = 2000;                   // characters of an answer
 const ANSWERS_A_PLAYER = 20;                      // answers kept for one id, the newest
 export const REPORT_STATES = ['open', 'fixed', 'nofix', 'notneeded', 'feature', 'claude'];
 const FLUSH_TRIES = 3;              // writes of the object that another writer can beat, a flush
+export const MAX_STATES_AT_ONCE = 100;   // reports set to a state in one request
 const KEEP_REPORTS = 200;           // reports listed in the object
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
 const MAX_SENT_LOG = 2000;          // lines of the log in a report the player sent
@@ -430,6 +431,27 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return done ? { key, state } : { error: 'the states could not be read; try again', status: 503 };
   }
 
+  // Several reports to one state at once (the Errors tab's selection): one read and one write of the file. { saved:
+  // [key], failed: [{ key, error }] }; a key that is no report is refused alone, the others are saved.
+  async function setStates(keys, state, by) {
+    if (!REPORT_STATES.includes(state)) return { error: 'a state: open, fixed, nofix, notneeded, feature or claude' };
+    if (!Array.isArray(keys) || !keys.length || keys.length > MAX_STATES_AT_ONCE) return { error: `keys: 1 to ${MAX_STATES_AT_ONCE} reports` };
+    const saved = [], failed = [];
+    for (const key of [...new Set(keys.map(String))]) {
+      if (REPORT_KEY.test(key) && (data.reports.some((r) => r.key === key) || (store && await store.get(key).catch(() => null)))) saved.push(key);
+      else failed.push({ key, error: 'no such report' });
+    }
+    if (!saved.length) return { saved, failed };
+    const done = await changeStates((all) => {
+      for (const key of saved) {
+        if (state === 'open') delete all[key];
+        else all[key] = { state, by: String(by ?? ''), at: new Date(now()).toISOString() };
+      }
+      return true;
+    });
+    return done ? { state, saved, failed } : { error: 'the states could not be read; try again', status: 503 };
+  }
+
   // The reports for the admin page's Errors tab (and the support token): each with its state and the developer's answer.
   async function errorsList() {
     await ready;
@@ -691,7 +713,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

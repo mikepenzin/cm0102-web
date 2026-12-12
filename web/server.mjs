@@ -25,6 +25,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { cloudFromEnv, coffeeFromEnv } from './cloud.mjs';
 import { createLibrary } from './library.mjs';
 import { createBackgrounds } from './backgrounds.mjs';
@@ -179,6 +181,18 @@ const json = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(status === 204 ? undefined : JSON.stringify(body));
 };
+// The admin page's lists: packed (gzip) for a browser that takes it, the people of the statistics are a few MB of JSON
+// each minute. etag (the statistics): a request that names the version it has (If-None-Match) gets 304 and no body.
+const packed = promisify(gzip);
+async function bigJson(req, res, body, { etag = null } = {}) {
+  const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(etag ? { ETag: etag } : {}) };
+  // W/: a proxy that packs the answer itself marks the version weak; it is the same one.
+  if (etag && String(req.headers['if-none-match'] ?? '').replace(/^W\//, '') === etag) { res.writeHead(304, head); res.end(); return; }
+  const text = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  if (text.length < 1024 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) { res.writeHead(200, head); res.end(text); return; }
+  res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+  res.end(await packed(text, { level: 4 }));
+}
 // The draw's routes of the page (draw.mjs): its state for the banner (anyone), join and leave (signed in, from the
 // page), the Scout's use (a winner's, from the page).
 // The account of a request that writes for it: only while the account is there (cloud.mjs liveUserOf; a deleted
@@ -339,7 +353,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
     if (!draw) { req.resume(); json(res, 404, { error: 'no draw on this server (it needs the store)' }); return; }
-    if (req.method === 'GET') { json(res, 200, await draw.adminView()); return; }
+    if (req.method === 'GET') { await bigJson(req, res, await draw.adminView()); return; }
     const from = req.headers.origin;
     if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
       req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
@@ -368,7 +382,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       }
       sum.people.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
     }
-    if (cloud?.planOfSub) {
+    if (cloud?.plansOf) {                                        // every account's level from the store's lists (cloud.mjs plansOf)
+      const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
+      let plans = new Map();
+      try { plans = await cloud.plansOf(accounts.map((p) => p.id.slice(2))); } catch (e) { console.log(`admin: plans not read: ${e.message}`); }
+      for (const p of accounts) p.plan = plans.get(p.id.slice(2)) ?? null;
+    } else if (cloud?.planOfSub) {
       const accounts = sum.people.filter((p) => p.kind === 'account' && /^g:/.test(p.id));
       for (let i = 0; i < accounts.length; i += 8) {             // the account records, 8 at a time
         await Promise.all(accounts.slice(i, i + 8).map(async (p) => {
@@ -376,7 +395,10 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
         }));
       }
     }
-    json(res, 200, sum);
+    // The version of what the page shows: everything but the time of the answer, so a minute with no news is a 304.
+    const { at, ...rest } = sum;
+    const text = JSON.stringify(rest);
+    await bigJson(req, res, `{"at":${JSON.stringify(at)},${text.slice(1)}`, { etag: `"${createHash('sha1').update(text).digest('base64url')}"` });
     return;
   }
   if (path === '/api/admin/early') {
@@ -397,7 +419,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
     // The Buy Me a Coffee memberships the server was told of (cloud.mjs, memberships).
-    json(res, 200, cloud?.memberships ? await cloud.memberships() : { on: false, levels: [], members: [], last: null });
+    await bigJson(req, res, cloud?.memberships ? await cloud.memberships() : { on: false, levels: [], members: [], last: null });
     return;
   }
   if (path === '/api/admin/cloud' && req.method === 'POST') {
@@ -457,8 +479,10 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (req.method === 'PUT') {
       const from = req.headers.origin;
       if (!bearer && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) { req.resume(); json(res, 403, { error: 'not from the admin page' }); return; }
-      const body = await readJson(req, 2048);
-      const r = await stats.setState(body?.key, body?.state, user?.email ?? (support ? 'support token' : 'admin token'));
+      // { keys: [...], state }: several at once (the page's selection; at most 100), { saved, failed }.
+      const body = await readJson(req, 16 << 10);
+      const by = user?.email ?? (support ? 'support token' : 'admin token');
+      const r = Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
       json(res, r.error ? r.status ?? 400 : 200, r);
       return;
     }
@@ -469,7 +493,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     const all = await stats.errorsList();
-    json(res, 200, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -515,7 +539,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (tail !== null && !(Number.isInteger(tail) && tail >= 1 && tail <= 100000)) { json(res, 400, { error: 'a tail from 1 to 100000' }); return; }
     const r = await stats.reportFile(url.searchParams.get('key') ?? '');
     if (r && tail !== null && Array.isArray(r.log)) { r.logLines = r.log.length; r.log = r.log.slice(-tail); }
-    json(res, r ? 200 : 404, r ?? { error: 'no such report' });
+    if (r) await bigJson(req, res, r); else json(res, 404, { error: 'no such report' });
     return;
   }
   json(res, 404, { error: 'not found' });
