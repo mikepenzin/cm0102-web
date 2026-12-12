@@ -514,6 +514,12 @@ const NO_CARD = { timeout: 300 };
           const a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1);
           for (let i = 0; i < a.length; i++) { if (a[i]) r.heard.push(Math.round(a[i] * 1e6)); if (a[i] !== b[i]) r.second = false; }
         };
+        // What the node's own events carry to the output, read after the page's handler (it was set first). The
+        // recorder node is not the measure of "whole": Chrome drops or repeats a 128-sample step of a ScriptProcessor
+        // whose page thread is late (seen under load with the rest on and with it off, one time in four; the events
+        // carried every sample each time). It shows only that the node is back on its output.
+        const carried = [];
+        src.addEventListener('audioprocess', (e) => { const a = e.outputBuffer.getChannelData(0), b = e.outputBuffer.getChannelData(1); for (let i = 0; i < a.length; i++) { if (a[i]) carried.push(Math.round(a[i] * 1e6)); if (a[i] !== b[i]) r.second = false; } });
         src.connect(rec); rec.connect(ctx.destination);
         const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
         await wait(4500);
@@ -529,7 +535,8 @@ const NO_CARD = { timeout: 300 };
         r.restAgain = r.events - e2;
         src.disconnect(); rec.disconnect(); await ctx.close();
         const want = 40 * 1024;
-        r.whole = r.heard.length === want && r.heard.every((v, i) => v === i + 1);
+        r.carried = carried.length;
+        r.whole = carried.length === want && carried.every((v, i) => v === i + 1) && r.heard.length >= want * 0.9;
         r.heard = r.heard.length;
         return r;
       });

@@ -275,6 +275,15 @@ first block that is not all zero is kept; the node goes back on its output and i
 every later event asks SDL as before. So a sound has every sample, in order, through SDL's own node. A context that
 is suspended is not asked (no event came then either). JSPI engine only; `?soundrest=0` gives the old behaviour.
 
+**A sound after a rest under load** (review R8; `tools/research/idle-memory/wake_probe.mjs`). The page check's sound
+case failed in CI with 40,832 of 40,960 samples heard, one 128-sample step short. No block is lost at the wake. With
+the page's thread held 20 ms in every 60 and four busy processes beside it, in 40 pages each way: the recorder node
+heard a wrong count in 8 pages with the rest and in 10 without it, and the node's own events carried all 40,960
+samples in order in all 80. So the loss is Chrome's `ScriptProcessorNode` when the page's thread is late (a step
+dropped or repeated, at the sound's source or at the check's recorder), as it was before this change, and a player
+with a held thread hears it with or without the rest. The page check now reads what the node's events carry; the
+recorder only shows that the node is back on its output.
+
 **No rest in a hidden tab** (review C108). A hidden tab lacks focus, so the mixer writes zeros while its voices
 play (`dsound.c` `mix`, `muted`), and the game waits for a sound to end: `Match_Events::is_line_finished` 0x6d8c70
 calls `ScreenManager::is_sound_playing` 0x8029f0 (at 0x6d8cc0), which asks the buffer's status through 0x84cc80. The
