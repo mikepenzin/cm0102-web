@@ -33,3 +33,27 @@ findings.
 - **R12.** On Chrome for Windows (memcheck.js 14-17), the probe now commits up to 768 MB in its Worker for a moment,
   where it committed 512 MB before, in a tab that just ran out of memory. The Worker is ended at once, so this is a
   note, not a change to ask for.
+
+## Follow-up review of afbe9b88 (keyboard focus kept) — 2026-12-12 17:31 UTC
+
+Commits 430f0544 (the test) and afbe9b88 (the fix), f77aca92..afbe9b88. Light pass, as asked. No findings.
+
+- `web/loader.js:497-500`: the probe's line goes into `#fail-late` with `textContent` (no HTML), and only while
+  `overlayNow === shownBox`, so a later box is never written into. The box is not redrawn, so the focused button
+  stays in the document and keeps the keyboard.
+- `web/loader.js:508-509`: `late` lives in fail()'s closure and the template writes it with `esc()`. A redraw (another
+  language) therefore keeps the line, and before the answer the element is drawn `hidden`.
+- `tell()` still runs after `log(line)` (`web/loader.js:501`), so C112 holds: the report carries the line.
+- What can a player no longer see or do? Nothing. The box, its buttons and the line are all still there.
+
+Evidence:
+- Fail-first: page-check on afbe9b88 with f77aca92's `web/loader.js` fails exactly one check: "the line arrives after
+  the player tabbed to Start again: the same button still has the keyboard" (`{"early":true,"id":"","same":false}`).
+  The other 203 pass.
+- On afbe9b88: `npm test` 708 tests, 702 pass, 0 fail; `I18N_STRICT=1 node test/i18n-check.mjs` all ok.
+- CI run 49003066775 on afbe9b88: all 6 jobs success, page check included.
+
+R13 (remark, not a finding): the test's Worker delays its answer by 1.5 s (`web/test/page-check.cjs:78`), and
+`largestMemoryNow` gives up after `wait = 2000` (`web/memcheck.js:125`). On a slow runner, Worker start-up plus the
+1.5 s could pass 2 s. The answer would then be "not known", and the "128 MB" check would fail as a flake, not a defect.
+A delay of about 800 ms leaves more room.
