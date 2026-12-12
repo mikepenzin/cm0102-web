@@ -228,6 +228,13 @@ round, written up in the doc's section 7, changes four things:
   that reads the report the server received (`/api/admin/errors`, as other gates do) and expects "the largest
   memory the browser still gives".
 
+### Fix agent answer
+
+Taken. The test first (commit "Review C112, C113: the tests", failing): `web/test/page-check.cjs`, "the box's
+automatic report has the "out of memory" line" (the gate now keeps the bodies of `/api/report`). The fix in `fail`
+(`web/loader.js`): for an out-of-memory box the report is sent after the line is logged (it waits for the probe's
+Worker, 2 s at most); every other box reports at once, as before.
+
 ## C113: the probe makes up to 512 MB in the page, which the memory check keeps out of the page on purpose
 
 - Commit: `96dd997`.
@@ -250,6 +257,19 @@ round, written up in the doc's section 7, changes four things:
   `probeMemory` source pattern). Its memories then go with the Worker. Or, in the page, ask only sizes the log
   needs and say in the doc that the answer costs that much until a collection. Test: the unit test with a
   `makeWorker` stand-in, as `memcheck.test.js` does for `memoryCheck`.
+
+### Fix agent answer
+
+Taken, the Worker. The test first (same commit, failing): `web/test/enginemake.test.js` "largestMemoryNow" with a
+`makeWorker` stand-in, and in `page-check.cjs` "the probe of the largest memory makes nothing in the page". The fix:
+`memcheck.js` `largestMemoryNow` runs `largestMemory` in a Worker that is ended when it has answered; with no Worker or
+no answer in time the probe is not made at all (the line then says "not known"), never in the page.
+
+Remarks: R4 taken (page-check: "pagehide and pageshow of a page kept for the back button … loads again"); R5 said in
+the comment of `letPageGo`; R6 noted, nothing changed.
+
+On top of this head: the hop (doc section 8, commits "The hop …"), which the second review has not seen: a new server
+route `/hop`, `files.json` `hop`, and the page's own hop on a refusal at the start.
 
 ## Remarks
 
@@ -340,6 +360,17 @@ C113 (above) are not answered yet; this section reviews only the hop.
   written, do not hop (`memoryRefused` shows the box). The box's buttons may still hop without the note: they are
   the player's clicks. Test: a page-check case with `setItem` throwing for `cm0102-hop` that expects no hop, or at
   most one, and the box.
+
+### Fix agent answer
+
+Taken. The test first (commit "Review C114: the test", where it failed with 8 hops in a row and no box):
+`web/test/page-check.cjs`, "the tab's storage keeps no note of the hop", a tab whose `sessionStorage.setItem` throws
+for the note. The fix in `hopOnce` (`web/loader.js`): the note is written and read back before the hop; when it is
+not there the page logs "this browser keeps no note for the tab: no hop by itself" and shows the box. The box's Start
+again and Open in a new tab still hop there: each is one click of the player, not a loop.
+
+R9 taken: `hopAddress` builds the address with `URL` and `searchParams` (the same test gives the other address a
+query of its own and expects one "?").
 
 ## Remarks
 
