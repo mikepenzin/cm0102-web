@@ -474,7 +474,7 @@ function fail(title, detail, { quiet = false } = {}) {
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
   if (quiet) log(`page: ${titleEn}: ${detailEn}`);
-  const last = lines.slice(-8).join('\n');
+  let last = lines.slice(-8).join('\n');             // the box's lines; an out-of-memory box gets one more below
   const tell = () => { if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail'); };
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
@@ -490,7 +490,12 @@ function fail(title, detail, { quiet = false } = {}) {
   // (review C112): the report of an out-of-memory box waits for the Worker's answer, 2 s at most.
   if (outOfMemory) {
     largestMemoryNow().catch(() => ({ mb: null })).then((r) => {
-      log(`page: out of memory: the largest memory the browser still gives is ${r.mb === null ? 'not known (no Worker answered)' : `${r.mb} MB`} (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+      const line = (`page: out of memory: the largest memory the browser still gives is ${r.mb === null ? 'not known (no Worker answered)' : `${r.mb} MB`} (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+      log(line);
+      // Into the box too, which was drawn before the answer came: a screenshot of the box then carries the line (the
+      // owner's iPhone, 12 December 2026). Only while this box is still the one shown.
+      last = last ? `${last}\n${line}` : line;
+      if (overlayNow === shownBox) drawOverlay(overlayNow.html(), overlayNow.kind);
       tell();
     });
   } else tell();
@@ -520,6 +525,7 @@ function fail(title, detail, { quiet = false } = {}) {
       setTimeout(go, 15000);                             // a storage that does not answer
     },
   });
+  const shownBox = overlayNow;                          // this box, for the line that comes after it (above)
 }
 
 // The game's own fatal box, the last one before an exit: the runtime logs it (waits.c: "recomp: message box from

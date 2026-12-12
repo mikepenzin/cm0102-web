@@ -247,3 +247,18 @@ came back from the hop"; a box after it has "refused after the hop too: no more 
 
 Also worth one try by hand on the iPhone, to learn where the limit sits: close the game's tab, open a new tab and
 type the address (WebKit here gives that a process of its own); and quit Chrome and open it again.
+
+## 9. The third test: refused after the hop too (12 December 2026)
+
+The preview with the hop (b61ec231), the same iPhone, 81 tabs: the box again. Its log is a reload after the hop
+("refused after the hop too: no more hops" is only said when the tab hopped in the last ten minutes): the load that
+came back from the hop was refused as well. Whether it had a process of its own is not known.
+
+The line "out of memory: the largest memory the browser still gives …" was not in the screenshot: it is logged when
+the probe's Worker answers, after the box is drawn. The box is now drawn again with that line under its log lines
+(`loader.js` `fail`), so a screenshot carries it. A report without the player's yes to statistics is still not sent.
+
+What the owner's next checks tell: a tab opened by hand that starts means the limit is the page's process and Chrome
+on iOS did not give the hop a new one; refused there but fine after quitting Chrome means the limit is across
+Chrome's tabs; refused even then means the device, or this iPhone in Chrome at all. The line's size says whether a
+smaller engine could help (512 or 256 MB given) or not (64 or 0).
