@@ -183,3 +183,33 @@ running the engine.
 - C117: the probe described above (a copy of page-check's server and release proxy), run once; its output is quoted
   in the scenario.
 - Not run: sdl-check's offline part (no Emscripten here, as the author said) and a real iPhone.
+
+## C119 (the owner's review): the copy's cleanup removes an engine that an open tab of the release before still needs
+
+- **Where (at 0db34b98):** `web/loader.js` 1384-1390, the end of `keepCopyNow`: every engine in `cm0102-shell-engines`
+  but this page's own is deleted.
+- **What goes wrong:** a tab still on release A, whose engine is another version than release B's, is open while a
+  second tab makes B the copy. A's engine is deleted. With no connection the game does not start in tab A.
+- **The owner's fix:** keep an engine for as long as any noted tab's release needs it, in `loader.js` and in the
+  worker's tidy.
+
+### Fix agent answer
+
+Taken. The test first, the owner's (`web/test/page-check.cjs`, "a tab of release A stays open while a second tab makes
+release B the copy"): a tab of release A held at the start box, a second tab that starts release B with another engine
+and makes it the copy, then no connection, then Start in tab A. On 0db34b98 it fails: only B's engine is kept, and tab
+A says "This browser cannot compile the engine: Failed to fetch". My first version of the test passed there by
+mistake: Chromium's own HTTP cache still had A's engine (it is sent as never changing) and hid the removal; the test
+now empties that cache before the connection goes, and also looks at which engines are kept.
+
+The fix:
+- `web/loader.js`: the page removes no engine any more. It writes which engine its release runs beside the release's
+  files (`/__copy/engine` in `cm0102-shell-r-<release>`), and tells the worker its engine with its release (the tab's
+  note).
+- `web/sw.js` `tidy`: an engine is kept while the copy's release or a living tab's release runs it (from the note, or
+  from the release's `/__copy/engine`). When that is not known for one of them (a copy made by the code at 0db34b98
+  has no such entry until its next load), no engine is removed.
+
+After the fix: both engines are kept while tab A is open, and the game starts in tab A with no connection. Checks on
+the head named in the handoff: `npm test` 709 pass; page-check one full clean run, 210 ok; vault-check.
+
