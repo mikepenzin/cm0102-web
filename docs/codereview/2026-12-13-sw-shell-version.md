@@ -1,0 +1,120 @@
+# Review: claude/sw-shell-version (head 1d507e40, from main 8cc5ede5) — 2026-12-13 00:28 UTC
+
+Commits 950449b4 (the tests), 8434c3d1, 5a0bf825, 6e47d1f1, bf6f4af8, df874d50 and 1d507e40. This is a full review
+at high risk, because it touches every player's loading and offline play: the service worker's copy, kept per
+release behind a pointer. **Two findings: one P2, one P3.**
+
+## C117: The worker's tidy can delete the release cache a first-visit tab is filling; the pointer then names an empty copy, and nothing repairs it
+
+- **Commit:** 8434c3d1 and 5a0bf825 (`tidy`).
+- **Where:**
+  - `web/sw.js:95-111`: `tidy()` deletes every `cm0102-shell-r-*` cache whose release is neither the pointer's nor
+    in a living tab's note.
+  - A tab's note gets its release only from the page's `release` message (`web/loader.js:1399`), and that message
+    goes only to `navigator.serviceWorker.controller`. A first visit has no controller then: the worker is registered
+    later (`web/loader.js:2763`). So such a tab has no note with its release for the whole visit, even after
+    `clients.claim()`.
+  - `keepCopyNow` (`web/loader.js:1343-1371`) puts the page files into the `Cache` object it opened. It then fetches
+    the engine (52 MB on the real site, many seconds on a phone) and puts the pointer, without looking again whether
+    that cache still exists.
+- **What goes wrong:** a `tidy` in that window deletes the release cache: another tab's `copied` message, or a new
+  `sw.js` activating after a deploy. The page's writes go into a deleted cache, and the pointer then names a release
+  that has no files.
+  - With no connection, `page()` finds no copy (`web/sw.js:52-53`) and the start fails.
+  - It is never repaired. On every later load of the same release, `was === release`, so the page files are skipped
+    (`web/loader.js:1343`), and the log still says "kept for a start without a connection".
+- **Failure scenario:** probed with a copy of page-check's server and its release proxy (release `rel-A`), Chromium,
+  a fresh profile. The engine's wasm was held back 20 s, so that the copy's engine fetch was in flight.
+  1. At the start box: caches `cm0102-game-files`, `cm0102-shell`, `cm0102-shell-r-rel-A` (87 entries); the pointer
+     is not set.
+  2. During the copy's engine fetch: one `copied` message to the worker, standing for another tab or a new worker
+     activating. Afterwards `cm0102-shell-r-rel-A` is gone.
+  3. The copy finishes: the pointer is `rel-A`, the log says "page: kept for a start without a connection: release
+     rel-A", and `cm0102-shell-r-rel-A` does not exist.
+  4. The server down, a new page: `page.goto` gives `net::ERR_FAILED`. There is no offline start.
+  5. The server up again, the same release, a new load: `cm0102-shell-r-rel-A` has 0 entries, so it is not repaired.
+- **Severity:** P2.
+  - The trigger is rare: a first visit, plus a tidy during the copy's engine fetch.
+  - But the damage is silent and lasts for the rest of the release. A player who installed the app, then lost the
+    connection, gets no game, and the log says the copy is kept.
+  - It goes against the orchestrator's point: the cleanup must never delete what an open tab still needs.
+- **Suggested fix (any one of these, ideally the first two):**
+  - Before putting the pointer, check the release cache afresh: `caches.open(...)` again, and `match` every file of
+    `info.shell` and `/files.json`. Fetch what is missing, or do not move the pointer.
+  - On a load with `was === release`, check the same: one `match` per file is cheap. A broken copy then repairs
+    itself.
+  - Tell the worker the tab's release once it controls the tab (on `controllerchange`), or let `tidy` spare a
+    release cache written in the last few minutes.
+- **Suggested test:** the probe above, as a page-check case. Fresh context, the engine fetch held back, a `copied`
+  message during the copy, then offline: the page from the copy, the whole release.
+
+## C118: A copy from the error box or a blocked start does not wait for a save being written
+
+- **Commit:** 8434c3d1 and 5a0bf825.
+- **Where:**
+  - `web/loader.js:472` (`fail`) and `web/loader.js:2450` (`blocked`) call `keepCopy({ withEngine: true })` at once.
+  - Only `keepCopyWhenQuiet` (`web/loader.js:1407-1408`) waits while `storing || syncing`.
+  - The owner's rule, quoted in the comment above it, is never while the engine starts or a game is saved.
+- **What goes wrong:** `fail()` also comes in the middle of a game: `onAbort` (`web/loader.js:2312`), an engine crash,
+  or out of memory, often around a save. At that moment the user folder's `syncfs` may still be writing.
+  - The copy then fetches the 52 MB engine and the page files beside it.
+  - On the error box, Start again runs `storeEverything()` (`web/loader.js:530`), which writes the saves to the
+    browser's storage, while that download runs.
+  - Out of memory, the page then hops or reloads and cuts the copy anyway. So on the weakest phones the download is
+    usually wasted, and it competes with the save for connection, storage and memory.
+- **Failure scenario:** an iPhone runs out of memory while the game writes a save. `onAbort` leads to `fail()`, and
+  `keepCopy` starts a 52 MB engine fetch and Cache API puts at once. The player presses Start again, so
+  `storeEverything()` writes the user folder while the fetch runs. Then the hop or reload cuts the fetch. Nothing is
+  corrupted (IndexedDB and the Cache API are separate stores, and the pointer only moves when the copy is whole), but
+  the save shares the moment with a download that the owner's rule keeps away from it.
+- **Severity:** P3.
+- **Suggested fix:** use the same gate in `fail` and `blocked` as in `keepCopyWhenQuiet` (wait while
+  `storing || syncing`). For an out-of-memory box, skip the engine part: the page reloads or hops at once, and the
+  next good load makes the copy.
+- **Suggested test:** a unit or page test where `fail()` runs while `syncing` is set, and no engine request goes out
+  until it ends.
+
+## Checked, and holds
+
+- **No mixing of releases.**
+  - A page from the server gets its files from the server, however late (`web/sw.js:70-72`).
+  - When the network fails, it gets only its own release's copy (`:76`).
+  - A page from the copy gets every file from the same release's cache (`:70`).
+  - The copy's `files.json` is fetched last and checked against the release (`web/loader.js:1353-1358`), so files from
+    a server that changed release during the copy are thrown away.
+  - page-check (a) checks this: the new page with its own loader.js, 8 s late, not the copy's.
+- **Offline starts.**
+  - From the copy of a release: page-check (b), the out-of-memory load that still refreshes the copy.
+  - From the copy from before releases (a worker update with no pointer yet): `current()` is null, so the flat
+    `cm0102-shell` serves, and `tidy` keeps it (`oldCopyInUse`, `web/sw.js:100`, `:112`).
+  - An old page still open while the new worker takes over has no note. Its files come from the server, and with no
+    connection from the current copy, as on main.
+- **The cleanup** keeps the pointer's release, every living tab's noted release, and the engines (it never deletes
+  `/engine/`). The old flat copy is removed only once a pointer exists and no tab is noted as from it. The exception
+  is C117.
+- **Storage on an iPhone:** one engine version, the copy's release (the page files, a few MB), and the releases of
+  open tabs. A cut copy's partial cache is reused by the next load of that release, or tidied.
+- **The engine fetch from the error box** is streamed into the Cache API (`shell.put(url, r)`, not buffered). But see
+  C118 for its timing.
+- **What can a player no longer see or do?** Nothing is removed. A page from the server no longer falls back to the
+  copy for a single slow file; that is intended (the 17 November bug).
+
+## Remarks (not findings)
+
+- **R17 (transition only):** a tab still running main's loader after the new worker takes over runs `primeOffline`.
+  That function deletes every engine in `cm0102-shell` but its own, so it can delete the engine of the pointer's
+  release when the engine changed between the two releases. That breaks an offline start until the next online load,
+  which fetches the engine again (`web/loader.js:1361-1367`).
+- **R18:** a navigation with no `resultingClientId` gets no note (`setNote` skips an empty id), as main's in-memory
+  set did. Older Safari has no `resultingClientId`, so its tab from the copy then fetches its files from the server
+  first.
+
+## Evidence
+
+- On 1d507e40: `npm test`: 710 tests, 704 pass, 0 fail.
+- CI run 49043879979 on 1d507e40: all 6 jobs success.
+- Fail-first: page-check with main 8cc5ede5's `sw.js` and `loader.js` fails "a while after the start the copy is kept:
+  the pointer names its release". The run then stops at the next step, which needs the release cache.
+- C117: the probe described above (a copy of page-check's server and release proxy), run once; its output is quoted
+  in the scenario.
+- Not run: sdl-check's offline part (no Emscripten here, as the author said) and a real iPhone.
