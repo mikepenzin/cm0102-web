@@ -44,6 +44,12 @@ so their wording is not reviewed here. (C122 is taken: it is the owner's sw-shel
 - **Suggested test:** in `cloudbackup.test.js`: a backup made by `dropCloudFiles(sub)`, then DELETE /api/account for
   that account. `backup/<sub>/` is then empty, and a restore of that backup is refused.
 
+### Fix agent answer
+
+Fixed in 845334df. The tests first (`web/test/cloud.test.js`, both red on 6345e88b): an account with a backup from an earlier `dropCloudFiles` deletes itself: afterwards nothing is left under `backup/<id>/` and `backupsOf(<id>)` (the admin's list) is empty, and another account's backup, one whose id starts with the same digits (`backup/20001500/` against `backup/2000150/`), is untouched; and a deletion whose backup removal fails (the fake store got a delete fault) is not reported as done: the response is not 204, the account is still signed in and there, and a second try with the store healthy gives 204 and an empty backup prefix.
+
+The fix (`web/cloud.mjs`): `eraseBackups(sub)` deletes every object under `backup/<sub>/` (the trailing slash keeps `7` from matching `70`), called in `deleteAccount` right after `dropCloudFiles(sub, { backup: false })` and before the grant, link and account records are deleted and before the 204. A failing delete throws, as a failed drop does: the handler answers an error, and the account record is still there for a second try (the live files already dropped stay dropped, which is what the player asked). README says so. `fakes.mjs` got a `failDeletes` fault for the test. Checks: npm test 723 pass, 0 fail.
+
 ## Checked, and holds
 
 - **Copy before delete when a copy fails partway:** every copy is made before any delete (`web/cloud.mjs:1423-1424`).
