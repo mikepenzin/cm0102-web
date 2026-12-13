@@ -44,6 +44,22 @@ in `coffee.test.js`, the four steps above (after step 3 the record is still A an
 it is off, and the retry is still refused), plus the markers going after 40 days. It failed on e21f089a.
 
 
+### Reviewer verdict (2026-12-13 08:10 UTC): Fixed
+
+Checked 4bf68905 (`web/billing.mjs` `applyMembership` and `settle`). A membership that stops running leaves
+`ended[id] = eventAt` in the record. An event of that id older than the marker returns null (`before` reads the top,
+`others` and `ended`). A newer event of it is taken, and its marker goes. Markers go 40 days after their event:
+`eventAt` and `now / 1000` are both in seconds, as are the tests' `created`. The webhook's `had` is the settled
+record, so its markers carry through. Tests:
+- `npm test` on 4bf68905: 721 tests, 715 pass, 0 fail.
+- Fail-first: `test/coffee.test.js` with e21f089a's `billing.mjs` and `cloud.mjs`, plus a stub `settleMembers`
+  export so that the file loads, fails exactly the 3 new tests (19 pass, 3 fail). Among them is "a membership that
+  stopped running keeps its event time", the four steps of this finding.
+- CI run 49081855685 on 4bf68905: success.
+
+Remark, not a finding: when the sweep removes a record that no longer runs, the markers go with it. A retry after that
+is taken as new, as on main. Retries come within hours; the sweep removes a record much later.
+
 ## C120: The record is the membership of the newest event, not the best running one, and the readers, the sweep and Delete account never look at `others`
 
 - **Commit:** e21f089a.
@@ -94,6 +110,31 @@ Tests first (all failed on e21f089a): "the record is the best running membership
 every running membership of the email" (Squad Player then a newer Supporter: Cloud Saves stay on; a third membership
 cancelled at its period end on top while the first renews: Delete account gives 409).
 
+
+### Reviewer verdict (2026-12-13 08:10 UTC): Fixed
+
+Checked 4bf68905:
+- `settle` puts the best running membership at the top, by `rankOf` (the site level's rank), then the latest
+  `until`, with no `until` ranking as the longest. The other running memberships go into `others`, and the stopped
+  ones become markers.
+- Every read of a `members/` record in `cloud.mjs` goes through `settled`:
+  - `memberAt`, cached or read: `planOf`, `/api/me`, and the webhook's `had`;
+  - the batched reads (`reads.memberAt`), and so the linked memberships;
+  - the sweep (`:959`), so a record whose top ran out by time while an `others` entry runs is no longer swept;
+  - the admin list (`:1005`);
+  - Delete account's `read`.
+  There is no other read of `members/` (grep of `memberKey(`, `members/` and `members.get`). So `running`,
+  `memberLevel` and `memberOn` see an `others` entry that still runs.
+- `renews` looks at the top and every `others` entry: a membership beside a cancelled top that renews gives the 409.
+
+Tests: the 2 new tests fail first, as above ("the record is the best running membership…", which covers case 1 read
+on 20 January from a record stored the e21f089a way, and case 2; and "the webhook and Delete account read every
+running membership…", which covers Squad Player then Supporter and the 409). Both pass on the head. `npm test` and CI
+are as in C119's verdict.
+
+What can a player no longer see or do? Nothing is removed. A member with two running memberships now keeps Cloud Saves
+and the higher level. Delete account refuses (409) in one more case: a membership beside the top still renews. That is
+the guard's purpose, and the page already shows that answer.
 
 ## Checked, and holds
 
