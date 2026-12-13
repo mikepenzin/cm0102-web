@@ -89,3 +89,6 @@ memberships that run at the same time, which is rare. The probes are a small Nod
 - Fail-first: `test/coffee.test.js` with main's `billing.mjs` gives 16 pass, 3 fail.
 - CI run 49080125389 on e21f089a: success.
 - The probe script (outside the repo, deleted afterwards). Its output is quoted in the scenarios above.
+
+Correction (2026-12-13 07:19 UTC): in C120's failure scenario, "Case 3 (the level case)" means item 2 above ("Level"). Item 3
+(Delete account) was read from the code, not probed.
