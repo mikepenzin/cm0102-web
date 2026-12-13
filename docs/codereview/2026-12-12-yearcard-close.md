@@ -69,6 +69,35 @@ Fixed: test b91e205b, fix 2bd04b33.
   - npm test: 704 pass, 0 fail.
   - i18n-delta: 0 missing, 0 stale.
 
+### Reviewer verdict (2026-12-13 00:13 UTC): Fixed
+
+Checked commits b91e205b (the test) and 2bd04b33 (the fix) on claude/yearcard-close.
+
+- **The fix.**
+  - `web/ui.js` `fitBar` adds `shed` only when the bar overflows and a `.bar-extra` is shown. It checks again before
+    `compact`, `tight` and `bare`.
+  - `web/index.html` hides `.bar-extra` under `#bar.shed`, and `#year-pill` at 720 px or less.
+  - `#year-pill-open` has `aria-label` with `data-t-attr`.
+  - The MutationObserver on `hidden` refits the bar when the pill appears.
+- **Fail-first.** With 02688d4c's `index.html` and `ui.js` under the new test, christmas-check fails 5 cases (en 768,
+  1024, 1140; de 768, 1024). Each shows the pill with no words and no name, and at 1024 and 1140 px it is compact
+  with the pill but not without it.
+- **On 2bd04b33:**
+  - christmas-check: all ok.
+  - `npm test`: 710 tests, 704 pass, 0 fail.
+  - `I18N_STRICT=1` i18n check: ok.
+  - CI run 49043075826: success (all jobs, page check included).
+- **My own sweep:** all ten languages, from 1440 to 600 px in steps of 20, in the game. At every width, the pill is
+  either shown with its words or not shown. `#bar.compact` is the same with the pill as with it hidden, and the bar
+  never overflows.
+  - The pill shows from 1100 to 1200 px up, depending on the language: sv from 1100, da 1120, pt/de/no 1140, en/fr
+    1160, es/it 1180, nl 1200.
+  - Below that, there is no pill in the game's bar. The start box's pill and Help's line are the way in, as on a phone.
+
+For the owner (not a defect): on a 1024 px laptop or an iPad, the game's bar no longer offers the pill. During the
+game, Help's line is the way into the story there. That is the trade the owner's design makes for keeping the bar's
+button names.
+
 ## C116: In full screen, the pill's two buttons are counted even while it is hidden, so on a phone held sideways the bar covers the game
 
 - **Commit:** 2219fb2a.
@@ -105,6 +134,13 @@ screen, so its two buttons are not the bar's there. The `.bar-extra` class from 
 - **Result:** "full screen on a phone held sideways: the buttons are a column beside the game, over none of it" is now
   ok. The result was side, bar 48×300 at x 757, canvas ends at x 718.
 - **Checks:** page-check 204 ok, exit 0, on 02688d4c and again on 2bd04b33.
+
+### Reviewer verdict (2026-12-13 00:13 UTC): Fixed
+
+Confirmed again on 2bd04b33, after my verdict on 02688d4c below:
+- `web/layout.js` still counts `button:not([hidden]):not(#year-pill button)`.
+- The new `.bar-extra` and `shed` only hide the pill, so they do not change that count.
+- CI run 49043075826: page check success.
 
 ## The orchestrator's other questions
 
