@@ -71,6 +71,7 @@ try {
   const c = mark?.crumb ?? {};
   check('the breadcrumb is in the visit mark while the game runs', Boolean(mark?.crumb), JSON.stringify(c));
   check('it has the engine memory and the guest heap top', c.wasm >= 64 * MB && c.heapTop > 0 && c.heapTop <= c.wasm, `${c.wasm} and ${c.heapTop}`);
+  check('it has the engine\'s own heap, below its room', c.hostTop > 0 && c.hostRoom > 0 && c.hostTop < c.hostRoom, `${c.hostTop} of ${c.hostRoom}`);
   check('it has the size of the save loaded', c.loaded === readFileSync(save).length, `${c.loaded}`);
   check('its phase is in game', c.phase === 'in game', c.phase);
   check('Chromium tells the JavaScript heap', c.jsUsed > 0 && c.jsLimit > 0, `${c.jsUsed} of ${c.jsLimit}`);

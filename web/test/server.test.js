@@ -344,3 +344,33 @@ test("the draw's news stop link: a sealed token names its account, and nothing e
   assert.equal(newsSub(sealer('a session secret, long enough for the test').seal('s', { sub: '123' }, 60)), null, 'a session cookie is no stop link');
   assert.deepEqual(newsLinks(''), {}, 'no secret: no links (and no news)');
 });
+
+// The hop (docs/web-port/ios-reload-memory.md, section 8): the site's other address answers /hop with a redirect
+// straight back to the site's own address, and files.json tells the page where that other address is.
+test('/hop: a redirect to the site\'s own address only, with the query; files.json names the other address', async () => {
+  const hop = createApp({ gameDir, buildDir, manifestPath, publicUrl: 'https://game.example', hopUrl: 'https://game-app.fly.dev/hop' });
+  await new Promise((r) => hop.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${hop.address().port}`;
+  try {
+    for (const host of ['game-app.fly.dev', 'game.example', 'evil.example']) {
+      const r = await fetch(`${base}/hop?fresh=1&engine=asyncify&to=https://evil.example/`, { redirect: 'manual', headers: { host } });
+      assert.equal(r.status, 302);
+      assert.equal(r.headers.get('location'), 'https://game.example/?fresh=1&engine=asyncify&to=https://evil.example/');
+      assert.equal(r.headers.get('cache-control'), 'no-store');
+    }
+    assert.equal((await (await fetch(`${base}/files.json`)).json()).hop, 'https://game-app.fly.dev/hop');
+  } finally { hop.close(); }
+  // A site with no address of its own (a computer at home), or with no other address: no hop.
+  const plain = createApp({ gameDir, buildDir, manifestPath });
+  await new Promise((r) => plain.listen(0, '127.0.0.1', r));
+  try {
+    assert.equal((await fetch(`http://127.0.0.1:${plain.address().port}/hop`, { redirect: 'manual' })).status, 404);
+    assert.equal((await (await fetch(`http://127.0.0.1:${plain.address().port}/files.json`)).json()).hop, null);
+  } finally { plain.close(); }
+  const { hopFromEnv } = await import('../server.mjs');
+  assert.equal(hopFromEnv({ CM_PUBLIC_URL: 'https://cm0102.app', FLY_APP_NAME: 'cm0102-web' }), 'https://cm0102-web.fly.dev/hop');
+  assert.equal(hopFromEnv({ CM_PUBLIC_URL: 'https://cm0102-web.fly.dev', FLY_APP_NAME: 'cm0102-web' }), null, 'the same address: no other site');
+  assert.equal(hopFromEnv({ CM_PUBLIC_URL: 'https://cm0102.app', CM_HOP_URL: 'https://other.example/hop' }), 'https://other.example/hop');
+  assert.equal(hopFromEnv({ CM_PUBLIC_URL: 'https://cm0102.app', CM_HOP_URL: 'off', FLY_APP_NAME: 'cm0102-web' }), null);
+  assert.equal(hopFromEnv({ FLY_APP_NAME: 'cm0102-web' }), null, 'no address of its own to come back to');
+});

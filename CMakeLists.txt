@@ -207,6 +207,8 @@ if(NOT WIN32)
     add_test(NAME heap COMMAND heap_test)
     # Token-saving hooks and the log wrapper (docs/specs/2026-10-19-token-saving-spec.md, slice 1).
     add_test(NAME hooks COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/dev/test_hooks.py")
+    # The comparer of smoke_run.py --ref-moved (a build with another layout of guest memory, rt_layout.h).
+    add_test(NAME moved_words COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/moved_words_check.py")
     # Fork branching of test runs (RECOMP_FORK, brief H3): seeds, paths, the folder copy and the new opens.
     # The shape notes of the format-row check across a save and its load (a leg that loads a checkpoint).
     add_executable(season_shape_save_test tests/seasons/test_season_shape_save.c src/recomp_rt/win/season_shape.c
@@ -1242,6 +1244,22 @@ if(EXISTS "${CM0102_EXE}")
     if(APPLE AND RECOMP_ORDER_FILE)
         target_link_options(cm0102_recomp PRIVATE "LINKER:-order_file,${RECOMP_ORDER_FILE}")
         set_property(TARGET cm0102_recomp APPEND PROPERTY LINK_DEPENDS "${RECOMP_ORDER_FILE}")
+    endif()
+    # The layout of guest memory (src/recomp_rt/rt_layout.h). Empty: the build's own (the browser build the compact
+    # layout, every other build the desktop's). ON in a desktop build: the test build that plays the browser's layout
+    # natively (smoke_run.py --ref-moved). OFF in a browser build: the engine of 0.8.1 (1,920 MB from the start); the
+    # page's check must then ask for that again (web/memcheck.js). The unit tests keep the desktop layout.
+    set(CM0102_COMPACT_LAYOUT "" CACHE STRING "The compact layout of guest memory: ON, OFF, or empty for the build's own")
+    set(CM0102_LAYOUT_IS_COMPACT OFF)
+    if(CM0102_COMPACT_LAYOUT STREQUAL "")
+        if(EMSCRIPTEN)
+            set(CM0102_LAYOUT_IS_COMPACT ON)
+        endif()
+    elseif(CM0102_COMPACT_LAYOUT)
+        set(CM0102_LAYOUT_IS_COMPACT ON)
+        target_compile_definitions(cm0102_recomp PRIVATE RT_LAYOUT_COMPACT=1)
+    else()
+        target_compile_definitions(cm0102_recomp PRIVATE RT_LAYOUT_COMPACT=0)
     endif()
     # Every call of the original is a host call: give the main thread a deep stack.
     if(WIN32)

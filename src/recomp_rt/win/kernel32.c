@@ -72,15 +72,13 @@ RT_IMPORT(GlobalFree)
 }
 
 /* Memory that the runtime owns and never frees (command line, environment, COM objects, surfaces). */
-#define STATIC_BASE 0x60000000u
-#define STATIC_SIZE 0x02000000u
-static uint32_t static_top = STATIC_BASE;
+static uint32_t static_top = RT_STATIC_BASE;       /* rt_layout.h */
 
 uint32_t win_static_alloc(uint32_t size)
 {
     uint32_t a = static_top;
     static_top += (size + 15) & ~15u;
-    if (static_top > STATIC_BASE + STATIC_SIZE) rt_fatal("runtime memory full");
+    if (static_top > RT_STATIC_BASE + RT_STATIC_SIZE) rt_fatal("runtime memory full");
     memset(g_mem + a, 0, size);
     return a;
 }

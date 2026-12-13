@@ -375,6 +375,23 @@ parked. With that the process stays near 800 MB over 45 loads. An engine whose s
 (`*.tmp`, the parts of the game in play, written at a load and at each save) do not go to IndexedDB (`skipWorkFiles`,
 `saves.js`): a save packs them into its `.sav`, and copying them at every sync held tens of MB more in memory.
 
+**The engine's memory refused after reloads (WebKit; `docs/web-port/ios-reload-memory.md`).** WebKit frees a
+WebAssembly memory when its collector finds it unused, not when its page goes, and on an iPhone or iPad it maps a new
+one with no collection first: after a few reloads in one tab the old engine memories fill the process's 16 GB of
+address space, and the next engine is refused ("Out of memory"). When the engine's memory is refused, the page asks
+for a shared memory with a large maximum, which makes WebKit collect at once (`memcheck.js` `nudgeCollection`), waits
+and makes the engine again, up to three more times (0.5 s, 1 s, 2 s; `vault.js` `makeEngine`). When the
+browser collected and still had no room (the nudge itself refused), the second refusal is the last. A refused grow in
+mid-game is tried once more the same way (`growAfterCollection`). If the memory is still refused, the out-of-memory
+box has **Open in a new tab** before Start again: `window.open` with `noopener`, so the new tab has a process of its
+own, and this tab hands the game over to it as to any other tab (the saves go to the browser's storage first).
+On the owner's iPhone the old memories survived that collection, and a tab from `window.open` was refused too: it
+runs in the opener's process. So the page can take **the hop**: it goes to the site's other address (`files.json`
+`hop`: the app's `fly.dev` address, or `CM_HOP_URL`), whose `/hop` redirects straight back to the site's own address
+(`CM_PUBLIC_URL`), and WebKit gives the page that comes back a process of its own. The page hops once by itself when
+the engine's memory is refused at the start ("Starting again with fresh memory…"; not again within ten minutes in a
+tab), and Start again and Open in a new tab of the out-of-memory box go through it. Not in the app on the home screen.
+
 ## Statistics and the admin panel
 
 The page sends a heartbeat each minute while the game runs (`stats.js`): the seconds played since the last one (the
@@ -429,7 +446,32 @@ comes from its account record (`cloud.accounts()`), marked "no play recorded", w
 sign-in. A search whose matches the chosen filter leaves out says so, with Show all matches. Error reports follow the
 account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: the messages that come most, then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
-without opening). A phone gets each row as a card.
+without opening). Each report has its state (Open, Fixed, No fix, No need to fix, Feature request, Ask Claude); several
+are set at once by ticking them (the box in the table's head, or Select all shown, ticks all that show), choosing a
+state and Set state: `PUT /api/admin/errors { keys, state }` (at most 100, `stats.mjs` `setStates`: one write of
+`reports/states.json`), which answers `{ saved, failed }`; the page says how many were set, and those not saved stay
+ticked. The selection is kept by report key, through the minute's refresh. A state set on the page is kept for 15 s
+over what an answer of the statistics says: an answer asked before the change, or from the other machine inside its
+10 s copy of the states, showed the report as it was before (the owner, 12 December 2026). A phone gets each row as a
+card.
+
+**How the admin page loads and refreshes (12 December 2026, `docs/research/admin-memory.md`).** The statistics and the
+part of the tab that shows are asked for first, the other parts after (their counts in the tabs come a moment later).
+Each part has one request at a time: a newer one (Refresh, or after a change) stops the older, and a late answer to an
+older request is dropped; one whose answer has not come whole after 45 s (a body that stalls too) is given up, so
+the next refresh asks again. Each minute, while the tab is in view, the page asks for the statistics and the members
+again, unless the last answer is still on its way. `/api/admin/stats` names its version (`ETag`: a hash of everything
+but the time of the answer) and answers 304 to a page that has it; the lists of the admin page go out packed (gzip) to
+a browser that takes it. Only the tab that shows is drawn; another tab whose data changed is drawn when it opens. In
+People, Error reports and Members a row is kept under its key (the person's id, the report's key, the membership's):
+a row that says what it said keeps its elements, with what the admin typed, chose or selected in it. A tab opened by a
+click starts at its top; Back and Forward return to a tab where it was left; an address of no tab opens Overview.
+On the server the accounts, gifts, links, prizes and memberships come from the store's lists (`cloud.mjs` `snapshot`:
+one request for each 1000 objects names each record's version, and only a new or changed record is read), and every
+account's level is worked out from them by `planOf` itself (`plansOf`: the list's records are its reads for that
+answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
+of each record. Before: some seven reads an account at each request, 55 s for 2,000 accounts, each minute. Tests:
+`test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, nothing else, for a developer's session (Claude Code) to investigate
@@ -615,7 +657,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
-agree at once. The store has an id (`meta/store.json`, made at the first start on a bucket) that the lists name: when
+agree at once (the admin page's People by the store's list of the gifts, which names each one's version: `plansOf`). The store has an id (`meta/store.json`, made at the first start on a bucket) that the lists name: when
 the server is pointed at another bucket (`BUCKET_NAME` or its key changed), each page sends its saves and data sets to
 it again instead of showing them as Only here. Gifts, accounts and statistics are files of the bucket too, so another
 bucket starts without them.
@@ -904,7 +946,9 @@ there (skill `early-access`, step 6). A change that takes a feature off the play
 refactor) fails its check, **where that check runs**:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
-  review-check, backgrounds-check and the others the web-checks skill lists.
+  review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
+  the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
+  workflow's matrix.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -944,6 +988,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
 | `year-story` | Help, Your 2026 in CM (20 December to 6 January): the year story, slide by slide, and its card (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the story: every slide in order on an iPhone 13", "the story's last slide: the card with Share…, Facebook, X, WhatsApp and Download") |
+| `year-invite` | Before the game, 20 December to 6 January: the year story's invite, once, for a player with a save; then the pill "▶ Your 2026 in CM" with its ✕, above the start box and in a laptop's bar (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the invite before the game: on its day, a player with a save", "the pill after the invite, on the start screen, above the start box", "the pill in the bar, in the game") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
 
 
@@ -1102,12 +1147,12 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
   7 December 2026; `test/ownclub-check.mjs` and `test/editor-check.mjs` check it).
 - The Editor's home lists the data sets, with Delete.
 - **A large data set on an iPhone or iPad** (`bigset.js`; the triage of 10 December 2026, 3d: iOS closed the tab when
-  a data set of 152,479 players opened beside the running engine of 1,920 MB). For a data set of 150,000 players or more
+  a data set of 152,479 players opened beside the running engine, of 1,920 MB then). For a data set of 150,000 players or more
   (index.dat's player count; none stopped at 139,769) with the game running there, the page asks in its own box, with
   three ways (the owner's decision on review C92): **Open it on its own** (recommended: save your game first; the page
   waits for a save being written, stores the user folder and loads again with the editor alone, a note in
   `sessionStorage` taken off as it is read), **Open it here anyway** (beside the game, as before), or Cancel. That visit is a normal start (user folder, vault, cloud saves) without
-  the game's `main`, so the engine's memory stays at its first 768 MB; its step is "in the editor on its own". Back
+  the game's `main`, so the engine's memory stays at its first size (896 MB; 768 MB then); its step is "in the editor on its own". Back
   to the game (the editor's head, or the box behind it), or any later load, starts the game. Smaller data sets, the
   game not running, and other devices: in place, as before. `test/editor-check.mjs` checks it with stand-in data sets
   of 152,479 and 139,769 players.
@@ -1260,10 +1305,11 @@ band in six leagues, three seeds each).
     the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
     last visit was last alive … its last log lines:").
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
-    memory over 1 GB adds "page: probably closed by iOS for memory: …" to the report (`memoryStopLines`; report 7ksrt3,
-    8 December 2026). The engine's memory is its reserve, 1,856 MB once the game runs, so on those devices nearly every
-    foreground stop after the start gets the line: it names the likely cause, it does not measure it. Numbers only, no
-    save name.
+    memory at its start size or over it (896 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
+    the report (`memoryStopLines`; report 7ksrt3, 8 December 2026). The engine has that memory from its start, so on
+    those devices nearly every foreground stop after the start gets the line: it names the likely cause, it does not
+    measure it. (Up to 0.8.1 the mark was 1 GB, and the engine a reserve of 1,856 MB once the game ran.) Numbers only,
+    no save name.
   - More diagnostics (8 December 2026, nothing a player sees): the breadcrumb's phase is also "loading save" (the size of
     the save the engine reads while the game says "Loading game data"; one log line at the load), "editor open" and
     "editor writing" (Squad Hub: the players of the set or save open and the bytes written; `editor.js` `onActivity`).
@@ -1505,6 +1551,29 @@ every marker of the start (also `cm0102-tour-seen`, `cm0102-draw-seen`, `cm0102-
 tour reads as not seen): no panel, and the tour once the game runs. `whatsnew.js` and the tour send nothing to the
 server meanwhile, so it can be repeated; saves, game files and settings are left alone. The main site drops it.
 Checked by `test/early-check.mjs`.
+
+## Focus
+
+(The owner, 12 December 2026: "we have initial focus on many screens, let's remove it".) A screen or dialog that opens leaves
+`document.activeElement` on the page or on the dialog itself, never on one of its buttons or fields: nothing is outlined
+before the player does anything, and no keyboard opens on a phone. `modal.js` (`openModal`) opens every dialog and puts the
+focus on the dialog (`tabindex="-1"`, `dialog:focus` has no outline); Escape and Tab work as before. Check:
+`test/focus-check.mjs` (CI, the "vault, editor…" group).
+
+| Call | What | |
+|---|---|---|
+| `showModal()` of every dialog (browsers focus its first control) | became `openModal` | removed |
+| editor.js, `search.focus()` after a save or data set opened (two) | the search field | removed (it opened the keyboard on a phone) |
+| whatsnew.js, OK button | the panel | removed; Enter on the panel still closes it (an `onPageKey` handler) |
+| yearcard.js, the X on open | the story | removed (Escape works on the dialog) |
+| tour.js, Next at each step | the tour's card | the card itself has the focus (`tabindex=-1`, no outline), not a button; Escape ends the tour and Enter goes on (keyboard.js `pageOwns` includes `#tour`) |
+| loader.js, `bigset-alone` of the large data set box | its first button | removed (no Enter default: the player chooses) |
+| loader.js and touch.js, `canvas.focus()` (start of the game, a click, the end of the tour, a dialog closing, a page button used) | the game's picture gets the keys | kept: the game is not a screen with a control, and its keys need it |
+| yearcard.js, back to the opener when the card closes; saves.js, `previousElementSibling.focus()`; settings.js, the select that had the focus before a redraw | return of the focus | kept |
+| saves.js, the first item of a menu a click opened | follows the player's own action | kept |
+| editor.js, loader.js (Saved games tabs), settings.js: arrow keys on a tab row | follows the player's own key | kept |
+| settings.js, the option a link pointed at | follows the player's own click | kept |
+| keyboard.js, the on-screen keyboard's field | the player pressed Keyboard | kept |
 
 ## Cards and toasts
 
@@ -1776,12 +1845,32 @@ every player, not a feature of the game: no early access (the year story has its
   - **The controls**: full screen on a phone, a phone-shaped frame on a laptop; a tap on the right goes on, on the left
     (30%) back, a hold pauses, a swipe sideways goes on or back; each slide goes on by itself after 6 seconds
     (`SLIDE_MS`), its bar at the top filling; the arrows go on and back. The X at the top right (44 px, named Close),
-    Escape, a swipe down on a touch screen and a click outside the frame (the backdrop, only for a press that began
-    there: review C93) close it; the focus is on the X when it opens and goes back to Help's button when it closes.
+    Escape and a swipe down on a touch screen close it; a click outside the frame does not (the owner, 11 December 2026:
+    the backdrop close of review C93 is gone); the focus is on the X when it opens and goes back to Help's button when
+    it closes. On a laptop the sides around the frame carry the current slide's own background, darker towards the
+    screen's edges (about half its colour at the frame, black at the edge), and change with the slide (a fade; at once
+    with reduced motion).
     "Skip to your card" goes to the card. With
     prefers-reduced-motion nothing moves and no slide goes on by itself (a tap does).
   - **A slide shared**: each slide but the card has a small share button: the slide as a picture, 1080 x 1920
     (`yearcardart.js` `drawSlideArt`), to the system's share sheet with the card's short link, else saved.
+  - **The invite before the game** (`loader.js` `yearInvite`; the owner, 11 December 2026; `features.js` `year-invite`,
+    `everyone: true`; mockups `docs/design/year-story/invite-*.png`): once in this browser while the story is on
+    (localStorage `cm0102-year-invite-2026`), for a player with at least one save here, signed in or not (`vault.js`
+    `savesInStorage` reads the browser's storage, read only, before the game runs), the page shows the story's card
+    alone: "Let's wrap up your 2026.", "Watch your year" (the story, read from the browser's storage) and "Start the
+    game" (the game, or the start box first when files are to be fetched). The game only starts after the choice, so it
+    is never over a game. Afterwards the pill "▶ Your 2026 in CM", with a ✕ inside (32 px, named Close), is the way in
+    (the owner, 12 December 2026: "I liked this kind of wrap 2026 year style button, just add an X to close"; mockups
+    `docs/design/year-story/invite-chip-*.png`; `loader.js` `yearChip`, `yearPill`): above the start box while it shows,
+    and in the bar, after the status, on every other screen of a laptop or a tablet (it takes no row of the game's). A
+    phone's bar has no room for it: there the start box's pill and Help's line are the way in. Full screen and a phone's
+    side bar leave it out. The pill opens the story; its ✕ closes both for good in this browser (localStorage
+    `cm0102-year-chip-2026` = `closed`, this year's: next year's story comes back) and never opens the story; in a game
+    the keys go back to the game. It took the place of the strip under the bar (11 December), by the owner's choice.
+    Help keeps its line. No save: no invite, no pill. Still (nothing moves). The checks' stand-in site turns it off
+    (`createApp({ yearInvite: false })`, files.json `yearInvite: false`; demo-site.mjs unless a check asks), so the
+    other checks never meet it in its window.
   - **The card** (the last slide, `docs/design/year-story/final.html`): "That was your year / Show it off", the card (a
     PNG of 1080 x 1350, `yearcardart.js` `drawCardArt`: the trophies in gold, seasons, wins, the best scorer, the biggest
     win, the manager type, Merry Christmas and cm0102.app), the note, then the buttons: Share… (the main one: the
@@ -1923,10 +2012,12 @@ nothing in it says once where the saves are (docs/specs/2026-11-29-move-to-cm010
 ## Browser requirements
 
 The page checks the browser before it downloads anything, and stops with the reasons when the game cannot run:
-no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (the page tries the engine's own plan:
-768 MB, grown to 1,856 MB, with a 4 GB maximum; on an iPhone or iPad only a memory of one page with that maximum,
-as a second 1,856 MB memory before the download costs the tab there, and an engine refused its memory later gets the
-same words, "This browser cannot run the game", after the download). After Start it compiles the engine once, before the game files
+no WebAssembly; no JSPI, when the server has no Asyncify build (Other browsers); or no room for the engine's memory (`memcheck.js`: the page asks for what the engine takes at its start, a memory of
+896 MB with a 4 GB maximum, in a Worker that is ended as soon as it has answered, so that memory is gone before the
+engine's own is made; without a Worker, in the page. On an iPhone or iPad only a memory of one page with that
+maximum, in the page, as a second large memory before the download costs the tab there. An engine refused its memory
+later, at its start or when a large game grows, gets the same words, "This browser cannot run the game", with the
+size the game needed then). See "The engine's memory" below. After Start it compiles the engine once, before the game files
 download, so a browser that lacks a WebAssembly feature of the engine stops there (not on an iPhone or iPad, for its
 memory: there such a browser stops at the engine's start). The engine's file is asked for again once after 2 s when it does not come (the network,
 or the service worker's own fetch: an iPhone back on the tab, 10 December 2026); a second failure says "The engine did
@@ -1985,14 +2076,53 @@ What to know about the Asyncify engine:
   (no Asyncify for the page) or `asyncifyReads` = memory keeps every save, older copy and data set file in memory, as
   before: a player with many saves can run the tab out of memory; Saved games, Download all and Delete keep the folder
   small.
-- The engine needs 1,856 MB of memory (Browser requirements). An iPad with little memory refuses it, and the page
-  says so before it downloads anything. Try it on a real iPad before you tell players it works there.
+- The engine needs 896 MB of memory at its start, and more as a large game grows (Browser requirements, "The
+  engine's memory"). An iPad with little memory refuses it, and the page says so before it downloads anything. Try it
+  on a real iPad before you tell players it works there.
+
+## The engine's memory
+
+Design, measurements and the checks: `docs/web-port/memory-reserve.md` (section 10 for what was built). In short:
+
+- Up to 0.8.1 the engine had the desktop's layout of guest memory: the game's heap at 0x70000000, so the
+  WebAssembly memory was grown to 1,920 MB before the game's first instruction, although a new game writes about
+  270 MB of it. Chrome on Windows counts every page of a WebAssembly memory against the tab once it is made, written
+  or not; a 32-bit device seldom has 1,856 MB of address space in one piece.
+- Now the browser build has the **compact layout** (`src/recomp_rt/rt_layout.h`): its own data from 0x01000000
+  (between the game's image and its stack), then the stack as before, the static block at 0x11000000, the player
+  search's zone at 0x13000000 (256 MB, one constant: `RT_ZONE_SIZE`), the host function names, and the heap from
+  **0x30000000**. The memory starts at **896 MB** (`-sINITIAL_MEMORY`, `host/web.c` `WEB_START`) and grows with the
+  heap, 64 MB at a time. The desktop builds keep their layout.
+- Why the heap is not lower: the game's later days depend on the heap's addresses modulo 512 MB (found in a game of
+  every league: with the heap 32 MB higher or lower it was another game by day 60, with it 512 MB or 1 GB away the
+  same game). 0x30000000 is the desktop's 0x70000000 less 1 GB, so the browser plays what the desktop plays and what
+  the engine of 0.8.1 played, and a save made before goes on as it would have, while the heap stays
+  below 256 MB. Past that (a long game of every league) the desktop and 0.8.1 cross 0x80000000 and this layout does
+  not, as the original never did: such a game goes another way from then. The lowest place, 0x24000000, would
+  start at 704 MB and send large games another way.
+- The page asks the browser for those 896 MB before it downloads anything (`memcheck.js`), in a Worker that is ended
+  as soon as it has answered, so the check's memory never lives beside the engine's.
+- The engine's own data and malloc heap have 240 MB (0x01000000 to 0x10000000). A game with changing rules holds
+  176 MB of it from its new game on (the same after a season and in a game of every league; 134 MB with the Winter
+  2025 database; 61 MB without changing rules). `host/web.c` `__wrap_sbrk` checks every growth of that heap and stops
+  the game with "the browser build's own heap is full" before a block could lie in the game's stack
+  (`test/memory-check.mjs --host-full`). The memory breadcrumb carries that heap and its room, so a report shows the
+  margin.
+- The same game, checked: the saves of the two layouts differ only in the addresses they store, each moved by its
+  region's shift (`tests/smoke/smoke_run.py --ref-moved`), natively for England and for every league (120 days) and
+  in the browser itself, the engine of this layout against the same code built with the old one. A save made by
+  either layout loads in the other.
+- `-DCM0102_COMPACT_LAYOUT=OFF` builds the engine of 0.8.1 again; `memcheck.js` `ENGINE_NEED_PAGES` must then be
+  0x78000000 / 65536 (`test/memcheck.test.js` holds the three numbers together).
 
 ## How it works
 
-- Memory (`src/recomp_rt/host/web.c`): WebAssembly has one memory of at most 4 GB, so a guest address is a memory
-  address. The browser build's own data starts at 0x21000000, in the gap that the game never uses, and the memory
-  grows as the game's heap grows. Every block of the game sits where it sits on the desktop.
+- Memory (`src/recomp_rt/host/web.c`, `src/recomp_rt/rt_layout.h`): WebAssembly has one memory of at most 4 GB, so a
+  guest address is a memory address. The browser build has the compact layout: its own data starts at 0x01000000,
+  between the game's image and its stack, and the static block, the player search's zone and the heap follow the
+  stack (0x11000000, 0x13000000, 0x30000000). The memory starts at 896 MB and grows as the game's heap grows. Every
+  block of the game sits where it sits on the desktop inside its region, so an address differs from the desktop's by
+  one constant per region, and the game is the same ("The engine's memory").
 - Time: the game's screen loop never returns. With JSPI the runtime's sleeps hand the time to the page: the idle
   sleep, and a short one at least every 12 ms while the game polls for input (`rt_web_yield`). Inside the game's long
   work, where it polls for nothing, the page gets a moment every 100 ms (`rt_web_breathe`) from two hooks: the
@@ -2016,6 +2146,19 @@ What to know about the Asyncify engine:
   (`ui.js`, workerTimer), which the browser does not slow so; in view, the engine's own sleep runs. A run of the real
   engine with the tab hidden throughout (a new game and a holiday) took its usual time, and the game was the same
   (`-seed 7`). JSPI engine only; Safari on an iPhone or iPad stops a hidden tab whatever its timers do.
+- A tab in view with a game that waits for the player: the engine sleeps 1 ms at each input poll, about 240 times a
+  second, and Emscripten's sleep makes a new timer each time. Chrome frees a timer's objects only in a full collection,
+  which an idle game does not cause: the tab grew 6 MB a minute, to about 230 MB more after 40 minutes
+  (`docs/research/idle-memory-growth.md`). So in view the wrapper waits for a sleep of up to 16 ms on one repeating
+  4 ms timer (`ui.js`, tickTimer; `test/ticktimer.test.js`); a longer sleep keeps the engine's own. Two more things rest
+  while the game only waits (JSPI engine only): the busy sign's animation after 10 seconds in which nothing happened
+  (`ui.js`, mountBusy; it goes again at the player's input and when the engine works more than 8 ms between two
+  sleeps; `?busyrest=0`), and the sound's node, which is taken off its output after 3 seconds of silence while the
+  page asks SDL for the blocks itself, and goes back on at the first block that sounds, which is kept and played
+  (`ui.js`, restingSound; `?soundrest=0`). Never in a hidden tab: there the mixer is silent while its voices play, the
+  game waits for a sound to end, and the page's timers are too slow to ask in its place. `test/idlerest.test.js`, and page-check.cjs's JSPI case with the browser's
+  real sound nodes. `?ticksleep=0` in
+  the address takes the engine's own sleep for every length, to compare. JSPI engine only.
 - Files: the page puts the game files into Emscripten's file system before `main` starts; the runtime's POSIX host
   (`host/posix.c`) reads them as on Linux. The page keeps the game files in the browser's cache storage, each under
   its version (its SHA-256 in the manifest), so a later start downloads nothing. With a JSPI engine, the files larger
@@ -2219,11 +2362,30 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `web/test/build-probe.sh <SDL2 source folder> <probe folder>` (an unpacked SDL2 release of libsdl.org, and `emcc`
   on the PATH). Needs Playwright.
 
+- `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
+  [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
+  the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,
+  then n game days on holiday (the game saves itself and ends), with the memory and what each region holds at each
+  moment. `--host-full`: only that a block too large for the engine's own region stops the game with its message.
+  `--desktop-layout`: the same run for an engine with the layout of 0.8.1 (its 1,920 MB), for the numbers before and
+  for a save to compare (`tests/smoke/smoke_run.py` `moved_compare`). It needs the game files, so it runs in no CI.
+- `PLAYWRIGHT_BROWSERS_PATH=<folder with webkit> NODE_PATH=$(npm root -g) node web/test/webkit-collect-check.mjs`: in
+  WebKit with an iPhone's address space, a test page makes a memory of the engine's size and is loaded again 60 times:
+  once with one try, as before (it is refused in most runs), once with the page's `makeEngine` (never). And
+  `web/test/reload-memory-check.mjs <build-web folder> <game folder>`: the real page and engine over reloads, with
+  WebKit's own count of memory (what the pages before left, and that a collection frees all of it). Both need
+  Playwright's WebKit (`docs/web-port/ios-reload-memory.md`, Checks) and run in no CI.
+- `web/test/webkit-process-check.mjs` (the same WebKit): which process a page lands in after `window.open`, a reload
+  and the hop.
+  Needs Playwright.
+
 GitHub runs the unit tests and the page, editor and cloud checks on each push that changes `web/`
 (`.github/workflows/web.yml`).
 
 `RECOMP_GUARD=1` is a test switch of the native game (macOS, Linux): the guest memory that the browser build keeps for
-itself (0x21000000 to 0x60000000) and the memory past the heap's top, which the browser does not have, fault there
+itself (`rt_layout.h` `RT_HOST_FROM` to `RT_HOST_TO`: 0x21000000 to 0x60000000 in a desktop build, the browser's
+range up to 0.8.1; 0x01000000 to 0x10000000 in a build with `-DCM0102_COMPACT_LAYOUT=ON`, the browser's range now)
+and the memory past the heap's top, which the browser does not have, fault there
 too. A stray pointer that only breaks the browser game ("memory access out of bounds") then stops the native game at
 the access, with `recomp: guard: an access to guest …` in the log and the stack under gdb. Run a season jump with it
 (`docs/TESTING.md`, "Memory and big saves").

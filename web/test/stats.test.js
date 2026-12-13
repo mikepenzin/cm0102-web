@@ -468,6 +468,20 @@ test('a report\'s state: open until set; fixed, no fix or no need to fix; kept i
   assert.deepEqual(await again.states(), {}, 'open again: no entry');
   await again.setState(key, 'notneeded', 'boss@example.com');
   assert.equal((await again.summary()).reports[0].state, 'notneeded', 'the summary\'s reports carry it');
+  // Several at once (the Errors tab's selection): one write; a key that is no report is refused alone.
+  const { key: second } = await again.report({ anon: A, message: 'Another', log: ['b'], engine: 'v1' }, null);
+  const both = await again.setStates([key, second, 'reports/2026-01-01/1-nosuch.json', 'x'], 'claude', 'boss@example.com');
+  assert.deepEqual(both.saved, [key, second]);
+  assert.deepEqual(both.failed, [{ key: 'reports/2026-01-01/1-nosuch.json', error: 'no such report' }, { key: 'x', error: 'no such report' }]);
+  assert.deepEqual(Object.values(await again.states()).map((x) => x.state), ['claude', 'claude']);
+  assert.equal((await createStats({ store }).states())[second].by, 'boss@example.com', 'in the store');
+  assert.match((await again.setStates([key], 'maybe', 'x')).error, /^a state:/);
+  assert.match((await again.setStates([], 'fixed', 'x')).error, /1 to 100/);
+  assert.match((await again.setStates(Array.from({ length: 101 }, (_, i) => `k${i}`), 'fixed', 'x')).error, /1 to 100/);
+  assert.deepEqual((await again.setStates(['nope'], 'fixed', 'x')).saved, [], 'none of them a report: nothing written');
+  await again.setStates([key, second], 'open', 'x');
+  assert.deepEqual(await again.states(), {}, 'open again: no entries');
+  await again.setState(key, 'notneeded', 'boss@example.com');
 });
 
 test('a report\'s state by route: the admin page or the token; the support token too, and still nothing else', async () => {
@@ -491,6 +505,17 @@ test('a report\'s state by route: the admin page or the token; the support token
     assert.equal((await put(ADMIN, { key, state: 'nofix' })).status, 200);
     assert.equal((await put(ADMIN, { key, state: 'maybe' })).status, 400);
     assert.equal((await put(ADMIN, { key: 'reports/2026-01-01/1-zzzzzz.json', state: 'fixed' })).status, 404, 'no such report');
+    // Several at once (the page's selection): { keys, state } -> { saved, failed }, by the same people.
+    const many = await put(ADMIN, { keys: [key, 'reports/2026-01-01/1-zzzzzz.json'], state: 'claude' });
+    assert.equal(many.status, 200);
+    assert.deepEqual(await many.json(), { state: 'claude', saved: [key], failed: [{ key: 'reports/2026-01-01/1-zzzzzz.json', error: 'no such report' }] });
+    assert.equal((await (await fetch(`${base}/api/admin/errors`, { headers: { authorization: `Bearer ${SUPPORT}` } })).json()).reports[0].state, 'claude');
+    assert.equal((await put(SUPPORT, { keys: [key], state: 'fixed' })).status, 200, 'the support token too, as for one');
+    assert.equal((await put(ADMIN, { keys: [key], state: 'maybe' })).status, 400);
+    assert.equal((await put(ADMIN, { keys: Array.from({ length: 101 }, (_, i) => `k${i}`), state: 'fixed' })).status, 400, 'at most 100');
+    assert.equal((await put('another-token-of-16-chars', { keys: [key], state: 'open' })).status, 403);
+    const page = (headers) => fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ keys: [key], state: 'open' }) });
+    assert.equal((await page({})).status, 401, 'no one');
     assert.equal((await fetch(`${base}/api/admin/errors`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
     assert.equal((await fetch(`${base}/api/admin/stats`, { headers: { authorization: `Bearer ${SUPPORT}` } })).status, 403, 'still nothing else');
   } finally {

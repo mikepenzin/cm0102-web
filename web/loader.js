@@ -5,10 +5,11 @@
 // Around the game: layout.js sizes the canvas, touch.js turns touches into the mouse, keyboard.js routes the keys and
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
+import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, removeOrphanCopies, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { createVault, engineBytes, isAway, vaultNames } from './vault.js';
+import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
@@ -31,7 +32,7 @@ import { mountCards } from './cards.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
-import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, toast, workerTimer } from './ui.js';
+import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
@@ -42,13 +43,16 @@ import { reloadForNewer, watchRelease } from './release.js';
 import { watchProgress } from './progress.js';
 import { createTacticSync } from './tacticsync.js';
 import { mountDraw } from './drawui.js';
+import { MEMORY_KEY, blockedNote } from './blockedtext.js';
+import { introSize } from './startintro.js';
+import { ENGINE_NEED_MB, PROBE_MB, growAfterCollection, largestMemoryNow, memoryCheck } from './memcheck.js';
 import { refusedLoad } from './endtext.js';
 import { MOVED_KEY, exportFiles, moveDates, movePhase, moveSummary, receiveMove, sendMove, inventory } from './move.js';
 import { reserveSaveRoom } from './room.js';
 import { previewGateHtml, previewOfferHtml } from './preview.js';
 import { LANGUAGES, LANG_KEY, language, onLanguage, pickLanguage, priceText, setLanguage, t, tn } from './i18n.js';
 import { PRETEND_DAYS, cardOn } from './christmas.js';
-import { mountYearCard } from './yearcard.js';
+import { INVITE_KEY, YEAR as STORY_YEAR, inviteDue, mountYearCard } from './yearcard.js';
 import { accountGate, createYearLedger } from './yearbook.js';
 import { mountSnow } from './snow.js';
 
@@ -92,6 +96,8 @@ const lines = [];
 // This visit is the editor on its own (bigset.js): a large data set asked for it on an iPhone or iPad, and the page
 // loaded again. The note is taken off as it is read, so the next load of the page starts the game.
 const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
+// The loads of the page in this tab (the tab's own storage): for the log of an out-of-memory box.
+const tabLoads = (() => { try { const n = (Number(tabStorage?.getItem('cm0102-loads')) || 0) + 1; tabStorage?.setItem('cm0102-loads', String(n)); return n; } catch { return 0; } })();
 const editorAlone = takeEditorAlone(tabStorage);
 let progress = null;                                   // the game's long jobs in the bar (progress.js)
 // The mark of a visit that loads or runs the game (lastvisit.js): the next visit finds it when the system closed the tab.
@@ -457,7 +463,6 @@ function userFolderSizes(FS) {
 // copies, data sets) in memory while the game runs.
 // The engine's own refusal of memory (host/web.c ensure), as the runtime logs it before it exits with 70.
 const MEMORY_FATAL = /^recomp: (the browser gave no more memory: .+)$/;
-const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory|Cannot allocate|could not allocate/i;
 let stats = null;                                    // stats.js, once files.json told the server's mode
 let answersPanel = null;                               // the developer's answers (answers.js), when the server takes reports
 let report = null, saveInPlay = () => null;          // Send to the developer (report.js), when the server takes reports
@@ -470,25 +475,63 @@ function fail(title, detail, { quiet = false } = {}) {
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = english(detail);
   status(() => shown(title));
-  if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail');
-  else log(`page: ${titleEn}: ${detailEn}`);
+  if (quiet) log(`page: ${titleEn}: ${detailEn}`);
   const last = lines.slice(-8).join('\n');
+  let late = '';                                      // an out-of-memory box's one more line, which comes after the box
+  const tell = () => { if (!quiet) stats?.report(`${titleEn}: ${detailEn}`, lines.slice(-60), 'fail'); };
   // The memory of a tab is only given back for sure when the tab is closed (a page that loaded again in the same tab
   // once kept the game before it: letEngineGo), so that is the first thing to try.
-  const memory = () => (OUT_OF_MEMORY.test(detailEn) ? `<p>${t('The browser ran out of memory for the game.')} ${
-    t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${t('Close this tab and open the game in a new one')}</b>` })} ${
+  // The engine's own refusal in mid-game names no browser error ("the browser gave no more memory", host/web.c ensure):
+  // it is out of memory all the same (review C110).
+  const outOfMemory = OUT_OF_MEMORY.test(detailEn) || /the browser gave no more memory/.test(detailEn);
+  // The app on the home screen: a new window opens in the system's browser, whose storage is not the app's (an iPhone:
+  // Safari, with none of the app's saves), so there is no Open in a new tab there, and the advice is to close the app
+  // (review C109).
+  const inApp = isStandalone();
+  // For the report: how much the browser still gives, and how many times the page was loaded in this tab. Asked in a
+  // Worker that is ended at once (review C113), and logged before the report is sent, so that it carries the line
+  // (review C112): the report of an out-of-memory box waits for the Worker's answer, 2 s at most.
+  if (outOfMemory) {
+    largestMemoryNow().catch(() => ({ mb: null })).then((r) => {
+      const line = (`page: out of memory: the largest memory the browser still gives is ${r.mb === null ? 'not known (no Worker answered)' : `${r.mb} MB`} (asked: ${PROBE_MB.join(', ')}); load ${tabLoads || '?'} of the page in this tab${inApp ? ', in the app on the home screen' : ''}`);
+      log(line);
+      // Into the box too, which was drawn before the answer came: a screenshot of the box then carries the line (the
+      // owner's iPhone, 12 December 2026). Only the line's own element gets its text: the box is not made anew, so
+      // the button the player has tabbed to keeps the keyboard. A later redraw (another language) has it from `late`.
+      late = line;
+      const el = overlayNow === shownBox ? document.getElementById('fail-late') : null;
+      if (el) { el.textContent = line; el.hidden = false; }
+      tell();
+    });
+  } else tell();
+  const memory = () => (outOfMemory ? `<p>${t('The browser ran out of memory for the game.')} ${
+    t('{close}: loading the page again in this same tab does not give its memory back.', { close: `<b>${inApp ? t('Close the app and open it again') : t('Close this tab and open the game in a new one')}</b>` })} ${
     t('If it happens again, close the other tabs of this site, or quit the browser and open it again.')} ${t('Your saves stay in this browser.')}</p>` : '');
-  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}
-    <div class="row"><button class="primary" id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
+  overlay(() => `<h1>${esc(shown(title))}</h1><p>${esc(shown(detail))}</p>${memory()}${last ? `<pre class="small" style="white-space:pre-wrap;margin:0 0 14px">${esc(last)}</pre>` : ''}${
+    outOfMemory ? `<pre class="small" id="fail-late" style="white-space:pre-wrap;margin:-8px 0 14px"${late ? '' : ' hidden'}>${esc(late)}</pre>` : ''}
+    <div class="row">${outOfMemory && !inApp ? `<button class="primary" id="fail-newtab">${t('Open in a new tab')}</button>` : ''}<button${outOfMemory && !inApp ? '' : ' class="primary"'} id="fail-again">${t('Start again')}</button>${report && !quiet ? `<button id="fail-report">${t('Send to the developer')}</button>` : ''}<span class="small">${t('Your saves stay in this browser.')}</span></div>`, 'error', {
     'fail-report': () => report?.open({ message: `${titleEn}: ${detailEn}`, shown: () => `${shown(title)}: ${shown(detail)}`, where: 'the error box' }),
+    // Out of memory: the game in a new tab, from the click. A tab that window.open makes runs in this tab's process in
+    // WebKit, noopener or not (measured; the owner's iPhone: the new tab was refused the same way), so the new tab
+    // goes through the hop where the site has one. This tab then hands the game over as it does when another tab asks
+    // for it (stopHere): the user folder goes to the browser's storage, the turn is let go, and its box says that
+    // the game moved. The new tab waits a moment for the turn (myTurn); after a long store it offers Play here.
+    'fail-newtab': () => {
+      if (inApp) return;
+      log('page: out of memory: the game opens in a new tab');
+      window.open(hopAddress() ?? location.href, '_blank', 'noopener');
+      stopHere(true);
+    },
     // The way on: the page loads again, after the user folder went to the browser's storage.
     'fail-again': () => {
       running = false; leaving = true;
-      const go = () => location.reload();
+      // Out of memory: through the hop, for a fresh process (a reload keeps the old one), where the site has one.
+      const go = () => { if (!(outOfMemory && hopNow('Start again, out of memory'))) location.reload(); };
       storeEverything().then(() => letEngineGo()).then(go, go);
       setTimeout(go, 15000);                             // a storage that does not answer
     },
   });
+  const shownBox = overlayNow;                          // this box, for the line that comes after it (above)
 }
 
 // The game's own fatal box, the last one before an exit: the runtime logs it (waits.c: "recomp: message box from
@@ -529,16 +572,17 @@ let keyboard = null;
 // last, among the tabs offered (one whose section is hidden is not). On the window before guardKeys, whose listener stops
 // every key of an open dialog there, so that the game gets none of them.
 function savesTabKeys(e) {
-  const list = e.target instanceof Element ? e.target.closest('#saves .tabs') : null;
+  const onDialog = e.target === $('saves');          // the dialog itself has the focus when it opens (modal.js): no tab is outlined
+  const list = onDialog ? $('saves').querySelector('.tabs') : e.target instanceof Element ? e.target.closest('#saves .tabs') : null;
   if (!list) return;
   const tabs = [...list.querySelectorAll('[data-tab]')].filter((b) => getComputedStyle(b).display !== 'none');
-  const at = tabs.indexOf(e.target.closest('[data-tab]'));
+  const at = onDialog ? tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true') : tabs.indexOf(e.target.closest('[data-tab]'));
   const to = at < 0 ? undefined : { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
   const b = tabs[(to + tabs.length) % tabs.length];
   showSavesTab(b.dataset.tab);
-  b.focus();
+  if (!onDialog) b.focus();
 }
 addEventListener('keydown', savesTabKeys, true);
 guardKeys();
@@ -567,7 +611,9 @@ $('right-click').onclick = () => {
   setRightButton(on);
   if (on) toast(t('Tap the game: that tap is a right click'), { ms: 2500 });
 };
-mountBusy($('busy'));
+// ?busyrest=0 and ?soundrest=0 in the address: the busy sign never rests, the sound's node stays on its output, as
+// before (to compare, docs/research/idle-memory-growth.md).
+const busy = mountBusy($('busy'));
 calmNumberWheel();
 fitBar($('bar'), $('app'));                            // icons only when the buttons do not fit in one row
 
@@ -590,7 +636,7 @@ canvas.addEventListener('mousedown', (e) => {
 const backToGame = () => { if (!document.querySelector('dialog[open]') && document.activeElement !== $('kbd') && !$('tour')) canvas.focus({ preventScroll: true }); };
 $('bar').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#kbd-open')) setTimeout(backToGame); });
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', backToGame);
-$('help-open').onclick = () => $('help').showModal();
+$('help-open').onclick = () => openModal($('help'));
 // Saved games in tabs (index.html): Saves, Tactics, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
   const d = $('saves');
@@ -645,7 +691,7 @@ function restartForPictures() {
   $('account').close();
   M.rtRestart();
 }
-const settings = mountSettings({ module: () => window.Module, running: () => running, log, onAccount: () => account.refresh(),
+const settings = mountSettings({ module: () => window.Module, running: () => running, log, onPageKey, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
   onOption: (name, value) => optionStore.keep({ [name]: value }), onBackgrounds: () => backgrounds.show() });
 account.onAccountChange(() => settings.refresh());
@@ -979,19 +1025,25 @@ const tour = mountTour({ storage: (() => { try { return localStorage; } catch { 
 $('help-tour').onclick = () => { $('help').close(); tour.start(); };
 // What's new (whatsnew.js): before the start box once for each release, and from Help at any time. Show me takes the
 // player to the feature, once the game runs.
-const whatsNew = mountWhatsNew({ account, log, replay: () => replay, storage: (() => { try { return localStorage; } catch { return null; } })(),
+const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, storage: (() => { try { return localStorage; } catch { return null; } })(),
   canShow: () => running && !handedOver,
   onChange: () => { cards.refresh(); tryTour(); },
   showMe: (where) => {
     log(`page: what's new: Show me ${where}`);
-    const help = (id) => { $('help').showModal(); $(id)?.scrollIntoView({ block: 'center' }); };
+    const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
       pinch: () => help('help-pinch'), yearcard: openYearCard })[where]?.();
   } });
-// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), and
-// from the note of 24 December in What's new. It reads the saves, so it comes once the game runs.
-let yearCard = null;
+// "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
+// the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
+// folder once the game runs, the browser's storage before (vault.js savesInStorage, read only). The careers it reads
+// go to the year ledger (yearbook.js fill).
+let gameFS = null;
+const yearSaves = async () => (gameFS
+  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
+  : savesInStorage());
+const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
 // The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
 const openYearCard = (opts) => { yearLedger?.refresh(); yearCard?.open(opts); };
 // The page at Christmas (snow.js): snow on the start screen and around the game, and the hat, 20 December to 1 January;
@@ -1550,6 +1602,12 @@ function watchSuspending() {
 // The engine's sleeps while the tab is hidden (ui.js, workerTimer): a hidden tab's timers are slowed to once a second, then
 // once a minute, and the game's days stopped while the player was in another window.
 const hiddenSleep = workerTimer();
+// The engine's short sleeps in view (ui.js, tickTimer): on one repeating timer, so an idle game makes no timer objects
+// (6 MB a minute in Chrome otherwise). A longer sleep is rare and keeps the engine's own. ?ticksleep=0 in the address
+// takes the engine's own sleep for every length, to compare.
+const SHORT_SLEEP_MS = 16;
+const tickSleep = /[?&]ticksleep=0\b/.test(location.search) ? null : tickTimer();
+const WORK_MS = 8;
 
 // The imports of the engine (instantiateWasm): its sleep becomes one the page can end.
 function stoppableSleep(imports, unwatch) {
@@ -1557,12 +1615,20 @@ function stoppableSleep(imports, unwatch) {
   const sleep = suspendingMade.get(imports?.env?.emscripten_sleep);
   unwatch();
   if (typeof sleep !== 'function' || typeof Real !== 'function') return false;
+  // The busy sign may rest while the game only waits for the player (ui.js, mountBusy). The game at work: more than
+  // WORK_MS between the end of one sleep and the next. A game that waits sleeps again within a fraction of a
+  // millisecond (user32.c idle_rest); one at work sleeps when YIELD_MS (12) or BREATHE_MS (100) have passed
+  // (host/web.c). The length of the sleep does not tell: the wait for input also sleeps 0 ms every 12 ms.
+  let wokeAt = 0;
+  if (!/[?&]busyrest=0\b/.test(location.search)) busy.mayRest();
   imports.env.emscripten_sleep = new Real((ms) => new Promise((resolve, reject) => {
     if (engine.letGo) { reject(new EngineLetGo()); return; }
+    const t = performance.now();
+    if (t - wokeAt > WORK_MS) busy.note(t);
     const wake = () => reject(new EngineLetGo());
     engine.wake = wake;
-    const slept = (document.hidden && hiddenSleep(ms)) || sleep(ms);
-    slept.then((v) => { if (engine.wake === wake) engine.wake = null; resolve(v); }, reject);
+    const slept = (document.hidden && hiddenSleep(ms)) || (tickSleep && ms <= SHORT_SLEEP_MS ? tickSleep(ms) : sleep(ms));
+    slept.then((v) => { if (engine.wake === wake) engine.wake = null; wokeAt = performance.now(); resolve(v); }, reject);
   }));
   engine.stoppable = true;
   return true;
@@ -1578,9 +1644,44 @@ function letEngineGo() {
   }
   return engine.stoppable ? engine.ended : Promise.resolve();
 }
+// The engine's memory grows with the game: a grow that WebKit refuses is tried once more after a collection
+// (memcheck.js growAfterCollection), before the engine stops with "the browser gave no more memory".
+growAfterCollection(globalThis.WebAssembly?.Memory, { told: (delta, nudge, given) =>
+  log(`page: the browser refused the engine ${Math.round(delta / 16)} MB more memory; after a collection (${nudge}) it was ${given ? 'given' : 'refused again'}`) });
+
 // Any other way out of the page (a reload, a closed tab, another address): the sleep ends inside this event, and the
 // stack unwinds before the page is gone. A page that comes back from the browser's back/forward cache has no game.
-addEventListener('pagehide', () => { letEngineGo(); });
+// The page goes: what can keep a page, or its engine's memory, alive after it is let go too. On the owner's iPhone the
+// engine's memories of the pages before were still there after WebKit's own full collection (12 December 2026,
+// docs/web-port/ios-reload-memory.md, section 7): something there keeps the old pages or their engines. What it is is
+// not known; Linux WebKit shows no such thing. So this is a precaution, not a measured fix: the sound (SDL's node calls
+// into the engine for each buffer, and a running AudioContext is an active object of its document), SDL's timer, the
+// channel (the turn's lock stays: a write on its way asks whether the turn is still this tab's), and every name the page has for the engine's memory, functions and table, so that a
+// page that stays for any reason does not hold its engine. Only the engine's side: the file system in memory
+// (Module.FS), the vault and the cloud's data stay (to read: a write into the file system fails after this, as its
+// code compares with the engine's views; nothing writes there once the game has ended), and nothing is stored from here (the game may have been ended in
+// the middle of writing a save). A page that comes back from the back/forward cache loads again (pageshow below).
+const ENGINE_VIEWS = ['HEAP8', 'HEAPU8', 'HEAP16', 'HEAPU16', 'HEAP32', 'HEAPU32', 'HEAPF32', 'HEAPF64', 'HEAP64', 'HEAPU64'];
+function letPageGo() {
+  const quiet = (fn) => { try { fn(); } catch { /* gone already */ } };
+  const M = window.Module, made = window.wasmExports;
+  quiet(() => { clearInterval(M?.SDL2?.audio?.silenceTimer); });
+  quiet(() => { const node = M?.SDL2?.audio?.scriptProcessorNode; if (node) { node.onaudioprocess = null; node.disconnect(); } });
+  quiet(() => M?.SDL2?.audioContext?.close?.());
+  quiet(() => turnChannel?.close());
+  if (!M || !made || typeof made !== 'object') return;           // no engine was made (or the checks' stand-in)
+  for (const name of Object.keys(made)) {
+    quiet(() => { if (typeof M[`_${name}`] === 'function') M[`_${name}`] = null; });
+    quiet(() => { if (typeof window[`_${name}`] === 'function') window[`_${name}`] = null; });
+  }
+  for (const key of Object.keys(M)) quiet(() => { if (/^(_|dynCall_)/.test(key) && typeof M[key] === 'function') M[key] = null; });
+  for (const key of [...ENGINE_VIEWS, 'wasmMemory', 'wasmExports', 'wasmTable']) {
+    quiet(() => { if (key in window) window[key] = null; });
+    quiet(() => { if (key in M) M[key] = null; });
+  }
+  quiet(() => { if (Array.isArray(window.wasmTableMirror)) window.wasmTableMirror.length = 0; });
+}
+addEventListener('pagehide', () => { letEngineGo().then(letPageGo, letPageGo); });
 addEventListener('pageshow', (e) => { if (e.persisted && engine.letGo) location.reload(); });
 
 // ---- A large data set on an iPhone or iPad (bigset.js; docs/research/2026-12-10-report-triage.md, 3d) ----
@@ -1612,14 +1713,16 @@ function askBigSet({ name, players, inGame }) {
   return new Promise((done) => {
     let answered = false;
     const off = onLanguage(draw);
-    const answer = (way) => { if (answered) return; answered = true; off(); if (box.open) box.close(); done(way); };
+    // The box opens with the focus on itself, no button of it (modal.js): Enter still means the recommended way, as when "on
+    // its own" had the focus.
+    const offKey = onPageKey((e) => { if (box.open && e.target === box && e.key === 'Enter') { e.preventDefault(); answer('alone'); } });
+    const answer = (way) => { if (answered) return; answered = true; off(); offKey(); if (box.open) box.close(); done(way); };
     draw();
     $('bigset-alone').onclick = () => answer('alone');
     $('bigset-here').onclick = () => answer('here');
     $('bigset-cancel').onclick = () => answer('cancel');
     box.onclose = () => answer('cancel');               // Escape
-    box.showModal();
-    $('bigset-alone').focus();
+    openModal(box);
   });
 }
 // A save being written finishes first (the engine's flag, or the save file's open and close: breadcrumb.js), then the
@@ -1672,6 +1775,60 @@ function aloneStarted(editor) {
   else { log(`page: the editor on its own: the data set ${editorAlone.set} is not here`); editor.open(); }
 }
 
+// ---- The hop: a fresh process for the page (docs/web-port/ios-reload-memory.md, section 8) ----
+// WebKit keeps a tab's process over a reload, and over window.open too (a tab opened from the page runs in the page's
+// process, noopener or not: measured). On the owner's iPhone that process had no room left for the engine's memory, even
+// after WebKit's own collection. A page that goes to another site and is sent straight back by a redirect lands in a
+// process of its own (measured in WebKit). The site's other address answers /hop that way (server.mjs; files.json
+// hop). So when the engine's memory is refused at the start, the page hops once by itself; and in the out-of-memory
+// box, Start again and Open in a new tab go through the hop. Not in the app on the home screen (another address may
+// leave the app), and not again within ten minutes in a tab (a hop that did not help ends in the box).
+const HOP_KEY = 'cm0102-hop', HOP_AGAIN_MS = 10 * 60e3;
+let hopBase = null;                                    // files.json hop: the site's other address, or none
+const hopTime = () => { try { return Number(tabStorage?.getItem(HOP_KEY)) || 0; } catch { return 0; } };
+function hopAddress() {
+  if (!hopBase || isStandalone()) return null;
+  // The other address may have a query of its own (CM_HOP_URL): the page's goes with it, and the hop's mark (review R9).
+  try {
+    const to = new URL(hopBase);
+    for (const [k, v] of new URLSearchParams(location.search)) to.searchParams.set(k, v);
+    to.searchParams.set('fresh', '1');
+    return to.href;
+  } catch { return null; }
+}
+// The load that came back: its address loses the hop's mark.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('fresh')) return;
+  q.delete('fresh');
+  try { history.replaceState(history.state, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+  log(`page: this load came back from the hop${hopTime() ? `, asked for ${Math.round((Date.now() - hopTime()) / 1000)} s ago` : ''}`);
+})();
+function hopNow(why) {
+  const to = hopAddress();
+  if (!to) return false;
+  try { tabStorage?.setItem(HOP_KEY, String(Date.now())); } catch { /* no note: the box's buttons still hop */ }
+  log(`page: ${why}: the page goes to the site's other address and comes back, for a fresh process`);
+  leaving = true;
+  visit.end();                                         // the page goes on its own: not a sudden stop
+  location.replace(to);
+  return true;
+}
+// The engine's memory refused at the start: once by itself. false: no hop (none here, or one was just made).
+function hopOnce() {
+  if (!hopAddress()) return false;
+  if (Date.now() - hopTime() < HOP_AGAIN_MS) { log('page: the engine\'s memory is refused after the hop too: no more hops'); return false; }
+  // The note first, and read back (review C114): a tab whose storage does not keep it (none, full, refused) would hop
+  // again at each refusal, for ever, with no box. No note, no hop by itself; the box's buttons still hop, from a click.
+  const now = Date.now();
+  let kept = false;
+  try { tabStorage?.setItem(HOP_KEY, String(now)); kept = tabStorage?.getItem(HOP_KEY) === String(now); } catch { /* not kept */ }
+  if (!kept) { log('page: this browser keeps no note for the tab: no hop by itself'); return false; }
+  status(() => t('Starting again with fresh memory…'));
+  overlay(() => `<div class="row"><i class="spin"></i>${t('Starting again with fresh memory…')}</div>`);
+  return hopNow('the engine\'s memory was refused');
+}
+
 function runEngine(files, info) {
   const wasmUrl = engineUrl(info.chosen, 'cm0102_recomp.wasm');
   // The vault opens files lazily on a JSPI engine in a browser with WebAssembly.Suspending, and on an Asyncify engine that
@@ -1685,7 +1842,7 @@ function runEngine(files, info) {
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
   const engineFailed = (e) => {
     const error = e?.message ?? String(e);
-    if (OUT_OF_MEMORY.test(error)) { memoryRefused(error); return; }
+    if (OUT_OF_MEMORY.test(error)) { if (!hopOnce()) memoryRefused(error); return; }
     // Its file did not come, twice (engineBytes): not a compile failure (report 1796917945312-eke1st).
     if (e?.notLoaded) {
       log(`page: the engine's file did not come: ${error}`);
@@ -1695,23 +1852,28 @@ function runEngine(files, info) {
     log(`page: the engine does not compile here: ${error}`);
     fail({ key: 'The engine did not load' }, { key: 'This browser cannot compile the engine: {error}', vars: { error } });
   };
-  const plainInstantiate = (imports, receive) => WebAssembly.instantiateStreaming(fetch(wasmUrl), imports).then((r) => receive(r.instance))
-    .catch(async () => receive((await WebAssembly.instantiate(await engineBytes(wasmUrl, { log }), imports)).instance))
-    .catch(engineFailed);
+  // The browser refused the engine's memory: the page waits and makes the engine again (vault.js makeEngine) before it
+  // says so. How this page came (a reload keeps the tab's process, and with it what the page before left) is in the log.
+  const waiting = (n) => {
+    if (n === 1) log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}`);
+    status(() => t('Waiting for the browser to free memory…'));
+  };
+  const plainInstantiate = (imports, receive) => makeEngine(wasmUrl, imports, { log, waiting }).then((r) => receive(r.instance)).catch(engineFailed);
   const jspi = info.chosen.suspend === 'jspi' && typeof WebAssembly.Suspending === 'function';
   const unwatch = jspi ? watchSuspending() : () => {};
+  if (jspi && !/[?&]soundrest=0\b/.test(location.search)) quietSound();      // ui.js: no sound events while nothing sounds
   window.Module = {
     canvas,
     ...(jspi ? { instantiateWasm: (imports, receive) => {
       if (!stoppableSleep(imports, unwatch)) log('page: this engine\'s sleep cannot be ended: a reload of the page keeps its memory');
-      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl, { failed: engineFailed }) : false;
+      hooked = vault && lazy ? vault.instantiate(imports, receive, wasmUrl, { failed: engineFailed, waiting }) : false;
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),
     // The Asyncify engine: its open and read wait for the cache through its Asyncify (an engine built before gives none:
     // vault.instantiate says no, and every game file comes into memory).
     ...(asyncify && lazy && vault ? { instantiateWasm: (imports, receive) => {
-      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify, failed: engineFailed });
+      hooked = vault.instantiate(imports, receive, wasmUrl, { asyncify: () => window.Module?.Asyncify, failed: engineFailed, waiting });
       if (!hooked) plainInstantiate(imports, receive);
       return {};
     } } : {}),
@@ -1903,7 +2065,7 @@ function runEngine(files, info) {
         }
         seen = now;
       }, 2000);
-      yearCard = mountYearCard({ FS, readBlob, dir: SAVE_DIR, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
+      gameFS = FS;                                     // the year story reads the game's user folder from now on
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
       yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
@@ -2106,10 +2268,6 @@ function runEngine(files, info) {
 
 // What the engine needs of the browser. Each hard requirement that fails is a reason the game cannot run, and the page
 // stops before it downloads anything. The warnings are things that make it worse, not impossible.
-const PAGE = 65536;
-const ENGINE_START_PAGES = 12288;                    // -sINITIAL_MEMORY=768 MB (web/web.cmake)
-const ENGINE_NEED_PAGES = 0x74000000 / PAGE;         // host/web.c grows the memory to the guest heap at 0x70000000 + 64 MB
-const ENGINE_MAX_PAGES = 65536;                      // -sMAXIMUM_MEMORY=4GB
 
 // An iPhone or an iPad, by name, or null: every browser there is WebKit inside (Chrome too), so the answer is the
 // system's version, not another browser. An iPad asks for the desktop site and says Mac, with a touch screen.
@@ -2121,9 +2279,11 @@ function appleMobile() {
 }
 
 // The words for a browser that does not give the engine its memory: the check before the download, and the engine's own
-// refusal after it (an iPhone or iPad, whose check is light).
-const memoryProblem = (error) => ({ key: 'This browser does not give a page the {size} MB of memory that the engine needs ({error}).',
-  vars: { size: Math.round(ENGINE_NEED_PAGES * PAGE / 1048576), error } });
+// refusal after it (an iPhone or iPad, whose check is light; any device whose game grew past what its browser gives:
+// the engine's memory grows with the game since the compact layout, memcheck.js). The size is the engine's at its
+// start, or what the game needed when the engine was refused more ("the game needs 900 MB", host/web.c ensure).
+const memoryProblem = (error) => ({ key: MEMORY_KEY,
+  vars: { size: Number(/the game needs (\d+) MB/.exec(error)?.[1]) || ENGINE_NEED_MB, error } });
 // The engine was refused its memory when it was made or grown (host/web.c ensure: "the browser gave no more memory"):
 // the error box with the title and words of a blocked browser (its report, and Send to the developer, as any stop).
 function memoryRefused(error) {
@@ -2133,7 +2293,7 @@ function memoryRefused(error) {
 }
 
 // Each problem and warning is a text as english() and shown() take them: the log and the statistics get the English.
-function requirements(info) {
+async function requirements(info) {
   const problems = [], warnings = [];
   if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiate !== 'function') {
     problems.push({ key: 'This browser has no WebAssembly, which the engine is made of.' });
@@ -2144,27 +2304,94 @@ function requirements(info) {
       ? { key: 'The engine needs JSPI, a WebAssembly feature that this {device} does not have yet. {system} 27 has it, in every browser (Safari and Chrome alike): update in Settings, General, Software Update, then open the game again.',
         vars: { device: appleMobile(), system: appleMobile() === 'iPad' ? 'iPadOS' : 'iOS' } }
       : { key: 'The engine needs JSPI, a WebAssembly feature that this browser lacks, and this server has no engine for other browsers. Chrome 137 or later has it, and Safari 27 (iOS and iPadOS 27, in every browser of an iPhone or iPad).' });
-  // The engine's own memory plan, on a memory that is then dropped. An iPhone or iPad gets a light check: a memory of one
-  // page with the engine's maximum, not grown, as a second 1,856 MB memory before the download costs a tab there what
+  // The engine's memory at its start, on a memory that is then dropped: in a Worker that is ended at once, so the check's
+  // memory is gone before the engine's own is made (memcheck.js). An iPhone or iPad gets a light check in the page: a
+  // memory of one page with the engine's maximum, as a second large memory before the download costs a tab there what
   // iOS counts (the owner's go, 10 December 2026); the engine's own refusal later gets the same words (memoryRefused).
-  try {
-    if (appleMobile()) new WebAssembly.Memory({ initial: 1, maximum: ENGINE_MAX_PAGES });
-    else new WebAssembly.Memory({ initial: ENGINE_START_PAGES, maximum: ENGINE_MAX_PAGES }).grow(ENGINE_NEED_PAGES - ENGINE_START_PAGES);
-  } catch (e) {
-    problems.push(memoryProblem(e.message));
-  }
+  const memory = await memoryCheck({ light: Boolean(appleMobile()) });
+  if (memory.error !== null) problems.push(memoryProblem(memory.error));
+  log(`page: the memory check (${ENGINE_NEED_MB} MB at the engine's start, ${memory.how === 'light' ? 'the light check of an iPhone or iPad'
+    : memory.how === 'worker' ? 'in a worker, ended at once' : 'in the page'}): ${memory.error === null ? 'given' : memory.error}`);
   if (typeof indexedDB === 'undefined') warnings.push({ key: 'This browser keeps no data for the page (a private window?): saves are lost when the tab closes.' });
   return { problems, warnings };
+}
+
+// The invite before the game (the owner, 11 December 2026: "let's wrap up this year", as the slides; the mockups
+// docs/design/year-story/invite-*.png): once in this browser while the story is on (christmas.js cardOn, the page's
+// clock), for a player with a save here (vault.js savesInStorage), signed in or not; the game, or the start box, comes
+// only after the choice, so it is never over a game. Afterwards the start box has a small chip to the story, and Help its
+// line. files.json yearInvite: false (the checks' stand-in site) turns both off.
+let yearSavesHere = 0, yearInviteOff = false;
+const YEAR_SAVES_MS = 1500;                          // the most the start waits to know whether there are saves
+const inviteHtml = () => `<div class="yi-snow" aria-hidden="true"></div><div class="yi-k">${esc(t('Your 2026 in CM'))}</div>
+  <h1 class="yi-h">${esc(t("Let's wrap up your {year}.", { year: STORY_YEAR }))}</h1>
+  <p class="yi-p">${esc(t('Your seasons, your trophies, your hero: your year, slide by slide.'))}</p>
+  <div class="yi-pitch" aria-hidden="true"><div class="yi-goal"></div><div class="yi-ball"></div></div>
+  <div class="yi-row"><button class="yi-go" id="yi-watch"><span aria-hidden="true">▶</span> ${esc(t('Watch your year'))}</button>
+    <button class="yi-later" id="yi-start">${esc(t('Start the game'))}</button></div>`;
+// The way into the year story after the invite (the owner, 12 December 2026: "I liked this kind of wrap 2026 year style
+// button, just add an X to close"; docs/design/year-story/invite-chip-*.png): the pill "▶ Your 2026 in CM" with a ✕
+// inside, while the story is on, for a player with a save here. Above the start box while it shows; in the bar on every
+// other screen of a laptop or a tablet (index.html #year-pill; a narrow screen has no room in its bar: Help's line is
+// the way in there). Its ✕ closes both for good in this browser (STRIP_KEY, this year's; next year's story has its own).
+// It took the place of the strip under the bar (11 December), by the owner's choice; Help keeps its line.
+const STRIP_KEY = `cm0102-year-chip-${STORY_YEAR}`;
+let startBoxUp = false;
+function yearWayIn() {
+  let had = false, closed = false;
+  try { had = localStorage.getItem(INVITE_KEY) === '1'; closed = localStorage.getItem(STRIP_KEY) === 'closed'; } catch { /* not kept: not shown */ }
+  return cardOn() && !yearInviteOff && yearSavesHere > 0 && had && !closed;
+}
+function yearPill() { $('year-pill').hidden = startBoxUp || !yearWayIn(); }
+const yearChip = () => (yearWayIn()
+  ? `<span class="yi-chip" id="yi-chip-wrap"><button type="button" class="yi-chip-open" id="yi-chip"><span class="yi-play" aria-hidden="true">▶</span>${esc(t('Your 2026 in CM'))}</button><button type="button" class="yi-chip-x" id="yi-chip-x" aria-label="${esc(t('Close'))}" title="${esc(t('Close'))}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></button></span>`
+  : '');
+const closeYearWayIn = () => {
+  try { localStorage.setItem(STRIP_KEY, 'closed'); } catch { /* shown again next time */ }
+  log('page: year story pill: closed for good');
+  $('year-pill').hidden = true;
+  $('yi-chip-wrap')?.remove();
+};
+$('year-pill-open').onclick = () => { log('page: year story pill: opened the story'); openYearCard({ from: $('year-pill-open') }); };
+$('year-pill-x').onclick = () => {
+  closeYearWayIn();
+  if (running) setTimeout(backToGame);               // the keys back to the game, as after the bar's buttons (review C103)
+};
+async function yearInvite(info) {
+  try { await yearInviteStep(info); } finally { yearPill(); }
+}
+async function yearInviteStep(info) {
+  yearInviteOff = info?.yearInvite === false;
+  if (!cardOn() || yearInviteOff) return;
+  // The lookup has YEAR_SAVES_MS (the owner, 11 December 2026: a stuck browser storage must never keep a player from
+  // the game): past it, no invite and no chip this time, not marked as had (it may show next visit); its late answer
+  // is dropped.
+  const counted = await Promise.race([
+    savesInStorage().then((l) => l.length, (err) => { log(`page: year story invite: the saves not counted: ${err?.message}`); return 0; }),
+    new Promise((r) => setTimeout(() => r(null), YEAR_SAVES_MS)),
+  ]);
+  if (counted === null) { log(`page: year story invite: skipped: the browser's storage did not say within ${YEAR_SAVES_MS / 1000} s whether there are saves`); return; }
+  yearSavesHere = counted;
+  let seen = false;
+  try { seen = localStorage.getItem(INVITE_KEY) === '1'; } catch { /* not kept: shown this time */ }
+  if (!inviteDue({ on: true, seen, saves: yearSavesHere })) return;
+  const had = () => { try { localStorage.setItem(INVITE_KEY, '1'); } catch { /* shown again next time */ } };
+  log(`page: year story invite shown (${yearSavesHere} save${yearSavesHere === 1 ? '' : 's'} here)`);
+  status(() => t('Ready'));
+  await new Promise((done) => overlay(inviteHtml, 'year-invite', {
+    'yi-watch': () => { had(); log('page: year story invite: Watch your year'); openYearCard({ from: $('yi-watch') }); },
+    'yi-start': () => { had(); log('page: year story invite: Start the game'); done(); },
+  }));
+  overlay('');
 }
 
 function blocked(problems, note = { key: 'Nothing was downloaded.' }) {
   stopped = true;                                    // no game to wait for: the cards show with the box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   status(() => t('This browser cannot run the game'));
-  const device = appleMobile(), system = device === 'iPad' ? 'iPadOS' : 'iOS';
+  const device = appleMobile();
   overlay(() => `<h1>${t('This browser cannot run the game')}</h1><ul>${problems.map((p) => `<li>${esc(shown(p))}</li>`).join('')}</ul>
-    <p>${device ? t('It runs on an {device} with {system} 27 or later, and on a computer in Chrome 137 or later or Safari 27 or later.', { device, system })
-      : t('It runs in Chrome 137 or later, and in Safari 27 or later: on an iPhone or iPad with iOS or iPadOS 27, in Safari or Chrome.')} ${esc(shown(note))}</p>`, 'error');
+    <p>${esc(shown(blockedNote(problems, device)))} ${esc(shown(note))}</p>`, 'error');
 }
 
 // The download's cuts for WebKit (Safari, every browser of an iPhone or iPad), where the tab's memory runs out first
@@ -2358,6 +2585,7 @@ async function start() {
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
   catch (e) { tabGameSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   info.chosen = pickEngine(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());
@@ -2409,7 +2637,7 @@ async function start() {
       if (now !== answersFor) { answersFor = now; answers.accountChanged(); } else answers.refresh();
     });
   }
-  const { problems, warnings } = requirements(info);
+  const { problems, warnings } = await requirements(info);
   // A device of 2 GB or less: told once, in the start box, before the engine starts (nothing is blocked: the button goes on).
   const LOW_KEY = 'cm0102-low-memory-told';
   const lowTold = (() => { try { return localStorage.getItem(LOW_KEY) === '1'; } catch { return false; } })();
@@ -2476,6 +2704,7 @@ async function start() {
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
   await whatsNew.atStart({ returning: replay ? replay === 'returning' : have > 0 || tour.seenHere });
+  await yearInvite(info);
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';
   onLanguage(() => { $('help-machine').hidden = language() === 'en'; });
@@ -2488,18 +2717,19 @@ async function start() {
     // The first visit, or part of the files: one click before a large download.
     status(() => t('Ready'));
     const me = await Promise.race([account.ready, new Promise((r) => setTimeout(r, 1500))]);
+    startBoxUp = true; yearPill();
     await new Promise((r) => {
-      overlay(() => `<h1>${t('CM 01/02, in your browser')}</h1>
-      <p>${toGet > 0 ? (have ? t('{size} of game files download into this browser once ({here} are here already).', { size: mb(toGet), here: mb(have) })
-        : t('{size} of game files download into this browser once.', { size: mb(toGet) }))
-        : t('The game files are in this browser already.')} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
+      overlay(() => `${yearChip()}<h1>${t('CM 01/02, in your browser')}</h1>
+      <p>${introSize({ toGet, have, t, mb })} ${t('The game then runs in this tab, on your device.')} ${t('Nothing is installed.')}</p>
       <p class="small">${t('Your saved games stay in this browser too.')} ${
         t('Saved games downloads them, one by one or all at once, so you keep copies: a browser may delete a site\'s data by itself.')}</p>
       ${warnings.length || iphoneHint ? `<ul>${hintItem()}${warnings.map((w) => `<li>${esc(shown(w))}</li>`).join('')}</ul>` : ''}
       ${TOUCH ? `<p class="small">${t('On a touch screen: tap to click, long press for the right button (keep the finger down to drag with it), two fingers to scroll.')} ${t('Help has the list.')}</p>` : ''}
       <div class="row"><button class="primary" id="go">${t('Start the game')}</button><span class="free-note">${t('Free · no account, no payment')}</span></div>
-      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); } });
+      ${plansForStart(me)}`, '', { go: () => { if (lowWarn) { try { localStorage.setItem(LOW_KEY, '1'); } catch { /* told again next time */ } } r(); }, 'go-plans': (e) => { e.preventDefault(); account.open(); }, 'go-signin': (e) => { e.preventDefault(); account.open(); },
+        'yi-chip': () => openYearCard({ from: $('yi-chip') }), 'yi-chip-x': (e) => { e.stopPropagation(); closeYearWayIn(); } });
     });
+    startBoxUp = false; yearPill();
   }
   if (!await myTurn()) return;
   visitBegan = Date.now();

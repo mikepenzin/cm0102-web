@@ -11,13 +11,13 @@
 #define RT_STACK_SIZE 0x100000u
 #define RT_STACK_TOP (RT_STACK_BASE + RT_STACK_SIZE - 0x1000u)
 #define RT_RETURN_ADDR 0x40000000u
-#define RT_HEAP_BASE 0x70000000u
+/* RT_HEAP_BASE: rt_layout.h (0x70000000 on the desktop, as that Unicorn run; lower in the browser's compact layout). */
 #define RT_HEAP_SIZE 0x40000000u
-/* The arena of the free-list heap: up to 0xEF000000, below the standard handles at 0xF0000000 (heap.c). The first
- * RT_HEAP_SIZE of it is the arena of 0.5.0. */
+/* The arena of the free-list heap: on the desktop up to 0xEF000000, below the standard handles at 0xF0000000 (heap.c).
+ * The first RT_HEAP_SIZE of it is the arena of 0.5.0. The compact layout has the same arena from its lower base. */
 #define RT_HEAP_ARENA 0x7F000000u
-/* Host functions (COM methods, GetProcAddress results) get addresses from here up; see rt_host_fn. */
-#define RT_HOST_FN_BASE 0x63000000u
+/* Host functions (COM methods, GetProcAddress results) get addresses from RT_HOST_FN_BASE up (rt_layout.h); see
+ * rt_host_fn. */
 
 typedef struct { uint32_t iat, stub; } RtIat;
 extern const RtIat rt_iat[];
@@ -46,10 +46,8 @@ void rt_heap_free_parts(uint32_t *small_bytes, uint32_t *small_blocks, uint32_t 
 /* The arena in bytes (a test: the ctest of heap.c; the game reads RECOMP_HEAP_ARENA_MB). 0: RT_HEAP_ARENA. */
 void rt_heap_set_arena(uint32_t bytes);
 uint32_t rt_heap_arena_bytes(void);       /* the arena: RT_HEAP_ARENA, or RECOMP_HEAP_ARENA_MB */
-/* The zone (heap.c): while rt_heap_zone returns 1, new blocks come from RT_ZONE_BASE up (the player search,
- * playersearch.c). NULL: no zone. rt_heap_zone_top: the top of the zone, for the test. */
-#define RT_ZONE_BASE 0x50000000u
-#define RT_ZONE_SIZE 0x10000000u
+/* The zone (heap.c): while rt_heap_zone returns 1, new blocks come from RT_ZONE_BASE up (rt_layout.h; the player
+ * search, playersearch.c). NULL: no zone. rt_heap_zone_top: the top of the zone, for the test. */
 extern int (*rt_heap_zone)(void);
 uint32_t rt_heap_zone_top(void);
 

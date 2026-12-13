@@ -118,3 +118,13 @@ test('the story skips a slide the saves have nothing for; no career: no slides',
   const quiet = yearSummary(careersOf(career('Q', [{ year: 2001, clubName: 'Leeds' }], { 2001: { clubName: 'Leeds', topScorer: { name: 'Smith', goals: 9 } } })));
   assert.deepEqual(storySlides(quiet), ['intro', 'clubs', 'hero', 'type', 'final']);
 });
+
+test('the invite before the game: on, not had yet, a save here, and the site does not say no', async () => {
+  const { inviteDue, INVITE_KEY } = await import('../yearcard.js');
+  assert.equal(INVITE_KEY, 'cm0102-year-invite-2026');
+  assert.equal(inviteDue({ on: true, seen: false, saves: 1 }), true);
+  assert.equal(inviteDue({ on: false, seen: false, saves: 3 }), false, 'outside the window');
+  assert.equal(inviteDue({ on: true, seen: true, saves: 3 }), false, 'had it already');
+  assert.equal(inviteDue({ on: true, seen: false, saves: 0 }), false, 'no save: no invite');
+  assert.equal(inviteDue({ on: true, seen: false, saves: 2, off: true }), false, 'the site says no (the checks\' stand-in)');
+});

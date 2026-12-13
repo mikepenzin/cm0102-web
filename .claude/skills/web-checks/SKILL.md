@@ -5,7 +5,8 @@ description: Which checks to run for a change to the browser page and server (we
 
 # Checks of the page (web/)
 
-CI (.github/workflows/web.yml) runs, in order: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
+CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
+goes into one), these: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
 ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.

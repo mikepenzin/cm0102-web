@@ -19,7 +19,7 @@ import { careerSave } from './career-fake.mjs';
 import { richCareers } from './year-story-fake.mjs';
 import { decodeFigures, encodeFigures } from '../yearcardart.js';
 import { renderCard } from '../yearlink.mjs';
-import { INTRO_MS } from '../yearcard.js';
+import { INTRO_MS, INVITE_KEY } from '../yearcard.js';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -28,7 +28,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const TOKEN = 'an-admin-token-of-16-chars-x';
-const site = await startDemoSite({ adminToken: TOKEN });
+const site = await startDemoSite({ adminToken: TOKEN, yearInvite: true });
 const browser = await chromium.launch();
 const errors = [];
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -345,7 +345,8 @@ try {
     await (view.hasTouch ? p.tap('#yearcard-x') : p.click('#yearcard-x'));
     check(`the card on ${name}: the X closes it`, await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
     if (/1440 x 900/.test(name)) {
-      // Keyboard: the focus on the X when it opens; the X first in the tab order (top right, as read), then the card's
+      // Keyboard: no focus on the X when it opens (the owner, 12 December 2026: no initial focus; the dialog itself has it, modal.js);
+      // the X first in the tab order (top right, as read), then the card's
       // buttons; no Close. Escape closes, and the focus goes back to Help's button (it was opened from there).
       await p.waitForSelector('#canvas[data-engine="1"]', { timeout: 120000 }).catch(() => {});
       await p.waitForFunction(() => document.activeElement?.id === 'canvas', null, { timeout: 10000 }).catch(() => {});
@@ -353,8 +354,12 @@ try {
       const first = await p.evaluate(() => document.activeElement?.id);
       await toCard(p);
       const order = await p.evaluate(() => [...document.querySelectorAll('#yearcard button, #yearcard a[href]')].filter((e) => !e.closest('[hidden]') && !e.hidden).map((e) => e.id || e.dataset.post));
-      check('the card: the focus on the X when it opens; the tab order the X, Share…, the icons', first === 'yearcard-x'
+      check('the card: no focus on the X when it opens (the dialog has it); the tab order the X, Share…, the icons', first === 'yearcard'
         && JSON.stringify(order) === JSON.stringify(['yearcard-x', 'yearcard-share', 'facebook', 'x', 'whatsapp', 'yearcard-download']), `${first} ${JSON.stringify(order)}`);
+      // Enter closes the card, though no button of it is focused (the X had the focus before, and Enter pressed it).
+      await p.keyboard.press('Enter');
+      check('the card: Enter closes it with the dialog itself focused', await p.waitForFunction(() => !document.getElementById('yearcard').open, null, { timeout: 3000 }).then(() => true, () => false));
+      await openStory(p);
       // Review C98: the focus where it ends. Every dialog's close first gives the keys back to the game (loader.js
       // backToGame focuses its canvas at once), and the card then puts them on Help's button, a tick later. So the read
       // waits for that to settle; the game's own start focus was waited for before the card opened (above).
@@ -364,8 +369,8 @@ try {
       await p.waitForTimeout(500);
       const back = await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
       check('the card: on close, the focus back on Help (it was opened from there)', back === 'help-open', back);
-      // A click outside the story's frame (the backdrop) closes it; one inside does not; a text drag from the note out
-      // onto it keeps it open (review C93).
+      // A click outside the story's frame (its sides, the slide's colours) keeps it open (the owner, 11 December 2026: no
+      // backdrop close any more, review C93's is gone); a text drag from the note out onto it too.
       await openStory(p);
       await toCard(p);
       const f = await p.evaluate(() => { const b = document.getElementById('yearcard-frame').getBoundingClientRect(), n = document.querySelector('#yearcard .yc-note').getBoundingClientRect();
@@ -373,8 +378,40 @@ try {
       await p.mouse.move(f.nx, f.ny); await p.mouse.down(); await p.mouse.move(f.right + 60, f.ny, { steps: 5 }); await p.mouse.up();
       check('the card: a text drag from the note out onto the backdrop keeps it open (C93)', await p.evaluate(() => document.getElementById('yearcard').open));
       await p.mouse.click(Math.max(4, f.left - 60), (f.top + f.bottom) / 2);
-      check('the card: a click on the backdrop closes it', await closed());
+      await p.waitForTimeout(400);
+      check('the card: a click on the sides keeps it open (the owner: the X, Escape and a swipe down close it)', await p.evaluate(() => document.getElementById('yearcard').open));
+      await p.click('#yearcard-x');
     }
+    await ctx.close();
+  }
+  // On a laptop (the owner, 11 December 2026: "on PC it looks like on iphone"): the sides around the frame carry the
+  // slide's own colours, darker towards the screen's edges, and change with the slide; with reduced motion at once.
+  for (const reduced of [false, true]) {
+    const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view: { viewport: { width: 1440, height: 900 } }, rich: true, reduced });
+    await toGame(p);
+    await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+    await openStory(p);
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+    // The colour of the sides: beside the frame, and at the screen's edge (a screenshot's pixels).
+    const sides = async () => {
+      await p.waitForTimeout(reduced ? 80 : 700);
+      const f = await p.evaluate(() => { const b = document.getElementById('yearcard-frame').getBoundingClientRect(); return { left: b.left, top: b.top, h: b.height }; });
+      const img = await loadImage(await p.screenshot());
+      const c = createCanvas(img.width, img.height), g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const px = (x, y) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+      return { near: px(f.left - 12, f.top + f.h * 0.3), edge: px(3, f.top + f.h * 0.3), layer: await p.evaluate(() => document.querySelector('#yearcard-backdrop .ys-back-layer:last-child')?.className ?? '') };
+    };
+    const lum = (c) => c[0] + c[1] + c[2];
+    const intro = await sides();
+    if (SHOTS && !reduced) await shot(p, 'story-laptop-intro');
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+    const work = await sides();
+    check(`the story on a laptop${reduced ? ', reduced motion' : ''}: the sides carry the slide's colours, darker towards the edge`,
+      /ys-bg-green/.test(intro.layer) && lum(intro.near) > lum(intro.edge) + 15 && intro.near[1] > intro.near[2], JSON.stringify(intro));
+    check(`the story on a laptop${reduced ? ', reduced motion' : ''}: the sides change with the slide`,
+      /ys-bg-blue/.test(work.layer) && work.near[2] > work.near[1] && JSON.stringify(work.near) !== JSON.stringify(intro.near), JSON.stringify({ intro: intro.near, work: work.near }));
+    if (SHOTS && !reduced) { await toCard(p); await p.waitForTimeout(700); await shot(p, 'story-laptop-final'); }
     await ctx.close();
   }
   // The year story (the owner's mockups, docs/design/year-story/): a rich year on an iPhone 13, every slide in order.
@@ -591,6 +628,182 @@ try {
       await ctx.close();
     }
   }
+  // The invite before the game (the owner, 11 December 2026; docs/design/year-story/invite-*.png): once, while the story
+  // is on, for a player with a save in this browser; the game only after the choice; afterwards the pill (above the start box; in the bar on a laptop).
+  {
+    // A save in the browser's storage (the vault's record, as the game leaves it), then the page again.
+    const saveHere = async (p, { reload = true } = {}) => {
+      await p.evaluate(async (bytes) => {
+        const r = indexedDB.open('cm0102-vault', 2);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files'); };
+        const d = await new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+        const tx = d.transaction('files', 'readwrite');
+        tx.objectStore('files').put({ size: bytes.length, mtime: Date.now(), blob: new Blob([new Uint8Array(bytes)]) }, '/user/Juventus 2002-05-30.sav');
+        await new Promise((ok) => { tx.oncomplete = ok; });
+        d.close();
+      }, Array.from(withCareer));
+      if (reload) await p.reload();
+    };
+    const invite = (p) => p.waitForSelector('#overlay .year-invite', { timeout: 15000 }).then(() => true, () => false);
+    const gameRuns = (p) => p.evaluate(() => Boolean(window.__fake && window.Module?.FS));
+    for (const [name, view] of [['a phone', { ...devices['iPhone 13'] }], ['a laptop', { viewport: { width: 1440, height: 900 } }]]) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, view });
+      check(`the invite, ${name}: none for a player with no save`, !await invite(p) && await p.locator('#year-pill:not([hidden]), #yi-chip').count() === 0);
+      await saveHere(p);
+      const shown = await invite(p);
+      const text = shown ? (await p.locator('#overlay .year-invite').innerText()).replace(/\s+/g, ' ') : '';
+      check(`the invite before the game: on its day, a player with a save (${name})`, shown && /Let's wrap up your 2026\./.test(text) && /Watch your year/.test(text) && /Start the game/.test(text), text);
+      check(`the pill, ${name}: not before the invite`, await p.locator('#year-pill').isHidden() && await p.locator('#yi-chip').count() === 0);
+      check(`the invite, ${name}: before the game, never over it`, !await gameRuns(p));
+      const still = await p.evaluate(() => document.querySelector('#overlay .year-invite').getAnimations({ subtree: true }).length);
+      check(`the invite, ${name}: nothing moves`, still === 0, String(still));
+      const fits = await p.evaluate(() => { const b = document.querySelector('#overlay .year-invite').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; });
+      check(`the invite, ${name}: whole in view`, fits);
+      await shot(p, `invite-${name.replace(/\W+/g, '-')}`);
+      if (name === 'a phone') {
+        // Sign in still there: the bar's Account opens over it, and closes back to it.
+        await p.click('#account-open');
+        check('the invite: Account (sign in) opens over it', await p.waitForSelector('#account[open]', { timeout: 5000 }).then(() => true, () => false));
+        await p.keyboard.press('Escape');
+        // Watch your year: the story, from the saves in the browser's storage, before the game.
+        await p.tap('#yi-watch');
+        await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 });
+        const intro = (await p.locator('#yearcard-body').innerText()).replace(/\s+/g, ' ');
+        check('the invite: Watch your year opens the story, the saves read before the game', /seasons? finished/.test(intro) && !await gameRuns(p), intro.slice(0, 120));
+        await p.tap('#yearcard-x');
+        check('the invite: the story closed, the invite is there again, and still no game', await invite(p) && !await gameRuns(p));
+      }
+      // Start the game: the game starts as usual (the start box first when files are to be fetched).
+      await p.click('#yi-start');
+      await toGame(p);
+      check(`the invite, ${name}: Start the game starts the game`, await gameRuns(p) && await p.locator('#overlay .year-invite').count() === 0);
+      const had = await p.evaluate((k) => localStorage.getItem(k), INVITE_KEY);
+      check(`the invite, ${name}: had once (this browser keeps it)`, had === '1');
+      // In the game: on a laptop the pill in the bar (no row of the game's), on a phone none (no room in its bar: Help).
+      const pill = await p.evaluate(() => { const s = document.getElementById('year-pill'), b = s.getBoundingClientRect(), bar = document.getElementById('bar').getBoundingClientRect();
+        return { shown: getComputedStyle(s).display !== 'none' && b.height > 0, text: s.innerText.replace(/\s+/g, ' ').trim(), inBar: b.top >= bar.top - 0.5 && b.bottom <= bar.bottom + 0.5,
+          strip: Boolean(document.querySelector('#year-strip')) }; });
+      if (name === 'a laptop') check(`the pill after the invite, in the game, in the bar (${name}): no row of the game's`, pill.shown && /Your 2026 in CM/.test(pill.text) && pill.inBar && !pill.strip, JSON.stringify(pill));
+      else check(`the pill after the invite, in the game (${name}): none in a phone's bar (Help's line is the way in), and no strip`, !pill.shown && !pill.strip, JSON.stringify(pill));
+      await shot(p, `pill-game-${name.replace(/\W+/g, '-')}`);
+      await ctx.close();
+    }
+    // Had already: no invite again. On the start screen the pill above the start box (the owner, 12 December 2026: "I
+    // liked this kind of wrap 2026 year style button, just add an X to close"), not the strip; its ✕ hides it for good
+    // (after a reload too), never opens the story, and the story stays in Help.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' }, view: { ...devices['iPhone 13'] } });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      check('the invite: had once, not again', await p.locator('#overlay .year-invite').count() === 0);
+      const pill = await p.locator('#yi-chip').isVisible().catch(() => false);
+      check('the pill after the invite, on the start screen, above the start box', pill && await p.locator('#year-pill').isHidden(), await p.locator('#overlay').innerText().catch(() => ''));
+      const x = await p.evaluate(() => { const e = document.getElementById('yi-chip-x'); if (!e) return null; const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, label: e.getAttribute('aria-label'), focused: document.activeElement === e || document.activeElement === document.getElementById('yi-chip') }; });
+      check('the pill: a ✕ inside it, 32 px or more to tap, named Close, not focused on open', x && x.w >= 32 && x.h >= 32 && x.label === 'Close' && !x.focused, JSON.stringify(x));
+      await shot(p, 'pill-start');
+      await p.tap('#yi-chip-x');
+      await p.waitForTimeout(400);
+      const gone = await p.evaluate((k) => ({ pill: Boolean(document.getElementById('yi-chip')), story: document.getElementById('yearcard').open, key: localStorage.getItem(k), go: Boolean(document.getElementById('go')?.offsetParent) }), 'cm0102-year-chip-2026');
+      check('the pill: its ✕ hides it for good, and does not open the story', !gone.pill && !gone.story && gone.key === 'closed' && gone.go, JSON.stringify(gone));
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await p.waitForTimeout(1500);
+      check('the pill: closed, it stays hidden after a reload', await p.locator('#yi-chip').count() === 0 && await p.locator('#year-pill').isHidden());
+      await p.click('#help-open');
+      await p.click('#help-yearcard');
+      check('the pill closed: the story still opens from Help', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
+      await ctx.close();
+    }
+    // The pill opens the story; then in the game, on a laptop, the pill in the bar: it opens the story, its ✕ hides it
+    // for good (after a reload too), never opens the story, takes no room of the game's, and gives the keys back to it.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1' }, view: { viewport: { width: 1440, height: 900 } } });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      check('the pill on the start screen, none in the bar meanwhile', await p.locator('#yi-chip').isVisible() && await p.locator('#year-pill').isHidden());
+      await p.click('#yi-chip');
+      check('the pill opens the story', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
+      await p.click('#yearcard-x');
+      await toGame(p);
+      check('the pill: Start the game starts the game', await gameRuns(p));
+      const inBar = await p.locator('#year-pill').isVisible().catch(() => false);
+      check('the pill in the bar, in the game (the start box\'s gone with the box)', inBar && await p.locator('#yi-chip').count() === 0);
+      await shot(p, 'pill-bar-laptop');
+      if (inBar) {
+        await p.click('#year-pill-open');
+        check('the pill in the bar opens the story', await p.waitForSelector('#yearcard[open] #yearcard-body[data-slide]', { timeout: 30000 }).then(() => true, () => false));
+        await p.click('#yearcard-x');
+        await p.waitForTimeout(400);
+      }
+      const before = await p.evaluate(() => Math.round(document.getElementById('stage').getBoundingClientRect().height));
+      const x = await p.evaluate(() => { const b = document.getElementById('year-pill-x').getBoundingClientRect(); return { w: b.width, h: b.height, label: document.getElementById('year-pill-x').getAttribute('aria-label') }; });
+      check('the pill in the bar: its ✕ 32 px or more, named Close', x.w >= 32 && x.h >= 32 && x.label === 'Close', JSON.stringify(x));
+      await p.click('#year-pill-x');
+      await p.waitForTimeout(400);
+      check('the pill in the bar: its ✕ does not open the story', !await p.evaluate(() => document.getElementById('yearcard').open));
+      // Review C103: in a game, the keys go back to the game after the ✕ (the focus on its canvas, as after the bar's buttons).
+      const focus = await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+      check('the pill in the bar: after its ✕ in a game, the keys go back to the game (the focus on its canvas)', focus === 'canvas', focus);
+      const after = await p.evaluate((k) => ({ hidden: document.getElementById('year-pill').hidden, stage: Math.round(document.getElementById('stage').getBoundingClientRect().height), key: localStorage.getItem(k) }), 'cm0102-year-chip-2026');
+      check('the pill in the bar: its ✕ hides it for good, and the game\'s room is the same (it took none)', after.hidden && after.stage === before && after.key === 'closed', JSON.stringify({ before, ...after }));
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await p.waitForTimeout(2000);
+      check('the pill in the bar: closed, it stays hidden after a reload', await p.locator('#year-pill').isHidden() && await p.locator('#yi-chip').count() === 0);
+      await ctx.close();
+    }
+    // Review C115: in the bar, the pill shows its words or does not show at all, and it never makes the bar's buttons
+    // lose their names sooner than without it (main): at 768, 1024 and 1140 px, in English and German.
+    for (const lang of ['en', 'de']) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, [INVITE_KEY]: '1', 'cm0102-lang': lang }, view: { viewport: { width: 1440, height: 900 } } });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await toGame(p);
+      for (const width of [768, 1024, 1140]) {
+        await p.setViewportSize({ width, height: 900 });
+        await p.waitForTimeout(400);
+        const r = await p.evaluate(async () => {
+          const pill = document.getElementById('year-pill'), bar = document.getElementById('bar'), open = document.getElementById('year-pill-open');
+          const shown = pill.offsetParent !== null, words = shown ? open.innerText.trim() : '';
+          const name = open.getAttribute('aria-label') || open.innerText.trim();
+          const withPill = bar.classList.contains('compact');
+          pill.hidden = true;                    // as without the pill (closed, or main): the bar fits itself again
+          await new Promise((k) => setTimeout(k, 300));
+          const without = bar.classList.contains('compact');
+          pill.hidden = false;
+          await new Promise((k) => setTimeout(k, 300));
+          return { shown, words, name, withPill, without };
+        });
+        check(`the pill in the bar, ${lang}, ${width} px: its words or not at all, a name always, and the bar's buttons keep their names as without it`,
+          (!r.shown || r.words.length > 3) && r.name.length > 3 && r.withPill === r.without, JSON.stringify(r));
+      }
+      await ctx.close();
+    }
+    // The owner, 11 December 2026: a lookup of the saves that never answers (a stuck browser storage) must not keep the
+    // player from the game: past its time, no invite and no chip this time, said in the log, and not marked as had.
+    {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen });
+      await saveHere(p, { reload: false });
+      await ctx.addInitScript(() => { indexedDB.databases = () => new Promise(() => {}); });
+      await p.reload();
+      const reached = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 8000 }).then(() => true, () => false);
+      await p.waitForTimeout(1500);
+      const after = await p.evaluate((k) => ({ invite: document.querySelectorAll('#overlay .year-invite, #year-pill:not([hidden]), #yi-chip').length, had: localStorage.getItem(k),
+        log: /year story invite: skipped/.test(document.getElementById('log').textContent) }), INVITE_KEY);
+      check('the invite: a lookup of the saves that never answers: the game all the same, no invite, said in the log, not marked as had',
+        reached && after.invite === 0 && after.log && after.had === null, JSON.stringify({ reached, ...after }));
+      await ctx.close();
+    }
+    // Outside the days: no invite, no chip, with a save.
+    for (const day of ['2026-12-19T23:00:00Z', '2027-01-07T10:00:00Z']) {
+      const { ctx, p } = await page(ME(), { clock: day, local: seen });
+      await saveHere(p);
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      check(`the invite: ${day.slice(0, 10)}, none, and no pill`, await p.locator('#overlay .year-invite, #year-pill:not([hidden]), #yi-chip').count() === 0);
+      await ctx.close();
+    }
+  }
   // Review C94: every slide fits its frame, whatever its shape: on a phone in landscape, a short laptop window and a
   // small phone, no element of any slide past the slide's bottom or its side, and the card at least 200 px tall.
   for (const [name, view, lang] of [['an iPhone 13 in landscape', { ...devices['iPhone 13 landscape'] }], ['a laptop window of 1280 x 600', { viewport: { width: 1280, height: 600 } }],
@@ -659,6 +872,26 @@ try {
         const wide = seenWords.filter((w) => w.wide).map((w) => w.slide);
         check(`the story in ${lang}: every slide's words translated, none off the side at 360`, seenWords.length === 10 && !left.length && !wide.length, JSON.stringify({ left, wide, n: seenWords.length }));
       }
+      await ctx.close();
+    }
+    // CI's fonts run wider than ours (run 48852953083: the type slide went off the side at 360 in no and sv). The long
+    // compound words, at 300 wide and with the letters spaced out a little: every slide still within its side.
+    for (const lang of ['de', 'nl', 'da', 'no', 'sv']) {
+      const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: { ...seen, 'cm0102-lang': lang }, view: { viewport: { width: 300, height: 640 }, isMobile: true, hasTouch: true }, rich: true, reduced: true });
+      p0 = p;
+      await p.addStyleTag({ content: '#yearcard .ys-slide { letter-spacing: .12em; }' });
+      await toGame(p);
+      await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
+      await openStory(p);
+      const wide = [];
+      for (let i = 0; i < 12; i++) {
+        await p.waitForTimeout(60);
+        const w = await words();
+        if (w.wide) wide.push(w.slide);
+        if (w.slide === 'final') break;
+        await p.keyboard.press('ArrowRight');
+      }
+      check(`the story in ${lang}, 300 wide with a wider font: no word off the side`, !wide.length, JSON.stringify(wide));
       await ctx.close();
     }
   }

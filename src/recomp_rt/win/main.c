@@ -35,6 +35,8 @@ int win_trace;
 /* The game's stack: 16 MB below the runtime's memory. */
 #define GAME_STACK_BASE 0x10000000u
 #define GAME_STACK_SIZE 0x01000000u
+_Static_assert(GAME_STACK_BASE == RT_LAYOUT_STACK_BASE && GAME_STACK_BASE + GAME_STACK_SIZE == RT_LAYOUT_STACK_END,
+               "rt_layout.h has other numbers for the game stack");
 #define GAME_STACK_TOP (GAME_STACK_BASE + GAME_STACK_SIZE - 0x100u)
 
 void f_00947a13(void);

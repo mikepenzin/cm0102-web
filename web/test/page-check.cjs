@@ -11,6 +11,10 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const PORT = 8097;
 
+// The statistics' card waits for the game since 8 December (cards.js), so a click on its No thanks button at the start usually
+// finds nothing: a short wait, not Playwright's 30 s (11 cases of the check spent 30 s each on it).
+const NO_CARD = { timeout: 300 };
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cm0102-page-check-'));
   const game = path.join(tmp, 'game'), build = path.join(tmp, 'build-web'), asyncDir = path.join(tmp, 'build-web-asyncify');
@@ -42,7 +46,7 @@ const PORT = 8097;
   const b = await chromium.launch();
   try {
     // The requirement gate: each case in a fresh browser, counting what the page asks the server for.
-    const gate = async (name, { suspend = 'asyncify', wasm = null, init = null, ctx = {}, click = false }) => {
+    const gate = async (name, { suspend = 'asyncify', wasm = null, init = null, ctx = {}, click = false, after = null }) => {
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), `CM0102_WEB_SUSPEND:STRING=${suspend}\n`);
       const good = fs.readFileSync(path.join(build, 'cm0102_recomp.wasm'));
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), wasm);
@@ -51,19 +55,32 @@ const PORT = 8097;
       const pg = await c.newPage();
       const asked = [];
       pg.on('request', (r) => { const u = new URL(r.url()); if (/^\/(game|engine)\//.test(u.pathname)) asked.push(u.pathname); });
+      const reports = [];
+      pg.on('request', (r) => { if (new URL(r.url()).pathname === '/api/report') reports.push(r.postData() ?? ''); });
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go, .box.error');
       if (click && await pg.locator('#go').count()) { await pg.click('#go'); await pg.waitForSelector('.box.error', { timeout: 30000 }); }
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
-      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent') };
+      const result = { box, start: await pg.locator('#go').count(), asked, consent: await pg.isVisible('#consent'), log: await pg.textContent('#log') };
+      if (after) result.after = await after(pg);
+      result.reports = reports;
       await c.close();
       if (wasm) fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), good);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
       return result;
     };
+    // A browser that refuses the engine's memory. The check before the download runs in a Worker (memcheck.js), which an
+    // init script of the page does not reach, so the same refusal is also put before the source of each Worker that the
+    // page makes from a Blob.
+    const REFUSE_ALL = 'WebAssembly.Memory = function () { throw new RangeError("could not allocate memory"); };';
+    // In a Worker: no memory over 128 MB (the out-of-memory probe, memcheck.js largestMemoryNow).
+    // Its answer comes 1.5 s late, so that the box is there, and a button of it focused, before the line arrives.
+    const REFUSE_OVER_128 = '{ const R = WebAssembly.Memory; if (typeof WorkerGlobalScope !== "undefined") { WebAssembly.Memory = function (d) { if (d && d.initial > 2048) throw new RangeError("Out of memory"); return new R(d); }; const say = self.postMessage.bind(self); self.postMessage = (m) => setTimeout(() => say(m), 1500); } }';
+    const REFUSE_LARGE = '{ const M = WebAssembly.Memory; WebAssembly.Memory = function (d) { if (d.initial > 1000) throw new RangeError("could not allocate memory"); return new M(d); }; WebAssembly.Memory.prototype = M.prototype; }';
+    const inWorkersToo = (src) => `${src}\n{ const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => make(b instanceof Blob && /javascript/.test(b.type) ? new Blob([${JSON.stringify(`${src}\n`)}, b], { type: b.type }) : b); }`;
     let g = await gate('no JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; } });
     check('a JSPI build in a browser without JSPI is blocked before any download',
-      /cannot run the game/.test(g.box) && /JSPI/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
+      /cannot run the game/.test(g.box) && /JSPI/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
     // An iPhone without JSPI (iOS 26 or before; jjcastle on Reddit, 14 November 2026): the box says to update iOS, as
     // every browser there is WebKit, Chrome too.
     g = await gate('iPhone without JSPI', { suspend: 'jspi', init: () => { delete WebAssembly.Suspending; },
@@ -71,9 +88,21 @@ const PORT = 8097;
     check('an iPhone without JSPI is told to update iOS to 27 (Settings, General, Software Update), before any download',
       /this iPhone does not have yet\. iOS 27 has it, in every browser \(Safari and Chrome alike\): update in Settings, General, Software Update/.test(g.box)
         && /It runs on an iPhone with iOS 27 or later/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 260));
-    g = await gate('no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; } });
-    check('a browser that refuses the memory is blocked before any download',
-      /memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
+    g = await gate('no memory', { init: inWorkersToo(REFUSE_ALL) });
+    check('a browser that refuses the memory is blocked before any download: the 896 MB of the engine\'s start',
+      /This browser does not give a page the 896 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
+    check('the check ran in a Worker, which gave the refusal, and the log says so',
+      /page: the memory check \(896 MB at the engine's start, in a worker, ended at once\): could not allocate memory/.test(g.log), (g.log.split('\n').find((l) => /memory check/.test(l)) ?? '').slice(0, 200));
+    // No Worker in this browser (or its blob: address is refused): the check runs in the page, as before.
+    g = await gate('no memory, no Worker', { init: `${REFUSE_ALL}\nwindow.Worker = function () { throw new Error('no Worker'); };` });
+    check('without a Worker the check runs in the page, and blocks the same way',
+      /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0
+        && /page: the memory check \(896 MB at the engine's start, in the page\): could not allocate memory/.test(g.log), g.box.slice(0, 120));
+    check('a memory-only block says nothing of the browser\'s version (a TV box with Chrome 158), only that the device cannot give that memory',
+      !/Chrome 137|Safari 27/.test(g.box) && /This device can't give a browser page that much memory/.test(g.box), g.box.slice(0, 400));
+    g = await gate('no JSPI and no memory', { suspend: 'jspi', init: `delete WebAssembly.Suspending;\n${inWorkersToo(REFUSE_ALL)}` });
+    check('a block with the JSPI problem too keeps the version line, and shows both problems',
+      /JSPI/.test(g.box) && /memory that the engine needs/.test(g.box) && /It runs in Chrome 137 or later/.test(g.box), g.box.slice(0, 400));
     g = await gate('bad engine', { wasm: Buffer.from('this is not WebAssembly'), click: true });
     const gameAsked = g.asked.filter((u) => u.startsWith('/game/')).length;
     check('an engine the browser cannot compile stops the download of the game files',
@@ -84,6 +113,8 @@ const PORT = 8097;
     g = await gate('touch only', { ctx: { hasTouch: true, isMobile: true } });
     check('the start box has no Made with line: it is the page\'s footer', !/Made with/.test(g.box), g.box.slice(-80));
     check('a touch device is told the gestures and may start', /tap to click, long press for the right button \(keep the finger down to drag with it\), two fingers to scroll/.test(g.box) && g.start === 1, g.box.slice(0, 200));
+    check('a browser that gives the memory: the check in a Worker, ended at once, says given',
+      /page: the memory check \(896 MB at the engine's start, in a worker, ended at once\): given/.test(g.log), (g.log.split('\n').find((l) => /memory check/.test(l)) ?? '').slice(0, 200));
 
     // WebKit's download (loader.js webkitCuts; the owner's iPhone, 9 December 2026): on an iPhone at most two game files
     // at once, language.ldb with no other, no trial compile of the engine while the files come, and the download
@@ -106,7 +137,7 @@ const PORT = 8097;
       const gone = (r) => open.delete(r);
       pg.on('requestfinished', gone); pg.on('requestfailed', gone);
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       const dl = await pg.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.dl, null, { timeout: 30000 }).then((h) => h.jsonValue());
       await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
@@ -136,7 +167,7 @@ const PORT = 8097;
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForSelector('.box.error', { timeout: 180000 }).catch(() => {});
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
@@ -148,46 +179,295 @@ const PORT = 8097;
     }
 
     // The memory check on an iPhone or iPad (loader.js requirements, the owner's go of 10 December 2026): no second
-    // 1,856 MB memory before the download there, only a memory of one page with the engine's maximum. A device that
-    // refuses even that is blocked before the download as before; one whose engine is refused its memory later is told
-    // in the same words.
+    // large memory before the download there (896 MB since the compact layout, 1,856 MB before), only a memory of one
+    // page with the engine's maximum. A device that refuses even that is blocked before the download as before; one
+    // whose engine is refused its memory later is told in the same words, with the size the game needed then.
     {
       const IPHONE = { hasTouch: true, isMobile: true,
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' };
-      const growRefused = () => { const g = WebAssembly.Memory.prototype.grow; window.__grows = 0;
-        WebAssembly.Memory.prototype.grow = function (n) { window.__grows++; if (n > 1000) throw new RangeError('could not allocate memory'); return g.call(this, n); }; };
-      g = await gate('iPhone, no big grow', { init: growRefused, ctx: IPHONE });
-      check('an iPhone: the memory check grows no 1,856 MB memory before the download (the start box shows)', g.start === 1 && !/memory that the engine needs/.test(g.box), g.box.slice(0, 120));
-      g = await gate('iPhone, no memory', { init: () => { WebAssembly.Memory = function () { throw new RangeError('could not allocate memory'); }; }, ctx: IPHONE });
+      g = await gate('iPhone, no large memory', { init: inWorkersToo(REFUSE_LARGE), ctx: IPHONE });
+      check('an iPhone: the memory check makes no large memory before the download (the start box shows)',
+        g.start === 1 && !/memory that the engine needs/.test(g.box) && /page: the memory check \(896 MB at the engine's start, the light check of an iPhone or iPad\): given/.test(g.log), g.box.slice(0, 120));
+      g = await gate('iPhone, no memory', { init: inWorkersToo(REFUSE_ALL), ctx: IPHONE });
       check('an iPhone that refuses even the light check is blocked before any download, in the same words',
-        /This browser does not give a page the 1856 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
-      g = await gate('desktop, no big grow', { init: growRefused });
-      check('a computer still grows the full memory before the download, and is blocked when refused',
-        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && g.start === 0, g.box.slice(0, 120));
+        /This browser does not give a page the 896 MB of memory that the engine needs \(could not allocate memory\)/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 160));
+      g = await gate('desktop, no large memory', { init: inWorkersToo(REFUSE_LARGE) });
+      check('a computer still asks for the engine\'s full start memory before the download, and is blocked when refused',
+        /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0, g.box.slice(0, 120));
       // The engine refused its memory after the download (host/web.c ensure: rt_fatal, exit 70).
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, ...IPHONE });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 180000 });
-      await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 1856 MB'); window.Module.onExit(70); });
+      // The engine's memory grows with the game (the compact layout): a large game can be refused more in mid-game.
+      await pg.evaluate(() => { window.Module.printErr('recomp: the browser gave no more memory: the game needs 912 MB'); window.Module.onExit(70); });
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
-      check('an engine refused its memory later: the same words as the check before the download',
-        /This browser cannot run the game/.test(box) && /This browser does not give a page the 1856 MB of memory that the engine needs \(the browser gave no more memory: the game needs 1856 MB\)/.test(box), box.slice(0, 200));
+      check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
+        /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
+      // Review R4: a page kept for the back button and shown again has no game (pagehide let it go): it loads again.
+      {
+        const c2 = await b.newContext({ viewport: { width: 1000, height: 700 } });
+        const p2 = await c2.newPage();
+        await p2.goto(`http://127.0.0.1:${PORT}/`);
+        await p2.click('#consent-no', NO_CARD).catch(() => {});
+        await p2.click('#go');
+        await p2.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+        await p2.evaluate(() => { window.__kept = true; });
+        const again = p2.waitForFunction(() => !window.__kept, null, { timeout: 20000 }).then(() => true, () => false);
+        await p2.evaluate(() => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }).catch(() => {});
+        check('pagehide and pageshow of a page kept for the back button: the page lets go without an error and loads again', await again);
+        await c2.close();
+      }
+      // Review C110: that box is an out-of-memory box too (the engine's words name no browser error): the advice and the button.
+      check('an engine refused more memory later: the box has the memory advice and Open in a new tab',
+        /The browser ran out of memory for the game/.test(box) && await pg.locator('#fail-newtab').count() === 1
+        && (await pg.locator('#overlay button').allTextContents())[0] === 'Open in a new tab', box.slice(0, 200));
       await c.close();
+      // Review C109: in the app on the home screen a new window opens in Safari, whose storage is not the app's (no
+      // saves there): no Open in a new tab, Start again first, and the advice is to close the app. Nothing is handed over.
+      g = await gate('iPhone app on the home screen, engine memory refused', { click: true, ctx: IPHONE, init: () => {
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        window.__opened = 0; window.open = () => { window.__opened++; return null; };
+        const no = () => Promise.reject(new RangeError('Out of memory'));
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+      }, after: async (pg) => ({ newtab: await pg.locator('#fail-newtab').count(), buttons: await pg.locator('#overlay button').allTextContents(),
+        primary: await pg.locator('#overlay button.primary').allTextContents(), opened: await pg.evaluate(() => window.__opened) }) });
+      check('the app on the home screen, out of memory: no Open in a new tab, Start again first, "close the app" as the advice, nothing handed over',
+        g.after.newtab === 0 && g.after.buttons[0] === 'Start again' && g.after.primary.join() === 'Start again' && g.after.opened === 0
+        && /Close the app and open it again/.test(g.box) && !/Close this tab/.test(g.box) && !/moved to another tab/.test(g.box), `${g.after.buttons.join(' | ')} :: ${g.box.slice(0, 260)}`);
       // The engine's own memory refused when it is made (instantiate: a RangeError of memory), on an iPhone.
-      g = await gate('iPhone, engine memory refused', { click: true, ctx: IPHONE, init: () => {
-        const no = () => Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory'));
-        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
+      // The page asks the browser to collect and makes the engine again, three times (vault.js makeEngine), before the box;
+      // the box then has Open in a new tab (a tab of its own process: noopener), beside Start again.
+      g = await gate('iPhone, engine memory refused', { click: true, ctx: { ...IPHONE, viewport: { width: 375, height: 667 } }, init: `${inWorkersToo(REFUSE_OVER_128)}\n(${String(() => {
+        try { localStorage.setItem('cm0102-stats', 'on'); } catch { /* no storage */ }      // a player who said yes: the box is reported
+        window.__made = 0; window.__nudges = []; window.__opened = [];
+        const no = () => { window.__made++; return Promise.reject(new RangeError('WebAssembly.Memory(): could not allocate memory')); };
+        WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        const Real = WebAssembly.Memory;
+        // No room for a shared reservation even after WebKit's collection, and none for a memory over 128 MB (the probe).
+        WebAssembly.Memory = function Memory(d) {
+          if (d?.shared) { window.__nudges.push(d.maximum); throw new RangeError('Out of memory'); }
+          window.__inPage = Math.max(window.__inPage ?? 0, d?.initial ?? 0);      // the largest memory made in the page itself
+          return new Real(d);
+        };
+        WebAssembly.Memory.prototype = Real.prototype;
+        window.open = (...a) => { window.__opened.push(a); return null; };
+      })})();`, after: async (pg) => {
+        // The player has tabbed to Start again before the probe's answer comes (the owner, 12 December 2026): the
+        // line goes into the box without the box being made anew, so the button keeps the keyboard.
+        const lineThere = () => /page: out of memory:/.test(document.getElementById('log').textContent);
+        const early = !(await pg.evaluate(lineThere));
+        await pg.focus('#fail-again');
+        const again = await pg.evaluateHandle(() => document.getElementById('fail-again'));
+        await pg.waitForFunction(() => /page: out of memory:/.test(document.getElementById('log').textContent), null, { timeout: 8000 }).catch(() => {});
+        const focus = { early, id: await pg.evaluate(() => document.activeElement?.id ?? ''), same: await pg.evaluate((el) => document.activeElement === el && el.isConnected, again) };
+        await pg.waitForTimeout(300);                              // the report goes right after the line
+        // The box on a narrow phone (the owner's iPhone, 12 December 2026: the text cut off on the right, the buttons
+        // past the edge): nothing of it is wider than the window, with a long word in its log lines too.
+        const fits = () => pg.evaluate(() => {
+          const w = document.documentElement.clientWidth, box = document.querySelector('#overlay .box').getBoundingClientRect();
+          const out = [...document.querySelectorAll('#overlay .box, #overlay .box *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5); });
+          return { ok: out.length === 0 && box.right <= w && document.querySelector('#overlay').scrollWidth <= w, w, box: Math.round(box.right), out: out.slice(0, 3).map((el) => `${el.tagName}#${el.id} ${Math.round(el.getBoundingClientRect().right)}`) };
+        });
+        const fit = await fits();
+        await pg.evaluate(() => { const pre = document.querySelector('#overlay pre'); if (pre) pre.textContent += `\npage: at getWasmTableEntry@https://preview.example.app/engine/cm0102_recomp.js?v=${'x'.repeat(80)}:1:97336`; });
+        const fitLong = await fits();
+        const before = { made: await pg.evaluate(() => window.__made), nudges: await pg.evaluate(() => window.__nudges), fit, fitLong,
+          inPage: await pg.evaluate(() => window.__inPage ?? 0), logNow: await pg.textContent('#log'), focus,
+          boxNow: (await pg.textContent('#overlay')).replace(/\s+/g, ' '),
+          buttons: await pg.locator('#overlay button').allTextContents() };
+        await pg.click('#fail-newtab');
+        await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
+        return { ...before, opened: await pg.evaluate(() => window.__opened), href: pg.url(), box: (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim() };
+      } });
       check('an engine whose memory is refused when it is made: the same words, not "cannot compile"',
-        /This browser does not give a page the 1856 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+        /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && !/cannot compile/.test(g.box), g.box.slice(0, 200));
+      check('a collection that frees nothing (the nudge refused, then the engine again): the box after two tries, not four',
+        g.after.made === 2 && JSON.stringify(g.after.nudges) === '[65536]'
+        && (g.log.match(/the browser refused the engine's memory \(.*\), try \d of 4: a collection asked for \(refused\)/g) ?? []).length === 1
+        && /page: the browser collected and still refuses the engine's memory: no more tries/.test(g.log)
+        && /page: this page came by navigate/.test(g.log), `${g.after.made} ${JSON.stringify(g.after.nudges)}`);
+      check('the log for the developer: the largest memory the browser still gives, and the loads of the page in this tab',
+        /page: out of memory: the largest memory the browser still gives is 128 MB \(asked: 768, 640, 576, 512, 256, 128, 64\); load 1 of the page in this tab/.test(g.after.logNow),
+        (g.after.logNow.match(/page: out of memory:.*/) ?? ['no line'])[0]);
+      // The owner's screenshots of the box (12 December 2026) could not carry that line: it is logged after the box is
+      // drawn. The box is drawn again with it.
+      check('the out-of-memory box itself shows the "largest memory" line, for a screenshot',
+        /page: out of memory: the largest memory the browser still gives is 128 MB/.test(g.after.boxNow), g.after.boxNow.slice(-260));
+      check('the line arrives after the player tabbed to Start again: the same button still has the keyboard',
+        g.after.focus.early && g.after.focus.id === 'fail-again' && g.after.focus.same, JSON.stringify(g.after.focus));
+      // Review C113: the probe's memories are a Worker's (ended at once); the page itself made none over one page.
+      check('the probe of the largest memory makes nothing in the page (a Worker that is ended)', g.after.inPage <= 1, `${g.after.inPage} pages in the page`);
+      // Review C112: the automatic report of the box carries that line.
+      check('the box\'s automatic report has the "out of memory" line',
+        g.reports.some((r) => /the largest memory the browser still gives is 128 MB/.test(r)), `${g.reports.length} reports; ${g.reports.map((r) => r.length).join(',')}`);
+      check('the out-of-memory box on a phone of 375 px: nothing wider than the window, the buttons wrap',
+        g.after.fit.ok && g.after.fitLong.ok, JSON.stringify([g.after.fit, g.after.fitLong]));
+      check('the out-of-memory box: Open in a new tab first, Start again still there',
+        g.after.buttons[0] === 'Open in a new tab' && g.after.buttons.includes('Start again'), g.after.buttons.join(' | '));
+      check('Open in a new tab: window.open from the click, this address, a new tab that does not know this one (noopener); this tab hands the game over and says so',
+        g.after.opened.length === 1 && g.after.opened[0][0] === g.after.href && g.after.opened[0][1] === '_blank' && g.after.opened[0][2] === 'noopener'
+        && /The game moved to another tab/.test(g.after.box) && /You can close this one\./.test(g.after.box),
+        `${JSON.stringify(g.after.opened)} ${g.after.box.slice(0, 120)}`);
+      // The engine's memory refused once (a page loaded again before the browser freed the one before): the second try starts the game.
+      {
+        const c = await b.newContext({ viewport: { width: 1100, height: 760 }, ...IPHONE });
+        await c.addInitScript(() => {
+          window.__made = 0;
+          for (const name of ['instantiateStreaming', 'instantiate']) {
+            const real = WebAssembly[name].bind(WebAssembly);
+            WebAssembly[name] = (...a) => (window.__made++ === 0 ? Promise.reject(new RangeError('Out of memory')) : real(...a));
+          }
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 60000 }).then(() => pg.evaluate(() => Boolean(window.__fake)), () => false);
+        const log = await pg.textContent('#log');
+        check('an engine whose memory is refused once: the game starts at the second try, with no box',
+          started && /try 1 of 4: a collection asked for/.test(log) && /the engine's memory was given at try 2/.test(log) && !(await pg.locator('.box.error').count()),
+          (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 160));
+        await c.close();
+      }
+      // The hop (the owner's iPhone, 12 December 2026: a tab opened by window.open runs in the old process; a page that
+      // goes to the site's other address and is sent straight back gets a fresh one). files.json names the other
+      // address (here localhost, played by the check: a redirect back, as the server's /hop). The first load's engine
+      // is refused: the page hops once, by itself, and the game starts in the load that comes back.
+      const withHop = async (c, query = '') => {
+        const hops = [];
+        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop${query}`; await route.fulfill({ response: r, json: j }); });
+        await c.route(`http://localhost:${PORT}/hop*`, (route) => { const u = new URL(route.request().url()); hops.push(u.search); return route.fulfill({ status: 302, headers: { Location: `http://127.0.0.1:${PORT}/${u.search}`, 'Cache-Control': 'no-store' } }); });
+        return hops;
+      };
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          if (localStorage.getItem('check-refused')) return;       // only the first load is refused
+          localStorage.setItem('check-refused', '1');
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+          const Real = WebAssembly.Memory;
+          WebAssembly.Memory = function Memory(d) { if (d?.shared) throw new RangeError('Out of memory'); return new Real(d); };
+          WebAssembly.Memory.prototype = Real.prototype;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/?engine=asyncify`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
+        const log = await pg.textContent('#log');
+        check('the engine\'s memory refused at the start: the page hops once through the site\'s other address and the game starts, with no box',
+          started && hops.length === 1 && /fresh=1/.test(hops[0]) && /engine=asyncify/.test(hops[0]) && !(await pg.locator('.box.error').count())
+          && !/fresh=/.test(pg.url()) && /engine=asyncify/.test(pg.url()) && /page: this load came back from the hop/.test(log),
+          `${started} ${JSON.stringify(hops)} ${pg.url()} | ${(await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120)}`);
+        await c.close();
+      }
+      // Review C114: a tab whose storage does not keep the hop's note (full, or refused): no hop by itself (it would
+      // hop for ever), the box at once. R9: the other address may carry a query of its own.
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c, '?via=1');
+        await c.addInitScript(() => {
+          window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; };
+          const set = Storage.prototype.setItem;
+          Storage.prototype.setItem = function setItem(k, v) { if (this === sessionStorage && k === 'cm0102-hop') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        const boxed = await pg.waitForSelector('#fail-newtab', { timeout: 40000 }).then(() => true, () => false);
+        const n = hops.length;
+        if (boxed) await pg.click('#fail-newtab').catch(() => {});
+        const opened = boxed ? await pg.evaluate(() => window.__opened) : [];
+        check('the tab\'s storage keeps no note of the hop: no hop by itself, the box; the other address with a query of its own gets one "?"',
+          boxed && n === 0 && /keeps no note for the tab: no hop by itself/.test(await pg.textContent('#log'))
+          && opened.length === 1 && opened[0][0] === `http://localhost:${PORT}/hop?via=1&fresh=1`, `${boxed} ${n} ${JSON.stringify(opened)}`);
+        await c.close();
+      }
+      // Refused after the hop too: no second hop; the box, whose Start again and Open in a new tab go through the hop.
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; };
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+          const Real = WebAssembly.Memory;
+          WebAssembly.Memory = function Memory(d) { if (d?.shared) throw new RangeError('Out of memory'); return new Real(d); };
+          WebAssembly.Memory.prototype = Real.prototype;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('.box.error', { timeout: 60000 }).catch(() => {});
+        const after1 = hops.length, log = await pg.textContent('#log');
+        await pg.click('#fail-newtab').catch(() => {});
+        const opened = await pg.evaluate(() => window.__opened);
+        check('refused again after the hop: the box, no second hop; Open in a new tab opens the hop\'s address',
+          after1 === 1 && /page: this load came back from the hop/.test(log) && /no more hops/.test(log)
+          && opened.length === 1 && opened[0][0].startsWith(`http://localhost:${PORT}/hop?`) && /fresh=1/.test(opened[0][0]), `${after1} ${JSON.stringify(opened)}`);
+        await c.close();
+      }
+      {
+        const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...IPHONE });
+        const hops = await withHop(c);
+        await c.addInitScript(() => {
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('#fail-again', { timeout: 60000 }).catch(() => {});
+        const before = hops.length;
+        await pg.click('#fail-again').catch(() => {});
+        await pg.waitForFunction(() => false, null, { timeout: 4000 }).catch(() => {});
+        check('Start again in the out-of-memory box goes through the hop (a fresh process), not a reload in the same one',
+          before === 1 && hops.length === 2, `${before} ${hops.length}`);
+        await c.close();
+      }
+      // The two tabs for real: the first tab's engine is refused at every try; its Open in a new tab opens a tab that
+      // starts the game by itself (this tab let the turn go), and this tab says that the game moved.
+      {
+        const c = await b.newContext({ viewport: { width: 1100, height: 760 }, ...IPHONE });
+        await c.addInitScript(() => {
+          if (localStorage.getItem('check-refused')) return;       // only the first tab is refused
+          localStorage.setItem('check-refused', '1');
+          const no = () => Promise.reject(new RangeError('Out of memory'));
+          WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no;
+        });
+        const pg = await c.newPage();
+        await pg.goto(`http://127.0.0.1:${PORT}/`);
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
+        await pg.click('#go');
+        await pg.waitForSelector('#fail-newtab', { timeout: 60000 });
+        const [tab] = await Promise.all([c.waitForEvent('page'), pg.click('#fail-newtab')]);
+        await tab.waitForSelector('#go, #canvas[data-engine="1"], .box', { timeout: 30000 }).catch(() => {});
+        if (await tab.locator('#go').isVisible().catch(() => false)) await tab.click('#go');
+        const started = await tab.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
+        const tabBox = (await tab.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+        await pg.waitForFunction(() => /moved to another tab/.test(document.getElementById('overlay').textContent), null, { timeout: 15000 }).catch(() => {});
+        const first = (await pg.textContent('#overlay')).replace(/\s+/g, ' ').trim();
+        check('Open in a new tab, two real tabs: the new tab has no opener, starts the game with no question, and the first says the game moved',
+          started && await tab.evaluate(() => window.opener === null) && !/open in another tab/.test(tabBox)
+          && /The game moved to another tab/.test(first) && /with your saves/.test(first), `${started} | ${tabBox.slice(0, 80)} | ${first.slice(0, 120)}`);
+        await c.close();
+      }
       // WebKit's JIT out of its code memory is a compile failure, not the engine's memory (review C78).
       g = await gate('iPhone, out of executable memory', { click: true, ctx: IPHONE, init: () => {
         const no = () => Promise.reject(new RangeError('Out of executable memory'));
         WebAssembly.instantiateStreaming = no; WebAssembly.instantiate = no; } });
-      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the 1,856 MB memory',
-        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/1856 MB/.test(g.box), g.box.slice(0, 200));
+      check('"Out of executable memory" when the engine is made: "cannot compile the engine", not the engine\'s memory',
+        /This browser cannot compile the engine: Out of executable memory/.test(g.box) && !/896 MB|memory that the engine needs/.test(g.box), g.box.slice(0, 200));
     }
 
     // A browser whose storage estimate never answers (review C83): the breadcrumb's estimate before the user folder is
@@ -197,7 +477,7 @@ const PORT = 8097;
       await c.addInitScript(() => { if (navigator.storage) navigator.storage.estimate = () => new Promise(() => {}); });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       const started = await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 }).then(() => true, () => false);
       check('a storage estimate that never answers does not hold the start', started, (await pg.textContent('#overlay')).replace(/\s+/g, ' ').slice(0, 120));
@@ -216,7 +496,7 @@ const PORT = 8097;
         await c.route('**/cm0102_recomp.wasm*', (route) => { n++; return abort.includes(n) ? route.abort('failed') : route.continue(); });
         const pg = await c.newPage();
         await pg.goto(`http://127.0.0.1:${PORT}/`);
-        await pg.click('#consent-no').catch(() => {});
+        await pg.click('#consent-no', NO_CARD).catch(() => {});
         await pg.click('#go');
         const started = await pg.waitForFunction(() => window.__fake || document.querySelector('.box.error'), null, { timeout: 180000 })
           .then(() => pg.evaluate(() => Boolean(window.__fake) && !document.querySelector('.box.error')), () => false);
@@ -245,7 +525,7 @@ const PORT = 8097;
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       // An error with a stack (as a trap of the engine): its stack lines go to the log, so an error report names where.
@@ -314,6 +594,12 @@ const PORT = 8097;
       fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), PARKED);
       fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=jspi\n');
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
+      // The 4 ms repeating timers the page makes and their ticks (ui.js tickTimer: the engine's short sleeps in view).
+      await c.addInitScript(() => {
+        window.__tick = { made: 0, ticks: 0 };
+        const si = window.setInterval;
+        window.setInterval = (f, ms, ...a) => (ms === 4 ? (window.__tick.made++, si(() => { window.__tick.ticks++; f(); }, ms)) : si(f, ms, ...a));
+      });
       const pg = await c.newPage();
       const errs = [];
       pg.on('pageerror', (e) => errs.push(e.message));
@@ -321,16 +607,128 @@ const PORT = 8097;
       const start = async () => {          // the first visit asks; a later one starts by itself
         await pg.waitForFunction(() => window.__parked || document.getElementById('go')?.offsetParent, null, { timeout: 120000 });
         if (!(await pg.evaluate(() => Boolean(window.__parked)))) {
-          await pg.click('#consent-no').catch(() => {});
+          await pg.click('#consent-no', NO_CARD).catch(() => {});
           await pg.click('#go');
         }
-        await pg.waitForFunction(() => window.__parked && window.__sleeps > 3, null, { timeout: 120000 });
+        await pg.waitForFunction(() => window.__parked && (window.__sleeps > 3 || window.__tick.ticks > 250), null, { timeout: 120000 });
         // What main's promise ends with, kept over the reload.
         await pg.evaluate(() => { sessionStorage.removeItem('engine-ended'); window.__main.catch((e) => sessionStorage.setItem('engine-ended', e?.name ?? String(e))); });
       };
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await start();
-      check('a JSPI engine runs through the page\'s sleep (parked between frames)', await pg.evaluate(() => window.__sleeps > 3));
+      // The stand-in engine sleeps 5 ms in a loop. In view the page waits for each on its one repeating timer: the
+      // engine's own sleep (a new timer each time: 6 MB a minute in Chrome, docs/research/idle-memory-growth.md) is not called.
+      check('a JSPI engine in view sleeps on the page\'s one repeating timer, not on a new timer each time (parked between frames)',
+        await pg.evaluate(() => window.__sleeps === 0 && window.__tick.made === 1 && window.__tick.ticks > 250), JSON.stringify(await pg.evaluate(() => ({ sleeps: window.__sleeps, ...window.__tick }))));
+      await pg.goto(`http://127.0.0.1:${PORT}/?ticksleep=0`);
+      await start();
+      check('?ticksleep=0: the engine\'s own sleep runs, as before', await pg.evaluate(() => window.__sleeps > 3 && window.__tick.made === 0));
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await start();
+      // The busy sign while the game only waits (ui.js mountBusy): it rests after ten seconds of nothing, goes again
+      // at the player's input, and then shows when the thread is held, as it always did.
+      await pg.mouse.move(300, 300);
+      check('the busy sign goes while something happens', await pg.evaluate(() => !document.getElementById('busy').classList.contains('rest')));
+      const rested = await pg.waitForFunction(() => document.getElementById('busy').classList.contains('rest'), null, { timeout: 20000 }).then(() => true, () => false);
+      check('a JSPI engine that only waits: after ten seconds of nothing the busy sign rests (no animation runs on it)', rested
+        && await pg.evaluate(() => document.getElementById('busy').getAnimations({ subtree: true }).every((a) => a.playState === 'paused')
+          && getComputedStyle(document.getElementById('busy')).opacity === '0'),
+        JSON.stringify(await pg.evaluate(() => document.getElementById('busy').getAnimations({ subtree: true }).map((a) => a.playState))));
+      {
+        const cast = await c.newCDPSession(pg);
+        const frames = [];
+        cast.on('Page.screencastFrame', (f) => { frames.push({ t: Date.now(), data: f.data }); cast.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+        const pill = await pg.evaluate(() => { const r = document.getElementById('busy').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth }; });
+        await cast.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+        await pg.waitForTimeout(600);
+        await pg.mouse.move(320, 310);                          // the player's input comes before the work it asks for
+        const heldAt = Date.now();
+        pg.evaluate(() => { const end = Date.now() + 3600; while (Date.now() < end); }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 3300));
+        const free = frames.filter((f) => f.t <= heldAt).at(-1), held = frames.filter((f) => f.t > heldAt + 2300).at(-1);
+        await pg.waitForTimeout(900);
+        await cast.send('Page.stopScreencast').catch(() => {});
+        const differs = free && held ? await pg.evaluate(async ({ a, b, pill }) => {
+          const load = async (d) => createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob());
+          const [ia, ib] = [await load(a), await load(b)];
+          const k = ia.width / pill.vw, x = Math.round(pill.x * k), y = Math.round(pill.y * k), w = Math.round(pill.w * k), h = Math.round(pill.h * k);
+          const px = (img) => { const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d'); g.drawImage(img, x, y, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+          const pa = px(ia), pb = px(ib);
+          let sum = 0;
+          for (let i = 0; i < pa.length; i += 4) sum += Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
+          return sum / (pa.length / 4);
+        }, { a: free.data, b: held.data, pill }) : -1;
+        check('after a rest: input, then the thread held for seconds: the Working sign shows; it is gone when the thread is free',
+          differs > 12 && (await pg.evaluate(() => getComputedStyle(document.getElementById('busy')).opacity)) === '0',
+          `frames ${frames.length}, the sign's place differs by ${differs.toFixed?.(1) ?? differs} a pixel`);
+        await cast.detach().catch(() => {});
+      }
+      // The sound while nothing sounds (ui.js quietSound), with the browser's real nodes: a node as SDL makes it, whose
+      // handler gives zeros, then a sound whose samples count up. A second node records what reaches the output.
+      const sound = await pg.evaluate(async () => {
+        const ctx = new AudioContext();
+        await ctx.resume();
+        const src = ctx.createScriptProcessor(1024, 0, 2), rec = ctx.createScriptProcessor(1024, 2, 2);
+        const r = { state: ctx.state, events: 0, asks: 0, heard: [], second: true };
+        let left = 0, next = 1;
+        src.onaudioprocess = (e) => {
+          if (e instanceof AudioProcessingEvent) r.events++; else r.asks++;
+          const n = e.outputBuffer.getChannelData(0).length;
+          for (let ch = 0; ch < 2; ch++) { const d = e.outputBuffer.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = left > 0 ? (next + i) / 1e6 : 0; }
+          if (left > 0) { left--; next += n; }
+        };
+        rec.onaudioprocess = (e) => {
+          const a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1);
+          for (let i = 0; i < a.length; i++) { if (a[i]) r.heard.push(Math.round(a[i] * 1e6)); if (a[i] !== b[i]) r.second = false; }
+        };
+        // What the node's own events carry to the output, read after the page's handler (it was set first). The
+        // recorder node is not the measure of "whole": Chrome drops or repeats a 128-sample step of a ScriptProcessor
+        // whose page thread is late (seen under load with the rest on and with it off, one time in four; the events
+        // carried every sample each time). It shows only that the node is back on its output.
+        const carried = [];
+        src.addEventListener('audioprocess', (e) => { const a = e.outputBuffer.getChannelData(0), b = e.outputBuffer.getChannelData(1); for (let i = 0; i < a.length; i++) { if (a[i]) carried.push(Math.round(a[i] * 1e6)); if (a[i] !== b[i]) r.second = false; } });
+        src.connect(rec); rec.connect(ctx.destination);
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        await wait(4500);
+        const [e1, a1] = [r.events, r.asks];
+        await wait(1500);
+        r.restEvents = r.events - e1; r.restAsks = r.asks - a1;         // in 1.5 s of rest
+        left = 40;                                                      // a sound of 40 blocks (about a second)
+        await wait(3000);
+        r.afterEvents = r.events - e1;
+        await wait(3500);
+        const e2 = r.events;
+        await wait(1000);
+        r.restAgain = r.events - e2;
+        src.disconnect(); rec.disconnect(); await ctx.close();
+        const want = 40 * 1024;
+        r.carried = carried.length;
+        r.whole = carried.length === want && carried.every((v, i) => v === i + 1) && r.heard.length >= want * 0.9;
+        r.heard = r.heard.length;
+        return r;
+      });
+      check('the sound, nothing sounding: after three seconds the node gets no events, and the page asks for the blocks itself',
+        sound.state === 'running' && sound.restEvents === 0 && sound.restAsks > 40, JSON.stringify(sound));
+      check('the sound after a silence: every sample reaches the output, in order, through the node\'s own events; then it rests again',
+        sound.whole && sound.second && sound.afterEvents >= 40 && sound.restAgain === 0, JSON.stringify(sound));
+      await pg.goto(`http://127.0.0.1:${PORT}/?busyrest=0&soundrest=0`);
+      await start();
+      await pg.waitForTimeout(12000);
+      check('?busyrest=0 and ?soundrest=0: the sign never rests and the sound\'s node keeps its events, as before',
+        await pg.evaluate(async () => {
+          if (document.getElementById('busy').classList.contains('rest')) return false;
+          const ctx = new AudioContext(); await ctx.resume();
+          const src = ctx.createScriptProcessor(1024, 0, 2); let events = 0, asks = 0;
+          src.onaudioprocess = (e) => { if (e instanceof AudioProcessingEvent) events++; else asks++; };
+          src.connect(ctx.destination);
+          await new Promise((ok) => setTimeout(ok, 4500));
+          const at = events;
+          await new Promise((ok) => setTimeout(ok, 1000));
+          src.disconnect(); await ctx.close();
+          return events - at > 20 && asks === 0;
+        }));
+      await pg.goto(`http://127.0.0.1:${PORT}/`);
+      await start();
       await pg.reload();
       await pg.waitForFunction(() => document.readyState === 'complete');
       check('a reload of the page ends the parked engine before the page goes',
@@ -352,7 +750,7 @@ const PORT = 8097;
       const c = await b.newContext({ viewport: { width: 1100, height: 760 } });
       const pg = await c.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       await pg.evaluate(() => {
@@ -1034,7 +1432,7 @@ const PORT = 8097;
       pg.on('pageerror', (e) => errs.push(e.message));
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go');
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake && !document.getElementById('fullscreen').hidden, null, { timeout: 120000 });
       await pg.waitForTimeout(100);
@@ -1465,7 +1863,7 @@ const PORT = 8097;
       let pg = await ctx.newPage();
       await pg.goto(`http://127.0.0.1:${PORT}/`);
       await pg.waitForSelector('#go');
-      await pg.click('#consent-no').catch(() => {});
+      await pg.click('#consent-no', NO_CARD).catch(() => {});
       await pg.click('#go');
       await pg.waitForFunction(() => window.__fake, null, { timeout: 120000 });
       const marked = await pg.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null'));

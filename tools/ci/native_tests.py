@@ -7,7 +7,7 @@ Configures CMake (no CM0102_EXE, no Emscripten) in <build folder>, builds each t
 build needs macOS: src/si/exe_image.c includes CommonCrypto), then runs every test but those in SKIP. A test whose
 program does not build on Linux fails the run, so a new test is either Linux-clean or added to SKIP with its reason.
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 
 # Tests that cannot run here, and why. Keep this list short: each one is a test CI does not watch.
 SKIP = {
@@ -39,12 +39,16 @@ def main():
     stale = sorted(set(SKIP) - {t['name'] for t in tests})
     if stale:
         sys.exit(f'SKIP names tests that no longer exist: {", ".join(stale)}')
-    # A test runs a program of the build (its target: <name>_test or <name>) or a script; build the programs.
+    # ctest names a test's program only once it is built, so before the build the program comes from CTestTestfile.cmake
+    # (add_test lines: the test's name, then its program or script). A test whose name is not its program's
+    # (real_players_entry runs real_players_test) used to look like a program that does not build on Linux.
+    first = dict(re.findall(r'add_test\(\[=\[(.+?)\]=\] "([^"]+)"', open(os.path.join(build, 'CTestTestfile.cmake')).read()))
+    # A test runs a program of the build (its target: that program, else <name>_test or <name>) or a script; build the programs.
     unbuilt = []
     for t in tests:
         if t['name'] in SKIP:
             continue
-        cmd = t.get('command') or []
+        cmd = t.get('command') or ([first[t['name']]] if t['name'] in first else [])
         if cmd and not cmd[0].startswith(build):
             continue                                   # python3, sh, node: nothing to build
         targets = [os.path.basename(cmd[0])] if cmd else [t['name'] + '_test', t['name']]

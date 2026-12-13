@@ -11,6 +11,7 @@
 // What it tells is only what the saves can tell truthfully: the careers, the finished seasons and their matches, the
 // trophies won, the biggest win and the worst defeat, the best scorer and the player of a season, the biggest signing
 // and sale. Play time is not in a save, so it is left out. A slide the saves have nothing for is skipped.
+import { openModal } from './modal.js';
 import { openCareer } from './career.js';
 import { feeText, SITE } from './review.js';
 import { listSaves } from './saves.js';
@@ -246,7 +247,9 @@ export function drawCard(canvas, s) {
 // as a picture (9:16) with the card's short link. FS, readBlob(FS, path), dir: the saves (saves.js). Opened from Help
 // (while the card is on) and from the note of 24 December in What's new. onCareers(careers): the careers read, for the
 // year ledger's facts (yearbook.js fill).
-export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () => {}, onCareers = () => {} }) {
+// saves(): the saves to read, [{ name, blob() }] (loader.js: the game's user folder once it runs, the browser's storage
+// before; vault.js savesInStorage). Without it: FS, readBlob and dir, the user folder as before.
+export function mountYearCard({ FS, readBlob, dir, saves = null, log = () => {}, toast = () => {}, onCareers = () => {} }) {
   const dialog = $('yearcard'), body = $('yearcard-body'), bars = $('yearcard-bars'), skip = $('yearcard-skip'), slideShare = $('yearcard-slide-share');
   const frame = $('yearcard-frame');
   let introTimer = 0, summary = null, request = 0, slides = [], at = 0, elapsed = 0, last = 0, raf = 0, held = false, sharing = false;
@@ -256,9 +259,9 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   const close = () => { if (dialog.open) dialog.close(); };
   $('yearcard-x').onclick = close;
   // On close, the focus goes back to what opened it, or where that is gone (Help closes as the story opens) to returnTo
-  // (Help's button). A click outside the frame (on a laptop, the dialog's dark sides: its backdrop) closes it, only
-  // for a press that began there too: a text drag from the note out onto it keeps it open (review C93).
-  let opener = null, returnTo = null, pressedOutside = false;
+  // (Help's button). A click outside the frame (a laptop's sides) no longer closes it (the owner, 11 December 2026: the
+  // sides carry the slide's colours now; review C93's backdrop close is gone): the X, Escape and a swipe down do.
+  let opener = null, returnTo = null;
   const shown = (el) => el?.isConnected && (el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null);
   dialog.addEventListener('close', () => {
     request++; cancelAnimationFrame(raf); raf = 0; clearTimeout(introTimer);
@@ -266,8 +269,22 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     opener = returnTo = null;
     if (to) setTimeout(() => to.focus({ preventScroll: true }));
   });
-  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
-  dialog.addEventListener('click', (e) => { const out = pressedOutside && e.target === dialog; pressedOutside = false; if (out) close(); });
+  // The sides around the frame on a laptop (the owner, 11 December 2026: "on PC it looks like on iphone"): the current
+  // slide's own background, darkened to black towards the screen's edges (index.html .ys-backdrop). A new slide's
+  // colours fade in over the last (an instant switch with reduced motion).
+  const backdrop = $('yearcard-backdrop');
+  let backNow = '';
+  function setBack(back) {
+    if (!backdrop || back === backNow) return;
+    backNow = back;
+    const layer = document.createElement('div');
+    layer.className = `ys-back-layer ys-bg-${back}`;
+    backdrop.append(layer);
+    const old = [...backdrop.children].slice(0, -1);
+    const done = () => { for (const o of old) o.remove(); };
+    if (reduced()) { layer.classList.add('ys-in-now'); done(); return; }
+    requestAnimationFrame(() => { layer.classList.add('ys-in-now'); setTimeout(done, 600); });
+  }
   const num = (n) => Number(n).toLocaleString(language() === 'en' ? 'en-GB' : language());
   const view = (kind) => slideView(kind, summary, { t, tn, fee: feeText, num });
 
@@ -322,6 +339,18 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     const slide = body.querySelector('.ys-slide'), inner = slide?.querySelector('.ys-in');
     if (!inner) return;
     inner.style.zoom = '';
+    // A word too long for its line (a type's name in Norwegian or Swedish, "Storforbrukeren", on a narrow phone with a
+    // wider font: CI's run 48852953083) runs past its box, where the zoom below does not see it: that element's type is
+    // made smaller until the word fits, to three fifths at the most, and only then may the word break (ys-break).
+    for (const e of inner.querySelectorAll('.ys-type, .ys-h, .ys-big')) {
+      e.style.fontSize = ''; e.classList.remove('ys-break');
+      const full = parseFloat(getComputedStyle(e).fontSize);
+      for (let i = 0; i < 6 && e.scrollWidth > e.clientWidth + 1; i++) {
+        const now = parseFloat(getComputedStyle(e).fontSize);
+        e.style.fontSize = `${Math.max(full * 0.6, (now * e.clientWidth) / e.scrollWidth - 0.5)}px`;
+      }
+      if (e.scrollWidth > e.clientWidth + 1) e.classList.add('ys-break');
+    }
     const pad = (side) => parseFloat(getComputedStyle(slide)[`padding${side}`]) || 0;
     for (let i = 0, z = 1; i < 8; i++) {
       const b = slide.getBoundingClientRect(), top = inner.getBoundingClientRect().top, left = inner.getBoundingClientRect().left;
@@ -337,6 +366,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   function draw() {
     if (!summary) return;
     const s = summary;
+    setBack(slides[at] && slides[at] !== 'final' ? view(slides[at]).back : 'green');
     if (!slides.length) {
       bars.innerHTML = ''; skip.hidden = true; slideShare.hidden = true;
       body.innerHTML = `<div class="ys-slide ys-bg-green ys-empty"><div class="ys-k">${esc(t('Championship Manager 01/02'))}</div>
@@ -502,6 +532,7 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   const onKey = (e) => {
     if (!dialog.open || !slides.length || own(e.target) && e.key === ' ') return;
     if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }
+    else if (e.key === 'Enter' && (e.target === dialog || e.target === document.body)) { e.preventDefault(); dialog.close(); }   // no button has the focus when it opens (modal.js), or the one clicked went (Skip): Enter closes it, as it did on the X
   };
   dialog.addEventListener('keydown', onKey);
   onPageKey((e) => { if (document.querySelector('dialog[open]') === dialog) onKey(e); });
@@ -512,8 +543,9 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   let reading = null;
   async function readYear() {
     const careers = [];
-    for (const f of listSaves(FS).saves) {
-      try { careers.push(...careersOf(await openCareer(await readBlob(FS, `${dir}/${f.name}`)))); }
+    const files = saves ? await saves() : listSaves(FS).saves.map((f) => ({ name: f.name, blob: () => readBlob(FS, `${dir}/${f.name}`) }));
+    for (const f of files) {
+      try { careers.push(...careersOf(await openCareer(await f.blob()))); }
       catch (err) { log(`page: year card: ${f.name} not read: ${err?.message}`); }
     }
     const made = yearSummary(careers), list = storySlides(made);
@@ -532,9 +564,9 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
     body.dataset.loading = '';
     body.removeAttribute('aria-label');
     body.innerHTML = introHtml();
+    setBack('green');
     const introStart = performance.now();
-    if (!dialog.open) dialog.showModal();
-    $('yearcard-x').focus({ preventScroll: true });
+    openModal(dialog);
     reading ??= readYear().finally(() => { reading = null; });
     let year = null;
     try { year = await reading; }
@@ -560,6 +592,13 @@ export function mountYearCard({ FS, readBlob, dir, log = () => {}, toast = () =>
   }
   return { open, get on() { return cardOn(); } };
 }
+
+// The invite before the game (the owner, 11 December 2026: "let's wrap up this year", as the slides): shown when the
+// story is on (christmas.js cardOn), this player has not had it yet in this browser, and has a save here (a player with
+// none would get only the "no career" slide). off: the site says not to (the checks' stand-in site, files.json
+// yearInvite: false, so that the other checks never meet it in the window).
+export const INVITE_KEY = `cm0102-year-invite-${YEAR}`;
+export const inviteDue = ({ on, seen, saves, off = false }) => Boolean(on && !seen && saves > 0 && !off);
 
 // One save's careers: each human manager with a season, its finished seasons reviewed (career.js review).
 export function careersOf(career) {
