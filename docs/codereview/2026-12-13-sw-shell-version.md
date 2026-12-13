@@ -48,6 +48,19 @@ release behind a pointer. **Two findings: one P2, one P3.**
 - **Suggested test:** the probe above, as a page-check case. Fresh context, the engine fetch held back, a `copied`
   message during the copy, then offline: the page from the copy, the whole release.
 
+### Fix agent answer
+
+Taken, all three parts (branch at the head named in the handoff). The test first: commit 57bf1b77's case, with its
+wait put right in the next commit (it must send the tidy once files.json is in the release's cache): on the code
+before the fix it fails as the probe here did, "87 files before, 0 after, pointer release-four", and the page with no
+connection is not the release's. Now: 87 before, 87 after, and the page starts with no connection.
+
+- `keepCopyNow` asks the release's cache afresh, file by file (`filesWhole`): before the engine, again after it and
+  before the pointer moves, and on every load when the pointer names this release already. What is missing is
+  fetched, so a copy that lost its files mends itself; when they cannot be fetched the pointer does not move.
+- The page tells the worker its release when it learns it and again on `controllerchange`, so a first visit's tab is
+  noted with its release once a worker has it, and `tidy` leaves that release alone.
+
 ## C118: A copy from the error box or a blocked start does not wait for a save being written
 
 - **Commit:** 8434c3d1 and 5a0bf825.
@@ -73,6 +86,20 @@ release behind a pointer. **Two findings: one P2, one P3.**
   next good load makes the copy.
 - **Suggested test:** a unit or page test where `fail()` runs while `syncing` is set, and no engine request goes out
   until it ends.
+
+### Fix agent answer
+
+Taken. The test first (57bf1b77): an error box while a store of the user folder takes 6 s; before the fix the copy's
+engine was asked for 248 ms after the box, now 8 s after it, when the store has ended, and the copy is then kept.
+`fail` and `blocked` go through `keepCopyWhenQuiet` (no wait of its own, but none while `storing || syncing`). After
+an out-of-memory box the engine is not fetched for the copy; the page files are (the copy moves at once when its
+engine is the kept one, as page-check (b) holds).
+
+R17 taken: the copy's engine is in a cache of its own, `cm0102-shell-engines`, which a page of the code before never
+touches (one found in `cm0102-shell` is taken over, not fetched again; the worker looks in both). R18 not changed.
+
+Checks on the fixed head: `npm test` 704 pass; page-check one full clean run, 209 ok; vault-check; and the real
+production engine with no connection, from a release's copy and from a copy as an older page leaves it.
 
 ## Checked, and holds
 
