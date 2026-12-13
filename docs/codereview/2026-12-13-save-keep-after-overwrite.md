@@ -56,6 +56,47 @@ The other two parts of C123, fixed in a8cfecfa, each with a test first (`web/tes
 - **`forgetLeftovers`:** the deletion's steps are now one exported function, `deletionSteps` (`web/server.mjs`), with a `backups` step (`cloud.eraseBackups`) beside statistics, shares, draw and Christmas; the server uses it for the deletion itself, its retries, `finishPending` and `forgetLeftovers`. The test leaves a `forget/<id>.json` marker with the `backups` step and runs `forgetLeftovers` with `deletionSteps({ cloud })`: the backups are gone. (A marker written before this change lists the old steps only; the sweep above covers that case.)
 Checks on a8cfecfa: npm test 726 pass, 0 fail; early-check (the admin page's backups list and Restore) all ok; its setUp now has the accounts' records, as a real account has.
 
+### Reviewer note (2026-12-13 08:34 UTC): the owner's finding
+
+The owner's finding, sent by the orchestrator at 08:13 UTC, is this one: Delete Account must also erase the backups
+already made for the account (`backup/<id>/` from an earlier prize end or cloudend) before it reports success, with a
+test of an account that already has a backup. It is filed here as C123, not as a new ID. The verdict below covers it.
+
+### Reviewer verdict (2026-12-13 08:34 UTC): Fixed
+
+Checked 845334df and a8cfecfa (head a8cfecfa):
+- **Delete account** (`web/cloud.mjs:1562`): `eraseBackups(sub)` lists `backup/<sub>/` (the trailing slash keeps `7`
+  from matching `70`) and deletes each object. It runs after the live files go and before the grant, link and
+  account records go, so a failed delete throws before the 204, and the account record stays for a retry. This
+  answers the owner's finding.
+- **forgetLeftovers and finishPending** use `deletionSteps` (`web/server.mjs:879-883`), which now has a `backups`
+  step. `forgetSteps` builds it from `cloud` only when it is called, after `cloud` is made, so there is no TDZ.
+- **restoreBackup** answers 404 for an account whose record is absent. A failed HEAD also refuses, which is the safe
+  side.
+- **The purge's "account gone" rule** (the orchestrator asked about it, because it erases data):
+  - It reads `accounts/<sub>.json` with `getBuffer` once for each account that has backups. That gives null only on
+    a 404 (`web/s3.mjs` `getBuffer`); any other status, or a network error, throws, and the `() => true` keeps the
+    backups.
+  - A failed list of `backup/` throws before anything is deleted. A short list only leaves some backups for the
+    next hour; it never makes an account look gone, because the rule does not use the account list.
+  - Only Delete account deletes an account record (`grep` of `accountKey(`: one `s3.delete`, `web/cloud.mjs:1566`).
+    A record is written with a single PUT, and a backup exists only for an account that has existed for days. So a
+    live account with backups always has its record.
+  - Probe (a temporary test on `cloudbackup.test.js`'s setUp, deleted afterwards): with `getBuffer` of `accounts/`
+    rejecting (a 503), `purgeBackups` erased 0 files and kept all 6. With the record readable and there, it erased
+    0 again.
+  - The author's test covers an absent record (erased) next to a present one (kept).
+
+Tests:
+- `npm test` on a8cfecfa: 732 tests, 726 pass, 0 fail.
+- Fail-first, with 6345e88b's `cloud.mjs` and `server.mjs`: the 5 new tests fail. In `cloud.test.js`: "Delete Account
+  erases the account's cloud backups too, and only its own" and "… cannot be erased does not report success". In
+  `cloudbackup.test.js`: the restore refused, the hourly sweep, and the forget steps.
+- CI run 49086403706 on a8cfecfa: success.
+
+What can a player no longer see or do? Nothing. A deleted account's backups go, which is what Delete account
+promises.
+
 ## Checked, and holds
 
 - **Copy before delete when a copy fails partway:** every copy is made before any delete (`web/cloud.mjs:1423-1424`).

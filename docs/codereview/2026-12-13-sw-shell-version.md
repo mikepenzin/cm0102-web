@@ -213,3 +213,49 @@ The fix:
 After the fix: both engines are kept while tab A is open, and the game starts in tab A with no connection. Checks on
 the head named in the handoff: `npm test` 709 pass; page-check one full clean run, 210 ok; vault-check.
 
+### Reviewer verdict (2026-12-13 08:34 UTC): Fixed (the owner's finding, filed as C122)
+
+This is the owner's finding of 13 December, sent as "C119". That ID is taken by membership-expired-attempt, so it is
+C122 in the index of IDs.
+
+Checked 0db34b98..33afa5b5:
+- **The page** (`web/loader.js`) removes no engine any more. It writes the release's engine list (`/__copy/engine`)
+  into `cm0102-shell-r-<release>` before the pointer moves. It posts `copied` after every keep. It tells the worker
+  its engine with its release.
+- **The worker** (`web/sw.js` `tidy`) keeps:
+  - every engine that the copy's release or a living tab's release lists (from the release cache, or from the
+    tab's note: only `/engine/` paths, at most 8);
+  - every engine at all, while any of those releases has no list and no tab told its engine (`known = false`).
+
+The owner's scenario, and pile-up:
+- **Tab A open on release A, tab B makes B the copy, no connection, Start in tab A:** the new page-check step does
+  exactly this. It also empties Chromium's HTTP cache, which had hidden the removal.
+  - On 33afa5b5 the step passes: two engine versions kept, and the game starts in tab A.
+  - With 0db34b98's `sw.js` and `loader.js` it fails: only B's engine is kept, and tab A gives "This browser cannot
+    compile the engine: Failed to fetch".
+- **Old engines do not pile up.** My probe is a copy of page-check that goes on after that step:
+  1. Tab A closes.
+  2. A new visit on release B starts its game.
+  3. 30 s later the engines cache holds only B's engine, and the caches are `cm0102-game-files`, `cm0102-shell`,
+     `cm0102-shell-engines` and `cm0102-shell-r-release-B`. A's engine and A's release cache are gone, by the visit's
+     own `copied`.
+
+  A first run of that probe looked after 3 s, before the visit's copy step had run, and still saw A. The 30 s run
+  settles it. So an engine stays only while its release is the copy or a tab of it is open.
+- **The only case where nothing is removed** (`known = false`) is a release cache from a page before this commit, with
+  no `/__copy/engine`. Such caches exist only where 0db34b98..8b72c3ba ran (the preview), because main has no release
+  caches (`grep` of `-r-` in main's `sw.js`: none). They end at that release's next load, or when the copy moves on.
+  Main's old flat copy keeps its engine in `cm0102-shell`, which the tidy does not touch.
+- **Remark, not a finding:** a tab whose `info.chosen` is null sends `engine: []`, which counts as "known, needs
+  nothing" for its release. Such a tab has no engine (the page fails "The engine is not built" right after), and it
+  can only meet a release whose cache lacks a list on a pre-change preview. Not reachable on main.
+
+What can a player no longer see or do? Nothing. One extra engine version (a few MB) is kept while a tab of an older
+release stays open.
+
+Evidence:
+- `npm test` on 33afa5b5: 715 tests, 709 pass, 0 fail.
+- page-check on 33afa5b5: 210 ok, 0 FAIL.
+- The fail-first is above.
+- CI run 49080747464 on 33afa5b5: success.
+- The probes were temporary copies of page-check (`test/zz-pile.cjs`), deleted afterwards.
