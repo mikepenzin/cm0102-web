@@ -50,6 +50,12 @@ Fixed in 845334df. The tests first (`web/test/cloud.test.js`, both red on 6345e8
 
 The fix (`web/cloud.mjs`): `eraseBackups(sub)` deletes every object under `backup/<sub>/` (the trailing slash keeps `7` from matching `70`), called in `deleteAccount` right after `dropCloudFiles(sub, { backup: false })` and before the grant, link and account records are deleted and before the 204. A failing delete throws, as a failed drop does: the handler answers an error, and the account record is still there for a second try (the live files already dropped stay dropped, which is what the player asked). README says so. `fakes.mjs` got a `failDeletes` fault for the test. Checks: npm test 723 pass, 0 fail.
 
+The other two parts of C123, fixed in a8cfecfa, each with a test first (`web/test/cloudbackup.test.js`, all three red before):
+- **A restore for an account that is gone:** `restoreBackup` reads the account's record (`accounts/<id>.json`) first and answers 404 "no such account" when it is not there; nothing is written back, and the admin route passes the status on.
+- **The sweep for accounts deleted before the fix:** `purgeBackups` (hourly) now also lists each account that has backups and erases them when its account record is absent (log: "backup of <id>: N files erased (the account is gone)"). A record that cannot be read keeps the backups (fail-safe); only an absent record erases them. This covers accounts deleted before 845334df, which no step would ever visit.
+- **`forgetLeftovers`:** the deletion's steps are now one exported function, `deletionSteps` (`web/server.mjs`), with a `backups` step (`cloud.eraseBackups`) beside statistics, shares, draw and Christmas; the server uses it for the deletion itself, its retries, `finishPending` and `forgetLeftovers`. The test leaves a `forget/<id>.json` marker with the `backups` step and runs `forgetLeftovers` with `deletionSteps({ cloud })`: the backups are gone. (A marker written before this change lists the old steps only; the sweep above covers that case.)
+Checks on a8cfecfa: npm test 726 pass, 0 fail; early-check (the admin page's backups list and Restore) all ok; its setUp now has the accounts' records, as a real account has.
+
 ## Checked, and holds
 
 - **Copy before delete when a copy fails partway:** every copy is made before any delete (`web/cloud.mjs:1423-1424`).
