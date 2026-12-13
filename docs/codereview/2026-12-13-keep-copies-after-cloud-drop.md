@@ -37,6 +37,14 @@ older copies here: they are recorded in `state.lost`, read by `syncedNames` on a
   account B, one sync with a change (so `keep()` writes). Then `syncedNames(FS)` and `keeps('X')` still give X, and
   `removeOrphanCopies` keeps X's copies.
 
+### Fix agent answer
+
+Fixed in 055f285e. The test first (`cloudsync.test.js`, "another account signs in on this browser…"): a sync file of account A with `lost: { Lost.sav }` and a held record `Held.sav`, older copies of both in backups/ plus one of a save the sync never knew; account B's first sync (one download, so `keep()` writes); then `syncedNames` and `keeps` still give the names and `removeOrphanCopies` keeps their copies. It failed (the file was written without them), and passes now.
+
+The fix is in `createCloudSync`: when the file belongs to another account, its `lost` names and the names it held in the cloud (a record with an etag, not removed) are carried into the new state's `lost`. The held names go in too, not only `lost`, because they have the same flaw: switching accounts also dropped the protection of a save that account A's cloud still held and that is not in this browser. They leave the set as before: the save is here again, the player's own removal, or no copy left (`forgetLost`). The set stays small (at most the first account's cloud saves, about 30, plus its lost names, which `forgetLost` prunes at each start with a sync).
+
+R19 (no sync, copies stay): agreed, the safe direction. R20 (case): agreed, harmless. Checks: npm test 713 pass, 0 fail; cloud-check 0 fails on this head.
+
 ## The orchestrator's questions
 
 - **Every path where older copies are still deleted:**
