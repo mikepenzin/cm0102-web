@@ -45,6 +45,32 @@ The fix is in `createCloudSync`: when the file belongs to another account, its `
 
 R19 (no sync, copies stay): agreed, the safe direction. R20 (case): agreed, harmless. Checks: npm test 713 pass, 0 fail; cloud-check 0 fails on this head.
 
+### Reviewer verdict (2026-12-13 08:11 UTC): Fixed
+
+Checked 055f285e, `web/account.js:229-239`. When the sync file belongs to another account, the new state's `lost` gets
+the old file's `lost` names, plus every name the old account's cloud held (`heldInCloud`). The next `keep()` writes
+them into the file, so `syncedNames`, `keeps` and `removeOrphanCopies` keep those copies.
+
+`state.lost` is read only for keeping copies:
+- `syncedNames` (:58);
+- `keeps` (:638);
+- `forgetLost` (:639-645);
+- the remove (:653);
+- the plan's own add and clear (:519-520).
+
+Carrying the held names in changes nothing the sync uploads or downloads. A chain of switches (A, then B, then C) keeps
+the names, because B's file now carries them. The set stays bounded: `forgetLost` drops a name once no copy of it is
+left.
+
+Tests:
+- `npm test` on 055f285e: 719 tests, 713 pass, 0 fail.
+- Fail-first: `test/cloudsync.test.js` with 1e84ce12's `account.js` fails exactly the new test ("another account
+  signs in on this browser…"): 7 pass, 1 fail. It passes on the head.
+- CI run 49082635938 on 055f285e: success.
+
+What can a player no longer see or do? Nothing. After an account switch, more older copies stay in Saved games, and
+the player can delete them there.
+
 ## The orchestrator's questions
 
 - **Every path where older copies are still deleted:**
