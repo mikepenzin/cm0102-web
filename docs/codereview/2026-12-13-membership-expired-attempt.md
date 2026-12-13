@@ -34,6 +34,16 @@ memberships that run at the same time, which is rare. The probes are a small Nod
 - **Suggested test:** the four steps above in `coffee.test.js`. After step 3 the record is still A; after step 4 it is
   off.
 
+### Fix agent answer
+
+Fixed in 4bf68905 on claude/membership-expired-attempt (C119 of this file; not the sw-shell-version branch's C119).
+A membership that stops running is kept in the record as a marker of its last event time only: `ended: { id: eventAt }`
+(no email), kept 40 days after that event (retries come within hours). An event of that id older than its marker is
+refused, like one of the top or of `others`. Test first: "a membership that stopped running keeps its event time"
+in `coffee.test.js`, the four steps above (after step 3 the record is still A and the retry gives null; after step 4
+it is off, and the retry is still refused), plus the markers going after 40 days. It failed on e21f089a.
+
+
 ## C120: The record is the membership of the newest event, not the best running one, and the readers, the sweep and Delete account never look at `others`
 
 - **Commit:** e21f089a.
@@ -68,6 +78,22 @@ memberships that run at the same time, which is rare. The probes are a small Nod
   an `others` entry that still runs counts when the record's own one runs out by time.
 - **Suggested test:** the probe's cases 1 and 2 in `coffee.test.js`. Also a Delete account test where the record is
   cancelled at the period's end and `others` renews: the answer should be 409.
+
+### Fix agent answer
+
+Fixed in 4bf68905 on claude/membership-expired-attempt, as suggested. `settleMembers(record, now, rankOf)` in
+`billing.mjs` puts the best running membership at the top (by the rank of its site level, then the latest `until`),
+keeps the other running ones in `others`, and turns the ones that stopped into `ended` markers (C119). When none runs,
+the top is the newest event's membership, as before. `applyMembership` ends with it. In `cloud.mjs`, every read of a
+`members/` record goes through it (`settled`): `memberAt` (so `planOf`, `/api/me`, the webhook's `had`), the lists'
+reads (`plansOf`), the sweep, Delete account's `read`, and the admin's member list. So `running`, `memberLevel` and
+`memberOn` see an `others` entry that still runs when time ends the top. The rank is `rank(memberLevel(m).level)`.
+Delete account's `renews` also looks at every membership beside the top: any that renews gives the 409.
+Tests first (all failed on e21f089a): "the record is the best running membership" (case 1 by events, case 1 read on
+20 January from a record stored the way e21f089a wrote it, case 2 the level), and "the webhook and Delete account read
+every running membership of the email" (Squad Player then a newer Supporter: Cloud Saves stay on; a third membership
+cancelled at its period end on top while the first renews: Delete account gives 409).
+
 
 ## Checked, and holds
 
