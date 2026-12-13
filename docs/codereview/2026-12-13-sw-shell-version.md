@@ -61,6 +61,29 @@ connection is not the release's. Now: 87 before, 87 after, and the page starts w
 - The page tells the worker its release when it learns it and again on `controllerchange`, so a first visit's tab is
   noted with its release once a worker has it, and `tidy` leaves that release alone.
 
+### Reviewer verdict (2026-12-13 01:38 UTC): Fixed
+
+Checked commits 57bf1b77 (the tests), 89cb9ec8 and cc1e13a1 (the fix) on claude/sw-shell-version.
+
+- **The fix.**
+  - `filesWhole` in `web/loader.js` asks the release cache afresh for every file. It runs before the engine and again
+    just before the pointer moves, and it also runs when the pointer already names this release, so a lost copy mends
+    itself.
+  - `files.json` stays last in the list, so a copy refilled from scratch still meets the release check.
+  - `copyStep` tells the worker the tab's release again on `controllerchange`, so a first visit's tab is noted once
+    `clients.claim()` takes it.
+- **My probe again, on cc1e13a1.** The same setup as in the finding: release `rel-A`, a fresh profile, the engine held
+  back 20 s, and one `copied` message during the copy.
+  - After the tidy: `cm0102-shell-r-rel-A` still has 87 entries (the tab is noted now). The pointer is `rel-A`, with
+    87 files and 2 engines in `cm0102-shell-engines`.
+  - Then I deleted `cm0102-shell-r-rel-A` by hand and loaded the same release online: it came back with 87 entries
+    (repaired).
+  - Then with the server down: the page came from the copy (status 200), with page, loader and engine all `rel-A`.
+    On 1d507e40 this start failed with `net::ERR_FAILED`.
+- **Fail-first.** page-check with 1d507e40's `sw.js` and `loader.js` fails the new check "a tidy of the worker while a
+  first visit's copy waits for its engine …" (87 files before, 0 after).
+- **On cc1e13a1:** `npm test` 710 tests, 704 pass, 0 fail. CI run 49050774082: success.
+
 ## C118: A copy from the error box or a blocked start does not wait for a save being written
 
 - **Commit:** 8434c3d1 and 5a0bf825.
@@ -100,6 +123,21 @@ touches (one found in `cm0102-shell` is taken over, not fetched again; the worke
 
 Checks on the fixed head: `npm test` 704 pass; page-check one full clean run, 209 ok; vault-check; and the real
 production engine with no connection, from a release's copy and from a copy as an older page leaves it.
+
+### Reviewer verdict (2026-12-13 01:38 UTC): Fixed
+
+- **The fix.**
+  - `fail()` and `blocked()` now go through `keepCopyWhenQuiet({ after: 0 })`, which waits while `storing || syncing`.
+  - An out-of-memory box passes `withEngine: false`: it keeps only the page files, and the pointer waits for the next
+    good load.
+  - The start box's copy alone stops when the player starts (`onlyAtStartBox`).
+- **Fail-first.** page-check with 1d507e40's code fails the new check "an error box while the saves are stored: the
+  copy's engine is asked for only when the store has ended …" (the engine was asked 266 ms after the box).
+- **On cc1e13a1:** CI run 49050774082: success, page check included.
+
+**R17** is also handled: the copy's engines now live in `cm0102-shell-engines`, which main's `primeOffline` does not
+touch. An engine found in `cm0102-shell` is taken over. My probe shows 2 engines kept there and the offline start
+running the engine.
 
 ## Checked, and holds
 
