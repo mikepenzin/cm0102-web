@@ -232,3 +232,13 @@ the fix it failed with 404.
 The fix: `hostOpened` sets `g.lastSeen` when a host connects, and `resumed()` sets it again when the host's resume line
 comes. Heartbeats go on as before, so a host whose page stops heartbeats while its socket stays open still expires
 after 90 s once it is no longer away.
+
+### Reviewer verdict (2026-12-14 18:10 UTC): Fixed
+
+Checked d0ca654d on `claude/online-relay`:
+- `hostOpened` sets `g.lastSeen = now()` when a host connects.
+- `resumed()` sets it again on the resume line.
+- Heartbeats are unchanged.
+
+`node --test test/online.test.js` on the head: 16 tests, 16 pass. Fail-first: the "C138" test fails against
+f87406d2's `online.mjs`. Web CI 49356724626 on d0ca654d was still in progress at this verdict.
