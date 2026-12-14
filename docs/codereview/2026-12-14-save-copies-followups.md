@@ -1,0 +1,92 @@
+# Review: claude/save-copies-followups at 85627ff9 (from main 275c39b)
+
+Reviewed 2026-12-14 18:48 UTC. Full review (saves and sync, deletion).
+
+## What I checked
+
+- **The restore of `web/test/cloudsync.test.js` (c5a26ad5).** I redid the 3-way merge myself: base 903839b6 (the
+  merge base of fbd45c93's parents f82a1809 and a8cfecfa), `git merge-file`. It has one conflict region, from after the
+  common head to the end:
+  - "ours" is the tests up to C121, 195 lines;
+  - "theirs" is the drop, empty-cloud and unreadable-cloud tests, 155 lines.
+  The restored file is exactly both sides joined, with the `});` that closes C121's test, which the conflict had split.
+  Nothing is lost and nothing is doubled.
+- **Tests.**
+  - `node --test test/cloudsync.test.js test/cloud.test.js test/cloudbackup.test.js`: 66 pass.
+  - `npm test`: 767 run, 760 pass, 7 skipped.
+  - CI has no run on 85627ff9.
+- **Paths that delete copies without a marker.** `tidyCopies` (`account.js`:66) keeps every copy whose save is held
+  (sync file or `cloud.holds`). It removes a copy of a name neither held nor lost: that is the earlier orphan rule, with
+  the same set as main's `syncedNames || cloud.keeps`. It removes a lost name's copy only when a marker is newer than the
+  copy. A store change (:524) and a sync file with no store now put held names into `lost`, so more copies stay.
+  `removeOrphanCopies`' only new argument is the copy itself.
+- **Delete Account.**
+  - `eraseDeleted` runs in `deleteAccount` (`cloud.mjs`:1612).
+  - It also runs as the `deletions` step of `deletionSteps` (`server.mjs`:884), so `forgetAccount` and a cleanup left
+    by a restart (`finishPending` / `forgetLeftovers`) run it again. It is idempotent.
+  - The 40-day purge lists `deleted/` (`cloud.mjs`:1539). No other module writes under that root: backgrounds keep
+    `<user prefix>deleted.json`.
+- **Clock skew** (marker `at` is server time, a copy's `mtime` is device time).
+  - A copy's mtime is the time that version was written on this device (the game moves the old save into `backups/`).
+  - A slow device clock can make a copy written after the removal look older. But a copy goes only when its save is not
+    here and the name is lost.
+  - A version written after the removal was here, and its upload clears the marker (`unmarkDeleted`, :1176 and :1239).
+    So a wrong removal needs that version never to go up (no Cloud Saves, too big, offline) and the save to be deleted
+    here in the game afterwards.
+  - The reach is narrow, so I filed no finding. A margin of an hour (`at - 3600e3 > mtime`) would close it cheaply if
+    wanted.
+
+## C142: "Remove from the cloud … It stays in this browser" deletes the older copies on the player's other devices
+
+- Commit: 59c33761 (marker on every DELETE) with 85627ff9 (`tidyCopies`).
+- Files:
+  - `web/cloud.mjs`:1703 (`DELETE` always calls `markDeleted`);
+  - `web/saves.js`:669 (the "Remove from the cloud" button calls `cloud().remove(name)`, which sends the same DELETE,
+    `account.js`:703);
+  - `web/account.js`:66 `tidyCopies`.
+- What goes wrong:
+  - Saved games has two actions that send DELETE /api/saves/<name>:
+    - "Delete" of a save in the cloud (saves.js:688): the save goes everywhere;
+    - "Remove from the cloud" (saves.js:669), whose message is "{name} is no longer in the cloud. It stays in this
+      browser."
+  - The server cannot tell them apart and writes a marker for both.
+  - On every other browser of the account where the save is not here, the name is lost, and the next start removes
+    each older copy made before the marker.
+  - The player only took the save out of the cloud, often to free one of the 30 places. Those copies are deleted for
+    good, on a device they did not touch.
+- Failure scenario:
+  1. A player at 30 cloud saves removes "Career.sav" from the cloud on the laptop to make room. It stays on the laptop.
+  2. The desktop browser has 5 older copies of Career.sav but not the save itself (deleted there in the game).
+  3. The desktop's next start removes all 5.
+  Before this branch they stayed, and a player can no longer see or load those copies. This is the 7 December rule:
+  something players have is taken away by the way.
+- Severity: P2 (data the player meant to keep is deleted, and it cannot be undone). The choice of which action
+  counts as "removed on purpose" is the owner's.
+- Suggested fix: write the marker only for the "Delete here and in the cloud" path. For example, saves.js:688 sends
+  `DELETE …?deleted=1`, and `cloud.mjs` calls `markDeleted` only with it. Or ask the owner whether "Remove from the
+  cloud" should count.
+- Test that fails first: in `cloud.test.js`, a DELETE without the flag lists no `deleted` entry, and one with it lists
+  one.
+
+## C143: on a shared browser, one account's removal deletes another account's older copies of a save with the same name
+
+- Commit: 85627ff9 (and 54be9484).
+- File: `web/account.js`:557..566 (the list's `deleted` matched against `state.lost`), with :255..266 (a new account
+  inherits the previous account's held and lost names as `state.lost`, review C121).
+- What goes wrong:
+  - When account B signs in on a browser where account A synced, `state.lost` takes A's names, so that A's older copies
+    stay (C121).
+  - Then B's own list brings B's markers. `lostBy` matches them against every lost name, A's included, by name only.
+  - So a removal B made of a save that has the same name (common: "Arsenal.sav", "Career.sav") sets a marker on A's
+    lost name.
+  - `tidyCopies` then removes A's copies made before B's removal.
+- Reproduced:
+  - Setup: memFS with `/user/backups/Arsenal.1.sav` (mtime 1000), and a sync file of account a@ holding Arsenal.sav.
+  - Account b@ syncs against a list with `deleted: [{ name: 'Arsenal.sav', at: 5000 }]`, then `tidyCopies`.
+  - Result: `gone 1`, A's copy removed. The probe file was deleted afterwards.
+- Failure scenario: a family shares one browser. One member deletes their own "Arsenal.sav" on their phone. The next
+  start on the shared browser, under their account, deletes the other member's older copies of their own Arsenal.sav.
+- Severity: P2 (another account's files are deleted).
+- Suggested fix: keep the names inherited from another account apart, for example `state.lostOther` (or each lost
+  entry tagged with its account), and never match markers against them. Drop the carry of `kept.deleted` too: it is A's
+  marker set under B's state. The probe above, as a test, fails first today.
