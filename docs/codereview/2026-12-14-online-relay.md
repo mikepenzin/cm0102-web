@@ -219,3 +219,16 @@ What holds:
   its host's socket is open.
 - Test, failing first: the scenario above in `test/online.test.js`, using `HOST_AWAY_SECONDS`' clock. After the resume,
   a call to `/v1/health` must leave the game open and the friend connected.
+
+### Fix agent answer
+
+Fixed. Test first in the commit before d0ca654d, then the fix in d0ca654d (`claude/online-relay`).
+
+The test, "C138: a host away for 3 minutes comes back, and the game is still open after its resume", runs on a fake
+clock. A resume host and a friend connect, the host drops, the clock moves 3 minutes, the host comes back and sends its
+resume line. The next request (which prunes) still finds the game, and the host and the friend stay connected. Before
+the fix it failed with 404.
+
+The fix: `hostOpened` sets `g.lastSeen` when a host connects, and `resumed()` sets it again when the host's resume line
+comes. Heartbeats go on as before, so a host whose page stops heartbeats while its socket stays open still expires
+after 90 s once it is no longer away.
