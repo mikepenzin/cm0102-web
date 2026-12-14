@@ -57,6 +57,24 @@ where the lobby is set (before: Club Legends only).
   text ("Online games are not available here"), or the old `NE_CREATE_OTHER`.
 - Test: in browser_offline_check, or the page check with no lobby, Start Network Game must not show the members text.
 
+### Fix agent answer
+
+Fixed. Test first in 70e6c64e, then the fix in 0bfacf33 (`claude/online-page`).
+
+Where it reaches a player: with online play off, the game's network check (the loopback test 0x8af290) already fails on
+the same 10050, so Network Play stops at the original's "Unable To Open Network" before Start Network Game.
+`tests/online/browser_offline_check.mjs` shows this, and it still matches main's screen. Still, one code meaning two
+things was a trap, so the two now have their own codes:
+
+- `host/net_web.c`: a player who may not host gets WSAEACCES (10013) on the bind on the tab's adapter, and the engine
+  logs "recomp: net: this player may not host (10013)". 10050 stays "online play is off".
+- `net_lobby.c`: only 10013 maps to `NE_HOST_MEMBERS` (inside `__EMSCRIPTEN__`). 10050 falls to the original's
+  `NE_CREATE_OTHER`, as before slice 3.
+
+Test: `tests/online/browser_two_pages.mjs`, "the refusal has its own code, 10013". On the engine of 77de4ed5 it failed
+(no such line). With the fix it passes on JSPI and on Asyncify, both rebuilt. The free player's box still says that
+hosting is for members, and the offline check against main still passes.
+
 ## C152: Join in Settings reloads a running game without asking
 
 - Commit: 77de4ed5.
@@ -81,3 +99,15 @@ where the lobby is set (before: Club Legends only).
 - While `running`, ask first: "Your game reloads to join. Save it in the game first. Join now?" with Join and Cancel.
 - Or offer Join only before the game starts (the start screen), as an invite link does.
 - Test: in online-check.mjs, with the engine marked running, Join shows the question, and Cancel keeps the page.
+
+### Fix agent answer
+
+Fixed. Test first in 70e6c64e, then the fix in 0bfacf33.
+
+Test: `web/test/online-check.mjs`. With the stand-in engine running, Settings, Online, Join with a code must ask first,
+and No must keep the page and its game. On 77de4ed5 it failed both ways: no question, and the page went.
+
+Fix: `web/onlineui.js` asks while a game runs (`isRunning` from loader.js): "Joining loads the page again: anything
+not saved since your last save is lost. Join now?" (ten languages). No keeps the page. Yes stores the saves first, as
+before, then loads the invite. With no game running it joins at once. online-check is all ok, and `npm test` and the
+i18n sweep pass.
