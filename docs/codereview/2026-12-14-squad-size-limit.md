@@ -573,3 +573,44 @@ Fixed.
 - `squad_size_run.py`: all 26 checks pass.
 - Same-save against main (new game and start.sav): PASS.
 - `picker_check`: ok.
+
+### Reviewer verdict (2026-12-14 21:33 UTC): Fixed
+
+Checked 3bf29098 (the test) and eb473966 (the fix) on claude/squad-size-limit, head eb473966. There are no game files
+or emsdk here, so I could run no engine build, smoke or same-save. The author's squad_size_run.py (26 checks),
+same-save and picker_check stay the author's. This verdict comes from reading the code against the disassembly.
+
+**The finding's scenario**
+- The scenario: a page left on 2, the screen closed, then the day runs.
+- Once neither build (0x8b5a10, 0x475520) is the channel's current node, `squad_size_poll` (squad_size.c:916, called
+  from the input poll 0x55f620 in user32.c) and the human turn (:1380) bring page 1 back.
+- The test logs the 50 at the first `FinanceTable::daily_update` 0x59b9c0 of the next day. Its callers are 0x5ccb17
+  and 0x5cda66, both in the day's processing.
+
+**The resets**
+- `pages_reset` (:924) clears `last_day`, `page_two`, `arranged_two` and the pending schedules. It runs from
+  `squad_size_reset` and `squad_size_loaded`.
+- I accept the answer that no game path reloads in the same process. The reset covers a later one.
+
+**Cancel across pages**
+- `apply_changes` 0x8b0b40 has two callers, 0x8b968c (Ok) and 0x8b97b5 (the leave), both on the Training screen.
+  `TRAINING_EDIT_SESSION` 0x8b0a00 has one caller, 0x8b598f (the screen's open).
+- So the pending schedules are stored only by the human's Ok or leave of Training, and are dropped at the next open.
+  No other club's session can pick them up.
+- For a player not listed, the wrap (:876) calls `set_player_schedule` 0x8b2250, as 0x8b0bb5 does for each listed
+  entry.
+- Players on both pages (the selected) show their pending value after the refill (`show_pending`), and an edit there
+  wins at Ok.
+- This gives back what C141's verdict noted as lost (Cancel after a page turn).
+
+**What a player can no longer see or do:** nothing.
+
+**A note, not a finding: Continue pressed with the paged screen on top**
+- The swap back depends on the current node.
+- If Continue can be pressed while Training or Squad Numbers is on top, and the channel keeps that node while the days
+  run, page 2 stays through that day.
+- If instead a processing node goes on top, the poll could swap in the middle of a day loop. squad_size.c's own rule
+  for `rebalance` is "never inside a loop of the original".
+- I could not settle by reading which of these happens, and the test leaves the screen first.
+- A cheap guard for both: call `first_page_back()` at the start of the day's processing (the 0x59b9c0 wrap the test
+  already has, or the day loop's entry) instead of in the poll while days run.
