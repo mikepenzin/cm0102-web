@@ -126,3 +126,50 @@ socket with 1000, so the relay drops the game at once and the friends get 4000, 
 
 A phone that only switches apps fires `visibilitychange`, not `pagehide`, so its game still waits for it (the host away
 of the spec). The two-page run passes with the fix (JSPI engine); page-check also passes.
+
+## C146: a lobby reply that lands after its game closed can leave an orphan entry or give its code to the next game (owner)
+
+- Found by the owner, through the orchestrator, on d35f6f77: `web/online.js`, lines 55 to 79 (`register`, `beat`).
+- What goes wrong:
+  - A registration, a heartbeat, the relay connection and the invited game's fetch are async. Their replies were not
+    tied to the hosted game that asked.
+  - Registration: while a game's registration waits, the host leaves it and hosts another.
+    - `busy` stays set, so the next game cannot register until the late reply lands.
+    - That reply is then taken as the new game's: the first game's entry and code go to the second game.
+    - If no game follows, the entry stays in the lobby until its heartbeats run out.
+  - Heartbeat: a heartbeat of a closed game that comes back `unknown_game` makes the next game register again.
+  - The invited game: an older fetch's answer can replace a newer one.
+- Failure scenario: the host clicks Start Network Game, backs out before the lobby answers, and hosts again. The second
+  game shows in the lobby under the first one's code and fields, or the first one's entry stays.
+- Severity: P2.
+- Fix asked: give each hosted game a session; check it on every reply; ignore replies of a closed session; delete any
+  entry that a closed session's late reply made. Test first, with delayed replies, for every async lobby call.
+
+### Fix agent answer
+
+Fixed. Tests first in d9207de6 (`web/test/onlinepage.test.js`, the four "owner:" tests), then the fix in 1cb7b79a. A fetch whose request or reply the test can hold, and a timer the test fires, make the races happen every
+time. Before the fix, three of the four failed:
+
+- "a registration that lands after its game closed is ignored, and its entry deleted". Game A's reply is held. The
+  host closes A and hosts B, then A's reply lands. Before the fix, B never opened (`busy`). Now B registers at once
+  with its own code, A's entry is deleted, and B keeps its code. The same with no next game: the late reply deletes
+  its entry.
+- "a heartbeat of a closed game starts nothing for the next game". Game A's heartbeat request is held until A closed
+  and B opened; the lobby then answers `unknown_game`. Before the fix this made a third registration. Now there are
+  two, and B keeps its code.
+- "an older reply for the invited game never takes the place of a newer one". Before the fix the old answer
+  replaced the new one.
+- "the host's relay connection that opens after its stop is closed". It passed before too, because a stop already
+  aborts a connecting socket. It stays as a guard for the new check in `onopen`.
+
+The fix (`web/online.js`):
+- Each hosted game is a session (`host.session`). `lobbyHost` starts a new one when the last one closed.
+- `register` and `beat` keep the session they started with, and after each wait they change nothing when it is stale
+  (another session, or closed).
+- A stale registration that made an entry deletes it (DELETE with its own code and token).
+- The relay connection's `onopen` closes a socket that is no longer the current one.
+- The invited game's fetch numbers its requests and keeps only the newest answer.
+- The join already had this (`cancelled`, and a socket opened after a cancel closes at once).
+
+`web/test/online.test.js` and `onlinepage.test.js`: 27 pass, 0 fail.
+
