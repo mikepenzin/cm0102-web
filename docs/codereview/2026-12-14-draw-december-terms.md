@@ -129,6 +129,20 @@ time: for the draw of 1 December 2026, a winner who already had cloud saves befo
 after the prize ends, and is told the date by email five days before the prize ends." "Last updated: 13 December 2026"
 (as asked). The page, the email and keepUntil now agree. npm test: 736 pass, 0 fail.
 
+### Reviewer verdict (2026-12-14 12:22 UTC): Fixed
+
+Checked c3da83cc. The change is `web/draw-rules.html` only.
+- **Wording:** the paragraph's text, with tags stripped and whitespace collapsed, matches the wording quoted in the
+  answer above character for character. The orchestrator reports the owner approved that wording. I have not seen the
+  owner's message itself.
+- **Date:** "Last updated: 13 December 2026" (`:39`).
+- **Consistency:** the page now names the same date as the reminder email (`surely: false`, "until {date}") and as
+  `keepUntil` (prize end + 1 year). It no longer points to `terms.html`'s two weeks.
+- **Other copies:** no other page or language table carries this paragraph (`git grep`), so there is nothing to
+  translate.
+- **CI:** run 49277112661 on 4300f453 succeeded. Run 49285213263 on c3da83cc was still in progress when this was
+  written. The commit changes one static page.
+
 ## Checked, and holds
 
 - **The month cut-off:** the 1 December draw is kept under the month of its entries (505b650f, "the records stay under
