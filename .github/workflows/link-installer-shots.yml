@@ -1,0 +1,57 @@
+# Pictures of the Windows installer of CM01/02.app Link and of its first run, for the owner (desktop/README.md).
+# It builds the installer as link-app.yml's windows job does, runs it with its window on the runner, clicks through
+# it (desktop/ci/installer-shots.ps1) and keeps the pictures as the run's artifact link-installer-shots.
+# It publishes nothing and reads no secret. Started by hand, or by a push to its own branch that changes it.
+name: CM01/02.app Link installer pictures
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/link-installer-shots]
+    paths:
+      - ".github/workflows/link-installer-shots.yml"
+      - "desktop/ci/installer-shots.ps1"
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: link-windows-${{ hashFiles('desktop/Cargo.lock') }}
+      - name: The project's tools (@tauri-apps/cli from package-lock.json)
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+      - name: Build the app and its installer
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        with:
+          projectPath: desktop
+          args: --bundles nsis
+      - name: A larger screen (the runner starts at 1024x768)
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1600 -Height 900 -Force
+      - name: Run the installer with its window and take the pictures
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem desktop/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop/ci/installer-shots.ps1 -Installer $exe.FullName -Out "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: link-installer-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          retention-days: 30
