@@ -94,6 +94,30 @@ the human turn) does not save" fails against the old rule). Fix: 1b84461e.
 - The comments in phonehost.js and web/README.md now say so.
 - Same-save of the new code against main: results in the handoff to the orchestrator.
 
+### Reviewer verdict (2026-12-14 22:51 UTC): Fixed
+
+Checked 93ae144e (the test), 1b84461e (the fix) and b1f5d41c (the cited instructions) on claude/online-phone-host,
+head 1b84461e.
+
+**Tests run**
+- `tests/leavesave/test_leave_save.c`, built with gcc against `leave_save.c` at 1b84461e: 5 ok.
+- The same test against the old rule (`hosting && turns > 0 && game_on`, which ignores `in_turn`): "a match day (the
+  poll outside the human turn) does not save" FAILs. So the test fails first.
+
+**The wiring, read against orig.dis**
+- testrun.c's wrap of `game_run_human_turn` 0x5cde40 sets `in_turn` around `o_005cde40()`. Both of its callers
+  (0x5cdbf9, 0x5cdc0a) go through the wrap.
+- `MATCH_DAY::play_matches` 0x6b4360 is called only from 0x5cc96e (`game_run_to_start_date`) and 0x5cd2f9
+  (`game_main_day_loop`), not from inside 0x5cde40. So the match-day polls (0x6b433e, 0x6b481a, 0x6b49c7) and the day
+  loop's (0x5cd2a3) run with `in_turn` 0 and answer "not saved", which brings the page's toast.
+- `net_session_game_ends` clears `in_turn`.
+- The instructions cited at 0x7fcc14, 0x7617c9 and 0x7617d5..0x7617d8 match the disassembly I read earlier.
+- The features.js comment is back on `online-plain-pc`.
+- The engine runs (same-save, browser_two_pages) are the author's and still running.
+
+**What a player can no longer see or do:** nothing new. A host who leaves during a match day now gets "could not be
+saved" in place of a save part-way through a match day.
+
 ## C155 (needs the owner): members on a phone lose hosting until online-phone-host opens
 
 - Commit: 48c598d2.
