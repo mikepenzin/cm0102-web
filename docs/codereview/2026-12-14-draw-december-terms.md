@@ -71,6 +71,36 @@ Fixed, in two layers, with the tests first: ce48844 (the tests, which fail here:
   - draw-check and cloud-check: all ok.
   - christmas-check: see the handoff.
 
+### Reviewer verdict (2026-12-14 11:37 UTC): Fixed
+
+Checked 4300f453:
+- **The draw's tick** (`web/draw.mjs`, at the top of the prizes loop) handles an award with `month < NEW_RULE_FROM`
+  that ends unreminded, with no `terms` and not handed over, deleted or kept:
+  - When `originalTerms` is true (older files, a file dated before the prize, a failed list), it writes
+    `terms: 'original'`, `deleteAfter: null` and `keepUntil` = prize end + 1 year.
+  - A certain no-files award (`deleteAfter`, and `filesBefore` false) still goes to 505b650f's hand-over below.
+  - `!p.terms` keeps it from running twice, and also from re-deciding a payer marked at the reminder.
+- **`drawHolds`** (`web/christmas.mjs`) is used by cloudend (`:64`) and the Christmas rule (`:132`). It holds:
+  - a `terms: 'original'` award until `keepUntil` (a payer's has none, so NaN, and it goes the members' way, as
+    before);
+  - an undecided award drawn before the cut-off. That covers the hours or days before the draw's tick decides it.
+
+  An award with `deleteAfter` is still skipped by the check before it. A month that is not `YYYY-MM` is never held.
+  If the draw never runs (`CM_DRAW=off`), an undecided award is held from cloudend for good. That is the safe side,
+  and costs only storage.
+- **Imports:** `christmas.mjs` imports only `christmas.js` and `drawmail.js`, so cloudend importing `drawHolds` makes
+  no cycle. draw.mjs re-exports `NEW_RULE_FROM`.
+
+Tests:
+- `npm test` on 4300f453: 742 tests, 736 pass, 0 fail.
+- Fail-first, with 552d1fbd's `draw.mjs`, `christmas.mjs` and `cloudend.mjs`: exactly the 3 new C124 tests fail
+  (draw 1, cloudend 1, christmas 1).
+- CI: run 49273788457 on 552d1fbd succeeded. Run 49277112661 on 4300f453 was still in progress when this was
+  written.
+
+What can a player no longer see or do? Nothing. A December winner whose reminder failed keeps their cloud saves a year
+after the prize.
+
 ## C125: The new rules paragraph points to the terms, which give the prize two weeks; the email and the code keep the files a year
 
 - **Commit:** 552d1fbd.
