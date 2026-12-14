@@ -144,3 +144,30 @@ saved" in place of a save part-way through a match day.
 Not changed: the owner decides (the orchestrator is asking). Either answer is a small change. To keep the gate, nothing
 changes. To open it with online-play, set online-phone-host's day to online-play's on the admin page's Early access
 tab, with no code change. Or drop the phone check in `hostAccess` and keep the key only for the Experimental mark.
+
+## C156 (the owner's finding): a wake lock granted after hosting ended keeps the screen on
+
+- Logged 2026-12-14 22:56 UTC from the owner, through the orchestrator. I confirmed it by reading the code.
+- Commit: 48c598d2 (claude/online-phone-host; the code is the same at 1b84461e).
+- Where: `web/phonehost.js:38-56` as of 50000c1c (`keepAwake`, `letGo`), with `tick` (:82-87) and `stop` (:110).
+- Severity: P3.
+
+**What goes wrong**
+- `keepAwake` awaits `wakeLock.request('screen')`. While it waits, `state.lock` is still null.
+- If hosting ends in that time (the host ends the game, or `stop()` runs), then:
+  - `tick` sees the change and calls `letGo()`, which finds no lock to release;
+  - or `stop()` does the same.
+- When the request resolves, `state.lock = lock` is set anyway. No later `tick` releases it: `tick` lets go only when
+  hosting changes from on to off, and that change has already passed.
+- The screen then stays on after hosting has ended, until the page is hidden (the browser lets a screen lock go then).
+
+**Failure scenario**
+- A phone host starts a game. The wake-lock request is slow, which a permission or a busy page can cause.
+- The host closes the game online within that second.
+- The lock arrives after the cleanup, and the phone's screen never dims while the player goes on playing alone.
+
+**What the owner expects**
+- After `request()` resolves, check that the same hosting session is still active (a session counter or token taken
+  before the await). Release the lock at once otherwise, and do not store it.
+- A test is required that ends the game while the request is pending (a `wakeLock.request` that resolves late, in
+  `test/phonehost.test.js`). Then the lock is released and `state.lock` is null.
