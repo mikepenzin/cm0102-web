@@ -242,3 +242,10 @@ Checked d0ca654d on `claude/online-relay`:
 
 `node --test test/online.test.js` on the head: 16 tests, 16 pass. Fail-first: the "C138" test fails against
 f87406d2's `online.mjs`. Web CI 49356724626 on d0ca654d was still in progress at this verdict.
+
+### Reviewer note (2026-12-14 18:35 UTC): a miss in my first pass
+
+My "What I checked" above said the host-pass gate holds. I read `onlinepass.mjs` against the test's synchronous
+`userOf` and did not see that the site's `cloud.liveUserOf` is async. Line 65 took a Promise for a user, which
+answered 403 to everyone. It failed closed: no pass was given to anyone, signed out or member. claude/online-pass-await
+(c9fa91db) fixes it with `await`, and the fix is reviewed in `2026-12-14-online-pass-await.md`.
