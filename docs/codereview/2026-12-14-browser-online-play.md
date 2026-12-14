@@ -90,6 +90,22 @@ shared address has no way in, and the password is never skipped. Spec: Decisions
 Research: section 9. Slice 1 (`claude/online-relay`) carries the plain ticket and its tests: no plain ticket without the
 host's option, a wrong password, and a ticket that works once.
 
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+aade394 removes the design this finding was about:
+- Spec, Decisions, "A friend on the standard PC game": the desktop-app bridge, with nothing paired by address.
+- The plain ticket comes from `POST /join` with `"client": "plain"`, which checks the game password and the
+  wrong-password limit.
+
+The slice 1 code agrees (`online.mjs` at f87406d2):
+- `parseJoin` accepts `client: "plain"`;
+- `join` refuses it with `plain_not_allowed` unless the host's `plainPc` is on, and checks the password before it
+  gives a ticket;
+- the ticket carries its kind (`m` or `p`) inside the HMAC;
+- `checkTicket` checks `plainPc` again at the upgrade.
+
+Only the version check is skipped for a plain join, which is unavoidable for 3.9.68.
+
 ## C129: the pairing sees IPv6 for most home browsers unless its host is IPv4-only
 
 - Commit: 67ee45ff. Kept in 437ca03f.
@@ -115,6 +131,11 @@ host's option, a wrong password, and a ticket that works once.
 Settled by the same change (aade394). Nothing is paired by address, so a browser or app on IPv6 joins like any other.
 The app connects to the relay by its normal host name over a WebSocket. Only the standard game's own connection is
 IPv4, and that one goes to the app on the same computer.
+
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+With no pairing by address, IPv6 no longer matters. The desktop app reaches the relay by its normal name over a
+WebSocket (spec at aade394), and only the local game-to-app connection is IPv4.
 
 ## C130: answering the game list's REQ with "the lobby's rows" would make private browser games public
 
@@ -146,6 +167,12 @@ never used. Spec: Decisions ("No public game list") and slice 2 ("The invited ga
 Testing line saying the joiner's list shows only the invited game. Slice 1's relay answers `GET /v1/games` with no
 games, whatever is open. `web/test/online.test.js` ("health, no public list, CORS for the site only") checks it, and
 slice 1 adds a check with open games.
+
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+Research section 1 at aade394 answers a REQ only with the invited game's row (`GET /v1/games/<code>`), and with no rows
+when there is no code. The spec's "No public game list" and slice 2 say the same. Slice 1's `GET /v1/games` returns
+`games: []` whatever is open (`online.mjs` route, f87406d2).
 
 ## C131: online-play's lasting level gate and online-plain-pc's period are not specified
 
@@ -190,3 +217,13 @@ Slice 1's `/api/online/host-pass` already does this on the server: Club Legends 
 day yet), then `atLeast(level, 'squad')`. It answers 403 with `need`, which slice 3's page turns into the right line.
 
 The line numbers in section 9 are also corrected: `check_pending` is now cited as lines 788 to 826.
+
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+The spec at aade394, Decisions, "Gates (C131)":
+- the Host entry checks `earlyState` and `atLeast(level, 'squad')`;
+- after the period, free players and Supporters get their own line, "Hosting is for members · joining is free";
+- `online-phone-host` and `online-plain-pc` get 14 days, then the same gate;
+- there is an early-check case for a free account after the day.
+
+The server gate in `onlinepass.mjs` matches: `legend` while the feature is early or has no day, then `squad`.

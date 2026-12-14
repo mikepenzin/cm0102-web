@@ -79,6 +79,19 @@ With a resume host away, a friend's close sends nothing, because `live(g)` is fa
 test the socket itself (`ws && ws.readyState === ws.OPEN`), so `undefined === undefined` can no longer let a null
 socket through anywhere.
 
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+Checked f87406d2 on `claude/online-relay`:
+- `sendText` tests the socket itself (`ws && ws.readyState === ws.OPEN`).
+- The host's close handler ends every channel through `endChannel`, which deletes the channel before closing it.
+- A manager's close handler sends only when `live(g)`.
+
+`node --test test/online.test.js` on the head: 15 tests, 15 pass.
+
+Fail-first: the "C135" test against b004574b's `online.mjs` fails with the `TypeError`. I had to add the two exports
+the new test file imports, which changes no behaviour. Against 5b509e9 it already passes, as the answer says: the
+host-away rewrite had removed the crash. No CI run exists for f87406d2.
+
 ## C136: one joiner can make the relay close the host's socket
 
 - Commit: b004574b.
@@ -123,6 +136,17 @@ The fix:
 
 I did not add a rate limit for each manager: the per-channel queue already bounds what one friend can cost the host.
 
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+Checked f87406d2:
+- Bytes toward the host go through `toHost`. Each manager's waiting bytes are counted, and past `CHANNEL_QUEUE_BYTES`
+  (1 MiB) that channel is ended with 1008, never the host.
+- A manager's frame is capped at `MANAGER_FRAME_BYTES` (64 KiB), with 1009 above it.
+
+The "C136" test passes on the head and fails against 5b509e9's `online.mjs` (with the missing export added), so it
+fails first. Without a rate limit for each manager, the bound comes from the channel's queue. That is enough for this
+finding.
+
 ## C137: the deploy README still promises slice 5 as raw TCP on port 6667
 
 - Commit: b004574b.
@@ -148,3 +172,50 @@ Fixed before this review reached me, with the owner's change of 14 December 2026
 
 A grep of both files for "dedicated IPv4" and raw 6667 finds only that sentence and the app's own bridge on the
 friend's computer.
+
+### Reviewer verdict (2026-12-14 18:07 UTC): Fixed
+
+`web/deploy/README.md` on the head (the end of "Online play's relay") now says the desktop app for slice 6 "uses the
+same API over the same address: no other port or address". Nothing in the section mentions 6667 or a dedicated IPv4.
+The spec at aade394 says the same (see C128 and C129).
+
+## Round 2: the slice 1 code since b004574b
+
+Reviewed 2026-12-14 18:07 UTC: 5b509e9 (plain tickets, host away and resume), 44a96cd8 (tests) and f87406d2 (the
+C135 and C136 fixes), head f87406d2fc41924de1697b443fa62615a80a3475. On the head, `node --test
+test/online.test.js` gives 15 tests, 15 pass. One probe against `createOnline` with a fake clock (temporary, deleted).
+
+What holds:
+- **Plain tickets.** The kind is inside the ticket's HMAC, the host's `plainPc` is checked at the join and again at
+  the upgrade, and the password and its wrong-password limits apply as for any joiner.
+- **Byte caps.** The per-channel caps are covered under C136.
+- **Away hold.** While the host is away, each channel holds at most `HELD_BYTES + REPLAY_BYTES`, and a channel past
+  that ends.
+- **Resume.** It answers each channel's count. A channel the host can no longer resume ends, and the host learns of
+  channels that closed while it was away.
+
+## C138: a host that comes back after more than 90 seconds away loses the game at the next prune
+
+- Commit: 5b509e9 (host away and resume).
+- File: `web/online.mjs`:
+  - `prune()`: `if (g.awayUntil > t) continue; if (g.awayUntil) awayOver(g); if (g.lastSeen <= limit) remove(g);`;
+  - `resumed()`, which sets `g.awayUntil = 0` and leaves `g.lastSeen` as it was;
+  - `hostOpened`, which does not touch `lastSeen` either.
+- What goes wrong:
+  1. While the host is away, its heartbeats stop, so `lastSeen` gets old. `prune` skips the game only while
+     `awayUntil` is in the future.
+  2. When the host comes back, `resumed()` clears `awayUntil` but does not refresh `lastSeen`.
+  3. If the absence was longer than `EXPIRE_SECONDS` (90 s), the next prune removes the game. That prune is the 5 s
+     timer or any call to the relay, and it comes before the host's next heartbeat, which is up to 30 s later.
+  4. The resumed host gets 4004 and every friend gets 4000. This breaks the feature's own promise (spec story 9: "when
+     the host's phone switches apps for a few minutes, I want to stay in the game").
+- Failure scenario, reproduced on the head with a fake clock:
+  1. A resume host and one friend are connected. The host terminates, and the friend gets `{"t":"away"}`.
+  2. The clock moves 3 minutes. The game is still open.
+  3. The host reconnects with `resume=1` and `{"t":"resume","got":{"0":0}}`, and the friend gets `{"t":"back"}`.
+  4. The next call to the relay ends with 0 games: the host is closed with 4004 and the friend with 4000.
+- Severity: P2 (any phone host's away of more than 90 s ends the game for everyone, right after it seemed to resume).
+- Suggested fix: refresh `g.lastSeen = now()` when a host connects and in `resumed()`. Or do not expire a game while
+  its host's socket is open.
+- Test, failing first: the scenario above in `test/online.test.js`, using `HOST_AWAY_SECONDS`' clock. After the resume,
+  a call to `/v1/health` must leave the game open and the friend connected.
