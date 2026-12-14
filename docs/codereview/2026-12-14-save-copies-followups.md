@@ -84,6 +84,19 @@ claude/save-copies-c142 on top of 87d9825f.
 - README wording updated.
 - `npm test`: 762 pass.
 
+### Reviewer verdict (2026-12-14 19:41 UTC): Fixed
+
+- Commit checked: 6424eff9, as the owner chose: only Delete writes a marker.
+- `cloud.mjs` writes the marker only with `?deleted=1`.
+- `remove(name, { deleted })` adds `?deleted=1` only when asked. The only caller that asks is Saved games' Delete of a
+  save in the cloud (`saves.js`:688).
+- "Remove from the cloud" (`saves.js`:669) sends the plain DELETE. Those two are the only callers of `remove`.
+- Tests, in a worktree at 6424eff9:
+  - `node --test test/cloud.test.js test/cloudsync.test.js`: 59 pass.
+  - With `cloud.mjs` and `account.js` from 87d9825f, two tests fail: 42 (the marker test) and 59 ("remove(name) sends
+    a plain DELETE…").
+  - `npm test`: 769 run, 762 pass, 7 skipped.
+
 ## C143: on a shared browser, one account's removal deletes another account's older copies of a save with the same name
 
 - Commit: 85627ff9 (and 54be9484).
