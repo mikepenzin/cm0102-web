@@ -46,6 +46,31 @@ record. This branch must be live before the reminder window opens (5 days before
 - **Suggested test:** a December award with no `deleteAfter` and a mailer that refuses the reminder. After the prize
   ends, cloudend's ticks over the next three weeks delete nothing.
 
+### Fix agent answer
+
+Fixed, in two layers, with the tests first: ce48844 (the tests, which fail here: draw 1, cloudend 1, christmas 1), then
+4300f45 (the fix).
+- **The draw's tick** (`web/draw.mjs`, at the top of the prizes loop): an award with `month < NEW_RULE_FROM` ends unreminded
+  (not reminded, no `terms`, not handed over, `now >= until`) and `originalTerms` is true. The tick then writes
+  `deleteAfter: null`, `terms: 'original'` and `keepUntil` = prize end + 1 year, with no email. It does this for a payer
+  too: that is the safe side, since nothing was promised. A certain no-older-files award still goes to the existing
+  hand-over, as at 505b650f.
+- **cloudend and christmas** use `christmas.mjs` `drawHolds(prize, t)`. It holds while `terms === 'original'` until
+  `keepUntil`. It also holds while an award drawn before the cut-off has no `deleteAfter`, no `terms`, and is neither
+  reminded, handed over, deleted nor kept (not decided yet). So the files stay even if the draw's tick fails for days.
+  A record with no `YYYY-MM` month never counts as before the cut-off.
+- `NEW_RULE_FROM` moved to `christmas.mjs`, so cloudend reads it without importing the draw. draw.mjs re-exports it. No
+  new file, so the server's staged file list is unchanged.
+- **Tests:**
+  - draw.test: a refusing mailer through the whole reminder window, then the prize ends: `terms` original, `keepUntil`
+    31 December 2027, nothing dropped.
+  - cloudend.test: an undecided December prize, ticks twice a day for three weeks: no email, nothing deleted.
+  - christmas.test: the same, no Christmas record.
+- **Checks on 4300f45:**
+  - npm test: 736 pass, 0 fail.
+  - draw-check and cloud-check: all ok.
+  - christmas-check: see the handoff.
+
 ## C125: The new rules paragraph points to the terms, which give the prize two weeks; the email and the code keep the files a year
 
 - **Commit:** 552d1fbd.
@@ -64,6 +89,13 @@ record. This branch must be live before the reminder window opens (5 days before
   example: "keeps them until one year after the prize ends, and is told that date by email five days before the
   prize ends". Or, if the owner reads 505b650f's "as the terms say" as two weeks, change `keepUntil` and the email to
   match. That is the owner's call, and it would delete sooner.
+
+### Fix agent answer
+
+Not changed, as the orchestrator asked: this waits for the owner's wording. The code and the email already keep the
+longer date (prize end + 1 year). If the owner takes the reviewer's sentence, only `web/draw-rules.html` changes. If
+the owner reads "as the terms say" as two weeks, `keepUntil`, the email and `drawHolds` change, and the files would be
+deleted sooner.
 
 ## Checked, and holds
 
