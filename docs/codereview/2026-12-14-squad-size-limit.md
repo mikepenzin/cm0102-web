@@ -113,6 +113,19 @@ Fixed. Agreed: I read `sign_loan_contract` 0x4d01e0 (0x4d041f adds him to the bo
   - the save made during the loan keeps him;
   - its load ends the loan through `end_loan`: "in his extra slot 1, club link back 1".
 
+### Reviewer verdict (2026-12-14 18:44 UTC): Fixed
+
+- Commit checked: 3ca6395b (the test is in 465654cc).
+- `belongs()` (`squad_size.c`:166) keeps a player whose club link +0x39 is the club, or whose main contract is with it.
+  The main contract comes from `own_contract_club()` (:655): the staff row at [0xae2d0c] + id x 79, +0, and that
+  contract's +4. This is the read of `end_loan` at 0x4d0aac..0x4d0ac8.
+- `tidy()` (:172) and `squad_size_loaded()` (:416) both use it.
+- So a player loaned out from an extra slot keeps the slot while +0x39 names the borrower, which is what
+  `sign_loan_contract` 0x4d01e0 does to the 50 slots.
+- `loan_test()` checks both the loan and its end, through 0x4d01e0 and 0x4d07e0.
+- I read the code only. The smoke run needs the game files, which this session lacks; the author's run stays theirs.
+- See C139: the same loan, between two clubs that both have extra slots, makes the C134 check refuse the save.
+
 ## C133: the transfer check's signed byte count can wrap at 75 with a full B team
 
 - Commit: 06f51280.
@@ -145,6 +158,21 @@ right after sets them again.
 Why there is no test: it needs a human club at 75 with a linked B team of 50, and a deal of 3. No B-team pair in the
 base data has a human, and translated code has no unit harness. The patch is two lines of `squad_size.py`, so the
 proof is the reading above. The same-save runs show it changes nothing at 50 (count at most 101).
+
+### Reviewer verdict (2026-12-14 18:44 UTC): Fixed
+
+- Commit checked: 3ca6395b, `tools/recomp/squad_size.py`, the last block.
+- Read against the original at 0x8cd794..0x8cd816:
+  - bl starts as the count of players the deal brings in (it is > 0 at 0x8cd794).
+  - The two loops of 0x32 steps, 0x8cd7af and 0x8cd7d4, add one at 0x8cd7b9 and 0x8cd7de for each real player.
+  - `sub bl, al` at 0x8cd811 takes off the players going out.
+  - `cmp bl` at 0x8cd7e6 and 0x8cd813 compares against `rt_squad_limit`.
+- Each `inc bl` now stops at 0x7f. A count that would pass 127 therefore stays above any limit (at most 75), even after
+  the `sub` at 0x8cd811, while a deal sends out fewer than 52.
+- The flags of `inc` are not read: `add ecx, 4` at 0x8cd7bb and 0x8cd7e0 sets them again before `dec edx`/`jne`.
+- At 50, 50 + 50 + a deal of fewer than 27 never reaches 127, so the original is unchanged.
+- There is no failing-first test. I accept the reason: no B-team pair can have a human manager, and there is no unit
+  harness for a patch site. The fix is small enough to verify by reading.
 
 ## C134: a part that names a club twice, or a player already in the 50, passes the check and loads wrong
 
@@ -181,3 +209,144 @@ The test is `tests/smoke/squad_size_run.py`. It rewrites the part of the 75 save
 
 It loads each one, and the load is refused ("the extra squad slots of the save … are damaged"). I did not run the
 test before the fix: the load would have gone through and the check failed, as the review says.
+
+### Reviewer verdict (2026-12-14 18:44 UTC): Open
+
+- Commit checked: 3ca6395b, `check()` (`squad_size.c`:361) and `squad_size_loaded()` (:416).
+- The club-twice check and the skips in `squad_size_loaded()` are right.
+- The staff-twice check is wrong: `has_twice(staff_ids, players)` runs over the whole part, across clubs. A part our
+  own writer makes can legally hold one player under two clubs: the player loaned between two clubs that both have
+  extra slots (see C139).
+- Such a save is refused at its load (`season.c`:559, "This saved game cannot be loaded").
+- My suggested fix said "a staff id twice" without saying "within one club". That wording led here.
+- Still wrong: the staff check must run per club only. A player in two clubs' lists is legal when he belongs to both,
+  and `squad_size_loaded()` already drops him where he does not (`belongs()`).
+
+# Round 2 (claude/squad-size-limit at 3ca6395b, reviewed 2026-12-14 18:44 UTC)
+
+## What I checked in round 2
+
+The diff is 73dc4a4c..3ca6395b: `squad_size.c`, `squad_size.py`, `picker.c`, `season_records.c`,
+`squad_numbers.c` and `star_players.c`, plus the spec and the smoke test. I read the code only: this session has no game
+files, so the same-save and smoke runs stay the author's. No CI runs on this branch, because no `web/` file changed.
+
+- **At 50 the swap never runs.**
+  - `make()` runs only from `rt_squad_free_extra` (it needs a limit above 50) and from `squad_size_loaded` (it needs
+    the part). So `sides == 0`.
+  - With `sides == 0`, `squad_size_pick_before`, `rebalance` in `squad_size_turn`, `give_numbers`, the foreign-cap
+    hooks (`rt_squad_more` returns 0, `rt_squad_slots` returns 50) and `rt_squad_allocate_high` all do nothing. The
+    last one is still bound to `squad_size_limit(club) <= 50`.
+  - The wrap of 0x6db500 makes no call into the game before `o_006db500`, so neither the RNG nor the cpu changes.
+- **The wrap of `MATCH_MAN::init` 0x6db500.**
+  - Its only callers are 0x6b8866 (home) and 0x6b89b9 (away), once per side of a fixture, outside any loop over a
+    squad.
+  - arg 2 is `club + 0xd7` (`lea eax,[ecx+0xd7]` at 0x6b8850/0x6b89a3), and arg 3 is the side's player table
+    (`ebx + 0x4796` / `+0x6a6e`), as the wrap reads them.
+- **`weight_of`'s call of `Tactics::find_selection_slot` 0x8972c0.**
+  - It only reads: it compares the staff id with the 20 entries at [this+0x601] + index x 0x91 + 2 (0x8973a7..0x8973c0).
+  - Its index, 0x8982b0, is the club id, or the human manager's row for team 0 of a human club. National sides get -1.
+    Those are never in `sides`.
+  - The error paths (0x5e8290) need a null club or staff, and `weight_of` never passes one.
+- **Stability across picks.** `rebalance` swaps only when an extra slot weighs strictly more than one of the 50.
+  - A second pick on the same day (reserves after the first team) with unchanged weights makes no swap.
+  - So a player of an initialised match stays in the 50 until `Injury::add_injury`'s look at 0x62d583/0x62d593 and
+    `update_after_match`.
+  - `game_update_squad_relationships` 0x5d6d10 draws two random slots of 50 (0x5d6d37..0x5d6d4f). It keeps nothing by
+    slot index.
+- **Foreign caps.**
+  - 0x8e8621..0x8e8681 and 0x8e8711..0x8e8782 walk by the pointer esi, with bl counting up to 0x32. The jump to the
+    extra slots sets bl = 25, so 25 more steps run.
+  - 0x8e897c..0x8e89cf walks by edi, with [esp+0x20] and al as the counter.
+  - The early stops at 0x8e8669, 0x8e876a and 0x8e89b2 take `rt_squad_slots` of the right club.
+  - These are consistent.
+- **`picker.c` and `star_players.c`.** Their tables are `PICK_MAX` (75), and `load` and `picker_ratings` walk
+  `rt_squad_slots`. `bench`, `solve` and `picker_depth` index only below n, which is at most 75.
+- **Squad numbers.**
+  - `set_squad_number` 0x85a850 writes the main contract when it is with the club (0x85a898..0x85a8da). Otherwise it
+    writes the loan contract (0x85a8f1..0x85a930).
+  - The hooks of `assign_club_squad_numbers` (`squad_numbers.c` `rt_squad_assign_*`) keep 51 to 99 whatever the
+    option.
+  - `rt_squad_carried` (0x8ca7c7) drops a number above 50 at a move when the option is off. That is the same as a
+    player with no number.
+- **Training.** The schedule is per player: `[this+0x651d]` + player id x 6 (0x8b2276..0x8b2288). The Training
+  screen's list `collect_squad_schedules` 0x8b3410 takes `database_collect_club_squad` 0x541f90 (0x8b34a7) and walks
+  0x32 (0x8b34bd).
+
+## C139: a player loaned between two clubs with extra slots makes the save unloadable
+
+- Commit: 3ca6395b.
+- File: `src/recomp_rt/win/squad_size.c:385` (`check()`: `has_twice(staff_ids, players)` over the whole part). The
+  load refuses at `src/recomp_rt/win/season.c:559`.
+- What goes wrong:
+  - The original keeps a loaned player in two squads. `sign_loan_contract` 0x4d01e0 adds him to the borrower
+    (0x4d041f) and leaves him in his own club's squad.
+  - With the C132 fix, `belongs()` keeps him in his club's extra slot. He also takes one of the borrower's extra slots
+    when the borrower's 50 are full (the add patches of round 1), and there `belongs()` is true through +0x39.
+  - `squad_size_write()` then lists his staff id under both clubs. Both slots pass `tidy()`, which checks each club
+    alone.
+  - At the next load, `check()` sees the id twice and returns -1. `squad_size_read()` returns -1, and
+    `season.c:559` refuses the whole save: "This saved game cannot be loaded. Its extra squad slots are damaged".
+  - The autosave carries the same part.
+- Failure scenario: a game with two human managers (hot-seat or online), the rule at 75, both clubs above 50
+  players.
+  1. Human A loans a fringe player (in an extra slot) to human B, whose 50 slots are full.
+  2. A save, or the autosave.
+  3. Neither human can load that save again.
+  The same happens with one human who left club A with extra slots (A keeps its record) and loans to their new club B
+  once it is above 50.
+- Severity: P1. A save that our own writer makes cannot be loaded. The reach is narrow (two clubs with extra slots),
+  but the loss is the whole game.
+- Suggested fix and test:
+  - In `check()`, look for a staff id twice only within one club's list. Keep the club-twice check.
+    `squad_size_loaded()` already skips a player who does not belong to the club or who is already in its 50 or its
+    extra slots.
+  - Test first: in `squad_size_run.py`, rewrite the 75 save's part so that a second club entry names a player of the
+    first club. A same-size rewrite works as the C134 test does: move one player of the human club to a new entry for
+    another club id, then add him back under the human club. Or loan him with `loan_test` to a club that has a `Side`.
+  - It must load, and today it is refused. If the smoke cannot make the two-club part, a small C test of `check()`
+    alone is enough.
+
+## C140: a loaned-in player in an extra slot never gets a squad number when his parent club gave him one
+
+- Commit: 3ca6395b.
+- File: `src/recomp_rt/win/squad_size.c:627` and `:640` (`give_numbers`).
+- What goes wrong:
+  - `give_numbers` reads the number of the player's main contract: the staff row +0, `table + c x 0x50 + 0x3a`. It
+    reads it both to decide that a number is missing (:627) and to skip him (:640).
+  - A player on loan to the club has his main contract with his parent club.
+  - `set_squad_number` 0x85a850 would write his loan contract, because the main contract's club is not this club
+    (0x85a8a3..0x85a8d8, then 0x85a8ea..0x85a930).
+  - But `give_numbers` never calls it for him while the parent's number is non-zero. So he has no number at the club
+    that has him.
+  - The original's own numbering (`assign_club_squad_numbers` 0x859fe0, through 0x541f90) sees only the 50 slots.
+- Failure scenario: a human club at 75, with its 50 slots full, loans in a player who wears 14 at his parent club. He
+  takes an extra slot and shows no number at the human's club for as long as he stays in the extra slots.
+- Severity: P3. The squad screen shows him with no number, and his number is wrong for the club he plays for.
+- Suggested fix: read the contract that `set_squad_number` would write. Take the loan contract (staff row +4) when the
+  main contract's club (+4) is not `s->club`. Use it in both loops. The `taken` loop already reads both.
+
+## C141 (needs the owner): the swap keeps young prospects out of the Training and squad numbers screens
+
+- Commit: 465654cc (the swap) on 3ca6395b.
+- File: `src/recomp_rt/win/squad_size.c:457` (`weight_of`: selection, then current ability).
+- The screens that read only the 50:
+  - Training, `collect_squad_schedules` 0x8b3410 (0x8b34a7, 0x8b34bd: 0x541f90 and 50 steps);
+  - the squad numbers screen 0x475520, through 0x541f90.
+- What a player can no longer see or do: with the rule at 60 or 75 and more than 50 players, the extra slots hold the
+  lowest current ability among the unselected. Those are mostly the youngest prospects, the players whose training a
+  manager sets most.
+  - Their training schedule cannot be set or seen on the Training screen while they are there (the spec says so for
+    the schedule).
+  - Their squad number cannot be changed on the squad numbers screen.
+  - The swap runs at every human turn, so a player the human set up yesterday can leave both screens today when a
+    better player signs.
+  - Nothing is taken from a game at 50. But the option promises a squad of 75 the human manages, and a quarter of it
+    cannot be managed on those two screens.
+- Failure scenario: a human at 75 with 60 players signs a 16-year-old regen (ability 40). He goes to an extra slot at
+  once, so the human cannot put him on a training schedule. The only way is to select him for the reserves, which
+  moves him into the 50 at the next turn.
+- Severity: P3, for the owner to decide (CLAUDE.md: what a player can no longer see or do). Options:
+  - accept it, and say so in the option's help text;
+  - weigh players under 21 above the older fringe in `weight_of`;
+  - before the Training and squad numbers screens build, swap the club's whole squad in turn. That is what the spec's
+    "Not yet reached" path does for the match pick.
