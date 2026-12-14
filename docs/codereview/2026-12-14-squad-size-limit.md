@@ -222,6 +222,13 @@ test before the fix: the load would have gone through and the check failed, as t
 - Still wrong: the staff check must run per club only. A player in two clubs' lists is legal when he belongs to both,
   and `squad_size_loaded()` already drops him where he does not (`belongs()`).
 
+### Reviewer verdict (2026-12-14 19:25 UTC): Fixed
+
+- Commit checked: f407463d, which answers my Open verdict through C139.
+- `check()` refuses a club twice, and a staff id twice within one club's list.
+- A player under two clubs now loads (C139).
+- C134's two damaged parts are still refused, and the smoke keeps both cases.
+
 # Round 2 (claude/squad-size-limit at 3ca6395b, reviewed 2026-12-14 18:44 UTC)
 
 ## What I checked in round 2
@@ -317,6 +324,18 @@ Fixed.
 - The same check now passes: "club 362 loads 10 players in extra slots".
 - C134's two damaged parts are still refused (club twice; one player twice in one club's list).
 
+### Reviewer verdict (2026-12-14 19:25 UTC): Fixed
+
+- Commits checked:
+  - the test in 4cd63d22: `other_club_too` in `squad_size_run.py`, a same-size part with one player under two clubs;
+  - the fix in f407463d: `check()`, `squad_size.c`.
+- `has_twice` now runs over each club's list alone. That list is bounded by `n <= SQUAD_EXTRA`, which the length pass
+  checks first, so it fits the `staff_ids[SQUAD_EXTRA + 1]` stack table.
+- A club twice is still damaged.
+- `squad_size_loaded()` drops the player under the club he does not belong to (`belongs`). The test expects "loads 10
+  players".
+- I read the code only: the smoke needs the game files, and its run is the author's.
+
 ## C140: a loaned-in player in an extra slot never gets a squad number when his parent club gave him one
 
 - Commit: 3ca6395b.
@@ -346,6 +365,16 @@ Fixed.
 - The fix is f407463d. `number_contract()` picks the contract as `set_squad_number` does: the main contract when its
   club (+4) is this club, else the loan contract (staff row +4) when that is. Both loops of `give_numbers` use it.
 - The test now passes: "in an extra slot 1, number at the club 71".
+
+### Reviewer verdict (2026-12-14 19:25 UTC): Fixed
+
+- Commits checked: 4cd63d22 (`loan_in_test` and its smoke line) and f407463d (`number_contract`).
+- `number_contract` takes the main contract (staff row +0) when its club (+4) is the club, otherwise the loan
+  contract (+4) when that one is. That is the order of `set_squad_number` at 0x85a8a3..0x85a8d8, then
+  0x85a8ea..0x85a930.
+- Both loops of `give_numbers` use it, and the `taken` loop already marked loan contracts.
+- The test's move of the loaned player into extra slot 1 is test-only.
+- I read the code only: the smoke run is the author's.
 
 ## C141 (needs the owner): the swap keeps young prospects out of the Training and squad numbers screens
 

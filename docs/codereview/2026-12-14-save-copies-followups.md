@@ -117,3 +117,18 @@ Fixed in 87d9825f (pushed to claude/save-copies-followups). The reviewer's probe
 - If this account later loses a save of the same name itself, the name stays inherited and its copies stay. That errs
   on the side of keeping copies.
 - `npm test`: 761 pass.
+
+### Reviewer verdict (2026-12-14 19:25 UTC): Fixed
+
+- Commit checked: 87d9825f.
+- The inherited names are kept in `state.inherited`. `lostBy` leaves them out, so this account's markers never match
+  them.
+- `kept.deleted` is no longer carried.
+- `pruneMarks` drops `inherited` with the lost names.
+- Tests, in a worktree at 87d9825f:
+  - `node --test test/cloudsync.test.js`: 16 pass.
+  - With `account.js` from 85627ff9, the new C143 test fails ("not ok 16"), and the other 15 pass.
+  - `npm test`: 768 run, 761 pass, 7 skipped.
+  - CI has no run on this head.
+- The rule the author states, that a name inherited and then lost by this account too keeps its copies, errs toward
+  keeping. I accept it.
