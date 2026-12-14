@@ -166,9 +166,14 @@ if (-not $setup) {
 Note "installer window: '$($setup.Current.Name)'"
 
 # --- The installer's pages ---
+# The window is found again for each page: NSIS builds its page after the window first shows.
+function Setup-Window { Top-Windows | Where-Object { $_.Current.Name -like '*Link Setup*' } | Select-Object -First 1 }
 for ($page = 1; $page -le 12; $page++) {
-  Front $setup
   Start-Sleep -Milliseconds 900
+  $setup = Wait-For { $w = Setup-Window; if ($w -and @(Buttons $w).Count -gt 0) { $w } } 15
+  if (-not $setup) { Note "page ${page}: the installer window or its buttons are gone"; Shot ('page-{0}-no-buttons' -f $page); break }
+  Front $setup
+  Start-Sleep -Milliseconds 300
   $names = (Buttons $setup | ForEach-Object { $_.Current.Name }) -join ', '
   Note "page ${page}: buttons [$names]; texts: $(Texts $setup)"
   $install = Button $setup 'Install'
@@ -191,8 +196,9 @@ for ($page = 1; $page -le 12; $page++) {
     Click $install
     # The copy takes about a second: pictures as fast as they come, while the progress page shows.
     for ($i = 0; $i -lt 12; $i++) {
-      if (Button $setup 'Finish') { break }
-      Shot 'installing' $setup
+      $w = Setup-Window
+      if (-not $w -or (Button $w 'Finish')) { break }
+      Shot 'installing' $w
       Start-Sleep -Milliseconds 150
     }
     continue
@@ -232,10 +238,12 @@ try {
   Shot 'start-menu'
   [Windows.Forms.SendKeys]::SendWait('{ESC}')
 } catch { Note "Start menu: $($_.Exception.Message)" }
-$lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*.lnk' | Where-Object { $_.Name -like '*Link*' }
-Note "Start menu shortcuts: $(($lnk | ForEach-Object { $_.FullName }) -join '; ')"
-$reg = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like '*Link*' }
-Note "installed for the user (HKCU): $($reg.DisplayName) $($reg.DisplayVersion) at $($reg.InstallLocation)"
-$scheme = Test-Path 'HKCU:\Software\Classes\cm0102link'
-Note "cm0102link:// registered for the user: $scheme"
+try {
+  $lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*Link*' }
+  Note "Start menu shortcuts: $(($lnk | ForEach-Object { $_.FullName }) -join '; ')"
+  $reg = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.DisplayName -like '*Link*' }
+  Note "installed for the user (HKCU): $($reg.DisplayName) $($reg.DisplayVersion) at $($reg.InstallLocation)"
+  Note "cm0102link:// registered for the user: $(Test-Path 'HKCU:\Software\Classes\cm0102link')"
+} catch { Note "checks of the install: $($_.Exception.Message)" }
 Note 'done'
