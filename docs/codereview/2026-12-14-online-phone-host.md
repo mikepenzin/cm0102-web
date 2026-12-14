@@ -1,0 +1,95 @@
+# Review: online play slice 4, hosting from a phone (experimental)
+
+Branch claude/online-phone-host, head 50000c1c4b919d08f2a982da5e12942af6531f82: 48c598d2, plus a merge of
+claude/online-page. Reviewed 2026-12-14 22:45 UTC. This is a full review: game code (net_session.c, net_web.c),
+saves and a gate.
+
+**What I ran (on 50000c1c)**
+- `node --test test/phonehost.test.js test/online.test.js test/onlinepage.test.js`: 37 pass, 0 fail.
+- `web/test/phonehost-check.mjs`: all ok, on an iPhone 15 and a Pixel 7 with 60 s away and back.
+- No engine, same-save or browser_two_pages run: no game files or emsdk here. The orchestrator says the author will run
+  same-save.
+
+**(c) The fast reconnect: no duplicate or reordered bytes**
+- `wake()` (online.js) only ever replaces `relay.ws` and calls `hostConnect()`.
+- Every handler of a socket checks `relay.ws !== ws` (onopen, onmessage, close). A late frame or pong from the let-go
+  socket is dropped. `l.got` counts only bytes from the current socket.
+- `resume` sends those counts, and the relay sends the rest (the existing resume, C135 to C138). A replaced socket
+  closes with 4100, which `closed()` ignores because it is no longer `relay.ws`.
+- A wake while a socket is still connecting returns. A wake between retries connects at once.
+- I found nothing to raise.
+
+**(b) The save on leaving the page:** C154 below. The two-minute limit and the cancel are sound:
+- `SAVE_EVERY_MS` allows at most one ask in two minutes.
+- Back in view, an ask the engine has not taken is cleared with `takeSaveAsk()`. The engine runs only when the page
+  does, so the ask cannot be taken after the page has come back.
+- A save that did not run brings the toast.
+
+**(a) What a player can no longer see or do:** C155 below (needs the owner).
+
+A note, not a finding: in `web/features.js` the comment of `online-plain-pc` ("Settings, Online: Friends on the PC game
+may join...") now sits at the end of the `online-phone-host` line, and `online-plain-pc` has none.
+
+## C154: the save on leaving the page can run in the middle of a match day
+
+- Commit: 48c598d2.
+- Where: `src/recomp_rt/win/net_session.c:137` (`net_session_screen_idle`: `net_web_save_asked()` then `save_now`),
+  reached from the input poll 0x55f620 at 0x7fcc14 in `ScreenManager::monitor` 0x7fc7e0.
+- Severity: P2. It can overwrite the host's own save file (the game's file name) with a game saved part-way through a
+  match day.
+
+**What goes wrong**
+- `monitor` 0x7fc7e0 is not only the human turn's screen loop. Its callers (orig.dis):
+  - `game_main_day_loop` 0x5cccd0 (0x5cd2a3);
+  - `game_run_human_turn` 0x5cde40 (0x5cde6e), the only one of these that is between days;
+  - 0x5ce051;
+  - `MATCH_DAY::show_match_day_screen` 0x6b42a0 (0x6b433e);
+  - `MATCH_DAY::play_matches` 0x6b4360, twice (0x6b481a, after its loop over 16 entries at 0x6b47c0..0x6b4813, and
+    0x6b49c7). No `ret` lies between 0x6b437c and 0x6b5275, so both calls are inside play_matches.
+  - 0x81ba47.
+- So the poll at 0x7fcc14 runs while a match day is being played: live matches and the screens between them.
+- A phone host who switches apps then gets `save_game_data` 0x82e430 with the Auto Save's flags at a point the
+  original never saves. The original's Auto Save is at 0x7617d5, and its menu offers no save during a match.
+- The save goes to the game's own file name (`save_path`, the Auto Save's path). It overwrites the player's save with
+  that state, every time the host leaves the page (at most every two minutes), and the game then goes on.
+- The comment in phonehost.js (lines 16-17) says a game in the middle of a day "cannot save there". The code does not
+  check that: `must_save()` checks only hosting, turns > 0 and a game on.
+- The host-quit save (0.7.0) has the same exposure, but it ends the program. Here the save is repeated during play,
+  and it is the save the host comes back to after the phone stops the page.
+
+**Failure scenario**
+- A phone host's match day is playing, with the live match on screen.
+- They switch to a message for a moment, and the page asks for a save.
+- The poll inside play_matches saves the game in the middle of the match day, over the host's own save.
+- The phone then stops the page, as it does. The host reloads into a save taken half-way through a match day:
+  fixtures part-played and results not applied. That state is outside what the original can load, and same-save
+  cannot cover it.
+
+**Suggested fix**
+- Take the ask only from the human turn's screen loop. For example, set a flag for the time `game_run_human_turn`
+  0x5cde40 runs (the runtime already counts its turns, `net_session_turn`) and require it in the
+  `net_web_save_asked()` branch. Outside it, answer 0, so the page shows its "could not be saved" toast.
+- Test: in the engine run, a save ask during a match day (or during play_matches) answers 0 and writes nothing, and an
+  ask at the human turn saves.
+- The author should also confirm 0x82e430 and the flags 0x16 against 0x7617c9..0x7617d5, as the orchestrator asked.
+
+## C155 (needs the owner): members on a phone lose hosting until online-phone-host opens
+
+- Commit: 48c598d2.
+- Where: `web/onlineui.js` `hostAccess(me, key, phone)`: on a phone, `earlyState(me, 'online-phone-host') ===
+  'locked'` turns 'ok' into 'phone-locked'. `web/features.js` gives `online-phone-host` its own early days, which
+  start at its deploy.
+- Severity: P3. CLAUDE.md: anything a player can no longer see or do is a finding, and the owner decides.
+
+**What goes wrong**
+- With claude/online-page, live tonight, a member hosts from any device once online-play's early days end.
+- With this branch, a member on an iPhone, iPad or Android cannot host until online-phone-host's own early days also
+  end. Those start later, at this branch's deploy.
+- They see "Hosting from a phone is an experiment: Club Legends try it first."
+- Club Legends are not affected. PCs are not affected. Joining is not affected.
+- The server's host pass cannot tell a phone, so the gate is the page's only. A phone that reports itself as a PC hosts
+  as before, which is fine for an experiment.
+
+**For the owner**
+- Keep the gate (phone hosting stays Club Legends first, and members on phones wait for its own date).
+- Or open online-phone-host's date together with online-play's.
