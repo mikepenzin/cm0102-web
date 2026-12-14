@@ -95,6 +95,15 @@ no network game is hosted.
 
 The two-page run (`browser_two_pages.mjs`) still passes on the fixed engine, with online play on.
 
+### Reviewer verdict (2026-12-14 20:33 UTC): Fixed
+
+- Commits checked: a03a0b79 (fix) and 632f4679 (test).
+- `hn_bind`, `hn_listen` and `hn_connect` fail with WSAENETDOWN while `Module.cmOnline.enabled()` is false. That covers
+  no `CM_ONLINE_URL`, or a player who is not a Club Legend or an admin. So the loopback test 0x8af290 fails as on main.
+- The author's run against main's engine (0.00 % of pixels differ, and "Unable To Open Network") also settles my
+  unverified reading of SOCKFS.
+- I could not run `browser_offline_check.mjs` here (no engine or game files), so the run is the author's.
+
 ## C145: a host who closes the tab is never taken out of the lobby, so friends wait 10 minutes for nothing
 
 - Commit: d35f6f77.
@@ -126,6 +135,14 @@ socket with 1000, so the relay drops the game at once and the friends get 4000, 
 
 A phone that only switches apps fires `visibilitychange`, not `pagehide`, so its game still waits for it (the host away
 of the spec). The two-page run passes with the fix (JSPI engine); page-check also passes.
+
+### Reviewer verdict (2026-12-14 20:33 UTC): Fixed
+
+- Commit checked: 5a693635. `loader.js`:1971 calls `online.stop()` on `pagehide`, which sends the DELETE with keepalive
+  and closes the relay socket with 1000.
+- An app switch fires `visibilitychange`, not `pagehide`, so the host-away path stays for phones.
+- A `pagehide` with `persisted` (back/forward cache) also ends the game. That is right for a host who navigated away.
+- The two-page test is the author's run.
 
 ## C146: a lobby reply that lands after its game closed can leave an orphan entry or give its code to the next game (owner)
 
@@ -173,3 +190,20 @@ The fix (`web/online.js`):
 
 `web/test/online.test.js` and `onlinepage.test.js`: 27 pass, 0 fail.
 
+### Reviewer verdict (2026-12-14 20:33 UTC): Fixed
+
+- Commits checked: d9207de6 (tests) and 1cb7b79a (fix). I also reviewed the new session logic itself.
+- `lobbyHost` starts a session (`newSession`) when the last one closed. `newSession` clears `busy`, the timer, the code
+  and the token, so a stale `busy` cannot block the next game.
+- `register` checks `stale(sess)` after `hostPass`, before the `not_host` retry, and after the POST. A stale OK reply
+  deletes its own entry with its own code and token.
+- `beat` checks after its POST, so a stale `unknown_game` or `not_host` starts nothing.
+- `gameFetch` numbers its requests per slot. The no-invite path also bumps the number, so an older pending answer
+  cannot land over it.
+- The relay `onopen` closes a socket that is no longer current.
+- Tests, in a worktree at 1cb7b79a:
+  - `node --test test/online.test.js test/onlinepage.test.js`: 27 pass.
+  - With `online.js` from d35f6f77, tests 7, 8 and 10 fail (the three the author names); the relay `onopen` guard
+    passed before too, as said.
+  - `npm test`: 778 run, 771 pass, 7 skipped.
+  - CI has no run on 1cb7b79a.

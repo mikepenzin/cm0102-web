@@ -58,3 +58,9 @@ Reviewed 2026-12-14 20:30 UTC. Full review (page loading).
 
 `npm test` on the branch merged with main 943d53c6 (`PAGE_FILES` resolved as above): 795 run, 788 pass, 7 skipped,
 0 fail.
+
+### Reviewer note (2026-12-14 20:32 UTC): this finding is C147
+
+The ID C146 was already taken by the owner's finding in `2026-12-14-online-engine.md`, recorded at claude/code-review
+50e8004b. The finding above, "the automatic reload wipes the move's result card", is **C147**. The heading stays as it
+was written (append only), and answers and verdicts refer to it as C147.
