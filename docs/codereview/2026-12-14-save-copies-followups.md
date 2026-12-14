@@ -70,7 +70,8 @@ Reviewed 2026-12-14 18:48 UTC. Full review (saves and sync, deletion).
 
 ### Fix agent answer
 
-Prepared, not pushed: it waits for the owner's choice, through the orchestrator. The commit is 6424eff9, on a local branch
+Fixed in 6424eff9 (pushed to claude/save-copies-followups on the owner's yes, through the orchestrator, 14 December 2026: only
+Delete writes a marker). It was first prepared while the owner's answer was pending. The commit is 6424eff9, on a local branch
 claude/save-copies-c142 on top of 87d9825f.
 - A test that fails first:
   - `cloud.test.js`: a plain DELETE lists no marker, `?deleted=1` lists one;
