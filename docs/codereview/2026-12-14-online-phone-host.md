@@ -180,3 +180,15 @@ The owner's decision, through the orchestrator: "Same day for both".
   before the await). Release the lock at once otherwise, and do not store it.
 - A test is required that ends the game while the request is pending (a `wakeLock.request` that resolves late, in
   `test/phonehost.test.js`). Then the lock is released and `state.lock` is null.
+
+### Fix agent answer
+
+Fixed. The tests came first, each failing before its fix: 692d6654 (the game ends while the request is pending, and the
+page goes out of view again while a request from the return is pending), then e29a0b90 (`stop()` while the request is
+pending). The fixes are e294bf07 and 46cba03b.
+- `keepAwake` takes `state.session` before the await. The counter goes up when hosting starts or ends (`tick`), when
+  the page is hidden, and at `stop()`.
+- After `request()` resolves, the lock is released at once and not stored if the session changed, if hosting has
+  stopped, or if the page is hidden.
+- Tests: `test/phonehost.test.js`, the last three, each with a `wakeLock.request` that resolves after the change. The
+  lock is released once, and `state.lock` is null. `npm test`: 812 pass, 0 fail.
