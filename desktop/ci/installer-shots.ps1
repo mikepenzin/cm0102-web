@@ -29,6 +29,8 @@ public static class N {
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
   public static string Text(IntPtr h) { var s = new System.Text.StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new System.Text.StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static IntPtr[] Tops() { var l = new System.Collections.Generic.List<IntPtr>(); EnumWindows((h, p) => { if (IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
@@ -199,7 +201,10 @@ function Hwnd-Button([IntPtr]$top, [string]$like) {
 function Hwnd-Texts([IntPtr]$top) {
   ([N]::Kids($top) | Where-Object { [N]::IsWindowVisible($_) } | ForEach-Object { [N]::Text($_) } | Where-Object { $_ }) -join ' | '
 }
-function Press([IntPtr]$b) { [void][N]::PostMessage($b, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }   # BM_CLICK
+# A click as the dialog gets it: WM_COMMAND (BN_CLICKED) with the button's id, to its parent.
+function Press([IntPtr]$b) {
+  [void][N]::PostMessage([N]::GetParent($b), 0x111, [IntPtr][N]::GetDlgCtrlID($b), $b)
+}
 
 $installed = $false
 for ($page = 1; $page -le 12; $page++) {
@@ -221,6 +226,7 @@ for ($page = 1; $page -le 12; $page++) {
     }
     Shot 'finish' $h
     Press $finish
+    if (Wait-For { -not (Setup-Hwnd) } 10) { Note 'Finish closed the installer' } else { Note 'the installer is still open after Finish' }
     $installed = $true
     break
   }
@@ -238,7 +244,16 @@ for ($page = 1; $page -le 12; $page++) {
   }
   if ($next) {
     Shot ('page-{0}' -f $page) $h
+    $startsCopy = [bool](Hwnd-Button $h 'Browse*')   # the folder page's Next starts the copy
     Press $next
+    if ($startsCopy) {
+      for ($i = 0; $i -lt 10; $i++) {
+        Start-Sleep -Milliseconds 60
+        $w = Setup-Hwnd
+        if (-not $w -or (Hwnd-Texts $w) -like '*Installation Complete*') { break }
+        Shot 'installing' $w
+      }
+    }
     continue
   }
   Shot ('page-{0}-waiting' -f $page) $h
