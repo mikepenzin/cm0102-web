@@ -1,0 +1,93 @@
+# Review: claude/online-engine at d35f6f77 (online play slice 2, from main 73872430)
+
+Reviewed 2026-12-14 19:38 UTC. Full review (engine and game runtime).
+
+## What I checked
+
+- **Tests**, in a worktree at d35f6f77:
+  - `node --test test/online.test.js test/onlinepage.test.js`: 23 pass.
+  - `npm test`: 774 run, 767 pass, 7 skipped.
+  - The new CORS test fails against `online.mjs` from 35261052 ("health, no public list, CORS for the site only") and
+    passes at 170fbb16.
+  - CI has no run on d35f6f77.
+  - This session has no game files or emsdk, so the engine builds, the same-save run and the two-page run stay the
+    author's.
+- **The plain bypass (`net_core.c`:743).**
+  - `ready = hn_plain(c)` applies only to connections from `hooks->incoming`, which is the relay.
+  - `hn_plain` is 0 in both PC hosts (`net_posix.c`, `net_win32.c`).
+  - In the browser it is the page link's `plain` flag. Only a host link from the relay's `{"t":"open","plain":true}`
+    sets it (`online.js` `hostText`). A joiner link is never plain.
+  - The relay sends `plain` only for a `p` ticket, `online.mjs`:311/323/332. It gives one only when the host turned on
+    `plainPc`, and only after the lobby's password check, the same as an `m` ticket.
+  - In this slice the page never sets `plainPc` (`configure` gets only `enabled` and `allowed`), so a browser host
+    takes no plain joiners.
+  - A stranger cannot make a channel plain on a host that did not allow it.
+  - `pending[i].hello = 0` on relay connections now also resets a stale value from an earlier entry. That is correct,
+    because `check_pending` sets it to 1 at 0x823.
+- **The lobby and relay gates.**
+  - In the browser, `lobby_usable()` is `Module.cmOnline.enabled()`: `CM_ONLINE_URL` set, plus
+    `legendState(account.me) === 'early'`, which is a Club Legend or an admin.
+  - Every lobby and relay path checks it: `net_lobby.c` `online()` at :184/:314/:328/:411/:422; the invite
+    (`invite.c`:59, and `takeLink`); and lobby rows, which `route()` needs before `relay_join`.
+  - `/api/online/host-pass` makes the server-side check.
+- **Timers and memory in `online.js`.**
+  - The host pinger and retry are cleared in `relayHostStop`, and the joiner pinger on close.
+  - Flush timers clear themselves.
+  - Links leave the map on `linkClose`, which the engine's `hn_close` calls.
+  - A cancelled join that opens late closes its socket (`onopen`). Its link object stays in the map: small, once per
+    timeout.
+  - In `net_web.c`, the in-memory TCP buffers are freed in `hn_close`, and waits are `emscripten_sleep` steps of 5 ms.
+    This needs no new Asyncify import.
+- **Single-player.** The network code runs only from `start_winsock` 0x8ae260 and the first socket open
+  (research note 2026-10-27, section 5). So a game with no network session makes none of these calls. But see C144: the
+  network session itself is now available to everyone.
+
+## C144: the in-tab network is not gated, so Start Network Game now works in every browser tab
+
+- Commit: 35261052 (`CMakeLists.txt`:1043 links `host/net_web.c` into every web engine).
+- File: `src/recomp_rt/host/net_web.c` (`hn_bind`, `hn_listen`, `hn_connect`, all with no check of
+  `Module.cmOnline.enabled()`).
+- What goes wrong:
+  - The game's loopback test 0x8af290 (bind 127.0.0.1:6667, listen, connect) decides whether network play is on for
+    the session (`start_network_session` 0x7ff59b..0x7ff5c9).
+  - On main the web build used `net_posix.c` over Emscripten's sockets. Main's CMake comment says "a page opens none:
+    the online games are not offered there". As I read Emscripten's SOCKFS, `listen` is refused outside Node, so the
+    test failed and network play was off.
+  - `net_web.c` answers bind, listen and connect in memory for every page, so the test now passes everywhere:
+    - with no `CM_ONLINE_URL` (the main site today);
+    - for a signed-out or free player.
+  - Start Network Game then runs the original's network game, alone in the tab, on the adapter 10.66.66.1. Its saves
+    are network-game saves.
+  - The gate (`enabled()`) only stops the lobby, the relay and the invite.
+- Failure scenario: a free player on cm0102.app, where `CM_ONLINE_URL` is unset, clicks Start Network Game.
+  - On main this fails as before.
+  - On this branch a network game starts that no friend can ever join.
+  - That is a new feature reached outside early access (CLAUDE.md: every new feature is Club Legends' first), and a
+    change in what every player sees, which the spec rules out ("Single-player never touches this code"; "on only where
+    the server names a lobby").
+- Severity: P2.
+- Suggested fix and test:
+  - Make the virtual network answer only when the page enables it. For example, `hn_bind`/`hn_listen`/`hn_connect`
+    return WSAENETDOWN (10050) when `js_lobby_enabled()` is 0, which keeps main's behaviour.
+  - Test first: in `tests/online/browser_two_pages.mjs`, or a small page run with `info.online` unset, click Start
+    Network Game. Expect the same refusal as on main. Today it starts.
+  - Also confirm main's behaviour by the same run against main's engine, because my reading of SOCKFS is unverified
+    here.
+
+## C145: a host who closes the tab is never taken out of the lobby, so friends wait 10 minutes for nothing
+
+- Commit: d35f6f77.
+- File: `web/loader.js`:1962..1972. `createOnline` is made, but nothing calls `online.stop()` (or `lobbyClose`) on
+  `pagehide`/`beforeunload`.
+- What goes wrong:
+  - When the host's tab closes, its relay WebSocket ends with a code other than 1000 (1001 going away, or none).
+  - The relay takes any code but 1000 from a `resume=1` host as "host away" (`online.mjs`, HOST_AWAY_SECONDS 600).
+  - So the friends see "The host has paused the game" for 10 minutes before the game goes. The lobby entry lives on
+    until its heartbeat timeout.
+  - `stop()` exists for this, and `lobbyClose` already uses `keepalive` on its DELETE.
+- Failure scenario: a Club Legend hosts, plays with a friend, then closes the tab. The friend sees "paused" for 10
+  minutes instead of "The host left the game".
+- Severity: P3. The spec's "Leave the network game?" on close may be slice 3's. If so, say it there and this is
+  Accepted.
+- Suggested fix: on `pagehide`, call `online.stop()`. It sends the DELETE with keepalive and closes the relay socket with
+  1000. A test in `onlinepage.test.js` can check that `stop()` sends the DELETE and a 1000 close.
