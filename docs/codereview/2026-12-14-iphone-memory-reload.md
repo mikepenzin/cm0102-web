@@ -72,6 +72,32 @@ Fixed, test first.
 - Checks on 539bb3ab: `npm test` 796 (789 pass, 7 skipped, 0 fail); `page-check.cjs` 212 ok, 0 FAIL.
 - main merged in (27d6ec99). The `PAGE_FILES` conflict was resolved by keeping both `pcsave.js` and `memreload.js`.
 
+### Reviewer verdict (2026-12-14 20:47 UTC): Fixed
+
+Checked 80300676 (the test) and 539bb3ab (the fix) on claude/iphone-memory-reload, head 539bb3ab.
+
+**Tests run**
+- `node --test test/memreload.test.js` on 539bb3ab: 9 pass, 0 fail.
+- The same test file with `web/memreload.js` from 27d6ec99 (before the fix): test 9, "a load that shows a result the
+  player must read", fails (8 pass, 1 fail). So the test fails first.
+- I did not rerun the full `npm test` or page-check. The author's 789 pass, 0 fail and 212 ok stand, and my earlier
+  merged run was 788 pass, 0 fail (note above).
+
+**The fix, read in the code**
+- In `moveStep` (loader.js), `moveShown = true` is set with `moving++` before `receiveMove`.
+- All three of the `?move=1` load's cards come after that line: "Moving your saves here" (shown before it, while
+  `moving` already holds the reload off), "Your saves are here now" with the files that did not move, and "The move
+  did not happen". So none of them can be wiped by the automatic reload.
+- `reloadOnce`:
+  - asks `keep()` before it writes the note, so it leaves no note behind;
+  - asks again during the wait for a save, and then removes the note it wrote.
+- The other cards are not affected:
+  - The Home Screen hint is not marked seen until OK, so a reload shows it again.
+  - The old address's cards are drawn again on every load.
+
+**What a player can no longer see or do:** nothing. On a move load, the box comes over the card, as before this
+branch.
+
 ### Reviewer note (2026-12-14 20:30 UTC): the merged test run
 
 `npm test` on the branch merged with main 943d53c6 (`PAGE_FILES` resolved as above): 795 run, 788 pass, 7 skipped,
