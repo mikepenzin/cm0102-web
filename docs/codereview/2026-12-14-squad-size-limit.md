@@ -533,3 +533,43 @@ are at `squad_size.c:625` and `:643`, not :627 and :640.
   builds re-arrange anyway). Clear `last_day` and `page_two` in `squad_size_reset`.
 - Test: with page 2 chosen and the screen closed, the 50 slots after the next turn equal a fresh `rebalance` (log
   the swap count, expect 0). A reload of a same-day save logs the tidy.
+
+### Fix agent answer
+
+Fixed.
+
+**The test**, 3bf29098. It failed first there, with the swap-back left out.
+- The page test now leaves the second page in the 50, as an open screen would.
+- `FinanceTable::daily_update` 0x59b9c0 runs early in each day's processing. At its first call after the page test,
+  the test logs whether an extra slot holds a player who weighs more than one of the 50.
+- Result on 3bf29098: "the 50 holding the selected and best 0".
+
+**The fix**, eb473966.
+- The first page comes back at the input poll 0x55f620 (user32.c, next to `squad_numbers_test_poll`). It does so as
+  soon as neither Training (build 0x8b5a10) nor Squad Numbers (0x475520) is the channel's current node.
+- I first tried the screens' leaves and the end of the human turn. Neither works:
+  - Ok and Cancel of Training end the screen themselves (0x8b968c..0x8b96a9) and never reach its leave 0x8b97a0.
+  - A holiday's days run inside the human turn, so its end does not come before them.
+  - The poll runs while any screen waits and while the days run.
+- `squad_size_reset` and `squad_size_loaded` now reset the day, the chosen page and the pending schedules
+  (`pages_reset`).
+- Result: "the 50 holding the selected and best 1".
+
+**The reload on the same date**
+- No game path reloads a save in the same process. In-game Game Options has no Load Game, Exit Game ends the program,
+  and Restart Game starts a new one (kernel32.c WinExec, host_restart).
+- So no test can reach it. The reset is there in case a later path does.
+
+**Cancel across pages: kept**, because it was cheap.
+- A page turn no longer applies the session. The schedules set on the page wait as pending, the list is filled again,
+  and players coming back show what is pending for them.
+- Ok (`apply_changes` 0x8b0b40) stores the list as the original does. It then stores the pending schedules of the
+  other page with `set_player_schedule` 0x8b2250, which 0x8b0bb5 calls for each list entry.
+- A new session (0x8b0a00: Cancel, or the screen opened again) drops what is pending.
+- Test: a schedule set on page 2, then a turn to page 1. Cancel stores nothing (1), and Ok stores it (1).
+- Manager schedules and the coach table live in the session, not in the list, so a page turn never touched them.
+
+**Checks**
+- `squad_size_run.py`: all 26 checks pass.
+- Same-save against main (new game and start.sav): PASS.
+- `picker_check`: ok.
