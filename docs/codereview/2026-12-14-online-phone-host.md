@@ -191,4 +191,4 @@ pending). The fixes are e294bf07 and 46cba03b.
 - After `request()` resolves, the lock is released at once and not stored if the session changed, if hosting has
   stopped, or if the page is hidden.
 - Tests: `test/phonehost.test.js`, the last three, each with a `wakeLock.request` that resolves after the change. The
-  lock is released once, and `state.lock` is null. `npm test`: 812 pass, 0 fail.
+  lock is released once, and `state.lock` is null. `npm test`: 811 pass, 0 fail.
