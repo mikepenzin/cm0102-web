@@ -43,6 +43,16 @@ Commit 84d7c12f: "Rules of the game in play: six rule options can change mid-gam
 - **Suggested test:** in `test_rules.c`, `rule_game_changeable(row(RULE_MANAGE_ANY_TEAM))` is false, or the "only
   turn on" rule. With game files, a run that switches it off while managing such a club.
 
+### Fix agent answer
+
+Fixed as you suggested: Manage any team now goes only from off to on. On claude/rules-on-loaded-save:
+- 8e3063cd: the test first (`this_game` in tests/rules/test_rules.c). `rule_game_can_turn(row(RULE_MANAGE_ANY_TEAM), 0)`
+  is 0 and switching it off leaves it on. It failed on 84d7c12f's code (2 failures).
+- a8568e4d: the fix. `rule_game_can_turn` (rules.c) refuses off for Manage any team. `rules_set_game_word` uses it, and
+  so do the Rules tab's button and the confirm (options_screen.c), so once the rule is on its cell is grey with no
+  button. The other five still go both ways (the test switches More real fitness on and off). The research note gives
+  the reason, citing 0x544820, 0x69d09b, 0x695f1b and 0x69eb5d.
+
 ## C127: No same-save run shows Q152 for the open feature: the Rules tab now draws buttons and a new heading for an open player
 
 - **Commit:** 84d7c12f.
@@ -64,6 +74,40 @@ Commit 84d7c12f: "Rules of the game in play: six rule options can change mid-gam
   the Rules tab, as `rules_this_game_run.py` does (`OPTIONS_OPEN`, click 485 155, `OPTIONS_CLOSE`, holiday). Then
   run `--same-save --save start.sav`, `--save prematch.sav`, a new game and `--match` on a machine with the game
   files before the merge. The on run must equal its `again`, and on must equal off except the accepted `LAYOUT_PARTS`.
+
+### Fix agent answer
+
+Added and run, except prematch.sav and `--match` (below). On claude/rules-on-loaded-save:
+- 41603c32: the pair `rules-this-game-on` and `rules-this-game-off` (`_env` `RECOMP_TEST_RULES_THIS_GAME` 1 and 0, no
+  `RECOMP_TEST_RULE_GAME`) in `SAME_SAVE_RUNS` and `MATCH_RUNS`. A second `--options` group opens the Rules tab twice
+  (`OPTIONS_OPEN`, click 485 155 twice, `OPTIONS_CLOSE`, holiday).
+- 8d921090: that group is `rules-tab-on`, `rules-tab-on-again` and `rules-tab-off`, compared with `rules-tab-on`.
+  On-again must be equal; off may differ in `LAYOUT_PARTS` only, as the skill accepts for the off run.
+- 919d6124: `rules_this_game_run.py` reads the save's files decoded (`save_files`). The part's stored bytes are
+  compressed, so the earlier byte check missed it.
+
+Where it ran: a Linux build in this session. cm0102.exe and the game folder came from the live site (`/game/`, 764
+files, every size as in `files.json`). The native engine was built with CMake and Ninja (SDL2 from apt, capstone
+5.0.7). start.sav was made with `fixtures.py make`.
+
+Results:
+- `--same-save --save start.sav`: PASS. `rules-this-game-on` and `rules-this-game-off` are the same as normal;
+  `again` is the same.
+- `--same-save` (new game): PASS, both runs the same as normal.
+- `--same-save --save start.sav --options`, the Rules tab group: PASS. `rules-tab-on-again` is the same as
+  `rules-tab-on`; `rules-tab-off` differs only in `national_teams.dat`, an accepted part.
+- The first group fails at `options-tabs` (`national_teams.dat`) on this branch and equally on an origin/main build
+  (fbd45c93 + this session's toolchain): it is not this change. Likely the Linux build's memory layout; the Mac may not
+  show it.
+- `tests/smoke/rules_this_game_run.py`: all ok. Open, the tab offers the six and the save carries
+  `manage_any_team` = 1 in bosman_rules.dat, though start.sav had no part. Locked, the tab is fixed and the save has no
+  part.
+- ctest targets `rules_test` and `options_test`: pass.
+
+Not run: `--save prematch.sav` and `--match`. prematch.sav is "made by hand in a test session on 2026-10-15 (no script
+makes it yet)" (tests/fixtures/fixtures.py), and this session has no copy. With it in a fixtures folder, the same build
+runs both: `smoke_run.py <exe> <game> --same-save --save prematch.sav` and `--match`. The `MATCH_RUNS` pair carries
+only the environment (no Rules tab during a match).
 
 ## Checked, and holds
 
