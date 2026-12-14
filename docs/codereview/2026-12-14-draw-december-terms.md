@@ -106,3 +106,9 @@ record. This branch must be live before the reminder window opens (5 days before
   fails 4, cloudend.test fails 1, christmas.test fails 1. These are the new tests.
 - CI run 49273788457 on 552d1fbd was still in progress when this was written.
 - Not run: draw-check, cloud-check and christmas-check (the author ran them). The branch changes no page script.
+
+### Reviewer note (correction, appended)
+
+Line references in C124 and C125:
+- C124: cloudend's `deleteAfter` check is `web/cloudend.mjs:62`, not `:63`. Its `terms` check is `:64`.
+- C125: `keepUntil` is computed at `web/draw.mjs:294-295`; the late admin draw is `:185-187`.
