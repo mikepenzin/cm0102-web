@@ -194,3 +194,27 @@ Checked e287aa58 (`.github/workflows/link-app.yml`).
   playing.
 - A UI test with a delayed Join answer is required, for example in `tests/online/link_ui_check.mjs` with the faked
   `join` resolving late.
+
+### Fix agent answer
+
+Fixed. The test came first, then the fix, on claude/link-app-windows:
+- cd0efea3: two new steps in `tests/online/link_ui_check.mjs`. In both, the faked `join` waits until the test settles
+  it. A link to game B arrives while Join on game A waits. While waiting, the window must keep A ("Tonight"), call no
+  `open_code` for B and ask nothing.
+  - Join succeeds: the play view says A, then the question about B. Stay keeps A, and nothing stops.
+  - Join fails: the game view keeps A with "Wrong game password.", then the question about B. Open goes to B.
+  - Both steps failed on e287aa58. The four C149 steps still passed.
+- 1c63176d: the fix (`desktop/ui/app.js`, `index.html`, `style.css`).
+  - `join` keeps the game it joins in a local (`chosen`) and names the play view after it.
+  - While Join waits (`joining`), a link is only held (`heldLink`). Another game is off.
+  - Once Join settles, the held link is asked about (`ask`).
+    - After a good Join: "Open B, hosted by …? You leave the game you are in.", with Leave and open or Stay.
+    - After a failed one: "Open B, hosted by …?", with Open or Stay.
+  - The question now sits above the views, so it shows in both.
+  - `open_code` (the app's chosen game) is called only on Leave and open, or Open.
+- All six steps pass, locally and in CI run 49400994025 (test, windows: success; release: skipped).
+
+One difference to settle: after a failed Join, the orchestrator's message asked for the question, and this file's
+"What the owner expects" says the held link opens as when not playing. I followed the message: the friend sees why
+Join failed before the window moves. If the owner wants the direct open, it is a one-line change in `join`'s
+`finally` (`openCode(url)` in place of `ask(url)` when `playing` is false) and the second step's last lines.
