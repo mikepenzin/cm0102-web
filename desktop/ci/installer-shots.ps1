@@ -14,6 +14,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
 }
 "@
 [void][W]::SetProcessDPIAware()
@@ -100,6 +101,11 @@ function Texts($win) {
   ($win.FindAll($Tree::Descendants, $c) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | '
 }
 
+# The runner's own console window covers the desktop: minimised for the pictures.
+foreach ($w in Top-Windows) {
+  if ($w.Current.Name -like '*hosted-compute-agent*' -or $w.Current.Name -like '*GitHub\Host*') { [void][W]::ShowWindow([IntPtr]$w.Current.NativeWindowHandle, 6) }
+}
+Start-Sleep 1
 $vs = [Windows.Forms.SystemInformation]::VirtualScreen
 Note "screen $($vs.Width)x$($vs.Height); session $([Diagnostics.Process]::GetCurrentProcess().SessionId); user $env:USERNAME"
 Shot 'desktop-before'
@@ -110,8 +116,9 @@ Copy-Item $Installer $copy -Force
 Set-Content -Path $copy -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/mikepenzin/cm0102-web/releases/"
 $before = @(Top-Windows | ForEach-Object { $_.Current.Name })
 Note "windows before: $($before -join ', ')"
-$proc = Start-Process -FilePath $copy -PassThru
-Note "started the installer (process $($proc.Id))"
+# Through Explorer, as a double-click: a security prompt then waits for its click without holding this script.
+Start-Process -FilePath explorer.exe -ArgumentList "`"$copy`""
+Note "opened the installer through Explorer"
 
 $setup = $null
 $end = (Get-Date).AddSeconds(60)

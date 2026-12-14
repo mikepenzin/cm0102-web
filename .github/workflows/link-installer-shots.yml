@@ -45,6 +45,7 @@ jobs:
         run: Set-DisplayResolution -Width 1600 -Height 900 -Force
       - name: Run the installer with its window and take the pictures
         shell: powershell
+        timeout-minutes: 10
         run: |
           $exe = Get-ChildItem desktop/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop/ci/installer-shots.ps1 -Installer $exe.FullName -Out "$env:RUNNER_TEMP\shots"
