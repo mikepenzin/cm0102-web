@@ -452,7 +452,84 @@ The test failed first on f407463d (2152d096): "no line" for all three checks.
 test cannot reach it on screen. Its page goes through the same `arrange_page` as Training's, and the number path is
 the screen's own 0x85a850.
 
+### Reviewer verdict (2026-12-14 20:35 UTC): Fixed
+
+Commits checked: 2152d096 (the test), 7d4481a2 (the fix) and 1481695d (the spec), on claude/squad-size-limit head
+1481695d. I had no game files or emsdk here, so I ran no engine build, smoke run or same-save. This verdict comes from
+reading the code against the disassembly. The author's runs stay the author's.
+
+- **The fringe is reachable.**
+  - Training: the wrap of `collect_squad_schedules` (squad_size.c:807) arranges the page before the original fills
+    the session. 0x8b3410 reads the club through 0x541f90 (0x8b34a7) and writes 50 entries (`mov [esp+0xc],0x32`,
+    0x8b34bd).
+  - Squad numbers: the build 0x475520 is wrapped the same way (squad_size.c:866).
+  - With the second page chosen, up to 25 extra-slot players take slots of the 50 that no tactic selects
+    (`arrange_two`, squad_size.c:748). So C141's young prospect is on a screen again, and the test asserts it.
+- **Training edits before a page turn.**
+  - `apply_changes` 0x8b0b40 copies the ten schedules (session +0xfa, 0x9b bytes each, 0x8b0b51..0x8b0b97). It then
+    stores each of the 50 entries' schedule byte through 0x8b2250 (0x8b0ba4..0x8b0bbe).
+  - The wrap calls it before the refill (squad_size.c:851), so nothing set on page 1 is lost when the page turns.
+  - The refill writes only the 50 entries, so the session's schedules at +0xfa stay as edited.
+  - What a player can no longer do: on a club over 50, **Cancel** no longer undoes edits made before a page turn,
+    because the turn has applied them. This is minor and part of the owner's option A. I note it here, not as a
+    finding.
+- **At 50 nothing runs.**
+  - `sides` is 0, so every new wrap falls straight through to the original (`if (!sides ...)`).
+  - `arrange_page` is skipped.
+  - `strips_high` is `squad_size_limit(club) > 50`, which is 0 at 50.
+  - The author's same-save at 50 passing agrees.
+- **Squad numbers screen** (not tested on screen).
+  - The input wrap only flips `page_two` and answers REBUILD. The build then re-arranges.
+  - Auto (0x859fe0) restores page 1 around the original's numbering and puts page 2 back (squad_size.c:897), so no
+    number is used twice across the pages. That reads right.
+  - The screen's clicks remain untested, as the answer says.
+- **The once-a-day swap.**
+  - The team pick is safe: `squad_size_pick_before` still tidies and swaps before every pick.
+  - But the swap no longer runs between the human's last screen and the day's processing. Before 7d4481a2 it ran on
+    every turn, so the day always started from the best 50. This opens a new finding: C148 (P3).
+
+C141 is Fixed. C148 is new.
+
 ### Reviewer note (2026-12-14 18:44 UTC): line numbers in C139 and C140
 
 On 3ca6395b, the `has_twice(staff_ids, players)` call of C139 is at `squad_size.c:381`, not :385. The two reads of C140
 are at `squad_size.c:625` and `:643`, not :627 and :640.
+
+## C148: the second page of the screens stays in the 50 slots through the day's processing
+
+- Commit: 7d4481a2 (claude/squad-size-limit, head 1481695d).
+- Where: `src/recomp_rt/win/squad_size.c:1205-1211` (`squad_size_turn`: tidy and swap only when the game date
+  changes), with `:729` (`page_two`, never reset) and `:765-771` (`arrange_page`).
+- Severity: P3. Only clubs over 50 are affected; at 50 nothing runs.
+
+**What goes wrong**
+- On page 2, the 50 slots hold the extra-slot players in place of the 50's lowest non-selected players.
+- Nothing swaps them back when the human leaves the screen:
+  - the next swap is the turn of the next game date, after the day has been processed;
+  - `squad_size_pick_before` covers only match picks.
+- So the day is processed with page 2 in the 50. Before 7d4481a2 the turn swapped on every call, so the day always
+  started from the best 50.
+- Readers of the 50 during the day (the spec's own list, "What still reads the 50 only") then see the fringe in
+  place of the best unselected players. One example: `game_update_squad_relationships` 0x5d6d10 draws two random
+  slot indices of the 50 (`call 0x90cfc0` with 50, then `[club + 0xd7 + i*4]`, 0x5d6d37..0x5d6d4f). Others are
+  0x541f90's callers such as `select_euro_registered_players` 0x85aae0 (0x85ab0a), the club strength score 0x4c0720
+  and the finance events 0x59ed70.
+- `page_two` also stays set. The next opening of Training or Squad Numbers arranges page 2 again, and the day after
+  that is processed the same way.
+- `last_day` is a function static that `squad_size_reset` does not clear. A second game, or a reload of a save on the
+  same game date (a common "reload after a bad result"), skips that day's tidy and swap. The 50 then stay as the save
+  wrote them, page 2 included if the save was made on page 2.
+
+**Failure scenario**
+- A club at the 75 limit, 70 players.
+- The human opens Training, presses "Players 51-75", sets a youngster's schedule, goes back and presses Continue.
+- That day's relationships, unrest and any Euro registration are worked out over a 50 holding all 20 fringe players
+  and missing 20 senior non-selected ones.
+- Without the visit, the same day would have run over the best 50: the game's result now depends on which screen the
+  human last opened.
+
+**Suggested fix**
+- Swap back to page 1 when a page-screen is left, or at the turn whenever neither screen is open (the screens'
+  builds re-arrange anyway). Clear `last_day` and `page_two` in `squad_size_reset`.
+- Test: with page 2 chosen and the screen closed, the 50 slots after the next turn equal a fresh `rebalance` (log
+  the swap count, expect 0). A reload of a same-day save logs the tidy.
