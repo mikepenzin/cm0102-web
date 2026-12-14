@@ -218,3 +218,34 @@ One difference to settle: after a failed Join, the orchestrator's message asked 
 "What the owner expects" says the held link opens as when not playing. I followed the message: the friend sees why
 Join failed before the window moves. If the owner wants the direct open, it is a one-line change in `join`'s
 `finally` (`openCode(url)` in place of `ask(url)` when `playing` is false) and the second step's last lines.
+
+### Reviewer note (2026-12-14 21:53 UTC): "What the owner expects", after a failed Join
+
+The finding above says that after a failed Join the held link "opens as when not playing". That was my own addition:
+the owner's words, through the orchestrator, were "keep the original selection until Join settles, then show the
+switch prompt", with no exception for a failed Join. So the expected behaviour after a failed Join is the switch
+prompt (Open or Stay), as the author built it. The text above stays as written (append only); this note replaces that
+one line.
+
+### Reviewer verdict (2026-12-14 21:53 UTC): Fixed
+
+Checked cd0efea3 (the test) and 1c63176d (the fix) on claude/link-app-windows, head 1c63176d.
+
+**Tests run**
+- `NODE_PATH=$(npm root -g) node tests/online/link_ui_check.mjs` on 1c63176d: all six steps ok, including the two
+  delayed-Join steps.
+- The same check with `desktop/ui` (app.js, index.html, style.css) from e287aa58: the two delayed-Join steps fail, and
+  the four C149 steps pass. So the test fails first.
+- CI run 49400994025 on 1c63176d: success.
+
+**Read in app.js**
+- `join` keeps `chosen` and names the play view after it.
+- While `joining`, `onLink` only sets `heldLink`. No `open_code` is called, so the app's chosen game stays A, and Back
+  is disabled.
+- After Join settles, the held link goes to `ask`:
+  - with Leave and open after a good Join;
+  - with Open or Stay after a failed one (the note above).
+- `open_code` runs only from those buttons.
+- Several links during one Join keep the last one, which is fine.
+
+**What a player can no longer see or do:** nothing.
