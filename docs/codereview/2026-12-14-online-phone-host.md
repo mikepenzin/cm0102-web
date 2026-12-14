@@ -192,3 +192,59 @@ pending). The fixes are e294bf07 and 46cba03b.
   stopped, or if the page is hidden.
 - Tests: `test/phonehost.test.js`, the last three, each with a `wakeLock.request` that resolves after the change. The
   lock is released once, and `state.lock` is null. `npm test`: 811 pass, 0 fail.
+
+### Reviewer verdict (2026-12-14 23:11 UTC): Fixed
+
+Checked 692d6654 and e29a0b90 (the tests) and e294bf07 and 46cba03b (the fixes) on claude/online-phone-host, head
+46cba03b.
+
+**Tests run**
+- `node --test test/phonehost.test.js` on 46cba03b: 12 pass.
+- With `phonehost.js` from 1b84461e: the three C156 tests fail (9 pass, 3 fail).
+- With `phonehost.js` from e294bf07: the `stop()` test fails (11 pass, 1 fail).
+- So each test fails first.
+
+**Read in the code**
+- `keepAwake` takes `state.session` before the await (phonehost.js:45).
+- A lock granted after a change of hosting, a hide or `stop()` is released at once and not kept (:49).
+- The owner's scenario (the game ends while the request is pending) is covered.
+
+The fix opens a smaller case, logged as C157 below: a host who hides and comes back while the request is pending ends
+up with no lock.
+
+## C157: a host who hides the page and comes back while the wake-lock request is pending keeps no lock
+
+- Commit: e294bf07 (claude/online-phone-host, head 46cba03b).
+- Where: `web/phonehost.js:49` (the late lock is released when `session !== state.session`), with `:72` (each hide
+  adds 1 to the session) and `keepAwake`'s early return while `state.asking`.
+- Severity: P3. The screen can lock while the phone hosts, which pauses the game for the friends. That is what the
+  wake lock is there to stop.
+
+**What goes wrong**
+- While the phone hosts, a request is pending (at the start of hosting, or after a return to the page).
+- The host hides the page and comes back before the browser answers:
+  - The hide adds 1 to the session.
+  - The return calls `keepAwake()`, which returns at once because `state.asking` is still true.
+- The first request then resolves. Its session no longer matches, so the lock is released and not kept. No new
+  request follows:
+  - `tick` asks only when hosting starts;
+  - `onVisibility` asks only on the next change of view.
+- So the page hosts, in view, with no lock. `noLock` stays false, so the Auto-Lock note does not show either.
+- Before e294bf07 the late lock was kept, which was right in this case.
+
+**Failure scenario**
+- A probe test, not committed, on 46cba03b:
+  - an Android host;
+  - `tick()` (request 1 pending);
+  - `doc.set(true)`, then `doc.set(false)`;
+  - grant request 1;
+  - `tick()` three times.
+- Result: one request in all, and `state.lock` is null ("requests 1 lock false").
+- On a phone: the host glances at a message during the first second of hosting. The screen then turns off at its
+  Auto-Lock time, and the friends get "the host has paused".
+
+**Suggested fix**
+- When a late lock is let go and the page still hosts, is in view and is not stopped, ask again after `state.asking`
+  is cleared. For example, in `finally`, call `keepAwake()` when hosting, visible, not stopped and no lock is held.
+- Or keep the lock when only hides changed the session and the page is visible and hosting again.
+- Test: the probe above, asserting that a lock is held at the end.
