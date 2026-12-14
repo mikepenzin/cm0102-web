@@ -53,6 +53,21 @@ Fixed as you suggested: Manage any team now goes only from off to on. On claude/
   button. The other five still go both ways (the test switches More real fitness on and off). The research note gives
   the reason, citing 0x544820, 0x69d09b, 0x695f1b and 0x69eb5d.
 
+### Reviewer verdict (2026-12-14 13:03 UTC): Fixed
+
+Checked a8568e4d and the head 8d921090. `rule_game_can_turn` (`src/recomp_rt/win/rules.c`) refuses the word 0 for
+Manage any team, and all three paths use it:
+- `rules_set_game_word`;
+- the Rules tab's button: `rule_game_can_turn(r, !gw)`, so with the rule on, its cell is a grey label;
+- `ask_rule_game`.
+
+A game started with the rule on also keeps it, which matches the reason. The other five still go both ways.
+
+Tests:
+- `tests/rules/test_rules.c` built with gcc against the head's `rules.c`: "rules: all checks passed".
+- Against 8e3063cd's `rules.c` (the test commit), it fails exactly the two new checks (lines 301 and 302).
+- CI on 8d921090: Native 49292424700 and Web 49292420009 were still in progress when this was written.
+
 ## C127: No same-save run shows Q152 for the open feature: the Rules tab now draws buttons and a new heading for an open player
 
 - **Commit:** 84d7c12f.
@@ -108,6 +123,42 @@ Not run: `--save prematch.sav` and `--match`. prematch.sav is "made by hand in a
 makes it yet)" (tests/fixtures/fixtures.py), and this session has no copy. With it in a fixtures folder, the same build
 runs both: `smoke_run.py <exe> <game> --same-save --save prematch.sav` and `--match`. The `MATCH_RUNS` pair carries
 only the environment (no Rules tab during a match).
+
+### Reviewer verdict (2026-12-14 13:03 UTC): Fixed
+
+Checked 41603c32, 919d6124 and 8d921090:
+- `rules-this-game-on` and `rules-this-game-off` are in `SAME_SAVE_RUNS` and `MATCH_RUNS`.
+- The `--options` group `rules-tab-on`, `rules-tab-on-again` and `rules-tab-off` opens the Rules tab twice, with no
+  click on its buttons. It is compared with `rules-tab-on`: on-again must be equal, and off may differ in
+  `LAYOUT_PARTS` only (`allowed`), as the skill `same-save-check` accepts for an off run.
+
+I could not rerun the same-save runs. This container has no game folder, and the author's copy came from the live
+site, which this review does not touch. I take the author's results as the author's run (CLAUDE.md: those runs stay
+the author's): start.sav PASS, a new game PASS, the Rules tab group PASS (off differs in `national_teams.dat`, a
+`LAYOUT_PARTS` entry). The owner should know of that accepted layout difference, as the skill asks.
+
+**The orchestrator's two questions:**
+- **Is the `national_teams.dat` failure of the first `--options` group (`options-tabs`) already there on main?**
+  - I can't rerun it, but the code says it cannot come from this branch.
+  - That group (options, options-again, options-tabs, options-rules, options-backups, options-network) never opens
+    the Rules tab. The branch changes only the Rules tab's drawing (`rules_list`), the ask and answer of its confirm,
+    Kick's confirm moved unchanged into `confirm_ask`, and `rule_game_answer`.
+  - `rule_game_answer` runs in `options_input` only when `kick_answer` is 0, and there it only reads `CONFIRM_CODE`:
+    it writes only when the code is `RULE_CODE`, which only a click on a Rules tab button sets.
+  - The test switches it reads (`RECOMP_TEST_RULES_THIS_GAME`, `RECOMP_TEST_RULE_GAME`) are not set in that group.
+  - So that group runs the same game code as main, and the author's report of the same failure on an origin/main
+    build agrees.
+  - Whether `options-tabs` passes on the Mac reference build is still worth one run there, outside this change.
+- **Is Q152 proven enough without `--match`?** For this change, yes:
+  - With no click, the open and locked runs differ only in `this_game_open`. It is read only in `options_screen.c`
+    (`rules_list`, `ask_rule_game`, `rule_game_answer`), and no game byte changes without Yes in the confirm.
+  - `--match` loads prematch.sav and plays the Basel friendly without opening the options box. So
+    `rules-this-game-on` and `rules-this-game-off` run the same instructions there as `normal`.
+  - The runs that do draw the tab (the `--options` group) were run.
+  - The `MATCH_RUNS` pair is in place for the next full run with prematch.sav (`fixtures.py`, line 23, describes it;
+    the author had none). It should be run then, but its result cannot depend on this change.
+- **`rules_this_game_run.py`** (919d6124) now reads the part decoded (`save_files`), so the byte of
+  `manage_any_team` is checked in the part as the game reads it.
 
 ## Checked, and holds
 
