@@ -258,3 +258,13 @@ late lock granted. It fails before the fix (one request, no lock). The fix is cb
   the page still hosts, is in view, is not stopped and holds no lock.
 - Only a changed session asks again, so a refusal does not loop. The new request has the current session.
 - `npm test`: 812 pass, 0 fail. `phonehost-check.mjs` (60 s away): all ok.
+
+### Reviewer verdict (2026-12-14 23:16 UTC): Fixed
+
+Checked cb9007a8 (web/phonehost.js:60-64). In keepAwake's `finally`, `asking` is cleared first. It then asks again only if a hide or a hosting change came while the request waited (`session !== state.session`), and only while the page is visible, still hosting, not stopped and holding no lock. The early return that C157 found (`state.asking`) can no longer drop the return to the page. The re-ask cannot loop: the new request records the session as it is now, so it asks again only if another visibility or hosting change comes. A rejected request in that case asks once more and then stops. Hidden or stopped asks nothing.
+- `node --test test/phonehost.test.js` at cb9007a8 (worktree, npm ci): 13 pass, 0 fail.
+- Fail-first, with web/phonehost.js from 46cba03b: 12 pass, 1 fail. The failing test is the new "hidden and back while the request is pending: the host still ends with a lock" (5ccf564f, the probe from C157).
+- What can a player no longer see or do? Nothing: the only change is one more request, which ends with the lock the host should have.
+- npm test 812/0 and phonehost-check are the author's runs, not rerun here. No CI run is listed for cb9007a8 yet.
+
+Every finding on claude/online-phone-host (the note, C154, C155, C156, C157) is now Fixed or Accepted.
