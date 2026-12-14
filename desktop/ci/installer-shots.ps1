@@ -95,6 +95,11 @@ function Click($el) {
     [U.M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [U.M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   }
 }
+# Any element (button, link, text) with this exact name, or null.
+function Named($win, [string]$name) {
+  $c = New-Object Windows.Automation.PropertyCondition $UIA::NameProperty, $name
+  try { $win.FindFirst($Tree::Descendants, $c) } catch { $null }
+}
 function Front($win) { try { [void][W]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle); $win.SetFocus() } catch {} }
 function Texts($win) {
   $c = New-Object Windows.Automation.PropertyCondition $UIA::ControlTypeProperty, ([Windows.Automation.ControlType]::Text)
@@ -104,6 +109,12 @@ function Texts($win) {
 # The runner's own console window covers the desktop: minimised for the pictures.
 foreach ($w in Top-Windows) {
   if ($w.Current.Name -like '*hosted-compute-agent*' -or $w.Current.Name -like '*GitHub\Host*') { [void][W]::ShowWindow([IntPtr]$w.Current.NativeWindowHandle, 6) }
+}
+# Set-DisplayResolution can leave System Properties open.
+foreach ($w in Top-Windows) {
+  if ($w.Current.Name -eq 'System Properties') {
+    try { $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close() } catch {}
+  }
 }
 Start-Sleep 1
 $vs = [Windows.Forms.SystemInformation]::VirtualScreen
@@ -128,14 +139,21 @@ while (-not $setup -and (Get-Date) -lt $end) {
   foreach ($w in Top-Windows) {
     $name = $w.Current.Name
     if ($name -like '*Setup*' -and $name -like '*Link*') { $setup = $w; break }
-    if (-not $warned -and ($name -like '*protected your PC*' -or $name -like '*Security Warning*' -or $name -like '*SmartScreen*' -or (Button $w 'Run anyway') -or (Button $w 'More info'))) {
+    # SmartScreen's window has no title; its "More info" is a link.
+    if (-not $warned -and ((Named $w 'More info') -or $name -like '*protected your PC*' -or $name -like '*Security Warning*')) {
       $warned = $true
       Note "warning window: '$name' texts: $(Texts $w)"
       Front $w; Start-Sleep 1; Shot 'smartscreen' $w
-      $more = Button $w 'More info'
-      if ($more) { Click $more; Start-Sleep 1; Shot 'smartscreen-more-info' $w }
-      $run = (Button $w 'Run anyway'); if (-not $run) { $run = Button $w 'Run' }
-      if ($run) { Click $run; Note "clicked $($run.Current.Name)" }
+      $more = Named $w 'More info'
+      if ($more) {
+        Click $more
+        $run = Wait-For { Named $w 'Run anyway' } 10
+        Shot 'smartscreen-more-info' $w
+        Note "after More info: $(Texts $w)"
+      } else {
+        $run = Button $w 'Run'
+      }
+      if ($run) { Click $run; Note "clicked $($run.Current.Name)" } else { Note 'no Run anyway button found' }
     }
   }
 }
