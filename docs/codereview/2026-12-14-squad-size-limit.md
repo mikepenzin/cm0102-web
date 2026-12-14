@@ -614,3 +614,14 @@ same-save and picker_check stay the author's. This verdict comes from reading th
 - I could not settle by reading which of these happens, and the test leaves the screen first.
 - A cheap guard for both: call `first_page_back()` at the start of the day's processing (the 0x59b9c0 wrap the test
   already has, or the day loop's entry) instead of in the poll while days run.
+
+### Reviewer note (2026-12-14 21:47 UTC): C148's guard at the start of the day
+
+Checked 94881400 on claude/squad-size-limit.
+- The wrap of `FinanceTable::daily_update` 0x59b9c0 now calls `first_page_back()` while page 2 is arranged, before the
+  original runs. Its callers are 0x5ccb17 and 0x5cda66, both in the day's processing. This answers my note: whatever
+  node is on top when Continue is pressed, the day starts from page 1.
+- The poll still swaps while the days run, but by the author's run, Continue takes Training off the top first, so the
+  swap is done before the first day.
+- The squad_size_run.py and same-save runs are the author's. I could run nothing here.
+- C148 stays Fixed. Every finding of this file (C132 to C134, C139 to C141, C148) is Fixed.
