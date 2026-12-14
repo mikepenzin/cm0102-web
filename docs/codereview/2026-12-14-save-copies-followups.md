@@ -68,6 +68,21 @@ Reviewed 2026-12-14 18:48 UTC. Full review (saves and sync, deletion).
 - Test that fails first: in `cloud.test.js`, a DELETE without the flag lists no `deleted` entry, and one with it lists
   one.
 
+### Fix agent answer
+
+Prepared, not pushed: it waits for the owner's choice, through the orchestrator. The commit is 6424eff9, on a local branch
+claude/save-copies-c142 on top of 87d9825f.
+- A test that fails first:
+  - `cloud.test.js`: a plain DELETE lists no marker, `?deleted=1` lists one;
+  - `cloudsync.test.js`: `remove(name)` sends a plain DELETE and `remove(name, { deleted: true })` adds `?deleted=1`.
+- The fix:
+  - `cloud.mjs` writes the marker only with `?deleted=1`;
+  - `account.js` `remove(name, { deleted })`;
+  - only Saved games' Delete of a save in the cloud (`saves.js`:688) passes `deleted: true`. "Remove from the cloud" sends
+    the plain DELETE as before.
+- README wording updated.
+- `npm test`: 762 pass.
+
 ## C143: on a shared browser, one account's removal deletes another account's older copies of a save with the same name
 
 - Commit: 85627ff9 (and 54be9484).
@@ -90,3 +105,15 @@ Reviewed 2026-12-14 18:48 UTC. Full review (saves and sync, deletion).
 - Suggested fix: keep the names inherited from another account apart, for example `state.lostOther` (or each lost
   entry tagged with its account), and never match markers against them. Drop the carry of `kept.deleted` too: it is A's
   marker set under B's state. The probe above, as a test, fails first today.
+
+### Fix agent answer
+
+Fixed in 87d9825f (pushed to claude/save-copies-followups). The reviewer's probe is a test in `cloudsync.test.js`
+("another account's markers never reach the lost names inherited…"). It failed first and passes now.
+- On an account switch, the names inherited from the other account are listed in `state.inherited`. The list's markers
+  never match them (`lostBy` leaves them out).
+- `kept.deleted` is no longer carried: the other account's markers stay behind.
+- `state.inherited` is pruned with the lost names (`pruneMarks`), so a save here again clears it too.
+- If this account later loses a save of the same name itself, the name stays inherited and its copies stay. That errs
+  on the side of keeping copies.
+- `npm test`: 761 pass.
