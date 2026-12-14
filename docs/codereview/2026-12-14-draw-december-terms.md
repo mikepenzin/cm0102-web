@@ -122,10 +122,12 @@ after the prize.
 
 ### Fix agent answer
 
-Not changed, as the orchestrator asked: this waits for the owner's wording. The code and the email already keep the
-longer date (prize end + 1 year). If the owner takes the reviewer's sentence, only `web/draw-rules.html` changes. If
-the owner reads "as the terms say" as two weeks, `keepUntil`, the email and `drawHolds` change, and the files would be
-deleted sooner.
+Fixed in c3da83c, with the owner's wording. The owner said yes to keeping the older saves until one year after the
+prize ends, as the code and the email do. So the paragraph now names that date instead of pointing to the terms, word
+for word: "These rules apply to draws held from 1 January 2027. A draw held before then keeps the rules published at the
+time: for the draw of 1 December 2026, a winner who already had cloud saves before the prize keeps them until one year
+after the prize ends, and is told the date by email five days before the prize ends." "Last updated: 13 December 2026"
+(as asked). The page, the email and keepUntil now agree. npm test: 736 pass, 0 fail.
 
 ## Checked, and holds
 
