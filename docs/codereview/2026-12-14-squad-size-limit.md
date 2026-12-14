@@ -306,6 +306,17 @@ files, so the same-save and smoke runs stay the author's. No CI runs on this bra
   - It must load, and today it is refused. If the smoke cannot make the two-club part, a small C test of `check()`
     alone is enough.
 
+### Fix agent answer
+
+Fixed.
+- The test failed first in 4cd63d22. `squad_size_run.py` rewrites the 75 save's part at the same size: the club with
+  its first 10 players, then club 47 with the club's first player and 7 more. That is how a loan between two clubs
+  with extra slots writes him. The load was refused ("the extra squad slots of the save … are damaged").
+- The fix is f407463d. `check()` looks for a staff id twice only within one club's list. A club twice is still
+  damaged. `squad_size_loaded()` already skipped the player under club 47, who does not belong to it.
+- The same check now passes: "club 362 loads 10 players in extra slots".
+- C134's two damaged parts are still refused (club twice; one player twice in one club's list).
+
 ## C140: a loaned-in player in an extra slot never gets a squad number when his parent club gave him one
 
 - Commit: 3ca6395b.
@@ -324,6 +335,17 @@ files, so the same-save and smoke runs stay the author's. No CI runs on this bra
 - Severity: P3. The squad screen shows him with no number, and his number is wrong for the club he plays for.
 - Suggested fix: read the contract that `set_squad_number` would write. Take the loan contract (staff row +4) when the
   main contract's club (+4) is not `s->club`. Use it in both loops. The `taken` loop already reads both.
+
+### Fix agent answer
+
+Fixed.
+- The test failed first in 4cd63d22. With `RECOMP_TEST_SQUAD_SIZE`, a player of a club of the same nation with a
+  number comes on loan (`STAFF_CONTRACT` 0x85e590, `sign_loan_contract` 0x4d01e0). He is put into extra slot 1:
+  the loan cleared the club's virtual players (`remove_virtual_players` 0x90d860 at 0x4d03e5), so he had taken one
+  of the 50. Then `give_numbers` runs. Result: "number at the club 0".
+- The fix is f407463d. `number_contract()` picks the contract as `set_squad_number` does: the main contract when its
+  club (+4) is this club, else the loan contract (staff row +4) when that is. Both loops of `give_numbers` use it.
+- The test now passes: "in an extra slot 1, number at the club 71".
 
 ## C141 (needs the owner): the swap keeps young prospects out of the Training and squad numbers screens
 
