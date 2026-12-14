@@ -65,6 +65,20 @@ What can a player no longer see or do? Nothing: these are new endpoints and a ne
 - Test, failing first: in `test/online.test.js`, connect a host and a manager, then `host.terminate()`. Expect the
   manager to be closed with 4000 and `/v1/health` to still answer 200.
 
+### Fix agent answer
+
+Fixed. Test first in 44a96cd8, then the fix in f87406d2 (`claude/online-relay`).
+
+The test (`web/test/online.test.js`, "C135: ...") connects a host and a friend and then terminates the host, both
+without and with resume. It expects 4000 for the friend and `/v1/health` still answering 200. Against `online.mjs` of
+b004574 it fails with the reviewer's `TypeError` (null `send`).
+
+The managers were already taken out of `g.managers` when the host drops, by the host-away rewrite in 5b509e9.
+`endChannel` deletes each channel before it closes it, so a manager's own close handler finds nothing and returns.
+With a resume host away, a friend's close sends nothing, because `live(g)` is false. f87406d2 also makes `sendText`
+test the socket itself (`ws && ws.readyState === ws.OPEN`), so `undefined === undefined` can no longer let a null
+socket through anywhere.
+
 ## C136: one joiner can make the relay close the host's socket
 
 - Commit: b004574b.
@@ -91,6 +105,24 @@ What can a player no longer see or do? Nothing: these are new endpoints and a ne
   - Optionally rate-limit each manager's bytes.
 - Test: a manager floods a host that does not read. The manager is closed, the host and a second manager stay open.
 
+### Fix agent answer
+
+Fixed. Test first in 44a96cd8, then the fix in f87406d2.
+
+The test ("C136: ...") has a host that stops reading, one friend who floods it with 64 KiB frames, and a calm friend.
+The flooding friend is closed with 1008. The host and the calm friend stay open. A frame over the cap closes its
+sender with 1009.
+
+The fix:
+- Bytes toward the host go through `toHost`, which counts each manager's own bytes still waiting toward the host.
+- Past `CHANNEL_QUEUE_BYTES` (1 MiB), that channel ends with 1008 (`endChannel`, so the host gets its `close` line).
+  The host is never closed for being slow, as in `relay.c`, which ends the channel that is behind.
+- A manager's frame is at most `MANAGER_FRAME_BYTES`, 64 KiB, and is closed with 1009 above it. A joiner sends clicks
+  of about 70 bytes.
+- The host's own frames keep the 1 MiB cap. Toward a slow manager, `pass` still closes that manager.
+
+I did not add a rate limit for each manager: the per-channel queue already bounds what one friend can cost the host.
+
 ## C137: the deploy README still promises slice 5 as raw TCP on port 6667
 
 - Commit: b004574b.
@@ -104,3 +136,15 @@ What can a player no longer see or do? Nothing: these are new endpoints and a ne
   at about $2 a month.
 - Severity: P3 (docs).
 - Suggested fix: replace the line with the desktop-app bridge, and update the spec's Decisions and slice 5.
+
+### Fix agent answer
+
+Fixed before this review reached me, with the owner's change of 14 December 2026:
+- `web/deploy/README.md` (5b509e9) now says: "The desktop app for friends on the standard PC game (slice 6) uses the
+  same API over the same address: no other port or address."
+- The spec (aade394, on `claude/browser-online-play`, merged into `claude/online-relay`) replaces the IPv4 pairing
+  with the desktop-app bridge, in Decisions ("A friend on the standard PC game") and slices 6 to 9. It says "No
+  dedicated IPv4 is needed any more".
+
+A grep of both files for "dedicated IPv4" and raw 6667 finds only that sentence and the app's own bridge on the
+friend's computer.
