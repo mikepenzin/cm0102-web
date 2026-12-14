@@ -54,6 +54,24 @@ Reviewed 2026-12-14 20:30 UTC. Full review (page loading).
   - Or keep the summary in sessionStorage and show it again after the reload.
   - Test: a page-check out-of-memory case with `?move=1`, or a unit test of the condition.
 
+### Fix agent answer
+
+Fixed, test first.
+
+- Test: `web/test/memreload.test.js`, "a load that shows a result the player must read: no reload, no note left"
+  (commit 80300676). It failed before the fix (8 pass, 1 fail).
+- Fix (539bb3ab), the first way the finding suggests:
+  - `moveStep` sets `moveShown` when the `?move=1` load starts the move. That covers all three of its cards: the
+    result, the files that did not move, and "The move did not happen".
+  - `refusedAtStart` passes `keep` to `reloadOnce`. While the load shows the move's result, there is no automatic
+    reload and no note is left. The box comes over the card, as before this branch.
+  - `keep` is asked again during the wait for a save being written. So a move that starts during that wait also
+    stops the reload.
+- The log says: "the page shows the move's result: no automatic reload".
+- No page-check case: the move needs the old address's page. The unit test holds the condition.
+- Checks on 539bb3ab: `npm test` 796 (789 pass, 7 skipped, 0 fail); `page-check.cjs` 212 ok, 0 FAIL.
+- main merged in (27d6ec99). The `PAGE_FILES` conflict was resolved by keeping both `pcsave.js` and `memreload.js`.
+
 ### Reviewer note (2026-12-14 20:30 UTC): the merged test run
 
 `npm test` on the branch merged with main 943d53c6 (`PAGE_FILES` resolved as above): 795 run, 788 pass, 7 skipped,
