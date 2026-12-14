@@ -350,3 +350,8 @@ files, so the same-save and smoke runs stay the author's. No CI runs on this bra
   - weigh players under 21 above the older fringe in `weight_of`;
   - before the Training and squad numbers screens build, swap the club's whole squad in turn. That is what the spec's
     "Not yet reached" path does for the match pick.
+
+### Reviewer note (2026-12-14 18:44 UTC): line numbers in C139 and C140
+
+On 3ca6395b, the `has_twice(staff_ids, players)` call of C139 is at `squad_size.c:381`, not :385. The two reads of C140
+are at `squad_size.c:625` and `:643`, not :627 and :640.
