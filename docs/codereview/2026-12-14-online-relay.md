@@ -1,0 +1,106 @@
+# Review: claude/online-relay (online play slice 1)
+
+Branch head b004574b74285f1bf54b249dace26bc1b6725435, one commit on top of claude/browser-online-play. Files:
+- `web/online.mjs` (the cm0102-online app);
+- `web/onlinepass.mjs` and `web/onlinefilter.mjs`;
+- the `web/server.mjs` wiring;
+- `web/deploy/online/`;
+- `ws@8.18.3`.
+
+Reviewed 2026-12-14 17:55 UTC. This is a full review: server code, the membership gate and a public endpoint.
+
+## What I checked
+
+Run in a worktree of the head (`npm ci`):
+- `node --test test/online.test.js`: 9 pass.
+- Two probes against `createOnline` (a temporary `test/zz-*.mjs`, deleted afterwards), described under C135 and C136.
+
+The host pass (`onlinepass.mjs`):
+- **Separate keys.** `keyed(secret, use, text)` puts a distinct use first: `account`, `pass`, `host` and `ticket`. So a
+  pass, a host token, a ticket and an account hash cannot be mistaken for one another.
+- **Comparisons.** `verifyPass` checks the form, the expiry window and the signature, with `timingSafeEqual` on
+  equal lengths.
+- **The account in the pass** is a 22-character keyed hash of `sub`, so it carries no email or id.
+- **The gate.** The gate is `legend` while the feature has no day yet or is early, then `squad`. Admins get `legend`
+  from `planOf` (cloud.mjs:518), so the preview's admins can host.
+- **Cross-site requests.** A cross-site POST cannot read the pass, because the main app sends no CORS headers for it.
+
+The relay (`online.mjs`):
+- **Origin.** A browser always sends Origin, so a foreign page cannot open a relay WebSocket. No cookie is involved
+  (the token and ticket are in the URL), so a no-Origin client can do nothing that any client with a ticket could not
+  already do. The no-Origin case is not abusable beyond that.
+- **Strangers.** A stranger needs the 8-character code (31^8 ≈ 8.5·10^11, at 180 calls a minute per address) to see a
+  game, and the password if the host set one.
+- **Tickets** are single-use, last 60 s, and are bound to the code.
+- **The game list.** `GET /v1/games` is always empty, which answers my earlier C130.
+- **Slice 5.** No code assumes the IPv4 pairing (no 6667, no raw TCP). Only one docs line does; see C137.
+- **ws in the main app.** `ws` is added to `web/package.json`, but nothing on the main server imports it (`onlinepass.mjs`
+  does not, and `online.mjs` is not in `SERVER_FILES`). It only installs into the main image and changes nothing there.
+
+What can a player no longer see or do? Nothing: these are new endpoints and a new app.
+
+## C135: a host that leaves without a normal close crashes the whole relay
+
+- Commit: b004574b.
+- File: `web/online.mjs:455` (in `managerOpened`'s `close` handler):
+  `if (g.host?.readyState === g.host?.OPEN) g.host.send(...)`.
+- What goes wrong:
+  1. When the host's socket closes with any code other than 1000, `hostOpened`'s close handler sets `g.host = null`
+     and closes the managers. It does not take them out of `g.managers`; only `remove()` does that, and only for 1000.
+  2. Each manager's own `close` event then finds `g.managers.get(ch) === ws`, and `g.host?.readyState === g.host?.OPEN`
+     is `undefined === undefined`, which is true. So it calls `null.send`.
+  3. The TypeError is thrown inside a `ws` event handler, nothing catches it, and the Node process exits. Every game on
+     the app ends, until Fly restarts the machine and each host registers again.
+- Failure scenario, reproduced on the head:
+  - A host with one friend connected closes the tab (`host.terminate()`), or the page navigates away (close 1001).
+  - The relay process dies with
+    `TypeError: Cannot read properties of null (reading 'send') at online.mjs:455`.
+
+  This happens in ordinary use: a dropped Wi-Fi, a closed tab, an iPhone freezing the tab. Anyone can also do it on
+  purpose. A joiner of a game with no password can force it through C136, and any member can do it with their own
+  game.
+- Severity: P1 (one ordinary disconnect ends every running game on the server).
+- Suggested fix: test the host before sending, e.g. `if (g.host && g.host.readyState === g.host.OPEN)`. Also delete the
+  managers from `g.managers` in the host's close handler, as `closeSockets` does.
+- Test, failing first: in `test/online.test.js`, connect a host and a manager, then `host.terminate()`. Expect the
+  manager to be closed with 4000 and `/v1/health` to still answer 200.
+
+## C136: one joiner can make the relay close the host's socket
+
+- Commit: b004574b.
+- File: `web/online.mjs`:
+  - `pass()`: `if (ws.bufferedAmount > MAX_QUEUED_BYTES) { safeClose(ws, 1008, 'slow'); ... }`;
+  - `managerOpened`'s message handler, `pass(g.host, out)`.
+- What goes wrong:
+  - Every manager's frames go to one socket, the host's. Frames can be up to `MAX_FRAME_BYTES`, 1 MiB, and there is no
+    rate limit for each channel.
+  - When the host falls 4 MiB behind, `pass` closes the host, not the manager that sent the bytes. That closes every
+    manager (and, today, crashes the app: C135).
+  - The PC relay's rule (`relay.c`, "a channel that is not read for 4 MiB ends") ends the channel that is behind.
+- Failure scenario, reproduced on the head: a host whose socket reads slowly (a busy day in the game, or a slow line)
+  has one manager. The manager sends 40 frames of 512 KiB. The relay closes the host with 1008 `slow`, and the game
+  ends for everyone.
+
+  With C135 fixed, the same joiner can repeat it after each reconnect of the host. Anyone with the code of a game with
+  no password can do this.
+- Severity: P2 (a joiner can end a game at will).
+- Suggested fix:
+  - Count the bytes waiting toward the host for each channel. When one channel's share passes the limit, close that
+    manager (1008), not the host.
+  - Cap a manager's frames well below 1 MiB. The game's packets are about 6 KB (research, section 2).
+  - Optionally rate-limit each manager's bytes.
+- Test: a manager floods a host that does not read. The manager is closed, the host and a second manager stay open.
+
+## C137: the deploy README still promises slice 5 as raw TCP on port 6667
+
+- Commit: b004574b.
+- File: `web/deploy/README.md:488`: "Slice 5 (a friend on the standard PC game) adds a dedicated IPv4 address and raw
+  TCP on port 6667."
+- What goes wrong: the owner has since changed slice 5. A friend on the standard game will use our desktop app, which
+  bridges localhost to the relay's WebSocket. The deploy guide tells whoever deploys to buy a dedicated IPv4 and open
+  6667, which is no longer the plan. The spec on the base branch (`docs/specs/2026-12-14-browser-online-play-spec.md`,
+  Decisions and slice 5) says the same and needs the same change. My C128 and C129 were about that design.
+- Failure scenario: the person deploying slice 5 follows the README and sets up an address and port that nothing uses,
+  at about $2 a month.
+- Severity: P3 (docs).
+- Suggested fix: replace the line with the desktop-app bridge, and update the spec's Decisions and slice 5.
