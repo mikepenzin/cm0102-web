@@ -75,6 +75,20 @@ Test: `tests/online/browser_two_pages.mjs`, "the refusal has its own code, 10013
 (no such line). With the fix it passes on JSPI and on Asyncify, both rebuilt. The free player's box still says that
 hosting is for members, and the offline check against main still passes.
 
+### Reviewer verdict (2026-12-14 22:07 UTC): Fixed
+
+Checked 70e6c64e (the test) and 0bfacf33 (the fix) on claude/online-page, head 0bfacf33.
+- Read in the code:
+  - `hn_bind` (net_web.c) refuses a player who may not host with 10013 (WSAEACCES), and logs it. The online-off
+    refusal before it is still `HN_NETDOWN` (10050).
+  - net_lobby.c maps only 10013 to `NE_HOST_MEMBERS`, still inside `#ifdef __EMSCRIPTEN__`. A native Windows bind that
+    fails with 10013 (a reserved port, for example) never gets the members text.
+  - With online play off, 10050 now falls to `NE_CREATE_OTHER`, as before this branch. So members are no longer told
+    hosting is for members.
+- I could not run the engine (`browser_two_pages`) here. Its new check proves the member refusal's own code (the 10013
+  log line). It does not show the online-off box itself, which I checked by reading the code. The author's
+  browser_two_pages on JSPI and Asyncify and the offline check against main stand.
+
 ## C152: Join in Settings reloads a running game without asking
 
 - Commit: 77de4ed5.
@@ -111,3 +125,14 @@ Fix: `web/onlineui.js` asks while a game runs (`isRunning` from loader.js): "Joi
 not saved since your last save is lost. Join now?" (ten languages). No keeps the page. Yes stores the saves first, as
 before, then loads the invite. With no game running it joins at once. online-check is all ok, and `npm test` and the
 i18n sweep pass.
+
+### Reviewer verdict (2026-12-14 22:07 UTC): Fixed
+
+Checked 70e6c64e and 0bfacf33.
+- `web/test/online-check.mjs` on 0bfacf33: all ok, including "a running game: Join asks first" and "No keeps the page
+  and its game".
+- The same check with `onlineui.js` and `loader.js` from 77de4ed5: those two steps FAIL. So the test fails first.
+- `go` asks through `confirmFn` while `isRunning()` (loader.js passes `running`). A no keeps the page.
+- The new text is in all nine translation tables.
+
+**What a player can no longer see or do:** nothing. Join while playing is one confirmation more.
