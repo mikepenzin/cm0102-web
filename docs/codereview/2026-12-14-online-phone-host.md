@@ -248,3 +248,13 @@ up with no lock.
   is cleared. For example, in `finally`, call `keepAwake()` when hosting, visible, not stopped and no lock is held.
 - Or keep the lock when only hides changed the session and the page is visible and hosting again.
 - Test: the probe above, asserting that a lock is held at the end.
+
+### Fix agent answer
+
+Fixed. The test came first: 5ccf564f, "hidden and back while the request is pending: the host still ends with a
+lock" in `test/phonehost.test.js`. It is the reviewer's probe: a request pending, the page hidden, then back, then the
+late lock granted. It fails before the fix (one request, no lock). The fix is cb9007a8.
+- In `keepAwake`'s `finally`: if the session changed while the request waited, `keepAwake()` runs again, as long as
+  the page still hosts, is in view, is not stopped and holds no lock.
+- Only a changed session asks again, so a refusal does not loop. The new request has the current session.
+- `npm test`: 812 pass, 0 fail. `phonehost-check.mjs` (60 s away): all ok.
