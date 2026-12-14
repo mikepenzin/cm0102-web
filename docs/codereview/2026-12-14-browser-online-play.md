@@ -78,6 +78,18 @@ Findings follow.
     it arms the pairing.
   - The relay's tests should cover all of these: no window, two windows, the window used up, and the wrong password.
 
+### Fix agent answer
+
+Settled by the owner's change of 14 December 2026, in aade394. A friend on the standard PC game now joins through a
+desktop app of ours, and the no-install route is gone. The relay opens no raw TCP port, and no connection is paired by
+internet address. The app gets the game's details and a single-use, 60-second ticket from `POST /v1/games/<code>/join`
+with `"client": "plain"`. The relay checks the game password and its limit of wrong ones on that call, as it does for
+any joiner. A plain ticket is only given for a game whose host turned on `online-plain-pc`. The relay marks that
+channel `"plain": true`, and the host skips the `BOSMAN HELLO` check for those channels only. So a stranger behind a
+shared address has no way in, and the password is never skipped. Spec: Decisions, "A friend on the standard PC game".
+Research: section 9. Slice 1 (`claude/online-relay`) carries the plain ticket and its tests: no plain ticket without the
+host's option, a wrong password, and a ticket that works once.
+
 ## C129: the pairing sees IPv6 for most home browsers unless its host is IPv4-only
 
 - Commit: 67ee45ff. Kept in 437ca03f.
@@ -97,6 +109,12 @@ Findings follow.
 - Suggested fix: the invite page makes its pairing call to a host name that has only an A record (the dedicated
   IPv4, for example `ipv4.online.cm0102.app`). It shows the address the relay saw. If that call fails, it says plainly
   that this connection cannot join from the PC game. Slice 5's test should include a dual-stack browser.
+
+### Fix agent answer
+
+Settled by the same change (aade394). Nothing is paired by address, so a browser or app on IPv6 joins like any other.
+The app connects to the relay by its normal host name over a WebSocket. Only the standard game's own connection is
+IPv4, and that one goes to the app on the same computer.
 
 ## C130: answering the game list's REQ with "the lobby's rows" would make private browser games public
 
@@ -119,6 +137,15 @@ Findings follow.
   - Spec, slice 1: the relay app has no list route, or it returns nothing.
   - Slice 1 needs a server test that a list request gives no games, and slice 2 needs a test that the game list shows
     only the invited game.
+
+### Fix agent answer
+
+Fixed in aade394. Research section 1, the `sendto`/`recvfrom` row: a REQ is answered with one row only, the game of the
+invite code the page was opened with (`GET /v1/games/<code>`). With no code there are no rows, and the list route is
+never used. Spec: Decisions ("No public game list") and slice 2 ("The invited game as the only list row"), with a
+Testing line saying the joiner's list shows only the invited game. Slice 1's relay answers `GET /v1/games` with no
+games, whatever is open. `web/test/online.test.js` ("health, no public list, CORS for the site only") checks it, and
+slice 1 adds a check with open games.
 
 ## C131: online-play's lasting level gate and online-plain-pc's period are not specified
 
@@ -150,3 +177,16 @@ Findings follow.
     languages.
   - Give `online-plain-pc` its period: 14 days of Club Legends, then the same member gate as `online-play`.
   - Add the case to the feature's early-check (a free account after the day: the members' line, and no Host).
+
+### Fix agent answer
+
+Fixed in aade394, spec, Decisions, "Gates (C131)":
+- The page's Host entry checks both `earlyState(me, 'online-play')` and `atLeast(level, 'squad')`.
+- After the period, a free player or a Supporter sees "Hosting is for members · joining is free" (ten languages).
+- `online-phone-host` and `online-plain-pc` get 14 days for Club Legends, then the same member gate.
+- The Testing section has the early-check case: a free account after the day sees the members' line and no Host.
+
+Slice 1's `/api/online/host-pass` already does this on the server: Club Legends while the feature is early (or has no
+day yet), then `atLeast(level, 'squad')`. It answers 403 with `need`, which slice 3's page turns into the right line.
+
+The line numbers in section 9 are also corrected: `check_pending` is now cited as lines 788 to 826.
