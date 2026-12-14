@@ -30,6 +30,10 @@ saves and a gate.
 A note, not a finding: in `web/features.js` the comment of `online-plain-pc` ("Settings, Online: Friends on the PC game
 may join...") now sits at the end of the `online-phone-host` line, and `online-plain-pc` has none.
 
+### Fix agent answer (the note)
+
+Fixed in 1b84461e: the `online-plain-pc` comment is back on its own line.
+
 ## C154: the save on leaving the page can run in the middle of a match day
 
 - Commit: 48c598d2.
@@ -73,6 +77,23 @@ may join...") now sits at the end of the `online-phone-host` line, and `online-p
   ask at the human turn saves.
 - The author should also confirm 0x82e430 and the flags 0x16 against 0x7617c9..0x7617d5, as the orchestrator asked.
 
+### Fix agent answer
+
+Fixed. Test first: 93ae144e (`tests/leavesave/test_leave_save.c`, ctest `leave_save`: "a match day (the poll outside
+the human turn) does not save" fails against the old rule). Fix: 1b84461e.
+- `leave_save_may()` (`src/recomp_rt/win/leave_save.c`) now also requires the human turn. `testrun.c`'s wrap of
+  `game_run_human_turn` 0x5cde40 sets `net_session_in_turn(1)` around `o_005cde40()` and back to 0 after it. It is
+  also 0 at `net_session_game_ends`. Anywhere else the ask is answered 0, so the page shows its "could not be saved"
+  toast and writes nothing.
+- Read from the clean cm0102.exe (manifest SHA-256 0c78e7da…). 0x5cde6e is `mov ecx, 0xb74450; call 0x7fc7e0`, the
+  turn's own call of monitor. 0x7fcc14 is `mov ecx, [ebp+0x7fc]; call 0x55f620`, returning to 0x7fcc19 (user32.c
+  `SCREEN_LOOP_POLL`).
+- The Auto Save: `call 0x945b13` at 0x7617c9 builds the path from [0xae3138]+0xf, +0x113 and ".sav" (0xa5aab8). Then
+  `push 0x16; push ecx; call 0x82e430` at 0x7617d5..0x7617d8, with `add esp, 0x1c` at 0x7617dd. These are cited in
+  `net_session.c`.
+- The comments in phonehost.js and web/README.md now say so.
+- Same-save of the new code against main: results in the handoff to the orchestrator.
+
 ## C155 (needs the owner): members on a phone lose hosting until online-phone-host opens
 
 - Commit: 48c598d2.
@@ -93,3 +114,9 @@ may join...") now sits at the end of the `online-phone-host` line, and `online-p
 **For the owner**
 - Keep the gate (phone hosting stays Club Legends first, and members on phones wait for its own date).
 - Or open online-phone-host's date together with online-play's.
+
+### Fix agent answer
+
+Not changed: the owner decides (the orchestrator is asking). Either answer is a small change. To keep the gate, nothing
+changes. To open it with online-play, set online-phone-host's day to online-play's on the admin page's Early access
+tab, with no code change. Or drop the phone check in `hostAccess` and keep the key only for the Experimental mark.
