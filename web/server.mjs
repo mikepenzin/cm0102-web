@@ -51,7 +51,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'startintro.js', 'memcheck.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
+export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'startintro.js', 'memcheck.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'preview.js', 'retry.js', 'redact.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
 export const SERVER_FILES = ['server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
@@ -361,6 +361,25 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const body = await readJson(req, 1024);
     const r = await draw.admin(String(body.action ?? ''), body.month ?? null);
     json(res, r.status ?? 200, r);
+    return;
+  }
+  if (path === '/api/admin/backups') {
+    // The 30-day backups of an account's deleted cloud files (cloud.mjs): the list by date, and a restore (only from the admin
+    // page, or with the token).
+    if (!cloud?.backupsOf) { req.resume(); json(res, 404, { error: 'no backups on this server (they need the store)' }); return; }
+    if (req.method === 'GET') {
+      const sub = /^[\w.-]{1,40}$/.test(url.searchParams.get('sub') ?? '') ? url.searchParams.get('sub') : null;
+      if (!sub) { json(res, 400, { error: 'sub: the account\'s id' }); return; }
+      json(res, 200, { backups: await cloud.backupsOf(sub) });
+      return;
+    }
+    const from = req.headers.origin;
+    if (req.method !== 'POST' || (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)))) {
+      req.resume(); json(res, req.method === 'POST' ? 403 : 405, { error: req.method === 'POST' ? 'not from the admin page' : 'GET or POST' }); return;
+    }
+    const body = await readJson(req, 1024);
+    if (!/^[\w.-]{1,40}$/.test(String(body.sub ?? ''))) { json(res, 400, { error: 'sub: the account\'s id' }); return; }
+    try { json(res, 200, await cloud.restoreBackup(String(body.sub), String(body.at ?? ''))); } catch (err) { json(res, err.status ?? 500, { error: err.status ? err.message : 'the restore failed' }); }
     return;
   }
   if (path === '/api/admin/stats' && req.method === 'GET') {
@@ -857,6 +876,12 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
 
 // At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
 // record's generation. Returns the forgetAccount results.
+// The steps of an account's deletion beyond the account itself: each module's forget(sub), and the account's 30-day backups of
+// earlier deletions (cloud.mjs eraseBackups; review C123), so a cleanup left by a restart erases them too.
+export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null } = {}) => Object.fromEntries(
+  [['statistics', stats], ['shares', shares], ['draw', draw], ['christmas', christmas], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null]]
+    .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
+
 export async function forgetLeftovers(s3, steps, opts = {}) {
   const out = [];
   for (const { key } of await s3.list(FORGET)) {
@@ -972,7 +997,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   let christmas = null;                                    // christmas.mjs, made below
-  const forgetSteps = () => Object.fromEntries([['statistics', stats], ['shares', shares], ['draw', draw], ['christmas', christmas]].filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
+  const forgetSteps = () => deletionSteps({ stats, shares, draw, christmas, cloud });
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
   const move = moveFromEnv(process.env, channel);
@@ -1021,7 +1046,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || null, from: process.env.CM_MAIL_FROM || 'CM 01/02 Web <draw@cm0102.app>', log: (t) => console.log(t) });
   const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
-    christmas: process.env.CM_CHRISTMAS === 'off' ? null : CHRISTMAS.level,      // the December draw on 1 January (review C80)
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
     ...newsLinks(process.env.CM_SESSION_SECRET) }) : null;
@@ -1062,6 +1086,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
   cloudEnd?.start();
+  // The 30-day backups of deleted cloud files (cloud.mjs purgeBackups): each hour, on the main site only.
+  if (!channel && store && cloud?.purgeBackups) {
+    const purge = () => cloud.purgeBackups().catch((e) => console.log(`cloud: the backups' purge failed: ${e.message}`));
+    setTimeout(purge, 120000).unref?.();
+    setInterval(purge, 3600000).unref?.();
+  }
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null, hopUrl: hopFromEnv(process.env),
