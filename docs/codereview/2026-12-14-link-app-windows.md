@@ -1,0 +1,101 @@
+# Review: CM01/02.app Link for Windows (slice 6)
+
+Branch claude/link-app-windows, head c2ccaeac7fc191f854bf378da29c91b05c55b069 (one commit, cut from main 943d53c6).
+Reviewed 2026-12-14 20:45 UTC.
+
+How I reviewed it:
+- I read the workflow, `desktop/link-core` (addrs, bridge, code, list, lobby), `desktop/src-tauri` (lib.rs, the config,
+  the capabilities) and `desktop/ui`.
+- I built nothing and ran nothing here: no Rust toolchain run, no Windows. The author's cargo test, link_e2e and CI run
+  49386656286 stay the author's.
+- What a player can no longer see or do: nothing. Every file is new, and nothing in `web/` changes.
+
+The points the orchestrator asked about:
+- **Reached from the LAN?** No.
+  - `accept_loop` (bridge.rs:264) drops any peer whose address is not one of this PC's own addresses.
+  - The listeners bind only those addresses, port 6667 (bridge.rs:173).
+  - The UDP list socket (0.0.0.0:6667 on Windows, bridge.rs:116) answers any `CM3 LIST SERVER REQ` on the LAN with the
+    invited game's name and host name, 119 bytes for 20. That is what a 3.9.68 host does on a LAN itself, and joining
+    still needs the TCP side, so I raise no finding.
+- **The cm0102link:// handler.**
+  - `parse_code` (code.rs:22) takes only `join/<8 characters of the alphabet>`. Nothing else in the link is used, and
+    the only request is `GET /v1/games/<code>` to the fixed relay.
+  - Everything the window shows goes in through `textContent` (app.js), so nothing in a game's name can run.
+  - Join needs a click. But see C149: a link that arrives during play ends the play.
+- **The updater.**
+  - The endpoint is fixed: the `link-updates` release of this repository (tauri.conf.json).
+  - Updates are checked with the public key that only the release build carries (the release job writes
+    `tauri.release.conf.json`). A build without the key never checks (`has_update_key`, lib.rs:110).
+  - `install_update` on such a build fails the signature check, so it cannot install anything.
+  - latest.json is copied from the link-v release by the same job. Its signature is what counts, not where it sits.
+- **The workflow's permissions and secrets.**
+  - The workflow's default is `contents: read`. Only the release job has `contents: write` and the secrets, and it
+    runs only for a manual dispatch on main with "publish" ticked. A fork's pull request runs test and windows with a
+    read token and no secrets.
+  - The release job restores no cache, so a pull request's cache cannot reach the signed build.
+  - Two weak points: `tauri-apps/tauri-action@v0` is a moving tag on a third-party action that gets the signing key
+    and a write token (pinning to a commit SHA would close it), and C150.
+- **CSP and IPC.**
+  - The CSP is self-only plus `ipc:`. The capability is `core:default` for the one window, and the page is local.
+  - `open_page` (lib.rs:146) opens only URLs under cm0102.app or this repository's releases.
+
+## C149: an invite link that arrives during play ends the friend's connection without asking
+
+- Commit: c2ccaeac.
+- Where: `desktop/src-tauri/src/lib.rs:46` (`open_code` calls `stop_bridge` once the game is found),
+  `desktop/ui/app.js:127` (`link-url` goes straight to `openCode`) and `:62` (the window shows the game view).
+- Severity: P3.
+
+**What goes wrong**
+- With the single instance, a second click on any `cm0102link://join/<code>` link reaches the running app
+  (lib.rs:168-186). The window calls `open_code` with no question.
+- If the code is an open game, `open_code` aborts the bridge task. That drops the listeners and every session, so the
+  friend's game loses its relay connection and the host sees them leave. The window moves to the game view, and the
+  play view with its status is gone.
+- Any web page can start such a link (the browser asks once and can remember "always allow"), and anyone can get a
+  valid code by hosting a game.
+- A friend who simply clicks the next week's invite while still in tonight's game is cut off the same way.
+- An unknown code fails before the stop. Then the window moves to the code view, while the bridge goes on running
+  with its Stop button hidden.
+
+**Failure scenario**
+- A friend is in a game through the app.
+- A page or chat message opens `cm0102link://join/<another open game's code>`.
+- The app comes to the front on the other game's details, and the friend's 3.9.68 game drops the connection
+  mid-match.
+
+**Suggested fix**
+- While the bridge runs, a link does not stop it. Show the link's game with a "Leave the current game and open this
+  one?" choice, and call `stop` only on yes. Keep the play view when the code is unknown.
+- Test: in link_e2e, or a Rust test of the command flow, a second `open_code` during a session leaves the session
+  open.
+
+## C150: the release job runs `npx tauri` without installing the project's tools
+
+- Commit: c2ccaeac.
+- Where: `.github/workflows/link-app.yml:124-127` (the release job: `tauriScript: npx tauri`, with no `npm ci` before
+  it). The windows job does run `npm ci` (:88).
+- Severity: P2. It hits the first publish, the job that holds the update signing key.
+
+**What goes wrong**
+- The release job checks out a fresh tree on a fresh runner: `desktop/node_modules` does not exist.
+- tauri-action takes `tauriScript` as given, with no CLI check ("`tauriScript` set. Skipping cli verification", the
+  action's runner.ts).
+- With no local `tauri` bin, `npx tauri` fetches the npm package named `tauri`. That is not `@tauri-apps/cli`
+  2.13.1; `npm view tauri` gives version 0.15.0, the old v0 CLI.
+- So the publish either fails (a v0 CLI cannot build a Tauri 2 project) or runs an unpinned package from the registry,
+  in a job whose environment holds `TAURI_SIGNING_PRIVATE_KEY`, its password and a `contents: write` token.
+- I did not run `npx` here (the session's permissions blocked it). This is read from the workflow and the npm
+  registry entry.
+
+**Failure scenario**
+- The orchestrator starts the workflow on main with "publish".
+- test and windows pass, then release fails at the build, or builds with the wrong CLI. No link-v release and no
+  latest.json come out, and the windows artifact passing earlier does not show the problem.
+
+**Suggested fix**
+- Add `npm ci --no-audit --no-fund` in `desktop` before tauri-action, as in the windows job. Then set `tauriScript`
+  to `npm exec tauri`, or leave it unset so the action finds `@tauri-apps/cli`.
+- Pin `tauri-apps/tauri-action` to a commit SHA while you are there.
+- Check: a dispatch with "publish" off on a test branch, with the release job's `if` relaxed there only, gets past
+  the build. Or the same steps on a fresh Windows runner.
