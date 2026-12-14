@@ -402,6 +402,56 @@ Fixed.
   - before the Training and squad numbers screens build, swap the club's whole squad in turn. That is what the spec's
     "Not yet reached" path does for the match pick.
 
+### Fix agent answer
+
+Fixed, the owner's option A (the button), in 7d4481a2.
+
+The test failed first on f407463d (2152d096): "no line" for all three checks.
+
+**What I read**
+- Training keeps its list inside the session: 50 entries of 5 bytes at +0 (0x8b3410 from 0x8b0a00 at 0x8b0a69).
+  The schedules follow at +0xfa (0x8b0a2a), and `training_screens_draw` 0x8b5a10 reads them.
+- Squad numbers lists 0x541f90's 50 between its strips (0x4758ac, 0x47aca2, 0x47adfb).
+- So I made pages instead of widening.
+
+**The button**
+- Both screens get a runtime-drawn button for a club with players in extra slots.
+- On Training it sits between View and Coaches; on Squad Numbers between Sort By and Auto.
+- It reads "Players 51-75", or "Players 1-50" on the second page.
+- It is English game-screen text, as the fork's other texts on the game's screens are; the strips themselves are
+  numbers.
+
+**The second page**
+- It moves every player of the extra slots into the 50. Each takes the place of the lowest weight that no tactic
+  selects.
+- It is arranged before 0x8b3410 fills the Training session, and before the squad numbers build 0x475520.
+- A click on Training applies the session's edits first (`apply_changes` 0x8b0b40), then fills the list again.
+
+**Squad numbers**
+- The screen's Auto (`assign_club_squad_numbers` 0x859fe0) numbers the first page's 50, so the two pages never share
+  a number.
+- Such a club's numbers screen has the strips of 51 to 99.
+
+**A player set up on a page stays manageable**
+- His schedule is his own training entry (0x8b39f0), and his number his contract's (`set_squad_number` 0x85a850
+  writes it at once).
+- The human turn's swap now runs once a game day (the turn runs many times a day), so a page stays while the human
+  works on it.
+
+**The pick follows the tactics.** `squad_size_pick_before` swaps the selected and best back before each team pick.
+
+**Tests (all pass)**
+- The youngest extra-slot player (16) is on page 2 and not on page 1. His schedule goes from 1 to 2 and is stored.
+  His number becomes 77. Back on page 1 he is in an extra slot again with both kept.
+- On screen, Training opened on page 2 lists all 21 players of the second page. Its button turns the page, as the
+  pictures show.
+- With page 2 left chosen, the holiday's next match still picks the player the tactics need.
+- Same-save against main still passes at 50 (new game and start.sav): the button never shows.
+
+**Not tested on screen:** clicks on the squad numbers screen. The game opens that screen from a news item, and the
+test cannot reach it on screen. Its page goes through the same `arrange_page` as Training's, and the number path is
+the screen's own 0x85a850.
+
 ### Reviewer note (2026-12-14 18:44 UTC): line numbers in C139 and C140
 
 On 3ca6395b, the `has_twice(staff_ids, players)` call of C139 is at `squad_size.c:381`, not :385. The two reads of C140
