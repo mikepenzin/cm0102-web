@@ -163,3 +163,34 @@ Checked e287aa58 (`.github/workflows/link-app.yml`).
   answer says.
 - The new CI step installs Playwright with `npx --yes playwright@1.63.0`. That is pinned, and it runs in the test job,
   which has no secrets.
+
+## C153 (the owner's finding): an invite that arrives while Join is pending replaces the game being joined
+
+- Logged 2026-12-14 21:46 UTC from the owner, through the orchestrator. I confirmed it by reading the code.
+- Commit: e287aa58 (claude/link-app-windows).
+- Where: `desktop/ui/app.js:75-86` (`join`), with `onLink` and `openCode` (`:50-73`).
+- Severity: P3.
+
+**What goes wrong**
+- `playing` becomes true only after `invoke('join')` returns. Join waits for the password check with the lobby (and
+  the relay), which can take seconds.
+- An invite link that arrives in that time goes through `onLink` with `playing` still false, so straight to
+  `openCode`. `openCode` replaces the window's `game`, and `open_code` replaces the app's chosen lobby and game
+  (lib.rs).
+- The bridge that `join` starts uses the game it cloned when it began (lib.rs `join`), so it connects to the original
+  game.
+- When Join returns, the play view says `game.name`: the new game's name, while the friend is connected to the
+  original one.
+- Stop then shows the new game's details. A later Join from there joins the new game.
+
+**Failure scenario**
+- The friend clicks Join on game A.
+- While the password check runs, they click an invite to game B.
+- The play view says "B", and their 3.9.68 game joins A.
+
+**What the owner expects**
+- While Join is pending, incoming invites are held, and the original choice stays until Join settles.
+- Then, if Join worked, the switch prompt shows for the held link. If Join failed, the held link opens as when not
+  playing.
+- A UI test with a delayed Join answer is required, for example in `tests/online/link_ui_check.mjs` with the faked
+  `join` resolving late.
