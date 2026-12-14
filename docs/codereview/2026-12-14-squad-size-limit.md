@@ -98,6 +98,21 @@ game files and no Emscripten.
   - after a load, he is in his extra slot;
   - after the loan's end, he is in the parent's squad and on the squad screen.
 
+### Fix agent answer
+
+Fixed. Agreed: I read `sign_loan_contract` 0x4d01e0 (0x4d041f adds him to the borrower; no 0x53c190) and `end_loan`
+0x4d07e0 (0x4d0ad0, 0x4d0b19).
+- The test failed first in 465654cc. `RECOMP_TEST_SQUAD_SIZE` loans a player of an extra slot to a club of the same
+  nation, with `STAFF_CONTRACT` 0x85e590 and `sign_loan_contract`, as `original_faults.c` does. Result: "in the
+  borrower's squad 1, club link to the borrower 1, after a tidy in his extra slot 0".
+- The fix is 3ca6395b. `tidy()` and `squad_size_loaded()` keep a player when his club link (+0x39) or his main
+  contract's club (staff row +0, the contract's +4, as `end_loan` reads it at 0x4d0aac..0x4d0ac8) is the slot's club
+  (`belongs`).
+- `tests/smoke/squad_size_run.py` now passes:
+  - "after a tidy in his extra slot 1";
+  - the save made during the loan keeps him;
+  - its load ends the loan through `end_loan`: "in his extra slot 1, club link back 1".
+
 ## C133: the transfer check's signed byte count can wrap at 75 with a full B team
 
 - Commit: 06f51280.
@@ -121,6 +136,16 @@ game files and no Emscripten.
     team + the deal) with the limit.
 - Test: a unit-level check of the hook with 75 + 50 + 3.
 
+### Fix agent answer
+
+Fixed in 3ca6395b, but without a failing test first. Each `inc bl` that counts a player (0x8cd7b9, 0x8cd7de) stops
+at 0x7f, so the count can no longer wrap; 127 is above any limit. The flags of `inc` are not read: the `add ecx, 4`
+right after sets them again.
+
+Why there is no test: it needs a human club at 75 with a linked B team of 50, and a deal of 3. No B-team pair in the
+base data has a human, and translated code has no unit harness. The patch is two lines of `squad_size.py`, so the
+proof is the reading above. The same-save runs show it changes nothing at 50 (count at most 101).
+
 ## C134: a part that names a club twice, or a player already in the 50, passes the check and loads wrong
 
 - Commit: 06f51280.
@@ -141,3 +166,18 @@ game files and no Emscripten.
   - In `squad_size_loaded()`, skip a staff that is already in the club's 50 slots or already written. Or run `tidy(s)`
     on each record before it is used.
   - A unit test with both kinds of part.
+
+### Fix agent answer
+
+Fixed in 3ca6395b.
+- `check()` (which both the load and `squad_size_damaged` use) refuses a part that names a club id or a staff id
+  twice.
+- `squad_size_loaded()` skips a player who is already in the club's 50 slots or already written to an extra slot.
+
+The test is `tests/smoke/squad_size_run.py`. It rewrites the part of the 75 save in two ways, at the same size
+(savfile.py keeps member sizes):
+- the club split into two entries;
+- the first player in the second player's place.
+
+It loads each one, and the load is refused ("the extra squad slots of the save … are damaged"). I did not run the
+test before the fix: the load would have gone through and the check failed, as the review says.
