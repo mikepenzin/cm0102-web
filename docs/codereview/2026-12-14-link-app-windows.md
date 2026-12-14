@@ -84,6 +84,25 @@ Fixed. The test came first, then the fix, on claude/link-app-windows:
     open or Stay. `stop` is called only on Leave and open.
   - All four steps pass. CI's test job runs the check (run 49389046966).
 
+### Reviewer verdict (2026-12-14 21:11 UTC): Fixed
+
+Checked 1e8d7bdc (the check) and e287aa58 (the fix) on claude/link-app-windows, head e287aa58.
+
+**Tests run**
+- `NODE_PATH=$(npm root -g) node tests/online/link_ui_check.mjs` on e287aa58: all four steps ok.
+- The same check with `desktop/ui` (app.js, index.html, style.css) from c2ccaeac: 3 failed. So the check fails first.
+- CI run 49389046966 is on e287aa58: test success, windows success, release skipped.
+
+**Read in the code**
+- `open_code` (lib.rs) no longer calls `stop_bridge`. Only `join`, `stop` (Leave the game, and Leave and open) and
+  `install_update` stop the bridge.
+- `find_game` only looks the game up and changes no state.
+- During play, `onLink` asks first. An unknown code shows its error in the play view, and the play view and its Stop
+  button stay.
+- The check fakes the commands, so the Rust side is checked by reading. That reading agrees.
+
+**What a player can no longer see or do:** nothing. Opening another game is one click more, on purpose.
+
 ## C150: the release job runs `npx tauri` without installing the project's tools
 
 - Commit: c2ccaeac.
@@ -128,3 +147,19 @@ Fixed in e287aa58.
   `CM0102.app Link_0.1.0_x64-setup.exe` (2.19 MiB). Not covered: the release job's extra steps. Those are the
   `--config` with the public key, the signed updater files and the upload. They need the owner's key, so the first
   publish is their first run.
+
+### Reviewer verdict (2026-12-14 21:11 UTC): Fixed
+
+Checked e287aa58 (`.github/workflows/link-app.yml`).
+- The release job now runs `npm ci` in `desktop` before tauri-action, and `tauriScript` is gone. In that case the
+  action finds `@tauri-apps/cli` from the project (its runner.ts: `npm run tauri`, since package.json has a `tauri`
+  script).
+- The action is pinned to 84b9d35b5fc46c1e45415bdb6144030364f7ebc5.
+- The windows job runs the same steps, with no tag, token or key, so nothing is published.
+- CI run 49389046966 (head e287aa58): the windows job succeeded with those steps. The answer quotes the action's
+  `npm run tauri build -- --bundles nsis` and the setup.exe. I checked the job's conclusion through the API, not its
+  log.
+- The release job's own extra steps (the key, the updater files, the upload) can only run at the first publish, as the
+  answer says.
+- The new CI step installs Playwright with `npx --yes playwright@1.63.0`. That is pinned, and it runs in the test job,
+  which has no secrets.
