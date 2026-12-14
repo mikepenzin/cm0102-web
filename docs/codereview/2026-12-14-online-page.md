@@ -1,0 +1,83 @@
+# Review: online play slice 3, the online play page
+
+Branch claude/online-page, head 77de4ed5d71055ee324e2ccd700714e8096f963d (3 commits on claude/online-engine 1cb7b79a).
+Reviewed 2026-12-14 21:43 UTC. This is a full review: game code (net_web.c, net_lobby.c) and a membership gate.
+
+**What I ran (on 77de4ed5)**
+- `web/test/online-check.mjs`: all ok, including "a site with no lobby: no Online tab, no card".
+- `node --test test/online.test.js test/onlinepage.test.js`: 27 pass, 0 fail.
+- I did not rerun the author's engine runs (browser_two_pages on JSPI and Asyncify, same-save, browser_offline_check):
+  no game files or emsdk here.
+- CI Web on 77de4ed5 was still running when I wrote this.
+
+**Can the page get around the host gate? No, and it doesn't matter if it does.**
+- `js_host_on` asks the page (`Module.cmOnline.canHost`), so a player could change that in the browser's dev tools.
+- But a game only opens online through the lobby registration (lobby.c `lobby_host_set`, then online.js's register).
+  That needs the host pass from `/api/online/host-pass`.
+- The pass is checked on the server: `onlinepass.mjs` `minLevel` requires a Club Legend while online-play is early,
+  and Squad Player after that. A player who changes the page's check gets `no_pass`, and their game is never listed.
+- The engine refusal is the friendly path; the server is the gate.
+
+**When CM_ONLINE_URL is not set**
+- The Online tab and the invite card are hidden (online-check.mjs).
+- `online.enabled()` is false, so net_web stays off as since C144.
+- One thing changes for a player: the text of Start Network Game's refusal. See C151.
+
+**What a player can no longer see or do:** apart from C151's wrong text, nothing. Joining is now open to every player
+where the lobby is set (before: Club Legends only).
+
+## C151: with online play off, Start Network Game tells every player "Hosting is for members"
+
+- Commit: 9713174d / 77de4ed5.
+- Where: `src/recomp_rt/win/net_lobby.c:377` maps every bind error 10050 to `NE_HOST_MEMBERS`. But
+  `src/recomp_rt/host/net_web.c:175` returns the same `HN_NETDOWN` (10050) when online play is off for the page
+  (C144's gate), before the new host check at :177. `hn_adapters` (net_web.c:366) always reports the tab's adapter,
+  so the `NE_NO_NETWORK` branch never catches that case.
+- Severity: P2. Every player on a site without `CM_ONLINE_URL` sees it, members included, and the text sends them to
+  a Join that cannot work there.
+
+**What goes wrong**
+- Online play is off: the site has no `CM_ONLINE_URL`, or the lobby is off.
+- The player clicks Network Play, then Start Network Game. `hn_bind` fails with 10050 because the network is off.
+- `confirm_push` shows "Hosting an online game is for members (Squad Player and above). Joining a friend's game is
+  free: Network Play, then Join Network Game."
+- That is wrong for a member, and for everyone the suggested Join fails the same way.
+- Before this branch, the same click gave `NE_CREATE_OTHER`, "could not start on this computer (error 10050)". That
+  was not great, but it was not false.
+- `js_host_refused` (the toast) is not called in this case, so the page says nothing more.
+
+**Failure scenario**
+- A Squad Player member, on the main site before the lobby is turned on (or after it is turned off), clicks Start
+  Network Game.
+- They are told hosting is for members, and that joining is free and goes through Join Network Game.
+
+**Suggested fix**
+- Give the member refusal its own error, not 10050. For example, `hn_bind` returns a code no other path returns
+  (WSAEACCES 10013), or net_lobby asks the page's `canHost` itself. Keep 10050 for "online play is off", with its own
+  text ("Online games are not available here"), or the old `NE_CREATE_OTHER`.
+- Test: in browser_offline_check, or the page check with no lobby, Start Network Game must not show the members text.
+
+## C152: Join in Settings reloads a running game without asking
+
+- Commit: 77de4ed5.
+- Where: `web/onlineui.js:113` (`go` calls `restartTo` at once) and `web/loader.js:2698` (`restartTo`: store the user
+  folder, then load `/?join=<code>`).
+- Severity: P3.
+
+**What goes wrong**
+- Join in Settings, Online, is offered while a career is running. One click on Join (or Enter in the code field)
+  stores the user folder and loads the page again.
+- Everything played since the player's last save in the game is gone: `storeEverything` keeps the files of the user
+  folder, not the game in memory.
+- Elsewhere the page asks or tells before a reload of a running game. Here nothing says the game will reload.
+- When the player is hosting, the browser's `beforeunload` prompt appears, but it is the generic one.
+
+**Failure scenario**
+- A player twenty matches into an unsaved stretch reads a friend's code, types it in Settings, Online, and presses
+  Enter.
+- The page reloads into the friend's game, and those twenty matches are gone.
+
+**Suggested fix**
+- While `running`, ask first: "Your game reloads to join. Save it in the game first. Join now?" with Join and Cancel.
+- Or offer Join only before the game starts (the start screen), as an invite link does.
+- Test: in online-check.mjs, with the engine marked running, Join shows the question, and Cancel keeps the page.
