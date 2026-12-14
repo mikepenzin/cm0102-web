@@ -167,7 +167,12 @@ Note "installer window: '$($setup.Current.Name)'"
 
 # --- The installer's pages ---
 # The window is found again for each page: NSIS builds its page after the window first shows.
-function Setup-Window { Top-Windows | Where-Object { $_.Current.Name -like '*Link Setup*' } | Select-Object -First 1 }
+# (There can be two windows of that name; the one with buttons is the page.)
+function Setup-Window {
+  $all = @(Top-Windows | Where-Object { $_.Current.Name -like '*Link Setup*' })
+  $withButtons = $all | Where-Object { @(Buttons $_).Count -gt 0 } | Select-Object -First 1
+  if ($withButtons) { $withButtons } else { $all | Select-Object -First 1 }
+}
 for ($page = 1; $page -le 12; $page++) {
   Start-Sleep -Milliseconds 900
   $setup = Wait-For { $w = Setup-Window; if ($w -and @(Buttons $w).Count -gt 0) { $w } } 15
