@@ -180,7 +180,7 @@ while (-not $setup -and (Get-Date) -lt $end) {
     }
   }
 }
-if (-not $warned) { Note 'no SmartScreen or security warning appeared on this runner (Windows Server; see notes in the workflow)' }
+if (-not $warned) { Note 'no SmartScreen or security warning appeared on this runner' }
 if (-not $setup) {
   Shot 'no-installer-window'
   Note "the installer window did not appear; windows now: $((Top-Windows | ForEach-Object { $_.Current.Name }) -join ', ')"
@@ -247,10 +247,13 @@ for ($page = 1; $page -le 12; $page++) {
     $startsCopy = [bool](Hwnd-Button $h 'Browse*')   # the folder page's Next starts the copy
     Press $next
     if ($startsCopy) {
-      for ($i = 0; $i -lt 10; $i++) {
+      for ($i = 0; $i -lt 25; $i++) {
         Start-Sleep -Milliseconds 60
         $w = Setup-Hwnd
-        if (-not $w -or (Hwnd-Texts $w) -like '*Installation Complete*') { break }
+        if (-not $w) { break }
+        $t = Hwnd-Texts $w
+        if ($t -like '*Installation Complete*') { break }
+        if ($t -like '*Choose Install Location*') { continue }   # the folder page, before the copy shows
         Shot 'installing' $w
       }
     }
@@ -270,12 +273,6 @@ if (-not $app) {
   Front $app
   Start-Sleep 6                        # WebView2 draws the page
   Shot 'app-first-run' $app
-  # A game code typed in: what the friend sees for a game that is not open (the real relay answers).
-  try {
-    [Windows.Forms.SendKeys]::SendWait('22222222{ENTER}')
-    Start-Sleep 4
-    Shot 'app-game-not-open' $app
-  } catch { Note "typing a code failed: $($_.Exception.Message)" }
 }
 
 # --- The Start menu entry ---
