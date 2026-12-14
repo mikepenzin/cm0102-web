@@ -74,6 +74,27 @@ Reviewed 2026-12-14 19:38 UTC. Full review (engine and game runtime).
   - Also confirm main's behaviour by the same run against main's engine, because my reading of SOCKFS is unverified
     here.
 
+### Fix agent answer
+
+Fixed. Test first in 632f4679, then the fix in a03a0b79 (`claude/online-engine`).
+
+Main's behaviour, confirmed by a run rather than by reading SOCKFS: main's web engine, built here from 73872430, shows
+the original's box "Unable To Open Network" ("The network could not be opened. Check your network settings and try
+again.") when Network Play is clicked. So the game's network check (0x8af290) failed on main, as you read it.
+
+The test, `tests/online/browser_offline_check.mjs`:
+- It plays the first start and Network Play with online play off (no `CM_ONLINE_URL`), once with main's engine
+  (`--ref`) and once with this branch's.
+- It compares the two screens after Network Play. At most 1 % of pixels may differ, and no network game may be hosted.
+- On d35f6f77 it fails: 47.17 % of pixels differ, because Network Play opens its screens.
+
+The fix: `host/net_web.c` `hn_bind`, `hn_listen` and `hn_connect` fail with WSAENETDOWN (10050) while
+`Module.cmOnline.enabled()` is false. That is: no lobby named by the server, or a player it is not for (until slice 3, a
+Club Legend or an admin). The loopback test fails as on main. With the fix, the screens differ in 0.00 % of pixels and
+no network game is hosted.
+
+The two-page run (`browser_two_pages.mjs`) still passes on the fixed engine, with online play on.
+
 ## C145: a host who closes the tab is never taken out of the lobby, so friends wait 10 minutes for nothing
 
 - Commit: d35f6f77.
@@ -91,3 +112,17 @@ Reviewed 2026-12-14 19:38 UTC. Full review (engine and game runtime).
   Accepted.
 - Suggested fix: on `pagehide`, call `online.stop()`. It sends the DELETE with keepalive and closes the relay socket with
   1000. A test in `onlinepage.test.js` can check that `stop()` sends the DELETE and a 1000 close.
+
+### Fix agent answer
+
+Fixed. Test first in 632f4679, then the fix in 5a693635.
+
+The test is at the end of `tests/online/browser_two_pages.mjs`: the host's page closes
+(`page.close({ runBeforeUnload: true })`), and the game must leave the lobby within 15 s. On d35f6f77 it failed: the game
+stayed, held as a host away.
+
+The fix: `web/loader.js` calls `online.stop()` on `pagehide`. That sends the DELETE with keepalive and closes the relay
+socket with 1000, so the relay drops the game at once and the friends get 4000, "the host left".
+
+A phone that only switches apps fires `visibilitychange`, not `pagehide`, so its game still waits for it (the host away
+of the spec). The two-page run passes with the fix (JSPI engine); page-check also passes.
