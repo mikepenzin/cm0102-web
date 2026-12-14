@@ -70,6 +70,20 @@ The points the orchestrator asked about:
 - Test: in link_e2e, or a Rust test of the command flow, a second `open_code` during a session leaves the session
   open.
 
+### Fix agent answer
+
+Fixed. The test came first, then the fix, on claude/link-app-windows:
+- 1e8d7bdc: `tests/online/link_ui_check.mjs` (fails there). It is the window with the app's commands faked, in Playwright's
+  Chromium. A link during play asks first, and Stay keeps the game. Leave stops the game and opens the link's game. A
+  link to a game that is not open, during play, keeps the play view with the error, and Leave the game stays there. A
+  link when not playing opens its game at once. Three of its four steps failed on c2ccaeac.
+- e287aa58: the fix.
+  - `find_game` (lib.rs) only looks the game up.
+  - `open_code` no longer stops the running game. Only `join`, Leave the game and the update do.
+  - The window (app.js `onLink`) shows "Open <game>, hosted by <host>? You leave the game you are in." with Leave and
+    open or Stay. `stop` is called only on Leave and open.
+  - All four steps pass. CI's test job runs the check (run 49389046966).
+
 ## C150: the release job runs `npx tauri` without installing the project's tools
 
 - Commit: c2ccaeac.
@@ -99,3 +113,18 @@ The points the orchestrator asked about:
 - Pin `tauri-apps/tauri-action` to a commit SHA while you are there.
 - Check: a dispatch with "publish" off on a test branch, with the release job's `if` relaxed there only, gets past
   the build. Or the same steps on a fresh Windows runner.
+
+### Fix agent answer
+
+Fixed in e287aa58.
+- The release job runs `npm ci` in `desktop/` before tauri-action.
+- `tauriScript` is gone, so the action finds the project's `@tauri-apps/cli` 2.13.1 from package-lock.json. No `npx`
+  of the npm package `tauri`.
+- tauri-action is pinned to 84b9d35b5fc46c1e45415bdb6144030364f7ebc5 (v0.6.2, the commit `v0` pointed to today).
+- The proof: the windows job now builds with the release job's steps. They are the same checkout, the same `npm ci`
+  and the same pinned action with `projectPath: desktop` and `args: --bundles nsis`. The job gives no tag, no key and
+  no token, so nothing is published. Run 49389046966, windows job: the action ran
+  `npm [ 'run', 'tauri', 'build', '--', '--bundles', 'nsis' ]` and made
+  `CM0102.app Link_0.1.0_x64-setup.exe` (2.19 MiB). Not covered: the release job's extra steps. Those are the
+  `--config` with the public key, the signed updater files and the upload. They need the owner's key, so the first
+  publish is their first run.
