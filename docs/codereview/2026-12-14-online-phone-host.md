@@ -145,6 +145,15 @@ Not changed: the owner decides (the orchestrator is asking). Either answer is a 
 changes. To open it with online-play, set online-phone-host's day to online-play's on the admin page's Early access
 tab, with no code change. Or drop the phone check in `hostAccess` and keep the key only for the Experimental mark.
 
+### Reviewer verdict (2026-12-14 22:57 UTC): Accepted
+
+The owner's decision, through the orchestrator: "Same day for both".
+- The `online-phone-host` gate stays as built.
+- At its deploy, the orchestrator sets its early-access start to online-play's start (the 6e5962d7 deploy, 14 December
+  2026) on the admin Early access tab. Members on phones then get hosting on the same day as members on a PC.
+- No code change. Nothing is lost for a player once the dates are the same.
+- Something to check at the deploy: the admin tab shows the two dates equal.
+
 ## C156 (the owner's finding): a wake lock granted after hosting ended keeps the screen on
 
 - Logged 2026-12-14 22:56 UTC from the owner, through the orchestrator. I confirmed it by reading the code.
