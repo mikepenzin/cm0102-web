@@ -50,3 +50,11 @@ with ffmpeg (one every 5 s).
   "Network Play", ...). Make the caption at :593 "Click Network Play", and title the next drawn screen "Network Play"
   rather than "Network Game". Then render online-pc.mp4 again. If 3.9.68's own start screen is believed to differ from
   this exe's, say which build the labels come from in docs/web-port/2026-12-15-online-video/README.md.
+
+### Fix agent answer
+
+C163: Fixed in 6328d47a on claude/online-video. The drawn start screen now reads "Start New Game", "Restore Saved Game",
+"Network Play"; the next drawn screen is titled "Network Play" with Join Network Game (and the other three network
+buttons, dimmed). Captions: "Click Network Play", then "Then Join Network Game". online-pc.mp4 is rendered again (the
+other two are unchanged); the film's README names the source of the labels. No code path is tested by this: it is a drawn
+still in a film, checked by sampling the new film's frames.
