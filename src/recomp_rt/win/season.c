@@ -566,8 +566,9 @@ done:
     /* Then every key table of set_key_ids 0x601a40 (2e of docs/research/2026-10-14-game-creation-inventory.md): the
      * names of colour.dat, nation.dat, continent.dat, staff_comp.dat and club.dat, each at +4, and the competitions
      * with the names of the map. A key id that no record sets gives the box "index.cpp 5809" for each, and a database
-     * of a modified program lacks many (the player's save of 15 December 2026: 127, then the fatal box
-     * discipline..cpp 296). Such a save is refused with one message (the owner's decision). */
+     * whose names a patcher changed in the program too lacks many (the player's save of 15 December 2026: 127,
+     * then the fatal box discipline..cpp 296). With 20 or more (season_key_refuse) the save is refused with one
+     * message; with fewer the load goes on as on main, with the original's boxes (the owner's decisions, C166). */
     static const struct { int table; const char *file; uint32_t record, room; } other[] = {
         {SEASON_KEY_COLOUR, "colour.dat", 0x3a, 51}, {SEASON_KEY_NATION, "nation.dat", 0x122, 51},
         {SEASON_KEY_CONTINENT, "continent.dat", 0xc6, 26}, {SEASON_KEY_STAFF_COMP, "staff_comp.dat", 0x65, 51},
@@ -587,13 +588,16 @@ done:
     int lost = read_all ? season_key_ids_missing(tables, exe_name) : 0;
     for (int k = 0; k < 5; k++) free(blocks[k]), free(lists[k]);
     c->lost = lost;
-    if (lost) {
+    if (season_key_refuse(lost)) {
         fprintf(stderr, "recomp: the save %s has no season part and its database lacks %d key ids (after %d key "
-                "competition names went to records of the same id): a database of a modified program\n",
+                "competition names went to records of the same id): a database too different from this game's\n",
                 host, lost, n);
         c->verdict = 2;
         return;
     }
+    if (lost)                                   /* a few: the original's box for each, and the load goes on (C166) */
+        fprintf(stderr, "recomp: the save %s has no season part and its database lacks %d key ids, fewer than the "
+                "refusal needs: the original's box index.cpp 5809 for each\n", host, lost);
     if (!missing) return;
     c->map = n ? malloc((size_t)n * sizeof *c->map) : NULL;
     if (n && !c->map) return;
@@ -607,7 +611,7 @@ done:
 }
 
 /* The key check of the save at host, which has no season part: 0 load, 1 refuse (incomplete, a marked save), 2 refuse
- * (a database of a modified program). The check only reads the file, and its result is kept per revision of the file
+ * (a database too different from this game's). The check only reads the file, and its result is kept per revision of the file
  * (season_key_cache, season_load_check.h): the build of Restore Last Saved Game (save_last.c) asks at each build, then
  * the click and the load ask again for the same file. With map (the load, after season_change_reset) the map's key
  * competition names go to the game (season_change_keep_data_name); that is the load's own step, never kept. */
@@ -708,15 +712,16 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding) rt_ret_cdecl(0);
         return;
     }
-    /* A save of the original whose database lacks key names that no record of the same id gives back (in any key
-     * table: a database made for a modified program). Its load would show a box "index.cpp 5809" for each and then
-     * stop (key_comps_check). One message, and the load fails before any code of the original runs. */
+    /* A save of the original whose database lacks many key names that no record of the same id gives back (in any
+     * key table, season_key_refuse: a database too different from this game's, such as one whose names a patcher
+     * changed in the program too). Its load would show a box "index.cpp 5809" for each and then stop
+     * (key_comps_check). One message, and the load fails before any code of the original runs. A few such names
+     * load as on main: the original's box for each. */
     if (keys == 2) {
         season_change_reset();
-        fprintf(stderr, "cm0102_recomp: the save %s has a database of a modified program, so the game does not load "
-                "it.\n", path);
-        season_box("Load Game", "This save uses a database made for a modified CM 01/02 program. This game cannot "
-                   "load it.");
+        fprintf(stderr, "cm0102_recomp: the save %s has a database too different from this game's, so the game does "
+                "not load it.\n", path);
+        season_box("Load Game", "This save's database is too different from this game's to load it.");
         if (!rt_unwinding) rt_ret_cdecl(0);
         return;
     }

@@ -289,5 +289,11 @@ SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev)
     return &cache[slot];
 }
 
-/* Until the threshold: any missing key id refuses. */
-int season_key_refuse(int lost) { return lost > 0; }
+/* The threshold (review C166, the owner's decision of 15 December 2026). Every data update of the forum that the site's
+ * library holds (13 measured: October 2003 to October 2026, the originals 3.9.60 and 3.9.68) keeps every key name of
+ * the 3.9.68 program: 0 missing. A hand edit in the editor renames one or a few. The player's save of a database whose
+ * names a patcher changed in the program too lacks 127 after the map (193 key competition names, 120 awards, a
+ * nation before it). 20 lies well above a hand edit and well below such a database. */
+#define REFUSE_LOST 20
+
+int season_key_refuse(int lost) { return lost >= REFUSE_LOST; }

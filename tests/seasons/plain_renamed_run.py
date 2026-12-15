@@ -232,8 +232,11 @@ def main(argv):
         with open(os.path.join(again, "stderr.txt"), "w") as f:
             f.write(r2.stderr)
         shown2 = re.findall(r"^recomp: message box from .*$|^recomp: season box: .*$", r2.stderr, re.M)
-        news = "script reached first-news" in r2.stderr
-        print(f"5 the new save loads again: first news {news}, boxes {shown2}")
+        # The load ended in the game: the runtime's line at its first human turn (after the boxes of --clubs the
+        # last Ok can leave another screen than the first news).
+        news = "script reached first-news" in r2.stderr or bool(re.search(r"^recomp: game date \d+/\d+ at a human turn$",
+                                                                           r2.stderr, re.M))
+        print(f"5 the new save loads again: in the game {news}, {len(shown2)} boxes")
         if not news or [b for b in shown2 if "5809" not in b] or len(shown2) != clubs:
             fails.append("5: the new save does not load again and play on with no box")
     for f in fails:
