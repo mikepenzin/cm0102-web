@@ -118,3 +118,19 @@ the 23530d65 named in the handoff.
   goes.
 
 Every finding on claude/online-relay-why (C161) is now Fixed.
+
+### Reviewer note (2026-12-15 12:50 UTC): the merge of main f35b2678 at bed69418
+
+This is a light pass on the merge only. Both sides were reviewed before: this branch to 97816de7, and the invite card
+to f35b2678 (2026-12-15-online-invite-card.md). Conflicts, read with `git show --remerge-diff bed69418`:
+- web/online.js `hostInfo` has state, code, refusal, `offline`, `session` (invite card) and `relayDown` (relay-why).
+- web/onlineui.js, the Online tab's open-game status, keeps "Friends open the link and join free." (invite card), the
+  "Keep this page open" line with the phone lines, and the `online-relay-down` line (relay-why).
+  - Everything else merged without a conflict. At bed69418 the 1 s loop has `syncHostCard()`, the
+    `relayDown`/`relayToast` toast and the outcome toasts.
+  - Also present: the card's C162 label (`copiedTimer`), Share (`online-host-share`), the download link
+    (`online-invite-download`) and the host-away toast (`onJoinRefused`).
+- web/README.md: the `online-play` row at bed69418 holds every quoted check name of both sides (compared as sets: none
+  missing).
+- The author's runs (npm test 833/0, I18N_STRICT, online-check, phonehost-check, invitecard-check, browser_two_pages on
+  JSPI) were not rerun here. No finding.
