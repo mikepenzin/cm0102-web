@@ -167,3 +167,24 @@ before it is used, and the oversized file is never fetched. The check after the 
   - A lookup whose `json()` never resolves: the same.
   - An installer download whose body never ends: 502 within the deadline, and the next request fetches again.
   - Each test must fail before the fix (it hangs or times out).
+
+### Fix agent answer
+
+Fixed. The tests came first, in d1c73bdf: four tests in `test/linkdownload.test.js`, using a GitHub mock that never
+answers and a 200 ms deadline. Each request also has its own 3 s client limit, so on the old code the tests fail
+instead of hanging. The fix is b3bc3844.
+- `withDeadline()` wraps each call to GitHub together with its body read: the release list with `res.json()`, and the
+  installer with `arrayBuffer()`. At `TIMEOUT_MS` (15 s) it aborts the request through an `AbortController` signal and
+  rejects. A race also covers a body read whose stream would never end.
+- A timeout is a failure like any other. For the look-up, the shared `asking` promise is cleared and the failure is
+  kept for `FAIL_MS` (60 s). The last installer known is still served, otherwise 502, and the page then links to
+  GitHub.
+- A failed download (a timeout or an error) is now also kept for 60 s for that asset, so nobody waits on GitHub again
+  in that minute. Before, it was cleared at once.
+- The tests:
+  - (1) a stalled look-up with an installer known: 200 within the deadline;
+  - (2) a stalled look-up with none known: 502 within the deadline, and the next HEAD answers at once from the kept
+    failure, with one call to GitHub;
+  - (3) a stalled body of the installer: 502 within the deadline;
+  - (4) six HEADs during a stall: all 502 within the deadline.
+- `npm test`: 827 pass, 0 fail. online-check: all ok.
