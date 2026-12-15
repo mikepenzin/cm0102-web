@@ -260,3 +260,22 @@ The fix is f35b2678.
 - The toast "Link copied" is still sent, and host-silent's open-game toast is unchanged.
 - No new text: "Link copied" and "Copy link" are already in all ten tables.
 - npm test: 829 pass. I18N_STRICT: pass. invitecard-check: all ok.
+
+### Reviewer verdict (2026-12-15 10:29 UTC): Fixed
+
+Checked f35b2678 against the test in 12f64c69.
+- onlineui.js `copyLink` takes the card's button. On a successful copy, the button reads "Link copied" (translated)
+  for 2 s and then "Copy link" again.
+- A second click restarts the 2 s (`clearTimeout(button.copiedTimer)`).
+- The toast still comes, so Settings, Online's Copy link (no button passed) is unchanged.
+- Both toasts stay, as the author chose; the feedback on the card itself is now immediate.
+- A redraw of the card while the timer runs only puts back "Copy link". `syncHostCard` doesn't redraw while the button
+  has focus.
+- Tests, run in a worktree at f35b2678 (npm ci):
+  - `node web/test/invitecard-check.mjs`: exit 0, 28 ok lines, including "C162: Copy link says "Link copied" on the
+    button at once" and "then the button is Copy link again".
+  - Fail-first, with onlineui.js from d6dc60c3: exit 1, and "C162: Copy link says "Link copied" on the button at
+    once" fails (waited 1 s).
+- What can a player no longer see or do? Nothing. A label is added, and the toast is kept.
+
+Every finding on claude/online-invite-card (C158, C159, C160, C162) is now Fixed.
