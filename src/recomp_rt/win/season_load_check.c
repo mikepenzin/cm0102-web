@@ -52,6 +52,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -248,17 +249,42 @@ int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const
     return missing;
 }
 
-/* Until the cache: nothing is kept. */
+#define CACHE_SLOTS 32
+
+static SeasonKeyCheck cache[CACHE_SLOTS];
+static unsigned cache_clock;
+
+static int same_rev(const SeasonFileRev *a, const SeasonFileRev *b)
+{
+    return !strcmp(a->path, b->path) && a->size == b->size && a->ino == b->ino && a->mtime == b->mtime &&
+           a->mtime_ns == b->mtime_ns;
+}
+
 SeasonKeyCheck *season_key_cache_find(const SeasonFileRev *rev)
 {
-    (void)rev;
+    for (int i = 0; i < CACHE_SLOTS; i++)
+        if (cache[i].stamp && same_rev(&cache[i].rev, rev)) {
+            cache[i].stamp = ++cache_clock;
+            return &cache[i];
+        }
     return NULL;
 }
 
 SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev)
 {
-    static SeasonKeyCheck scratch;
-    memset(&scratch, 0, sizeof scratch);
-    scratch.rev = *rev;
-    return &scratch;
+    int slot = -1;
+    for (int i = 0; i < CACHE_SLOTS && slot < 0; i++)       /* the old revision of the same path */
+        if (cache[i].stamp && !strcmp(cache[i].rev.path, rev->path)) slot = i;
+    for (int i = 0; i < CACHE_SLOTS && slot < 0; i++)
+        if (!cache[i].stamp) slot = i;
+    if (slot < 0) {                                         /* the entry used longest ago */
+        slot = 0;
+        for (int i = 1; i < CACHE_SLOTS; i++)
+            if (cache[i].stamp < cache[slot].stamp) slot = i;
+    }
+    free(cache[slot].map);
+    memset(&cache[slot], 0, sizeof cache[slot]);
+    cache[slot].rev = *rev;
+    cache[slot].stamp = ++cache_clock;
+    return &cache[slot];
 }

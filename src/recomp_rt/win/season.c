@@ -483,10 +483,10 @@ static void log_unmatched(const char *key)
  * record id in the game folder's data (season_key_comps_map), as a name in the data (season_change_keep_data_name):
  * with a key id at -1 the load stops later (the English Premier Division: the box eng_prm..cpp 84). A key name with no
  * such record gets the original's box. */
-static int key_comps_check(const char *host, int map)
+static void key_check_compute(const char *host, SeasonKeyCheck *c)
 {
     int fd = host_open(host, O_RDONLY, 0);
-    if (fd < 0) return 0;
+    if (fd < 0) return;
     static CompRecords save, stock;
     static char part_store[HEADER_ROWS][NAME_SIZE + 1];
     static const char *parts[HEADER_ROWS];
@@ -539,15 +539,17 @@ done:
     free(stored);
     free(data);
     host_close(fd);
-    if (files != 2 || !english) return 0;
+    if (files != 2 || !english) return;
     int missing = season_key_comps_missing(save.names, save.count, exe_name);
+    c->missing = missing;
     const char *slash = strrchr(host, '/'), *back = strrchr(host, '\\'), *file = host;
     if (slash && slash + 1 > file) file = slash + 1;
     if (back && back + 1 > file) file = back + 1;
     if (season_save_bosman_marked(file, parts, nparts, save.names, save.count, exe_name)) {
-        if (!missing) return 0;
+        if (!missing) return;
         fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
-        return 1;
+        c->verdict = 1;
+        return;
     }
     /* Not marked: a save of the original, or one the Bosman Edition wrote before any mark. The competitions first. */
     static SeasonKeyMap got[MAX_RECORDS];
@@ -584,20 +586,58 @@ done:
     tables[SEASON_KEY_COMP].count = save.count;
     int lost = read_all ? season_key_ids_missing(tables, exe_name) : 0;
     for (int k = 0; k < 5; k++) free(blocks[k]), free(lists[k]);
+    c->lost = lost;
     if (lost) {
         fprintf(stderr, "recomp: the save %s has no season part and its database lacks %d key ids (after %d key "
                 "competition names went to records of the same id): a database of a modified program\n",
                 host, lost, n);
-        return 2;
+        c->verdict = 2;
+        return;
     }
-    if (!missing) return 0;
-    for (int i = 0; map && i < n; i++) {
-        season_change_keep_data_name(got[i].index, got[i].name);
+    if (!missing) return;
+    c->map = n ? malloc((size_t)n * sizeof *c->map) : NULL;
+    if (n && !c->map) return;
+    for (int i = 0; i < n; i++) {
+        c->map[i] = got[i];
         fprintf(stderr, "recomp: the key match sees \"%s\" as %s (record id %d of the game's data)\n",
                 save.store[got[i].index], got[i].name, (int)save.ids[got[i].index]);
     }
+    c->n = n;
     fprintf(stderr, "recomp: %d key competition names go to records of the same id, no key id stays missing\n", n);
-    return 0;
+}
+
+/* The key check of the save at host, which has no season part: 0 load, 1 refuse (incomplete, a marked save), 2 refuse
+ * (a database of a modified program). The check only reads the file, and its result is kept per revision of the file
+ * (season_key_cache, season_load_check.h): the build of Restore Last Saved Game (save_last.c) asks at each build, then
+ * the click and the load ask again for the same file. With map (the load, after season_change_reset) the map's key
+ * competition names go to the game (season_change_keep_data_name); that is the load's own step, never kept. */
+static int key_comps_check(const char *host, int map)
+{
+    static SeasonKeyCheck lone;
+    SeasonKeyCheck *c;
+    HostStat st;
+    SeasonFileRev rev;
+    memset(&rev, 0, sizeof rev);
+    if (!host_stat(host, &st) && snprintf(rev.path, sizeof rev.path, "%s", host) < (int)sizeof rev.path) {
+        rev.size = st.size, rev.ino = st.ino, rev.mtime = st.mtime, rev.mtime_ns = st.mtime_ns;
+        c = season_key_cache_find(&rev);
+        if (!c) {
+            c = season_key_cache_put(&rev);
+            fprintf(stderr, "recomp: key check of %s: its tables are read\n", host);
+            key_check_compute(host, c);
+        }
+    } else {                                    /* no revision to keep it by: checked each time */
+        free(lone.map);
+        memset(&lone, 0, sizeof lone);
+        c = &lone;
+        fprintf(stderr, "recomp: key check of %s: its tables are read\n", host);
+        key_check_compute(host, c);
+    }
+    if (map && c->verdict == 0 && c->n) {
+        for (int i = 0; i < c->n; i++) season_change_keep_data_name(c->map[i].index, c->map[i].name);
+        fprintf(stderr, "recomp: the load gives %d key competition names to records of the same id\n", c->n);
+    }
+    return c->verdict;
 }
 
 /* 1 when the load wrap below would refuse the save at this Windows path before the original runs: no season part and a
@@ -673,8 +713,8 @@ RT_WRAP(0082a9c0, load_game)
      * stop (key_comps_check). One message, and the load fails before any code of the original runs. */
     if (keys == 2) {
         season_change_reset();
-        fprintf(stderr, "cm0102_recomp: the save %s comes from a database of a modified program, so the game does "
-                "not load it.\n", path);
+        fprintf(stderr, "cm0102_recomp: the save %s has a database of a modified program, so the game does not load "
+                "it.\n", path);
         season_box("Load Game", "This save uses a database made for a modified CM 01/02 program. This game cannot "
                    "load it.");
         if (!rt_unwinding) rt_ret_cdecl(0);
