@@ -117,3 +117,14 @@ int season_save_bosman_marked(const char *file, const char *const *parts, int np
     Parts p = {parts, nparts};
     return missing_keys(names, count, name_at, old_name_part, &p);
 }
+
+/* Until the map: no record takes a missing name. */
+int season_key_comps_map(const char *const *names, const int32_t *ids, const unsigned char *file_of, int count,
+                         const char *const *stock_names, const int32_t *stock_ids,
+                         const unsigned char *stock_file_of, int stock_count, const char *(*name_at)(uint32_t),
+                         SeasonKeyMap *out, int max)
+{
+    (void)names, (void)ids, (void)file_of, (void)count, (void)stock_names, (void)stock_ids, (void)stock_file_of;
+    (void)stock_count, (void)name_at, (void)out, (void)max;
+    return 0;
+}

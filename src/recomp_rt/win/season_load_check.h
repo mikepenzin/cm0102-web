@@ -17,4 +17,21 @@ int season_key_comps_missing(const char *const *names, int count, const char *(*
 int season_save_bosman_marked(const char *file, const char *const *parts, int nparts, const char *const *names,
                               int count, const char *(*name_at)(uint32_t));
 
+/* A save of the original from a database of other names (not marked): which record of the save takes each missing key
+ * name in the key match. names[0..count) are the long names of the save's records (the club comps, then the nation
+ * comps, as [0xae23d0]), ids their record ids (+0) and file_of their file (0 club_comp.dat, 1 nation_comp.dat); the
+ * stock_ arrays the same of the 3.9.68 data of the game folder. For each missing key name: the stock record of that
+ * name gives a record id, and the save's record of that id in the same file takes the name, unless that record has
+ * a key name of its own, or took one already. out gets the index of each such record and the key name; returns their
+ * count (at most max). */
+typedef struct {
+    uint32_t index;
+    char name[52];
+} SeasonKeyMap;
+
+int season_key_comps_map(const char *const *names, const int32_t *ids, const unsigned char *file_of, int count,
+                         const char *const *stock_names, const int32_t *stock_ids,
+                         const unsigned char *stock_file_of, int stock_count, const char *(*name_at)(uint32_t),
+                         SeasonKeyMap *out, int max);
+
 #endif

@@ -112,6 +112,42 @@ int main(void)
     snprintf(store[key], 52, "%s", old);
     check(!refused("temp_save_file.sav", merged, 5), "every key name: a marked save loads");
 
+    /* The map of a save that nothing marks (season_key_comps_map): the stock data holds every key name, record id i,
+     * the first half in club_comp.dat; the save renamed the key record. */
+    static char stock_store[MAX_NAMES][52];
+    static const char *stock[MAX_NAMES];
+    static int32_t ids[MAX_NAMES], stock_ids[MAX_NAMES];
+    static unsigned char file_of[MAX_NAMES];
+    for (int i = 0; i < count; i++) {
+        snprintf(stock_store[i], 52, "%s", store[i]);
+        stock[i] = stock_store[i];
+        ids[i] = stock_ids[i] = i < count / 2 ? i : i - count / 2;
+        file_of[i] = i >= count / 2;
+    }
+    SeasonKeyMap map[8];
+    snprintf(store[key], 52, "Premier League");
+    int n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    check(n == 1 && map[0].index == (uint32_t)key && !strcmp(map[0].name, old),
+          "a save of other names: the record of the key's record id takes the key name");
+    check(!strcmp(store[key], "Premier League"), "and keeps its own name");
+    int other = key == 0 ? 1 : 0;
+    while (other < count && (!strcmp(store[other], old) || !strcmp(store[other], "Premier League"))) other++;
+    ids[key] = 100000;
+    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    check(n == 0, "no record of that id in the save: none takes the name (the original's box stays)");
+    ids[key] = stock_ids[key];
+    unsigned char moved[MAX_NAMES];
+    memcpy(moved, file_of, sizeof moved);
+    moved[key] ^= 1;
+    n = season_key_comps_map(names, ids, moved, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    check(n == 0, "the record id in the other file only: none takes the name");
+    snprintf(store[key], 52, "%s", store[other]);
+    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    check(n == 0, "the record of that id has another key name: it keeps its own key");
+    snprintf(store[key], 52, "%s", old);
+    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    check(n == 0, "every key name: nothing to map");
+
     printf("%s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }
