@@ -464,6 +464,60 @@ static int part_names(const char *host, const char *file, uint32_t record, uint3
     return 1;
 }
 
+/* Research (claude/modded-db-saves): the records of a key table with their ids and a guard, from the save at host or,
+ * with host NULL, from the game folder's Data. The guard of a nation is its continent (+0x71); of a staff comp its
+ * continent (+0x53) and nation (+0x57) (include/database.h), each below 0 as -1. */
+typedef struct {
+    char *block;
+    const char **names;
+    int32_t *ids;
+    int64_t *place;
+    int count;
+} TableRecords;
+
+static int32_t below_none(const uint8_t *p) { int32_t v = (int32_t)get32(p); return v < 0 ? -1 : v; }
+
+static int table_records(const char *host, const char *file, int table, uint32_t record, TableRecords *t)
+{
+    uint8_t *data = NULL;
+    uint32_t size = 0;
+    memset(t, 0, sizeof *t);
+    if (host) {
+        if (save_part_read(host, file, 0, 1u << 28, &data, &size) != 1) return 0;
+    } else {
+        char path[1200];
+        snprintf(path, sizeof path, "%s/Data/%s", win_game_dir, file);
+        int fd = host_open(path, O_RDONLY, 0);
+        if (fd < 0) return 0;
+        int64_t end = host_seek(fd, 0, SEEK_END);
+        data = end > 0 && end < (1 << 28) ? malloc((size_t)end) : NULL;
+        int ok = data && read_at(fd, 0, data, (uint32_t)end);
+        host_close(fd);
+        if (!ok) { free(data); return 0; }
+        size = (uint32_t)end;
+    }
+    int n = (int)(size / record);
+    t->block = malloc((size_t)n * 52 + 1);
+    t->names = malloc(((size_t)n + 1) * sizeof *t->names);
+    t->ids = malloc(((size_t)n + 1) * sizeof *t->ids);
+    t->place = malloc(((size_t)n + 1) * sizeof *t->place);
+    if (!t->block || !t->names || !t->ids || !t->place) { free(data); return 0; }
+    for (int i = 0; i < n; i++) {
+        const uint8_t *r = data + (size_t)i * record;
+        memcpy(t->block + (size_t)i * 52, r + 4, 51);
+        t->block[(size_t)i * 52 + 51] = 0;
+        t->names[i] = t->block + (size_t)i * 52;
+        t->ids[i] = (int32_t)get32(r);
+        t->place[i] = table == SEASON_KEY_NATION ? below_none(r + 0x71)
+                    : (int64_t)below_none(r + 0x53) * 0x100000000ll + (uint32_t)below_none(r + 0x57);
+    }
+    t->count = n;
+    free(data);
+    return 1;
+}
+
+static void table_free(TableRecords *t) { free(t->block), free(t->names), free(t->ids), free(t->place); }
+
 static void log_unmatched(const char *key)
 {
     fprintf(stderr, "recomp: no record of the save takes the key competition name %s: the original's box "
@@ -582,8 +636,36 @@ done:
     }
     tables[SEASON_KEY_COMP].names = save.names;
     tables[SEASON_KEY_COMP].count = save.count;
+    /* Research (claude/modded-db-saves): the nations and staff comps also take key names by record id, with a guard. */
+    static const struct { int table; const char *file; uint32_t record; } mapped[2] = {
+        {SEASON_KEY_NATION, "nation.dat", 0x122}, {SEASON_KEY_STAFF_COMP, "staff_comp.dat", 0x65}};
+    static SeasonKeyMap other_got[2][1024];
+    int other_n[2] = {0, 0};
+    TableRecords own[2], stock_t[2];
+    for (int k = 0; k < 2; k++) {
+        int a = table_records(host, mapped[k].file, mapped[k].table, mapped[k].record, &own[k]);
+        int b = a && table_records(NULL, mapped[k].file, mapped[k].table, mapped[k].record, &stock_t[k]);
+        if (!b) {
+            if (a) table_free(&own[k]);
+            memset(&own[k], 0, sizeof own[k]), memset(&stock_t[k], 0, sizeof stock_t[k]);
+            continue;
+        }
+        other_n[k] = season_key_table_map(mapped[k].table, own[k].names, own[k].ids, own[k].place, own[k].count,
+                                          stock_t[k].names, stock_t[k].ids, stock_t[k].place, stock_t[k].count,
+                                          exe_name, other_got[k], 1024);
+        for (int i = 0; i < other_n[k]; i++) own[k].names[other_got[k][i].index] = other_got[k][i].name;
+        tables[mapped[k].table].names = own[k].names;
+        tables[mapped[k].table].count = own[k].count;
+        fprintf(stderr, "recomp: research: %d key names of %s go to records of the same id\n", other_n[k],
+                mapped[k].file);
+    }
     int lost = read_all ? season_key_ids_missing(tables, exe_name) : 0;
     for (int k = 0; k < 5; k++) free(blocks[k]), free(lists[k]);
+    if (!lost && map)
+        for (int k = 0; k < 2; k++)
+            for (int i = 0; i < other_n[k]; i++)
+                season_change_keep_key_name(mapped[k].table, own[k].ids[other_got[k][i].index], other_got[k][i].name);
+    for (int k = 0; k < 2; k++) table_free(&own[k]), table_free(&stock_t[k]);
     if (lost) {
         fprintf(stderr, "recomp: the save %s has no season part and its database lacks %d key ids (after %d key "
                 "competition names went to records of the same id): a database of a modified program\n",

@@ -59,4 +59,10 @@ typedef struct {
  * records (an id is found when any table's record has a name of it). */
 int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const char *(*name_at)(uint32_t));
 
+/* The map of season_key_comps_map for one other key table (SEASON_KEY_NATION, SEASON_KEY_STAFF_COMP, ...): one file,
+ * place a guard of the table's records (season.c). */
+int season_key_table_map(int table, const char *const *names, const int32_t *ids, const int64_t *place, int count,
+                         const char *const *stock_names, const int32_t *stock_ids, const int64_t *stock_place,
+                         int stock_count, const char *(*name_at)(uint32_t), SeasonKeyMap *out, int max);
+
 #endif

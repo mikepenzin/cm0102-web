@@ -1881,6 +1881,18 @@ static int dead_name(const char *name)
 RT_WRAP(0060d810, match_nation_key)
 {
     uint32_t name = rt_arg(0);
+    /* Research (claude/modded-db-saves): a nation record of a save of a modified program's database. */
+    const char *kept = season_change_key_name_at(1, name, 0xae23a8u, 0xae2350u, 0x122u);
+    if (kept) {
+        static uint32_t kbuf;
+        if (!kbuf) kbuf = win_static_alloc(64);
+        win_put_str(kbuf, kept, 64);
+        uint32_t kslot = cpu.esp + 4;
+        wr32(g_mem, kslot, kbuf);
+        o_0060d810();
+        if (!rt_unwinding) wr32(g_mem, kslot, name);
+        return;
+    }
     if (!season_intl_on() || !readable(name)) {
         o_0060d810();
         return;

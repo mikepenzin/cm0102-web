@@ -148,6 +148,11 @@ const char *season_change_data_name(uint32_t rec);
  * original's load runs. No change when the record has a name in the data already. */
 void season_change_keep_data_name(uint32_t index, const char *name);
 
+/* Research (claude/modded-db-saves): the key name of a nation (table 1) or staff comp (table 4) record by record id. */
+void season_change_keep_key_name(int table, int32_t id, const char *name);
+void season_change_key_names_reset(void);
+const char *season_change_key_name_at(int table, uint32_t name, uint32_t base_at, uint32_t count_at, uint32_t size);
+
 /* The number of records with a changed name in this game (slice 15): at a load, the names of the season part. */
 int season_change_renames(void);
 

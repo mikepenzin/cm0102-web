@@ -398,6 +398,68 @@ void season_change_rename(uint32_t rec, const char *name)
     memcpy(g_mem + rec + NAME_AT, now, strlen(now));
 }
 
+/* ---- The key names of other tables (a save of a database of a modified program) ---- */
+
+/* For a nation (table 1) or staff comp (table 4) record of such a save: its record id and the key name that the
+ * stock record of that id has (season.c key_comps_check). The key matchers of set_key_ids see the key name for it:
+ * match_nation_key_id 0x60d810 (the records of [0xae23a8], count [0xae2350], 0x122 bytes, loop 0x60421a) and
+ * match_staff_comp_key_id 0x6115e0 (the records of [0xae23e0], count [0xae2388], 0x65 bytes, loop 0x604354..0x604373).
+ * Research (claude/modded-db-saves): kept only for the load that set them. */
+typedef struct {
+    int table;
+    int32_t id;
+    char name[NAME_ROOM];
+} KeyName;
+
+static KeyName key_names[1024];
+static int key_name_count;
+
+void season_change_keep_key_name(int table, int32_t id, const char *name)
+{
+    if (key_name_count == (int)(sizeof key_names / sizeof key_names[0])) return;
+    key_names[key_name_count].table = table;
+    key_names[key_name_count].id = id;
+    snprintf(key_names[key_name_count].name, NAME_ROOM, "%.*s", NAME_ROOM - 1, name);
+    key_name_count++;
+}
+
+void season_change_key_names_reset(void) { key_name_count = 0; }
+
+/* The key name of the record whose long name is at name, in the array at base (count at count_at, size bytes a
+ * record), or NULL. */
+const char *season_change_key_name_at(int table, uint32_t name, uint32_t base_at, uint32_t count_at, uint32_t size)
+{
+    if (!key_name_count) return NULL;
+    uint32_t base = rd32(g_mem, base_at), rec = name - 4;
+    int32_t count = (int32_t)rd32(g_mem, count_at);
+    if (!readable(base) || count <= 0 || rec < base || (rec - base) % size || (rec - base) / size >= (uint32_t)count)
+        return NULL;
+    int32_t id = (int32_t)rd32(g_mem, rec);
+    for (int i = 0; i < key_name_count; i++)
+        if (key_names[i].table == table && key_names[i].id == id) return key_names[i].name;
+    return NULL;
+}
+
+void o_006115e0(void);
+
+/* match_staff_comp_key_id, cdecl (name, index): a record of a key name kept above is matched by that name. */
+RT_WRAP(006115e0, match_staff_comp_key)
+{
+    uint32_t name = rt_arg(0);
+    const char *key = season_change_key_name_at(4, name, 0xae23e0u, 0xae2388u, 0x65u);
+    if (!key) {
+        o_006115e0();
+        return;
+    }
+    static uint32_t buf;
+    if (!buf) buf = win_static_alloc(NAME_ROOM);
+    win_put_str(buf, key, NAME_ROOM);
+    uint32_t slot = cpu.esp + 4;
+    wr32(g_mem, slot, buf);
+    o_006115e0();
+    if (!rt_unwinding) wr32(g_mem, slot, name);
+}
+
 /* See season_change.h. */
 void season_change_keep_data_name(uint32_t index, const char *name)
 {
@@ -455,6 +517,7 @@ int season_friendly_part_read(const uint8_t *in, uint32_t n);
 
 void season_change_reset(void)
 {
+    key_name_count = 0;
     for (int i = 0; i < news_count; i++) free(news[i].text);
     news_count = 0;
     rename_count = 0;

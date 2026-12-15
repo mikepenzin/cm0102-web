@@ -66,16 +66,25 @@ uint32_t key_chain_entry(int table, int i, int *slot, int *slot2);
 /* Calls each(key name, arg) for each name of the key table whose key id set_key_ids would report as missing: a
  * reported id that no record of these names sets (each name of such an id, once per entry); stops and returns 1
  * when each returns nonzero. With each NULL it returns the count of missing key ids (the boxes "index.cpp 5809"). */
+static int missing_table_keys(int table, const char *const *names, int count, const char *(*name_at)(uint32_t),
+                              int (*each)(const char *, void *), void *arg);
+
 static int missing_keys(const char *const *names, int count, const char *(*name_at)(uint32_t),
                         int (*each)(const char *, void *), void *arg)
+{
+    return missing_table_keys(SEASON_KEY_COMP, names, count, name_at, each, arg);
+}
+
+static int missing_table_keys(int table, const char *const *names, int count, const char *(*name_at)(uint32_t),
+                              int (*each)(const char *, void *), void *arg)
 {
     static unsigned char wanted[MAX_SLOTS], found[MAX_SLOTS];
     memset(wanted, 0, sizeof wanted);
     memset(found, 0, sizeof found);
-    int entries = key_comp_entry_count();
+    int entries = key_chain_length(table);
     for (int i = 0; i < entries; i++) {
         int slot, slot2;
-        const char *key = name_at(key_comp_entry(i, &slot, &slot2));
+        const char *key = name_at(key_chain_entry(table, i, &slot, &slot2));
         int ids[2] = {slot, slot2}, hit = 0;
         for (int r = 0; key && !hit && r < count; r++) hit = !strcasecmp(names[r], key);
         for (int k = 0; k < 2; k++) {
@@ -87,7 +96,7 @@ static int missing_keys(const char *const *names, int count, const char *(*name_
     if (each) {
         for (int i = 0; i < entries; i++) {
             int slot, slot2;
-            const char *key = name_at(key_comp_entry(i, &slot, &slot2));
+            const char *key = name_at(key_chain_entry(table, i, &slot, &slot2));
             int ids[2] = {slot, slot2}, lost = 0;
             for (int k = 0; k < 2; k++)
                 lost |= ids[k] >= 0 && ids[k] < MAX_SLOTS && wanted[ids[k]] && !found[ids[k]];
@@ -162,11 +171,11 @@ int season_save_bosman_marked(const char *file, const char *const *parts, int np
 }
 
 /* 1 when name is a key competition name of the key table (any entry). */
-static int is_key_name(const char *name, const char *(*name_at)(uint32_t))
+static int is_key_name(int table, const char *name, const char *(*name_at)(uint32_t))
 {
-    int slot, slot2, entries = key_comp_entry_count();
+    int slot, slot2, entries = key_chain_length(table);
     for (int i = 0; i < entries; i++) {
-        const char *key = name_at(key_comp_entry(i, &slot, &slot2));
+        const char *key = name_at(key_chain_entry(table, i, &slot, &slot2));
         if (key && !strcasecmp(name, key)) return 1;
     }
     return 0;
@@ -177,10 +186,31 @@ typedef struct {
     const int32_t *ids, *stock_ids;
     const int64_t *place, *stock_place;
     const unsigned char *file_of, *stock_file_of;
-    int count, stock_count, max, n;
+    int count, stock_count, max, n, table;
     const char *(*name_at)(uint32_t);
     SeasonKeyMap *out;
 } MapState;
+
+/* The shift of the record ids of file f between the save and the stock data. The nation comps are numbered after the
+ * club comps (in the 3.9.68 data the first nation comp is id 433, its club comp count), so a database with a club comp
+ * more numbers each of them one higher (the player's save of 15 December 2026: 434 club comps, its nation comps from
+ * 434). The club comps and every other table: no shift. */
+static int32_t id_shift(const MapState *m, unsigned char f)
+{
+    if (f != 1) return 0;
+    int32_t save_clubs = 0, stock_clubs = 0;
+    for (int i = 0; i < m->count; i++) save_clubs += m->file_of[i] == 0;
+    for (int j = 0; j < m->stock_count; j++) stock_clubs += m->stock_file_of[j] == 0;
+    return save_clubs - stock_clubs;
+}
+
+/* The save's record of record id want in file f, or -1. */
+static int record_of(const MapState *m, unsigned char f, int32_t want)
+{
+    for (int i = 0; i < m->count; i++)
+        if (m->file_of[i] == f && m->ids[i] == want) return i;
+    return -1;
+}
 
 static int map_one(const char *key, void *arg)
 {
@@ -188,12 +218,14 @@ static int map_one(const char *key, void *arg)
     int j = 0;
     while (j < m->stock_count && strcasecmp(m->stock_names[j], key)) j++;
     if (j == m->stock_count) return 0;                  /* not a record of the stock data */
-    for (int i = 0; i < m->count; i++) {
-        if (m->file_of[i] != m->stock_file_of[j] || m->ids[i] != m->stock_ids[j]) continue;
-        if (m->place[i] != m->stock_place[j]) return 0;     /* the id of another competition: a renumbered file */
+    /* The record of the same id, moved by the file's shift (the nation comps), and only with the same place. */
+    unsigned char f = m->stock_file_of[j];
+    for (int t = 0; t < 1; t++) {
+        int i = record_of(m, f, m->stock_ids[j] + id_shift(m, f));
+        if (i < 0 || m->place[i] != m->stock_place[j]) continue;
         for (int k = 0; k < m->n; k++)
             if (m->out[k].index == (uint32_t)i) return 0;   /* took a key name already */
-        if (is_key_name(m->names[i], m->name_at) || m->n == m->max) return 0;
+        if (is_key_name(m->table, m->names[i], m->name_at) || m->n == m->max) return 0;
         m->out[m->n].index = (uint32_t)i;
         snprintf(m->out[m->n].name, sizeof m->out[m->n].name, "%.50s", key);
         m->n++;
@@ -208,8 +240,20 @@ int season_key_comps_map(const char *const *names, const int32_t *ids, const int
                          int stock_count, const char *(*name_at)(uint32_t), SeasonKeyMap *out, int max)
 {
     MapState m = {names, stock_names, ids, stock_ids, place, stock_place, file_of, stock_file_of, count, stock_count,
-                  max, 0, name_at, out};
+                  max, 0, SEASON_KEY_COMP, name_at, out};
     missing_keys(names, count, name_at, map_one, &m);
+    return m.n;
+}
+
+int season_key_table_map(int table, const char *const *names, const int32_t *ids, const int64_t *place, int count,
+                         const char *const *stock_names, const int32_t *stock_ids, const int64_t *stock_place,
+                         int stock_count, const char *(*name_at)(uint32_t), SeasonKeyMap *out, int max)
+{
+    static unsigned char zero[1 << 15];
+    if (count > (int)sizeof zero || stock_count > (int)sizeof zero) return 0;
+    MapState m = {names, stock_names, ids, stock_ids, place, stock_place, zero, zero, count, stock_count, max, 0,
+                  table, name_at, out};
+    missing_table_keys(table, names, count, name_at, map_one, &m);
     return m.n;
 }
 
