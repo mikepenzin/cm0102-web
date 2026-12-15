@@ -82,14 +82,14 @@ int main(void)
 
     const char *base[] = {"index.dat", "club_comp.dat", "nation_comp.dat", "fixtures_2001.tmp", "Some Other Cup_9.tmp"};
     check(season_key_comps_missing(names, count, name_at) == 0, "every key name: nothing missing");
-    check(!refused("MikeMatt.sav", base, 5), "every key name: the save loads");
+    check(!refused("Career.sav", base, 5), "every key name: the save loads");
 
     /* A database whose key record has another name from the start: the save's part has that name only. */
     snprintf(store[key], 52, "Premier League");
     const char *plain[] = {"index.dat", "club_comp.dat", "nation_comp.dat", "fixtures_2001.tmp", file_new,
                            "fifa_transfer_rules.zip"};
     check(season_key_comps_missing(names, count, name_at) >= 1, "a renamed key record: a key name is missing");
-    check(!refused("MikeMatt.sav", plain, 6), "a save of 3.9.68 from a database of other names is not refused");
+    check(!refused("Career.sav", plain, 6), "a save of 3.9.68 from a database of other names is not refused");
     check(!refused("Game 2.sav", plain, 5), "nor under another name");
 
     /* 0.6.0: the game renamed the record after an earlier save, so the file of the old name is a part too. */
