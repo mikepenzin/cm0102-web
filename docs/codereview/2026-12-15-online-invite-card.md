@@ -80,6 +80,24 @@ the fix). The fix is ab4fd827.
   - online-check: "C158: the site cannot reach GitHub: the tab and the invite card link to GitHub's newest release,
     never no link".
 
+
+### Reviewer verdict (2026-12-15 06:14 UTC): Fixed
+
+Checked ab4fd827 against the tests in 92ae873a and 0685995b.
+- web/linkdownload.mjs `latest`: a failed lookup sets `failedAt` and `failure`. For FAIL_MS (60 s) after that, requests
+  get the last known asset, or the same rejection, and GitHub is not asked. A success clears both.
+- HEAD now has its own limit per address, HEAD_RATE (60 a minute), and 429 past it.
+- web/onlineui.js: on 404 the page shows no link. On 502, 429 or a network error it links to GitHub's
+  releases/latest, in a new tab, as main did. On 200 it uses the site's route, with `download`. So a GitHub failure no
+  longer takes away the join card's download that main showed.
+- Tests:
+  - `node --test test/linkdownload.test.js` at ab4fd827 (worktree, npm ci): 11 pass, 0 fail.
+  - Fail-first, with linkdownload.mjs from 0685995b (only the HEAD_RATE export added): 8 pass, 3 fail. The two C158
+    tests and the C159 test fail.
+  - `node web/test/online-check.mjs` at ab4fd827: exit 0, 24 ok lines, none failed. One of them is "C158: the site
+    cannot reach GitHub: the tab and the invite card link to GitHub's newest release".
+- What can a player no longer see or do? Nothing. Whenever the site can't tell, the link is GitHub's, as before.
+
 ## C159: the 64 MB cap is checked after the whole asset is downloaded, and again on every GET
 
 - Commit: 99de0e9b
@@ -114,3 +132,10 @@ Fixed in ab4fd827, with the test first in 92ae873a. At the look-up, an asset who
 so the next older link-v release with a fitting installer is used instead (or 404 when there is none). It is never
 downloaded. Test: "C159: an installer over the size limit is skipped at the look-up, with no download of it" (v0.2.0 at
 64 MB + 1 is skipped, v0.1.0 is served, one file fetch). The check after the download stays as a second guard.
+
+### Reviewer verdict (2026-12-15 06:14 UTC): Fixed
+
+Checked ab4fd827. In web/linkdownload.mjs `lookUp`, an asset with `size > MAX_BYTES` is not picked, so the release
+before it is used, and the oversized file is never fetched. The check after the download stays as a second guard.
+- The test "C159: an installer over the size limit is skipped at the look-up" passes at ab4fd827. It fails with the
+  0685995b module (see C158's verdict for the runs). It serves 0.1.0 and makes 1 file fetch.
