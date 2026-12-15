@@ -536,6 +536,8 @@ done:
         save.names[got[i].index] = got[i].name;
     }
     season_key_comps_each_missing(save.names, save.count, exe_name, log_unmatched);
+    fprintf(stderr, "recomp: %d key competition names go to records of the same id, %d key ids stay missing\n", n,
+            season_key_comps_missing(save.names, save.count, exe_name));
     return 0;
 }
 

@@ -42,7 +42,9 @@
  * Such a save's load goes on, but a key id at -1 stops it later: with the English Premier Division renamed, the
  * creator of the English league shows the box eng_prm..cpp 84 (0x573574) while the load builds it (a plain save of
  * start.sav, tests/seasons/plain_renamed_run.py). So each missing key name goes to the save's record of the record id
- * that the game folder's 3.9.68 data gives that name, in the same file (season_key_comps_map), and the key match sees
+ * that the game folder's 3.9.68 data gives that name, in the same file and with the same continent (+0x59) and nation
+ * (+0x5d) (season_key_comps_map; the player's database renumbered its nation comps, so id 450, Copa America in the
+ * data, is its UEFA European Championship), and the key match sees
  * it there as a name in the data (season_change_keep_data_name, the wrap of 0x60efd0), as for a record that the
  * season code renamed. The record keeps its own name on every screen. A key name with no such record (another
  * database without that record id), or whose record has a key name of its own, keeps the original's box. */
@@ -186,6 +188,7 @@ static int map_one(const char *key, void *arg)
     if (j == m->stock_count) return 0;                  /* not a record of the stock data */
     for (int i = 0; i < m->count; i++) {
         if (m->file_of[i] != m->stock_file_of[j] || m->ids[i] != m->stock_ids[j]) continue;
+        if (m->place[i] != m->stock_place[j]) return 0;     /* the id of another competition: a renumbered file */
         for (int k = 0; k < m->n; k++)
             if (m->out[k].index == (uint32_t)i) return 0;   /* took a key name already */
         if (is_key_name(m->names[i], m->name_at) || m->n == m->max) return 0;
