@@ -14,9 +14,34 @@
  * (season.c load_game), with a message that tells the player to load an earlier save.
  *
  * The names in another language: set_key_ids then matches the English names of eng.lng (0x603c52..0x603c89),
- * which no rename changes, so the check is only for the English names (season.c). */
+ * which no rename changes, so the check is only for the English names (season.c).
+ *
+ * A save of CM 01/02 3.9.68 without the Bosman Edition never has a season part, and a database of other names (an
+ * update patch, or an edited database: "FA Premier League" for "English Premier Division") lacks key names too.
+ * The original loads it as it is (the box index.cpp 5809 for each missing id, then on), so the refusal is only for a
+ * save that shows that the Bosman Edition wrote it (season_save_bosman_marked). The marks, each from the code:
+ *
+ *   1. The file is temp_save_file.sav. The save writes that file and renames it to the save's name only at its
+ *      end (0x82e5cb, the rename at 0x82f684, option bit 0x20000000), so a file of that name is a save that did
+ *      not reach its end. Since 0.6.1 a crash while the part goes in leaves exactly this file (season.c
+ *      save_last_part; tests/seasons/save_crash_run.py step 5).
+ *   2. A part of the Bosman Edition: a row named bosman_*.dat (season.c, rules.c, real_players.c, squad_size.c,
+ *      player_log.c), or a merged part *.parts (save_parts.c, 0.6.2 slice 13). The original writes neither.
+ *   3. A part named after the missing key name: "<name>_<record id>.tmp". Each save writes the file of every
+ *      competition under the long name its record has then (Cup::save_cup_to_disk 0x5210fe..0x521162,
+ *      League::save 0x6891ce..0x68923a: "%s_%d.tmp" with "/" and "." made "_"), nothing deletes a file during a
+ *      game, and a new game and a load first delete every *.tmp of CM3_TEMP (0x90cd50 as step 1 of the new game;
+ *      0x82ac45 in load_game_data, before the parts are extracted, so the old files come back from the save).
+ *      So a part of a name that no record has now is the file of a record that had that name in this game and
+ *      lost it, and the season code changes a record's name (season_change_rename; that the original never does is
+ *      an inference, not a search of its code). A save of another
+ *      database has no such part: its records had their names from the start. A 0.6.0 save that renamed after
+ *      an earlier save of the same game (the player's autosave of July 2002: a 2001 game, renamed at the season
+ *      change) has the files of the old names. */
 #include "season_load_check.h"
 
+#include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <strings.h>
 
@@ -26,7 +51,10 @@ int key_id_reported(int slot);
 
 #define MAX_SLOTS 2048
 
-int season_key_comps_missing(const char *const *names, int count, const char *(*name_at)(uint32_t))
+/* Calls each(key name, arg) for each key competition name that set_key_ids would report as missing; stops and
+ * returns 1 when each returns nonzero. With each NULL it returns the count of missing key ids. */
+static int missing_keys(const char *const *names, int count, const char *(*name_at)(uint32_t),
+                        int (*each)(const char *, void *), void *arg)
 {
     static unsigned char wanted[MAX_SLOTS], found[MAX_SLOTS];
     memset(wanted, 0, sizeof wanted);
@@ -35,23 +63,57 @@ int season_key_comps_missing(const char *const *names, int count, const char *(*
     for (int i = 0; i < entries; i++) {
         int slot, slot2;
         const char *key = name_at(key_comp_entry(i, &slot, &slot2));
-        int ids[2] = {slot, slot2}, hit = 0;
+        int ids[2] = {slot, slot2}, hit = 0, reported = 0;
         for (int r = 0; key && !hit && r < count; r++) hit = !strcasecmp(names[r], key);
         for (int k = 0; k < 2; k++) {
             if (ids[k] < 0 || ids[k] >= MAX_SLOTS || !key_id_reported(ids[k])) continue;
-            wanted[ids[k]] = 1;
+            wanted[ids[k]] = 1, reported = 1;
             if (hit) found[ids[k]] = 1;
         }
+        if (each && key && reported && !hit && each(key, arg)) return 1;
     }
+    if (each) return 0;
     int missing = 0;
     for (int s = 0; s < MAX_SLOTS; s++) missing += wanted[s] && !found[s];
     return missing;
 }
 
-/* Until the marks: every save counts as one the Bosman Edition wrote (the rule of 0.6.1). */
+int season_key_comps_missing(const char *const *names, int count, const char *(*name_at)(uint32_t))
+{
+    return missing_keys(names, count, name_at, NULL, NULL);
+}
+
+typedef struct {
+    const char *const *parts;
+    int nparts;
+} Parts;
+
+/* 1 when a part is the file "<key>_<digits>.tmp" of a competition named key (mark 3 at the top). */
+static int old_name_part(const char *key, void *arg)
+{
+    const Parts *p = arg;
+    char file[64];
+    snprintf(file, sizeof file, "%.50s", key);
+    for (char *c = file; *c; c++)
+        if (*c == '/' || *c == '.') *c = '_';
+    size_t n = strlen(file);
+    for (int i = 0; i < p->nparts; i++) {
+        const char *part = p->parts[i], *d;
+        if (strncasecmp(part, file, n) || part[n] != '_') continue;
+        for (d = part + n + 1; isdigit((unsigned char)*d); d++) {}
+        if (d > part + n + 1 && !strcasecmp(d, ".tmp")) return 1;
+    }
+    return 0;
+}
+
 int season_save_bosman_marked(const char *file, const char *const *parts, int nparts, const char *const *names,
                               int count, const char *(*name_at)(uint32_t))
 {
-    (void)file, (void)parts, (void)nparts, (void)names, (void)count, (void)name_at;
-    return 1;
+    if (file && !strcasecmp(file, "temp_save_file.sav")) return 1;
+    for (int i = 0; i < nparts; i++) {
+        size_t n = strlen(parts[i]);
+        if (!strncasecmp(parts[i], "bosman_", 7) || (n > 6 && !strcasecmp(parts[i] + n - 6, ".parts"))) return 1;
+    }
+    Parts p = {parts, nparts};
+    return missing_keys(names, count, name_at, old_name_part, &p);
 }

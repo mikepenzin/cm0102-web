@@ -399,14 +399,16 @@ static const char *exe_name(uint32_t address) { return win_str(address); }
  * Only for the English names: set_key_ids takes the records' names when the language of the names [0x9b5984]
  * is 0 (0x603c52), else the names of eng.lng, which no rename changes. A save keeps that language as the last
  * 4 bytes of index.dat (written at 0x531488 before the close at 0x531499, read at 0x52894b in database_load).
+ * Only for a save that shows that the Bosman Edition wrote it (season_save_bosman_marked): a save of CM 01/02
+ * 3.9.68 without the Bosman Edition, from a database of other names, loads as the original would.
  * 0 when unsure. */
 static int lacks_key_comps(const char *host)
 {
     int fd = host_open(host, O_RDONLY, 0);
     if (fd < 0) return 0;
-    static char store[MAX_RECORDS][52];
-    static const char *names[MAX_RECORDS];
-    int count = 0, files = 0, english = 0;
+    static char store[MAX_RECORDS][52], part_store[HEADER_ROWS][NAME_SIZE + 1];
+    static const char *names[MAX_RECORDS], *parts[HEADER_ROWS];
+    int count = 0, files = 0, english = 0, nparts = 0;
     uint8_t head[12], row[ROW_SIZE], *stored = NULL, *data = NULL;
     if (!read_at(fd, 0, head, 12)) goto done;
     uint32_t version = get32(head), rows = get32(head + 8);
@@ -414,6 +416,10 @@ static int lacks_key_comps(const char *host)
     for (uint32_t k = 0; k < rows; k++) {
         if (!read_at(fd, 12 + (int64_t)k * ROW_SIZE, row, ROW_SIZE)) goto done;
         const char *name = (const char *)row + ROW_NAME;
+        memcpy(part_store[nparts], name, NAME_SIZE);
+        part_store[nparts][NAME_SIZE] = 0;
+        parts[nparts] = part_store[nparts];
+        nparts++;
         int index = !strncmp(name, "index.dat", NAME_SIZE);
         if (!index && strncmp(name, "club_comp.dat", NAME_SIZE) && strncmp(name, "nation_comp.dat", NAME_SIZE)) continue;
         uint32_t offset = get32(row), size = get32(row + 4);
@@ -448,9 +454,18 @@ done:
     free(data);
     host_close(fd);
     int missing = files == 2 && english ? season_key_comps_missing(names, count, exe_name) : 0;
-    if (missing)
-        fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
-    return missing > 0;
+    if (!missing) return 0;
+    const char *slash = strrchr(host, '/'), *back = strrchr(host, '\\'), *file = host;
+    if (slash && slash + 1 > file) file = slash + 1;
+    if (back && back + 1 > file) file = back + 1;
+    if (!season_save_bosman_marked(file, parts, nparts, names, count, exe_name)) {
+        fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in "
+                "it shows the Bosman Edition: a save of the original from another database, loaded as it is\n",
+                host, missing);
+        return 0;
+    }
+    fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
+    return 1;
 }
 
 /* 1 when the load wrap below would refuse the save at this Windows path before the original runs: no season part and a
