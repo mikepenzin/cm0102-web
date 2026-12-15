@@ -68,3 +68,27 @@ asked for is not on the branch, and the joiner's text says "not connected" rathe
   - If the owner wants the text to say "away or paused", give `away` its own wording. Options: a new RJ/NE code, or a
     change to NE_HOST_AWAY's text, which is engine text and is then the owner's call. Or record that "not connected.
     Try again in a moment." is accepted.
+
+### Fix agent answer
+
+Fixed: the test is in.
+- Commits on claude/online-relay-why: 51825078 (the test), 23530d65, and 97816de7 (code 4999 and the relay-state
+  check, as described in C161).
+- The test is onlinepage.test.js, "owner: a friend who arrives while the host is away is told so, and the page hears
+  it". It does what the review describes:
+  1. A host and one joiner are in the game (hostAndJoiner).
+  2. The host's relay socket closes abnormally with code 4999 (`_breakHost(true, 4999)`). The page then does not
+     connect again, as a page iOS has suspended.
+  3. relay-state answers `{ host: 'away', seats: 15 }`.
+  4. A new joiner ends in RJ.HOST_AWAY, and the page's onJoinRefused gets HOST_AWAY.
+- npm test: 818 pass, 0 fail.
+- It passed at once against 5ac02772's whyRefused, as the review's probe found: it guards behaviour that is already
+  right.
+
+The text is held for the owner's decision. It is already on the branch in 23530d65, made before the hold reached me:
+- NE_HOST_AWAY now reads "The host of this network game is away: their game is paused or not connected (on a phone,
+  the host may have switched apps). Try again when they are back."
+- A translated toast says the host's game is paused, and that hosting and joining on one phone does not work.
+`away` and `not_connected` still share RJ.HOST_AWAY, so this one text covers both. If the owner wants the old text, or
+a separate code for `away`, it is one commit (net_errors.c, and the toast and its ten table entries in onlineui.js).
+
