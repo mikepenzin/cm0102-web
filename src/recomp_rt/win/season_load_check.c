@@ -58,6 +58,8 @@
 int key_comp_entry_count(void);                     /* src/cm3/key_comp_names.c */
 uint32_t key_comp_entry(int i, int *slot, int *slot2);
 int key_id_reported(int slot);
+int key_chain_length(int table);
+uint32_t key_chain_entry(int table, int i, int *slot, int *slot2);
 
 #define MAX_SLOTS 2048
 
@@ -220,4 +222,11 @@ static int32_t place_part(const unsigned char *p)
 int64_t season_comp_place(const unsigned char *record)
 {
     return (int64_t)place_part(record + 0x59) * 0x100000000ll + (uint32_t)place_part(record + 0x5d);
+}
+
+/* Until the tables: no key id of them counts. */
+int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const char *(*name_at)(uint32_t))
+{
+    (void)tables, (void)name_at;
+    return 0;
 }

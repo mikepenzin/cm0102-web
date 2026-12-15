@@ -4,7 +4,7 @@ loads and plays on (season_load_check.c, the marks; the player's upload of 15 De
 
 Usage:
     python3 tests/seasons/plain_renamed_run.py <cm0102_recomp> <game folder> <base save> --keep <folder> [--days 40]
-        [--boxes 0]
+        [--boxes 0] [--club]
 
 The base save: a base game (2001/02, changing rules off), for example start.sav of tests/fixtures/fixtures.py
 (Arsenal, 14.7.01). The run makes plain.sav of it as the original would have written it from another database:
@@ -30,6 +30,10 @@ The pass rule:
        (bosman_season.dat) keeps the names of the key match, so a later load finds them
     5. that new save loads again, with no box, to the first news of the game (its own Go on Holiday steps are not
        those of start.sav's first screen, so the leg ends there)
+With --club the save also renames a key club in club.dat (River Plate to "CA River Plate"): a database the key match
+cannot serve, whatever the map finds. The pass rule is then: the load refuses it with one message ("This save uses a
+database made for a modified CM 01/02 program. This game cannot load it.") before any "index.cpp 5809" box, the
+original's "Setup..cpp 1044" of a failed load follows, and the game does not play.
 The run folder keeps plain.sav, the user folder and stderr.txt.
 """
 import os
@@ -50,6 +54,9 @@ import fixtures  # noqa: E402
 RECORD = 0x6B
 OK_BUTTON = "399 330"
 RENAMES = {"English Premier Division": "FA Premier League", "French First Division": "Ligue 1"}
+CLUB_RECORD = 0x245                 # club.dat (include/database.h DB_CLUB_SIZE), the long name at +4
+CLUB_RENAME = ("River Plate", "CA River Plate")     # a key club of set_key_ids (match_club_key_id 0x6146b0)
+REFUSAL = "This save uses a database made for a modified CM 01/02 program. This game cannot load it."
 
 
 def file_name(name, rec_id):
@@ -57,7 +64,7 @@ def file_name(name, rec_id):
     return "%s_%d.tmp" % (re.sub(r"[/.]", "_", name[:50]), rec_id)
 
 
-def make_plain(base, out):
+def make_plain(base, out, club=False):
     sav = savfile.Sav(base)
     files = []
     for m in sav.members:
@@ -81,9 +88,18 @@ def make_plain(base, out):
             if f[1][:len(old) + 1] == old.encode("latin-1") + b"\0":
                 f[1][:0x50] = new.encode("latin-1").ljust(0x50, b"\0")
         done.append(f"{old} ({rec_id}) -> {new}" + ("" if f is not None else " (no file: not running)"))
+    if club:
+        clubs = by_name["club.dat"][1]
+        old, new = (n.encode("latin-1") for n in CLUB_RENAME)
+        hits = [at for at in range(0, len(clubs) - CLUB_RECORD + 1, CLUB_RECORD)
+                if clubs[at + 4:at + 55].split(b"\0")[0] == old]
+        if len(hits) != 1:
+            raise SystemExit(f"plain_renamed_run.py: {len(hits)} clubs named {CLUB_RENAME[0]}")
+        clubs[hits[0] + 4:hits[0] + 55] = new.ljust(51, b"\0")
+        done.append(f"club {CLUB_RENAME[0]} -> {CLUB_RENAME[1]}")
     if not any("no file" not in d for d in done):
         raise SystemExit("plain_renamed_run.py: no renamed competition runs in the base save")
-    if len(done) != len(RENAMES):
+    if len(done) != len(RENAMES) + club:
         raise SystemExit(f"plain_renamed_run.py: renamed only {done}")
     if len(files) > savfile.MAX_ENTRIES:
         raise SystemExit("plain_renamed_run.py: more than 1000 parts")
@@ -131,6 +147,7 @@ def main(argv):
     keep = os.path.abspath(argv[argv.index("--keep") + 1])
     days = int(argv[argv.index("--days") + 1]) if "--days" in argv else 40
     boxes = int(argv[argv.index("--boxes") + 1]) if "--boxes" in argv else 0
+    club = "--club" in argv
     if os.path.exists(keep):
         print(f"plain_renamed_run.py: {keep} exists; use a new --keep folder")
         return 2
@@ -138,7 +155,7 @@ def main(argv):
     for d in (user, home, shots):
         os.makedirs(d)
     plain = os.path.join(user, "plain.sav")
-    done, parts = make_plain(base, plain)
+    done, parts = make_plain(base, plain, club)
     shutil.copyfile(plain, os.path.join(keep, "plain.sav"))
     print(f"plain.sav: {parts} parts, no part of the Bosman Edition; {'; '.join(done)}")
     r = play(program, game, user, home, shots, days, boxes)
@@ -151,6 +168,20 @@ def main(argv):
     print(f"load and {days} days: code {r.returncode}, saved {saved}, {len(key_boxes)} boxes index.cpp 5809, "
           f"other boxes {other}")
     fails = []
+    if club:
+        # --club: a key club that no record of the save has, besides the competitions that the map finds.
+        refused = f"recomp: season box: Load Game: {REFUSAL}" in shown
+        print(f"--club: refused with one message {refused}")
+        if not refused:
+            fails.append("club 1: the load did not refuse the save with the message of a database for a modified program")
+        if key_boxes or [b for b in other if REFUSAL not in b and "Setup..cpp 1044" not in b]:
+            fails.append(f"club 2: other boxes than the refusal and the original's Setup..cpp 1044: {shown}")
+        if saved:
+            fails.append("club 3: the game played and saved")
+        for f in fails:
+            print("FAIL ", f)
+        print("FAIL" if fails else "PASS")
+        return 1 if fails else 0
     if "This save is incomplete" in r.stderr or "so the game does not load it" in r.stderr:
         fails.append("1: the load refused plain.sav")
     if len(key_boxes) != boxes:

@@ -39,4 +39,19 @@ int season_key_comps_map(const char *const *names, const int32_t *ids, const int
  * 3.9.68 data writes -2 for none, a newer database -1; docs/research/2026-10-14-game-creation-inventory.md). */
 int64_t season_comp_place(const unsigned char *record);
 
+/* The tables whose names set_key_ids 0x601a40 matches (docs/research/2026-10-14-game-creation-inventory.md, 2e), each
+ * with the long names of its records (+4): colour.dat, nation.dat, the club comps and nation comps, continent.dat,
+ * staff_comp.dat, club.dat. */
+enum { SEASON_KEY_COLOUR, SEASON_KEY_NATION, SEASON_KEY_COMP, SEASON_KEY_CONTINENT, SEASON_KEY_STAFF_COMP,
+       SEASON_KEY_CLUB, SEASON_KEY_TABLES };
+
+typedef struct {
+    const char *const *names;
+    int count;
+} SeasonKeyTable;
+
+/* The number of key ids of every table that set_key_ids would report with the box "index.cpp 5809" for these
+ * records (an id is found when any table's record has a name of it). */
+int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const char *(*name_at)(uint32_t));
+
 #endif

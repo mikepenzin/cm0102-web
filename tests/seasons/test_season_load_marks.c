@@ -171,6 +171,37 @@ int main(void)
     n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 0, "every key name: nothing to map");
 
+    /* Every key table (season_key_ids_missing): a database whose key club has another name. */
+    int key_chain_length(int table);
+    uint32_t key_chain_entry(int table, int i, int *slot, int *slot2);
+    static char table_store[SEASON_KEY_TABLES][1024][52];
+    static const char *table_names[SEASON_KEY_TABLES][1024];
+    SeasonKeyTable tables[SEASON_KEY_TABLES];
+    int club = -1;
+    for (int t = 0; t < SEASON_KEY_TABLES; t++) {
+        int n = 0;
+        for (int i = 0; i < key_chain_length(t) && n < 1024; i++) {
+            int slot, slot2;
+            const char *name = name_at(key_chain_entry(t, i, &slot, &slot2));
+            if (!name) continue;
+            if (t == SEASON_KEY_CLUB && club < 0 && (key_id_reported(slot) || key_id_reported(slot2))) club = n;
+            snprintf(table_store[t][n], 52, "%s", name);
+            table_names[t][n] = table_store[t][n];
+            n++;
+        }
+        tables[t].names = table_names[t];
+        tables[t].count = n;
+    }
+    check(club >= 0 && season_key_ids_missing(tables, name_at) == 0, "every table with every key name: none missing");
+    char club_old[52];
+    snprintf(club_old, sizeof club_old, "%s", table_store[SEASON_KEY_CLUB][club]);
+    snprintf(table_store[SEASON_KEY_CLUB][club], 52, "Some New Club Name");
+    check(season_key_ids_missing(tables, name_at) >= 1, "a key club with another name: a key id is missing");
+    check(season_key_comps_missing(names, count, name_at) == 0, "though every key competition is there");
+    snprintf(table_store[SEASON_KEY_CLUB][club], 52, "%s", club_old);
+    tables[SEASON_KEY_NATION].count = 0;
+    check(season_key_ids_missing(tables, name_at) >= 1, "no nation records: the key nations are missing");
+
     printf("%s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }
