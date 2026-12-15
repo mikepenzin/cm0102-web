@@ -139,3 +139,31 @@ Checked ab4fd827. In web/linkdownload.mjs `lookUp`, an asset with `size > MAX_BY
 before it is used, and the oversized file is never fetched. The check after the download stays as a second guard.
 - The test "C159: an installer over the size limit is skipped at the look-up" passes at ab4fd827. It fails with the
   0685995b module (see C158's verdict for the runs). It serves 0.1.0 and makes 1 file fetch.
+
+## C160: the GitHub lookup and the installer download have no deadline (the owner's finding)
+
+- Raised by the owner on 15 December 2026 and logged here by the reviewer. My C158 verdict missed it.
+- Commit: ab4fd827
+- Where: web/linkdownload.mjs:43-79.
+  - `lookUp` (:44 `fetch`, :46 `res.json()`) and `bytesOf` (:73 `fetch`, then `res.arrayBuffer()`) pass no
+    `signal` and set no timer.
+  - `latest` keeps one pending promise in `release.asking` (:60), and `bytesOf` keeps one in `file.getting` (:71).
+- What goes wrong: if GitHub accepts the connection and then stalls (no headers, or a body that never ends), the
+  promise never settles. Every later request awaits that same promise. So `failedAt` is never set, the C158 failure
+  cache never starts, and no 502 is sent. The page's HEAD (onlineui.js) then hangs too, so its GitHub fallback never
+  shows.
+- Failure scenario: after a deploy (no cached asset), api.github.com stalls on the first lookup. Until the socket dies,
+  which may take minutes or never happen, every HEAD and GET to /download/link-windows hangs. The Online tab and the
+  join card show no download link at all, and each hanging request holds a connection on the server. A stall in the
+  installer download (`bytesOf`) does the same to every GET of that asset.
+- Severity: P2. The owner made it a blocker: the branch is not merged until this is Fixed.
+- Expected (the owner): a deadline on both fetches, covering the body reads too, for example
+  `AbortSignal.timeout(...)` passed to `fetch`, which also aborts `json()` and `arrayBuffer()`. A timeout must count as
+  a failure: the lookup sets `failedAt` (the 60 s cache) and serves the cached installer, or answers 502. A download
+  timeout clears `file.getting`.
+- Tests:
+  - A lookup that never answers: with a known asset, HEAD and GET serve the cached installer; with none, the answer is
+    502 within the deadline.
+  - A lookup whose `json()` never resolves: the same.
+  - An installer download whose body never ends: 502 within the deadline, and the next request fetches again.
+  - Each test must fail before the fix (it hangs or times out).
