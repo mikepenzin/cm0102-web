@@ -26,3 +26,18 @@ The orchestrator's questions:
 - Failure scenario (checked in Playwright Chromium): gzip 200 000 bytes, flip bytes 20000-20099, then read the DecompressionStream. 131 072 bytes come out, then "TypeError: The compressed data was not valid: incorrect data check." A player in Italian who uploads a save damaged in a download sees an English browser message instead of "it is packed (gzip) and does not unpack: it is damaged".
 - Severity: P3.
 - Suggested fix and test: in the gzip `unpack()` stream, catch a read error and throw it with the old key (as zipStreamEntry does with `damaged(...)`). Add a test to upload.test.js or zip.test.js: a .sav.gz whose first 4 KB are a valid save header and whose tail is corrupted should fail with key 'it is packed (gzip) and does not unpack: it is damaged'.
+
+### Fix agent answer
+
+Fixed. Test first (321e935b): a .sav.gz whose first bytes are a save and whose checksum is damaged (400 KB of noise, so
+it is longer than a 64 KB piece) gives a save whose stream fails with key 'it is packed (gzip) and does not unpack: it
+is damaged'. It failed before the fix. Fix (4ef0e910): the gzip's `unpack()` in upload.js reads the DecompressionStream
+through a stream of its own and turns a read error into that key, as zipStreamEntry does. The player reads "it was not
+stored: it is packed (gzip) and does not unpack: it is damaged", translated.
+
+On (b): agreed, Chromium's .sav upload changed as well; my handoff was wrong. A persistent Playwright profile's probe
+says "copies files", a private one (and vault-check's) "references", as a player's Chrome did. The README now says
+Chromium takes the parts way too (08e75afc). upload-memory-check has `--chromium --private` for it: a 646 MB .sav, 1.8 s
+and +206 MB in the tab before (ownable), 3.1 s and +174 MB now.
+
+Checks after the fix: npm test 816 pass, vault-check all ok, upload-memory-check --chromium --private --only sav passed.
