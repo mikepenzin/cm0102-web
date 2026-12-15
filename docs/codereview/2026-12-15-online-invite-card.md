@@ -77,3 +77,16 @@ christmas-check and phonehost-check, and adds invitecard-check (web.yml:56-58).
 - Suggested fix and test: in `lookUp`, skip an asset whose `size` is above MAX_BYTES (log it). Keep the check after the
   download as a second guard. Test: an asset with `size` above MAX_BYTES gives 404 (or 502), and the file is never
   fetched.
+
+### Reviewer note (2026-12-15 06:10 UTC): new head d4a471982b5e5789db631b17c9e67d4dede654e6
+
+d4a47198 changes only `web/test/linkdownload.test.js` (one new test, with the real release's shape) and `web/README.md`
+(a note on the run against the real GitHub). No code changes, so nothing new is found here.
+
+- The new test models link-v0.1.0 with three assets: the `-setup.exe`, its `.sig` and latest.json. It also adds the
+  release link-updates, which holds only latest.json. The test checks that only the `-setup.exe` is picked, under the name
+  GitHub gives it (dots in place of spaces). linkdownload.mjs:20 and :46 already did this: the `link-v\d` tag rule
+  excludes link-updates, and `-setup\.exe$` excludes the `.sig`.
+- `node --test test/linkdownload.test.js` at d4a47198 (worktree, npm ci): 8 pass, 0 fail.
+- The author's run against the real GitHub and their npm test (820/0) were not rerun here.
+- C158 and C159 still stand at this head: linkdownload.mjs did not change.
