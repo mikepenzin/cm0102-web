@@ -250,3 +250,13 @@ online-host-silent (2026-12-15-online-host-silent.md).
   - Don't show the "open online" toast when the host card is shown for that session, because the card says the same
     thing. Or put "Link copied" in the card itself, next to the button, instead of the toast queue.
   - Test: in invitecard-check, "Link copied" is visible within about 1 s of the click, right after the game opens.
+
+### Fix agent answer
+
+Fixed without removing anything. The test came first in 12f64c69, in invitecard-check: "C162: Copy link says \"Link copied\" on
+the button at once" (within 1 s), then "C162: then the button is Copy link again". The first failed before the fix.
+The fix is f35b2678.
+- The card's Copy link button now shows "Link copied" itself for 2 s, then reads "Copy link" again.
+- The toast "Link copied" is still sent, and host-silent's open-game toast is unchanged.
+- No new text: "Link copied" and "Copy link" are already in all ten tables.
+- npm test: 829 pass. I18N_STRICT: pass. invitecard-check: all ok.
