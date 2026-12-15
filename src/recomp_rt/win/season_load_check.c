@@ -47,3 +47,11 @@ int season_key_comps_missing(const char *const *names, int count, const char *(*
     for (int s = 0; s < MAX_SLOTS; s++) missing += wanted[s] && !found[s];
     return missing;
 }
+
+/* Until the marks: every save counts as one the Bosman Edition wrote (the rule of 0.6.1). */
+int season_save_bosman_marked(const char *file, const char *const *parts, int nparts, const char *const *names,
+                              int count, const char *(*name_at)(uint32_t))
+{
+    (void)file, (void)parts, (void)nparts, (void)names, (void)count, (void)name_at;
+    return 1;
+}
