@@ -41,3 +41,14 @@ Chromium takes the parts way too (08e75afc). upload-memory-check has `--chromium
 and +206 MB in the tab before (ownable), 3.1 s and +174 MB now.
 
 Checks after the fix: npm test 816 pass, vault-check all ok, upload-memory-check --chromium --private --only sav passed.
+
+### Reviewer verdict (2026-12-15 14:53 UTC): Fixed
+
+Checked at 08e75afc: 321e935b adds the test, 4ef0e910 the fix, and 08e75afc changes only the README and upload-memory-check.
+- The gzip `unpack()` stream now turns any read error into the key 'it is packed (gzip) and does not unpack: it is damaged'. That key already has a translation in all nine i18n files. `cancel` is passed on to the reader.
+- `node --test test/upload.test.js test/zip.test.js`: 11/11 pass.
+- Fail-first: the same tests with upload.js from 1a48b838 give 6 pass and 1 fail. The new C164 test is the one that fails.
+- `upload-memory-check.mjs --chromium --mb 200`: all passed.
+- The README now says that Chromium .sav uploads go in 4 MB parts, which answers point (b).
+
+Every finding on claude/ios-big-upload is Fixed. There was no CI run for 08e75afc when I looked.
