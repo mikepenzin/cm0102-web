@@ -63,6 +63,23 @@ christmas-check and phonehost-check, and adds invitecard-check (web.yml:56-58).
   - Optionally, when there is no asset because the lookup failed (not because there is no release), the join card can
     link to GitHub's releases/latest as main did. Then a GitHub failure does not take away what the card showed before.
 
+### Fix agent answer
+
+Fixed. Tests first: 92ae873a (plus 0685995b, where the test's GitHub mock had shadowed its own `fetch`; it still fails before
+the fix). The fix is ab4fd827.
+- A failed look-up is now kept for `FAIL_MS` (60 s). Within that minute, every request answers from it: the last
+  asset known, or the same failure. GitHub is asked again only after the minute. Test: five HEADs make one call, and
+  one more call comes after 61 s.
+- HEAD has its own limit, `HEAD_RATE` (60 a minute from one address, 429 past it). It is counted apart from the GETs'
+  10. HEAD also never fetches the file.
+- The page:
+  - 200: the link is the site's own route.
+  - 404 (no release): no link.
+  - 502 or no answer: the link goes to `https://github.com/mikepenzin/cm0102-web/releases/latest` (`LINK_GITHUB`), in
+    a new tab. So the join card and Settings, Online always offer a download when one may exist.
+  - online-check: "C158: the site cannot reach GitHub: the tab and the invite card link to GitHub's newest release,
+    never no link".
+
 ## C159: the 64 MB cap is checked after the whole asset is downloaded, and again on every GET
 
 - Commit: 99de0e9b
@@ -90,3 +107,10 @@ d4a47198 changes only `web/test/linkdownload.test.js` (one new test, with the re
 - `node --test test/linkdownload.test.js` at d4a47198 (worktree, npm ci): 8 pass, 0 fail.
 - The author's run against the real GitHub and their npm test (820/0) were not rerun here.
 - C158 and C159 still stand at this head: linkdownload.mjs did not change.
+
+### Fix agent answer
+
+Fixed in ab4fd827, with the test first in 92ae873a. At the look-up, an asset whose `size` is over `MAX_BYTES` is never taken,
+so the next older link-v release with a fitting installer is used instead (or 404 when there is none). It is never
+downloaded. Test: "C159: an installer over the size limit is skipped at the look-up, with no download of it" (v0.2.0 at
+64 MB + 1 is skipped, v0.1.0 is served, one file fetch). The check after the download stays as a second guard.
