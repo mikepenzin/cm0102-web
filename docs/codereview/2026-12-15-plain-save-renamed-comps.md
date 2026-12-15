@@ -104,3 +104,28 @@ The check of every key table:
   - If not, refuse only when the load would stop. For example: refuse when a missing id is one the original needs to finish loading (as eng_prm..cpp 84 and discipline..cpp 296 showed), or above a threshold like the player's 127. Otherwise keep the original's boxes, as on main.
   - Either way, word the box so it does not claim a modified program when the cause is missing names.
   - Test: a plain save with one key club renamed and every competition name present loads, as on main.
+
+## Third pass at 1f8be833 (2026-12-15 21:24 UTC): the key check's cache
+
+Reviewed: fb618a5f (tests) and 1f8be833 (cache). No new findings.
+
+What I read:
+- season.c: `key_check_compute`, and `key_comps_check`, which now finds or puts a cache entry and then applies the map.
+- season_load_check.c: `season_key_cache_find` and `season_key_cache_put` (32 slots; an old revision of the same path is replaced first, then a free slot, then the least recently used).
+- web/vault.js `placeholder`, `adopt` and `adoptStream`, and web/saves.js `storeSaveProblem`.
+
+Findings checked:
+- The cache stores only what was read: verdict, counts and map. Giving the names to the game (`season_change_keep_data_name`) still runs at each load, after `season_change_reset`, and only for verdict 0, as at 51fccfe1. A refused or failed load resets it as before.
+- An entry is keyed by path, size, inode and mtime (seconds and nanoseconds). A save the game writes is renamed from temp_save_file.sav, which gives a new inode.
+- The vault's placeholders keep the node but set the record's mtime. Every way a file reaches the vault gives a new mtime: the save editor (editor.js:1280, storeSave with the default Date.now()), an upload, or a cloud copy with its own time. For the cache to give back a stale verdict, different bytes would need the same path, size, inode and millisecond.
+- The cache lives in memory only, so a page reload starts fresh.
+- Left as is, not a finding: a failed read (open or part decode) is cached as verdict 0 for that revision. main also gave 0 when the read failed. The difference is that the load now does not read again; if the bytes cannot be read, the original's load fails on them anyway.
+- A path longer than 1023 bytes is checked each time (`lone`), without the cache. Its map is freed before the next check and used only within the call.
+
+Tests:
+- test_season_load_marks at 1f8be833: PASS, including the 7 cache cases (new, same revision, other mtime, other size, other inode, replaced, LRU).
+- With 51fccfe1's season_load_check.c, the new tests do not build (no cache API). That is a fail at link time, not in behaviour.
+- plain_renamed_run.py now asserts that the tables are read once. That run is the author's.
+- CI (Web, Native) on 1f8be833 was in progress when I looked.
+
+C166 stays Open: the rule waits for the owner. The cached result carries `missing` and `lost`, which a threshold could use.
