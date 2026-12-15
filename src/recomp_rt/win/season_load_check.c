@@ -37,7 +37,15 @@
  *      an inference, not a search of its code). A save of another
  *      database has no such part: its records had their names from the start. A 0.6.0 save that renamed after
  *      an earlier save of the same game (the player's autosave of July 2002: a 2001 game, renamed at the season
- *      change) has the files of the old names. */
+ *      change) has the files of the old names.
+ *
+ * Such a save's load goes on, but a key id at -1 stops it later: with the English Premier Division renamed, the
+ * creator of the English league shows the box eng_prm..cpp 84 (0x573574) while the load builds it (a plain save of
+ * start.sav, tests/seasons/plain_renamed_run.py). So each missing key name goes to the save's record of the record id
+ * that the game folder's 3.9.68 data gives that name, in the same file (season_key_comps_map), and the key match sees
+ * it there as a name in the data (season_change_keep_data_name, the wrap of 0x60efd0), as for a record that the
+ * season code renamed. The record keeps its own name on every screen. A key name with no such record (another
+ * database without that record id), or whose record has a key name of its own, keeps the original's box. */
 #include "season_load_check.h"
 
 #include <ctype.h>
@@ -118,13 +126,51 @@ int season_save_bosman_marked(const char *file, const char *const *parts, int np
     return missing_keys(names, count, name_at, old_name_part, &p);
 }
 
-/* Until the map: no record takes a missing name. */
+/* 1 when name is a key competition name of the key table (any entry). */
+static int is_key_name(const char *name, const char *(*name_at)(uint32_t))
+{
+    int slot, slot2, entries = key_comp_entry_count();
+    for (int i = 0; i < entries; i++) {
+        const char *key = name_at(key_comp_entry(i, &slot, &slot2));
+        if (key && !strcasecmp(name, key)) return 1;
+    }
+    return 0;
+}
+
+typedef struct {
+    const char *const *names, *const *stock_names;
+    const int32_t *ids, *stock_ids;
+    const unsigned char *file_of, *stock_file_of;
+    int count, stock_count, max, n;
+    const char *(*name_at)(uint32_t);
+    SeasonKeyMap *out;
+} MapState;
+
+static int map_one(const char *key, void *arg)
+{
+    MapState *m = arg;
+    int j = 0;
+    while (j < m->stock_count && strcasecmp(m->stock_names[j], key)) j++;
+    if (j == m->stock_count) return 0;                  /* not a record of the stock data */
+    for (int i = 0; i < m->count; i++) {
+        if (m->file_of[i] != m->stock_file_of[j] || m->ids[i] != m->stock_ids[j]) continue;
+        for (int k = 0; k < m->n; k++)
+            if (m->out[k].index == (uint32_t)i) return 0;   /* took a key name already */
+        if (is_key_name(m->names[i], m->name_at) || m->n == m->max) return 0;
+        m->out[m->n].index = (uint32_t)i;
+        snprintf(m->out[m->n].name, sizeof m->out[m->n].name, "%.50s", key);
+        m->n++;
+        return 0;
+    }
+    return 0;
+}
+
 int season_key_comps_map(const char *const *names, const int32_t *ids, const unsigned char *file_of, int count,
                          const char *const *stock_names, const int32_t *stock_ids,
                          const unsigned char *stock_file_of, int stock_count, const char *(*name_at)(uint32_t),
                          SeasonKeyMap *out, int max)
 {
-    (void)names, (void)ids, (void)file_of, (void)count, (void)stock_names, (void)stock_ids, (void)stock_file_of;
-    (void)stock_count, (void)name_at, (void)out, (void)max;
-    return 0;
+    MapState m = {names, stock_names, ids, stock_ids, file_of, stock_file_of, count, stock_count, max, 0, name_at, out};
+    missing_keys(names, count, name_at, map_one, &m);
+    return m.n;
 }

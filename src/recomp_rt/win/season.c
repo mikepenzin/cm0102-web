@@ -74,7 +74,7 @@ static int game_on;                             /* 1 from a made or loaded game 
  * 0.6.2 (slice 1) has no year limit, so the limit is 64 MB, more than 8 KB of news in each of 7000 seasons. It
  * only stops a damaged row from asking for a block of gigabytes. */
 #define PART_MAX (1u << 26)
-#define INDEX_MAX (1u << 20)       /* the largest index.dat that lacks_key_comps reads (the 1 MB of 0.6.1) */
+#define INDEX_MAX (1u << 20)       /* the largest index.dat that key_comps_check reads (the 1 MB of 0.6.1) */
 
 /* The test switch RECOMP_SEASON_CODE=off (Q342): the season code does nothing. The start year stays 2001, so
  * every year site of tools/recomp/seasons.py gives the original's result; the runtime reads and writes no
@@ -394,78 +394,138 @@ RT_WRAP(0082e430, save_game)
 
 static const char *exe_name(uint32_t address) { return win_str(address); }
 
-/* 1 when the save at host, which has no season part, lacks a key competition name: its load would stop at the
- * box "index.cpp 5809" (season_load_check.c). It reads the long names of club_comp.dat and nation_comp.dat.
- * Only for the English names: set_key_ids takes the records' names when the language of the names [0x9b5984]
- * is 0 (0x603c52), else the names of eng.lng, which no rename changes. A save keeps that language as the last
- * 4 bytes of index.dat (written at 0x531488 before the close at 0x531499, read at 0x52894b in database_load).
- * Only for a save that shows that the Bosman Edition wrote it (season_save_bosman_marked): a save of CM 01/02
- * 3.9.68 without the Bosman Edition, from a database of other names, loads as the original would.
- * 0 when unsure. */
-static int lacks_key_comps(const char *host)
+/* The competition records of a save, or of the stock data: long names, record ids (+0) and files (0 club_comp.dat,
+ * 1 nation_comp.dat), the club comps first, as the array at [0xae23d0]. */
+typedef struct {
+    char store[MAX_RECORDS][52];
+    const char *names[MAX_RECORDS];
+    int32_t ids[MAX_RECORDS];
+    unsigned char file_of[MAX_RECORDS];
+    int count;
+} CompRecords;
+
+static void add_records(CompRecords *c, const uint8_t *data, uint32_t size, unsigned char file)
+{
+    for (uint32_t r = 0; r + RECORD <= size && c->count < MAX_RECORDS; r += RECORD, c->count++) {
+        memcpy(c->store[c->count], data + r + 4, 51);
+        c->store[c->count][51] = 0;
+        c->names[c->count] = c->store[c->count];
+        c->ids[c->count] = (int32_t)get32(data + r);
+        c->file_of[c->count] = file;
+    }
+}
+
+/* The records of the game folder's 3.9.68 data (Data/club_comp.dat, Data/nation_comp.dat): 1 when both are read. */
+static int stock_records(CompRecords *c)
+{
+    static const char *const files[2] = {"club_comp.dat", "nation_comp.dat"};
+    c->count = 0;
+    for (int f = 0; f < 2; f++) {
+        char path[1200];
+        snprintf(path, sizeof path, "%s/Data/%s", win_game_dir, files[f]);
+        int fd = host_open(path, O_RDONLY, 0);
+        if (fd < 0) return 0;
+        int64_t size = host_seek(fd, 0, SEEK_END);
+        uint8_t *data = size > 0 && size <= MAX_RECORDS * RECORD ? malloc((size_t)size) : NULL;
+        int ok = data && read_at(fd, 0, data, (uint32_t)size);
+        host_close(fd);
+        if (ok) add_records(c, data, (uint32_t)size, (unsigned char)f);
+        free(data);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
+/* The check of the key competition names of the save at host, which has no season part. 1 when the load refuses it:
+ * it lacks a key competition name, so its load would stop at the box "index.cpp 5809" (season_load_check.c), and it
+ * shows that the Bosman Edition wrote it (season_save_bosman_marked): a save of renamed records without its part. It
+ * reads the long names of club_comp.dat and nation_comp.dat. Only for the English names: set_key_ids takes the
+ * records' names when the language of the names [0x9b5984] is 0 (0x603c52), else the names of eng.lng, which no
+ * rename changes. A save keeps that language as the last 4 bytes of index.dat (written at 0x531488 before the close
+ * at 0x531499, read at 0x52894b in database_load). 0 when unsure.
+ *
+ * A save that lacks a key name and shows no mark is a save of CM 01/02 3.9.68 without the Bosman Edition from a
+ * database of other names. Its load goes on, and with map each missing key name goes to the record of the same
+ * record id in the game folder's data (season_key_comps_map), as a name in the data (season_change_keep_data_name):
+ * with a key id at -1 the load stops later (the English Premier Division: the box eng_prm..cpp 84). A key name with no
+ * such record gets the original's box. */
+static int key_comps_check(const char *host, int map)
 {
     int fd = host_open(host, O_RDONLY, 0);
     if (fd < 0) return 0;
-    static char store[MAX_RECORDS][52], part_store[HEADER_ROWS][NAME_SIZE + 1];
-    static const char *names[MAX_RECORDS], *parts[HEADER_ROWS];
-    int count = 0, files = 0, english = 0, nparts = 0;
+    static CompRecords save, stock;
+    static char part_store[HEADER_ROWS][NAME_SIZE + 1];
+    static const char *parts[HEADER_ROWS];
+    int files = 0, english = 0, nparts = 0;
+    save.count = 0;
     uint8_t head[12], row[ROW_SIZE], *stored = NULL, *data = NULL;
     if (!read_at(fd, 0, head, 12)) goto done;
     uint32_t version = get32(head), rows = get32(head + 8);
     if (version < 1 || version > 4 || rows > HEADER_ROWS) goto done;
-    for (uint32_t k = 0; k < rows; k++) {
-        if (!read_at(fd, 12 + (int64_t)k * ROW_SIZE, row, ROW_SIZE)) goto done;
-        const char *name = (const char *)row + ROW_NAME;
-        memcpy(part_store[nparts], name, NAME_SIZE);
-        part_store[nparts][NAME_SIZE] = 0;
-        parts[nparts] = part_store[nparts];
-        nparts++;
-        int index = !strncmp(name, "index.dat", NAME_SIZE);
-        if (!index && strncmp(name, "club_comp.dat", NAME_SIZE) && strncmp(name, "nation_comp.dat", NAME_SIZE)) continue;
-        uint32_t offset = get32(row), size = get32(row + 4);
-        if (size > MAX_RECORDS * RECORD || (index && size > INDEX_MAX)) goto done;
-        uint32_t room = version == 2 || version == 4 ? 2 * size : size;
-        free(stored), free(data);
-        stored = malloc(room + 1), data = malloc(size + 1);
-        if (!stored || !data) goto done;
-        int64_t end = host_seek(fd, 0, SEEK_END);
-        if (end < (int64_t)offset) goto done;
-        if ((int64_t)offset + room > end) room = (uint32_t)(end - offset);
-        if (!read_at(fd, offset, stored, room)) goto done;
-        if (version == 2 || version == 4) {
-            if (!save_part_decode(stored, room, data, size)) goto done;
-        } else {
-            if (room < size) goto done;
-            memcpy(data, stored, size);
+    /* The club comps first, then the nation comps (the array at [0xae23d0]), whatever the order of the rows. */
+    for (int pass = 0; pass < 3; pass++) {
+        for (uint32_t k = 0; k < rows; k++) {
+            if (!read_at(fd, 12 + (int64_t)k * ROW_SIZE, row, ROW_SIZE)) goto done;
+            const char *name = (const char *)row + ROW_NAME;
+            if (pass == 0) {
+                memcpy(part_store[nparts], name, NAME_SIZE);
+                part_store[nparts][NAME_SIZE] = 0;
+                parts[nparts] = part_store[nparts];
+                nparts++;
+            }
+            int index = pass == 0 && !strncmp(name, "index.dat", NAME_SIZE);
+            if (!index && strncmp(name, pass == 1 ? "club_comp.dat" : pass == 2 ? "nation_comp.dat" : "",
+                                  NAME_SIZE)) continue;
+            uint32_t offset = get32(row), size = get32(row + 4);
+            if (size > MAX_RECORDS * RECORD || (index && size > INDEX_MAX)) goto done;
+            uint32_t room = version == 2 || version == 4 ? 2 * size : size;
+            free(stored), free(data);
+            stored = malloc(room + 1), data = malloc(size + 1);
+            if (!stored || !data) goto done;
+            int64_t end = host_seek(fd, 0, SEEK_END);
+            if (end < (int64_t)offset) goto done;
+            if ((int64_t)offset + room > end) room = (uint32_t)(end - offset);
+            if (!read_at(fd, offset, stored, room)) goto done;
+            if (version == 2 || version == 4) {
+                if (!save_part_decode(stored, room, data, size)) goto done;
+            } else {
+                if (room < size) goto done;
+                memcpy(data, stored, size);
+            }
+            if (index) {
+                english = size >= 4 && get32(data + size - 4) == 0;
+                continue;
+            }
+            add_records(&save, data, size, (unsigned char)(pass - 1));
+            files++;
+            break;
         }
-        if (index) {
-            english = size >= 4 && get32(data + size - 4) == 0;
-            continue;
-        }
-        for (uint32_t r = 0; r + RECORD <= size && count < MAX_RECORDS; r += RECORD, count++) {
-            memcpy(store[count], data + r + 4, 51);
-            store[count][51] = 0;
-            names[count] = store[count];
-        }
-        files++;
     }
 done:
     free(stored);
     free(data);
     host_close(fd);
-    int missing = files == 2 && english ? season_key_comps_missing(names, count, exe_name) : 0;
+    int missing = files == 2 && english ? season_key_comps_missing(save.names, save.count, exe_name) : 0;
     if (!missing) return 0;
     const char *slash = strrchr(host, '/'), *back = strrchr(host, '\\'), *file = host;
     if (slash && slash + 1 > file) file = slash + 1;
     if (back && back + 1 > file) file = back + 1;
-    if (!season_save_bosman_marked(file, parts, nparts, names, count, exe_name)) {
-        fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in "
-                "it shows the Bosman Edition: a save of the original from another database, loaded as it is\n",
-                host, missing);
-        return 0;
+    if (season_save_bosman_marked(file, parts, nparts, save.names, save.count, exe_name)) {
+        fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
+        return 1;
     }
-    fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
-    return 1;
+    fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in it "
+            "shows the Bosman Edition: a save of the original from another database\n", host, missing);
+    if (!map) return 0;
+    SeasonKeyMap got[64];
+    int n = stock_records(&stock) ? season_key_comps_map(save.names, save.ids, save.file_of, save.count, stock.names,
+                                                        stock.ids, stock.file_of, stock.count, exe_name, got, 64) : 0;
+    for (int i = 0; i < n; i++) {
+        season_change_keep_data_name(got[i].index, got[i].name);
+        fprintf(stderr, "recomp: the key match sees \"%s\" as %s (record id %d of the game's data)\n",
+                save.names[got[i].index], got[i].name, (int)save.ids[got[i].index]);
+    }
+    return 0;
 }
 
 /* 1 when the load wrap below would refuse the save at this Windows path before the original runs: no season part and a
@@ -488,7 +548,7 @@ int season_save_refused(const char *winpath, int full)
         season_change_reset();
         caps_wide_reset();
     }
-    if (part < 0 || (part == 0 && lacks_key_comps(host))) return 1;
+    if (part < 0 || (part == 0 && key_comps_check(host, 0))) return 1;
     RuleSet set;
     int bad = rules_read(host, &set) < 0;       /* the third refusal of the load wrap */
     free(set.tail);
@@ -527,7 +587,7 @@ RT_WRAP(0082a9c0, load_game)
     /* A save of renamed records without its part (in 0.6.0, a crash after the rename of the save and before
      * the part went in: 0.6.1 items 4 and 10) cannot give the names back, and its load would stop at the box
      * "index.cpp 5809" (season_load_check.c). The load refuses it before any code of the original runs. */
-    if (found && part == 0 && lacks_key_comps(host)) {
+    if (found && part == 0 && key_comps_check(host, 1)) {
         season_change_reset();
         fprintf(stderr, "cm0102_recomp: the save %s has renamed competitions but no season part, so the game does "
                 "not load it.\n", path);
