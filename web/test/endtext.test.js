@@ -25,11 +25,11 @@ test('not a refused load: another error, or a refusal long before an end of anot
     'the end came from another error');
 });
 
-test('a save of a database for a modified program: its box and the save\'s name', () => {
+test('a save of a database too different: its box and the save\'s name', () => {
   assert.deepEqual(refusedLoad([
     'recomp: the save /user/Career.sav has no season part and its database lacks 127 key ids (after 186 key competition names went to records of the same id): a database of a modified program',
     'cm0102_recomp: the save C:\\Career.sav has a database of a modified program, so the game does not load it.',
-    'recomp: season box: Load Game: This save uses a database made for a modified CM 01/02 program. This game cannot load it.',
+    "recomp: season box: Load Game: This save's database is too different from this game's to load it.",
     'recomp: message box from 0x81c668: Error: v3.9.68 Setup..cpp 1044']),
-  { box: 'This save uses a database made for a modified CM 01/02 program. This game cannot load it.', save: 'Career.sav' });
+  { box: "This save's database is too different from this game's to load it.", save: 'Career.sav' });
 });

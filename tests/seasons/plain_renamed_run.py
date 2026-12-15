@@ -4,7 +4,7 @@ loads and plays on (season_load_check.c, the marks; the player's upload of 15 De
 
 Usage:
     python3 tests/seasons/plain_renamed_run.py <cm0102_recomp> <game folder> <base save> --keep <folder> [--days 40]
-        [--boxes 0] [--club]
+        [--boxes 0] [--clubs n]
 
 The base save: a base game (2001/02, changing rules off), for example start.sav of tests/fixtures/fixtures.py
 (Arsenal, 14.7.01). The run makes plain.sav of it as the original would have written it from another database:
@@ -28,12 +28,14 @@ The pass rule:
        load stops at "eng_prm..cpp 84")
     4. the new save keeps the database's names ("FA Premier League" in its club_comp.dat), and its season part
        (bosman_season.dat) keeps the names of the key match, so a later load finds them
-    5. that new save loads again, with no box, to the first news of the game (its own Go on Holiday steps are not
+    5. that new save loads again, with no box (with --clubs below the threshold: one box for each renamed club), to the first news of the game (its own Go on Holiday steps are not
        those of start.sav's first screen, so the leg ends there)
-With --club the save also renames a key club in club.dat (River Plate to "CA River Plate"): a database the key match
-cannot serve, whatever the map finds. The pass rule is then: the load refuses it with one message ("This save uses a
-database made for a modified CM 01/02 program. This game cannot load it.") before any "index.cpp 5809" box, the
-original's "Setup..cpp 1044" of a failed load follows, and the game does not play.
+With --clubs n the save also renames n key clubs in club.dat (River Plate to "River Plate FC" and so on): key ids
+that no record sets, whatever the map finds. Below the threshold (n < 20, season_key_refuse) the load goes on as
+the original's does: one box "index.cpp 5809" for each, each closed with its Ok, and the rules above. At 20 or more
+the pass rule is: the load refuses the save with one message ("This save's database is too different from this
+game's to load it.") before any "index.cpp 5809" box, the original's "Setup..cpp 1044" of a failed load follows,
+and the game does not play.
 The run folder keeps plain.sav, the user folder and stderr.txt.
 """
 import os
@@ -55,8 +57,15 @@ RECORD = 0x6B
 OK_BUTTON = "399 330"
 RENAMES = {"English Premier Division": "FA Premier League", "French First Division": "Ligue 1"}
 CLUB_RECORD = 0x245                 # club.dat (include/database.h DB_CLUB_SIZE), the long name at +4
-CLUB_RENAME = ("River Plate", "CA River Plate")     # a key club of set_key_ids (match_club_key_id 0x6146b0)
-REFUSAL = "This save uses a database made for a modified CM 01/02 program. This game cannot load it."
+# Key clubs of set_key_ids (match_club_key_id 0x6146b0), each of its own reported key id and named once in start.sav's
+# club.dat. --clubs n renames the first n ("<name> FC"): each is one key id that no record sets.
+KEY_CLUBS = ["MLS All Stars East", "MLS All Stars West", "River Plate", "Independiente",
+             "Independiente Rivadavia de Mendoza", "Argentino de Rosario", "Temperley", "Boca Juniors",
+             "Gimnasia y Esgrima de La Plata", "San Lorenzo de Almagro", "Argentinos Juniors", "Rosario Central",
+             "Newell's Old Boys", "Racing Club", "Platense", "Ferro Carril Oeste", "Estudiantes de La Plata",
+             "Gimnasia y Esgrima de Jujuy", "Crystal Palace", "Glasgow Celtic"]
+REFUSE_AT = 20                      # season_key_refuse: key ids still missing after the map that refuse a save
+REFUSAL = "This save's database is too different from this game's to load it."
 
 
 def file_name(name, rec_id):
@@ -64,7 +73,7 @@ def file_name(name, rec_id):
     return "%s_%d.tmp" % (re.sub(r"[/.]", "_", name[:50]), rec_id)
 
 
-def make_plain(base, out, club=False):
+def make_plain(base, out, clubs=0):
     sav = savfile.Sav(base)
     files = []
     for m in sav.members:
@@ -88,18 +97,19 @@ def make_plain(base, out, club=False):
             if f[1][:len(old) + 1] == old.encode("latin-1") + b"\0":
                 f[1][:0x50] = new.encode("latin-1").ljust(0x50, b"\0")
         done.append(f"{old} ({rec_id}) -> {new}" + ("" if f is not None else " (no file: not running)"))
-    if club:
-        clubs = by_name["club.dat"][1]
-        old, new = (n.encode("latin-1") for n in CLUB_RENAME)
-        hits = [at for at in range(0, len(clubs) - CLUB_RECORD + 1, CLUB_RECORD)
-                if clubs[at + 4:at + 55].split(b"\0")[0] == old]
-        if len(hits) != 1:
-            raise SystemExit(f"plain_renamed_run.py: {len(hits)} clubs named {CLUB_RENAME[0]}")
-        clubs[hits[0] + 4:hits[0] + 55] = new.ljust(51, b"\0")
-        done.append(f"club {CLUB_RENAME[0]} -> {CLUB_RENAME[1]}")
+    if clubs:
+        table = by_name["club.dat"][1]
+        for name in KEY_CLUBS[:clubs]:
+            old_b, new_b = name.encode("latin-1"), (name + " FC").encode("latin-1")
+            hits = [at for at in range(0, len(table) - CLUB_RECORD + 1, CLUB_RECORD)
+                    if table[at + 4:at + 55].split(b"\0")[0] == old_b]
+            if len(hits) != 1:
+                raise SystemExit(f"plain_renamed_run.py: {len(hits)} clubs named {name}")
+            table[hits[0] + 4:hits[0] + 55] = new_b.ljust(51, b"\0")
+        done.append(f"{clubs} key clubs renamed")
     if not any("no file" not in d for d in done):
         raise SystemExit("plain_renamed_run.py: no renamed competition runs in the base save")
-    if len(done) != len(RENAMES) + club:
+    if len(done) != len(RENAMES) + bool(clubs):
         raise SystemExit(f"plain_renamed_run.py: renamed only {done}")
     if len(files) > savfile.MAX_ENTRIES:
         raise SystemExit("plain_renamed_run.py: more than 1000 parts")
@@ -147,7 +157,11 @@ def main(argv):
     keep = os.path.abspath(argv[argv.index("--keep") + 1])
     days = int(argv[argv.index("--days") + 1]) if "--days" in argv else 40
     boxes = int(argv[argv.index("--boxes") + 1]) if "--boxes" in argv else 0
-    club = "--club" in argv
+    clubs = int(argv[argv.index("--clubs") + 1]) if "--clubs" in argv else 0
+    if clubs > len(KEY_CLUBS):
+        raise SystemExit(f"plain_renamed_run.py: --clubs {clubs}: at most {len(KEY_CLUBS)}")
+    if clubs and clubs < REFUSE_AT and "--boxes" not in argv:
+        boxes = clubs                    # below the threshold: the original's box for each, then the load goes on
     if os.path.exists(keep):
         print(f"plain_renamed_run.py: {keep} exists; use a new --keep folder")
         return 2
@@ -155,7 +169,7 @@ def main(argv):
     for d in (user, home, shots):
         os.makedirs(d)
     plain = os.path.join(user, "plain.sav")
-    done, parts = make_plain(base, plain, club)
+    done, parts = make_plain(base, plain, clubs)
     shutil.copyfile(plain, os.path.join(keep, "plain.sav"))
     print(f"plain.sav: {parts} parts, no part of the Bosman Edition; {'; '.join(done)}")
     r = play(program, game, user, home, shots, days, boxes)
@@ -174,16 +188,16 @@ def main(argv):
     print(f"the tables of plain.sav were checked {reads} time(s)")
     if reads != 1:
         fails.append(f"0: the tables of plain.sav were checked {reads} times, not once")
-    if club:
-        # --club: a key club that no record of the save has, besides the competitions that the map finds.
+    if clubs >= REFUSE_AT:
+        # --clubs n at the threshold or above: n key clubs that no record of the save has.
         refused = f"recomp: season box: Load Game: {REFUSAL}" in shown
-        print(f"--club: refused with one message {refused}")
+        print(f"--clubs {clubs}: refused with one message {refused}")
         if not refused:
-            fails.append("club 1: the load did not refuse the save with the message of a database for a modified program")
+            fails.append("clubs 1: the load did not refuse the save with the message of a database too different")
         if key_boxes or [b for b in other if REFUSAL not in b and "Setup..cpp 1044" not in b]:
-            fails.append(f"club 2: other boxes than the refusal and the original's Setup..cpp 1044: {shown}")
+            fails.append(f"clubs 2: other boxes than the refusal and the original's Setup..cpp 1044: {shown}")
         if saved:
-            fails.append("club 3: the game played and saved")
+            fails.append("clubs 3: the game played and saved")
         for f in fails:
             print("FAIL ", f)
         print("FAIL" if fails else "PASS")
@@ -214,13 +228,13 @@ def main(argv):
         for d in (u2, h2, s2):
             os.makedirs(d)
         shutil.copyfile(os.path.join(user, smoke_run.SAVE_NAME), os.path.join(u2, "again.sav"))
-        r2 = play(program, game, u2, h2, s2, 0, 0)
+        r2 = play(program, game, u2, h2, s2, 0, clubs)      # the renamed key clubs give their boxes again
         with open(os.path.join(again, "stderr.txt"), "w") as f:
             f.write(r2.stderr)
         shown2 = re.findall(r"^recomp: message box from .*$|^recomp: season box: .*$", r2.stderr, re.M)
         news = "script reached first-news" in r2.stderr
         print(f"5 the new save loads again: first news {news}, boxes {shown2}")
-        if not news or shown2:
+        if not news or [b for b in shown2 if "5809" not in b] or len(shown2) != clubs:
             fails.append("5: the new save does not load again and play on with no box")
     for f in fails:
         print("FAIL ", f)

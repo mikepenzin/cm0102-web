@@ -288,3 +288,6 @@ SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev)
     cache[slot].stamp = ++cache_clock;
     return &cache[slot];
 }
+
+/* Until the threshold: any missing key id refuses. */
+int season_key_refuse(int lost) { return lost > 0; }

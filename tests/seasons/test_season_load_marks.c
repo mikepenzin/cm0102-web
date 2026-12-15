@@ -227,6 +227,11 @@ int main(void)
     snprintf(last.path, sizeof last.path, "/user/save%d.sav", 39);
     check(season_key_cache_find(&last) && season_key_cache_find(&last)->verdict == 1, "cache: the newest of many saves is kept");
 
+    /* The threshold (C166): a few missing key ids load with the original's boxes, many refuse. */
+    check(!season_key_refuse(0), "threshold: no key id missing loads");
+    check(!season_key_refuse(1) && !season_key_refuse(19), "threshold: 1 to 19 key ids missing load, with the original's boxes");
+    check(season_key_refuse(20) && season_key_refuse(127), "threshold: 20 or more refuse (the player's patched save: 127)");
+
     printf("%s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }

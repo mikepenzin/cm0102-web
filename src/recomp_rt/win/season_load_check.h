@@ -86,4 +86,9 @@ SeasonKeyCheck *season_key_cache_find(const SeasonFileRev *rev);
  * verdict 0, no map. The caller fills it. */
 SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev);
 
+/* 1 when a save of the original (not marked) is refused because lost key ids of its database stay missing after the
+ * map: a database too different from this game's. Below the threshold the load goes on as the original's does, with
+ * its box "index.cpp 5809" for each (review C166, the owner's decision of 15 December 2026). */
+int season_key_refuse(int lost);
+
 #endif
