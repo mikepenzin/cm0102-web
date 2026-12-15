@@ -202,6 +202,31 @@ int main(void)
     tables[SEASON_KEY_NATION].count = 0;
     check(season_key_ids_missing(tables, name_at) >= 1, "no nation records: the key nations are missing");
 
+    /* The cache of the check (season_key_cache_find, _put): one revision of a save is checked once. */
+    SeasonFileRev rev = {"/user/Career.sav", 1000, 7, 50, 3}, rev2 = rev;
+    check(season_key_cache_find(&rev) == NULL, "cache: a save not checked yet is not kept");
+    SeasonKeyCheck *c = season_key_cache_put(&rev);
+    c->verdict = 2, c->lost = 5;
+    SeasonKeyCheck *again = season_key_cache_find(&rev);
+    check(again && again->verdict == 2 && again->lost == 5, "cache: the same revision gives the kept result and its count");
+    rev2.mtime_ns = 51;
+    check(season_key_cache_find(&rev2) == NULL, "cache: a file written again (another time) is checked again");
+    rev2 = rev, rev2.size = 1001;
+    check(season_key_cache_find(&rev2) == NULL, "cache: another size is checked again");
+    rev2 = rev, rev2.ino = 4;
+    check(season_key_cache_find(&rev2) == NULL, "cache: another file under the name (inode) is checked again");
+    rev2 = rev, rev2.mtime_ns = 52;
+    season_key_cache_put(&rev2)->verdict = 0;
+    check(season_key_cache_find(&rev) == NULL, "cache: a new revision replaces the old one of the same path");
+    for (int i = 0; i < 40; i++) {
+        SeasonFileRev r = rev;
+        snprintf(r.path, sizeof r.path, "/user/save%d.sav", i);
+        season_key_cache_put(&r)->verdict = 1;
+    }
+    SeasonFileRev last = rev;
+    snprintf(last.path, sizeof last.path, "/user/save%d.sav", 39);
+    check(season_key_cache_find(&last) && season_key_cache_find(&last)->verdict == 1, "cache: the newest of many saves is kept");
+
     printf("%s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }

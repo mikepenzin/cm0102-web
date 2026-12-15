@@ -168,6 +168,12 @@ def main(argv):
     print(f"load and {days} days: code {r.returncode}, saved {saved}, {len(key_boxes)} boxes index.cpp 5809, "
           f"other boxes {other}")
     fails = []
+    # The check of the save's tables runs once for one revision (season_key_cache): the start screen's Restore Last
+    # Saved Game (a read at each build) and the load reuse it.
+    reads = len(re.findall(r"^recomp: the save .*plain\.sav has no season part", r.stderr, re.M))
+    print(f"the tables of plain.sav were checked {reads} time(s)")
+    if reads != 1:
+        fails.append(f"0: the tables of plain.sav were checked {reads} times, not once")
     if club:
         # --club: a key club that no record of the save has, besides the competitions that the map finds.
         refused = f"recomp: season box: Load Game: {REFUSAL}" in shown

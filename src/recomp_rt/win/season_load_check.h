@@ -59,4 +59,31 @@ typedef struct {
  * records (an id is found when any table's record has a name of it). */
 int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const char *(*name_at)(uint32_t));
 
+/* The result of the key check of one save (season.c key_comps_check), kept per revision of the file: the menu of
+ * Restore Last Saved Game (save_last.c, a pure read at each build), the click and the load ask for the same file.
+ * A revision is the path, the size, the time of the last change (seconds and nanoseconds) and the inode, so a file
+ * written again, also by the browser's store, is a new revision. */
+typedef struct {
+    char path[1024];
+    uint64_t size, ino;
+    int64_t mtime, mtime_ns;
+} SeasonFileRev;
+
+typedef struct {
+    SeasonFileRev rev;
+    int verdict;          /* 0 load, 1 refuse: incomplete, 2 refuse: a database of a modified program */
+    int missing;          /* key competition ids missing before the map */
+    int lost;             /* key ids of every table still missing after the map */
+    int n;                /* the map: key competition names for records of the save (given to the game at the load) */
+    SeasonKeyMap *map;
+    unsigned stamp;
+} SeasonKeyCheck;
+
+/* The kept check of this revision, or NULL. */
+SeasonKeyCheck *season_key_cache_find(const SeasonFileRev *rev);
+
+/* A new entry for this revision (any older one of the same path goes; the oldest entry goes when all are used):
+ * verdict 0, no map. The caller fills it. */
+SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev);
+
 #endif

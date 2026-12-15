@@ -247,3 +247,18 @@ int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const
     for (int s = 0; s < MAX_SLOTS; s++) missing += wanted[s] && !found[s];
     return missing;
 }
+
+/* Until the cache: nothing is kept. */
+SeasonKeyCheck *season_key_cache_find(const SeasonFileRev *rev)
+{
+    (void)rev;
+    return NULL;
+}
+
+SeasonKeyCheck *season_key_cache_put(const SeasonFileRev *rev)
+{
+    static SeasonKeyCheck scratch;
+    memset(&scratch, 0, sizeof scratch);
+    scratch.rev = *rev;
+    return &scratch;
+}
