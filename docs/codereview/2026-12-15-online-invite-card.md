@@ -1,0 +1,79 @@
+# Review: claude/online-invite-card
+
+Branch head 99de0e9b881e89363b5bf85870708126d4d6508d, from main cb9007a8. This is a full review.
+
+What changes:
+- The host's invite card, with Copy and Share.
+- The Invite button in the bar.
+- Share in Settings → Online.
+- The language-change fix (519aa554, then 34067cb4).
+- The new route GET/HEAD /download/link-windows (web/linkdownload.mjs, web/server.mjs:688).
+
+What was checked:
+- `node --test test/linkdownload.test.js` at 99de0e9b: 7 pass, 0 fail.
+- Two probes against linkdownload.mjs with a mocked fetch (deleted after the run). Results are under C158 and C159.
+- The author's runs are not rerun here: npm test, online-check, invitecard-check, settings-check, i18n-check. No CI run is
+  listed for 99de0e9b yet.
+
+What holds on the route:
+- It can serve nothing but this installer. The repository is fixed (linkdownload.mjs:22), and the path must be exactly
+  PATH (:78). The asset must be in a release that is not a draft or prerelease, whose tag matches `link-v\d` (:20, :45),
+  and its name must end in `-setup.exe` (:46). Its URL is the `browser_download_url` GitHub gives for that asset.
+- No request input reaches the GitHub URLs.
+- One buffer is kept per asset, and requests that come at the same time share one fetch (:59-71). Many downloads at once
+  hold one copy, not one each.
+- The rate limit keys on `fly-client-ip`, as yearlink.mjs:136 does. The map is capped at 5000 addresses.
+- Headers:
+  - The quoted `filename` keeps the dots and the space ("CM0102.app Link_0.1.0_x64-setup.exe" is valid inside quotes).
+    `filename*` is percent-encoded.
+  - The Content-Type is `application/vnd.microsoft.portable-executable`, with `nosniff`.
+  - The installer is cached `public, max-age=600`, and the 404, 429 and 502 answers are `no-store`. This is fine.
+- When the cache is fresh, the lookup costs at most 6 GitHub API calls an hour. The two findings below are about when the
+  lookup fails, and about the size cap.
+
+What can a player no longer see or do? See C158: on main, the join card's download link was always shown (it went to
+GitHub's releases/latest). On this branch it is shown only after a successful HEAD, so a GitHub failure takes it away.
+Settings → Online keeps its earlier text and Copy link (onlineui.js:105, :117). The CI matrix keeps
+christmas-check and phonehost-check, and adds invitecard-check (web.yml:56-58).
+
+## C158: a failed GitHub lookup is not cached: every page load asks GitHub again, and the download link disappears
+
+- Commit: 99de0e9b
+- Where:
+  - web/linkdownload.mjs:52-56 (`latest`): the error path clears `release.asking` but leaves `release.at`, so the next
+    request looks up again.
+  - web/onlineui.js:65: every page load sends HEAD /download/link-windows. HEAD is not rate-limited
+    (linkdownload.mjs:81 counts only GET).
+- What goes wrong: while GitHub refuses the server, for example a 403 when the unsigned limit of 60 an hour is used up,
+  each page load becomes one call to api.github.com. Nothing slows these calls, so the server keeps the limit used up.
+  The limit is per address, and a Fly machine's outbound IPv4 may be shared with other apps, so it can be used up without
+  any fault here.
+- What the player sees: when the process has no asset yet (`release.asset` is null after every deploy or restart), HEAD
+  answers 502. The page then hides the download in the join card (onlineui.js:174-177) and in the Online tab (:118).
+  On main the join card always had the link.
+- Probe: a `fetch` that always answers 403, then 50 HEADs from 50 addresses, gives 50 GitHub API calls.
+- Failure scenario: the server is deployed during a GitHub incident or while the outbound address is rate-limited. Each
+  player who opens the site adds one more refused call. Until the limit resets and a lookup gets through, nobody sees a
+  download link, including friends opening an invite from the PC game.
+- Severity: P2.
+- Suggested fix and test:
+  - Fix: on failure, keep a short back-off, for example `release.at = now() - LOOKUP_MS + 60000`, so the next lookup
+    waits a minute. Keep the last known asset as now.
+  - Test: with a fetch that fails, N HEADs inside the back-off make one API call.
+  - Optionally, when there is no asset because the lookup failed (not because there is no release), the join card can
+    link to GitHub's releases/latest as main did. Then a GitHub failure does not take away what the card showed before.
+
+## C159: the 64 MB cap is checked after the whole asset is downloaded, and again on every GET
+
+- Commit: 99de0e9b
+- Where: web/linkdownload.mjs:62-65 (`bytesOf`).
+- What goes wrong: `res.arrayBuffer()` reads the whole asset into memory before the size check, although the lookup
+  already knows `asset.size` (:47). A failed fetch is not cached (:70), so each GET fetches the oversized file again.
+- Probe: an asset of 70 MB and 3 GETs from 3 addresses give 3 answers of 502 and 3 whole 70 MB fetches.
+- Failure scenario: a release carries a large `-setup.exe`, for example a mistaken debug build. The rate limit is per
+  address, so 10 a minute from each of many addresses each pull the whole file into the server's memory. That puts the
+  machine's memory at risk, which the cap was meant to prevent. Only the owner can publish an asset, so this is unlikely.
+- Severity: P3.
+- Suggested fix and test: in `lookUp`, skip an asset whose `size` is above MAX_BYTES (log it). Keep the check after the
+  download as a second guard. Test: an asset with `size` above MAX_BYTES gives 404 (or 502), and the file is never
+  fetched.
