@@ -1,0 +1,70 @@
+# Review: claude/online-relay-why
+
+Branch head 5ac0277286e15266cda47ad97161b50501b7028d. This reviews only b55edad0..5ac02772: tests bd47e454, fix
+5ac02772. The base, claude/online-host-silent, is reviewed in 2026-12-15-online-host-silent.md. There is no engine
+change.
+
+Checks run (worktree at 5ac02772, npm ci):
+- `node --test test/onlinepage.test.js test/online.test.js`: 33 pass, 0 fail.
+- Fail-first, with online.js and online.mjs from b55edad0: 29 pass, 4 fail. The failing tests are the relay-state test,
+  the two "owner:" tests, and "a join refused by the lobby gives the engine its reason".
+- `node web/test/online-check.mjs`: exit 0, 29 ok lines, none failed.
+- Two probes, deleted after the run: (1) and (3) below.
+- Not rerun here: npm test, I18N_STRICT, phonehost-check, browser_two_pages (JSPI and Asyncify). They are the
+  author's runs.
+
+**(1) Deploy order.** Both orders work.
+- New page, old relay: the old relay answers the new route with its `not_found` 404, which carries `x-bosman-api`.
+  `whyRefused` (online.js) then takes the `else` branch and sets `RJ.RELAY_DOWN`, the same outcome as before.
+  - Probe: new online.js against b55edad0's online.mjs, with the host's relay never opened. The join state is 9
+    (RELAY_DOWN), and the log line is "relay-state did not answer (not_found)".
+- Old page, new relay: the old page never asks the new route. Nothing else in online.mjs changes.
+
+**(2) Is relay-state safe to answer to anyone with a code?** Yes.
+- It needs the 8-character game code (CODE_RE: 30^8 codes, not guessable).
+- It goes through the same per-address `within(addrKey, false)` limit as every other GET (online.mjs, before the
+  routes).
+- It returns only `host` (connected, away or not_connected) and `seats` (a count). Anyone with the code can already
+  read `GET /v1/games/<code>` (`view(g)`), and the relay's own refusal already tells a joiner the host is not
+  connected. No token, address, account or name is in it.
+
+**(3) The owner's case: the host is away (suspended) when a new joiner arrives.** The behaviour is right, but the test
+asked for is not on the branch, and the joiner's text says "not connected" rather than "away". See C161.
+
+**(4) What can a player no longer see or do?** Nothing.
+- A refused join used to end as RELAY_DOWN at once. Now it waits for one relay-state answer. That is bounded by the
+  engine's own deadline: relay_web.c relay_join returns RJ_RELAY_DOWN after `2 * timeout_ms`.
+- The host gains a line and a toast after 3 failed relay tries in a row.
+- One text is added in ten languages, and none is removed.
+
+## C161: the owner's case (host away when a new joiner arrives) has no test, and its text says "not connected"
+
+- Commit: bd47e454 (tests), 5ac02772 (fix).
+- Where:
+  - web/test/onlinepage.test.js:106-126 ("owner: a refused relay socket…"). It covers a host who never opened its relay
+    connection (relay-state `not_connected`).
+  - web/test/online.test.js, the "relay-state" test. It covers the relay answering `away` after a host drops, but
+    without a joiner page.
+  - Neither runs the case the orchestrator asked for: a host that was connected, with a friend in the game, drops
+    abnormally (as when iOS suspends the app), and then a new friend joins. In that case the relay keeps the game
+    `away` (online.mjs host `close` handler, `g.resume && g.managers.size`), and the upgrade is refused with
+    `host_not_connected`.
+- Probe: a host page and one joiner. The host's relay socket is closed with code 4999 (an abnormal close, as a
+  suspended page), then a second joiner arrives.
+  - relay-state answers `{"host":"away","seats":15}`.
+  - The joiner ends in state 6 (RJ.HOST_AWAY), with the log "the relay refused the socket (code 1006…)" and then
+    "relay-state host away seats 15".
+  - So the code is right today, but nothing guards it.
+- The text: RJ.HOST_AWAY shows NE_HOST_AWAY (net_errors.c:31), "The host of this network game is not connected. Try
+  again in a moment." It no longer says "does not answer", which was the owner's report. But the page maps `away` and
+  `not_connected` to the same code, so a suspended host is described as "not connected", not as away or paused.
+- Failure scenario: a later change to the relay's away handling, or to `whyRefused`'s mapping, turns the suspended-host
+  case back into RELAY_DOWN ("the relay does not answer"). The suite stays green, because no test reaches it. The owner
+  sees the misleading message they reported again.
+- Severity: P3 (a missing test the orchestrator asked for, and a wording choice; no wrong behaviour today).
+- Suggested fix and test:
+  - Add the probe's case to onlinepage.test.js: host plus a joiner, an abnormal close of the host's relay socket, a new
+    joiner. Assert relay-state `away` and the join state RJ.HOST_AWAY.
+  - If the owner wants the text to say "away or paused", give `away` its own wording. Options: a new RJ/NE code, or a
+    change to NE_HOST_AWAY's text, which is engine text and is then the owner's call. Or record that "not connected.
+    Try again in a moment." is accepted.
