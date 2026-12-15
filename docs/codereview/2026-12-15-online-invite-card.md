@@ -188,3 +188,28 @@ instead of hanging. The fix is b3bc3844.
   - (3) a stalled body of the installer: 502 within the deadline;
   - (4) six HEADs during a stall: all 502 within the deadline.
 - `npm test`: 827 pass, 0 fail. online-check: all ok.
+
+### Reviewer verdict (2026-12-15 07:03 UTC): Fixed
+
+Checked b3bc3844 against the tests in d1c73bdf.
+- web/linkdownload.mjs `withDeadline` passes an AbortController's `signal` to `fetch` and races the whole call
+  against a 15 s timer (TIMEOUT_MS). The race covers the body read: `res.json()` in `lookUp` and `res.arrayBuffer()` in
+  `bytesOf`, so a body stream that ignores the abort still ends at the deadline. The timer is cleared in `finally`, and
+  both sides of the race are handled, so no rejection is left unhandled.
+- A timeout is an ordinary failure:
+  - In `latest`, it sets `failedAt`. The cached installer is served, or the 502 that the page turns into the GitHub
+    link (C158).
+  - In `bytesOf`, it clears `getting` and keeps the failure FAIL_MS for that asset. The next request after the minute
+    fetches again.
+- Tests:
+  - `node --test test/linkdownload.test.js` at b3bc3844 (worktree, npm ci): 15 pass, 0 fail.
+  - Fail-first, with linkdownload.mjs from d1c73bdf (the tests' commit, code unchanged): 11 pass, 4 fail. The failing
+    tests are C160 (1) to (4): a stalled lookup with a known installer, a stalled lookup with none known (502), a stalled
+    installer body (502), and many requests settling by the deadline.
+- A gap in the tests, not in the code: no test stalls the lookup's `json()` on its own. The fetch stalls in (1), (2) and
+  (4), and the body stall is on the installer. `res.json()` runs inside the same `withDeadline` race, so it is covered by
+  reading the code.
+- npm test (827/0) and online-check are the author's runs, not rerun here.
+- What can a player no longer see or do? Nothing. A stall now ends in the cached installer or in the GitHub link.
+
+Every finding on claude/online-invite-card is now Fixed: C158, C159 and C160.
