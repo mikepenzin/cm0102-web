@@ -58,3 +58,19 @@ C163: Fixed in 6328d47a on claude/online-video. The drawn start screen now reads
 buttons, dimmed). Captions: "Click Network Play", then "Then Join Network Game". online-pc.mp4 is rendered again (the
 other two are unchanged); the film's README names the source of the labels. No code path is tested by this: it is a drawn
 still in a film, checked by sampling the new film's frames.
+
+### Reviewer verdict (2026-12-15 14:41 UTC): Fixed
+
+Checked 6328d47a.
+- web/test/make-videos.mjs:646, the drawn start screen, now reads "Start New Game", "Restore Saved Game" and "Network
+  Play", the strings at .data 0x68026c, 0x680244 and 0x680220 of the original's exe.
+- :647 is titled "Network Play" and lists "Start Network Game", "Join Network Game" and "Restore Network Game", with Join
+  lit. These are the items of setup_build_network_play_screen 0x81edd0.
+- The caption at :593 is "Click Network Play", then :597 "Then Join Network Game".
+- I sampled the re-rendered online-pc.mp4 (55-75 s, one frame every 2.5 s). The frames show "Start CM 01/02 in a
+  window", the start screen with the three labels above, and "Click Network Play", with the pointer on Network Play.
+  The "Drawn for this film" note is still there.
+- No "New Game", "Load Game" or "Network Game" label is left in make-videos.mjs.
+- What can a player no longer see or do? Nothing. Only the film and its script change.
+
+Every finding on claude/online-video (C163) is now Fixed.
