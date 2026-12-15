@@ -33,6 +33,15 @@ static const char *name_at(uint32_t address)
     return text[n++];
 }
 
+/* The stock places: those of the save, but the record at key keeps the place own. */
+static const int64_t *stock_place_of(const int64_t *place, int key, int64_t own)
+{
+    static int64_t stock[MAX_NAMES];
+    for (int i = 0; i < MAX_NAMES; i++) stock[i] = place[i];
+    stock[key] = own;
+    return stock;
+}
+
 static void check(int ok, const char *text)
 {
     printf("%s  %s\n", ok ? "ok  " : "FAIL", text);
@@ -117,35 +126,49 @@ int main(void)
     static char stock_store[MAX_NAMES][52];
     static const char *stock[MAX_NAMES];
     static int32_t ids[MAX_NAMES], stock_ids[MAX_NAMES];
+    static int64_t place[MAX_NAMES];
     static unsigned char file_of[MAX_NAMES];
     for (int i = 0; i < count; i++) {
         snprintf(stock_store[i], 52, "%s", store[i]);
         stock[i] = stock_store[i];
         ids[i] = stock_ids[i] = i < count / 2 ? i : i - count / 2;
         file_of[i] = i >= count / 2;
+        place[i] = (int64_t)(i % 7) * 0x100000000ll + (uint32_t)(i % 5);
     }
     SeasonKeyMap map[8];
     snprintf(store[key], 52, "Premier League");
-    int n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    int n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 1 && map[0].index == (uint32_t)key && !strcmp(map[0].name, old),
           "a save of other names: the record of the key's record id takes the key name");
     check(!strcmp(store[key], "Premier League"), "and keeps its own name");
     int other = key == 0 ? 1 : 0;
     while (other < count && (!strcmp(store[other], old) || !strcmp(store[other], "Premier League"))) other++;
     ids[key] = 100000;
-    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 0, "no record of that id in the save: none takes the name (the original's box stays)");
     ids[key] = stock_ids[key];
+    int64_t own = place[key];
+    place[key] = own + 1;           /* the same record id, but another nation: a renumbered file (a real save) */
+    n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, stock_place_of(place, key, own),
+                             file_of, count, name_at, map, 8);
+    check(n == 0, "the record of that id has another continent or nation: none takes the name");
+    place[key] = own;
+    unsigned char rec[0x6b] = {0};
+    rec[0x59] = 0xfe, rec[0x5a] = rec[0x5b] = rec[0x5c] = 0xff;     /* -2 */
+    rec[0x5d] = 61;
+    int64_t a = season_comp_place(rec);
+    rec[0x59] = 0xff;                                               /* -1 */
+    check(a == season_comp_place(rec), "a place: -2 (the 3.9.68 data) and -1 (a newer database) are both none");
     unsigned char moved[MAX_NAMES];
     memcpy(moved, file_of, sizeof moved);
     moved[key] ^= 1;
-    n = season_key_comps_map(names, ids, moved, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    n = season_key_comps_map(names, ids, place, moved, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 0, "the record id in the other file only: none takes the name");
     snprintf(store[key], 52, "%s", store[other]);
-    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 0, "the record of that id has another key name: it keeps its own key");
     snprintf(store[key], 52, "%s", old);
-    n = season_key_comps_map(names, ids, file_of, count, stock, stock_ids, file_of, count, name_at, map, 8);
+    n = season_key_comps_map(names, ids, place, file_of, count, stock, stock_ids, place, file_of, count, name_at, map, 8);
     check(n == 0, "every key name: nothing to map");
 
     printf("%s\n", failures ? "FAIL" : "PASS");

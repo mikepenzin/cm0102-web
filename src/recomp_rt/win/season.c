@@ -400,6 +400,7 @@ typedef struct {
     char store[MAX_RECORDS][52];
     const char *names[MAX_RECORDS];
     int32_t ids[MAX_RECORDS];
+    int64_t place[MAX_RECORDS];
     unsigned char file_of[MAX_RECORDS];
     int count;
 } CompRecords;
@@ -411,6 +412,7 @@ static void add_records(CompRecords *c, const uint8_t *data, uint32_t size, unsi
         c->store[c->count][51] = 0;
         c->names[c->count] = c->store[c->count];
         c->ids[c->count] = (int32_t)get32(data + r);
+        c->place[c->count] = season_comp_place(data + r);
         c->file_of[c->count] = file;
     }
 }
@@ -434,6 +436,12 @@ static int stock_records(CompRecords *c)
         if (!ok) return 0;
     }
     return 1;
+}
+
+static void log_unmatched(const char *key)
+{
+    fprintf(stderr, "recomp: no record of the save takes the key competition name %s: the original's box "
+            "index.cpp 5809\n", key);
 }
 
 /* The check of the key competition names of the save at host, which has no season part. 1 when the load refuses it:
@@ -517,14 +525,17 @@ done:
     fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in it "
             "shows the Bosman Edition: a save of the original from another database\n", host, missing);
     if (!map) return 0;
-    SeasonKeyMap got[64];
-    int n = stock_records(&stock) ? season_key_comps_map(save.names, save.ids, save.file_of, save.count, stock.names,
-                                                        stock.ids, stock.file_of, stock.count, exe_name, got, 64) : 0;
+    static SeasonKeyMap got[MAX_RECORDS];
+    int n = stock_records(&stock) ? season_key_comps_map(save.names, save.ids, save.place, save.file_of, save.count,
+                                                        stock.names, stock.ids, stock.place, stock.file_of,
+                                                        stock.count, exe_name, got, MAX_RECORDS) : 0;
     for (int i = 0; i < n; i++) {
         season_change_keep_data_name(got[i].index, got[i].name);
         fprintf(stderr, "recomp: the key match sees \"%s\" as %s (record id %d of the game's data)\n",
                 save.names[got[i].index], got[i].name, (int)save.ids[got[i].index]);
+        save.names[got[i].index] = got[i].name;
     }
+    season_key_comps_each_missing(save.names, save.count, exe_name, log_unmatched);
     return 0;
 }
 

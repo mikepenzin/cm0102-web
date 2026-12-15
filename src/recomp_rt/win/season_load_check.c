@@ -59,8 +59,9 @@ int key_id_reported(int slot);
 
 #define MAX_SLOTS 2048
 
-/* Calls each(key name, arg) for each key competition name that set_key_ids would report as missing; stops and
- * returns 1 when each returns nonzero. With each NULL it returns the count of missing key ids. */
+/* Calls each(key name, arg) for each name of the key table whose key id set_key_ids would report as missing: a
+ * reported id that no record of these names sets (each name of such an id, once per entry); stops and returns 1
+ * when each returns nonzero. With each NULL it returns the count of missing key ids (the boxes "index.cpp 5809"). */
 static int missing_keys(const char *const *names, int count, const char *(*name_at)(uint32_t),
                         int (*each)(const char *, void *), void *arg)
 {
@@ -71,16 +72,25 @@ static int missing_keys(const char *const *names, int count, const char *(*name_
     for (int i = 0; i < entries; i++) {
         int slot, slot2;
         const char *key = name_at(key_comp_entry(i, &slot, &slot2));
-        int ids[2] = {slot, slot2}, hit = 0, reported = 0;
+        int ids[2] = {slot, slot2}, hit = 0;
         for (int r = 0; key && !hit && r < count; r++) hit = !strcasecmp(names[r], key);
         for (int k = 0; k < 2; k++) {
             if (ids[k] < 0 || ids[k] >= MAX_SLOTS || !key_id_reported(ids[k])) continue;
-            wanted[ids[k]] = 1, reported = 1;
+            wanted[ids[k]] = 1;
             if (hit) found[ids[k]] = 1;
         }
-        if (each && key && reported && !hit && each(key, arg)) return 1;
     }
-    if (each) return 0;
+    if (each) {
+        for (int i = 0; i < entries; i++) {
+            int slot, slot2;
+            const char *key = name_at(key_comp_entry(i, &slot, &slot2));
+            int ids[2] = {slot, slot2}, lost = 0;
+            for (int k = 0; k < 2; k++)
+                lost |= ids[k] >= 0 && ids[k] < MAX_SLOTS && wanted[ids[k]] && !found[ids[k]];
+            if (key && lost && each(key, arg)) return 1;
+        }
+        return 0;
+    }
     int missing = 0;
     for (int s = 0; s < MAX_SLOTS; s++) missing += wanted[s] && !found[s];
     return missing;
@@ -89,6 +99,27 @@ static int missing_keys(const char *const *names, int count, const char *(*name_
 int season_key_comps_missing(const char *const *names, int count, const char *(*name_at)(uint32_t))
 {
     return missing_keys(names, count, name_at, NULL, NULL);
+}
+
+typedef struct {
+    void (*each)(const char *);
+    int n;
+} EachMissing;
+
+static int each_missing(const char *key, void *arg)
+{
+    EachMissing *e = arg;
+    e->each(key);
+    e->n++;
+    return 0;
+}
+
+int season_key_comps_each_missing(const char *const *names, int count, const char *(*name_at)(uint32_t),
+                                  void (*each)(const char *))
+{
+    EachMissing e = {each, 0};
+    missing_keys(names, count, name_at, each_missing, &e);
+    return e.n;
 }
 
 typedef struct {
@@ -140,6 +171,7 @@ static int is_key_name(const char *name, const char *(*name_at)(uint32_t))
 typedef struct {
     const char *const *names, *const *stock_names;
     const int32_t *ids, *stock_ids;
+    const int64_t *place, *stock_place;
     const unsigned char *file_of, *stock_file_of;
     int count, stock_count, max, n;
     const char *(*name_at)(uint32_t);
@@ -165,12 +197,24 @@ static int map_one(const char *key, void *arg)
     return 0;
 }
 
-int season_key_comps_map(const char *const *names, const int32_t *ids, const unsigned char *file_of, int count,
-                         const char *const *stock_names, const int32_t *stock_ids,
-                         const unsigned char *stock_file_of, int stock_count, const char *(*name_at)(uint32_t),
-                         SeasonKeyMap *out, int max)
+int season_key_comps_map(const char *const *names, const int32_t *ids, const int64_t *place,
+                         const unsigned char *file_of, int count, const char *const *stock_names,
+                         const int32_t *stock_ids, const int64_t *stock_place, const unsigned char *stock_file_of,
+                         int stock_count, const char *(*name_at)(uint32_t), SeasonKeyMap *out, int max)
 {
-    MapState m = {names, stock_names, ids, stock_ids, file_of, stock_file_of, count, stock_count, max, 0, name_at, out};
+    MapState m = {names, stock_names, ids, stock_ids, place, stock_place, file_of, stock_file_of, count, stock_count,
+                  max, 0, name_at, out};
     missing_keys(names, count, name_at, map_one, &m);
     return m.n;
+}
+
+static int32_t place_part(const unsigned char *p)
+{
+    int32_t v = (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
+    return v < 0 ? -1 : v;
+}
+
+int64_t season_comp_place(const unsigned char *record)
+{
+    return (int64_t)place_part(record + 0x59) * 0x100000000ll + (uint32_t)place_part(record + 0x5d);
 }
