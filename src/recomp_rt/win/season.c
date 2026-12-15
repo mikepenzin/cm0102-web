@@ -438,6 +438,32 @@ static int stock_records(CompRecords *c)
     return 1;
 }
 
+/* The long names (+4, at most room bytes) of the records of the part file in the save at host, for the key tables of
+ * set_key_ids: names gets pointers into a block that the caller frees. 0 when the part cannot be read. */
+static int part_names(const char *host, const char *file, uint32_t record, uint32_t room, char **block,
+                      const char ***names, int *count)
+{
+    uint8_t *data = NULL;
+    uint32_t size = 0;
+    *block = NULL, *names = NULL, *count = 0;
+    if (save_part_read(host, file, 0, 1u << 28, &data, &size) != 1) return 0;
+    int n = (int)(size / record);
+    char *b = malloc((size_t)n * (room + 1) + 1);
+    const char **p = malloc(((size_t)n + 1) * sizeof *p);
+    if (!b || !p) {
+        free(data), free(b), free(p);
+        return 0;
+    }
+    for (int i = 0; i < n; i++) {
+        memcpy(b + (size_t)i * (room + 1), data + (size_t)i * record + 4, room);
+        b[(size_t)i * (room + 1) + room] = 0;
+        p[i] = b + (size_t)i * (room + 1);
+    }
+    free(data);
+    *block = b, *names = p, *count = n;
+    return 1;
+}
+
 static void log_unmatched(const char *key)
 {
     fprintf(stderr, "recomp: no record of the save takes the key competition name %s: the original's box "
@@ -513,31 +539,64 @@ done:
     free(stored);
     free(data);
     host_close(fd);
-    int missing = files == 2 && english ? season_key_comps_missing(save.names, save.count, exe_name) : 0;
-    if (!missing) return 0;
+    if (files != 2 || !english) return 0;
+    int missing = season_key_comps_missing(save.names, save.count, exe_name);
     const char *slash = strrchr(host, '/'), *back = strrchr(host, '\\'), *file = host;
     if (slash && slash + 1 > file) file = slash + 1;
     if (back && back + 1 > file) file = back + 1;
     if (season_save_bosman_marked(file, parts, nparts, save.names, save.count, exe_name)) {
+        if (!missing) return 0;
         fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names\n", host, missing);
         return 1;
     }
-    fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in it "
-            "shows the Bosman Edition: a save of the original from another database\n", host, missing);
-    if (!map) return 0;
+    /* Not marked: a save of the original, or one the Bosman Edition wrote before any mark. The competitions first. */
     static SeasonKeyMap got[MAX_RECORDS];
-    int n = stock_records(&stock) ? season_key_comps_map(save.names, save.ids, save.place, save.file_of, save.count,
+    int n = 0;
+    if (missing) {
+        fprintf(stderr, "recomp: the save %s has no season part and lacks %d key competition names, and nothing in "
+                "it shows the Bosman Edition: a save of the original from another database\n", host, missing);
+        n = stock_records(&stock) ? season_key_comps_map(save.names, save.ids, save.place, save.file_of, save.count,
                                                         stock.names, stock.ids, stock.place, stock.file_of,
                                                         stock.count, exe_name, got, MAX_RECORDS) : 0;
-    for (int i = 0; i < n; i++) {
+        for (int i = 0; i < n; i++) save.names[got[i].index] = got[i].name;
+        season_key_comps_each_missing(save.names, save.count, exe_name, log_unmatched);
+    }
+    /* Then every key table of set_key_ids 0x601a40 (2e of docs/research/2026-10-14-game-creation-inventory.md): the
+     * names of colour.dat, nation.dat, continent.dat, staff_comp.dat and club.dat, each at +4, and the competitions
+     * with the names of the map. A key id that no record sets gives the box "index.cpp 5809" for each, and a database
+     * of a modified program lacks many (the player's save of 15 December 2026: 127, then the fatal box
+     * discipline..cpp 296). Such a save is refused with one message (the owner's decision). */
+    static const struct { int table; const char *file; uint32_t record, room; } other[] = {
+        {SEASON_KEY_COLOUR, "colour.dat", 0x3a, 51}, {SEASON_KEY_NATION, "nation.dat", 0x122, 51},
+        {SEASON_KEY_CONTINENT, "continent.dat", 0xc6, 26}, {SEASON_KEY_STAFF_COMP, "staff_comp.dat", 0x65, 51},
+        {SEASON_KEY_CLUB, "club.dat", 0x245, 51}};
+    SeasonKeyTable tables[SEASON_KEY_TABLES] = {{0}};
+    char *blocks[5] = {0};
+    const char **lists[5] = {0};
+    int read_all = 1;
+    for (int k = 0; k < 5; k++) {
+        int count = 0;
+        read_all &= part_names(host, other[k].file, other[k].record, other[k].room, &blocks[k], &lists[k], &count);
+        tables[other[k].table].names = lists[k];
+        tables[other[k].table].count = count;
+    }
+    tables[SEASON_KEY_COMP].names = save.names;
+    tables[SEASON_KEY_COMP].count = save.count;
+    int lost = read_all ? season_key_ids_missing(tables, exe_name) : 0;
+    for (int k = 0; k < 5; k++) free(blocks[k]), free(lists[k]);
+    if (lost) {
+        fprintf(stderr, "recomp: the save %s has no season part and its database lacks %d key ids (after %d key "
+                "competition names went to records of the same id): a database of a modified program\n",
+                host, lost, n);
+        return 2;
+    }
+    if (!missing) return 0;
+    for (int i = 0; map && i < n; i++) {
         season_change_keep_data_name(got[i].index, got[i].name);
         fprintf(stderr, "recomp: the key match sees \"%s\" as %s (record id %d of the game's data)\n",
-                save.names[got[i].index], got[i].name, (int)save.ids[got[i].index]);
-        save.names[got[i].index] = got[i].name;
+                save.store[got[i].index], got[i].name, (int)save.ids[got[i].index]);
     }
-    season_key_comps_each_missing(save.names, save.count, exe_name, log_unmatched);
-    fprintf(stderr, "recomp: %d key competition names go to records of the same id, %d key ids stay missing\n", n,
-            season_key_comps_missing(save.names, save.count, exe_name));
+    fprintf(stderr, "recomp: %d key competition names go to records of the same id, no key id stays missing\n", n);
     return 0;
 }
 
@@ -600,11 +659,24 @@ RT_WRAP(0082a9c0, load_game)
     /* A save of renamed records without its part (in 0.6.0, a crash after the rename of the save and before
      * the part went in: 0.6.1 items 4 and 10) cannot give the names back, and its load would stop at the box
      * "index.cpp 5809" (season_load_check.c). The load refuses it before any code of the original runs. */
-    if (found && part == 0 && key_comps_check(host, 1)) {
+    int keys = found && part == 0 ? key_comps_check(host, 1) : 0;
+    if (keys == 1) {
         season_change_reset();
         fprintf(stderr, "cm0102_recomp: the save %s has renamed competitions but no season part, so the game does "
                 "not load it.\n", path);
         season_box("Load Game", "This save is incomplete. Load an earlier save.");
+        if (!rt_unwinding) rt_ret_cdecl(0);
+        return;
+    }
+    /* A save of the original whose database lacks key names that no record of the same id gives back (in any key
+     * table: a database made for a modified program). Its load would show a box "index.cpp 5809" for each and then
+     * stop (key_comps_check). One message, and the load fails before any code of the original runs. */
+    if (keys == 2) {
+        season_change_reset();
+        fprintf(stderr, "cm0102_recomp: the save %s comes from a database of a modified program, so the game does "
+                "not load it.\n", path);
+        season_box("Load Game", "This save uses a database made for a modified CM 01/02 program. This game cannot "
+                   "load it.");
         if (!rt_unwinding) rt_ret_cdecl(0);
         return;
     }

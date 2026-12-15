@@ -9,6 +9,11 @@
  * name address of cm0102.exe (NULL when it has none). */
 int season_key_comps_missing(const char *const *names, int count, const char *(*name_at)(uint32_t));
 
+/* Calls each(key name) for each name of a key competition id that set_key_ids would report with no record of it;
+ * returns their count. */
+int season_key_comps_each_missing(const char *const *names, int count, const char *(*name_at)(uint32_t),
+                                  void (*each)(const char *));
+
 /* 1 when a save with no season part and a missing key competition name shows that the Bosman Edition wrote it, so
  * the names were lost with the part (0.6.0, items 4 and 10); 0 for a save that the original wrote from a database
  * of other names (an update or an edited database), which then loads as the original would. file is the name of

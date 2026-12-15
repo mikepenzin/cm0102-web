@@ -224,9 +224,26 @@ int64_t season_comp_place(const unsigned char *record)
     return (int64_t)place_part(record + 0x59) * 0x100000000ll + (uint32_t)place_part(record + 0x5d);
 }
 
-/* Until the tables: no key id of them counts. */
 int season_key_ids_missing(const SeasonKeyTable tables[SEASON_KEY_TABLES], const char *(*name_at)(uint32_t))
 {
-    (void)tables, (void)name_at;
-    return 0;
+    static unsigned char wanted[MAX_SLOTS], found[MAX_SLOTS];
+    memset(wanted, 0, sizeof wanted);
+    memset(found, 0, sizeof found);
+    for (int t = 0; t < SEASON_KEY_TABLES; t++) {
+        int entries = key_chain_length(t);
+        for (int i = 0; i < entries; i++) {
+            int slot, slot2;
+            const char *key = name_at(key_chain_entry(t, i, &slot, &slot2));
+            int ids[2] = {slot, slot2}, hit = 0;
+            for (int r = 0; key && !hit && r < tables[t].count; r++) hit = !strcasecmp(tables[t].names[r], key);
+            for (int k = 0; k < 2; k++) {
+                if (ids[k] < 0 || ids[k] >= MAX_SLOTS || !key_id_reported(ids[k])) continue;
+                wanted[ids[k]] = 1;
+                if (hit) found[ids[k]] = 1;
+            }
+        }
+    }
+    int missing = 0;
+    for (int s = 0; s < MAX_SLOTS; s++) missing += wanted[s] && !found[s];
+    return missing;
 }
