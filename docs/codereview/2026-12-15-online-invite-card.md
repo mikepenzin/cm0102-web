@@ -213,3 +213,40 @@ Checked b3bc3844 against the tests in d1c73bdf.
 - What can a player no longer see or do? Nothing. A stall now ends in the cached installer or in the GitHub link.
 
 Every finding on claude/online-invite-card is now Fixed: C158, C159 and C160.
+
+### Reviewer note (2026-12-15 10:25 UTC): the merge of main at d867e4c9, and head d6dc60c3
+
+This is a light pass on the merge only. Both sides were reviewed before: this branch to b3bc3844, and main's
+online-host-silent (2026-12-15-online-host-silent.md).
+- The conflicts, read with `git show --remerge-diff d867e4c9`:
+  - online.js `hostInfo` keeps both `offline` (main) and `session` (this branch).
+  - onlineui.js keeps `syncHostCard()` and takes main's outcome and toast loop, with `hostRetry` on an account change.
+    It keeps this branch's language fix, which redraws only the cards that are open.
+  - online-check.mjs keeps both blocks of checks.
+  - README keeps both notes. Its `online-play` row holds every check from both sides.
+  - Each of the nine i18n tables has base + this branch + main entries (for example de: 1588 + 7 + 5 = 1600, and the
+    merge has 1600), so none is lost.
+- d6dc60c3 is test-only. invitecard-check waits up to 9 s for "Link copied", plus a screenshot.
+- The author's runs (npm test 829/0, I18N_STRICT, online-check, phonehost-check, invitecard-check, browser_two_pages on
+  JSPI) were not rerun here.
+- One new finding comes from the two sides together: C162 below.
+
+## C162: when the game opens, the host card and a 6 s toast come together, so Copy link's "Link copied" waits up to 6 s
+
+- Commit: d867e4c9 (the merge). Neither side alone has it.
+- Where:
+  - web/onlineui.js at d867e4c9. `syncHostCard` (:239-245) shows the host card at a new hosted session. The same 1 s
+    interval (:262-277) shows `toast('Your game is open online: Settings, Online has the invite link.', { ms: 6000 })`
+    for the `open:<code>` outcome.
+  - The card's Copy link calls `toast(t('Link copied'))` (:211).
+  - web/ui.js:4-27 shows one toast at a time and queues the rest.
+- What goes wrong: the moment the game is online, the card is on screen and the 6 s toast is showing. A host who clicks
+  Copy link at once gets no sign for up to 6 s, and then "Link copied" appears. The toast also points the host to
+  Settings, Online, while the card with the link is already in front of them.
+- Failure scenario: a host clicks Copy link on the new card, sees nothing, and clicks again, or thinks the copy failed
+  and selects the link by hand. The author's own check had to wait 9 s for "Link copied" (d6dc60c3).
+- Severity: P3 (feedback is late; nothing is lost, and the copy works).
+- Suggested fix and test:
+  - Don't show the "open online" toast when the host card is shown for that session, because the card says the same
+    thing. Or put "Link copied" in the card itself, next to the button, instead of the toast queue.
+  - Test: in invitecard-check, "Link copied" is visible within about 1 s of the click, right after the game opens.

@@ -92,3 +92,29 @@ The text is held for the owner's decision. It is already on the branch in 23530d
 `away` and `not_connected` still share RJ.HOST_AWAY, so this one text covers both. If the owner wants the old text, or
 a separate code for `away`, it is one commit (net_errors.c, and the toast and its ten table entries in onlineui.js).
 
+
+### Reviewer verdict (2026-12-15 10:25 UTC): Fixed
+
+Checked the head 97816de7, which is the answer 23530d65 plus 97816de7, with the test in 51825078. 97816de7 is newer than
+the 23530d65 named in the handoff.
+- The test: onlinepage.test.js has "owner: a friend who arrives while the host is away is told so, and the page hears
+  it". It runs a host and one joiner. Then `_breakHost(true, 4999)` closes the host's socket the way iOS does and stops
+  the page from coming back. The test asserts that relay-state is `{host:'away', seats:15}`, that a new friend's join
+  ends `RJ.HOST_AWAY`, and that `onJoinRefused` fires once with it. This is the case my C161 probe ran.
+- The text:
+  - net_errors.c NE_HOST_AWAY now reads "The host of this network game is away: their game is paused or not
+    connected (on a phone, the host may have switched apps). Try again when they are back."
+  - The page adds a toast in the player's language (onlineui.js, `onJoinRefused`, ten languages).
+  - "Away or paused" is now said, as the orchestrator asked. The string is the game's English text, set by the
+    orchestrator and owner's ask. It changes no game state, and the author's same-save run passed (not rerun here).
+- `configure` merges (`Object.assign`), so the separate `configure({ onJoinRefused })` call keeps the host options set
+  next to it.
+- Tests:
+  - `node --test test/onlinepage.test.js test/online.test.js` at 97816de7 (worktree, npm ci): 34 pass, 0 fail.
+  - Fail-first, with online.js from 5ac02772: onlinepage.test.js gives 14 pass, 1 fail, the new owner test.
+  - `node web/test/online-check.mjs`: exit 0, 30 ok lines, including "joining while the host is away: a toast says the
+    host's game is paused, and why on one phone".
+- What can a player no longer see or do? Nothing. The game's box text is replaced by a fuller one, and nothing else
+  goes.
+
+Every finding on claude/online-relay-why (C161) is now Fixed.
