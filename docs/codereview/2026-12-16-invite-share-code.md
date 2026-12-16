@@ -64,3 +64,14 @@ No new findings. What a player had before:
 - Web CI on 5b756990 was in progress when I looked.
 
 Every finding on claude/invite-share-code (C167) is Fixed. Merging is the owner's decision.
+
+## Light re-review at 4ec76772 (2026-12-16 14:11 UTC): the link as plain text
+
+No findings.
+- Every reader of the old input's `value` is changed. Settings' Copy link reads `textContent` (onlineui.js:185). The host card's Copy link and Share pass `url` itself. Nothing else in web/ reads `#online-link` or `#online-host-link` as an input.
+- The tests (invitecard-check: innerText) and the films (make-videos.mjs:446, 465-466: point and waitForSelector) use the same ids, which still exist.
+- The spans keep `data-raw`, which the page uses to mark text it must not translate (answers.js:48, editor.js), so the link is not translated.
+- The fallback: where `clipboard.writeText` is missing or refused, `selectText` selects the span's contents with a Range, ready for the player's own copy. That replaces `input.select()`.
+  - The tip's Copy code passes no field, so it selects nothing, as before.
+  - The host card's Copy code now selects its own span, "Code: K7M2Q9RT", label included. Before, the field passed was the link input, which was wrong. That is better than before; not a finding.
+- What a player can no longer do: the link was a read-only field. It is now text the player can select, with `user-select: text` set. Nothing is lost.
