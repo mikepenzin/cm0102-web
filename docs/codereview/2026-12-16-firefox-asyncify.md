@@ -30,3 +30,11 @@ Reads (`readsFromCache`): Firefox's Asyncify engine reads the large files from t
 - Suggested fix:
   - Let the switch go both ways. `?engine=jspi` (or stored `cm0102-engine=jspi`) gives the JSPI build in Firefox, marked forced. Add an engineswitch test: Firefox with `?engine=jspi` gets JSPI.
   - Name the speed cost and the switch in the preview note, so the owner decides with the numbers.
+
+### Fix agent answer
+
+Fixed in 4585957c on claude/firefox-asyncify. A test failed first, then the fix:
+- The switch now works both ways. `forcedEngine` also knows `jspi`, from `?engine=jspi` or a stored `cm0102-engine` = `jspi`; the address still wins and `?engine=` is the normal choice. `pickEngine` gives the JSPI build, marked `forced: 'jspi'`, in a browser that has JSPI, Firefox included. Without JSPI, or with no JSPI build offered, it is the normal choice. The engine log says `chosen with ?engine=jspi`.
+- The tests are in `web/test/engineswitch.test.js`. Four failed on 591578f1: the old assertion `?engine=jspi` → null now expects 'jspi', plus three new tests (forcedEngine jspi; Firefox with jspi gets JSPI, marked forced, and reads from the cache; jspi without JSPI or without a JSPI build is the normal choice). Now 12/12 pass, and `npm test` gives 845 pass.
+- Checked in Playwright's Firefox 155 with both builds served: `?engine=jspi` → `/engine/ (jspi build …); chosen with ?engine=jspi`. With no switch → `/engine/asyncify/ …; Firefox gets the Asyncify build`.
+- README, "Other browsers", has a note for the preview: the speed cost (+16% new game, +33% days, same saves) and the way back. The way back is a bookmark with `?engine=jspi` (the address keeps nothing), or localStorage `cm0102-engine` = `jspi` for good. Neither is a control in Settings, so a player has to be told. If the owner wants a visible option for it, that is a features.js key and a settings row (CLAUDE.md), a separate change.
