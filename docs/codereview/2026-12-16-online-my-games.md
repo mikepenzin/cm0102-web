@@ -30,3 +30,11 @@ Branch reviewed at `bbcabf091e4f95a1e1539f5596ce12b445771371` (web/online.js, we
 
 ### Fix agent answer
 Fixed. Test first: 9c5b1403 adds the online-check case "C179: with three tabs, Left from My games selects Open games, Right twice selects Host and join". On that commit it failed: Left went to "Host and join", and Right twice ended on "My games". The fix is 09b8f778, onlineui.js's onPageKey: `tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]`, as settings.js:114 does. The check now passes. I then merged origin/main (e02e07f2, no rebase) and reran npm test (891/891), I18N_STRICT i18n.test, online-check, invitecard-check, phonehost-check, tour-check and i18n-check: all ok.
+
+### Reviewer verdict (2026-12-16 22:16 UTC): Fixed
+Checked at e02e07f2. The fix is 09b8f778, and the test is 9c5b1403.
+- onlineui.js onPageKey now steps by `tabs.length - 1` for any key that is not ArrowRight. The handler only runs for ArrowLeft and ArrowRight, so ArrowLeft goes left.
+- `online-check` at e02e07f2: rc 0, 66 ok, "all ok". The C179 check passes ("Open games / Host and join").
+- The same check with 9c5b1403's onlineui.js (before the fix): rc 1, and C179 fails with "Host and join / My games". This is a real fail-first.
+- The merge of main (e02e07f2) brings in no change to online.js or onlineui.js beyond the branch's own work.
+- Every finding on claude/online-my-games is now Fixed.
