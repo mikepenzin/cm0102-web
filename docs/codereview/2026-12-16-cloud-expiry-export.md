@@ -62,3 +62,26 @@ Checked:
   with it.
 
 Note: cloud-check.mjs and i18n-check.mjs were still running when this was written. Their result is appended below.
+
+## C173: One failed list request hides every download in Account's kept box
+
+Added 2026-12-16 18:50 UTC. The owner found this; the orchestrator asked for it to be recorded here so it gets a
+verdict. I checked it against the code.
+
+- Commit: 8a5a2632.
+- File:line: web/account.js:863-867, `showKept`.
+  - The saves, tactics and data sets lists are asked for in one `Promise.all` (863-866).
+  - Any rejection goes to the single catch (867), which replaces the whole box with "The server did not answer." and
+    returns.
+- What goes wrong: a former member with saves and tactics opens Account. If only `/api/tactics?file=1` fails (a 5xx,
+  a timeout, or an unreadable record that throws in `tactics()`'s JSON.parse and gives a 500), the saves list is
+  thrown away too.
+  The player sees no Download at all, for anything, during the two weeks before deletion. On main, the saves list
+  depended only on `/api/saves`.
+- Failure scenario: `tactics/<sub>.json` holds bytes that are not JSON. cloud.mjs `tactics()` does
+  `JSON.parse(...)` on GET with no try, so the request fails. `showKept` shows only "The server did not answer.", and
+  the saves that are still in the cloud cannot be downloaded from Account.
+- Severity: P2 (a player loses the way to export saves before deletion because of an unrelated kind).
+- Suggested fix (the author's plan matches): ask and draw each list on its own (Promise.allSettled), with a line and
+  a Try again for the one that failed. Test: a tactics error leaves the saves listed and downloadable.
+  Consider also a try around `tactics()`'s JSON.parse.
