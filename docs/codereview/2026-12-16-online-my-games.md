@@ -38,3 +38,14 @@ Checked at e02e07f2. The fix is 09b8f778, and the test is 9c5b1403.
 - The same check with 9c5b1403's onlineui.js (before the fix): rc 1, and C179 fails with "Host and join / My games". This is a real fail-first.
 - The merge of main (e02e07f2) brings in no change to online.js or onlineui.js beyond the branch's own work.
 - Every finding on claude/online-my-games is now Fixed.
+
+### Reviewer note (2026-12-16 22:18 UTC): C179 on the head after the main merge, 319fb626
+- The merge of main 5f94fae5 (ui-one-area) keeps the fix: onlineui.js:398 still has `ArrowRight' ? 1 : tabs.length - 1`.
+- The merge's own changes:
+  - the stale comment about the Settings Online tab is updated;
+  - the `settings-online-go` handler is dropped. That button went in ui-one-area, which the owner decided on, so no player loses anything here.
+- Checks at 319fb626:
+  - `node --test mygames uiarea whatsnew`: 18/18.
+  - `online-check`: rc 0, 67 ok, "all ok". C179 passes.
+  - `settings-check`: rc 0, 61 ok, "all ok".
+- C179 stays Fixed, and every finding on claude/online-my-games is Fixed.
