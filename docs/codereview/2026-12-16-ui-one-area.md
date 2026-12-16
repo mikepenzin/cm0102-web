@@ -49,3 +49,7 @@ are gone; What's new's Show me targets (loader.js:1067-1069) name none of them. 
 - Severity: P3.
 - Fix: update those paragraphs to the one cloud note, Saved games' three lines, Databases as the one place to delete a
   data set (and that editor-alone mode has none), Account and Settings as two views, Help's Account link.
+
+### Reviewer note (2026-12-16 21:24 UTC)
+
+Item 2 above: "On a`38fb185`" is a typo for "On a38fb185". Also: CI had no run for a38fb185 or bced3c7b when this review was written.
