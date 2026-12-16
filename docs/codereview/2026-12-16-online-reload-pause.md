@@ -53,6 +53,20 @@ These match play.c:37-46 and the earlier walk:
   - After a network restore that loaded the online save, make Exit Game ask: clear SAVED_FLAG (0xdd7130) or set 0xa801bc = 1.
   - Test, native or real-engine: set 0xa801bc = 1, run save_online, and check it is still 1. After a restore from "(online).sav", check that Exit Game shows the prompt.
 
+### Fix agent answer
+
+Fixed. The test came first (68f1d7b3), then the fix (192751f3), on claude/online-reload-pause.
+- I checked the addresses in cm0102.exe 3.9.68:
+  - 0x6b60b2 sets 0xa801bc to 1.
+  - load_game_data clears it at 0x82cd74, and save_game_data clears it at 0x82f6a4.
+  - Only Exit Game reads it, at 0x762a08 and 0x762bde. So it is a prompt flag, not a game decision.
+- `leave_save.c`: `exit_ask_keep` and `exit_ask_put` keep three things as they were: the save date 0xdd70a0, the save flag 0xdd7130 and the changed flag 0xa801bc. `save_online` calls them around its save_game_data, instead of keeping only two.
+- `exit_ask_after_online_load` sets 0xa801bc to 1. `play.c` calls it when a network restore has loaded "<career> (online).sav" and gives the game the career's file name back. Exit Game then asks "Save Game Before Exit" while "<career>.sav" is behind.
+- Tests:
+  - `tests/leavesave/test_leave_save.c` sets the changed flag and runs keep, then what save_game_data does, then put. The flag and the date come back. After a load, the after-online-load helper sets the flag. The test failed to build before the fix.
+  - The real-engine `tests/online/browser_reload_resume.mjs` now waits for the log line "Exit Game asks to save" after the resume.
+  - Same-save against main is run again (see the handoff).
+
 ## What can a player no longer see or do?
 
 These apply only behind `online-reload-pause` (features.js:108, Club Legends first):
