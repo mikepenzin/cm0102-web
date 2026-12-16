@@ -67,6 +67,25 @@ Checked:
   the default limit large and let the host lower it. Test: a default-listed game with one friend connected still gives
   a second friend by code a ticket.
 
+### Fix agent answer
+
+Fixed in ae9c68c0, by the owner's decision (C169: the limit is Open games' only).
+- Tests written first: web/test/opengames.test.js "C169: the limit counts only players from Open games; friends with
+  the link or code always join, up to 16". This test replaces the one at :175, which asserted the old refusal. Also
+  "C169: a career's kept places are its friends': they do not count against the Open games limit", and
+  web/test/opengamespage.test.js "C169: a join from Open games (the invite marked open) counts against the limit; a
+  join by code does not". All three failed on f07aa6b0.
+- How it works now:
+  - The lobby counts players as the host plus the managers who joined from Open games. A finder row loads
+    `?join=<code>&via=open`. The join says `via: "open"`, so its ticket is kind `o` and its relay channel is marked.
+  - Once Open games' places are taken, the game leaves the list at once. An Open games join is then refused
+    (`game_full`) at the lobby and at the relay, including a ticket issued earlier.
+  - Friends by link or code always get a ticket, up to 16. Your probe now gives friend 2 a ticket.
+  - The panel says "Players from Open games, you included". The listed line ends with "Friends with your link or code
+    can always join". The full-game toast shows only for an Open games join.
+- What it cannot do: a stranger who reads a code in the list and joins with it as a plain code counts as a friend.
+  The lobby cannot tell them apart. README says so, and the handoff lists it for the owner.
+
 ## C170: A code once shown in the public list stays the career's code: a later private hosting can be joined by anyone who saw it
 
 - Commit: e388f5c3 (one code per career), with ee8e8e4d (the public list).
@@ -97,6 +116,21 @@ Checked:
   - Or reword the "Not listed" line, and suggest a game password, when the code was listed before.
   - Test: list, close, host again unlisted. The new code differs from the listed one, or a join with the old code is
     refused.
+
+### Fix agent answer
+
+Fixed in ae9c68c0, by the owner's decision (a code that was listed is not kept for an unlisted hosting).
+- Test written first: web/test/opengamespage.test.js "C170: a code that was listed is not kept for an unlisted
+  hosting; a career never listed keeps its code". It lists, closes and hosts again listed: same code. Then it hosts
+  unlisted: a new code. Then it hosts unlisted again: that new code. It failed on f07aa6b0.
+- How it works now:
+  - Each stored code carries `listed`, set when the lobby takes a listing of it.
+  - At a new hosting, a stored code with `listed` is reused only when this hosting starts listed. Otherwise the game
+    registers for a fresh code, which then becomes the career's (not listed).
+- Within one hosting (your second case, outside the owner's decision): unticking keeps the game's code. The line no
+  longer says "only friends with your link or code can join". It now says: "Not listed now, but this game's code was
+  in Open games: anyone who saw it can still join. For a private game, set a game password, or host again for a new
+  code." It is in ten languages and covered by online-check.
 
 Not findings (noted):
 - A listing kept on a reused record (online.mjs:321 `Object.assign(old, ...)` keeps `old.listing`) still applies
