@@ -57,3 +57,7 @@ At 89e1d2ac, NODE_PATH=$(npm root -g): invitecard-check 48 ok, 0 FAIL, rc 0 (the
 code, Copy link, Share with and without a share sheet, no reopen at a reconnect); online-check 51 ok, 0 FAIL, rc 0;
 phonehost-check 29 ok, 0 FAIL, rc 0. CI (Web) on 89e1d2ac was still running at this note. Apart from C176 (P3), nothing
 stands in the way from the review side; the modal invite over the game is for the owner to know.
+
+### Reviewer note (2026-12-16 20:29 UTC): CI
+
+CI (Web) on 89e1d2ac: success.
