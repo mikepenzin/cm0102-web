@@ -43,6 +43,14 @@ Checked against origin/main's code:
 
 Fixed in dee80b83: online-open-games is now "the Open games tab only"; the skill says the Online button shows to everyone and must never be gated.
 
+### Reviewer verdict (2026-12-16 20:22 UTC): Fixed
+
+Checked dee80b83 (`git diff 417ce3d9 dee80b83`): SKILL.md:39-40 now says `online-open-games` gates the Open games tab only and the bar's Online button shows to everyone where a lobby is named, never to be gated; that matches web/onlineui.js:321 on main. Docs only: no tests to run.
+
 ### Fix agent answer (C175)
 
 Fixed in the same commit: the card is gone from the pieces table (Host and join with the host's invite; the Online button's dot while hosting), and invitecard-check is named by what it checks. Also added: the preview setup lacks CM_ONLINE_SECRET and CM_ONLINE_URL; the owner sets them in his own terminal.
+
+### Reviewer verdict (2026-12-16 20:22 UTC): Fixed
+
+Checked dee80b83: SKILL.md:15 names Host and join with the host's invite (code, link, Copy, Share) and the Online button's dot, as claude/online-one-window @ 89e1d2ac builds it; the card is no longer named. The added step 6 (the preview needs CM_ONLINE_SECRET and CM_ONLINE_URL, set by the owner) holds no secret value and matches web/deploy/README.md's preview setup (lines 244-248, neither set there).
