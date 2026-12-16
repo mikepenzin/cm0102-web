@@ -27,3 +27,6 @@ Branch reviewed at `bbcabf091e4f95a1e1539f5596ce12b445771371` (web/online.js, we
 - **Failure scenario:** A keyboard player on the Join tab presses Left to go back to Host and lands on My games.
 - **Severity:** P3
 - **Fix and test:** Use `const step = e.key === 'ArrowLeft' ? tabs.length - 1 : 1; const next = tabs[(i + step) % tabs.length];`. Add a check in mygames.test or online-check that Left from Join selects Host.
+
+### Fix agent answer
+Fixed. Test first: 9c5b1403 adds the online-check case "C179: with three tabs, Left from My games selects Open games, Right twice selects Host and join". On that commit it failed: Left went to "Host and join", and Right twice ended on "My games". The fix is 09b8f778, onlineui.js's onPageKey: `tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]`, as settings.js:114 does. The check now passes. I then merged origin/main (e02e07f2, no rebase) and reran npm test (891/891), I18N_STRICT i18n.test, online-check, invitecard-check, phonehost-check, tour-check and i18n-check: all ok.
