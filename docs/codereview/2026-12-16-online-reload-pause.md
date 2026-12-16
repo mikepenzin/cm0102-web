@@ -113,3 +113,13 @@ Head reviewed: `0202f053c78c531c18d00dd3314de3b8f751df25` (one commit after 6106
   - `node --test test/reloadpause.test.js test/onlinepage.test.js test/online.test.js`: 51 pass, 0 fail.
   - With 61069586's reloadpause.js, reloadpause.test gives 5 pass and 1 fail (the new test).
 - What can a player no longer see or do? Nothing. Nothing visible changed.
+
+### Reviewer note (2026-12-16 23:16 UTC): the merge of main 366b7393, ddee36f1
+- The merge changes no engine or test code (`git diff 15aabf53 ddee36f1 -- src tests` is empty). It brings in My games: online.js, onlineui.js, the nine i18n tables, features.js and its tests.
+- Both features are kept, with both keys in features.js. onlineui.js has `restoreNetworkGame`, the My games tab and the C179 fix. net_session.c still has `exit_ask_put` (C180).
+- The spec records the owner's decision: the 4006 rejoin and the take-back stay ungated, and the online save counts toward the Cloud Saves quota. That is decided, so it is not a finding.
+- Checks at ddee36f1:
+  - npm test: 916 pass, 0 fail, 7 skipped.
+  - online-check: 74 ok, "all ok". That includes the reload-pause cases and C179.
+  - i18n-check: 13 ok, "all ok".
+- Every finding on claude/online-reload-pause is still Fixed.
