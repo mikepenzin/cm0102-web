@@ -1,0 +1,43 @@
+# Review: claude/invite-share-code (head 28eda792)
+
+Reviewed 2026-12-16 13:47 UTC. Page and manifest, one commit (28eda792).
+
+Checks run by the reviewer:
+- `node --test test/invitelink.test.js`: 4/4 pass.
+- `invitecard-check.mjs` (Chromium): all ok. That covers the tip on a phone, Copy code (copies the code alone and says "Code copied" on the button), no tip inside the installed app, the locked line below Club Legend, and a share sheet the player closes.
+- The five new texts are in all nine i18n files. The old share key is removed with its use.
+- Web CI on 28eda792 was in progress when I looked.
+
+The orchestrator's questions:
+
+(1) navigate-new and a running game:
+- A link the installed app captures opens a new app window, and the running game stays where it is.
+- The new window does not start a second engine. Before the game files load, `myTurn` (web/loader.js, "One tab at a time") asks for the Web Lock `cm0102-game`. While the other window holds it, the new window shows "The game is open in another tab" and waits for Play here.
+- Play here asks the running window to stop (BroadcastChannel). That window stores its saves first (`stopHere(true)`). The box warns that what was not saved in the game is lost there, as when that tab closes.
+- So nothing is lost without the player's choice, and there is never more than one game window.
+- Without navigate-new, a navigate-existing launch would reload the window that runs the game, so navigate-new is the safer choice.
+- Not verified here: whether Chrome on Android honours `launch_handler` for a link it captures (no device; I could not check Chrome's documentation from here). If it is ignored, the browser's default applies.
+
+(2) The share text where there is no share sheet:
+- `shareLink` falls back to `copyLink(url)`, which copies the link alone, as on main. The Home Screen note and the code are not copied there. Copy code is beside it on the host card.
+- With a share sheet, the link is now inside `text` and `url` is no longer passed, so a target that reads only `url` gets nothing to open. The common targets (messengers, mail, Copy) take the text. Not a finding.
+
+(3) What a player can no longer see or do:
+- Nothing is removed. The old share text ("Join my CM 01/02 game. Code: {code}" plus the link) becomes one text that holds both the link and the code. Copy link and Share stay.
+
+## C167: the host card's Copy code reaches every host, but features.js puts it under the early-access key browser-tip
+
+- Commit: 28eda792
+- Where:
+  - web/features.js: the new line `{ key: 'browser-tip', name: 'Online play: the browser tip, and Copy code' }`.
+  - web/onlineui.js `drawHostCard`: the `online-host-copy-code` button is drawn with no `earlyState(me(), TIP_KEY)` check.
+- What goes wrong: CLAUDE.md says every new feature goes to Club Legends first, behind its own key in web/features.js. The key's line names Copy code, but only the tip's Copy code honours the key. Every host who is not a Club Legend gets the host card's Copy code at once.
+- Failure scenario:
+  - A Squad Player hosts while browser-tip is early.
+  - The tip shows them the locked line with no code button (invitecard-check: "below Club Legend while it is early").
+  - Their host card shows Copy code anyway.
+  - Once the early period ends, the feature list and the gate disagree about what the period covered.
+- Severity: P3. Nothing breaks; the rule and the feature line are out of step.
+- Suggested fix, either of:
+  - Gate the host card's button the same way as the tip's (`earlyState(me(), TIP_KEY) !== 'locked'`), with an invitecard-check case: a locked host sees no Copy code.
+  - Or give the host card's Copy code its own key (or none, if the owner sees it as part of online-play), and reword the browser-tip line to the tip alone.
