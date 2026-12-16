@@ -1,0 +1,52 @@
+# Review: claude/online-one-window @ 89e1d2ac (from main c727d4d9)
+
+Reviewer: review agent, 2026-12-16 20:25 UTC. Full review (page code a player sees).
+
+## What a player can no longer see or do
+
+Beyond the removal the owner approved (the bar's Invite button, the floating host card):
+- **The invite beside the game.** The card was a non-modal `<div role="dialog">` at the right of the bar, so a host
+  could keep the code and link on screen while playing. Host and join is inside `#online`, opened with
+  `showModal()` (onlineui.js:316), so the game takes no clicks while the invite shows. This follows from "one window";
+  the orchestrator may want the owner to know it in plain words, since the window now auto-opens modal over the game.
+- **Three English strings and their nine translations** ("Your game is open online. Send your friends this link:",
+  "Invite", "Invite a friend"). `git grep` on the branch: no other user of any of them in web/ (tour, help, screens,
+  make-videos) or docs; the tab now says "Your game is online. Invite a friend", the card's line.
+- **Screen readers:** the Invite button's label went; the dot on Online is `aria-hidden` (index.html:1044, in the button at 1043), so the
+  button says nothing about hosting. Minor; not raised as a finding.
+- Nothing else reachable only from the card: its Copy code, Copy link and Share are all in Host and join
+  (onlineui.js:157-161, 336-342), with the same functions (copyLink, copyCode, shareLink).
+
+## Each player's path to the invite
+
+- Host on a PC (Open games open or early): auto-opens once on Host and join (syncHostCard, onlineui.js:431-433);
+  Online with the dot opens on `play` while hosted (onlineui.js:321). invitecard-check: ok.
+- Open games locked: openPanel already defaults to `play` (onlineui.js:315); the auto-open names it anyway.
+- Phone host: the same window; phonehost-check (below).
+- Signed out or guest: cannot host (`hosted()` needs `access() === 'ok'`, onlineui.js:400), so no invite to lose.
+- A dialog already open when the game goes online (What's new, Settings): no auto-open for that game (cardSession is
+  taken, onlineui.js:432); the toast "the Online button has the invite link" (onlineui.js:491) and the dot remain.
+
+## Checks run here
+
+- `node --test test/onewindow.test.js`: 2/2 at the head; with main's onlineui.js and index.html, 1 pass, 1 fail (the
+  second test passes on main because the card carried the same ids): fail-first holds for the removal.
+- CHECKS_PLACEHOLDER
+
+## C176: Share and Copy in Host and join hand out the old code after a new one, while focus is in the window
+
+- Commit: 89e1d2ac, `web/onlineui.js:336-342` with `:434` and `:480`.
+- What goes wrong: draw() binds Copy link, Copy code and Share to `info` and `url` of the moment it drew (336-341).
+  A new code with the game still open (state 2 both times: the heartbeat's `not_host` re-register, online.js:181,
+  or `code_in_use`, online.js:132, when register finishes inside one 1 s tick) changes no part of the loop's `key`
+  (480 has state, refusal, offline, relayDown, not the code), so only syncHostCard may redraw, and it does not while
+  `panel.contains(document.activeElement)` (434). After a click on Copy link or Share the focus stays on that button,
+  so the window keeps the old code and its buttons copy and share it. On main the tab's Share read
+  `online.hostInfo()` at the click (main onlineui.js:337-340), so Share was always the live code: this is new.
+- Failure scenario: a host copies the link, the lobby answers a heartbeat `not_host` (a relay restart that kept the
+  code taken), the game re-registers as a new code within the second; the host presses Share in the still-open window
+  and sends friends the dead code ("no such game").
+- Severity: P3 (rare path; a reopen of the window draws the right code).
+- Fix: read `hosted()` in each handler at the click (as main's Share did), or add `info.code` to `key` at :480. Test:
+  in a page test, open Host and join, focus #online-host-share, change the code with state 2 kept, click Share, and
+  expect the new link.
