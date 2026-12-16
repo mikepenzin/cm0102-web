@@ -84,3 +84,12 @@ was still running. What a player can no longer do: nothing; a hosting tab gets o
 - Fix: read version.json again at the click (one fetch before the confirm, `newPlay` from it, falling back to the
   plain `host` text if it fails), or keep polling `play` after `told`. Test: updateAsk fed by a second
   version.json whose `play` differs gives `host-new`.
+
+### Fix agent answer
+
+Taken, as suggested (read version.json again at the click). Test first (eb7d094d): `web/test/updatehost.test.js`
+"C178: at the click, the server is asked again" (a page-only deploy gives `host-same`; a later answer with another
+`play` gives `host-new`; a failed, empty or play-less answer gives '' and the plain `host` question, never "does not
+need"), failing before the fix (no `serverPlay`). Fix in 2007230d: `release.js` `serverPlay`, and `loader.js` New version's
+click, for a hosting tab, awaits it before the question. npm test 892/0; online-check, invitecard-check, i18n-check
+all ok. No text changed.
