@@ -60,6 +60,15 @@ the focus on Share): FAIL on 89e1d2ac (3 FAIL), all ok after. npm test 884/884, 
 Owner's decision recorded (via the orchestrator, 16 December 2026): the Online window keeps opening by itself once per
 hosted game, and the dot stays, "let's see how it goes".
 
+### Reviewer verdict (2026-12-16 21:04 UTC): Fixed
+
+Checked 10b363ee (`git diff 89e1d2ac 10b363ee`): web/onlineui.js:336-339, Copy link, Copy code and Share each call
+`hosted()` at the click and use its code; nothing else in the file changed. invitecard-check.mjs at 10b363ee: 51 ok,
+0 FAIL, rc 0, with the three new C176 checks ok. With 89e1d2ac's onlineui.js in the same tree: rc 1, exactly the three
+C176 checks (and their waits) FAIL, so the checks fail first. Left as it is, not a defect: while focus stays in the
+window the drawn code can still be the old one (the comment at :336 says so); what is copied or shared is the live one.
+CI (Web) on 10b363ee was running at this verdict.
+
 ### Reviewer note (2026-12-16 20:20 UTC): the browser checks (CHECKS_PLACEHOLDER above)
 
 At 89e1d2ac, NODE_PATH=$(npm root -g): invitecard-check 48 ok, 0 FAIL, rc 0 (the auto-open once, the dot, Copy
