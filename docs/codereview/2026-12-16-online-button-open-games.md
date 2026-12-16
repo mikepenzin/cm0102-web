@@ -86,6 +86,29 @@ Fixed in ae9c68c0, by the owner's decision (C169: the limit is Open games' only)
 - What it cannot do: a stranger who reads a code in the list and joins with it as a plain code counts as a friend.
   The lobby cannot tell them apart. README says so, and the handoff lists it for the owner.
 
+
+### Reviewer verdict (2026-12-16 18:21 UTC): Fixed
+
+- Commit checked: ae9c68c0, the head of claude/online-button-open-games (ls-remote confirmed).
+  - `players()` now counts the host and `openChans` only (online.mjs:276).
+  - `join` refuses only `input.open` past the limit.
+  - A ticket's kind `o` is part of its signed text, so it cannot be changed without failing `checkTicket`.
+  - The relay refuses only an `o` ticket at the limit. The kind is read from the raw string before the check, but a
+    forged `o` only gets itself refused.
+  - The page sends `via: 'open'` only for a finder row: `joinCodeNow(..., { open: true })` gives `&via=open`, which
+    `invite(code, { open })` takes.
+  - An old relay ignores the extra `via` field.
+- Fail-first: with f07aa6b0's online.mjs and online.js swapped in, opengames and opengamespage give 19 pass and 5
+  fail. The failures are the three C169 tests, the C170 test and the updated listing view test. Restored,
+  opengames, opengamespage and online*.test.js pass 58/58.
+- i18n-check.mjs at ae9c68c0: all ok. CI at ae9c68c0: Link success, Web still running at writing.
+- Probe against the relay at ae9c68c0, a default listing (max 2) with one human club:
+  - three friends by link all connect (101, 101, 101);
+  - two Open games tickets taken first, then connecting at once: 101 and 409. The second one is refused, so the limit
+    holds under the race.
+- The gap the author named (a code copied from the list and joined without via counts as a friend) is the owner's
+  call. It is not a defect of this fix.
+
 ## C170: A code once shown in the public list stays the career's code: a later private hosting can be joined by anyone who saw it
 
 - Commit: e388f5c3 (one code per career), with ee8e8e4d (the public list).
@@ -137,6 +160,24 @@ Not findings (noted):
   `atLimit` until the new hosting's first heartbeat with `listed: false`. That is at most one heartbeat (30 s).
 - The finder filters by `version === cfg.version`, so a host on another release is not shown. This is deliberate
   (online.js:222).
+
+
+### Reviewer verdict (2026-12-16 18:21 UTC): Fixed
+
+- Commit checked: ae9c68c0.
+  - A successful listing stores the code with `listed: true` (online.js `keepCode(..., true)` in `sendListing`).
+  - A new hosting takes the stored code back only when it was never listed, or when this hosting is listed too
+    (online.js lobbyHost, `!kept.listed || listing.on`).
+  - Otherwise the hosting registers with a new code. That code is stored with `listed: false` and becomes the career's
+    code.
+  - Within one hosting, after an untick, the panel now says the code was in Open games. It suggests a password or a new
+    hosting (onlineui.js `wasListed`), so the page no longer claims "only friends".
+- Fail-first: with f07aa6b0's online.mjs and online.js swapped in, opengames and opengamespage give 19 pass and 5
+  fail. The failures are the three C169 tests, the C170 test and the updated listing view test. Restored,
+  opengames, opengamespage and online*.test.js pass 58/58.
+- i18n-check.mjs at ae9c68c0: all ok. CI at ae9c68c0: Link success, Web still running at writing.
+- The server still re-registers any code with its token; the protection is in the page. That is enough here,
+  because only this browser holds the token.
 
 ## C171: With browser storage denied the page never starts: createOnline reads localStorage in a default parameter
 
