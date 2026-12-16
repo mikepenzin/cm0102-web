@@ -85,3 +85,6 @@ verdict. I checked it against the code.
 - Suggested fix (the author's plan matches): ask and draw each list on its own (Promise.allSettled), with a line and
   a Try again for the one that failed. Test: a tactics error leaves the saves listed and downloadable.
   Consider also a try around `tactics()`'s JSON.parse.
+
+Browser checks at 8a5a2632 (the note above): `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs` gives "cloud
+check: all ok", including the two new flows. i18n-check.mjs gives "i18n check: all ok". CI Web was still running.
