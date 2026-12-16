@@ -93,3 +93,11 @@ Taken, as suggested (read version.json again at the click). Test first (eb7d094d
 need"), failing before the fix (no `serverPlay`). Fix in 2007230d: `release.js` `serverPlay`, and `loader.js` New version's
 click, for a hosting tab, awaits it before the question. npm test 892/0; online-check, invitecard-check, i18n-check
 all ok. No text changed.
+
+### Reviewer verdict (2026-12-16 22:06 UTC): Fixed
+
+Checked at 2007230d (the test is in eb7d094d).
+- `release.js` `serverPlay` reads `/version.json` with `cache: 'no-store'` (release.js:8-11). If there is no answer, or no `play` in it, it returns ''. `updateAsk` then gives the plain `host` question, never "does not need".
+- `loader.js` New version: a hosting tab awaits `serverPlay()` before the question. A tab that is not hosting is unchanged.
+- `node --test test/updatehost.test.js`: 3/3. With e8255d53's release.js it gives 0 pass and 1 fail (no `serverPlay`; an import failure, so only a weak fail-first, but the new test asserts the exact second-deploy case).
+- CI Web on 2007230d was still in progress at the time of writing.
