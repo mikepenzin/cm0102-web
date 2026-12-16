@@ -1,0 +1,64 @@
+# Review: claude/cloud-expiry-export (2026-12-16 18:48 UTC)
+
+Branch head 8a5a26325d3552bfd95f9635fcd28dd150e655d0 (one commit, from main 27c3533). Full review, accounts and
+deletion risk.
+
+Checked:
+- The read-only path (cloud.mjs:1669). `exportOnly` is true only for a GET with `file=1` and no `direct`, and it only
+  skips the Cloud Saves check.
+  - Tactics: a GET only reads `tactics/<user.sub>.json` (cloud.mjs `tactics`). PUT still needs Cloud Saves.
+  - Data sets: a GET reads the list, or one zip under `sets/<user.sub>/`. The name goes through `validSetName` (no `/`,
+    `\`, `:` or leading dot), and the key is `setKey(user.sub, name)`. DELETE, PUT, `direct=put` and `direct=done`
+    still need Cloud Saves.
+  - `user` is the session's account, so no other account's files can be reached. A signed-out call gets 401.
+- Sync: the page's sync calls never carry `file=1`. Only account.js's export does (account.js:865, 866 and 903), so a
+  page without Cloud Saves still gets 403 on every sync call.
+- Deletion: cloudend.mjs decides from the record's `told` and `deleteAfter` and the time. No read path touches
+  `cloudend/<sub>.json` or the files' dates, so a download cannot delay or skip deletion.
+  `filesOf().any` still counts a tactics record that cannot be parsed (as 1) or holds none (`tacticsFile`). So such an
+  account is still told, and its files still go.
+- The email (drawmail.js `cloudEndMail`): each kind is named only when its count is above 0, so "0 saves" never
+  appears. The text gives the export steps, the date, and the line about background pictures (the author's known gap).
+- Account (account.js): the kept box lists saves, one tactics .zip and each data set. Tactic names pass
+  `validTactic` (no path characters), so the zip holds no paths. upload.js:94 takes `.tct` files from a zip back.
+- What a player can no longer see or do: nothing found.
+  - A saves-only account gets the same box and the same "Download all" texts as before.
+  - The email's subject and box are reworded. The old line "download any cloud save you want to keep in Saved games"
+    was wrong for cloud-only saves, and it is replaced by the Account steps.
+- Tests at 8a5a2632:
+  - cloud.test, cloudend.test and mails.test: 56/56.
+  - Fail-first: with main's cloud.mjs, cloudend.mjs and drawmail.js swapped in, 7 fail. These are the new or updated
+    export, tactics-count and email tests, plus the cloudend tests whose email text changed.
+  - Browser runs: see the note below.
+
+## C172: An account whose only cloud file is an empty tactics record is emailed download steps for nothing
+
+- Commit: 8a5a2632.
+- File:line:
+  - web/cloudend.mjs:45 and :49: `tacticsFile` makes `any` true for a tactics record with no tactics.
+  - web/drawmail.js:146: the box text falls back to "Your account's settings for the game".
+  - web/drawmail.js:149: "open Account and press Download beside each file, or Download all".
+  - web/cloud.mjs:789: `keptOf` gives null when count, sets and tactics are all 0.
+- What goes wrong: a former member's tactics sync can leave `tactics/<sub>.json` as `{ tactics: [], removed: {...} }`
+  once every tactic was removed. For that account:
+  - cloudend emails the goodbye with "Your files in the cloud: Your account's settings for the game". The record is
+    not the game's settings: it is an empty list of removed tactic names.
+  - The email tells the player to download it from Account. But `keptOf` returns null, so Account shows no box and
+    no Download.
+  - The player is sent looking for a download that does not exist, and the box names a thing that is not there.
+  On main, the same account got the "0 saves" email that the owner asked to remove.
+- Failure scenario: a probe on cloudend.test.js's setUp at 8a5a2632.
+  1. `tactics/3.json` = `{"tactics":[],"removed":{"a.tct":1}}`, with no other files.
+  2. Two ticks an hour apart.
+  3. The account is mailed: "Your files in the cloud: Your account's settings for the game. Deletion can start on 12
+     January 2027: download them before 12 January 2027. || To download them before 12 January 2027: open
+     https://cm0102.app and sign in with the same Google account, then open Account and press Download beside each
+     file, or Download all."
+- Severity: P3 (a misleading email for a small edge; no data at risk).
+- Suggested fix: handle an account with nothing to download like one with no files. Count `any` from what the player
+  can download (saves, tactics above 0, sets, pictures): delete the empty tactics record with the ledger, and send no
+  email. Or keep the email but drop the steps and the box for that case, and name it truthfully.
+  Test: an empty tactics record alone gives no email. mails.test.js:67 pins the current fallback text and would change
+  with it.
+
+Note: cloud-check.mjs and i18n-check.mjs were still running when this was written. Their result is appended below.
