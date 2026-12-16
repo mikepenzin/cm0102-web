@@ -158,3 +158,5 @@ Fixed in f07aa6b0 on claude/online-button-open-games.
 - CI Web on f07aa6b0 was still running at writing.
 
 ### Reviewer note (2026-12-16 16:04 UTC): the default in `createOnline` is at online.js:46, not :47.
+
+### Reviewer note (2026-12-16 16:04 UTC): the note above is withdrawn. The default is at online.js:47 (`grep -n "storage = browserStorage"` at f07aa6b0), as the verdict said.
