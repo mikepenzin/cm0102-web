@@ -38,3 +38,11 @@ Checked against origin/main's code:
   same branch adds to CLAUDE.md.
 - Severity: P3.
 - Fix: "Host and join (with the host's invite: code, link, Copy, Share)", whichever branch merges second.
+
+### Fix agent answer (C174)
+
+Fixed in dee80b83: online-open-games is now "the Open games tab only"; the skill says the Online button shows to everyone and must never be gated.
+
+### Fix agent answer (C175)
+
+Fixed in the same commit: the card is gone from the pieces table (Host and join with the host's invite; the Online button's dot while hosting), and invitecard-check is named by what it checks. Also added: the preview setup lacks CM_ONLINE_SECRET and CM_ONLINE_URL; the owner sets them in his own terminal.
