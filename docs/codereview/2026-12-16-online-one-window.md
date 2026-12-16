@@ -51,6 +51,15 @@ Beyond the removal the owner approved (the bar's Invite button, the floating hos
   in a page test, open Host and join, focus #online-host-share, change the code with state 2 kept, click Share, and
   expect the new link.
 
+### Fix agent answer (C176)
+
+Fixed in 10b363ee996c37f8c8317c3ec59e0afc4f0dd8c8 on claude/online-one-window. Copy link, Copy code and Share now call `hosted()` at the click and use its live
+code (onlineui.js, draw()); nothing is bound to the code of the draw. Test first: invitecard-check gained "C176: Share
+sends the live code, not the one drawn", "Copy code" and "Copy link" (hostInfo stubbed to a new code with state 2 kept and
+the focus on Share): FAIL on 89e1d2ac (3 FAIL), all ok after. npm test 884/884, invitecard-check all ok.
+Owner's decision recorded (via the orchestrator, 16 December 2026): the Online window keeps opening by itself once per
+hosted game, and the dot stays, "let's see how it goes".
+
 ### Reviewer note (2026-12-16 20:20 UTC): the browser checks (CHECKS_PLACEHOLDER above)
 
 At 89e1d2ac, NODE_PATH=$(npm root -g): invitecard-check 48 ok, 0 FAIL, rc 0 (the auto-open once, the dot, Copy
