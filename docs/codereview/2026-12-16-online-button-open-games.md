@@ -156,3 +156,5 @@ Fixed in f07aa6b0 on claude/online-button-open-games.
 - tour-check.mjs at f07aa6b0: "no storage (a private window): the tour shows and Skip ends it", "tour check: all ok".
 - whatsnew-check.mjs at f07aa6b0: "whatsnew check: all ok".
 - CI Web on f07aa6b0 was still running at writing.
+
+### Reviewer note (2026-12-16 16:04 UTC): the default in `createOnline` is at online.js:46, not :47.
