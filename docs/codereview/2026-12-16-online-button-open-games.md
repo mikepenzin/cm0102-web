@@ -103,3 +103,27 @@ Not findings (noted):
   `atLimit` until the new hosting's first heartbeat with `listed: false`. That is at most one heartbeat (30 s).
 - The finder filters by `version === cfg.version`, so a host on another release is not shown. This is deliberate
   (online.js:222).
+
+## C171: With browser storage denied the page never starts: createOnline reads localStorage in a default parameter
+
+Added 2026-12-16 15:38 UTC, after CI finished on the head.
+
+- Commit: e388f5c3 (one code per career), on the head 92e136f3.
+- File:line: web/online.js:45, `storage = globalThis.localStorage` in `createOnline`'s parameters. loader.js:2710
+  calls `createOnline` on every page, with a lobby or without one, and passes no `storage`.
+- What goes wrong: where the browser denies storage, reading `window.localStorage` throws SecurityError. Examples are
+  a private window with storage blocked, or cookies and site data blocked.
+  The default parameter is evaluated at the call, so `mountOnline` throws, and the page stops before the game starts.
+  On main, `createOnline` read no storage. onlineui.js has the same default, but only runs where a lobby is named,
+  and it was there before.
+- Failure scenario: CI on 92e136f3, job "Browser: review, end, memory, ...", failed in tour-check.mjs. Its "no
+  storage" case (tour-check.mjs:81, a getter that throws) times out waiting for the game at tour-check.mjs:85.
+  The same check passes on origin/main.
+  On the branch it fails locally the same way. With only that default changed to
+  `(() => { try { return globalThis.localStorage; } catch { return null; } })()`, it passes: "tour check: all ok".
+  The probe was reverted.
+- Severity: P1. Players whose browser denies storage could play on main. On this branch they get a page that never
+  starts.
+- Suggested fix: read storage inside a try, as the probe does. Do the same in onlineui.js:65. Re-run tour-check.mjs.
+  The same CI job's whatsnew-check.mjs timed out too (whatsnew-check.mjs:135). Locally it passes on the branch
+  ("whatsnew check: all ok"), so it looks like a flake. Re-check it on the fixed head.
