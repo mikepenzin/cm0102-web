@@ -67,6 +67,26 @@ Fixed. The test came first (68f1d7b3), then the fix (192751f3), on claude/online
   - The real-engine `tests/online/browser_reload_resume.mjs` now waits for the log line "Exit Game asks to save" after the resume.
   - Same-save against main is run again (see the handoff).
 
+### Reviewer verdict (2026-12-16 23:07 UTC): Fixed
+Checked on claude/online-reload-pause at 15aabf53. The test is 68f1d7b3, the fix is 192751f3, and the merge of main is 2054b4f8.
+- **(a) The online save.** `save_online` now keeps and restores all three values Exit Game reads, through `exit_ask_keep` and `exit_ask_put` (leave_save.c): the save date 0xdd70a0, the save flag 0xdd7130 and the changed flag 0xa801bc.
+- **(b) After a restore from the online save.** play.c `end()`, on PLAY_OK of a network walk whose name ends in " (online)", sets 0xa801bc = 1. That is only for the online file: a restore of `<career>.sav` is untouched.
+- **What the original does with 0xa801bc (cm0102.exe).** It is written in exactly three places: 0x6b60b2 (= 1), 0x82cd74 (= 0, in load_game_data 0x82a9c0..0x82e425) and 0x82f6a4 (= 0, in save_game_data). It is read at 0x762a08 and 0x762bde.
+- **Can the load undo the fix?** No.
+  - win_play_poll runs only from the PeekMessageA and GetMessageA imports (user32.c:1373, 1389, 1408). The game calls them only in 0x68d520.
+  - Inside load_game_data, before 0x82cd74, the only calls that reach that pump are the two error message boxes (0x82ab66, 0x82abcc), and on those the load fails.
+  - GAME_MADE 0xdd711c is written at 0x82cd6a, one instruction before 0x82cd74. So `end(PLAY_OK)` runs after the load's clear, and nothing clears the flag until the next save.
+- **Tests:**
+  - tests/leavesave, built with gcc: all ok, rc 0, including the 3 C180 checks. With 68f1d7b3's leave_save.c and leave_save.h it does not compile (no `ExitAsk`). That is only a weak fail-first, but the test sets and checks the exact bytes.
+  - The real-engine test browser_reload_resume now waits for the "Exit Game asks to save" line. It checks only the log, not the flag; the static read above covers that.
+- **The merge, 2054b4f8:** the online.js conflict keeps both sides (`onOnlineSaved` and main's `versionLine`). The i18n conflicts are covered by npm test.
+  - npm test: 911 pass, 0 fail, 7 skipped.
+  - online-check: 59 ok, "all ok".
+  - invitecard-check: 51 ok, "all ok".
+  - 15aabf53 itself changes only one line, in tests/online/browser_restore_host.mjs.
+- The same-save and real-engine runs are the author's (CLAUDE.md); I did not rerun them.
+- Every finding on claude/online-reload-pause is now Fixed. The next merge of main (366b7393) still needs a check when it comes.
+
 ## What can a player no longer see or do?
 
 These apply only behind `online-reload-pause` (features.js:108, Club Legends first):
