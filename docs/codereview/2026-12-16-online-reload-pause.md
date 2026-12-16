@@ -63,3 +63,19 @@ This applies without the key:
 - When a host's resume has no state (`got: null`), the friends' channels now close with 4006 and the friends rejoin, instead of 4000 (the game ends). This only happens after a take-back, and the old pages never send one.
 
 Nothing else is removed.
+
+## Follow-up: 0202f053 (2026-12-16 22:07 UTC)
+
+Head reviewed: `0202f053c78c531c18d00dd3314de3b8f751df25` (one commit after 61069586). No new findings. C180 is still open.
+
+- `restoreNetworkGame` (web/reloadpause.js:70-90) is the Resume box's own code moved into one function, and it behaves the same:
+  - it sets `rtResume` before the `ccall`;
+  - it clears it when the answer is not -1;
+  - it returns -2 when the engine or Module is missing;
+  - `onEnd` throwing is caught.
+  - onlineui.js:526-535 now calls it, with the same log, toast and failure text as before.
+- The `PLAY_*` codes in spec section 10 match the enum in play.c:72-73 (0 OK … 8 BUSY, 9 NO_FILE, 10 NO_NETWORK).
+- Checks:
+  - `node --test test/reloadpause.test.js test/onlinepage.test.js test/online.test.js`: 51 pass, 0 fail.
+  - With 61069586's reloadpause.js, reloadpause.test gives 5 pass and 1 fail (the new test).
+- What can a player no longer see or do? Nothing. Nothing visible changed.
