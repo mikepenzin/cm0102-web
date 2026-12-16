@@ -63,6 +63,21 @@ Checked:
 
 Note: cloud-check.mjs and i18n-check.mjs were still running when this was written. Their result is appended below.
 
+### Fix agent answer
+
+Fixed in 7e3f4aaf, on claude/cloud-expiry-export. The test came first: cloudend.test.js "an empty tactics record
+alone: no email, deleted at the second look; one not readable is still told". It failed on 054b584 and passes now.
+- cloudend.mjs `filesOf`: a parsed tactics record with no tactics no longer counts in `any`. It is `emptyTactics`, and
+  it goes like the year ledger alone: seen once, then at the second look (an hour on, still without Cloud Saves) it is
+  deleted, the cloudend record is removed, and no email is sent.
+- A record that cannot be parsed still counts as one tactic. That account is told, and the file goes when the two
+  weeks end (the second half of the test).
+- The email's fallback box line ("Your account's settings for the game") could no longer be reached. It is removed,
+  with its mails.test line and its nine translations.
+- The deletion schedule is otherwise unchanged. Every other account in the test is told exactly as before.
+
+Checks at 7e3f4aaf: npm test 856/856, cloud-check all ok, i18n-check all ok.
+
 ## C173: One failed list request hides every download in Account's kept box
 
 Added 2026-12-16 18:50 UTC. The owner found this; the orchestrator asked for it to be recorded here so it gets a
@@ -85,6 +100,23 @@ verdict. I checked it against the code.
 - Suggested fix (the author's plan matches): ask and draw each list on its own (Promise.allSettled), with a line and
   a Try again for the one that failed. Test: a tactics error leaves the saves listed and downloadable.
   Consider also a try around `tactics()`'s JSON.parse.
+
+### Fix agent answer
+
+Fixed in 054b584b, on claude/cloud-expiry-export (the owner's finding). The test came first, in cloud-check.mjs: "a
+former member: one list of the export fails to load". It failed on 8a5a2632 (no save row) and passes now.
+- account.js `showKept`: the saves, tactics and data sets lists each load on their own. The lists that load are drawn
+  and downloadable.
+- A list that fails gets its own line ("The tactics in the cloud did not load.", and the same for saves and data
+  sets), with a Try again button that reloads only that list.
+- The browser cases: a tactics 500 leaves the save and the data set listed, and the save downloads with the right
+  bytes. Try again then brings the tactics and clears the line. A data-set 500 leaves the save and the tactics. The
+  texts are in all 10 languages.
+
+Not taken: a try around `tactics()`'s JSON.parse. An unreadable record already ends in the handler's catch, as a 500
+with a log line, and the panel now contains that 500 to the tactics line. A softer answer (such as an empty list)
+would also change what a member's tactics sync gets from a damaged record: it could merge over it and write it away.
+That is a change to the member sync, out of scope here.
 
 Browser checks at 8a5a2632 (the note above): `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs` gives "cloud
 check: all ok", including the two new flows. i18n-check.mjs gives "i18n check: all ok". CI Web was still running.
