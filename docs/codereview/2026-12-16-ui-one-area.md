@@ -58,6 +58,30 @@ paragraph says Delete lives in Saved games, Databases and stays only in the edit
 Settings has no Online tab, and a new section "One area each" records the two views of Account and Help's Account and
 Privacy links. npm test 890/890 (the translation tables included).
 
+### Reviewer verdict (2026-12-16 21:43 UTC): Fixed
+
+Checked 84d06831 (`git diff bced3c7b 84d06831 -- web/README.md`): the README now describes the one cloud note
+(`#cloud-status`, `#saves-behind`), one-click reload while the sync is paused, Databases as the place to delete a
+data set (with Squad Hub's own Delete only in editor-alone mode), Settings without an Online tab, the two views of
+`#account`, and Help's Account and Privacy links. All of these match the code at 84d06831. It is a docs-only fix,
+and the checks in the reviewer note below cover the code it describes.
+
 ### Reviewer note (2026-12-16 21:24 UTC)
 
 Item 2 above: "On a`38fb185`" is a typo for "On a38fb185". Also: CI had no run for a38fb185 or bced3c7b when this review was written.
+
+### Reviewer note (2026-12-16 21:43 UTC): the owner's three decisions at 633edc7f
+
+1. **Reload to sync is one click again** (loader.js `#cloud-status` click: `cloudBar.paused ? reloadForSync() :
+   $('saves-open').click()`). `reloadForSync` asks first while a game runs (loader.js:920). cloud-check at 84d06831:
+   146 ok, rc 0, including "while the sync is paused, the bar's button reloads in one click (it asks first)".
+2. **Delete is back in Squad Hub's editor-alone mode only** (editor.js: `openDatabases ? '' : <Delete>`). `deleteSet`
+   is byte-identical to the one on main (89e1d2ac), with the same confirm and `onSetChange(n, 'deleted')`. With the
+   game running, the link to Databases stays. editor-check: 88 ok, rc 0, including "the editor on its own: the data
+   set list has Delete (no Databases here)".
+3. **Privacy is back in Help's Membership line** (index.html, `/privacy`, translated "Privacy" in all nine
+   languages). i18n-check: 13 ok, rc 0. uiarea.test: 6/6.
+
+So of the five things a player loses (list above), 2, 3 and 5's Privacy are restored as the owner decided; the rest
+(1, 4, Help's Pricing link and its description) are as the owner approved. CI (Web) on 84d06831 was still running at
+this note. Every finding on claude/ui-one-area is Fixed; merging is the owner's call.
