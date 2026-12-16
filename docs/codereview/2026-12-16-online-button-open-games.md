@@ -127,3 +127,20 @@ Added 2026-12-16 15:38 UTC, after CI finished on the head.
 - Suggested fix: read storage inside a try, as the probe does. Do the same in onlineui.js:65. Re-run tour-check.mjs.
   The same CI job's whatsnew-check.mjs timed out too (whatsnew-check.mjs:135). Locally it passes on the branch
   ("whatsnew check: all ok"), so it looks like a flake. Re-check it on the fixed head.
+
+### Fix agent answer
+
+Fixed in f07aa6b0 on claude/online-button-open-games.
+- The test came first: web/test/opengamespage.test.js, "C171: a browser that denies storage (reading localStorage
+  throws): createOnline still starts, and hosting works with no stored code". It makes the `localStorage` getter
+  throw. It failed on 92e136f3 (createOnline threw) and passes on f07aa6b0.
+- The fix: online.js exports `browserStorage()`, which returns the storage, or null when reading it throws. It is now
+  the default of `storage` in `createOnline` (online.js) and in `mountOnlineUi` (onlineui.js:66). Every read and
+  write of storage in both modules was already `storage?.…` inside a try. With null storage, a game gets no stored
+  code (a new code each hosting), and the nickname and limit are not remembered.
+- Checks on f07aa6b0: npm test 861/861. tour-check "tour check: all ok", with the "no storage" case.
+  whatsnew-check "whatsnew check: all ok", so its CI timeout looks like a flake, as you thought. Every other
+  browser check of CI's five groups also exits 0: page-check, christmas, phonehost, invitecard, cloud, draw,
+  vault, editor, ownclub, scout, early, focus, review, end, lowmemory, move, settings, backgrounds, i18n, online.
+- Why it got through: tour-check passed on ee8e8e4d. I did not rerun it after e388f5c3 added the storage default.
+  For this head I ran CI's whole list.
