@@ -62,3 +62,25 @@ before it are refused to joiners on the new page once, as at any engine deploy (
   words" and "the version a page sends" tests fail properly). At the head: 41/41.
 - online-check 51 ok, invitecard-check 51 ok, i18n-check 13 ok, each rc 0.
 - CI at this review: Native success, Web still running.
+
+## Follow-up: e8255d53 (9c5da5bc tests, e8255d53 code), reviewed 2026-12-16 22:01 UTC
+
+The New version question while hosting (release.js `updateAsk`, loader.js `$('update').onclick`), version.json `play`,
+and the three texts in all nine tables (3 each, checked). No feature key: I agree. It is a confirm on an existing
+button, protecting the host's friends, and nothing a player opts into. updatehost.test.js 2/2, and 0/1 with 09aa5aee's
+release.js (an import failure, a weak fail-first, but the function is new). server.test.js 20/20. CI (Web) on e8255d53
+was still running. What a player can no longer do: nothing; a hosting tab gets one more question.
+
+## C178: "Online play does not need this new version" can be stale after a second deploy
+
+- Commit: e8255d53, `web/release.js:18-21` with `web/loader.js:2258-2262` and `:2267`.
+- What goes wrong: `watchRelease` stops at the first new release (`told`), and `newPlay` keeps that release's
+  `play`. If a page-only deploy comes first (`host-same`) and an engine deploy later while the host plays on, the
+  button still says "Online play does not need this new version: you can finish the game first". By then friends who
+  reload get the new engine and are refused (NE_VERSION) until the host reloads and hosts again.
+- Failure scenario: a page-only deploy in the afternoon, then an engine deploy in the evening. The host presses New
+  version, reads "does not need", cancels to finish the game. A friend who drops and reloads cannot get back in.
+- Severity: P3 (two deploys inside one hosted session; the refusal itself is clean).
+- Fix: read version.json again at the click (one fetch before the confirm, `newPlay` from it, falling back to the
+  plain `host` text if it fails), or keep polling `play` after `told`. Test: updateAsk fed by a second
+  version.json whose `play` differs gives `host-new`.
