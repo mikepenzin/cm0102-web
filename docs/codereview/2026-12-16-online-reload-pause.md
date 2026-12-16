@@ -1,0 +1,65 @@
+# Review: claude/online-reload-pause @ 61069586 (2026-12-16 22:05 UTC)
+
+Branch reviewed at `610695864d70cadb0521d66d12b98cd8228aefa6`, commits b2ebe057..61069586. Full review (relay, engine save, page).
+
+**Checks run by the reviewer:**
+- `node --test test/online.test.js test/onlinepage.test.js test/reloadpause.test.js`: 50 pass, 0 fail.
+- The `tests/leavesave` C test: all ok, rc 0.
+- The author's real-engine and same-save runs stay the author's (CLAUDE.md).
+- CI on 61069586: Native success, App Link success, Web in progress at the time of writing.
+
+## Relay take-back: can a stranger steal a code?
+
+No. In online.mjs `register`, an away host's code can be taken back only when both of these hold:
+- the caller shows that code's host token: `isHost(oldCode, oldToken)`, the HMAC of the code;
+- `old.account === account`, from the signed host pass.
+
+online.test.js:430-462 checks both sides:
+- a host pass of another account (`g2`) with the right token gets `not_host` (line 448);
+- while the host is still connected, the same account gets `code_in_use` (line 444).
+
+Two things to note, not findings:
+- The take-back is not only for a reload. It works for any away host of the same account, for example a phone that went away and then a second tab.
+- The take-back and the 4006 close sit on the relay, so they are not behind the feature key. A friend's page also rejoins on its own by polling `relay-state`, and that is not behind the key either. Both only act after a host's 4005, or after a take-back by the same account.
+
+## Engine walk addresses (read in cm0102.exe)
+
+These match play.c:37-46 and the earlier walk:
+- 0x81eecf sets id 0x12.
+- 0x81f0aa..0x81f0d2: cmp 0x12, then builds 0x81f1a0 / 0x81f2c0.
+- 0x81f342..0x81f359 writes the stem to options + 0x113.
+- 0x81f360 calls load_game_data 0x82a9c0.
+
+## C180: after an online save, "Save Game Before Exit" can be skipped while the career's own save is behind
+- **Commit:** 3249d537 (net_session.c `save_online`). The comment at net_session.c:144-149 says that Exit Game "still asks".
+- **Where:**
+  - src/recomp_rt/win/net_session.c:168-177 saves and restores SAVED_DATE (0xdd70a0) and SAVED_FLAG (0xdd7130) around `SAVE_GAME`, but not 0xa801bc.
+  - src/recomp_rt/win/play.c:149-234: `pick_file` with the online save.
+- **What the original does:**
+  - Exit Game (0x762b9e..0x762be4) asks when SAVED_FLAG 0xdd7130 == 0.
+  - Otherwise it asks when the save date 0xdd70a0 < the game date 0xae2c90.
+  - Otherwise it asks only when 0xa801bc != 0.
+  - 0xa801bc is set to 1 at 0x6b60b2.
+  - save_game_data 0x82e430 clears it: `mov [0xa801bc], ebx` with ebx = 0, at 0x82f6a4. The same function sets 0xdd7130 at 0x82f69e and the date at 0x82f699..0x82f6aa.
+  - A second check, at 0x762a08, also reads 0xa801bc.
+- **What goes wrong:**
+  - (a) The online save runs every 5 minutes. On the day the career's own save was made, the flag and date checks pass, so only 0xa801bc can make Exit Game ask. The player changes something, and 0x6b60b2 sets it to 1. The next online save calls save_game_data, which clears it, and `save_online` does not put it back. Exit Game then quits without asking, and "<career>.sav" is behind. The 0x762a08 check is skipped the same way.
+  - (b) After a Restore Network Game from "<career> (online).sav" (pick_file chose the newer file), load_game_data sets the save flag and date from the online save. On that same day, Exit Game does not ask, although "<career>.sav" is older.
+- **Failure scenario:** A host saves their career and plays on the same game day, then makes a transfer. Five minutes later the online save runs. They choose Exit Game, get no "Save Game Before Exit" prompt, and the game quits. "<career>.sav" does not have the transfer. It is only in "<career> (online).sav", and a player loading their career normally would not look there.
+- **Mitigation:** The progress is not lost, because it is in the "(online)" file. This is why it is P2, not P1.
+- **Severity:** P2. With the key, a player silently loses the prompt that protects their career's save.
+- **Fix and test:**
+  - In `save_online`, also save `rd32(g_mem, 0xa801bc)` before `SAVE_GAME` and write it back after.
+  - After a network restore that loaded the online save, make Exit Game ask: clear SAVED_FLAG (0xdd7130) or set 0xa801bc = 1.
+  - Test, native or real-engine: set 0xa801bc = 1, run save_online, and check it is still 1. After a restore from "(online).sav", check that Exit Game shows the prompt.
+
+## What can a player no longer see or do?
+
+These apply only behind `online-reload-pause` (features.js:108, Club Legends first):
+- When the host closes or reloads the tab, the game no longer ends at once. The relay holds it for 5 minutes (the owner's D1). The friends see a "reload" pause and join again, instead of "host left".
+- An extra "<career> (online).sav" file appears in the saves list and in Cloud Saves (the owner's D2, in the spec).
+
+This applies without the key:
+- When a host's resume has no state (`got: null`), the friends' channels now close with 4006 and the friends rejoin, instead of 4000 (the game ends). This only happens after a take-back, and the old pages never send one.
+
+Nothing else is removed.
