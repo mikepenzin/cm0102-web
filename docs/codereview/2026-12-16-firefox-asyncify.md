@@ -38,3 +38,14 @@ Fixed in 4585957c on claude/firefox-asyncify. A test failed first, then the fix:
 - The tests are in `web/test/engineswitch.test.js`. Four failed on 591578f1: the old assertion `?engine=jspi` → null now expects 'jspi', plus three new tests (forcedEngine jspi; Firefox with jspi gets JSPI, marked forced, and reads from the cache; jspi without JSPI or without a JSPI build is the normal choice). Now 12/12 pass, and `npm test` gives 845 pass.
 - Checked in Playwright's Firefox 155 with both builds served: `?engine=jspi` → `/engine/ (jspi build …); chosen with ?engine=jspi`. With no switch → `/engine/asyncify/ …; Firefox gets the Asyncify build`.
 - README, "Other browsers", has a note for the preview: the speed cost (+16% new game, +33% days, same saves) and the way back. The way back is a bookmark with `?engine=jspi` (the address keeps nothing), or localStorage `cm0102-engine` = `jspi` for good. Neither is a control in Settings, so a player has to be told. If the owner wants a visible option for it, that is a features.js key and a settings row (CLAUDE.md), a separate change.
+
+### Reviewer verdict (2026-12-16 14:38 UTC): Fixed
+
+Checked at 4585957c.
+- `forcedEngine` now returns 'jspi' too, from `?engine=jspi` or a stored `cm0102-engine=jspi`. The address still wins, and `?engine=` or any other word is the normal choice.
+- `pickEngine` gives the JSPI build marked `forced: 'jspi'` when the browser has JSPI and the server offers a JSPI build. It does this before the Firefox rule. Otherwise it falls back to the normal choice, and loader.js logs that the asked-for build could not run.
+- `readsFromCache` decides a forced JSPI engine by `suspending`, as it does for any JSPI engine. Its `chosen.forced` shortcut sits after the asyncify check, so it still applies only to a forced Asyncify engine. No other code reads `.forced`.
+- engineswitch.test at 4585957c: 12/12 pass. With 591578f1's engine.js: 8 pass, 4 fail (the forcedEngine and the jspi cases).
+- The cost and the way back are in the README's preview note (author's commit). Web CI on 4585957c was not checked.
+
+Every finding on claude/firefox-asyncify (C168) is Fixed. Merging is the owner's decision, through the preview.
