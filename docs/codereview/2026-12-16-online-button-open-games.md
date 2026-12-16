@@ -1,0 +1,105 @@
+# Review: claude/online-button-open-games (2026-12-16 15:09 UTC)
+
+Branch head 92e136f363a3d008551e0c4191647c647bb73ca5 (3 commits: ee8e8e4d the Online panel and Open games, e388f5c3
+listed by default, a limit of players and one code per career, 92e136f3 unlisting confirmed by the relay). Full code
+review, online/relay risk.
+
+Checked:
+- The relay (web/online.mjs): the listing endpoints need the host token and a list pass of the game's own account
+  (`verifyListPass(...) !== g.account`, online.mjs:455). GET /v1/open-games shows a game only while it is listed and
+  not expired, with the host connected, not away, a place free and under the limit (online.mjs:274, `listed`; `atLimit` online.mjs:273). game_full is
+  enforced at /join (online.mjs:345), at the relay upgrade (online.mjs:502) and in relay-state (online.mjs:468).
+  `players()` matches net_lobby.c:173-176 (free_seats = 16 less the larger of the rows in use and the managers online).
+- The list pass (web/onlinepass.mjs): its own prefix `l1` and its own key `list`, so a host pass is not a list pass.
+  It is given to a Club Legend while online-open-games is early, or while it has no day, then to every host.
+- Old page and new relay: an old page's heartbeat has no `listed`, so `flag()` gives null and the listing is left
+  alone. An old page never lists. code_in_use needs a stored code with a new gameId, which an old page never sends.
+- New page and old relay: the old `parseHeartbeat` ignores unknown fields (main online.mjs:144). POST /listing and
+  GET /v1/open-games give not_found. The page shows "Open games did not take your game (not_found)" or the "could not
+  be loaded" line. Nothing breaks.
+- Citations, read in the binary:
+  - `setup_assign_restored_network_managers` 0x8387e0: ebx=1 at 0x8387eb. A row whose +0x5f is 1 (0x838809..0x83880f)
+    with a password (`get_password` 0x5fde40, 0x83881c..0x83882d) and not on holiday (`is_on_holiday` 0x5fd210 at
+    0x838894) gets `set_computer_controlled`(1, row) (0x5fe140 at 0x8388a5).
+  - `setup_on_network_player_joined` 0x838a80 tests +8 and +0xc of [0xb63c98] (0x838a85..0x838a95). If either is
+    above 0, it opens Manager Status: 0x838b86 pushes 0x81ff10 and its input 0x820950.
+  - The README's claim holds.
+- What a player can no longer see or do (CLAUDE.md):
+  - Settings, Online keeps its tab, with text and an "Open Online" button to the panel's Host and join (index.html,
+    onlineui.js:300). online-check shows it.
+  - What's new's `online` now opens the panel's Host and join.
+  - Two losses come from the new defaults: C169 and C170 below.
+- Club Legends first: `online-open-games` is in features.js, with the badge, the locked line and the list pass gate.
+- Tests: opengames, opengamespage, onlinepage and online*.test.js pass 56/56 at 92e136f3.
+  NODE_PATH=$(npm root -g) node web/test/online-check.mjs: all ok.
+  CI at 92e136f3: CM01/02.app Link success, Web still running at writing.
+  Two probe tests (deleted afterwards) give the results quoted below.
+
+## C169: Listed by default with a limit of 2: a host's second friend by link is refused (game_full)
+
+- Commit: e388f5c3 (listed by default, limit 2), on the head 92e136f3.
+- File:line:
+  - web/onlineui.js:169: `listDefault` is on for every career with at most one human club while Open games is not
+    locked.
+  - web/online.js:526: a new hosted game takes `listing.choice ?? listDefault(g)`.
+  - web/online.js:553: `lobbyClose` resets `choice` to null, so every hosting starts listed again.
+  - web/online.mjs:273: `atLimit` refuses any join once the managers reach `listing.max`. That includes a friend with
+    the host's link. The default max is 2 (online.mjs `parseListing`, online.js `listing.max`).
+- What goes wrong: before this branch, a host who sent the invite link to two or three friends had them all join (up
+  to the original's 16 places). Now a Club Legend's new career is listed by default with "2 (one against one)". The
+  first friend fills the game. The second friend's join is refused with game_full, and the toast says "This game is
+  full: its host chose how many players it takes". The host chose nothing.
+  A stranger from Open games can also take the only place before the friend the host invited. The friend is then
+  refused.
+  This repeats every evening: the tick is not kept between hostings (lobbyClose sets `choice = null`). The host must
+  untick, or raise the limit, each time.
+- Failure scenario: a probe against the branch's relay. A host with one human club lists the way the page does by
+  default (no nick, no max). Friend 1 gets a ticket and connects. Friend 2's POST /v1/games/<code>/join gives
+  `409 game_full`.
+  The branch's own test "the limit: a full game leaves the list at once, and the lobby refuses a join past it"
+  (opengames.test.js:175) asserts the same refusal.
+- Severity: P2. Players can no longer do this by default: host more than one friend by link with nothing to change.
+  Under CLAUDE.md this is the owner's decision. Put it under "Needs the owner" in plain words: "with the new defaults,
+  a host's invite link takes one friend; a second friend is refused until the host unticks Open games or picks more
+  players, each time they host."
+- Suggested fix, if the owner wants the old reach kept: apply the limit only to joiners who came from Open games, not
+  to the code or link. Or keep the host's tick and limit between hostings (store `choice` like nick and max). Or make
+  the default limit large and let the host lower it. Test: a default-listed game with one friend connected still gives
+  a second friend by code a ticket.
+
+## C170: A code once shown in the public list stays the career's code: a later private hosting can be joined by anyone who saw it
+
+- Commit: e388f5c3 (one code per career), with ee8e8e4d (the public list).
+- File:line:
+  - web/online.js:140: `keepCode` stores the code and token after every register, listed or not.
+  - web/online.js:524-526: the next hosting of the same name and database takes the stored code back.
+  - web/online.mjs:276 (`openView`): GET /v1/open-games gives the `code` to anyone, with no sign-in.
+  - web/online.mjs:345 (`join`): a code (and the password, if one is set) is all a join needs.
+  - web/onlineui.js:186: "Not listed: only friends with your link or code can join."
+- What goes wrong: before this branch, each hosting got a fresh code, so a game left unlisted was reachable only by
+  people the host gave the code to.
+  Now, once a career has been listed (and the default lists it: C169), its code sits in the public, scrapable list.
+  That code stays the code of every later hosting of that career. When the host later unticks and hosts "privately"
+  without a game password, a stranger who noted the code, or a script that polls /v1/open-games, joins at once. The
+  panel tells the host the opposite: "only friends with your link or code can join".
+  The same holds within one hosting: unticking unlists the game but leaves its code working for everyone who saw it.
+- Failure scenario: a probe against the branch's relay.
+  1. The host registers, lists, and the code shows in GET /v1/open-games.
+  2. The host closes the game.
+  3. The next hosting registers with the stored code and token and a new gameId. It is not listed, and GET
+     /v1/open-games gives [].
+  4. A stranger's POST /v1/games/<that code>/join gives `200` and a ticket.
+- Severity: P2 (privacy: an unlisted game is not private, and the page says it is).
+- Suggested fix:
+  - Do not keep (or reuse) a code that was ever listed: drop the stored entry when the listing goes on, so the next
+    hosting gets a fresh code.
+  - Or give a new code when the host unticks during a hosting, and tell them friends need the new link.
+  - Or reword the "Not listed" line, and suggest a game password, when the code was listed before.
+  - Test: list, close, host again unlisted. The new code differs from the listed one, or a join with the old code is
+    refused.
+
+Not findings (noted):
+- A listing kept on a reused record (online.mjs:321 `Object.assign(old, ...)` keeps `old.listing`) still applies
+  `atLimit` until the new hosting's first heartbeat with `listed: false`. That is at most one heartbeat (30 s).
+- The finder filters by `version === cfg.version`, so a host on another release is not shown. This is deliberate
+  (online.js:222).
