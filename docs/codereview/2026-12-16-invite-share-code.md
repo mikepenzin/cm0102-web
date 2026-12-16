@@ -41,3 +41,7 @@ The orchestrator's questions:
 - Suggested fix, either of:
   - Gate the host card's button the same way as the tip's (`earlyState(me(), TIP_KEY) !== 'locked'`), with an invitecard-check case: a locked host sees no Copy code.
   - Or give the host card's Copy code its own key (or none, if the owner sees it as part of online-play), and reword the browser-tip line to the tip alone.
+
+### Fix agent answer
+
+Fixed (second option), in feba500c5d704642069e84480daf3b2cdb9e2348. features.js: the browser-tip line is now "Online play: the browser tip" and its comment says the host card's Copy code is part of online-play's invite card, not this key. The README row says the same. Test: invitecard-check has two new cases, a host with no browser-tip key has Copy code on the host card, and a Squad Player locked out of the tip still has it. invitecard-check all ok, npm test 842 pass. If the owner changes the tip's gate, tell me.
