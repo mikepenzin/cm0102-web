@@ -78,6 +78,26 @@ alone: no email, deleted at the second look; one not readable is still told". It
 
 Checks at 7e3f4aaf: npm test 856/856, cloud-check all ok, i18n-check all ok.
 
+
+### Reviewer verdict (2026-12-16 19:14 UTC): Fixed
+
+- Commit checked: 7e3f4aaf, which is in the head 8a09f60c of claude/cloud-expiry-export (ls-remote confirmed).
+  - cloudend.mjs `filesOf`: `tacticsFile` is gone, and `emptyTactics` is true only for a record that parses and holds
+    no tactics. An unparsable record still counts as 1, so that account is still told.
+  - The empty record is deleted only in the existing second look's `!f.any` branch, beside the year ledger (C95).
+    That branch is reached only after two looks an hour apart without Cloud Saves, and a member returns at the
+    `plan.cloud` check first.
+  - drawmail.js no longer has the "settings for the game" fallback.
+- The schedule for other accounts is unchanged:
+  - `any` differs from 8a5a2632 only for a record that parses with no tactics, which was the C172 case.
+  - An account with saves, sets, pictures, real tactics or an unparsable record keeps the same `any`. So it is told
+    and deleted on the same days.
+  - An empty record beside other files is not deleted early, because the deletion sits under `!f.any`. It goes with
+    the rest through dropCloudFiles at deleteAfter.
+- Fail-first: with 054b584b's cloudend.mjs and drawmail.js, cloudend.test and mails.test give 13 pass and 1 fail ("an
+  empty tactics record alone: no email, deleted at the second look; one not readable is still told").
+  At 8a09f60c: cloud.test, cloudend.test and mails.test 57/57.
+
 ## C173: One failed list request hides every download in Account's kept box
 
 Added 2026-12-16 18:50 UTC. The owner found this; the orchestrator asked for it to be recorded here so it gets a
@@ -118,6 +138,22 @@ The test came first: cloud.test.js, a damaged record on GET /api/tactics?file=1 
 be read", and the record is left as it is. It failed on 7e3f4aaf ("the server failed") and passes now. It is still an
 error, never an empty list: a softer answer would let a member's tactics sync merge over the damaged record and write it
 away. The panel shows the failure on the tactics line only.
+
+
+### Reviewer verdict (2026-12-16 19:14 UTC): Fixed
+
+- Commits checked: 054b584b (each list loads and draws on its own, with Try again) and 8a09f60c (cloud.mjs `tactics()`:
+  a record that does not parse answers 500 "the cloud's tactics could not be read" and is left as it is), both on the
+  head 8a09f60c.
+- account.js `showKept`: each list's failure is caught in its own `load`, and `render` draws the lists that loaded,
+  with a line and Try again for each one that failed. Try again reloads only that list.
+- Server: answering 500 rather than an empty list is right. A member's tactics sync will not merge over a damaged
+  record and write it away. Nothing is written on that path.
+- Browser fail-first: cloud-check.mjs at 7e3f4aaf (account.js identical at 8a09f60c) gives "cloud check: all ok".
+  With 8a5a2632's account.js it gives rc=1, with "FAIL a tactics error: the save and the data set still listed, each
+  with Download" and "FAIL and the tactics say they did not load, with Try again".
+- Server fail-first: with 7e3f4aaf's cloud.mjs, cloud.test gives 42 pass and 1 fail (test 41, the damaged record's
+  500). At 8a09f60c: 57/57 with cloudend.test and mails.test.
 
 Browser checks at 8a5a2632 (the note above): `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs` gives "cloud
 check: all ok", including the two new flows. i18n-check.mjs gives "i18n check: all ok". CI Web was still running.
