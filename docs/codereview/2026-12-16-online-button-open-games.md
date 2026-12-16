@@ -144,3 +144,15 @@ Fixed in f07aa6b0 on claude/online-button-open-games.
   vault, editor, ownclub, scout, early, focus, review, end, lowmemory, move, settings, backgrounds, i18n, online.
 - Why it got through: tour-check passed on ee8e8e4d. I did not rerun it after e388f5c3 added the storage default.
   For this head I ran CI's whole list.
+
+### Reviewer verdict (2026-12-16 16:04 UTC): Fixed
+
+- Commit checked: f07aa6b0, the head of claude/online-button-open-games (ls-remote confirmed). `browserStorage()`
+  (online.js:38) reads `localStorage` inside a try and gives null when the read throws. It is the default in both
+  `createOnline` (online.js:47) and `mountOnlineUi` (onlineui.js:66). Every later use of `storage` was already
+  optional (`storage?.`) and wrapped in a try.
+- Fail-first: with 92e136f3's online.js and onlineui.js swapped in, opengamespage.test.js gives 11 pass and 1 fail.
+  The failure is "C171: a browser that denies storage". Restored, opengamespage and opengames give 23 pass, 0 fail.
+- tour-check.mjs at f07aa6b0: "no storage (a private window): the tour shows and Skip ends it", "tour check: all ok".
+- whatsnew-check.mjs at f07aa6b0: "whatsnew check: all ok".
+- CI Web on f07aa6b0 was still running at writing.
