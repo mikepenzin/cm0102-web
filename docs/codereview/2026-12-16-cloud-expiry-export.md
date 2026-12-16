@@ -113,10 +113,11 @@ former member: one list of the export fails to load". It failed on 8a5a2632 (no 
   bytes. Try again then brings the tactics and clears the line. A data-set 500 leaves the save and the tactics. The
   texts are in all 10 languages.
 
-Not taken: a try around `tactics()`'s JSON.parse. An unreadable record already ends in the handler's catch, as a 500
-with a log line, and the panel now contains that 500 to the tactics line. A softer answer (such as an empty list)
-would also change what a member's tactics sync gets from a damaged record: it could merge over it and write it away.
-That is a change to the member sync, out of scope here.
+The try around `tactics()`'s JSON.parse: taken in a narrow form, in 8a09f60c, at the orchestrator's ask.
+The test came first: cloud.test.js, a damaged record on GET /api/tactics?file=1 gives 500 "the cloud's tactics could not
+be read", and the record is left as it is. It failed on 7e3f4aaf ("the server failed") and passes now. It is still an
+error, never an empty list: a softer answer would let a member's tactics sync merge over the damaged record and write it
+away. The panel shows the failure on the tactics line only.
 
 Browser checks at 8a5a2632 (the note above): `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs` gives "cloud
 check: all ok", including the two new flows. i18n-check.mjs gives "i18n check: all ok". CI Web was still running.
