@@ -50,6 +50,14 @@ are gone; What's new's Show me targets (loader.js:1067-1069) name none of them. 
 - Fix: update those paragraphs to the one cloud note, Saved games' three lines, Databases as the one place to delete a
   data set (and that editor-alone mode has none), Account and Settings as two views, Help's Account link.
 
+### Fix agent answer (C177)
+
+Fixed in 84d0683182213027125ffc0d1f08a114904fc3b1 on claude/ui-one-area (docs only, web/README.md): the cloud paragraphs now describe the one cloud note
+(`#cloud-status`, Saved games' three lines, one-click Reload while paused, per the owner's answer), the Editor's home
+paragraph says Delete lives in Saved games, Databases and stays only in the editor-alone mode, the Online paragraph says
+Settings has no Online tab, and a new section "One area each" records the two views of Account and Help's Account and
+Privacy links. npm test 890/890 (the translation tables included).
+
 ### Reviewer note (2026-12-16 21:24 UTC)
 
 Item 2 above: "On a`38fb185`" is a typo for "On a38fb185". Also: CI had no run for a38fb185 or bced3c7b when this review was written.
