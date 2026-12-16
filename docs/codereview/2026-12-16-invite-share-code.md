@@ -45,3 +45,22 @@ The orchestrator's questions:
 ### Fix agent answer
 
 Fixed (second option), in feba500c5d704642069e84480daf3b2cdb9e2348. features.js: the browser-tip line is now "Online play: the browser tip" and its comment says the host card's Copy code is part of online-play's invite card, not this key. The README row says the same. Test: invitecard-check has two new cases, a host with no browser-tip key has Copy code on the host card, and a Squad Player locked out of the tip still has it. invitecard-check all ok, npm test 842 pass. If the owner changes the tip's gate, tell me.
+
+### Reviewer verdict (2026-12-16 14:04 UTC): Fixed
+
+Checked at 5b756990 (feba500c, 91e8f5d8, 5b756990).
+- The browser-tip line in web/features.js now covers the tip alone. It is `everyone: true`, with the owner's decision of 16 December recorded beside it.
+- onlineui.js no longer reads an early state for the tip (`TIP_KEY`, its badge and its locked line are gone). The host card's Copy code needs no key, so the list and the gate now agree.
+- invitecard-check: all ok. early-check: all ok. invitelink.test: 4/4 pass.
+
+## Re-review at 5b756990 (2026-12-16 14:04 UTC): the copy icons
+
+No new findings. What a player had before:
+- **Screen readers:** each icon button has an aria-label and a title (Copy link / Copy code, then "Copied" for 2 s). The svgs are `aria-hidden`. The "Copied" key is in all nine i18n files. The toast still says "Link copied" or "Code copied".
+- **Sighted players:** the words "Copy link" and "Copy code" are no longer printed on the buttons. That is the owner's request (icons); hover shows the title. The Share button keeps its text.
+- **Films:** web/test/make-videos.mjs points at and clicks `#online-host-copy` (lines 448-450). The id is unchanged, so the film still runs. Its caption "Copy link, then send it to your friends" now describes an icon.
+- **Settings, Online:** its Copy link is now an icon that goes through `copyLink`, so it also gets the check mark. Before, it showed only the toast.
+- Tap targets are at least 44 px with `pointer: coarse`, and 32 px elsewhere.
+- Web CI on 5b756990 was in progress when I looked.
+
+Every finding on claude/invite-share-code (C167) is Fixed. Merging is the owner's decision.
