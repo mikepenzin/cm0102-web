@@ -50,3 +50,10 @@ Beyond the removal the owner approved (the bar's Invite button, the floating hos
 - Fix: read `hosted()` in each handler at the click (as main's Share did), or add `info.code` to `key` at :480. Test:
   in a page test, open Host and join, focus #online-host-share, change the code with state 2 kept, click Share, and
   expect the new link.
+
+### Reviewer note (2026-12-16 20:20 UTC): the browser checks (CHECKS_PLACEHOLDER above)
+
+At 89e1d2ac, NODE_PATH=$(npm root -g): invitecard-check 48 ok, 0 FAIL, rc 0 (the auto-open once, the dot, Copy
+code, Copy link, Share with and without a share sheet, no reopen at a reconnect); online-check 51 ok, 0 FAIL, rc 0;
+phonehost-check 29 ok, 0 FAIL, rc 0. CI (Web) on 89e1d2ac was still running at this note. Apart from C176 (P3), nothing
+stands in the way from the review side; the modal invite over the game is for the owner to know.
