@@ -53,3 +53,6 @@ So "14" is honest. I did not see the author's own list.
   - Check online-open-games' day as the author did for online-play.
   - If it opens after 18 December, say so in the note (e.g. "Open games lists games you can join (Club Legends first, for everyone from <day>)"), or leave Open games out of the note.
   - If its day is on or before 18 December, answer with that day and no change is needed.
+
+### Reviewer note (2026-12-17 13:05 UTC): a correction
+In the "14 fixes" paragraph above, the version-match commit is `09aa5aee` ("Online play: match on the game and the engines, not the site's release"), not "09aa5ee02".
