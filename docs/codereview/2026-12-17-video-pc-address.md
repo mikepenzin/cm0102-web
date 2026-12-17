@@ -1,0 +1,61 @@
+# Review: claude/video-pc-address
+
+Branch head 89cb721a284ce114004fdadadb82000f5306260c, on main 68ee12ab. It has two commits: 1cc01f5a (the film's
+code) and 89cb721a (docs/videos/online-pc-address.mp4). This is a light pass, 2026-12-17 22:10 UTC. The branch changes only test
+tooling and a video, so no browser run was made.
+
+## What is right
+
+- **finish() and harvest():** the split keeps the other films' path the same.
+  - harvest() runs the same steps finish() ran before, in the same order: `p.video()`, `ctx.close()`,
+    `video.path()`, the same ffmpeg command into `<name>-capture.mp4` in tmp, and the steps on the cut clock.
+  - It returns `cuts`, the same array as before, and finish() writes it to steps.json under the key `cuts`.
+  - finish() then does what it did after the capture: the project folder, musicOf(name), composeVideo, steps.json,
+    and the render now or in the queue. So the output of every other film (host, join, pc, editor, app) does not
+    change.
+  - harvest() is only called by the new film. Each recorder calls either finish() or harvest(), never both, so no
+    context is closed twice.
+- **video-site.mjs:** `pc` defaults to null. With null, createOnline gets `pc: null` as before, the host-pass answer has
+  no pcPass, and `relay.pc` is null, so `relay.pc?.close?.()` does nothing. The other films get the same site as on
+  main.
+  - With pc set, `createOnline` returns the bridge as `pc` (online.mjs, the return at the end), and closing it frees
+    port 6667.
+- **The address:** the film shows 203.0.113.7, an address reserved for documentation (RFC 5737), and says so on screen.
+  The arming goes through a route in the browser to the local relay. Nothing reaches the live server.
+- **Not checked here:** whether online-host and online-join fail on main on a stale selector, as the author says.
+  Rendering them needs CM_VIDEO_SITE and the game files, and this review does not touch the live site. (`#account-close`
+  is still in web/index.html at 89cb721a, so the failing step is likely another one.)
+- **What can a player no longer see or do?** Nothing. No page file changes.
+
+## C196: ticking "Friends on the PC game may join" does not show the address line until Online is opened again
+
+- Commit: 0a8630a2 (on main since 68ee12ab). Seen in this branch's film, which has to work around it:
+  make-videos.mjs, pcAddressVideo, "The window draws the line when it is opened again (the tick alone does not redraw
+  it)".
+- File:
+  - web/onlineui.js:547-551 (on main): the tick's change handler sets plainPc, stores it and calls apply()
+    (onlineui.js:134). apply() calls only `online.configure(...)`. Nothing calls draw().
+  - The address line comes from pcHostHtml (onlineui.js:229-238), which returns '' while `!plainPc` (line 233). So it
+    appears only on the next draw().
+  - The periodic redraw (onlineui.js:794) runs only when the key `state:refusal:offline:relayDown` changes, and
+    plainPc is not in it. syncHostCard (onlineui.js:688) redraws only on a new code, and not while focus is inside the
+    panel, which it is right after the click.
+- What goes wrong:
+  - The host ticks the box and nothing appears: no address, no instructions for the PC friend. The relay already
+    offers the PC address (apply() turned pcAddress on).
+  - Unticking is worse. The relay stops offering the address, but the line with the address and "type {address} in
+    Join Network Game" stays in the window. A host who unticks and sends the instructions anyway gets a friend whose
+    join fails.
+  - Before 0a8630a2 the tick changed nothing on screen, so this came in with online-pc-address. It is a Club Legends
+    feature now, so only early members see it.
+- Scenario: a Club Legend hosting a game ticks "Friends on the PC game may join" to find the address to give a friend.
+  The window does not change, so they think the feature is broken or not on for them. Only closing and reopening Online
+  shows the line.
+- Severity: P3. It confuses the host but loses no data, and close-and-reopen gets round it.
+- Fix:
+  - In the change handler, call draw() after apply(), as account changes do at onlineui.js:804. Focus then leaves the
+    panel, so put it back on the new `#online-plain` after drawing.
+  - Test: online-check (or a unit test of the panel) ticks `#online-plain` with the PC address on and expects
+    `#online-pc-line` visible without reopening. Unticking should then expect it gone. Both fail at 0a8630a2.
+  - Once fixed, the film's close-and-reopen step and its caption "Open Online again: a line appears under the tick"
+    can go, though they still work after the fix.
