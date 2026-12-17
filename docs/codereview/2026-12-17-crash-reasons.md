@@ -52,6 +52,9 @@ Checked at 0c943cdf (the test is 91bb5bbf).
   - Or a lower crash budget for a single address, compared with the day budget.
   - Test: one address over several hours cannot use up the day's crash budget or push out an earlier crash, and another address is still taken.
 
+### Fix agent answer (second round)
+Fixed in 066248e3, with the test first in 23838385. One address may now send at most 30 crash reports a day. The count is kept in memory only (a map emptied each day, at most 50,000 addresses) and never stored. The whole-batch rule still holds: a batch that would go past 30 is refused whole. Test (crashreports.test.js): one address sends 10 crashes a minute for 6 hours. 30 are taken. Another address's crash is still in the list, and a third address can still send. The busy address sends again the next day, and the address appears nowhere in the data. One address now fills at most 3% of the 1,000-entry list a day, and 1% of the day's 3,000.
+
 ## C183: A batch cut by the limit is answered 429 after part of it was stored, so the browser sends it again and those reports count twice
 - **Commit:** 9152a13b
 - **Where:** web/stats.mjs:418 returns `{ error, status: 429, taken }` from inside the loop, after earlier reports of the same batch were unshifted into `data.crashes`. That return skips the cut and `dirty = true` (stats.mjs:431-432). web/server.mjs:269 then answers 429.
