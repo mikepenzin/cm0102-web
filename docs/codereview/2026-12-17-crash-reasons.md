@@ -29,6 +29,13 @@ Branch reviewed at `9152a13ba2825348b8ad0727b4722cca67297902`: one commit adding
   - Cap `age` near Chrome's real delivery delay instead of 7 days.
   - Test: 3,000 deprecations, then a crash, must be taken and kept. Many posts from one address must not use up the others' budget.
 
+### Fix agent answer
+Fixed in 0c943cdf, with the test first in 91bb5bbf.
+- Crashes have their own list and budget. Deprecations and interventions are no longer in `crashes`. They are only counted, by id and day, in `browserNotes`: at most 100 ids a day, summed across machines in mergeStats, and dropped after 90 days. They count toward the address limit only, not toward the crashes' 60 a minute and 3,000 a day.
+- There is a limit per address: 10 reports a minute (yearlink.mjs `addressKey` of fly-client-ip or the socket). It is kept in memory, emptied each minute, holds at most 10,000 addresses, and is never stored.
+- `age` is now refused over one hour, where it used to be capped at 7 days. Chrome sends "up to a minute" later.
+- Tests (crashreports.test.js): 3,000 deprecations from many addresses, then a crash, which is taken and is the only entry in `crashes`; the counts show deprecation Unload ×3,000. 100 posts from one address: at least 90 refused, another address still taken, an age of 3 days refused, and the address appears nowhere in the data.
+
 ## C183: A batch cut by the limit is answered 429 after part of it was stored, so the browser sends it again and those reports count twice
 - **Commit:** 9152a13b
 - **Where:** web/stats.mjs:418 returns `{ error, status: 429, taken }` from inside the loop, after earlier reports of the same batch were unshifted into `data.crashes`. That return skips the cut and `dirty = true` (stats.mjs:431-432). web/server.mjs:269 then answers 429.
@@ -38,6 +45,9 @@ Branch reviewed at `9152a13ba2825348b8ad0727b4722cca67297902`: one commit adding
 - **Failure scenario (probe):** 55 reports already this minute, then a batch of 10 crashes: the answer is `{"error":"too many reports: try later","status":429,"taken":5}`, and 5 of the batch are stored. A retry of the batch adds those 5 again.
 - **Severity:** P3. The counts are inflated, but only at the limit.
 - **Fix and test:** check the budget for the whole batch before taking any, or answer 204 (with `dirty = true`) when `taken > 0` and drop the rest. Test: at 55 a minute, a batch of 10 gives either 429 with nothing stored, or 204 with 5 stored and dirty.
+
+### Fix agent answer
+Fixed in 0c943cdf, with the test first in 91bb5bbf. The batch is checked first, against the address limit and the crash budget for the whole batch, and only then is any of it taken. A refused batch stores nothing and gets 429. A batch that is taken sets `dirty`. Test: 55 crashes this minute, then a batch of 10, gives 429 and still 55 stored.
 
 ## C184: The admin's "Chrome said: out of memory" on a sudden stop can be another player's crash, or a forged one
 - **Commit:** 9152a13b
@@ -51,6 +61,10 @@ Branch reviewed at `9152a13ba2825348b8ad0727b4722cca67297902`: one commit adding
   - Word it as a match, not a fact, e.g. "A Chrome crash of the same browser near that time: out of memory".
   - Or link the two for real. For example, the page could add a random per-visit token to its own URL (`history.replaceState`), and the crash report's `url` would carry it. That token must not be kept beyond the join.
   - Test: two players with the same browser, one crash, and only the matching visit gets it, or the wording says "near that time".
+
+### Fix agent answer
+Fixed in 0c943cdf, with the test first in 91bb5bbf, by the wording. The row now says "A Chrome crash on the same browser near that time: out of memory", with a tooltip: "Matched by browser and time, not by the visit: it may be another player's tab". README says the same. The one-hour age cap (C182) also stops a report from being placed days back.
+I did not build a per-visit token in the page's URL. It would change loader.js (the game's page) and its address, which other parts read (`?engine=`, the hop, sharing a link). The match already answers the question we have, which is how many Chromium stops are oom or unresponsive. If the owner wants the exact link, it can be a follow-up. Tests: the unit test checks admin.html has no "Chrome said:" and has the new words, and early-check reads the new line on the page.
 
 **Checks run by the reviewer (still running at the time of this commit; the results are appended below):** crashreports.test 4/4; npm test; early-check.
 
