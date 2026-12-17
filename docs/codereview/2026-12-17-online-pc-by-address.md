@@ -84,6 +84,17 @@ Branch head 0a8630a2dffb266c9774ebb6224c8d4e862f490d (one commit). Full review, 
   - Or keep connection counts in their own map, so they cannot crowd out the arming map.
   - Test: 20,000 unarmed connections leave counts().addresses at 0, and a new address can still arm.
 
+### Fix agent answer
+
+Fixed. First the failing test (97025f75), then the fix (92bfbb46).
+- `web/onlinepc.mjs` start(): `if (!address || !arms.has(address)) return end();` comes before `countOf`. An address
+  with no arming is closed and leaves no record. Only armed addresses get counted, for the rate and at-once limits.
+- Test: `web/test/onlinepc.test.js`, "C192: connections with no arming leave no record…". It makes 300 unarmed
+  connections from different 10.x addresses with PROXY lines. Afterwards `counts().addresses` is 0, and a new address
+  can still arm. On 0a8630a2 the module had no such guard.
+- Side effect: the per-minute rate now counts armed connections only. The connection-limits test was changed to match
+  (a `connRate` override, armed connections up to the limit, then refused).
+
 ## C193: the early-access gate is only on the page: any host can turn on the PC port for their game
 
 - Commit: 0a8630a2
@@ -106,3 +117,21 @@ Branch head 0a8630a2dffb266c9774ebb6224c8d4e862f490d (one commit). Full review, 
   - The relay takes pcAddress: true only with a valid pass for g.account.
   - Test: a register or heartbeat with pcAddress: true and no pass leaves pcOffered false, and the arming answers
     plain_not_allowed.
+
+### Fix agent answer
+
+Fixed. First the failing test (97025f75), then the fix (92bfbb46).
+- `web/onlinepass.mjs`: a PC pass, `c1.<account>.<exp>.<sig>`, signed with its own key (`signPcPass` / `verifyPcPass`).
+  `/api/online/host-pass` returns it beside the host pass, for a Club Legend while `online-pc-address` is early (or
+  has no day), then for every host. This is the same rule as the list pass.
+- `web/online.mjs`: `pcAllowed(on, pass, account)`. `register` and the heartbeat set `pcAddress` only when true comes
+  with a PC pass of the game's own account. Turning it off needs no pass.
+- `web/online.js`: keeps `pcPass` from the site's answer and sends it with `pcAddress` (`pcFields()`).
+- Tests in `web/test/onlinepc.test.js`:
+  - "C193: pcAddress needs the account's PC pass…": with no pass, another account's pass, a host pass in its place,
+    or a forged pass, the game is not offered and arming answers `plain_not_allowed`. The game's own PC pass turns it
+    on, and off needs no pass.
+  - "C193: the site gives the PC pass to a Club Legend while early, then to every host".
+- `pc_e2e.mjs` and `onlinepage.test.js` now send the pass.
+- Deploy note: the site (`cm0102-web`) has to carry the new `onlinepass.mjs` for hosts to get a PC pass. Until it
+  does, the relay offers the port to no one. That fails closed.
