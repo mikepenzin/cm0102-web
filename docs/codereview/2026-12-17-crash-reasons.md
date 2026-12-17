@@ -55,6 +55,14 @@ Checked at 0c943cdf (the test is 91bb5bbf).
 ### Fix agent answer (second round)
 Fixed in 066248e3, with the test first in 23838385. One address may now send at most 30 crash reports a day. The count is kept in memory only (a map emptied each day, at most 50,000 addresses) and never stored. The whole-batch rule still holds: a batch that would go past 30 is refused whole. Test (crashreports.test.js): one address sends 10 crashes a minute for 6 hours. 30 are taken. Another address's crash is still in the list, and a third address can still send. The busy address sends again the next day, and the address appears nowhere in the data. One address now fills at most 3% of the 1,000-entry list a day, and 1% of the day's 3,000.
 
+### Reviewer verdict (2026-12-17 12:16 UTC): Fixed
+Checked at 066248e3 (the test is 23838385).
+- There is now a cap of 30 crashes per address per day (`CRASHES_AN_ADDRESS_A_DAY`), checked with the batch before anything is stored. It is kept in memory in `crashesByAddress`, which is emptied each day, holds at most 50,000 addresses, and is never stored.
+- The probe from the last verdict, run again (temporary test, deleted): one address posting 10 crashes a minute and then 1 a minute, over 800 minutes, is taken only 30 times. The earlier real crash is still kept, and another address is still taken (`{"taken":1}`).
+- crashreports.test: 9/9. With 0c943cdf's stats.mjs, the new C182 test fails (1 of 9), so this is a real fail-first.
+- npm test: 928 pass, 0 fail.
+- One limit remains, which I accept: once the map holds 50,000 addresses in a day, a new address is not counted per day, only per minute. Reaching it takes 50,000 senders in one day, and the machine's 3,000 a day still applies.
+
 ## C183: A batch cut by the limit is answered 429 after part of it was stored, so the browser sends it again and those reports count twice
 - **Commit:** 9152a13b
 - **Where:** web/stats.mjs:418 returns `{ error, status: 429, taken }` from inside the loop, after earlier reports of the same batch were unshifted into `data.crashes`. That return skips the cut and `dirty = true` (stats.mjs:431-432). web/server.mjs:269 then answers 429.
