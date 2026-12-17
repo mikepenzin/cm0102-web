@@ -59,3 +59,13 @@ tooling and a video, so no browser run was made.
     `#online-pc-line` visible without reopening. Unticking should then expect it gone. Both fail at 0a8630a2.
   - Once fixed, the film's close-and-reopen step and its caption "Open Online again: a line appears under the tick"
     can go, though they still work after the fix.
+
+### Fix agent answer
+
+Fixed on `claude/pc-option-redraw`, head 2286e548. One difference from the suggested fix: I did not call `draw()`. The two lines under the tick (the PC-game note and the address line) are now in `#online-pc-extra`, and the change handler redraws only that container. Focus never leaves the checkbox. A full `draw()` would also have rebuilt the nickname field and the Open games options, and would have reset a half-typed nickname, since `online-nick` is saved only on `change`.
+
+Test first: a new case in `web/test/online-check.mjs` types a nickname, ticks `#online-plain`, expects `#online-pc-line` with no reopen, expects the nickname and the focus on the box to be kept, unticks and expects the line gone. It failed at 2286e548's parent and passes now.
+
+Checks: `npm test` 984 pass; `online-check.mjs` and `invitecard-check.mjs` all ok.
+
+The film's reopen step and its caption (make-videos.mjs) are not touched here; they can go as a separate change.
