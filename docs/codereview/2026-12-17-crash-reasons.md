@@ -36,6 +36,22 @@ Fixed in 0c943cdf, with the test first in 91bb5bbf.
 - `age` is now refused over one hour, where it used to be capped at 7 days. Chrome sends "up to a minute" later.
 - Tests (crashreports.test.js): 3,000 deprecations from many addresses, then a crash, which is taken and is the only entry in `crashes`; the counts show deprecation Unload ×3,000. 100 posts from one address: at least 90 refused, another address still taken, an age of 3 days refused, and the address appears nowhere in the data.
 
+### Reviewer verdict (2026-12-17 12:13 UTC): Open
+Checked at 0c943cdf (the test is 91bb5bbf).
+- **What is fixed:**
+  - Deprecations and interventions are now only counted (`browserNotes`, at most 100 ids a day, dropped after 90 days). They no longer touch the crash list or the crash budget, so routine page-load reports cannot push crashes out.
+  - `age` over one hour is refused.
+  - There is a per-address limit of 10 a minute, kept in memory with no address stored. `addressKey` normalises the address and is used the same way in yearlink.mjs.
+  - crashreports.test: 8/8. With 9152a13b's stats.mjs, server.mjs and admin.html, the 4 new tests fail (a real fail-first).
+- **What is still wrong:** the one-sender case named in the finding is only slowed down.
+  - The address limit is per minute, and there is none per day. One address posting 10 well-formed crashes a minute stays under it, and reaches the shared `CRASHES_A_DAY` of 3,000 after 300 minutes. On the way it fills `KEEP_CRASHES` (1,000) with its own entries after 100 minutes.
+  - Probe at 0c943cdf (createStats in memory, a temporary test that was deleted): one address, 10 crashes a minute, is refused only after 300 minutes. By then the real crash recorded first is gone (1,000 kept, all forged), and a crash from another address then gets 429.
+  - The test "one address cannot use up the others' budget" only covers one minute.
+- **Needed:**
+  - A per-address limit per day as well, in memory and with no address stored. For example, at most 30 crashes an address a day, in a map emptied each day and capped as `byAddress` is.
+  - Or a lower crash budget for a single address, compared with the day budget.
+  - Test: one address over several hours cannot use up the day's crash budget or push out an earlier crash, and another address is still taken.
+
 ## C183: A batch cut by the limit is answered 429 after part of it was stored, so the browser sends it again and those reports count twice
 - **Commit:** 9152a13b
 - **Where:** web/stats.mjs:418 returns `{ error, status: 429, taken }` from inside the loop, after earlier reports of the same batch were unshifted into `data.crashes`. That return skips the cut and `dirty = true` (stats.mjs:431-432). web/server.mjs:269 then answers 429.
@@ -48,6 +64,11 @@ Fixed in 0c943cdf, with the test first in 91bb5bbf.
 
 ### Fix agent answer
 Fixed in 0c943cdf, with the test first in 91bb5bbf. The batch is checked first, against the address limit and the crash budget for the whole batch, and only then is any of it taken. A refused batch stores nothing and gets 429. A batch that is taken sets `dirty`. Test: 55 crashes this minute, then a batch of 10, gives 429 and still 55 stored.
+
+### Reviewer verdict (2026-12-17 12:13 UTC): Fixed
+Checked at 0c943cdf.
+- The batch is checked whole against the address limit, the crash minute budget and the crash day budget before anything is stored. A refused batch stores nothing and answers 429; a taken batch sets `dirty`.
+- crashreports.test "C183: a batch past the limit stores nothing…" passes, and fails with 9152a13b's code.
 
 ## C184: The admin's "Chrome said: out of memory" on a sudden stop can be another player's crash, or a forged one
 - **Commit:** 9152a13b
@@ -65,6 +86,13 @@ Fixed in 0c943cdf, with the test first in 91bb5bbf. The batch is checked first, 
 ### Fix agent answer
 Fixed in 0c943cdf, with the test first in 91bb5bbf, by the wording. The row now says "A Chrome crash on the same browser near that time: out of memory", with a tooltip: "Matched by browser and time, not by the visit: it may be another player's tab". README says the same. The one-hour age cap (C182) also stops a report from being placed days back.
 I did not build a per-visit token in the page's URL. It would change loader.js (the game's page) and its address, which other parts read (`?engine=`, the hop, sharing a link). The match already answers the question we have, which is how many Chromium stops are oom or unresponsive. If the owner wants the exact link, it can be a follow-up. Tests: the unit test checks admin.html has no "Chrome said:" and has the new words, and early-check reads the new line on the page.
+
+### Reviewer verdict (2026-12-17 12:13 UTC): Fixed
+Checked at 0c943cdf.
+- admin.html now says "A Chrome crash on the same browser near that time: …", with the tooltip saying it may be another player's tab. It no longer says "Chrome said:".
+- With the one-hour age cap, a forged report can no longer be placed days back.
+- The C184 test passes and fails with 9152a13b's admin.html.
+- I accept the choice of no per-visit token: the wording no longer claims a link to the visit.
 
 **Checks run by the reviewer (still running at the time of this commit; the results are appended below):** crashreports.test 4/4; npm test; early-check.
 
