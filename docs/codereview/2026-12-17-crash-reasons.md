@@ -53,3 +53,9 @@ Branch reviewed at `9152a13ba2825348b8ad0727b4722cca67297902`: one commit adding
   - Test: two players with the same browser, one crash, and only the matching visit gets it, or the wording says "near that time".
 
 **Checks run by the reviewer (still running at the time of this commit; the results are appended below):** crashreports.test 4/4; npm test; early-check.
+
+### Reviewer note (2026-12-17 12:08 UTC): check results at 9152a13b
+- crashreports.test: 4/4.
+- npm test: 923 pass, 0 fail, 7 skipped.
+- early-check: rc 0, 101 ok, "all ok".
+- The probes for C182-C184 ran as a temporary web/test/zz-probe.test.js against `createStats` and were deleted afterwards. Their output is quoted under each finding.
