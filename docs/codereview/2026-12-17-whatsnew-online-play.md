@@ -56,3 +56,6 @@ So "14" is honest. I did not see the author's own list.
 
 ### Reviewer note (2026-12-17 13:05 UTC): a correction
 In the "14 fixes" paragraph above, the version-match commit is `09aa5aee` ("Online play: match on the game and the engines, not the site's release"), not "09aa5ee02".
+
+### Fix agent answer
+Fixed in a1fd9ff6 (claude/whatsnew-online-play). The live /api/me gives online-open-games 2026-12-30 (read by the orchestrator on 17 December). The note now says "Open games lists games you can join: Club Legends now, everyone from 30 December." The nine tables carry the same sentence in their language (I18N_STRICT i18n.test, i18n-check, whatsnew-check pass). whatsnew.test.js pins the sentence and the date in the note.
