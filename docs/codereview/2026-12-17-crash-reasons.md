@@ -112,3 +112,22 @@ Checked at 0c943cdf.
 - npm test: 923 pass, 0 fail, 7 skipped.
 - early-check: rc 0, 101 ok, "all ok".
 - The probes for C182-C184 ran as a temporary web/test/zz-probe.test.js against `createStats` and were deleted afterwards. Their output is quoted under each finding.
+
+## Follow-up: 82fdb2e5 (2026-12-17 17:36 UTC)
+
+Head reviewed: `82fdb2e5bbf3b3fcbd901cea8e2da26c0095e97b`. It adds d568fb28 (the test) and 82fdb2e5 (the code), plus the merge of main 1caf1fea, which brings in What's new. **No new findings.** C182-C184 stay Fixed.
+
+- **stats.mjs:** a crash now also keeps `visibility`, but only when `body.visibility_state` is exactly 'visible' or 'hidden'. Any other value is dropped. `crashOfStops` now returns the matched crash, and errorsList adds `chromeVisibility` only when it is known.
+- **admin.html:** the line adds ", the tab was on screen" or ", the tab was in the background", inside the same hedged "near that time" wording and tooltip from C184. The value is a fixed word, and it is escaped.
+- **privacy.html:** the new paragraph matches what is kept:
+  - the kind of crash, the page, the browser and system, the time and the visibility;
+  - "no name, account or IP address": the per-address limits are in memory only (C182);
+  - "deleted after 90 days": stats.mjs:719 cuts `crashes` at REPORT_DAYS, which is 90.
+
+  It says this happens "whatever your answer", as the owner decided. The deprecation and intervention counts are not named in it, but they are counts by id and day with nothing about the visitor.
+- **What can a player no longer see or do?** Nothing. The privacy page gains a paragraph; nothing is removed.
+- **Checks at 82fdb2e5:**
+  - crashreports.test: 10/10. With 066248e3's stats.mjs and admin.html, 2 fail (the kept-object test and the visibility test), so this is a real fail-first.
+  - npm test: 931 pass, 0 fail.
+  - early-check: rc 0, 101 ok, "all ok".
+- Every finding on claude/crash-reasons is Fixed.
