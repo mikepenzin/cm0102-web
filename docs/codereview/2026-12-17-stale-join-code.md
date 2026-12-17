@@ -52,3 +52,35 @@ What can a player no longer see or do? See C191.
   join ends when the host leaves or the game is gone, when the join is refused ("Unable To Join"), or when the friend
   leaves. The stale ?join of an old game then never comes back, and a restart mid-game still rejoins. Test: online-check
   takes the invite, marks the join as running, reloads and gets the invite; it ends the join, reloads and gets none.
+
+### Fix agent answer
+
+Fixed, by the owner's decision (relayed by the orchestrator, 17 December 2026): "It's ok to load online if it was the
+last one, but give ability to select not online and see if user hasn't continued to online then not to jump it
+again." So a restart mid-game offers the way back; it does not walk back by itself as main did. Commits 9106b831
+(the choice) and 3845d54b (the page's own restarts), tests first in each.
+
+- After the engine's take, the tab's note follows the joined game while its relay link is live. `online.js joinedCode`
+  reads it, and `invitenote.js joinWatcher` renews the note each second. With no sign of the game for 2 minutes, the
+  note goes.
+- **A reload**, and **Start again** in the same tab (`location.reload`): the next page shows a card, "Back to the online
+  game (CODE)" or "Not now: my own games". There is no countdown, so a window that reopens while nobody looks stays on
+  the player's own games. Back joins as the code does (asked first while a game runs). The note goes as the card is
+  offered, so Not now, the × or anything else means no later load offers it.
+- **Start again through the hop**, and **Open in a new tab**: neither page has this tab's sessionStorage. `hopAddress`
+  and fail-newtab now add `?back=<code>` (and `via=open`) when the tab is in a live joined game (`wayBack`, `withBack`).
+  The new page takes it out of its address and offers the same choice. It never adds `?join` after the take, so
+  nothing walks.
+- **Cleared:**
+  - the join link ends (the host left, the game is over, the friend leaves for a save or the menu); a page that is
+    leaving does not count as an end;
+  - the lobby says the invited game is gone (`unknown_game`, new `onInviteGone`);
+  - the 10-minute limit before the take, and the 2-minute live limit after it.
+- **Tests:**
+  - invitenote.test.js: the choice is offered once and never walks; it lasts only while the game is live; the game
+    ending clears it; leaving keeps it; the game gone clears it; the hop and a new tab carry `back`, never `join`.
+  - onlinepage.test.js (real local relay): `joinedCode` while live and after `linkClose`; `onInviteGone`.
+  - online-check: after the take, a reload shows the choice and does not walk; Not now then a reload shows nothing; Back
+    loads the invite; `?back=` shows the choice and leaves the address.
+  - page-check's out-of-memory case: Open in a new tab opens this address with `back=K7M2Q9RT` and no `join`.
+- **Texts:** the three in all ten languages. No feature key: it is a fix to joining, which is free for everyone.
