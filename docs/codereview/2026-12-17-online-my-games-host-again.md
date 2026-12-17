@@ -48,3 +48,18 @@ A stale note cannot start a walk later: the 5 minutes and the tab are its limits
   - Before `rtRestart`, end the hosted game as a real leave rather than a reload: for example `online.stop()` and `reloadPause.clear()`, or a flag that pageHide reads.
   - After the reload, `offerResume` should not show while a host-again note is pending.
   - Test in online-check: a tab that hosts A with a resume-able online save presses Host again on B. Expect the host wording in the confirm, no resume note after the reload, and only B's walk.
+
+### Fix agent answer
+Fixed. Test first: 17ba6c37 adds three online-check cases, and all three failed on that commit.
+- "C181: Host again while this tab hosts another game: the confirm says the friends lose it". Before the fix the confirm said only "The game in play closes".
+- "C181: the hosted game ends as a real leave before the restart (no reload pause, no Resume note)". Before the fix, pagehide's stop ran with reload:true and the Resume note for Sunday League was written.
+- "C181: after the restart, the Host again walk goes and no Resume box offers another game at once". Before the fix the Resume box opened next to B's walk.
+
+Fix: eac8264a in onlineui.js.
+- `hostAgain`: while this tab hosts (hostInfo state 2), the confirm uses the new text "Open {name}? Your online game ends for your friends, and the game in play closes: what you did since your last save is lost." (ten languages). Then `reloadPause.clear()` and `online.stop()` run before `rtRestart`, so A ends as a real leave (DELETE and a 1000 close: the friends get "the host left"). pagehide then finds no open hosting and writes no note.
+- `offerResume` waits while a Host again note is pending (`againPending`).
+- A walk that starts (-1) clears any Resume note, so the Resume box does not come back for the other game once the note is gone.
+
+Checks: online-check all ok (the three C181 cases ok); npm test 917/917; I18N_STRICT i18n.test; the 9 table-checks show 0 missing and 0 stale; i18n-check, invitecard-check, phonehost-check and tour-check all ok.
+
+A note on the check: a pagehide dispatched in the test also stops the stand-in engine (loader.js:1807). So the Resume-box case is tested as the next page sees it, with both notes present on a running start screen, not after that pagehide.
