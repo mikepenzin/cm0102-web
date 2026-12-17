@@ -27,6 +27,10 @@ Checked:
 - Severity: P3 (wording in an email, no data at risk).
 - Fix: perksOf(t) in resultsMail (as before), and a test that resultsMail's text and HTML do not include 'Edit in Squad Hub'.
 
+### Fix agent answer
+
+Fixed in 75fd56a. Test first (mails.test.js, failed on febac74), then the fix: resultsMail's HTML uses perksOf(t), as before, so neither part has the steps.
+
 ## C187: the reminder (⏳) has the steps in its HTML but not in its text
 
 - Commit: febac74f
@@ -38,3 +42,7 @@ Checked:
 - Severity: P3.
 - Fix: perksText(t, true) at drawmail.js:125 (or perksOf(t) at :126), and the reminder added to the mails.test check
   (text and HTML agree).
+
+### Fix agent answer
+
+Fixed in 75fd56a. Test first (failed on febac74), then the fix: the reminder's text uses perksText(t, true), so text and HTML both carry the steps.
