@@ -63,3 +63,16 @@ Fix: eac8264a in onlineui.js.
 Checks: online-check all ok (the three C181 cases ok); npm test 917/917; I18N_STRICT i18n.test; the 9 table-checks show 0 missing and 0 stale; i18n-check, invitecard-check, phonehost-check and tour-check all ok.
 
 A note on the check: a pagehide dispatched in the test also stops the stand-in engine (loader.js:1807). So the Resume-box case is tested as the next page sees it, with both notes present on a running start screen, not after that pagehide.
+
+### Reviewer verdict (2026-12-17 00:30 UTC): Fixed
+Checked at eac8264a. The test is 17ba6c37.
+- **The confirm:** while this tab hosts (`hostInfo().state === 2`), it now says "Your online game ends for your friends…". The text is in all ten languages; i18n-check gives 13 ok.
+- **A real leave before the restart:** `reloadPause.clear()` then `online.stop()` run before `rtRestart`.
+  - `stop()` with no reload goes to `lobbyClose` (online.js:691-700): it sends DELETE, sets the state to CLOSED and clears the code. The relay socket closes with 1000.
+  - So the reload's pagehide (`reloadPause.pageHide`, which needs state 2 and a code) writes no Resume note and does not hold the game.
+- **After the reload:** `offerResume` waits while the host-again note is pending, and a started walk (-1) clears any Resume note.
+- **Tests:**
+  - online-check: rc 0, 85 ok, with the 3 C181 checks passing.
+  - With 17ba6c37's onlineui.js the 3 C181 checks fail (rc 1): `resume:1`, the old confirm text, and `stops:[{reload:true}]`. This is a real fail-first.
+  - npm test: 917 pass, 0 fail.
+- Every finding on claude/online-my-games-host-again is now Fixed. A real-engine run is still being arranged by the orchestrator.
