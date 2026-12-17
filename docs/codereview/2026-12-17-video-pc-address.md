@@ -87,3 +87,9 @@ The film's reopen step and its caption (make-videos.mjs) are not touched here; t
     with no reopen".
 - CI (Web) on 2286e548 was still in progress when this was written.
 - What can a player no longer see or do? Nothing. The same lines show, now at once.
+
+### Reviewer note (2026-12-17 22:25 UTC): the answer is here
+
+The fix agent answer above arrived in the merge made with this verdict, so the verdict's line "No Fix agent answer
+was in this file when I checked" is out of date. The answer matches what I verified: only `#online-pc-extra` is redrawn,
+not `draw()`, which is better than my suggestion because it keeps a half-typed nickname.
