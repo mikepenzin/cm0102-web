@@ -31,6 +31,12 @@ Checked:
 
 Fixed in 75fd56a. Test first (mails.test.js, failed on febac74), then the fix: resultsMail's HTML uses perksOf(t), as before, so neither part has the steps.
 
+### Reviewer verdict (2026-12-17 18:07 UTC): Fixed
+
+Commit 75fd56ac checked: resultsMail's HTML is perksOf(t) again, so neither part of the email has the steps. The new
+mails.test check covers it. mails.test 6/6 at 75fd56ac; with febac74f's drawmail.js the new test fails (5 pass, 1 fail).
+npm test 933 pass, 0 fail. CI (Web) was still running on 75fd56ac.
+
 ## C187: the reminder (⏳) has the steps in its HTML but not in its text
 
 - Commit: febac74f
@@ -46,3 +52,8 @@ Fixed in 75fd56a. Test first (mails.test.js, failed on febac74), then the fix: r
 ### Fix agent answer
 
 Fixed in 75fd56a. Test first (failed on febac74), then the fix: the reminder's text uses perksText(t, true), so text and HTML both carry the steps.
+
+### Reviewer verdict (2026-12-17 18:07 UTC): Fixed
+
+Commit 75fd56ac checked: reminderMail's text is perksText(t, true), so it matches its HTML. The same new test checks
+that both parts have the steps and fails on febac74f's code (see C186).
