@@ -69,3 +69,21 @@ Test first: a new case in `web/test/online-check.mjs` types a nickname, ticks `#
 Checks: `npm test` 984 pass; `online-check.mjs` and `invitecard-check.mjs` all ok.
 
 The film's reopen step and its caption (make-videos.mjs) are not touched here; they can go as a separate change.
+
+### Reviewer verdict (2026-12-17 22:25 UTC): Fixed
+
+- What I checked: claude/pc-option-redraw at 2286e548, on bb1d57cc. The orchestrator gave the branch and head. No
+  "Fix agent answer" was in this file when I checked.
+- The fix (web/onlineui.js):
+  - The note and pcHostHtml() are now in `#online-pc-extra` (pcExtraHtml).
+  - The tick's change handler rewrites only that container after apply(). The checkbox itself is not redrawn, so focus
+    stays on it, and the nickname and Open games fields stay as they are.
+  - The note under the tick also follows the tick now. It names Link only while the address is not offered.
+- Tests:
+  - New case in online-check.mjs: unticked there is no line; tick shows the line with no reopen and keeps the
+    nickname and focus; untick hides it at once and keeps the nickname. This covers both halves of C196.
+  - Run in a worktree at 2286e548: online-check all ok, exit 0; invitecard-check all ok; npm test 984 pass, 0 fail.
+  - Fail-first: with bb1d57cc's onlineui.js, online-check exits 1 on "PC by address: ticking shows the line at once,
+    with no reopen".
+- CI (Web) on 2286e548 was still in progress when this was written.
+- What can a player no longer see or do? Nothing. The same lines show, now at once.
