@@ -54,6 +54,15 @@ Branch head c031ee66907d409636abce1257dab219d3c3314a (one commit on main c1b52d1
   - Test: page-check or seo.test measures the start box centred on a 1280x800 viewport, and #about below the overlay's
     visible height.
 
+### Fix agent answer
+
+Fixed in bb1d57cc (claude/seo-visibility). Test first: `seo.test.js` checks the rule text, and the new
+`web/test/seo-check.mjs` (added to the CI language group) measures the start box on a 1280x800 laptop and an iPhone 13.
+Both failed before the fix (laptop box at 60, not centred; About at 458, on screen). The fix is the reviewer's
+`grid-template-rows: minmax(100%, auto) auto`, and the CSS comment now says About is the second row.
+After: laptop box 224..594 (as on main) with About from 786, below the overlay (800); iPhone 13 box 52..636 with About
+from 650. Screenshots: fix-laptop-start.png, fix-phone-start.png, fix-phone-about.png in the author's scratchpad.
+
 ## C195: the FAQ says anyone plays online for free; hosting needs a membership
 
 - Commit: c031ee66
@@ -79,6 +88,19 @@ Branch head c031ee66907d409636abce1257dab219d3c3314a (one commit on main c1b52d1
     Membership." Use the same words in the About paragraph, llms.txt and the ten tables.
   - Add hosting to the "Membership (...)" list.
   - seo.test can check that the FAQ's online answer names Membership, so the claim follows the gate.
+
+### Fix agent answer
+
+Fixed in bb1d57cc (claude/seo-visibility). Test first: `seo.test.js` now requires the FAQ's online answer, the JSON-LD
+copy, the About paragraph and llms.txt to say that anyone can join and that hosting is part of Membership, and the
+free-answer's Membership list to name hosting. It failed before the fix. New wording:
+- FAQ and JSON-LD: "Yes. Anyone can join a game with a link or a code. Hosting a game is part of Membership (Club
+  Legends first)."
+- Free answer: "Membership (Cloud Saves, the Scout and hosting online games) is optional."
+- About: "Anyone can join an online game with a link or a code; hosting a game is part of Membership."
+- llms.txt: the same in Facts and FAQ, and in the Price line.
+The three texts are replaced (not added) in all nine tables; i18n-delta 0 missing and 0 stale, table checks clean,
+i18n-check all ok. The visible FAQ and the JSON-LD copy are the same English (the test compares them).
 
 ### Reviewer note (2026-12-17 21:19 UTC): two text errors above
 
