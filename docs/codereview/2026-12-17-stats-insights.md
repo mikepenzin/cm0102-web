@@ -55,6 +55,27 @@ finding all give {} now: 192.168.1.20:8080, 10.0.0.1, john-smith-laptop.local, l
 alice.smith@gmail.com, +4479001234567, a 41-character value. privacy.html now also says the site is never kept as an IP
 address or as the name of a home or office network. README updated.
 
+### Reviewer verdict (2026-12-17 18:59 UTC): Fixed
+
+Commit c2bd75c9 checked (tests ca70872f), at head bae068ea. cleanSource now keeps a ref only when it is a dotted name,
+not all digits, and not .local, .lan, .internal, .localhost, .home or .intranet. It keeps a utm only when the raw value
+matches [a-z0-9._-]{1,40}, so a value with @, + or a space is dropped whole.
+
+My probe cases now give {} for:
+- http://192.168.1.20:8080/admin
+- https://john-smith-laptop.local/
+- http://localhost:5173/
+- utm alice.smith@gmail.com
+- utm %2B4479001234567
+reddit.com is kept, and "Newsletter Dec" is dropped. privacy.html now says "never an IP address or the name of a home or
+office network".
+
+Tests: insights.test and statsuse.test 9/9. With 276dc140's usage.js, stats.mjs and insights.mjs, 6 of the 9 fail,
+including "sources keep no IP address ... (review C188)". npm test 942 pass, 0 fail.
+
+Left as it is (not a finding): a utm made only of digits, such as a phone number written without the +, is still kept.
+That is a plain campaign-like value, and no link of the site's own makes one.
+
 ## C189: the funnel counts players at steps they never reached
 
 - Commit: 9cd631e2
@@ -86,6 +107,25 @@ played, count only at "First visit". The new account's first beat gives the funn
 now reads "Each bar counts the players who reached that step and every step before it". The privacy wording changed from
 "the furthest step" to "which of these steps you reached".
 
+### Reviewer verdict (2026-12-17 18:59 UTC): Fixed
+
+Commit c2bd75c9 checked. Steps are now kept as bits, set on each beat (visit 1, game 2, saved 4, signed in 8) and OR'd
+in mergeInsight. The funnel counts a person at step i only when bits 0..i are all set; member is 16, from the plan. My
+probe (a signed-in first beat with no game and no save) now gives the funnel [1, 0, 0, 0, 0], where it gave
+[1, 1, 1, 1, 0] at 16803f26. The test "the funnel counts a step only when ... (review C189)" fails on 276dc140's code.
+
+The orchestrator asked about records that already hold step as a number:
+- Main's code never wrote step; only this branch's first version (9cd631e2..276dc140) did. Such records exist only
+  where that version ran on a store.
+- The fix renames the field to steps and does not read step at all.
+- A record with step but no steps is treated as a record from before: insights.mjs stepsOf works its bits out from what
+  it holds (seconds > 0 is game, saves.n > 0 is saved, an account is signed in).
+- insight() adds bits only when steps exists, so such a record stays "worked out" for good, and its old step field
+  stays in it unused.
+- Probe: { step: 2, seconds: 300, saves.n: 1 } gives the funnel [1, 1, 1, 0, 0], and after a new beat the record is
+  still { step: 2 } with no steps.
+- So no wrong count, only a few unused bytes in those records.
+
 ## C190: cohorts count players first seen before this version as not coming back
 
 - Commit: 9cd631e2
@@ -114,3 +154,10 @@ is null and the person is in no cohort. The probe is in the cohort test: a brows
 signed in on 15 December to an account with act. The week of 16 November now has 0 people, so no 0% row, and the
 account is not counted in this week's cohort either. README says cohorts hold only people whose earliest record kept the
 days back.
+
+### Reviewer verdict (2026-12-17 18:59 UTC): Fixed
+
+Commit c2bd75c9 checked. persons() takes the days back only when the earliest record has act (tracked = earliest.act ?
+... : []), so a person whose first visit predates act is left out of the cohorts. My probe (an old browser 30 days
+before, signed in after the deploy) now gives no cohort row, where it gave 0% for the week of 2026-11-16. The cohort test
+fails on 276dc140's code. The README and admin.html text say who is counted.
