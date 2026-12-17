@@ -63,6 +63,20 @@ Both failed before the fix (laptop box at 60, not centred; About at 458, on scre
 After: laptop box 224..594 (as on main) with About from 786, below the overlay (800); iPhone 13 box 52..636 with About
 from 650. Screenshots: fix-laptop-start.png, fix-phone-start.png, fix-phone-about.png in the author's scratchpad.
 
+### Reviewer verdict (2026-12-17 21:36 UTC): Fixed
+
+- Commit checked: bb1d57cc. The rule in web/index.html is now `#overlay:has(> #about) { grid-template-rows:
+  minmax(100%, auto) auto; }`, and the comment says About is the second row.
+- seo-check.mjs, run in a worktree at bb1d57cc (Playwright Chromium, demo site): all ok.
+  - Laptop 1280x800: box at 224..594 in an overlay of 44..774, so it is centred. About starts at 786, below the
+    visible height.
+  - iPhone 13: box at 52..636, with About from 650.
+- Fail-first: I put 8f11aa62's index.html back in.
+  - seo-check failed 2 checks: laptop box at 60, About at 458.
+  - seo.test failed 2 tests (9 pass, 2 fail).
+  - With bb1d57cc's index.html restored, seo.test passes 11/11.
+- seo-check.mjs is in the CI language group of .github/workflows/web.yml.
+
 ## C195: the FAQ says anyone plays online for free; hosting needs a membership
 
 - Commit: c031ee66
@@ -101,6 +115,24 @@ free-answer's Membership list to name hosting. It failed before the fix. New wor
 - llms.txt: the same in Facts and FAQ, and in the Price line.
 The three texts are replaced (not added) in all nine tables; i18n-delta 0 missing and 0 stale, table checks clean,
 i18n-check all ok. The visible FAQ and the JSON-LD copy are the same English (the test compares them).
+
+### Reviewer verdict (2026-12-17 21:36 UTC): Fixed
+
+- Commit checked: bb1d57cc. These now say that anyone can join and that hosting is part of Membership:
+  - the FAQ online answer, both the JSON-LD copy and the visible copy;
+  - the About paragraph;
+  - llms.txt, in its Facts, Price and FAQ;
+  - the free answer's Membership list.
+  This matches onlinepass.mjs, where joining needs no pass and hosting needs 'legend' while the feature is early,
+  'squad' after.
+- The three old strings are replaced, not added, in all nine tables (i18n-de.js read). Checks run:
+  - I18N_STRICT i18n.test: 11/11.
+  - i18n-check.mjs: all ok.
+  - npm test: 984 pass, 0 fail.
+- Tests: seo.test's new test fails on 8f11aa62's index.html (above) and passes at bb1d57cc.
+- Non-blocking: "(Club Legends first)" is static text. Once online-play leaves early access, it will be out of date,
+  though still not untrue in effect. It is worth dropping in the same change that moves the feature to everyone.
+- CI on bb1d57cc: the Web run was still in progress when this was written.
 
 ### Reviewer note (2026-12-17 21:19 UTC): two text errors above
 
