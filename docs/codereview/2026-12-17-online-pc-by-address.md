@@ -177,3 +177,29 @@ The author's tests cover no pass, another account's pass, a host pass in its pla
 Left as it is (not a finding): a game that was turned on with a valid pass keeps pcAddress until the host changes it,
 even after the pass runs out or the account's level drops mid-game. The Open games listing behaves the same, and the
 host's next registration asks for a new pass.
+
+### Reviewer note (2026-12-17 20:44 UTC): the merge of origin/main (68ee12ab) and dropInvite
+
+Head 68ee12ab103c753a6b467f8f8f1940b4256870ca. Its parents are 7a64c088 (spec and screenshots) and c1b52d19 (main,
+with stale-join-code).
+- **The merge:** onlineui.js keeps both inviteCard branches: the reload's backCard (stale-join-code) and the PC card
+  (online-invite-pc-go, pcCardHtml). online.js keeps the link code, joinedCode, onInviteGone on unknown_game and the PC
+  calls. No conflict marker is left. The nine translation tables have 1,761 keys each. I18N_STRICT i18n.test 11/11;
+  i18n-check all ok.
+- **dropInvite** now calls cfg.onInviteGone(c) when there was an invite. The page wires that to
+  inviteForget(tabStorage), which removes the one note key without looking at the code. Can it clear the "Back to the
+  online game" note of a different game? No. Within one page the note is always about cfg.invite, or there is none:
+  - takeInvite sets the note only for this load's own ?join code, which becomes cfg.invite. A pending note it restores
+    is that code too.
+  - The reload's way back ("back") is taken off as the page starts, and that load has no joinCode, so no invite card
+    and no PC arming, so no dropInvite.
+  - joinWatcher renews a taken note only when its code matches the live joined game.
+  - Back, Join, Open games and a rejoin all load a new page.
+  So the note dropInvite removes is the dropped invite's own: pending, or taken if the engine had already walked to
+  it. Removing it is what the friend chose by moving to the PC game.
+- **Hardening, optional:** onInviteGone gets the code but inviteForget ignores it. Removing the note only when its
+  code matches would keep this true if a later change lets two codes meet in one page.
+- **Tests at 68ee12ab:** npm test 973 pass, 0 fail, including onlinepage.test "dropInvite ... its note in the tab goes
+  too". online-check all ok, including the reload's choice and Back.
+
+No new finding. The branch's findings (C192, C193) stay Fixed.
