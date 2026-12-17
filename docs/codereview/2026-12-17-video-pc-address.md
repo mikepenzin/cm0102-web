@@ -93,3 +93,17 @@ The film's reopen step and its caption (make-videos.mjs) are not touched here; t
 The fix agent answer above arrived in the merge made with this verdict, so the verdict's line "No Fix agent answer
 was in this file when I checked" is out of date. The answer matches what I verified: only `#online-pc-extra` is redrawn,
 not `draw()`, which is better than my suggestion because it keeps a half-typed nickname.
+
+### Reviewer note (2026-12-17 23:29 UTC): claude/video-pc-no-reopen @ 81742a61 (light pass, no findings)
+
+- 75afa3cf, web/test/make-videos.mjs (pcAddressVideo): the close and reopen step and its caption are gone. The film
+  now waits for `#online-pc-line` right after the tick. The C196 fix (2286e548) is on main, so the wait holds. This is
+  test tooling only; no page file changes.
+- 81742a61, docs/videos/online-pc-address.mp4: 62.3 s, 1920x1080, h264 with aac.
+  - I made a contact sheet of one frame every 3 s. The address line shows in the same window right after "Step 1:
+    tick", with no reopen. The other steps are as before: the invite card, Join from the PC game, the address, Network
+    Play, Join Network Game, 203.0.113.7 typed.
+- Non-blocking: the file is now 18.0 MB at 2.3 Mbit/s. The first version was 5.2 MB, re-encoded at 0.6 Mbit/s
+  (89cb721a). Every version stays in the git history. Re-encoding this one the same way would save about 13 MB before
+  it reaches main.
+- What can a player no longer see or do? Nothing.
