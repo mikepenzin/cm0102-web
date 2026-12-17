@@ -126,3 +126,28 @@ Still wrong, with the fix:
 A smaller point, not blocking: the 2 minutes count from the last second the link was live. If the friend's relay link
 ends with the engine's failure, and the friend reads the error box for over 2 minutes before "Start again", no card is
 offered. If that matters, start the clock when the page leaves (pagehide) rather than when the game was last seen.
+### Reviewer verdict (2026-12-17 19:55 UTC): Fixed
+
+The head is 3845d54b500fd6c914446bfe41a4b9f1295c8868 (3845d54b on top of 9106b831). It closes the one path my
+19:25 verdict left Open.
+
+- **"Open in a new tab"** and **the hop** now build their address with withBack(..., wayBack(tabStorage)). While the tab
+  is in a live joined game, the new page's address carries ?back=CODE (and via=open), never ?join. takeInvite turns
+  back into the choice card, removes join, via and back from the address, and drops the tab's note. So the choice is
+  offered once and never walks.
+  - page-check at 3845d54b: "Open in a new tab: ... (with the way back to a joined online game, C191, never a join)"
+    ok, with window.open("http://127.0.0.1:8097/?back=K7M2Q9RT", "_blank", "noopener"). 0 FAIL.
+  - With 9106b831's invitenote.js and loader.js swapped in, the same check FAILs: window.open gets the bare address.
+- **"Start again"** in the same tab (location.reload) uses the tab's note. Through the hop, it uses ?back=. The hop
+  removes only "fresh" at the module top, so back reaches takeInvite.
+- **A manual reload:** as checked at 9106b831, the choice is offered once, Not now is kept, and nothing walks.
+- **Tests:** invitenote.test and onlinepage.test 42/42. npm test 950 pass, 0 fail. online-check all ok, including "a
+  restart that carries the way back (?back=): the choice, and the address loses it". invitenote.test fails on
+  9106b831's invitenote.js (wayBack and withBack are missing).
+- **What can a player no longer see or do?** On main, a friend's reload or restart went back into the host's game by
+  itself. Now it asks first. That is the owner's decision, relayed by the orchestrator. Nothing else is taken away.
+- **Not run here:** the real-engine runs (browser_two_pages, browser_reload_resume, browser_host_again), which the
+  orchestrator is running.
+- **The point I raised at 19:25 still holds, not blocking:** the 2-minute live limit counts from the last second the
+  link was live. A friend who reads the error box longer than that before "Start again" gets no card, if their link
+  ended with the engine.
