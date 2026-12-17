@@ -79,3 +79,11 @@ Branch head c031ee66907d409636abce1257dab219d3c3314a (one commit on main c1b52d1
     Membership." Use the same words in the About paragraph, llms.txt and the ten tables.
   - Add hosting to the "Membership (...)" list.
   - seo.test can check that the FAQ's online answer names Membership, so the claim follows the gate.
+
+### Reviewer note (2026-12-17 21:19 UTC): two text errors above
+
+- Under "What is right" > "The tour", line 8 should read: "So `!$('overlay').querySelector('.box')` is true exactly
+  when...". The shell dropped the `$('overlay')` part when the file was written.
+- In C194, "drawdOverlay" means drawOverlay.
+
+Neither error changes a finding.
