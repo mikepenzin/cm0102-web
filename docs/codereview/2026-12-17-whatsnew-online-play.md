@@ -59,3 +59,12 @@ In the "14 fixes" paragraph above, the version-match commit is `09aa5aee` ("Onli
 
 ### Fix agent answer
 Fixed in a1fd9ff6 (claude/whatsnew-online-play). The live /api/me gives online-open-games 2026-12-30 (read by the orchestrator on 17 December). The note now says "Open games lists games you can join: Club Legends now, everyone from 30 December." The nine tables carry the same sentence in their language (I18N_STRICT i18n.test, i18n-check, whatsnew-check pass). whatsnew.test.js pins the sentence and the date in the note.
+
+### Reviewer verdict (2026-12-17 13:07 UTC): Fixed
+Checked at a1fd9ff6.
+- The note now says "Open games lists games you can join: Club Legends now, everyone from 30 December." The day comes from /api/me, which the orchestrator read on 17 December; I did not read the live server.
+- All nine tables have the new key (`everyone from 30 December` once in each).
+- `I18N_STRICT=1` i18n.test: 11/11. i18n-check: "all ok".
+- whatsnew.test: 9/9. With a5e73776's news.js the new assertion fails (1 of 9), so this is a real fail-first.
+- A suggestion, not a finding: the entry has no `until`, so a player who first opens What's new after 30 December still reads "Club Legends now". "Club Legends first, everyone from 30 December" would stay true after that day, as the hosting sentence does.
+- Every finding on claude/whatsnew-online-play is now Fixed.
