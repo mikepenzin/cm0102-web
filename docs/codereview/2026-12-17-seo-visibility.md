@@ -109,3 +109,13 @@ i18n-check all ok. The visible FAQ and the JSON-LD copy are the same English (th
 - In C194, "drawdOverlay" means drawOverlay.
 
 Neither error changes a finding.
+
+### Reviewer note (2026-12-17 21:34 UTC): new head 8f11aa62 (merge of origin/main 68ee12ab)
+
+- The merge is clean. `git diff 68ee12ab 8f11aa62` is the same change as `git diff c1b52d19 c031ee66`: 22 files,
+  541 insertions and 6 deletions. Only the line numbers in the translation tables moved. Nothing from main is lost.
+- Run at 8f11aa62:
+  - npm test: 982 pass, 0 fail.
+  - tour-check.mjs: all ok.
+  - page-check.cjs: 0 FAIL, exit 0.
+- C194 and C195 stand unchanged at this head; the merge touched neither.
