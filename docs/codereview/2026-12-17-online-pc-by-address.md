@@ -95,6 +95,29 @@ Fixed. First the failing test (97025f75), then the fix (92bfbb46).
 - Side effect: the per-minute rate now counts armed connections only. The connection-limits test was changed to match
   (a `connRate` override, armed connections up to the limit, then refused).
 
+### Reviewer verdict (2026-12-17 20:34 UTC): Fixed
+
+Commit 92bfbb46 checked (tests 97025f75), at head 92bfbb46c45231e86131eb041a13a0e03f3ea6e1. start() now ends a
+connection whose address has no arming before countOf, so nothing is recorded for it.
+
+My probe from the finding, at 92bfbb46: 20,000 connections from distinct 10.x.y.z addresses with only a PROXY line
+leave counts {"arms":0,"addresses":0,"open":0}, and mayArm of a fresh address is true. Before the fix it was 20000 and
+false.
+
+The orchestrator asked whether a flood of unarmed connections is still cheap to stop:
+- 500 parallel connections from one address each closed within 60 ms (the longest), leaving no record and no open slot.
+- On Fly the PROXY line comes first, so an unarmed connection lives only as long as one parse, and can never hold one
+  of the 300 slots.
+- The per-minute rate now counts only connections from armed addresses. An attacker who could arm their own address
+  (with the game's code and password) still meets 10 a minute and 3 open.
+- The global cap (300, and Fly's hard_limit) still bounds connections that never send a PROXY line, for at most 5 s
+  each (PROXY_MS).
+- So the cost of an unarmed flood is the TCP accept and a 107-byte parse, with no state kept.
+
+Tests: onlinepc.test and onlinepage.test 39/39; npm test 956 pass, 0 fail; tests/online/pc_e2e.mjs "all passed".
+With 0a8630a2's onlinepc.mjs, online.mjs and onlinepass.mjs swapped in, onlinepc.test fails. It fails to load, since
+signPcPass is missing, so that fail-first is weak. My probe above is the direct before-and-after.
+
 ## C193: the early-access gate is only on the page: any host can turn on the PC port for their game
 
 - Commit: 0a8630a2
@@ -135,3 +158,22 @@ Fixed. First the failing test (97025f75), then the fix (92bfbb46).
 - `pc_e2e.mjs` and `onlinepage.test.js` now send the pass.
 - Deploy note: the site (`cm0102-web`) has to carry the new `onlinepass.mjs` for hosts to get a PC pass. Until it
   does, the relay offers the port to no one. That fails closed.
+
+### Reviewer verdict (2026-12-17 20:34 UTC): Fixed
+
+Commit 92bfbb46 checked.
+- onlinepass.mjs adds a PC pass: c1, its own key ('pc'), the same expiry. createOnlinePass gives it beside the host
+  pass only when the account is a Club Legend, or when online-pc-address is no longer early (stillEarly, as for the list
+  pass).
+- online.mjs sets pcAddress to pcAllowed(...) both in register (input.pcAddress) and on the heartbeat. pcAllowed is
+  verifyPcPass(secret, pass, now) === account, the game's own account.
+- So a flag with no pass, with another account's pass, or with a host pass (a different key) leaves pcOffered false,
+  and the arming answers plain_not_allowed.
+- The page (online.js pcFields) sends the pass with pcAddress in the register and in the beat that changes it.
+
+The author's tests cover no pass, another account's pass, a host pass in its place, and a forged pass. They pass at
+92bfbb46 (onlinepc.test 39/39 with onlinepage.test). The weak fail-first is as for C192.
+
+Left as it is (not a finding): a game that was turned on with a valid pass keeps pcAddress until the host changes it,
+even after the pass runs out or the account's level drops mid-game. The Open games listing behaves the same, and the
+host's next registration asks for a new pass.
