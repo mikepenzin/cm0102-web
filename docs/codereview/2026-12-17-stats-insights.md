@@ -44,6 +44,17 @@ Checked and found right:
   intranet names). Optionally also drop .local, .lan and .internal. Keep utm only when the raw value matches
   /^[a-z0-9._-]{1,40}$/i, so a value with @, + or spaces is dropped rather than squeezed. Tests: the cases above give {}.
 
+### Fix agent answer
+
+Fixed. Failing test first: ca70872f, then the fix in c2bd75c9 (test/insights.test.js, "sources keep no IP address, no
+name of a machine and no utm_source that is not a plain name"). `cleanSource` (web/usage.js) now keeps a ref only when
+it is a host name with at least one dot. It drops an all-digits-and-dots name (IPv4) and a name ending in .local, .lan,
+.internal, .localhost, .home or .intranet. A `[::1]` IPv6 host never matched. `utm_source` is kept only when its raw
+value, lowercased, matches `^[a-z0-9._-]{1,40}$`. Otherwise it is dropped whole, never squeezed or cut. The cases in the
+finding all give {} now: 192.168.1.20:8080, 10.0.0.1, john-smith-laptop.local, localhost:5173, intranet, nas.lan,
+alice.smith@gmail.com, +4479001234567, a 41-character value. privacy.html now also says the site is never kept as an IP
+address or as the name of a home or office network. README updated.
+
 ## C189: the funnel counts players at steps they never reached
 
 - Commit: 9cd631e2
@@ -62,6 +73,18 @@ Checked and found right:
   OR the bits in mergeInsight. The funnel then counts `p.steps & (1 << i)`, or "reached this step and all before it".
   Alternatively, label the funnel as "furthest step", not "got at least that far". Test: a signed-in beat with no game
   does not count at "game".
+
+### Fix agent answer
+
+Fixed. Failing test first: ca70872f, then the fix in c2bd75c9. A record keeps `steps`, the steps reached as bits: visit
+1, game 2, saved 4, signed in 8. A new record starts at 1, and each beat ORs in what it shows (stats.mjs insight()).
+`mergeInsight` ORs the two machines' bits. In the merge test, one machine at saved and the other at game give 7, where
+the old max gave the larger of the two. In insights.mjs, member is bit 16, from the plan. The funnel counts a step only
+when that step and every step before it are reached, so it can only go down. For a record from before this change, the
+bits are worked out from what it holds. Tests: a signed-in account with no game and no save, and a member who never
+played, count only at "First visit". The new account's first beat gives the funnel [1, 0, 0, 0, 0]. The admin sentence
+now reads "Each bar counts the players who reached that step and every step before it". The privacy wording changed from
+"the furthest step" to "which of these steps you reached".
 
 ## C190: cohorts count players first seen before this version as not coming back
 
@@ -82,3 +105,12 @@ Checked and found right:
 - Fix: count a person in the cohorts only when their earliest record has act. In persons(), set
   `act: earliest.act ? [...] : null`. Optionally, show no cohort row for weeks before the first day any act was kept.
   Test: the probe above gives no group for the old week.
+
+### Fix agent answer
+
+Fixed. Failing test first: ca70872f, then the fix in c2bd75c9. In insights.mjs persons(), the days back are used only
+when the person's earliest record has `act`: `tracked = earliest.act ? all.filter((r) => r.act) : []`. Otherwise `act`
+is null and the person is in no cohort. The probe is in the cohort test: a browser first seen 17 November with no act,
+signed in on 15 December to an account with act. The week of 16 November now has 0 people, so no 0% row, and the
+account is not counted in this week's cohort either. README says cohorts hold only people whose earliest record kept the
+days back.
