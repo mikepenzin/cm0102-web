@@ -52,3 +52,45 @@ What can a player no longer see or do? See C191.
   join ends when the host leaves or the game is gone, when the join is refused ("Unable To Join"), or when the friend
   leaves. The stale ?join of an old game then never comes back, and a restart mid-game still rejoins. Test: online-check
   takes the invite, marks the join as running, reloads and gets the invite; it ends the join, reloads and gets none.
+
+### Reviewer verdict (2026-12-17 19:25 UTC): Open (one path left: "Open in a new tab")
+
+There is no "Fix agent answer" here yet. The orchestrator asked for the verdict on the new head,
+9106b831ed339f00e49cdb073367218cac34935e (one commit on 636b85bf, the owner's choice).
+
+Checked at 9106b831:
+- **Manual reload during a joined game:** the note follows the game. joinWatcher renews it every second while
+  online.joinedCode() is live, and it lasts LIVE_MS (2 minutes) after the last sign of the game. The next load gets
+  back, not code, so it never walks to the game; it shows "Back to the online game (CODE)" / "Not now: my own games",
+  and the note is removed as it is shown, so it is offered once. The note also goes when the link ends (was live, now
+  not, and the page is not leaving), on onInviteGone (unknown_game for cfg.invite), or when the time runs out.
+  - online-check: "a reload during the joined game: the choice ..." and "Back to the online game: the page loads the
+    invite again" both ok.
+  - With 636b85bf's invitenote.js, loader.js, online.js and onlineui.js swapped in, the first of these FAILs.
+- **Out-of-memory "Start again":** with outOfMemory it goes through hopNow. The hop leaves and comes back in the same
+  tab, and the same origin's sessionStorage stays with the tab. hopNow sets leaving, so the watcher does not drop the
+  note. The way back is offered on return, as long as the link was live within the last 2 minutes.
+- **"Open in a new tab"** (loader.js fail-newtab): **still loses the way back.** It opens
+  `hopAddress() ?? withInvite(location.href, pendingInvite(tabStorage))`. Once the engine has taken the invite,
+  pendingInvite is null for a note marked taken, so the new tab's address has no invite. A tab opened with
+  `noopener` does not get this tab's sessionStorage, so the new tab has no note either.
+  - Checked in Playwright Chromium: after sessionStorage.setItem('k','v'), a window.open(url, '_blank', 'noopener') tab
+    reads null; a tab opened without noopener reads 'v'.
+  - The old tab stops (stopHere). So a friend whose page runs out of memory mid-game and takes "Open in a new tab"
+    lands on their own games with no card. On main, the new tab's address had ?join= and it went back.
+  - hopAddress has the same gap when it is used mid-game, if the hop base is set: withInvite(pendingInvite) passes
+    nothing for a taken note.
+- Tests: invitenote.test and onlinepage.test 41/41; npm test 949 pass, 0 fail; online-check all ok; i18n-check all ok.
+  The real-engine runs are with the orchestrator.
+
+Still wrong, with the fix:
+- Give the new tab the way back in its address, as a back rather than an invite, e.g. ?join=CODE&back=1 (plus
+  via=open). Then make takeInvite turn a back=1 address into back, taking join, via and back out of the address.
+- Build it from the live note in fail-newtab and in hopAddress: export a function that returns liveNote's
+  { code, open }.
+- Test: online-check takes the invite, keeps the link live, runs fail-newtab (or calls the address function) and gets
+  the card, not a walk. And a unit test that takeInvite('?join=X&back=1') gives back and no code.
+
+A smaller point, not blocking: the 2 minutes count from the last second the link was live. If the friend's relay link
+ends with the engine's failure, and the friend reads the error box for over 2 minutes before "Start again", no card is
+offered. If that matters, start the clock when the page leaves (pagehide) rather than when the game was last seen.
