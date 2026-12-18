@@ -66,3 +66,73 @@ uint32_t rt_contract_back(uint32_t bid)
             state, offer ? rd32(g_mem, offer + OFFER_WAGE) : 0u, count);
     return open ? 1u : 0u;
 }
+
+/* The squad status (docs/specs/2026-12-18-contract-back-status.md; tools/recomp/contract_back.py). The talks record of a
+ * player, a manager and his club (CONTRACT_MANAGER +0x28, 0x15 bytes each, +0x2c of them; written by add_talks_record
+ * 0x4c9f60 at 0x4ca11e..0x4ca191) holds the squad status first set in the talks (+0x14) and the day it was set (+0xc).
+ * contract_screens_offer_contract_to_staff 0x4dd0f0 locks the talks to it (0x4dd265..0x4dd2c8, 0x4dda2b..0x4dda52):
+ * the player who said he has no interest as a squad rotation player can only be offered that status again.
+ *
+ * With the option on, for a player being bought and while no contract offer of the club waits for his answer, the
+ * record is left out at 0x4dd265 (as when there is none) and Set Role At Club opens with every status; the status set
+ * there is then written into the record. While an offer waits for his answer, the original's lock stays, on the status
+ * of that offer. With the option off nothing is read or written. */
+#define TALKS 0x28u                  /* CONTRACT_MANAGER: the talks records (0x4ca2af) */
+#define TALKS_COUNT 0x2cu            /* and how many (0x4ca2de) */
+#define TALK_SIZE 0x15u              /* each (0x4ca2c6) */
+#define TALK_STAFF 0u                /* the player's id (0x4ca11e) */
+#define TALK_CLUB 4u                 /* the club's id (0x4ca135) */
+#define TALK_MANAGER 8u              /* the manager's id (0x4ca191) */
+#define TALK_DATE 0xcu               /* the day the status was set, 8 bytes as Date (0x4ca150, copied by 0x417c10) */
+#define TALK_STATUS 0x14u            /* the squad status (0x4ca179) */
+#define TODAY 0xae2c90u              /* the game's date (compared at 0x4dd272) */
+
+/* The club of the human manager playing now, or 0; *manager gets his record. */
+static uint32_t human_club(uint32_t *manager)
+{
+    *manager = rd32(g_mem, MANAGERS + 0x300u * (uint32_t)(int32_t)(int16_t)rd16(g_mem, CURRENT));
+    return *manager ? rd32(g_mem, *manager + MANAGER_CLUB) : 0;
+}
+
+/* 1 when the talks with a player being bought (bid, the TRANSFER_OFFER*) are open to a new squad status: the option on,
+ * the bid for this player, and no offer of the club waiting for his answer (as rt_contract_back: neither state 1 nor 4). */
+static int status_open(uint32_t staff, uint32_t bid, uint32_t club)
+{
+    if (!bid || !staff || !club || rd32(g_mem, bid + BID_STAFF) != rd32(g_mem, staff))
+        return 0;
+    uint32_t count = 0, offer = pending_offer(rd32(g_mem, staff), rd32(g_mem, club), &count);
+    uint32_t state = offer ? rd8(g_mem, offer + OFFER_STATE) : 0;
+    return !offer || state == 1 || state == 4;
+}
+
+uint32_t rt_contract_back_status(uint32_t staff, uint32_t bid_slot)
+{
+    if (!options_bool(OPT_CONTRACT_BACK) || !bid_slot)
+        return 0;
+    uint32_t manager, club = human_club(&manager);
+    if (!status_open(staff, rd32(g_mem, bid_slot), club))
+        return 0;
+    fprintf(stderr, "recomp: contract back: squad status open again\n");
+    return 1;
+}
+
+void rt_contract_back_status_set(uint32_t staff, uint32_t bid, uint32_t status)
+{
+    if (!options_bool(OPT_CONTRACT_BACK))
+        return;
+    uint32_t manager, club = human_club(&manager);
+    if (!manager || !status_open(staff, bid, club))
+        return;
+    uint32_t cm = rd32(g_mem, CONTRACT_MANAGER), talks = rd32(g_mem, cm + TALKS), n = rd32(g_mem, cm + TALKS_COUNT);
+    for (uint32_t i = 0; talks && i < n; ++i) {
+        uint32_t t = talks + TALK_SIZE * i;
+        if (rd32(g_mem, t + TALK_STAFF) == rd32(g_mem, staff) && rd32(g_mem, t + TALK_CLUB) == rd32(g_mem, club) &&
+            rd32(g_mem, t + TALK_MANAGER) == rd32(g_mem, manager)) {
+            wr8(g_mem, t + TALK_STATUS, (uint8_t)status);
+            wr32(g_mem, t + TALK_DATE, rd32(g_mem, TODAY));
+            wr32(g_mem, t + TALK_DATE + 4u, rd32(g_mem, TODAY + 4u));
+            fprintf(stderr, "recomp: contract back: squad status set %u\n", status & 0xffu);
+            return;
+        }
+    }
+}

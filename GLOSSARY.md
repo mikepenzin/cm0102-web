@@ -479,7 +479,7 @@ How Player History's career list shows a player's appearances (option `history_a
 _Avoid_: combined apps, apps total
 
 **Contract back**:
-Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. Off by default.
+Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And while no offer of yours waits for his answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit
 
 **Hidden value**:

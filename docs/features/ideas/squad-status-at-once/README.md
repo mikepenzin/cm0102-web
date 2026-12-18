@@ -2,6 +2,9 @@
 
 Feature · Asked for by players (to build) · size S (days) · folder `squad-status-at-once`
 
+**Done for a player being bought** (18 December 2026): part of the option `contract_back`,
+`docs/specs/2026-12-18-contract-back-status.md`. Renewals and free agents keep the original's lock.
+
 ## What it gives
 
 In contract talks, the manager can change the squad status he offers (to Squad Rotation, say) and offer again at once,

@@ -173,6 +173,7 @@ int main(void)
     CHECK(strstr(get(), "board_allows_any_fee = on stops your board cancelling your transfers") != NULL);
     CHECK(strstr(get(), "\ncontract_back = off\n") != NULL);
     CHECK(strstr(get(), "contract_back = on lets you go back to a contract you offered a player you are buying") != NULL);
+    CHECK(strstr(get(), "Offer Contract lets you choose another one at once") != NULL);
     CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
     CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
