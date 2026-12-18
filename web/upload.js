@@ -12,7 +12,7 @@
 import { DATA_SET_FILES } from './dataset.js';
 import { SAVE_HEADER, saveProblem } from './saves.js';
 import { readyTactic, tacticName } from './tactics.js';
-import { readyTraining } from './userfiles.js';
+import { readySearch, readyTraining } from './userfiles.js';
 import { PACKED_PIECE, zipBlobEntries, zipBlobEntry, zipStreamEntry } from './zip.js';
 import { pieceStream } from './disk.js';
 
@@ -77,12 +77,12 @@ async function firstBytes(stream, n) {
   return out.subarray(0, got);
 }
 
-// The upload sorted: { saves: [{ name, size, blob(), stream?(), from? }], tactics: [{ name, bytes }], training: [{ name,
-// bytes }] (a zip's training schedules, userfiles.js), notes: [text], why: text or null }.
+// The upload sorted: { saves: [{ name, size, blob(), stream?(), from? }], tactics: [{ name, bytes }], training, searches: [{ name,
+// bytes }] (a zip's training schedules and searches, userfiles.js), notes: [text], why: text or null }.
 // why: why nothing in it was taken, with what to do. For the page's translation: noteKeys ([{ key, vars }], one per
 // note), whyKey and whyVars.
 export async function sortUpload(file, depth = 0) {
-  const out = { saves: [], tactics: [], training: [], notes: [], noteKeys: [], why: null, whyKey: null, whyVars: undefined };
+  const out = { saves: [], tactics: [], training: [], searches: [], notes: [], noteKeys: [], why: null, whyKey: null, whyVars: undefined };
   const head = new Uint8Array(await file.slice(0, Math.max(SAVE_HEADER, 4096)).arrayBuffer());
   if (file.size === 0) return refuse(out, saveProblem(head, 0));
 
@@ -93,17 +93,20 @@ export async function sortUpload(file, depth = 0) {
     const files = entries.filter((e) => !e.name.endsWith('/'));
     for (const e of files) {
       if (/\.sav$/i.test(e.name) && !/(^|\/)backups\//i.test(e.name)) out.saves.push({ name: base(e.name), size: e.size, blob: () => zipBlobEntry(file, e), stream: () => zipStreamEntry(file, e), from: 'zip' });
-      else if (e.size >= 0x400 && e.size <= 0x10000 && !/(^|\/)backups\//i.test(e.name)) {      // a tactic, whatever its name
-        const t = readyTactic(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
-        if (!t.why) out.tactics.push({ name: tacticName(e.name, new Set()), bytes: t.bytes });
-      } else if (e.size < 0x400 && /\.tsh$/i.test(e.name)) {                          // a training schedule (Download all's training/)
+      else if (e.size < 0x400 && /\.tsh$/i.test(e.name)) {                          // a training schedule (Download all's training/)
         const r = readyTraining(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
         if (!r.why) out.training.push({ name: base(e.name), bytes: r.bytes });
+      } else if (e.size <= 4 << 20 && /\.pls$/i.test(e.name)) {                           // a search (Download all's search/)
+        const r = readySearch(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
+        if (!r.why) out.searches.push({ name: base(e.name), bytes: r.bytes });
+      } else if (e.size >= 0x400 && e.size <= 0x10000 && !/(^|\/)backups\//i.test(e.name)) {      // a tactic, whatever its name
+        const t = readyTactic(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
+        if (!t.why) out.tactics.push({ name: tacticName(e.name, new Set()), bytes: t.bytes });
       }
     }
     const setFiles = files.filter((e) => SETS.has(base(e.name).toLowerCase())).length;
     if (setFiles >= 3 && out.saves.length) note(out, { key: '{name} also holds a data set: upload it under Data sets below to play with it', vars: { name: file.name } });
-    if (!out.saves.length && !out.tactics.length && !out.training.length) {
+    if (!out.saves.length && !out.tactics.length && !out.training.length && !out.searches.length) {
       const names = files.slice(0, 5).map((e) => base(e.name)).join(', ');
       refuse(out, text(setFiles >= 3
         ? { key: 'it holds a data set (the game\'s database), not a saved game: upload it under Data sets below' }

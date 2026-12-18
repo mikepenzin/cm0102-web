@@ -11,7 +11,9 @@
 //   reads 5 + 12 + 1 + 2 + 17 bytes (save_to_file 0x8b53d0 writes 143 bytes in all): names and intensities, no people.
 // - Searches and short lists, search\*.pls (Save Scout / Staff Search 0x813052 and search_screens 0x80eb00). The game
 //   takes a file whose 0x16B-byte header starts with the dword 0x24A9E and the byte 1, byte 5 its kind (1 short list
-//   at 0x7bd01f, 3 staff search at 0x7bd19f) (player_search_read_file_header 0x7bcee0: 0x7bcfcb, 0x7bcfde, 0x7bcff0). At
+//   at 0x7bd01f, 2 quick search at 0x7bd0df, 3 staff search at 0x7bd19f, 4 the search screens' player searches at
+//   0x7bd25f, as PLAYER_SEARCH::PLAYER_SEARCH writes it at 0x7ae432; review C197) (player_search_read_file_header
+//   0x7bcee0: 0x7bcfcb, 0x7bcfde, 0x7bcff0). At
 //   +0x134 the file keeps the password of the manager who saved it (empty without one): the Load list compares it with
 //   the manager's (HUMAN_MANAGER::get_password 0x5fde40, at 0x7bd04d..0x7bd083), so the game asks for it itself. A search
 //   holds its results, people of the game it was made in; PLAYER_SEARCH::load_from_file 0x7b2bf0 drops the invalid ones
@@ -20,7 +22,8 @@
 //   game only writes them: Download and Delete.
 //
 // The folders are in the browser's storage with the rest of the user folder (loader.js mounts /user); Download all
-// takes them (saves.js allFiles), and a zip's training/ comes back through Upload a save (upload.js). No cloud sync:
+// takes them (saves.js allFiles), and a zip's training/ and search/ come back through Upload a save (upload.js; print/
+// does not: the game never reads a printout). No cloud sync:
 // a later decision (the owner, 18 December 2026).
 //
 // No i18n.js here (upload.js imports this module, and the server imports upload.js): the panel gets the page's t.
@@ -48,7 +51,7 @@ export function readySearch(bytes) {
   if (bytes.length < SEARCH_HEADER) return refusal({ key: 'it is too short to be a search of CM 01/02' });
   if (bytes.length > LARGEST.searches) return refusal({ key: 'it is too large to be a search of CM 01/02' });
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (dv.getUint32(0, true) !== SEARCH_MAGIC || bytes[4] !== 1 || bytes[5] < 1 || bytes[5] > 3) return refusal({ key: 'it is not a search of CM 01/02' });
+  if (dv.getUint32(0, true) !== SEARCH_MAGIC || bytes[4] !== 1 || bytes[5] < 1 || bytes[5] > 4) return refusal({ key: 'it is not a search of CM 01/02' });
   let password = false;
   for (let i = 0; i < PASSWORD_ROOM && bytes[PASSWORD_AT + i]; i++) password = true;
   return { bytes, kind: bytes[5], password };

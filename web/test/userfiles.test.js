@@ -40,6 +40,9 @@ test('a search or short list is taken with its kind; a manager\'s password is no
   assert.equal(r.kind, 1);
   assert.equal(r.password, false);
   assert.equal(readySearch(search({ kind: 3, password: 'secret' })).password, true);
+  // Review C197: the search screens save and load kind 4 (player_search_filter_scout_search_file 0x7bd250, push 4 at
+  // 0x7bd25f; PLAYER_SEARCH::PLAYER_SEARCH writes 4 at 0x7ae432), the commonest search; 2 is a quick search (0x7bd0df).
+  for (const kind of [2, 4]) assert.equal(readySearch(search({ kind })).kind, kind);
   assert.match(readySearch(new Uint8Array(200)).why, /too short/);
   assert.match(readySearch(search({ kind: 7 })).why, /not a search/);
   assert.match(readySearch(schedule({ size: 0x200 })).why, /not a search/);
@@ -71,9 +74,11 @@ test('an upload by what it holds: a file under any name, a zip\'s files of the k
   assert.match(r[0].why, /holds no training schedule/);
 });
 
-test('Upload a save: a zip\'s training schedules come back (Download all\'s training/)', async () => {
-  const zip = await writeZip([{ name: 'training/Light.tsh', data: schedule() }, { name: 'training/junk.tsh', data: new Uint8Array(150) }]);
+test('Upload a save: a zip\'s training schedules and searches come back (Download all\'s training/ and search/)', async () => {
+  const zip = await writeZip([{ name: 'training/Light.tsh', data: schedule() }, { name: 'training/junk.tsh', data: new Uint8Array(150) },
+    { name: 'search/Kids.pls', data: search({ kind: 4 }) }, { name: 'search/junk.pls', data: new Uint8Array(600) }]);
   const r = await sortUpload(new File([zip], 'all.zip'));
   assert.equal(r.why, null);
   assert.deepEqual(r.training.map((x) => x.name), ['Light.tsh']);
+  assert.deepEqual(r.searches.map((x) => x.name), ['Kids.pls']);
 });
