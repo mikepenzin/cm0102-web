@@ -69,3 +69,22 @@ test('names of training schedules, searches, tactics and zips go too (a second n
     'userfiles: uploaded 1 training schedule',
   ]);
 });
+
+// Review C201: names with brackets.
+test('names with brackets go whole: tactics, a zip, a save', () => {
+  assert.deepEqual(withoutNames([
+    "page: tactics in the cloud: Jose's 4-3-3 [v2].tct",
+    'page: upload: Matt [backup].zip: it holds no saved game',
+    'page: the vault: Matt [old].sav (1 MB)',
+    'page: uploaded 3 files (from Matt [backup].zip)',
+    'page: tactics: Plan [A].tct here differs from the cloud\'s: it stays as Plan [A] (2).tct',
+    'page: the vault: backups/X [v2].sav (77 MB)',
+  ], []), [
+    'page: tactics in the cloud: [a file]',
+    'page: upload: [a file]: it holds no saved game',
+    'page: the vault: [a save] (1 MB)',
+    'page: uploaded 3 files (from [a file])',
+    "page: tactics: [a file] here differs from the cloud's: it stays as [a file]",
+    'page: the vault: backups/[a save] (77 MB)',
+  ]);
+});

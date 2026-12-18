@@ -90,7 +90,7 @@ export function createTacticSync({ FS, sync, log, account, onChange = () => {}, 
         if (known.has(n) || !c || same(FS.readFile(path(n)), unb64(c.data))) continue;
         const to = freeName(n, new Set([...local.keys(), ...cloud.keys()]));
         FS.rename(path(n), path(to));
-        log(`page: tactics: ${n} here differs from the cloud's: it stays as ${to}`);
+        log('page: tactics: 1 here differs from the cloud\'s: it stays under another name');
         moved++;
       }
       if (moved) local = listLocal();
