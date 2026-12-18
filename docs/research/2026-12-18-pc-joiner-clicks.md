@@ -5,24 +5,24 @@ game, relay, CM01/02.app Link) and said navigation was "double clicking an awful
 handle". Causes (b) and (c) of section 10 of `2026-12-18-pc-profile-nationality.md` are in the standard game's own
 client loop `run_network_client` 0x7fdc00, which we cannot change. This branch does what the host can.
 
-## What the standard game's loop does (from the research notes, not re-read here)
-
-The addresses come from `2026-10-27-network-code-reading.md` (sections 11 and 15),
-`2026-10-13-screen-stack-inventory.md` (opcode 9, case 0x567439) and the section 10 above. This container had no copy of
-the game, so they were not read again for this branch; the change relies on no address of its own, only on the
-packets' framing and opcodes, which the tests below exercise.
+## What the standard game's loop does (re-read in the clean 3.9.68 exe, SHA-256 0c78e7da…, as in manifest.tsv)
 
 - A click is opcode 6 (`Display::send_widget_click` 0x568560, opcode written at 0x5685e4). It carries all the fields of
   the widget under the pointer (`net_scale.c`, get_fields at 0x568713): it names a real widget of the screen the
   joiner shows. So a click cannot be told from its bytes to be the second of one press: the screen it names is the
   new one, and it is valid there.
-- The loop sends a click when the widget under the pressed button differs from the last one it sent (0x7fdf2c). A new
-  screen (opcode 0) does not clear the last one; a poll with the button up does (0x7fe1e8). So a press still down when
-  the next screen arrives clicks that screen too: cause (b).
-- The send clears the Display's ready flag +0x12f551 (0x56948f). Only opcode 3 (draw, 0x565ea6) or opcode 9 (0x567470,
-  case 0x567439: the flag set, a full redraw) set it again, and the loop polls only while it is set (0x7fdef1). The
-  host's game answers every click with opcode 9 alone (5 bytes on the wire, within ms; network note, section 11). A
-  press that begins and ends before that answer arrives is lost: cause (c).
+- The loop polls with `Display::poll_input` (call 0x7fdf17, result at 0x7fdf1c) and sends a click (call 0x568560 at
+  0x7fe1df) only when the widget differs from the last one (`cmp di, [esp+0x10]` at 0x7fdf2c). 0x7fe1e8 stores the
+  poll's result as the last one, after a send and after a poll with no widget (-1, 0x7fdf26). A new screen (opcode 0)
+  does not touch it. So a press still down when the next screen arrives clicks that screen too: cause (b).
+- The send clears the Display's ready flag +0x12f551 (0x56948f). Opcode 3 (draw, case 0x565e8c, the flag set at
+  0x565ea6) or opcode 9 (case 0x567439, the flag set at 0x567470, then a full redraw 0x55f300 at 0x567494) set it
+  again, and the loop polls only while it is set (`cmp [ecx+0x12f551], ebp; je 0x7fe1f1` at 0x7fdef1). Opcode 9
+  reads no byte of its packet: whether it sets the flag depends on the joiner's own Display (+0x12f53b, 0x567444).
+  A press that begins and ends before the host's answer arrives is lost: cause (c).
+- The host's answer to a click is opcode 9 alone: 0x802d00 empties the buffer (0x802d33), writes 9 (0x802da6), length
+  1, and sends it to each remote channel with `Network::send_packet` 0x77ac30 (0x802e1d): 5 bytes on the wire. So the
+  page's answer for a click held back is the host's own packet, and acts as it does.
 
 ## The host's side
 
