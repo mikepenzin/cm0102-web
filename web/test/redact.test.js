@@ -111,5 +111,17 @@ test('cutReport: the last 60 lines of 400 characters and a message of 500, then 
   const start = Date.now();
   withoutNames(cut, []);
   assert.ok(Date.now() - start < 100);
-  assert.match(readFileSync(new URL('../stats.js', import.meta.url), 'utf8'), /withoutNames\(cutReport\(message, lines\), known\)/, 'stats.js cuts, then scrubs');
+  assert.match(readFileSync(new URL('../stats.js', import.meta.url), 'utf8'), /withoutNames\(cutReport\(message, lines, \{ line: 2000/, 'stats.js cuts wide, then scrubs');
+});
+
+// Review C203: a name across the 400 mark must not leave its stem: the scrub runs on the wide cut, the 400 cut after it.
+test('a name across the 400 mark leaves no part of itself', async () => {
+  const { cutReport } = await import('../redact.js');
+  const head = 'page: tactic /user/tactics/';
+  const line = `${head}${'x'.repeat(0)}`.padEnd(400 - 8, 'x').replace(/x*$/, (m) => m) + '/Jose 4-3-3.tct kept';
+  assert.ok(line.indexOf('Jose') < 400 && line.indexOf('.tct') > 400, 'the name is across the mark');
+  // The old order (cut, then scrub) leaves the stem; the new one (wide cut, scrub, cut) leaves none.
+  assert.match(withoutNames(cutReport('m', [line]), [])[1], /Jose/);
+  const [, one] = cutReport('m', withoutNames(cutReport('m', [line], { line: 2000, message: 2000 }), []).slice(1));
+  assert.ok(!/Jose|4-3-3|tct/.test(one) && one.length <= 400, one.slice(-30));
 });

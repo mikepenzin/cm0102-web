@@ -142,7 +142,8 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
       // No name of a save or a data set in an automatic report (redact.js); the save in play goes as play, an account's only.
       let known = [];
       try { known = names() ?? []; } catch { /* no engine yet */ }
-      const [said, ...told] = withoutNames(cutReport(message, lines), known);
+      const [msg, ...scrubbed] = withoutNames(cutReport(message, lines, { line: 2000, message: 2000 }), known);   // cut wide, scrub, cut to the server's size
+      const [said, ...told] = cutReport(msg, scrubbed);
       post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: said.slice(0, 500), log: told, where,
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
