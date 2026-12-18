@@ -1075,6 +1075,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `chairman-attributes` | Settings, Patches row; the game: a chairman's profile has his seven lines | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases chairman` (start.sav) |
 | `history-appearances` | Settings, Patches row; the game: Player History's career list shows appearances as one number, or league only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases history` (start.sav after a holiday) |
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
+| `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
 | `squad-size-limit` | Settings, Patches row; the game: the Rules tab's row, and a squad of more than 50 at a human's club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_size_run.py` ("the squad screen lists every player, those of the extra slots too"; a new game at 75, filled to 70 by its test switch) |
 | `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
@@ -1403,13 +1404,27 @@ band in six leagues, three seeds each).
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
     report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
-    Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
-    the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
-    last visit was last alive … its last log lines:").
+    Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
+    progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
+    and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome
+    tells it), so the report's log says what the page did last ("the last visit was last alive … its last log lines:").
+    It was every 10 s, and a tab that died within those 10 s left its last lines out (research of 18 December 2026,
+    `docs/research/2026-12-18-sudden-stops.md`). With it go when the engine last worked between two of its sleeps
+    (`workAgo`), the player's last input (`inputAgo`) and the game's last day in the log (`gameDay`, a weekday, a date
+    and a part of the day only: `breadcrumb.js` `gameDayOf`); the report says "at the last heartbeat the game was at
+    work (its last work 1 s before), the player's last input 35 s before; the last game day in the log: …"
+    (`activityLines`). The whole tab's memory goes into the breadcrumb (`tab`, "the tab n MB") only where the browser
+    measures it: `performance.measureUserAgentSpecificMemory` (Chromium 89 and later) in a cross-origin-isolated page,
+    which this site is not, so today no browser; Chromium browsers (Chrome, Edge, Chrome on Android) give the
+    JavaScript heap (`performance.memory`, already in the breadcrumb), Firefox and Safari nothing. The log says which
+    at the start ("the tab's memory in a sudden stop's report: …"). Diagnostics only: nothing a player sees.
   - Chrome's own crash report of the tab says why it died, where it knows (17 December 2026, research
     `docs/research/2026-12-16-claude-marked-errors.md` on `claude/error-triage-1216`, "1. Sudden stops"). The game's
     page (`/` only) has `Reporting-Endpoints: default="<site>/api/crash", crash-reporting="<site>/api/crash"` (an
-    absolute https address: Chrome takes no relative one; crash reports go to `crash-reporting`, else `default`). The
+    absolute https address: Chrome takes no relative one; crash reports go to `crash-reporting`, else `default`).
+    `<site>` is the address the page came from (its Host), else the site's own: Chrome sends a report to another
+    origin only after a CORS preflight, which `/api/crash` refuses, so the fly.dev address once named the site's own
+    and none came through (`test/crashreport-check.mjs`, 18 December 2026). The
     browser itself posts its reports there (`application/reports+json`, an array; Chromium browsers only, not Safari
     or Chrome on an iPhone, and not guaranteed). `POST /api/crash` (server.mjs `crashRoute`, stats.mjs `crash`): 32 KB
     at most, 1 to 20 reports, of the last hour (`age`); only the types crash, intervention and deprecation (other types
@@ -1537,7 +1552,8 @@ has a button in its this-game column, with the original's confirm. Not offered i
 **Patches** has the options this site added to the game (Attributes above 20, School: wonderkids only, Any club's
 finances, Your manager's attributes, Hidden attributes column, All jobs together (`all-jobs-together`), Chairmen's
 attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md), Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
-option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Squad size limit (`squad-size-limit`, in the
+option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
+contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
 group Transfers: 50, 60 or 75 players in the squad of a club a human manages; a rule option of a new game, kept by the game, the
 game's box has it on its Rules tab; docs/specs/2026-12-14-squad-size-limit.md), Pause on injury (`pause-injury-levels`: Off, Game's own warnings, Bigger knocks,
 Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as off, on, knocks_20 (strength 20 and up) and every_knock; injury_pause.c. It was a switch in the game's box for
@@ -1627,7 +1643,7 @@ picture deleted on another device, all of a set and of one's own at the start, a
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
-for (`tour.js`): Saved games, Squad Hub, Keyboard and Right click (on a touch device), Full screen (where the browser
+for (`tour.js`): Saved games, Squad Hub, Online, Keyboard and Right click (on a touch device), Full screen (where the browser
 offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the tour. Membership has no step (the owner's
 decision, 7 December 2026): the start box, the locked lines of early access and Help tell of it. The button it is about
 wears a green ring. New players arrive from Facebook groups and the video guides and see a row of icons around the
@@ -2779,6 +2795,13 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `web/test/build-probe.sh <SDL2 source folder> <probe folder>` (an unpacked SDL2 release of libsdl.org, and `emcc`
   on the PATH). Needs Playwright.
 
+- `NODE_PATH=$(npm root -g) node web/test/crashreport-check.mjs`: Chrome's crash reports reach this server. The real
+  server behind a local https address (openssl makes a certificate of a day), the game's page in Playwright's full
+  Chromium (`channel: 'chromium'`: the headless shell sends no reports; `--short-reporting-delay`), then its renderer
+  crashed three ways: `Page.crash` (reason none), its own renderer processes killed with SIGKILL as a system does
+  (reason none; only this browser's, from `SystemInfo.getProcessInfo`), and the JavaScript heap run out (reason `oom`).
+  Each must arrive at `POST /api/crash` with its reason, visibility and engine. About a minute; in no CI. It passed on
+  18 December 2026 (Chromium 158, Linux): so a missing crash report under a sudden stop is not this server's doing.
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
   the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,

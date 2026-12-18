@@ -9,7 +9,8 @@ import { ENGINE_NEED_PAGES, PAGE } from './memcheck.js';
 export const PHASES = ['download', 'initialising', 'in game', 'saving', 'loading save', 'editor open', 'editor writing'];
 // The fields of a breadcrumb, each a number but the phase.
 // players, editorBytes: the data set or save open in the editor (players) and the bytes the editor writes (Squad Hub).
-export const CRUMB_FIELDS = ['wasm', 'heapTop', 'hostTop', 'hostRoom', 'jsUsed', 'jsLimit', 'loaded', 'writing', 'players', 'editorBytes', 'phase', 'at'];
+// tab: the whole tab's memory, where the browser measures it (tabMemory).
+export const CRUMB_FIELDS = ['wasm', 'heapTop', 'hostTop', 'hostRoom', 'jsUsed', 'jsLimit', 'tab', 'loaded', 'writing', 'players', 'editorBytes', 'phase', 'at'];
 
 // The phase of the visit mark's step (lastvisit.js): saving while the game writes a save.
 export function phaseOf(step, saving = false) {
@@ -23,7 +24,7 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 
 
 // A breadcrumb now. module: the engine's Module (or null before it exists); perf: performance (Chrome has .memory);
 // loaded, writing: the bytes of the save loaded last and of a save being written (0 or none: left out).
-export function memoryCrumb({ module = null, perf = globalThis.performance, phase, loaded, writing, players, editorBytes, now = Date.now() } = {}) {
+export function memoryCrumb({ module = null, perf = globalThis.performance, phase, loaded, writing, players, editorBytes, tab, now = Date.now() } = {}) {
   const out = {};
   const put = (k, v) => { const n = num(v); if (n !== undefined && (n > 0 || k === 'at')) out[k] = n; };
   try { put('wasm', module?.HEAPU8?.buffer?.byteLength ?? (typeof module?._rt_web_memory_size === 'function' ? module._rt_web_memory_size() >>> 0 : undefined)); } catch { /* no engine yet */ }
@@ -33,6 +34,7 @@ export function memoryCrumb({ module = null, perf = globalThis.performance, phas
   const m = perf?.memory;
   put('jsUsed', m?.usedJSHeapSize);
   put('jsLimit', m?.jsHeapSizeLimit);
+  put('tab', tab);                                    // the whole tab, where measured (tabMemory)
   // The save loaded: the engine notes it (rt_web_save_loaded, host/web.c, from its load 0x82a9c0); else the caller's.
   let fromEngine;
   try { if (typeof module?._rt_web_save_loaded === 'function') fromEngine = module._rt_web_save_loaded() >>> 0; } catch { /* an older engine */ }
@@ -64,6 +66,7 @@ const memoryParts = (c) => {
   if (c.heapTop) parts.push(`guest heap high-water ${mb(c.heapTop)}`);
   if (c.hostTop) parts.push(`engine's own heap ${mb(c.hostTop)}${c.hostRoom ? ` of ${mb(c.hostRoom)}` : ''}`);
   if (c.jsUsed) parts.push(`JavaScript heap ${Math.round(c.jsUsed / 1048576)}${c.jsLimit ? ` of ${Math.round(c.jsLimit / 1048576)}` : ''} MB`);
+  if (c.tab) parts.push(`the tab ${Math.round(c.tab / 1048576)} MB`);
   return parts;
 };
 
@@ -163,7 +166,7 @@ export const QUIET_MS = 3000;
 // phase is "saving" for the whole save: the engine's flag (rt_web_saving, season.c's wrap of save_game_data 0x82e430),
 // else from the first write open of a .sav to QUIET_MS after its last close. The mark is written when the phase changes
 // and on the timer (tick), not at each open or close of a save's file.
-export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {} }) {
+export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {}, tab = () => undefined }) {
   let writing = null, open = false, lastClose = 0, phase = null, editor = null, readSize = 0;
   const engineSaving = () => {
     const m = module();
@@ -193,7 +196,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
     const m = module();
     if (s && writing) { try { size = m?.FS?.stat(writing).size; } catch { /* gone */ } }
     visit.crumb(memoryCrumb({ module: m, phase, writing: size, loaded: phase === 'loading save' ? readSize : undefined,
-      players: editor?.players, editorBytes: editor?.bytes, now: now() }));
+      players: editor?.players, editorBytes: editor?.bytes, tab: tab(), now: now() }));
   };
   const onChange = () => { if (visit.active && phaseNow() !== phase) write(); };
   return {
@@ -235,4 +238,56 @@ export function deviceMemoryLine(nav = globalThis.navigator) {
 export function lowMemoryDevice(nav = globalThis.navigator) {
   const gb = nav?.deviceMemory;
   return typeof gb === 'number' && gb > 0 && gb <= 2;
+}
+
+// ---- What the page did last before a sudden stop (docs/research/2026-12-18-sudden-stops.md) ----
+// A report of a stop had the log of up to 10 s before it and the memory, not whether the game was at work or waiting
+// for the player, nor the game's day: two Android stops at the same point of a save could not be told apart from a
+// player looking at the news. The heartbeat now carries these numbers and the day.
+
+// The end of a save's load as the engine logs it ("Loading game data took 2.0 s", "Processing, Please Wait ... took
+// 4.4 s"): the step's name, else null. The page's line of the memory after a load (loader.js logLoadMemory) waited for
+// "Processing, Please Wait took", which the engine never writes, so it came only after Loading game data.
+export function loadDoneStep(stage) {
+  const m = /^(Loading game data|Processing, Please Wait)(?: \.\.\.)? took [\d.]+ s$/.exec(String(stage));
+  return m ? m[1] : null;
+}
+
+// The game's day of a progress line ("Saturday 4th March 2006 (Afternoon) took 4.0 s"): "Saturday 4th March 2006
+// (Afternoon)", else null. Only a weekday, a day, a month, a year and the part of the day: no name, no path.
+const GAME_DAY = /^([\p{L}]{3,12} \d{1,2}[\p{L}]{0,3}\.? [\p{L}]{3,12} \d{4}(?: \([\p{L} ]{3,20}\))?)(?: took [\d.]+ s)?$/u;
+export function gameDayOf(stage) {
+  return GAME_DAY.exec(String(stage))?.[1] ?? null;
+}
+
+// The heartbeat's fields as the report's line: workAgo, inputAgo (seconds before the heartbeat: the engine's last
+// work between two sleeps, loader.js stoppableSleep; the player's last input), gameDay (gameDayOf). At work: its last
+// work less than WORKING_S before. Numbers and the day only; nothing else is said.
+const WORKING_S = 2;
+export function activityLines(stop) {
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const work = n(stop?.workAgo), input = n(stop?.inputAgo);
+  const day = typeof stop?.gameDay === 'string' && gameDayOf(stop.gameDay) === stop.gameDay ? stop.gameDay : null;
+  const parts = [];
+  if (work !== undefined) parts.push(`the game was ${work < WORKING_S ? 'at work' : 'waiting for the player'} (its last work ${Math.round(work)} s before)`);
+  if (input !== undefined) parts.push(`the player's last input ${Math.round(input)} s before`);
+  if (!parts.length && !day) return [];
+  const dayPart = day ? `the last game day in the log: ${day}` : '';
+  return [parts.length ? `page: at the last heartbeat ${parts.join(', ')}${day ? `; ${dayPart}` : ''}` : `page: at the last heartbeat: ${dayPart}`];
+}
+
+// The whole tab's memory, where the browser measures it: performance.measureUserAgentSpecificMemory, Chromium 89 and
+// later, only in a cross-origin-isolated page (COOP and COEP headers), which this site is not (18 December 2026): so
+// today nothing, and the breadcrumb keeps the JavaScript heap only (performance.memory, Chromium: Chrome, Edge, Opera,
+// Chrome on Android; not Firefox or Safari). Never called where it cannot answer: a measure waits for a collection
+// (seconds).
+const canMeasure = ({ isolated, perf }) => Boolean(isolated && typeof perf?.measureUserAgentSpecificMemory === 'function');
+export function tabMemoryHow({ isolated = globalThis.crossOriginIsolated === true, perf = globalThis.performance } = {}) {
+  if (canMeasure({ isolated, perf })) return 'the whole tab (measureUserAgentSpecificMemory)';
+  if (perf?.memory) return 'the JavaScript heap only (Chrome)';
+  return 'none (this browser tells none)';
+}
+export async function tabMemory({ isolated = globalThis.crossOriginIsolated === true, perf = globalThis.performance } = {}) {
+  if (!canMeasure({ isolated, perf })) return undefined;
+  try { const r = await perf.measureUserAgentSpecificMemory(); return num(r?.bytes); } catch { return undefined; }
 }

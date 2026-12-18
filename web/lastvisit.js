@@ -39,7 +39,10 @@ const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
-  const write = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(crumb ? { crumb } : {}), ...(dl ? { dl } : {}), ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
+  // batch(fn): the writes of fn as one (the heartbeat's breadcrumb and tail every 5 s, a progress line's step and tail).
+  let held = 0, pending = false;
+  const write = () => { if (held) { pending = true; return; } writeNow(); };
+  const writeNow = () => { try { if (mark) storage?.setItem(KEY, JSON.stringify({ ...mark, ...seen, ...(crumb ? { crumb } : {}), ...(dl ? { dl } : {}), ...(away ? { away: true } : {}), id })); } catch { /* not kept */ } };
   const takeOff = () => { try { if (read()?.id === id) storage?.removeItem(KEY); } catch { /* nothing to take off */ } };
   return {
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
@@ -65,10 +68,12 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     away(isAway) { away = Boolean(isAway); if (mark && !mark.hidden) write(); },
     // The page is alive (every few seconds while marked): the last lines of its log and what goes with them ({ ran,
     // memory }) go with the mark, so the report of a sudden stop says what the page did last (reports of 4 December
-    // 2026: three stops in the game with an empty log). seenAt: when it was last alive.
-    alive(lines = [], extra = {}) {
+    // 2026: three stops in the game with an empty log). seenAt: when it was last alive. same: the log did not change
+    // since the last call, so the tail it made stays (no fold, no scrub), when there is one (a begin drops it).
+    alive(lines = [], extra = {}, { same = false } = {}) {
       if (!mark || mark.hidden) return;
-      seen = { ...extra, seenAt: now(), tail: scrub(foldTail(Array.from(lines), TAIL)) };
+      const tail = same && seen?.tail ? seen.tail : scrub(foldTail(Array.from(lines), TAIL));
+      seen = { ...extra, seenAt: now(), tail };
       if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
         doneAt = null;
         delete base.newGame;
@@ -87,6 +92,11 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     newGame() { if (!mark || mark.hidden) return; base.newGame = true; mark = { ...mark, newGame: true }; write(); },
     // Its last creation step is done: still alive MADE_AFTER later (alive), the new game counts as made.
     newGameDone() { if (mark?.newGame) doneAt = now(); },
+    // Every write of fn as one, at its end (none when fn wrote nothing); nested batches write once, at the outer end.
+    batch(fn) {
+      held++;
+      try { fn(); } finally { held--; if (!held && pending) { pending = false; writeNow(); } }
+    },
     get active() { return Boolean(mark) && !mark.hidden; },
     get currentStep() { return mark?.step ?? null; },
   };

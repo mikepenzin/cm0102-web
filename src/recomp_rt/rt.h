@@ -403,6 +403,7 @@ int rt_manager_attributes(void);                  /* a human manager's own attri
 int rt_all_jobs(void);                            /* Job Information lists every nation's jobs (win/all_jobs.c) */
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
 uint32_t rt_board_veto_unrealistic(void);        /* the veto at 0x8cdc55, 0 with board_allows_any_fee (win/board_veto.c) */
+uint32_t rt_contract_back(uint32_t bid);          /* 1: Offer Contract stays for a bid in state 7, offer pending (win/contract_back.c) */
 /* 1 when the fix of group 0 (captain), 1 (players), 2 (daily), 3 (stats), 4 (loans), 5 (squads), 6 (officials), 7
  * (training), 8 (contracts), 9 (schedules) or 10 (fitness) of the reads that depend on where memory lies acts (open
  * item 138b; win/layout_reads.c, tools/recomp/layout_reads.py). RECOMP_LAYOUT_FIXES=keep... turns it off. */

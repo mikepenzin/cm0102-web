@@ -478,6 +478,10 @@ _Avoid_: attribute categories, sections
 How Player History's career list shows a player's appearances (option `history_appearances`): `split`, starts with substitute appearances in brackets, as the original ("10 (10)"); `total`, one number ("20"); `league`, his league appearances only. The lower part of the screen keeps the split.
 _Avoid_: combined apps, apps total
 
+**Contract back**:
+Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. Off by default.
+_Avoid_: re-offer, renegotiate, contract edit
+
 **Hidden value**:
 A player value in the data that no screen of the original shows, such as current ability or potential ability. No feature shows it or feeds it into a shown number.
 _Avoid_: secret attribute, intrinsic (for the whole set)

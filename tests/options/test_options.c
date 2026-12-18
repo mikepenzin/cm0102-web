@@ -90,6 +90,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_ALL_JOBS_TOGETHER) == 0);
     CHECK(options_bool(OPT_CHAIRMAN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_BOARD_ALLOWS_ANY_FEE) == 0);
+    CHECK(options_bool(OPT_CONTRACT_BACK) == 0);
     /* The Quick Result button of the match screen (0.8.0 slice 14): on by default, as before the option. */
     CHECK(options_bool(OPT_QUICK_RESULT_BUTTON) == 1);
     /* Player History's appearances: the original's starts (subs) by default. */
@@ -170,6 +171,8 @@ int main(void)
     CHECK(strstr(get(), "history_appearances = total shows a player's appearances on Player History as one number") != NULL);
     CHECK(strstr(get(), "\nboard_allows_any_fee = off\n") != NULL);
     CHECK(strstr(get(), "board_allows_any_fee = on stops your board cancelling your transfers") != NULL);
+    CHECK(strstr(get(), "\ncontract_back = off\n") != NULL);
+    CHECK(strstr(get(), "contract_back = on lets you go back to a contract you offered a player you are buying") != NULL);
     CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
     CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);

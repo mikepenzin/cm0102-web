@@ -67,6 +67,7 @@ typedef enum {
     OPT_CHAIRMAN_ATTRIBUTES,   /* switch, off: a chairman's attributes on his profile (chairman_attributes.c) */
     OPT_BOARD_ALLOWS_ANY_FEE,  /* switch, off: the board does not cancel a human's deal as unrealistic (board_veto.c) */
     OPT_HISTORY_APPEARANCES,   /* enum split|total|league, split: Player History's appearances (history_apps.c) */
+    OPT_CONTRACT_BACK,         /* switch, off: Offer Contract again for a player being bought, offer pending (contract_back.c) */
     OPT_QUICK_RESULT_BUTTON,   /* switch, on: the match screen's Quick Result button before kick off (quick_result.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
 #define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
