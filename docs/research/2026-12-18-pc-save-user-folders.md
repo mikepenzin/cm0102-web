@@ -48,3 +48,13 @@ begun here takes exactly the paths it took before. The save is not changed: the 
 "Directory: E:\CM0102\training"); only where the file lands on the host changes. After the fix, the same runs put all six
 files in the user folder's `training`, `search` and `print`, and Load Training Schedule and Load Quick Search list and
 load them.
+
+## Checks (native Linux build, game files 0.8.1 of the site, start.sav made with tests/fixtures/fixtures.py make)
+
+- tests/tacticspath (ctest `tactics_path`): fails before each of the two fixes, passes after.
+- Same-save against main's build (`--ref-build`): new game, `--save start.sav`, `--search`, `--options`: ref-build the same
+  as normal in each. `options-tabs` differs from `options` in national_teams.dat (a layout part) with main's build alone
+  too: not this change.
+- Save Training Schedule, Save Quick Search and Save Printout (Print To File) on start.sav, then two days of holiday, with
+  this build and main's: the same save, byte for byte. These are the calls whose paths the change looks at.
+- Not run: `--match` and `same_save_views --check match-tactics` (prematch.sav is made by hand and is not here).
