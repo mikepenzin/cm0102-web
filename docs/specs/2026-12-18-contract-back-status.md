@@ -9,10 +9,15 @@ Option off: exactly the original. Builds on `docs/specs/2026-12-18-contract-back
 
 ## The PC patch
 
-fairedinkum's AllowInstantSquadStatusBiddingReset changes 2 bytes, at 0x4dd265 and 0x4dda31
-(`docs/features/patcher/rules-transfers-and-money/README.md`). The patch file itself is not in this repo; the code at
-both addresses is a `je` (0x74), and the patch makes each a `jmp` (0xeb), which is what the code below needs to lift the
-lock (derived from the code, not copied). It does this for every contract talk of the human, renewals included.
+fairedinkum's AllowInstantSquadStatusBiddingReset, in Nick's CM0102Patcher (`MiscPatches.zip`, `fairedinkum
+Patches/AllowInstantSquadStatusBiddingReset.patch`, read 18 December 2026; on the 3.9.68 exe), is two bytes:
+
+    000DD265: 74 EB      file offset 0xdd265 = 0x4dd265: je 0x4dd2c9 becomes jmp (the talks record is not read)
+    000DDA31: 74 EB      file offset 0xdda31 = 0x4dda31: je 0x4dda57 becomes jmp (Set Role At Club locks nothing)
+
+(.text starts at file offset 0x1000 for 0x401000.) Its note: the original "makes you wait around 2 weeks before it
+resets itself"; with the patch, a player not interested in one status can at once be offered another. It acts in every
+contract talk of the human. Nothing of it is copied here (no licence): the change below is written from the code.
 
 ## What the original does
 
@@ -22,7 +27,9 @@ Read in `cm0102.exe` 3.9.68 (SHA-256 0c78e7da…ff86).
 +0x2c the count, 0x15 bytes each. `add_talks_record` 0x4c9f60 (staff, manager, club, status) writes the player's id
 (+0, 0x4ca11e), the club's id (+4, 0x4ca135), the manager's id (+8, 0x4ca191), today's date (+0xc, 0x4ca154 copies
 [0xae2c90] with 0x417c10) and the squad status (+0x14, 0x4ca179). When a record for the three is already there
-(the search at 0x4c9fb5) it returns at once (0x4c9fbf → 0x4ca1ab): **the first status of the talks is kept for good**.
+(the search at 0x4c9fb5) it returns at once (0x4c9fbf → 0x4ca1ab): **the first status of the talks is kept** until the
+record is taken out (`0x4ca1c0`, called at 0x7ab43c and 0x8ca741, where a deal ends; the patch's note speaks of about
+two weeks).
 Its one caller is the Set button of Set Role At Club, the handler 0x4ddf20 (action 2 at 0x4de0be; the call at
 0x4de14a), which then opens the Offer Contract screen with the status set (0x4de1f0 or, with a transfer offer,
 0x4de5d0; 0x4de188..0x4de1ca).
@@ -59,8 +66,8 @@ the status at 0x4e0ff9..0x4e11a8, "has no interest in negotiating terms as a squ
   keeps the refused status, and the original's lock that follows an offer (the same day, or Set Role At Club with one
   status on a later day) would be on the wrong status.
 
-The test of `rt_contract_back_status` / `_set`: the option on; a transfer offer (a player being bought) whose main
-player (+0xc) is this player; and **no contract offer of the human's club waiting for his answer** (the offer that
+The test of `rt_contract_back_status` / `_set`: the option on and **no contract offer of the human's club waiting for
+the player's answer** (the offer that
 `pending_offer` finds, as `rt_contract_back` does, in neither state 1 nor 4, the original's test at 0x4dff53..0x4dff6d).
 So:
 
@@ -68,8 +75,14 @@ So:
 - While an offer waits for his answer (Contract Back's first part): the original's lock stays, on the status offered,
   and Offer Contract opens the screen with the offer filled in as before. Nothing of Contract Back changes.
 - Option off: the hooks return at once, before any read; the game is the original's.
-- Renewals and free agents (no transfer offer): the original's lock. The option is about a player you are buying; the
-  PC patch lifts it everywhere. Widening it is a question for the owner, not taken here.
+- Every contract talk, as the patch: a player being bought and a free agent alike. Your own player's new contract never
+  goes through Set Role At Club (0x4dd30e..0x4dd3cd opens the Offer Contract screen at his status; seen with Vieira,
+  start.sav, on and off alike), so nothing changes there.
+
+Where it differs from the patch, and why: the patch lifts the lock also while an offer waits for the answer, which would
+put Set Role At Club before Contract Back's revision of a pending offer (the first part, `2026-12-18-contract-back.md`)
+and drop the offer's status; here the original's lock stays then. And because the original never updates the record,
+the status set is written into it (above).
 
 The answer, the wage and the board: the original's. The new status gets the Offer Contract screen of that status (its
 wage limit: £90,000 a week for first team against £55,000 for squad rotation in the test below), the demand and the

@@ -1252,7 +1252,7 @@ export default {
   "Deals go through; board confidence still drops": "Transfers gaan door; het vertrouwen van het bestuur daalt wel",
   "Contract back": "Terug naar contract",
   "Change a contract offer before the player answers, or the squad status he turned down": "Een contractaanbod wijzigen voordat de speler antwoordt, of de selectiestatus die hij afwees",
-  "Change the contract you offered a player you are buying, before he answers, or offer him another squad status after he turns one down. Off by default.": "Wijzig het contract dat je hebt aangeboden aan een speler die je koopt, voordat hij antwoordt, of bied hem een andere selectiestatus aan als hij er een afwijst. Standaard uit.",
+  "Change the contract you offered a player you are buying, before he answers, and offer a player another squad status after he turns one down. Off by default.": "Wijzig het contract dat je hebt aangeboden aan een speler die je koopt, voordat hij antwoordt, en bied een speler een andere selectiestatus aan als hij er een afwijst. Standaard uit.",
   "The {month} draw: {name} won": "Loting van {month}: {name} heeft gewonnen",
   "Thank you for taking part, {name}!": "Bedankt voor het meedoen, {name}!",
   "{name} won a month of Club Legend in the {month} draw on CM 01/02 Web.": "{name} heeft een maand Club Legend gewonnen in de loting van {month} op CM 01/02 Web.",

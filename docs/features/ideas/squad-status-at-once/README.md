@@ -2,8 +2,7 @@
 
 Feature · Asked for by players (to build) · size S (days) · folder `squad-status-at-once`
 
-**Done for a player being bought** (18 December 2026): part of the option `contract_back`,
-`docs/specs/2026-12-18-contract-back-status.md`. Renewals and free agents keep the original's lock.
+**Done** (18 December 2026): part of the option `contract_back`, `docs/specs/2026-12-18-contract-back-status.md`.
 
 ## What it gives
 

@@ -1252,7 +1252,7 @@ export default {
   "Deals go through; board confidence still drops": "Overganger går gjennom; styrets tillit synker likevel",
   "Contract back": "Tilbake til kontrakten",
   "Change a contract offer before the player answers, or the squad status he turned down": "Endre et kontraktstilbud før spilleren svarer, eller troppstatusen han avviste",
-  "Change the contract you offered a player you are buying, before he answers, or offer him another squad status after he turns one down. Off by default.": "Endre kontrakten du har tilbudt en spiller du kjøper, før han svarer, eller tilby ham en annen troppstatus når han avviser en. Av som standard.",
+  "Change the contract you offered a player you are buying, before he answers, and offer a player another squad status after he turns one down. Off by default.": "Endre kontrakten du har tilbudt en spiller du kjøper, før han svarer, og tilby en spiller en annen troppstatus når han avviser en. Av som standard.",
   "The {month} draw: {name} won": "Trekningen i {month}: {name} vant",
   "Thank you for taking part, {name}!": "Takk for at du var med, {name}!",
   "{name} won a month of Club Legend in the {month} draw on CM 01/02 Web.": "{name} vant en måned med Club Legend i trekningen i {month} på CM 01/02 Web.",

@@ -1252,7 +1252,7 @@ export default {
   "Deals go through; board confidence still drops": "Les transferts aboutissent ; la confiance du conseil baisse quand même",
   "Contract back": "Revenir au contrat",
   "Change a contract offer before the player answers, or the squad status he turned down": "Modifier une offre de contrat avant la réponse du joueur, ou le statut dans l'effectif qu'il a refusé",
-  "Change the contract you offered a player you are buying, before he answers, or offer him another squad status after he turns one down. Off by default.": "Modifiez le contrat proposé à un joueur que vous achetez, avant sa réponse, ou proposez-lui un autre statut dans l'effectif s'il en refuse un. Désactivé par défaut.",
+  "Change the contract you offered a player you are buying, before he answers, and offer a player another squad status after he turns one down. Off by default.": "Modifiez le contrat proposé à un joueur que vous achetez, avant sa réponse, et proposez à un joueur un autre statut dans l'effectif s'il en refuse un. Désactivé par défaut.",
   "The {month} draw: {name} won": "Tirage de {month} : {name} a gagné",
   "Thank you for taking part, {name}!": "Merci de votre participation, {name} !",
   "{name} won a month of Club Legend in the {month} draw on CM 01/02 Web.": "{name} a gagné un mois de Club Legend au tirage de {month} sur CM 01/02 Web.",

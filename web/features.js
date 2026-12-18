@@ -77,7 +77,7 @@ export const FEATURES = [
     line: 'Your board no longer cancels a transfer for its fee. Off by default.' },
   { key: 'contract-back', name: 'Option: contract back',
     title: 'Contract back', where: 'patches',
-    line: 'Change the contract you offered a player you are buying, before he answers, or offer him another squad status after he turns one down. Off by default.' },
+    line: 'Change the contract you offered a player you are buying, before he answers, and offer a player another squad status after he turns one down. Off by default.' },
   { key: 'quick-result-button', name: 'Option: Quick Result button',
     title: 'Quick Result button', where: 'patches',
     line: 'Turn off the Quick Result button of the match screen, so it is not pressed by accident. On by default.' },

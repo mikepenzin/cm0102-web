@@ -73,10 +73,12 @@ uint32_t rt_contract_back(uint32_t bid)
  * contract_screens_offer_contract_to_staff 0x4dd0f0 locks the talks to it (0x4dd265..0x4dd2c8, 0x4dda2b..0x4dda52):
  * the player who said he has no interest as a squad rotation player can only be offered that status again.
  *
- * With the option on, for a player being bought and while no contract offer of the club waits for his answer, the
- * record is left out at 0x4dd265 (as when there is none) and Set Role At Club opens with every status; the status set
- * there is then written into the record. While an offer waits for his answer, the original's lock stays, on the status
- * of that offer. With the option off nothing is read or written. */
+ * fairedinkum's AllowInstantSquadStatusBiddingReset (CM0102Patcher, Misc Patches) lifts it with two bytes, 74 -> EB at
+ * 0x4dd265 and 0x4dda31, for every talk. Here, with the option on and while no contract offer of the human's club waits
+ * for the player's answer, the record is left out at 0x4dd265 (as when there is none: nothing for 0x4dda31 to lock
+ * either) and Set Role At Club opens with every status; the status set there is then written into the record. While an
+ * offer waits for his answer, the original's lock stays, on the status of that offer. With the option off nothing is
+ * read or written. */
 #define TALKS 0x28u                  /* CONTRACT_MANAGER: the talks records (0x4ca2af) */
 #define TALKS_COUNT 0x2cu            /* and how many (0x4ca2de) */
 #define TALK_SIZE 0x15u              /* each (0x4ca2c6) */
@@ -94,34 +96,35 @@ static uint32_t human_club(uint32_t *manager)
     return *manager ? rd32(g_mem, *manager + MANAGER_CLUB) : 0;
 }
 
-/* 1 when the talks with a player being bought (bid, the TRANSFER_OFFER*) are open to a new squad status: the option on,
- * the bid for this player, and no offer of the club waiting for his answer (as rt_contract_back: neither state 1 nor 4). */
-static int status_open(uint32_t staff, uint32_t bid, uint32_t club)
+/* 1 when the talks with a player are open to a new squad status: the option on and no offer of the human's club waiting
+ * for his answer (as rt_contract_back: an offer in neither state 1 nor 4). The original's lock then stays, on the status
+ * of that offer, and Contract Back's first part (the offer filled in) is unchanged. */
+static int status_open(uint32_t staff, uint32_t club)
 {
-    if (!bid || !staff || !club || rd32(g_mem, bid + BID_STAFF) != rd32(g_mem, staff))
+    if (!staff || !club)
         return 0;
     uint32_t count = 0, offer = pending_offer(rd32(g_mem, staff), rd32(g_mem, club), &count);
     uint32_t state = offer ? rd8(g_mem, offer + OFFER_STATE) : 0;
     return !offer || state == 1 || state == 4;
 }
 
-uint32_t rt_contract_back_status(uint32_t staff, uint32_t bid_slot)
+uint32_t rt_contract_back_status(uint32_t staff)
 {
-    if (!options_bool(OPT_CONTRACT_BACK) || !bid_slot)
+    if (!options_bool(OPT_CONTRACT_BACK))
         return 0;
     uint32_t manager, club = human_club(&manager);
-    if (!status_open(staff, rd32(g_mem, bid_slot), club))
+    if (!status_open(staff, club))
         return 0;
     fprintf(stderr, "recomp: contract back: squad status open again\n");
     return 1;
 }
 
-void rt_contract_back_status_set(uint32_t staff, uint32_t bid, uint32_t status)
+void rt_contract_back_status_set(uint32_t staff, uint32_t status)
 {
     if (!options_bool(OPT_CONTRACT_BACK))
         return;
     uint32_t manager, club = human_club(&manager);
-    if (!manager || !status_open(staff, bid, club))
+    if (!manager || !status_open(staff, club))
         return;
     uint32_t cm = rd32(g_mem, CONTRACT_MANAGER), talks = rd32(g_mem, cm + TALKS), n = rd32(g_mem, cm + TALKS_COUNT);
     for (uint32_t i = 0; talks && i < n; ++i) {

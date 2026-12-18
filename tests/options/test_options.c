@@ -294,7 +294,7 @@ int main(void)
      * on, the file keeps the player's level, off and on can still be set and the new levels cannot; unlocked, the
      * level is back. */
     {
-        static char kept[16384];
+        static char kept[65536];   /* the whole settings.txt (above 16 KB since contract_back's comment grew) */
         CHECK(options_set(OPT_PAUSE_MINOR_INJURY, "every_knock") == 1);
         snprintf(kept, sizeof kept, "%s", get());
         CHECK(options_lock(OPT_PAUSE_MINOR_INJURY, 1) == 1);
@@ -401,7 +401,7 @@ int main(void)
     /* Early access (options_lock): a locked option runs at its default and keeps its value aside, nothing sets it, the
      * file stays; unlocked, its value is back. */
     {
-        static char kept[16384];
+        static char kept[65536];   /* the whole settings.txt (above 16 KB since contract_back's comment grew) */
         CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
         snprintf(kept, sizeof kept, "%s", get());
         CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 1) == 1 && options_locked(OPT_UNCAPPED_ATTRIBUTES));
@@ -421,7 +421,7 @@ int main(void)
     }
     /* attribute_scheme: the page sets it for the running game only (options_set_running), the file stays. */
     {
-        static char kept[16384];
+        static char kept[65536];   /* the whole settings.txt (above 16 KB since contract_back's comment grew) */
         snprintf(kept, sizeof kept, "%s", get());
         CHECK(options_set_running(OPT_ATTRIBUTE_SCHEME, "Red") == 1 && options_enum(OPT_ATTRIBUTE_SCHEME) == 1);
         CHECK(!strcmp(kept, get()));
