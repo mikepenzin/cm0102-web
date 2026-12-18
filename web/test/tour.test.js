@@ -19,5 +19,5 @@ test('a card goes below a button of a row, beside a button of a column, and stay
 });
 
 test('the steps: the page\'s buttons, Help last; no Membership step (the owner\'s decision, 7 December 2026)', () => {
-  assert.deepEqual(TOUR_STEPS.map((s) => s.target), ['saves-open', 'editor-open', 'kbd-open', 'right-click', 'fullscreen', 'help-open']);
+  assert.deepEqual(TOUR_STEPS.map((s) => s.target), ['saves-open', 'editor-open', 'online-open', 'kbd-open', 'right-click', 'fullscreen', 'help-open']);
 });

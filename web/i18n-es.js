@@ -1628,6 +1628,7 @@ export default {
   "Your friends cannot reach your game now: this page cannot connect to the relay. It keeps trying; check your internet connection and keep this page open.": "Tus amigos no pueden llegar a tu partida ahora: esta página no puede conectar con el relay. Lo sigue intentando; revisa tu conexión a internet y deja esta página abierta.",
   "The host's game is paused: the host left the page or switched apps. Try again when they are back. Hosting and joining on one phone does not work: the host's page pauses when you switch apps.": "La partida del anfitrión está en pausa: el anfitrión salió de la página o cambió de app. Inténtalo de nuevo cuando vuelva. Organizar y unirse en el mismo móvil no funciona: la página del anfitrión se pausa al cambiar de app.",
   "Open games": "Partidas abiertas",
+  "Play with friends. Join a friend's game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.": "Juega con amigos. Únete a la partida de un amigo con un código o un enlace, gratis y sin cuenta, o elige una de Partidas abiertas. Organizar una partida forma parte de la Membresía.",
   "Find a game other players have opened online, and join it.": "Encuentra una partida que otros jugadores han abierto online y únete.",
   "To remove a player from your game: Bosman Edition Options, Network tab, Kick.": "Para quitar a un jugador de tu partida: Bosman Edition Options, pestaña Network, Kick.",
   "List my game in Open games": "Mostrar mi partida en Partidas abiertas",

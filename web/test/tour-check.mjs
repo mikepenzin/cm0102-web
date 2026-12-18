@@ -15,7 +15,7 @@ const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
-const site = await startDemoSite({});
+const site = await startDemoSite({ online: 'https://online.example.com' });   // a lobby is named, so the Online button shows (as on the site)
 const browser = await chromium.launch();
 const errors = [];
 const start = async (p) => {
@@ -35,10 +35,10 @@ const where = (p) => p.evaluate(() => {
 
 try {
   for (const [name, opts, want] of [
-    ['laptop', { viewport: { width: 1280, height: 800 } }, ['Saved games', 'Squad Hub', 'Full screen', 'Help']],
+    ['laptop', { viewport: { width: 1280, height: 800 } }, ['Saved games', 'Squad Hub', 'Online', 'Full screen', 'Help']],
     // Chromium offers full screen where an iPhone does not: there the step is left out, as its button is.
-    ['phone upright', { ...devices['iPhone 13'] }, ['Saved games', 'Squad Hub', 'Keyboard', 'Right click', 'Full screen', 'Help']],
-    ['phone sideways', { ...devices['iPhone 14 Pro Max landscape'] }, ['Saved games', 'Squad Hub', 'Keyboard', 'Right click', 'Full screen', 'Help']]]) {
+    ['phone upright', { ...devices['iPhone 13'] }, ['Saved games', 'Squad Hub', 'Online', 'Keyboard', 'Right click', 'Full screen', 'Help']],
+    ['phone sideways', { ...devices['iPhone 14 Pro Max landscape'] }, ['Saved games', 'Squad Hub', 'Online', 'Keyboard', 'Right click', 'Full screen', 'Help']]]) {
     const ctx = await browser.newContext(opts);
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));

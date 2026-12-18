@@ -21,6 +21,8 @@ export const TOUR_STEPS = [
     text: t('Your saves live in this browser. Download keeps a copy on your device; Upload brings one in, also from the desktop game. Databases for a new game are here too.') })),
   step('editor-open', () => ({ title: t('Squad Hub'),
     text: t('Change the players of a saved game, or make a database of your own for new games. In a saved game, the Scout finds players by age, potential and attributes.') })),
+  step('online-open', () => ({ title: t('Online'),
+    text: t('Play with friends. Join a friend\'s game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.') })),
   step('kbd-open', () => ({ title: t('Keyboard'),
     text: t('Opens your keyboard to type in the game: a manager\'s name, a search. When the game waits for text, a "Tap to type" sign shows on the game\'s title bar too.') })),
   step('right-click', () => ({ title: t('Right click'),
