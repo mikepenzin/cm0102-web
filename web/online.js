@@ -41,6 +41,84 @@ export const PING_MS = 30000, RETRY_MS = 60000, REPLAY_BYTES = 256 * 1024, WAKE_
 // relay every REJOIN_POLL_MS whether the host is connected, then its page joins again (takeRejoin).
 export const CLOSE_HOST_RELOAD = 4005, CLOSE_HOST_RESTARTED = 4006, RELOAD_HOLD_MS = 300000, REJOIN_POLL_MS = 3000;
 export const HOST_FRAME = 1024 * 1024, MANAGER_FRAME = 64 * 1024;                              // online.mjs caps
+
+// A plain link's clicks (a friend on the standard PC game 3.9.68: CM01/02.app Link or the server's PC address; report of
+// 18 December 2026, docs/research/2026-12-18-pc-joiner-clicks.md). The standard game's client loop 0x7fdc00 sends a click
+// (opcode 6, Display::send_widget_click 0x568560) whenever the widget under a pressed button differs from the last one it
+// sent (0x7fdf2c), and a new screen does not clear that one. So a press still down when the next screen arrives clicks
+// that screen too: one press acts twice. The Bosman runtime stops it on its own side (user32.c, at 0x7fdf1c); 3.9.68
+// cannot be changed. Its second click looks like any click (it names a real widget of the new screen); what gives it
+// away is its time: it comes one round trip after the press's first click, less than a press lasts, with a new screen
+// sent between. A person's next click on a new screen comes after they have seen it, a round trip and more later.
+// So the host's page holds back a click of a plain link that comes within PLAIN_HOLD_MS of the link's previous click
+// when the host sent the link a new screen (opcode 0) between the two. The joiner's loop polls again only after the
+// host's answer (its ready flag, cleared by the send at 0x56948f, set by opcode 3 or 9 at 0x565ea6, 0x567470): the page
+// answers the click it held back with the host's own answer to a click, opcode 9 alone (5 bytes).
+// The screen that answers a plain link's click goes after QUIET_MS, not at the next 50 ms batch (PLAIN_REPLY_MS after
+// the click): the standard game loses a press made while it waits for that answer (0x7fdef1).
+export const PLAIN_HOLD_MS = 200, PLAIN_REPLY_MS = 1000;
+const MAX_PACKET = 50000;                                   // Network::send_packet 0x77ac30: 0 or 50,000 and more are no packet
+export function createPlainClicks(now = () => Date.now()) {
+  const inF = { len: [], body: 0, drop: false }, out = { len: [], body: 0 };
+  const c = { lastClick: -Infinity, newScreen: false, owed: 0, off: false, held: 0 };
+  // The host's bytes to the joiner: where its packets start, and the new screens (opcode 0).
+  c.sent = (bytes) => {
+    if (c.off) return;
+    for (let i = 0; i < bytes.length;) {
+      if (out.body) { if (out.len.length === 4) { if (bytes[i] === 0) c.newScreen = true; out.len = []; } const k = Math.min(out.body, bytes.length - i); out.body -= k; i += k; continue; }
+      out.len.push(bytes[i++]);
+      if (out.len.length === 4) {
+        const n = out.len[0] | out.len[1] << 8 | out.len[2] << 16 | out.len[3] << 24;
+        if (n <= 0 || n >= MAX_PACKET) { c.off = true; return; }        // not the game's framing: leave this link alone
+        out.body = n;
+      }
+    }
+  };
+  c.between = () => !out.body && !out.len.length;
+  // The joiner's bytes to the host: the ones the host's game gets (clicks held back taken out).
+  c.got = (bytes) => {
+    if (c.off) return bytes;
+    const keep = [];
+    for (let i = 0; i < bytes.length;) {
+      if (inF.body) {
+        if (inF.len.length === 4) {                                     // the packet's first byte: its opcode
+          const t = now();
+          if (bytes[i] === 6) {
+            inF.drop = c.newScreen && t - c.lastClick < PLAIN_HOLD_MS;
+            c.lastClick = t, c.newScreen = false;
+            if (inF.drop) c.owed++, c.held++;
+          } else inF.drop = false;
+          if (!inF.drop) keep.push(Uint8Array.from(inF.len));
+          inF.len = [];
+        }
+        const k = Math.min(inF.body, bytes.length - i);
+        if (!inF.drop) keep.push(bytes.subarray(i, i + k));
+        inF.body -= k, i += k;
+        continue;
+      }
+      inF.len.push(bytes[i++]);
+      if (inF.len.length === 4) {
+        const n = inF.len[0] | inF.len[1] << 8 | inF.len[2] << 16 | inF.len[3] << 24;
+        if (n <= 0 || n >= MAX_PACKET) { c.off = true; keep.push(Uint8Array.from(inF.len), bytes.subarray(i)); break; }
+        inF.body = n;
+      }
+    }
+    const n = keep.reduce((a, b) => a + b.length, 0), all = new Uint8Array(n);
+    let at = 0;
+    for (const b of keep) { all.set(b, at); at += b.length; }
+    return all;
+  };
+  // The answers owed for clicks held back, once the host's stream is between two packets.
+  c.answers = () => {
+    if (!c.owed || !c.between()) return null;
+    const a = new Uint8Array(5 * c.owed);
+    for (let i = 0; i < c.owed; i++) a.set([1, 0, 0, 0, 9], 5 * i);
+    c.owed = 0;
+    return a;
+  };
+  c.replying = () => !c.off && now() - c.lastClick < PLAIN_REPLY_MS;
+  return c;
+}
 const CODES_STORE = 'cm0102-online-codes', CODES_KEPT = 20, JOINED_STORE = 'cm0102-online-joined';
 // The browser's storage, or null where reading it throws (storage denied: a private window, site data blocked; C171).
 export const browserStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
@@ -318,9 +396,16 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   }
   function received(l, bytes) {
     if (l.ended) return;
+    l.got = (l.got ?? 0) + bytes.length;               // every byte from the relay counts for the resume
+    if (l.clicks) {                                    // a plain link (createPlainClicks)
+      const held = l.clicks.held;
+      bytes = l.clicks.got(bytes);
+      if (l.clicks.held !== held) log(`online: a click of channel ${l.ch} held back: the same press as its last one, on the next screen`);
+      queue(l, l.clicks.answers());
+    }
+    if (!bytes.length) return;
     l.rx.push(bytes);
     l.rxBytes += bytes.length;
-    l.got = (l.got ?? 0) + bytes.length;
   }
   function read(l, n, peek) {
     if (!l.rxBytes) return l.ended ? false : null;
@@ -429,7 +514,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       const old = relay.channels.get(m.ch);
       if (old) old.ended = true;
       const l = newLink({ kind: 'host', ch: m.ch, plain: m.plain === true, got: 0, sent: 0, ring: [], ringBase: 0, ringBytes: 0,
-        pending: [], pendingBytes: 0, timer: null, lastFrame: 0 });
+        pending: [], pendingBytes: 0, timer: null, lastFrame: 0, clicks: m.plain === true ? createPlainClicks(now) : null });
       relay.channels.set(m.ch, l);
       relay.incoming.push(l);
     } else if (m.t === 'close' && Number.isInteger(m.ch)) {
@@ -484,9 +569,15 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     if (l.kind === 'host') { keep(l, bytes); l.sent += bytes.length; }
     l.lastFrame = now();
   }
+  function queue(l, bytes) {
+    if (!bytes?.length) return;
+    l.pending.push(bytes);
+    l.pendingBytes += bytes.length;
+    flushSoon(l);
+  }
   function flushSoon(l) {
     if (l.timer || !l.pendingBytes) return;
-    const wait = l.kind === 'host' ? (now() - l.lastFrame >= BATCH_MS ? QUIET_MS : BATCH_MS - (now() - l.lastFrame)) : JOIN_MS;
+    const wait = l.kind !== 'host' ? JOIN_MS : now() - l.lastFrame >= BATCH_MS || l.clicks?.replying() ? QUIET_MS : BATCH_MS - (now() - l.lastFrame);
     l.timer = setTimeout(() => flush(l), Math.max(0, wait));
   }
 
@@ -841,9 +932,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     linkSend(id, bytes) {
       const l = links.get(id);
       if (!l || l.ended) return -1;
-      l.pending.push(bytes);
-      l.pendingBytes += bytes.length;
-      flushSoon(l);
+      queue(l, bytes);
+      if (l.clicks) { l.clicks.sent(bytes); queue(l, l.clicks.answers()); }
       return bytes.length;
     },
     linkClose(id) {

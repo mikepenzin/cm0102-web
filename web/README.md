@@ -2444,6 +2444,14 @@ them and sends clicks. In the browser the network under it is new:
   Legend while early, then every host); the relay turns it on only with a PC pass of the game's own account (C193); the friend's page then drops
   its own invite, so it does not join as a browser manager too. Limits and deploy: `web/deploy/README.md`, "Joining
   from the PC game by address". Untested with a real 3.9.68 game.
+- **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
+  18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds
+  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between:
+  the standard game sends a press still down when the next screen arrives again, on that screen. It answers the click
+  it held back with the host's own 5-byte answer (opcode 9), so the friend's game polls again. And for a second after
+  a plain channel's click (`PLAIN_REPLY_MS`) the host's bytes to it go after 2 ms, not at the next 50 ms batch. Browser
+  and Bosman joiners are untouched (their runtime has its own rule). Tests: `test/plainclicks.test.js` (an emulated
+  3.9.68 client loop behind a slow link). Untested with a real 3.9.68 game.
 - **CM01/02.app Link's download** (`linkdownload.mjs`, `GET /download/link-windows`; the owner, 15 December 2026):
   the Windows installer of the newest `link-v<version>` release of this repository's GitHub releases
   (`.github/workflows/link-app.yml`), sent from the site's own address as an attachment with its own file name. The
