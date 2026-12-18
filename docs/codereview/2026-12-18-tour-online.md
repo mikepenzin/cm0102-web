@@ -40,3 +40,13 @@ review with browser runs.
   - Or drop the clause until the feature is out. The nine tables then need the shorter sentence, or both.
   - Test: tour.test or tour-check with a player whose early state for online-open-games is locked expects no "Open
     games" in the card, and a Club Legend's card has it.
+
+### Fix agent answer
+
+Fixed in 37daa95d. The Online step's text now depends on the player: `earlyState(me, 'online-open-games')` is 'locked' gives the
+sentence without the Open games clause; otherwise the full one. tour.js reads the account through `tourAccount(() => account.me)`
+(loader.js sets it), and the text is read when the step shows. Both sentences are in the nine tables.
+- Test first: tour.test.js (locked: no "Open games"; Club Legend, open to all, not early: has it) failed on the missing
+  `tourAccount`, then passed. tour-check.mjs has a run with `/api/me` patched so the feature is locked: the card has no
+  "Open games" and still tells of Membership; the other layouts check the card has it.
+- Run: npm test (1009 pass), strict i18n test, tour-check, whatsnew-check, i18n-check, all ok.
