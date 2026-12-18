@@ -1157,6 +1157,91 @@
     button:active:not(:disabled) { transform: none; }
     .spin { animation-duration: 1.6s; }
   }
+
+  /* The original game stays on its canvas. These larger controls are for touch only. */
+  #tactics-touch { display: none; }
+  @media (any-pointer: coarse) {
+    #app:not(.fs) #tactics-touch:not([hidden]) {
+      display: grid; gap: 5px; flex: none; padding: 7px 10px 8px;
+      border-top: 1px solid #7b353b; background: #231a1c; color: #fff2e4;
+    }
+    #tactics-touch .placement-row { display: flex; gap: 6px; }
+    #tactics-touch button {
+      flex: 1; min-width: 0; min-height: 44px; justify-content: center; font-size: 13px;
+      border: 1px solid #835055; border-radius: 4px; background: #39272a; color: inherit;
+    }
+    #tactics-touch button[aria-pressed="true"] { background: #762d34; border-color: #ffc987; }
+    #tactics-touch p { margin: 0; font-size: 12px; text-align: center; min-height: 1.3em; }
+  }
+  @media (any-pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+    #app:not(.fs) #tactics-touch:not([hidden]) {
+      align-content: center; width: 104px; padding: 5px; gap: 5px; border: 0; border-left: 1px solid #7b353b;
+    }
+    #tactics-touch .placement-row { flex-direction: column; }
+    #tactics-touch button { font-size: 12px; }
+  }
+  #placement-marker {
+    position: absolute; z-index: 4; width: 20px; height: 20px; border: 2px solid #ffd078;
+    border-radius: 50%; box-shadow: 0 0 0 2px #271719; transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  /* The game stays an original-engine canvas; the phone UI reorganizes the web controls around it. */
+  #phone-nav { display: none; }
+  #app.phone-mode:not(.fs) #phone-nav:not([hidden]) {
+    order: 3; flex: none; display: flex; gap: 4px; padding: 5px 6px 6px;
+    border-top: 1px solid #865153; background: #221719; color: #fff3e2;
+  }
+  #app.phone-mode:not(.fs) #bar {
+    order: 0; height: 36px; padding: 0 10px; gap: 8px;
+    background: #4b2529; border-bottom-color: #865153; color: #fff3e2;
+  }
+  #app.phone-mode:not(.fs) #bar > :not(.brand):not(#status) { display: none !important; }
+  #app.phone-mode:not(.fs) #bar .brand-logo { width: 18px; height: 18px; }
+  #app.phone-mode:not(.fs) #bar #status { display: block; text-align: right; color: #e1c8c1; }
+  #phone-nav button {
+    flex: 1 1 0; min-width: 0; min-height: 48px; display: grid; justify-items: center;
+    place-content: center; gap: 1px; padding: 4px 1px; border: 1px solid transparent;
+    border-radius: 4px; background: none; color: #efdcd4; font-size: 11px; line-height: 1.2;
+  }
+  #phone-nav button span { text-align: center; }
+  #phone-nav button[aria-pressed="true"], #phone-nav button[aria-expanded="true"] {
+    border-color: #9a5b5d; background: #562c31; color: #fff3e2;
+  }
+  #phone-nav .pn-icon { font-size: 18px; line-height: 1; color: #ffcb86; }
+  #phone-menu {
+    color: #fff3e2; background: #24191b; border: 1px solid #865153; border-radius: 12px 12px 0 0;
+    width: min(100%, 480px); max-width: 100%; max-height: 82dvh; padding: 0;
+    margin: auto auto max(0px, env(safe-area-inset-bottom)); box-sizing: border-box;
+  }
+  #phone-menu::backdrop { background: #10080ab8; }
+  .phone-menu-head {
+    position: sticky; top: 0; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: #4b2529; border-bottom: 1px solid #865153; z-index: 1;
+  }
+  .phone-menu-head h2 { margin: 0; font-size: 17px; }
+  #phone-menu-groups { padding: 10px 12px 16px; }
+  .phone-group { margin: 0 0 12px; }
+  .phone-group h3 { margin: 0 0 4px; font-size: 11px; color: #e0b8a5; text-transform: uppercase; letter-spacing: .09em; }
+  .phone-group-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .phone-group-actions button, #phone-menu-close {
+    min-height: 44px; justify-content: center; white-space: normal; padding: 6px 10px;
+    background: #39272a; border: 1px solid #835055; border-radius: 4px; color: inherit;
+  }
+  @media (orientation: portrait) {
+    #app.phone-mode :is(dialog#saves, dialog#editor, dialog#settings, dialog#account, dialog#help):not(#phone-menu) {
+      width: calc(100% - 12px); max-width: calc(100% - 12px); max-height: 86dvh;
+      margin: auto auto max(0px, env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #app.phone-mode:not(.fs) { flex-direction: row; }
+    #app.phone-mode:not(.fs) #bar { display: none; }
+    #app.phone-mode:not(.fs) #phone-nav {
+      width: 65px; flex-direction: column; justify-content: center; overflow: auto;
+      padding: 4px; border-top: 0; border-left: 1px solid #865153;
+    }
+    #app.phone-mode:not(.fs) #phone-nav button { flex: 0 0 auto; width: 100%; min-height: 44px; }
+  }
 </style>
 </head>
 <body>
@@ -1199,6 +1284,7 @@
   <div id="stage">
     <canvas id="canvas" tabindex="0" width="1280" height="800" aria-label="The game" data-t-attr="aria-label"></canvas>
     <div id="fx" aria-hidden="true"></div>
+    <i id="placement-marker" hidden aria-hidden="true"></i>
     <button id="type-chip" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Tap to type</span></button>
     <div id="busy" aria-hidden="true"><i class="spin"></i><span data-t>Working…</span></div>
@@ -1246,6 +1332,25 @@
 
   <!-- Online play (onlineui.js): Open games (features.js online-open-games, Club Legends first), My games (online-my-games) and Host and join (the
        host's link and code, joining by code, Friends on the PC game; it was Settings, Online). -->
+  <section id="tactics-touch" aria-label="Touch tactics" data-t-attr="aria-label" hidden>
+    <p id="placement-status" aria-live="polite" data-t>Tactics: drag, or choose Move or Run.</p>
+    <div class="placement-row">
+      <button type="button" id="placement-move" aria-pressed="false" data-t>Move player</button>
+      <button type="button" id="placement-run" aria-pressed="false" data-t>Draw run</button>
+      <button type="button" id="placement-cancel" hidden data-t>Cancel</button>
+    </div>
+  </section>
+  <nav id="phone-nav" aria-label="Game controls" hidden>
+    <button type="button" id="phone-game" aria-pressed="true"><span class="pn-icon" aria-hidden="true">▣</span><span data-t>Game</span></button>
+    <button type="button" id="phone-tactics" aria-expanded="false" aria-controls="tactics-touch"><span class="pn-icon" aria-hidden="true">↗</span><span data-t>Tactics</span></button>
+    <button type="button" id="phone-squad"><span class="pn-icon" aria-hidden="true">▤</span><span data-t>Squad Hub</span></button>
+    <button type="button" id="phone-saves"><span class="pn-icon" aria-hidden="true">↓</span><span data-t>Saves</span></button>
+    <button type="button" id="phone-more" aria-haspopup="dialog"><span class="pn-icon" aria-hidden="true">···</span><span data-t>More</span></button>
+  </nav>
+  <dialog id="phone-menu" aria-labelledby="phone-menu-title">
+    <div class="phone-menu-head"><h2 id="phone-menu-title" data-t>Manager’s desk</h2><button type="button" id="phone-menu-close" data-t>Close</button></div>
+    <div id="phone-menu-groups"></div>
+  </dialog>
   <dialog id="online" aria-labelledby="online-title">
     <h2 id="online-title" data-t>Online</h2>
     <div class="tabs" role="tablist" aria-label="Online" data-t-attr="aria-label">
