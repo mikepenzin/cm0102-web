@@ -155,7 +155,7 @@ first: on today's main the joiner's header widget is narrower than its text.
   (`text_size_normal` in `text_size.c`, for a host with `text_size = large`).
 
 The host's own screen (Display 0) is built as before. `RECOMP_NET_HOST_LAYOUT=1` (tests only) keeps the old layout.
-The Hidden attributes column is unchanged for joiners (the orchestrator's decision, pending the owner).
+The Hidden attributes column: section 9.
 
 The test, `tests/smoke/network_text_run.py`: one LAN game with the host in Classic mode and one with the host in
 Widescreen mode, a joiner in Classic mode in both; the joiner's news heading, the text of a Please Confirm and the
@@ -165,3 +165,52 @@ for "29. Matthew Ghent (Barnsley)", "Born 5.10.80 (Age" for "Born 5.10.80 (Age 2
 are equal. The rest of those screens may differ: a host in another mode plays another day (in this run another
 player of the joiner's squad was injured), as the display mode always did. The host's own news and Manager Status
 dumps are the same before and after the fix in both modes.
+
+## 9. The owner's decision: a joiner's profile has three columns (18 December 2026)
+
+The owner decided: a joiner laid out as Classic (the PC game) gets the original's three-column profile, without the
+Hidden attributes column, even when the host has it on; the host keeps its four columns.
+
+Built: `src/recomp_rt/win/groups.c` `rt_hidden_columns` (called by the profile build 0x87a510 at 0x87a54f,
+`tools/recomp/hidden_attributes.py`) turns the column off while the slot being built is a joiner's
+(`display_joiner_slot`, `display.c`: Display 1 in the slot's record). That holds in either host mode, because every
+joiner's screen is now laid out as Classic (section 8); the host cannot tell the standard PC game from a Bosman
+Edition joiner, so a Bosman joiner gets three columns too. The desktop Bosman Edition's form of the option (a
+second page behind a button, `page_mode`) is unchanged.
+
+Test: `tests/smoke/network_text_run.py`, run `hidden` (host in Widescreen mode with `hidden_attributes = on` and
+the browser's column, `RECOMP_HIDDEN_COLUMN=1`): the joiner's attribute table equals that of the run without the
+option, and the host's own profile differs from it (the 4th column, "Hidden").
+
+The same test also clicks the nation in the joiner's profile header ("English.", a link of 0x4ae8a0) and checks that
+it opens the same screen as with a classic host: the link buttons sit on the names.
+
+## 10. "Double clicking an awful lot" on the PC joiner (second report, 18 December 2026)
+
+Three causes are possible, and the code supports all three; only the first is this branch's.
+
+(a) Buttons off their text. Only the links of `Text::draw_wrapped` 0x4aeaf0 (names in news, the nation in the
+profile header) were placed by the host's widths (section 5); the fix puts them on the names (section 9's check).
+Ordinary buttons were never off. So (a) explains only misses on linked names.
+
+(b) One press acts twice. The client loop `run_network_client` 0x7fdc00 sends a click when the widget under the
+pointer differs from the last one it sent (0x7fdf2c; the last one is kept at 0x7fe1e8 and not cleared by a new
+screen). While the button is still down when the host's next screen arrives, the button under the pointer on that
+screen has another index, so the press goes again (reading note `2026-10-27-network-code-reading.md`, section 11).
+A Bosman joiner's runtime stops this (`user32.c`, the rule at the poll's return 0x7fdf1c, `nc_resets_in`); the
+standard PC game does not have it. It happens when the round trip is shorter than the press.
+
+(c) Presses lost while the joiner waits. `Display::send_widget_click` 0x568560 clears the Display's ready flag
++0x12f551 after a click (0x56948f); only the host's screen draw (opcode 3, 0x565ea6) or its answer (opcode 9,
+0x567470) sets it again. The client loop polls the mouse only while the flag is set (0x7fdef1, je 0x7fe1f1), and
+the poll sees only the button's level (0xb67a34). So a press that starts and ends within the round trip after the
+previous click is lost, and the player clicks again. Through the relay (browser host, relay, CM01/02.app Link) the
+round trip is longer than on a LAN, so this is the likeliest cause of "clicking twice". A Bosman joiner's runtime
+runs the poll once more for a press that ended between polls (reading note, section 15); the standard game does not.
+
+What the host can do, and the proposal: (b) and (c) are in the standard game's own client loop, which the host
+cannot change. The host can drop a click from a plain connection that arrives too soon after it sent that
+connection a new screen for a person to have seen it (b); nothing on the host makes a lost press (c) reach it, but a
+shorter round trip helps (the relay's 50 ms batches for plain channels, the Link app's own forwarding). Both are
+click handling with their own risk and tests (a native joiner without the runtime's click rule, a delayed
+connection), so they belong on their own branch.

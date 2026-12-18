@@ -99,6 +99,8 @@ void win_read_settings(void);
 void text_size_init(void);
 /* The original text sizes while on (a joiner's screen, display.c). */
 void text_size_normal(int on);
+/* 1 while the host builds the screen of a human manager on another computer (display.c). */
+int display_joiner_slot(void);
 /* The option database changed: the next file open finds the data set folder again (files.c). */
 void win_data_set_changed(void);
 const char *win_data_set_dir(void);     /* the host folder of the data set, "" for the game's own Data */

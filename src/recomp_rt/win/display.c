@@ -122,14 +122,20 @@ void o_004aeaf0(void);
 #define SLOT_DISPLAY 0xb74c4cu
 #define REMOTE_DISPLAY 0xca72f5u
 
+/* 1 while the host builds the screen of a human manager on another computer (win.h), in either mode. */
+int display_joiner_slot(void)
+{
+    int32_t slot = (int16_t)rd16(g_mem, SLOT_BUILT);
+    if (slot < 0 || slot >= 16) return 0;
+    return rd32(g_mem, SLOT_DISPLAY + (uint32_t)slot * 0x300u) == REMOTE_DISPLAY;
+}
+
 static int joiner_screen(void)
 {
     static int old = -1;
     if (old < 0) old = getenv("RECOMP_NET_HOST_LAYOUT") != NULL;
     if (old || rt_screen_w == CLASSIC_W) return 0;
-    int32_t slot = (int16_t)rd16(g_mem, SLOT_BUILT);
-    if (slot < 0 || slot >= 16) return 0;
-    return rd32(g_mem, SLOT_DISPLAY + (uint32_t)slot * 0x300u) == REMOTE_DISPLAY;
+    return display_joiner_slot();
 }
 
 RT_WRAP(004aeaf0, comp_text)
