@@ -389,6 +389,11 @@ from private_bids import INSNS as PRIVATE_BIDS_INSNS  # noqa: E402
 
 assert not set(PRIVATE_BIDS_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(PRIVATE_BIDS_INSNS)
+# Contract Back: Offer Contract again while the bought player's answer is to come (option contract_back).
+from contract_back import INSNS as CONTRACT_BACK_INSNS  # noqa: E402
+
+assert not set(CONTRACT_BACK_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(CONTRACT_BACK_INSNS)
 # The rule option for the Creativity and Marking faults of the match engine (0.8.0 slice 11).
 from creativity_marking import INSNS as CREATIVITY_INSNS  # noqa: E402
 
