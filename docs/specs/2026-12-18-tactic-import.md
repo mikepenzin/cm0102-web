@@ -115,6 +115,6 @@ Tab names in ten languages (web-languages): Training, Searches, Printouts.
 - **Sync:** should training schedules and searches go to Cloud Saves as tactics do? That is a new cloud record and API
   (sync). Proposed: not in this change; Download all takes `training/`, `search/` and `print/` (Upload a save brings
   `training/` back), which changes what Download all's zip holds.
-- **Engine:** mapping a PC-begun save's `training`, `search` and `print` folders as `tactics` is (game code, a
+- **Engine:** mapping a PC-begun save's `training`, `search` and `print` folders as `tactics` is mapped is game code (a
   same-save run). Proposed as its own change.
 - Searches from another player: refused (their results are another game's people). Agree?
