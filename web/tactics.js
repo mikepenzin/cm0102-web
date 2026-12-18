@@ -127,7 +127,7 @@ export function mountTacticsPanel({ FS, sync, log, cloud = () => null }) {
     if (del) {
       const f = shown[Number(del.dataset.tacticDelete)];
       if (!confirm(t('Delete the tactic {name}? This cannot be undone; Download keeps a copy first.', { name: f.name.slice(0, -4) }))) return;
-      try { FS.unlink(f.path); sync(); cloud()?.removed(f.name); say(t('The tactic {name} is deleted.', { name: f.name.slice(0, -4) })); log(`page: deleted the tactic ${f.name}`); }
+      try { FS.unlink(f.path); sync(); cloud()?.removed(f.name); say(t('The tactic {name} is deleted.', { name: f.name.slice(0, -4) })); log('tactics: deleted 1 tactic'); }
       catch (err) { say(t('{name} was not deleted: {why}', { name: f.name, why: why(err) }), true); }
       render();
       return;
@@ -138,7 +138,7 @@ export function mountTacticsPanel({ FS, sync, log, cloud = () => null }) {
     try {
       saveLink(new Blob([FS.readFile(f.path)], { type: 'application/octet-stream' }), f.name);
       say(t('Downloaded {name}. On a PC it goes in the folder tactics of the game (or of the Bosman Edition\'s user folder).', { name: f.name }));
-      log(`page: downloaded the tactic ${f.name}`);
+      log('tactics: downloaded 1 tactic');
     } catch (err) { say(t('{name} could not be read: {why}', { name: f.name, why: why(err) }), true); }
   });
   input.onchange = async () => {
@@ -150,7 +150,7 @@ export function mountTacticsPanel({ FS, sync, log, cloud = () => null }) {
         const name = tacticName(tc.name, new Set(listTactics(FS).map((f) => f.name.toLowerCase())));
         FS.writeFile(`${TACTICS_DIR}/${name}`, tc.bytes);
         done.push(name.slice(0, -4));
-        log(`page: uploaded the tactic ${name}${tc.converted ? ' (a preset\'s file, made loadable)' : ''}`);
+        log(`tactics: uploaded 1 tactic${tc.converted ? ' (a preset\'s file, made loadable)' : ''}`);
       }
     }
     input.value = '';

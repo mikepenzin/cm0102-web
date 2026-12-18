@@ -101,6 +101,11 @@ try {
     const stored = await p.evaluate(() => window.Module.FS.readdir('/user/training').filter((n) => n.endsWith('.tsh')).sort());
     check('Training upload: schedules stored as .tsh by what they hold; a tactic refused with its reason', JSON.stringify(stored) === JSON.stringify(['Heavy.tsh', 'Light.tsh', 'Pre-season.tsh'])
       && /Uploaded Light, Heavy/.test(note) && /Narrow\.tct: it is not a training schedule/.test(note), `${stored} | ${note}`);
+    // Privacy: the log (it goes into automatic error reports) says the action and the kind, never a file's name.
+    const logText = () => p.evaluate(() => document.getElementById('log').textContent);
+    const log1 = await logText();
+    check('Training upload: the log says "uploaded 1 training schedule" and holds no file name', /userfiles: uploaded 1 training schedule/.test(log1)
+      && !/Light|Heavy|Narrow|Pre-season|\.tsh/.test(log1), log1.split('\n').filter((l) => /upload/.test(l)).join(' | '));
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#uf-training tr:has-text("Light") button[data-uf]')]);
     check('Training: Download gives the file as the game wrote it', dl.suggestedFilename() === 'Light.tsh' && readFileSync(await dl.path()).equals(schedule()), dl.suggestedFilename());
     await p.click('#uf-training tr:has-text("Heavy") button[data-uf-delete]');
@@ -131,6 +136,10 @@ try {
       && /Wonderkids is a search: it is under Searches now/.test(await p.textContent('#saves-note'))
       && await p.evaluate(() => window.Module.FS.readdir('/user/training').includes('Light.tsh') && window.Module.FS.readdir('/user/search').includes('Wonderkids.pls')
         && window.Module.FS.readdir('/user/tactics').includes('Wide.tct')), await p.textContent('#saves-note'));
+    const log2 = await p.evaluate(() => document.getElementById('log').textContent);
+    check('Upload a save with a zip: the log says what came back and holds no file or zip name, the screen names the files',
+      /zip import: .*training schedule.*search.* restored/.test(log2) && !/Light|Wonderkids|Wide|CM 01-02 saves|\.zip|\.tsh|\.pls|\.tct/.test(log2)
+      && /Light is a training schedule/.test(await p.textContent('#saves-note')), log2.split('\n').filter((l) => /zip|upload/.test(l)).join(' | '));
     check('Club Legend: no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }

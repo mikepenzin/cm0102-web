@@ -58,18 +58,22 @@ export function readySearch(bytes) {
 }
 
 export const KINDS = [
-  { tab: 'training', dir: '/user/training', ext: '.tsh', ready: readyTraining, upload: { key: 'Upload a training schedule…' },
+  { tab: 'training', noun: ['training schedule', 'training schedules'], dir: '/user/training', ext: '.tsh', ready: readyTraining, upload: { key: 'Upload a training schedule…' },
     empty: { key: 'No training schedules yet. On the training screen use Save Training Schedule, or upload one.' },
     uploaded: { key: 'Uploaded {names}. On the training screen use Load Training Schedule.' },
     intro: { key: 'The training schedules you saved on the training screen. Download one to keep it or to use it in the PC game; upload one, from the PC game or from a friend, then use Load Training Schedule on the training screen.' } },
-  { tab: 'searches', dir: '/user/search', ext: '.pls', ready: readySearch, upload: { key: 'Upload a search…' },
+  { tab: 'searches', noun: ['search', 'searches'], dir: '/user/search', ext: '.pls', ready: readySearch, upload: { key: 'Upload a search…' },
     empty: { key: 'No searches yet. Save a search or a short list in the game (Save Short List), or upload one.' },
     uploaded: { key: 'Uploaded {names}. Load it in the game: Load Short List, or on the search screen.' },
     intro: { key: 'The player and staff searches and short lists you saved in the game. Download one to keep it; upload one, then load it in the game. A search made in another game can list other people.' } },
-  { tab: 'printouts', dir: '/user/print', ext: '.txt', ready: null, upload: null,
+  { tab: 'printouts', noun: ['printout', 'printouts'], dir: '/user/print', ext: '.txt', ready: null, upload: null,
     empty: { key: 'No printouts yet. In the game use Print, then Save Printout.' },
     intro: { key: 'The printouts you saved in the game (Save Printout, the Hall of Fame). Download one to read or keep it.' } },
 ];
+
+// A log line about files of a kind: the action and the kind, never a file name (an automatic report can carry the log, and
+// redact.js knows no name of these files): "userfiles: uploaded 1 training schedule". The player's own screen names the file.
+export const fileLine = (action, kind, n = 1) => `userfiles: ${action} ${n} ${kind.noun[n === 1 ? 0 : 1]}`;
 
 // The name a file gets in its folder: its own name with the kind's extension (a browser's ".txt" after it dropped).
 export function userFileName(fileName, ext, taken) {
@@ -166,7 +170,7 @@ export function mountUserFiles({ FS, sync, log, access, t, onLanguage, whenCell,
       if (del) {
         const f = shown[Number(del.dataset.ufDelete)];
         if (!confirm(t('Delete {name}? This cannot be undone; Download keeps a copy first.', { name: stem(f, kind) }))) return;
-        try { FS.unlink(f.path); sync(); say(t('{name} is deleted.', { name: stem(f, kind) })); log(`page: deleted ${kind.dir.slice(6)}/${f.name}`); }
+        try { FS.unlink(f.path); sync(); say(t('{name} is deleted.', { name: stem(f, kind) })); log(fileLine('deleted', kind)); }
         catch (err) { say(t('{name} was not deleted: {why}', { name: f.name, why: t(err.key ?? err.message, err.vars) }), true); }
         render();
         return;
@@ -177,7 +181,7 @@ export function mountUserFiles({ FS, sync, log, access, t, onLanguage, whenCell,
       try {
         saveLink(new Blob([FS.readFile(f.path)], { type: kind.ext === '.txt' ? 'text/plain' : 'application/octet-stream' }), f.name);
         say(t('Downloaded {name}.', { name: f.name }));
-        log(`page: downloaded ${kind.dir.slice(6)}/${f.name}`);
+        log(fileLine('downloaded', kind));
       } catch (err) { say(t('{name} could not be read: {why}', { name: f.name, why: t(err.key ?? err.message, err.vars) }), true); }
     });
     if (kind.upload) {
@@ -194,7 +198,7 @@ export function mountUserFiles({ FS, sync, log, access, t, onLanguage, whenCell,
             FS.writeFile(`${kind.dir}/${name}`, r.bytes);
             done.push(name.slice(0, -kind.ext.length));
             if (r.password) notes.push(t('{name} is locked with a manager\'s password: the game asks for it when you load it.', { name: name.slice(0, -kind.ext.length) }));
-            log(`page: uploaded ${kind.dir.slice(6)}/${name}${r.password ? ' (with a password)' : ''}`);
+            log(`${fileLine('uploaded', kind)}${r.password ? ' (with a password)' : ''}`);
           }
         }
         input.value = '';
