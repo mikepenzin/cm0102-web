@@ -149,6 +149,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each row of Player History (history_apps.c, callsites.py history_apps): only that column's text changes, never the game. */
     [OPT_HISTORY_APPEARANCES] = {"history_appearances", KIND_ENUM, "split", "split|total|league",
         "history_appearances = total shows a player's appearances on Player History as one number (20 for 10 (10)), and league shows his league appearances only, as the CombineApps and CombineAppsLeagueOnly patches (hodgy) did; the other columns and the lower part of the screen stay as they are. split shows starts (subs), as the original. The game itself plays the same."},
+    /* Read at each build of the match screen (quick_result.c): off, the screen is the original's, without the button. */
+    [OPT_QUICK_RESULT_BUTTON] = {"quick_result_button", KIND_SWITCH, "on", NULL,
+        "quick_result_button = off takes the Quick Result button off the match screen, so it cannot be pressed by accident; the match is played with Kick Off, as in the original. on shows it before kick off (Bosman Edition 0.8.0). It applies when the match screen is built next. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},
