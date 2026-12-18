@@ -1631,6 +1631,8 @@ export default {
   "Your friends cannot reach your game now: this page cannot connect to the relay. It keeps trying; check your internet connection and keep this page open.": "Dine venner kan ikke nå dit spil lige nu: denne side kan ikke forbinde til relayet. Den bliver ved med at prøve; tjek din internetforbindelse, og hold denne side åben.",
   "The host's game is paused: the host left the page or switched apps. Try again when they are back. Hosting and joining on one phone does not work: the host's page pauses when you switch apps.": "Værtens spil er sat på pause: værten har forladt siden eller skiftet app. Prøv igen, når værten er tilbage. At være vært og deltage på én telefon virker ikke: værtens side går på pause, når du skifter app.",
   "Open games": "Åbne spil",
+  "Play with friends. Join a friend's game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.": "Spil med venner. Kom med i en vens spil med en kode eller et link, gratis og uden konto, eller vælg et under Åbne spil. At være vært for et spil er en del af Medlemskab.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account. Hosting a game is part of Membership.": "Spil med venner. Kom med i en vens spil med en kode eller et link, gratis og uden konto. At være vært for et spil er en del af Medlemskab.",
   "Find a game other players have opened online, and join it.": "Find et spil, som andre spillere har åbnet online, og vær med.",
   "To remove a player from your game: Bosman Edition Options, Network tab, Kick.": "Fjern en spiller fra dit spil: Bosman Edition Options, fanen Network, Kick.",
   "List my game in Open games": "Vis mit spil i Åbne spil",

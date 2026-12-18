@@ -1640,7 +1640,7 @@ picture deleted on another device, all of a set and of one's own at the start, a
 ## The first-visit tour
 
 Once in a browser, a moment after the game has started, a card beside each of the page's own buttons says what it is
-for (`tour.js`): Saved games, Squad Hub, Keyboard and Right click (on a touch device), Full screen (where the browser
+for (`tour.js`): Saved games, Squad Hub, Online, Keyboard and Right click (on a touch device), Full screen (where the browser
 offers it: not on an iPhone) and Help, with Back, Next or Done, and Skip the tour. Membership has no step (the owner's
 decision, 7 December 2026): the start box, the locked lines of early access and Help tell of it. The button it is about
 wears a green ring. New players arrive from Facebook groups and the video guides and see a row of icons around the
