@@ -97,6 +97,8 @@ int win_fixed_clock(void);
 void win_read_settings(void);
 /* Screen fixes (0.8.0 slice 18): text_size.c reads text_size once at start, after the display mode. */
 void text_size_init(void);
+/* The original text sizes while on (a joiner's screen, display.c). */
+void text_size_normal(int on);
 /* The option database changed: the next file open finds the data set folder again (files.c). */
 void win_data_set_changed(void);
 const char *win_data_set_dir(void);     /* the host folder of the data set, "" for the game's own Data */

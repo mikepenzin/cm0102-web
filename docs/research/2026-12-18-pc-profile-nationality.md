@@ -1,6 +1,6 @@
 # Research: cut Profile lines on a PC joiner (CM01/02.app Link, 18 December 2026)
 
-Status: research, 18 December 2026. No game code changed. Terms: `GLOSSARY.md` (Host, Human manager, CM01/02.app Link,
+Status: research and fix, 18 December 2026. The fix of section 6 is built (section 8). Terms: `GLOSSARY.md` (Host, Human manager, CM01/02.app Link,
 Widescreen mode, Classic mode). Addresses are of the clean 3.9.68 `cm0102.exe` (SHA-256 `0c78e7da…bff86`, the
 manifest's), read with capstone. Function map names are hints only.
 
@@ -106,7 +106,7 @@ joiner set to Classic has it too.
 4. Checked and not affected: nation names, caps, goals, ages, club and staff names, money and dates all reach the
    joiner as text formatted by the host. The 3.9.68 joiner formats none of them from records.
 
-## 6. Proposed fix (not made; for the orchestrator)
+## 6. The fix
 
 **On the host: lay out a joiner's screen as a classic game would.** The host builds each human manager's screen in that
 manager's own Display: `ScreenManager` slot record +0x28 (0xb74c4c + slot x 0x300) is 0xb77c94 (Display 0, the host's
@@ -137,9 +137,31 @@ profile header, a news item and a news name click, comparing each joiner widget'
 (`tests/smoke` LAN run, or `tests/online/browser_two_pages.mjs` with the joiner in Classic mode). A test that fails
 first: on today's main the joiner's header widget is narrower than its text.
 
-## 7. Not verified here
+## 7. Not verified here (at the time of the research; see section 8)
 
 - No game ran in this container (no engine build); the cause is from the code. The cut points match the 0.625 ratio
   but were not measured.
 - That the host had the Hidden attributes column on is inferred from `Right` (it fits in 3 classic columns, not in 4).
   The host's settings can confirm it.
+
+## 8. The fix as built (18 December 2026)
+
+`src/recomp_rt/win/display.c`, `joiner_screen`: the slot being built (0xb77c7a) has Display 1 (0xca72f5) in its record
+(+0x28 of the records of 0x300 bytes from 0xb74c24). Then, in Widescreen mode:
+
+- the wrap of `Text::draw_wrapped` 0x4aeaf0 leaves x1 and x2 classic;
+- the widget create 0x55f990 scales the x of comp_text's widgets as any other (no `from_comp_text` exception);
+- the wrap of the text width 0x5e5ad0 gives the original's width for every call, with the original's text sizes
+  (`text_size_normal` in `text_size.c`, for a host with `text_size = large`).
+
+The host's own screen (Display 0) is built as before. `RECOMP_NET_HOST_LAYOUT=1` (tests only) keeps the old layout.
+The Hidden attributes column is unchanged for joiners (the orchestrator's decision, pending the owner).
+
+The test, `tests/smoke/network_text_run.py`: one LAN game with the host in Classic mode and one with the host in
+Widescreen mode, a joiner in Classic mode in both; the joiner's news heading, the text of a Please Confirm and the
+profile's title and header line must be the same pixels in both. On main (the build before the fix) all four
+differ: "Barnsley appoint Player" for "Barnsley appoint Player Two as manager", "Control the Barnsley", "29. Matthew"
+for "29. Matthew Ghent (Barnsley)", "Born 5.10.80 (Age" for "Born 5.10.80 (Age 20). English.". With the fix all four
+are equal. The rest of those screens may differ: a host in another mode plays another day (in this run another
+player of the joiner's squad was injured), as the display mode always did. The host's own news and Manager Status
+dumps are the same before and after the fix in both modes.

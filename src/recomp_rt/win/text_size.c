@@ -19,6 +19,7 @@
 #include <stdio.h>
 
 static int large;
+static int normal_now;      /* text_size_normal: a measure for a joiner's screen (display.c) */
 
 void text_size_init(void)
 {
@@ -28,5 +29,12 @@ void text_size_init(void)
 
 uint32_t rt_text_size(uint32_t v)
 {
-    return large ? screen_text_scale(v) : v;
+    return large && !normal_now ? screen_text_scale(v) : v;
+}
+
+/* While on, the text sizes are the original's, as a joiner in Classic mode draws them: display.c measures a
+ * joiner's text with them (its wrap of the text width 0x5e5ad0), so that the widths it sends fit the joiner. */
+void text_size_normal(int on)
+{
+    normal_now = on;
 }

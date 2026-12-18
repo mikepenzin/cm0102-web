@@ -107,9 +107,34 @@ RT_WRAP(0055fba0, area_create)
  * scale: the confirm "The file ... already exists" (0x591b70 by 0x5ed070) was off centre. */
 void o_004aeaf0(void);
 
+/* A joiner's screen (2026-12-18, docs/research/2026-12-18-pc-profile-nationality.md). The host builds each human
+ * manager's screen in that manager's Display: the record of the slot being built (0xb77c7a, records of 0x300 bytes
+ * from 0xb74c24) holds at +0x28 the host's own Display 0xb77c94 or, for a manager on another computer, Display 1
+ * 0xca72f5 (0x7ff6d3, 0x7ff724, 0x7ff729 in the original). Every coordinate on the network is classic (net_scale.c),
+ * and a joiner draws the text in its own mode, so a joiner's screen is laid out as a classic game lays it out: the
+ * text with links keeps its classic box, its widgets are scaled as any other, and every text width is the width
+ * of the original's text sizes, in pixels. Laid out in the host's pixels, a text sized to its width (the profile's
+ * "Born ... (Age ..). <nation> (.. caps).", flag 1 of 0x4aeaf0) went out 800 / 1280 as wide as the text, and the
+ * news lines 1.6 times as long as a classic box: a joiner in Classic mode (the standard PC game 3.9.68 always)
+ * wrapped them in their one-line widgets and showed the first part only. The host's own screen is unchanged.
+ * RECOMP_NET_HOST_LAYOUT=1 (tests only) keeps the old layout. */
+#define SLOT_BUILT 0xb77c7au
+#define SLOT_DISPLAY 0xb74c4cu
+#define REMOTE_DISPLAY 0xca72f5u
+
+static int joiner_screen(void)
+{
+    static int old = -1;
+    if (old < 0) old = getenv("RECOMP_NET_HOST_LAYOUT") != NULL;
+    if (old || rt_screen_w == CLASSIC_W) return 0;
+    int32_t slot = (int16_t)rd16(g_mem, SLOT_BUILT);
+    if (slot < 0 || slot >= 16) return 0;
+    return rd32(g_mem, SLOT_DISPLAY + (uint32_t)slot * 0x300u) == REMOTE_DISPLAY;
+}
+
 RT_WRAP(004aeaf0, comp_text)
 {
-    if (rt_screen_w != CLASSIC_W) {
+    if (rt_screen_w != CLASSIC_W && !joiner_screen()) {
         uint32_t a = cpu.esp + 4;
         wr32(g_mem, a + 4, scale(rd32(g_mem, a + 4), rt_screen_w, CLASSIC_W, 0));
         wr32(g_mem, a + 8, scale(rd32(g_mem, a + 8), rt_screen_w, CLASSIC_W, 1));
@@ -138,7 +163,7 @@ RT_WRAP(0055f990, widget_create)
     int bid = bid_list_before();            /* the amounts of a bid (bid_list.c) */
     int jobs = open_jobs_before();          /* the View list of Job Information (open_jobs.c) */
     quick_result_widget_before();
-    if (rt_screen_w != CLASSIC_W && from_comp_text()) {
+    if (rt_screen_w != CLASSIC_W && from_comp_text() && !joiner_screen()) {
         uint32_t a = cpu.esp + 8;
         wr32(g_mem, a + 4, scale(rd32(g_mem, a + 4), rt_screen_h, CLASSIC_H, 0));
         wr32(g_mem, a + 12, scale(rd32(g_mem, a + 12), rt_screen_h, CLASSIC_H, 1));
@@ -176,6 +201,12 @@ extern const uint32_t rt_true_width_count;
 RT_WRAP(005e5ad0, text_width)
 {
     uint32_t ret = rd32(g_mem, cpu.esp);
+    if (joiner_screen()) {                      /* a joiner's screen: the original's width (above) */
+        text_size_normal(1);
+        o_005e5ad0();
+        text_size_normal(0);
+        return;
+    }
     o_005e5ad0();
     if (rt_unwinding || rt_screen_w == CLASSIC_W) return;
     if (ret == RT_RETURN_ADDR) return;           /* the runtime itself (names.c) measures the drawn text */
