@@ -1,4 +1,4 @@
-# Tactic file import (research, 18 December 2026)
+# Tactic and other user file import (research, 18 December 2026)
 
 The request: a player picks a tactic file on their device and finds it in the game's own Tactics, Load list, and can
 download their own tactics to share. The request named the files ".tac".
@@ -57,16 +57,64 @@ are at the end, for the owner.
 2. The Tactics tab takes no zip; a forum tactic in a zip goes in only through Upload a save.
 3. Players do not find it: the owner and the player who asked did not know it was there.
 
-## 4. Where a change would go
+## 4. Every user file the game writes (the owner's widening: "Similar to saves. Same for other save files like Training.")
 
-Inside the Saved games window, Tactics tab (one area, one button and one window): no new bar button, no new tab.
+Every file dialog of the game is a call of `open_file_dialog` (0x58f500); the list holds `<folder>\*<extension>`
+(`file_dialog_build` 0x58f7c0, mask built at 0x58faf1–0x58fb1b). Its calls, with the strings they pass, and the folders:
+`reset_human_record` (0x5fb810) builds each human manager's four folders under the user folder (0x5fb8d3–0x5fb909:
+`tactics` 0x9cf15c, `search` 0x9cf154, `training` 0x9898f4, `print` 0x9cf14c); `get_folder_path` (0x5fc5b0) hands
+them out by kind (1 tactics at 0x89f898, 3 training at 0x8b8532).
 
-## 5. Needs the owner (before anything is built)
+| Kind | Folder | Ext. | Load / Save (call of 0x58f500) | The game's check of a file | Safe to take from another player? |
+|---|---|---|---|---|---|
+| Saved game | user folder | `.sav` | Save Game 0x763fb3; Restore 0x81f84d | archive header (upload.js) | yes (today's Saves tab) |
+| Tactic | `tactics` | `.tct` | Load Formation 0x89f8d4, Save Formation 0x8a01a3 | 0x5b5d10: version 0x98EC54–0x98EC5E | yes (today's Tactics tab) |
+| Training schedule | `training` | `.tsh` | Load Training Schedule 0x8b856b; Save at 0x8b87c0 and 0x8b8c40 (`training_screens_handle_event` 0x8b83f0) | `training_schedule_check_file` 0x8b57e0 → `training_schedule_read_file_header` 0x8b5820: a 0x6a-byte header, dword 0x200CB at 0 (0x8b5907), byte 1 at +4 (0x8b591f); `load_from_file` 0x8b5220 checks the same (0x8b5281, 0x8b529f) | yes: `save_to_file` 0x8b53d0 writes 0x6a + 5 + 12 + 1 + 2 + 17 = 143 bytes of names and intensities, no people of the database |
+| Player, staff and scout searches, short lists | `search` | `.pls` | Save Scout / Staff Search 0x813052 and the other calls in `search_screens_handle_player_search_input` 0x80eb00 | `player_search_read_file_header` 0x7bcee0: a 0x16B-byte header, dword 0x24A9E at 0 (0x7bcfcb), byte 1 at +4 (0x7bcfde), its kind; the Load list's filters (short list 0x7bd010, quick search 0x7bd0d0, staff search 0x7bd190) compare the owner name in the file with the human manager (0x7bd04d–0x7bd083) and give another status (5, not 9) to a file of another manager | **no, only the player's own**: `load_from_file` 0x7b2bf0 reads the search's results, people of the game it was made in; another player's game holds other people. What status 5 does in the list (hidden or greyed) needs a game run |
+| Printouts, Hall of Fame | `print` | `.txt` | Save Printout 0x4676bc, 0x496937; Save Hall Of Fame 0x826992 | none (the game only writes them) | nothing to upload: the game never reads them; Download is the use |
+| Quick start | the game's `CM3_QSTART` folder (`utils_get_folder_for_key` 0x90bc50) | `.qst` | Quick Start Game 0x81ca02, Network 0x81f84d; written by `create_game_from_setup_file` 0x827110 from a setup file | as a save | left out: not in the user folder, made only from a setup file, as large as a save |
+| History | `History` (game files) | `.his` | `verify_history_files` 0x5f2840 | | left out: game data, not a player's file |
 
-- The request was to build import (and export) as a new early-access feature. Both exist and are open to every player
-  today. Putting them behind a new key, Club Legends first, would take them away from everyone else for 14 days:
-  not done.
-- Should the Tactics tab take a tactic by its content whatever its name (and a zip), as Upload a save already does?
-  That widens an open feature (proposed: a fix to everyone, no key) rather than adding one. Or is the answer for the
-  player simply "Saved games, Tactics, Upload a tactic…", with a forum `.tct`?
-- A `.tac` file (Football Manager) cannot be used by CM 01/02 at all; the game refuses it and so does the page.
+No other extension is opened through a dialog (the program's strings hold `.bat .bin .cmd .com .exe .his .pct .pls
+.qst .sav .tct .tsh .ttc .ttf .txt`; the rest are fonts and program files).
+
+### In the browser today
+
+- The whole user folder `/user` is the engine's IDBFS mount (loader.js 2077–2080), so `training/`, `search/` and
+  `print/` are already kept in the browser's storage.
+- **Download all** takes the saves, `backups/`, `tactics/` and `Databases/` only (saves.js `allFiles`): a player's
+  training schedules, searches and printouts are not in it, and are lost on a move to another device or address.
+- **Cloud Saves** carries saves and tactics only (`tacticsync.js`, `/api/tactics`).
+- **A save begun on a PC** keeps that PC's folders. The engine maps only `tactics` to the game folder
+  (`src/recomp_rt/win/tactics_path.h`); `E:\training`, `E:\search`, `E:\print` are not, so in such a game Save Training
+  Schedule, a saved search and a printout fail or land where the page does not look. (Not yet tried in a run.)
+
+## 5. Proposed layout (the owner: "Tab for each type, otherwise it will be too long")
+
+Inside the Saved games window (one area, one window). Tabs: **Saves** (first, opens by default, unchanged),
+**Tactics** (as today, open to everyone: it shipped open, so it stays open), **Training**, **Searches**, **Printouts**,
+then **Databases** as today. The three new tabs are one feature, key `user-files` in `web/features.js`, Club Legends
+first; for everyone else each new tab shows the locked line. Each new tab follows the Tactics tab: a list (name, size,
+saved), Download, Delete, and:
+
+- Training: Upload (several at once; by content: 0x200CB at 0, 1 at +4, exactly 143 bytes; `.tsh` name, a taken name
+  gets " (2)").
+- Searches: Upload only for a file of the player's own (the game's own Load list checks the owner); a friend's search is
+  refused with the reason (another game's players).
+- Printouts: Download and Delete only.
+- Upload a save (Saves tab) and a zip: a `.tsh` goes to Training as a tactic goes to Tactics today.
+
+Tab names in ten languages (web-languages): Training, Searches, Printouts.
+
+## 6. Needs the owner (before anything is built)
+
+- The request was to build import (and export) as a new early-access feature. Both exist for tactics and are open to
+  every player today. Tactics stays open: putting it behind the new key would take it away from everyone else for 14 days.
+- Should the Tactics tab take a tactic by its content whatever its name (and a zip), as Upload a save already does? A
+  fix to everyone, no key. A `.tac` file (Football Manager) cannot be used by CM 01/02 at all.
+- **Sync:** should training schedules and searches go to Cloud Saves as tactics do? That is a new cloud record and API
+  (sync). Proposed: not in this change; Download all takes `training/`, `search/` and `print/` (Upload a save brings
+  `training/` back), which changes what Download all's zip holds.
+- **Engine:** mapping a PC-begun save's `training`, `search` and `print` folders as `tactics` is (game code, a
+  same-save run). Proposed as its own change.
+- Searches from another player: refused (their results are another game's people). Agree?
