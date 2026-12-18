@@ -37,7 +37,7 @@ export function withoutNames(lines, names = []) {
     // The names of the other files a player brings (training schedules, searches, tactics, a zip): the page's log lines
     // carry none of them now (userfiles.js fileLine); this is a second net, the same shape as the save names above.
     s = s.replace(/(\b(?:from|as)\s|[/\\:]\s?|^)((?:(?!\b(?:from|as)\s)[^/\\:\n])*?\.(?:tsh|pls|tct|zip))(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${FILE}`);
-    s = s.replace(/(?:[^\s/\\:[\]]|\s?\[[^\]\n]*\]|\s?\([^)\n]*\))+\.(?:tsh|pls|tct|zip)(?![\p{L}\p{N}_])/giu, FILE);
+    s = s.replace(/(?:[^\s/\\:[\]()]|\s?\[[^\]\n]*\]|\s?\([^)\n]*\))+\.(?:tsh|pls|tct|zip)(?![\p{L}\p{N}_])/giu, FILE);
     s = s.replace(/Databases\/(?!\[a data set\])[^/:\n]+/g, `Databases/${SET}`);
     s = s.replace(/\bdata set (?!\[a data set\])(.+?)(?= is in the cloud| came from the cloud| opened in the editor| chosen for| was not| in the place|: |$)/g, `data set ${SET}`);
     s = s.replace(/\bbackground set (?!\[a set\])(.+?)(?=\)|, |: |$)/g, 'background set [a set]');

@@ -88,3 +88,11 @@ test('names with brackets go whole: tactics, a zip, a save', () => {
     'page: the vault: backups/[a save] (77 MB)',
   ]);
 });
+
+// Review C203: a line of many brackets must not make the pattern backtrack for seconds.
+test('a line of many parentheses is redacted fast and comes out unchanged', () => {
+  const line = `page: x ${'(a)'.repeat(40)}`;
+  const start = Date.now();
+  assert.deepEqual(withoutNames([line], []), [line]);
+  assert.ok(Date.now() - start < 50, `took ${Date.now() - start} ms`);
+});
