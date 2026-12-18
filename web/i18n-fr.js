@@ -1629,6 +1629,7 @@ export default {
   "The host's game is paused: the host left the page or switched apps. Try again when they are back. Hosting and joining on one phone does not work: the host's page pauses when you switch apps.": "La partie de l'hôte est en pause : l'hôte a quitté la page ou changé d'app. Réessayez quand il est revenu. Héberger et rejoindre sur un même téléphone ne marche pas : la page de l'hôte se met en pause quand vous changez d'app.",
   "Open games": "Parties ouvertes",
   "Play with friends. Join a friend's game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.": "Jouez avec des amis. Rejoignez la partie d'un ami avec un code ou un lien, gratuitement et sans compte, ou choisissez-en une dans Parties ouvertes. Héberger une partie fait partie de l'Adhésion.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account. Hosting a game is part of Membership.": "Jouez avec des amis. Rejoignez la partie d'un ami avec un code ou un lien, gratuitement et sans compte. Héberger une partie fait partie de l'Adhésion.",
   "Find a game other players have opened online, and join it.": "Trouvez une partie que d'autres joueurs ont ouverte en ligne, et rejoignez-la.",
   "To remove a player from your game: Bosman Edition Options, Network tab, Kick.": "Pour retirer un joueur de votre partie : Bosman Edition Options, onglet Network, Kick.",
   "List my game in Open games": "Afficher ma partie dans Parties ouvertes",

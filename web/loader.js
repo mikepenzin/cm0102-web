@@ -31,7 +31,7 @@ import { createOptionStore, optionsOfText, withOptions } from './gameoptions.js'
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
-import { mountTour } from './tour.js';
+import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
@@ -1087,6 +1087,7 @@ function mountPretend(info) {
 }
 // The first-visit tour (tour.js): once in this browser (or account) after the game has started, and from Help at any
 // time. It waits for any card on the screen, and the cards wait for it (cards.js).
+tourAccount(() => account.me);
 const tour = mountTour({ storage: (() => { try { return localStorage; } catch { return null; } })(), onPageKey,
   seenElsewhere: () => replay !== 'new' && account.me?.user?.shown?.tour === true,
   onSeen: () => { if (!replay && account.me?.user && !account.me.user.shown?.tour) account.setShown({ tour: true }); },

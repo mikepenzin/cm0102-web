@@ -6,6 +6,7 @@
 // focus (keyboard.js's guard keeps the card's keys from the game).
 
 import { onLanguage, t } from './i18n.js';
+import { earlyState } from './early.js';
 
 export const TOUR_KEY = 'cm0102-tour-seen';
 
@@ -15,6 +16,9 @@ export const TOUR_KEY = 'cm0102-tour-seen';
 // function, read when its step shows.
 // Each step keeps its English title and text; words() gives them in the page's language, read when the step shows
 // (at import the page is English, so the English here is t's own).
+// The account's /api/me, for a text that depends on early access (loader.js gives it); a text is read when its step shows.
+let account = () => null;
+export const tourAccount = (fn) => { account = fn; };
 const step = (target, words) => ({ target, ...words(), words });
 export const TOUR_STEPS = [
   step('saves-open', () => ({ title: t('Saved games'),
@@ -22,7 +26,10 @@ export const TOUR_STEPS = [
   step('editor-open', () => ({ title: t('Squad Hub'),
     text: t('Change the players of a saved game, or make a database of your own for new games. In a saved game, the Scout finds players by age, potential and attributes.') })),
   step('online-open', () => ({ title: t('Online'),
-    text: t('Play with friends. Join a friend\'s game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.') })),
+    // Open games is early access (features.js online-open-games): only a player who can open it is told to pick from it.
+    text: earlyState(account(), 'online-open-games') === 'locked'
+      ? t('Play with friends. Join a friend\'s game with a code or link, free and without an account. Hosting a game is part of Membership.')
+      : t('Play with friends. Join a friend\'s game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.') })),
   step('kbd-open', () => ({ title: t('Keyboard'),
     text: t('Opens your keyboard to type in the game: a manager\'s name, a search. When the game waits for text, a "Tap to type" sign shows on the game\'s title bar too.') })),
   step('right-click', () => ({ title: t('Right click'),

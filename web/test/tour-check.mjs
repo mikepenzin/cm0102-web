@@ -28,7 +28,7 @@ const where = (p) => p.evaluate(() => {
   const r = t.getBoundingClientRect();
   const covers = (x) => !(c.right <= x.left || c.left >= x.right || c.bottom <= x.top || c.top >= x.bottom);
   const buttons = [...document.querySelectorAll('#bar > button, #bar > a')].filter((e) => e.offsetParent !== null).map((e) => e.getBoundingClientRect());
-  return { title: document.getElementById('tour-title').textContent, target: t.id,
+  return { title: document.getElementById('tour-title').textContent, text: document.getElementById('tour-text').textContent, target: t.id,
     over: buttons.some(covers),
     inside: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight };
 });
@@ -56,6 +56,7 @@ try {
       if (done) break;
     }
     check(`${name}: the steps are the buttons that show, in order`, JSON.stringify(steps.map((s) => s.title)) === JSON.stringify(want), steps.map((s) => s.title).join(', '));
+    check(`${name}: the Online card tells of Open games (it is open to this player)`, /Open games/.test(steps.find((x) => x.title === 'Online')?.text ?? ''));
     check(`${name}: each card is on the screen, beside its button, over none of the page's buttons`, steps.every((s) => s.inside && !s.over),
       steps.filter((s) => !s.inside || s.over).map((s) => `${s.title}${s.over ? ' over a button' : ''}${s.inside ? '' : ' off the screen'}`).join(', '));
     const after = await p.evaluate(() => ({ card: Boolean(document.getElementById('tour')), ring: document.querySelectorAll('.tour-target').length,
@@ -74,6 +75,27 @@ try {
     check(`${name}: Help's Show the tour closes Help and runs it from the first step`, fromHelp.card && !fromHelp.help && fromHelp.title === 'Saved games', JSON.stringify(fromHelp));
     await p.keyboard.press('Escape');
     check(`${name}: Escape ends it`, (await p.locator('#tour').count()) === 0);
+    await ctx.close();
+  }
+  // Open games is early access: a player it is locked for is not sent there by the tour (review C205).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.route('**/api/me', async (route) => {
+      const res = await route.fetch(); const me = await res.json();
+      await route.fulfill({ response: res, json: { ...me, early: { legend: false, features: { ...me.early?.features, 'online-open-games': '2099-01-01' } } } });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`locked: ${e.message}`));
+    await p.goto(site.BASE);
+    await start(p);
+    await p.waitForSelector('#tour', { timeout: 15000 });
+    let text = null;
+    for (let i = 0; i < 10 && text === null; i++) {
+      await p.waitForTimeout(250);
+      if ((await p.locator('#tour-title').textContent()) === 'Online') text = await p.locator('#tour-text').textContent();
+      else await p.locator('#tour-next').click();
+    }
+    check('Open games locked for this player: the Online card does not send them there', text !== null && !/Open games/.test(text) && /Membership/.test(text), String(text));
     await ctx.close();
   }
   // A private window, where the browser keeps nothing: the tour shows, and ending it throws nothing.

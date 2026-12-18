@@ -1629,6 +1629,7 @@ export default {
   "The host's game is paused: the host left the page or switched apps. Try again when they are back. Hosting and joining on one phone does not work: the host's page pauses when you switch apps.": "Värdens spel är pausat: värden har lämnat sidan eller bytt app. Försök igen när värden är tillbaka. Att vara värd och gå med på samma telefon fungerar inte: värdens sida pausas när du byter app.",
   "Open games": "Öppna spel",
   "Play with friends. Join a friend's game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.": "Spela med vänner. Gå med i en väns spel med en kod eller länk, gratis och utan konto, eller välj ett under Öppna spel. Att vara värd för ett spel ingår i Medlemskap.",
+  "Play with friends. Join a friend's game with a code or link, free and without an account. Hosting a game is part of Membership.": "Spela med vänner. Gå med i en väns spel med en kod eller länk, gratis och utan konto. Att vara värd för ett spel ingår i Medlemskap.",
   "Find a game other players have opened online, and join it.": "Hitta ett spel som andra spelare har öppnat online, och var med.",
   "To remove a player from your game: Bosman Edition Options, Network tab, Kick.": "Ta bort en spelare från ditt spel: Bosman Edition Options, fliken Network, Kick.",
   "List my game in Open games": "Visa mitt spel i Öppna spel",
