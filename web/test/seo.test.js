@@ -177,3 +177,11 @@ test('every sitemap URL has a valid <lastmod> (YYYY-MM-DD) that is not in the fu
     assert.ok(d <= today, `${d} is in the future`);
   }
 });
+
+// 18 Dec 2026: on a reload the static About showed alone at the top of the overlay while the page said "Loading…", then the
+// start box replaced it. About shows only under the start box (the one box with #go); it stays in the HTML for crawlers.
+test('About is hidden until the start box is up, and stays in the served HTML', () => {
+  assert.match(index, /#overlay:not\(:has\(#go\)\) > #about \{ visibility: hidden; \}/);
+  assert.doesNotMatch(index, /#about \{[^}]*display: none/);
+  assert.match(index, /<section id="about"/);
+});

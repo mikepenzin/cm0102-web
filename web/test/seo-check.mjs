@@ -19,8 +19,19 @@ try {
   for (const [name, opts] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['phone', { ...devices['iPhone 13'] }]]) {
     const ctx = await browser.newContext(opts);
     const p = await ctx.newPage();
+    // 18 Dec 2026: while loading, checking the files or starting the engine (no #go yet) About must not be seen on its own.
+    await p.addInitScript(() => {
+      window.__aboutSeen = 0;
+      const tick = () => {
+        const a = document.getElementById('about');
+        if (a && !document.getElementById('go') && getComputedStyle(a).visibility !== 'hidden') window.__aboutSeen++;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     await p.goto(site.BASE);
     await p.waitForSelector('#go');
+    check(`${name}: About is never seen before the start box is up`, await p.evaluate(() => window.__aboutSeen === 0));
     const m = await measure(p);
     const info = JSON.stringify(m);
     if (name === 'laptop') {

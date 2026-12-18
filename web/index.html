@@ -296,6 +296,8 @@
     background: radial-gradient(ellipse at center, rgba(11, 13, 16, .82), rgba(11, 13, 16, .96)); overflow: auto; }
   /* About and the questions (static text for search engines and AI assistants: the second row, below the overlay's height, so the box stays centred; loader.js drawOverlay keeps it). */
   #overlay:has(> #about) { grid-template-rows: minmax(100%, auto) auto; }
+  /* Not seen while the page loads, checks the files or starts the engine: only under the start box (the box with #go). It stays in the HTML. */
+  #overlay:not(:has(#go)) > #about { visibility: hidden; }
   #about { max-width: 540px; width: 100%; margin: 28px auto 12px; color: var(--muted); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
   #about h1 { font-size: 16px; margin: 0 0 8px; color: var(--text); }
   #about h2 { font-size: 14px; margin: 18px 0 4px; color: var(--text); }
