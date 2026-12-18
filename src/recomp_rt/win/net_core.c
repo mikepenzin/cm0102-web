@@ -99,6 +99,9 @@ typedef struct {
     uint64_t opened;
     NcCounts n, last;              /* last: the counts at the last log line */
     Frame fo, fi;
+    int plain;                     /* host: a plain connection, the standard PC game (plain pace, below) */
+    int paced;                     /* host: the queue holds a new screen until pace_until */
+    uint64_t pace_until;
 } Sock;
 
 static Sock socks[MAX_SOCKS];
@@ -270,6 +273,8 @@ static int frame_between(const Frame *f) { return !f->have && !f->body; }
 /* Sends what the queue holds, as far as the system takes it. -1 when the connection broke. */
 static int flush(Sock *k)
 {
+    if (k->paced && hn_ms() < k->pace_until && !k->dead) return 0;
+    k->paced = 0;
     while (k->qoff < k->qlen && !k->dead) {
         long r = hn_send(k->s, k->q + k->qoff, k->qlen - k->qoff);
         if (r > 0) {
@@ -537,6 +542,9 @@ int nc_start(void)
     return hn_start() < 0 ? fail_host() : 0;
 }
 
+static int plain_channel(const Sock *k);
+#define NC_PLAIN_PACE_MS 250u     /* plain pace: see nc_send */
+
 static Sock *new_sock(hn_sock s, int stream)
 {
     for (int i = 0; i < MAX_SOCKS; i++)
@@ -576,7 +584,8 @@ int nc_close(uint32_t h)
     Sock *k = find(h);
     if (!k) return fail(HN_NOTSOCK);
     flush_all(k);
-    /* The bytes still queued, for example the quit packet 0x04 of disconnect_network 0x7fc690. */
+    /* The bytes still queued, for example the quit packet 0x04 of disconnect_network 0x7fc690, with no pace. */
+    k->paced = 0;
     uint64_t until = hn_ms() + NC_CLOSE_MS;
     while (k->qlen && !k->dead && flush(k) == 0 && k->qlen && hn_ms() < until)
         hn_wait(k->s, 0, 50);
@@ -857,7 +866,10 @@ uint32_t nc_accept(uint32_t h, uint32_t *addr, uint16_t *port)
      * non-blocking (0x8ae48d), and it never sets the accepted one (0x8ae840). */
     c->blocking = k->blocking;
     c->accepted = 1;
+    c->plain = hn_plain(s) != 0;
     c->control = hello;
+    /* The join is a press too (Next on the game list): the first screen waits as after a click (plain pace). */
+    if (plain_channel(c)) c->pace_until = hn_ms() + NC_PLAIN_PACE_MS;
     connected(c, a, p);
     if (addr) *addr = a;
     if (port) *port = p;
@@ -938,6 +950,29 @@ static long send_to_gone(Sock *k, uint32_t n)
     return (long)n;
 }
 
+/* Plain pace (2026-12-18, docs/research/2026-12-18-pc-profile-nationality.md section 10). The standard PC game 3.9.68
+ * on a plain connection (CM01/02.app Link through the relay, hn_plain) sends a press again to each new host screen
+ * that comes while its button is still down: its client loop run_network_client 0x7fdc00 sends the widget under the
+ * pointer when it differs from the last one it sent (0x7fdf2c), and a new screen has other widgets. The original's
+ * WinSock held each packet's body for the peer's delayed acknowledgement (up to 200 ms), so the next screen came
+ * after a normal press had ended; this runtime sends at once (TCP_NODELAY, whole packets), and one click acted on
+ * two or three screens (Next on Enter Name went on to Select Team). A Bosman joiner's runtime has its own rule
+ * (user32.c, the poll at 0x7fdf17) and is not paced.
+ * So after a click packet (opcode 6) from a plain connection, the host's next new screen to it (a packet whose
+ * opcode is 0, Display::reset) and all after it wait until NC_PLAIN_PACE_MS after the click came. The answer to a
+ * click that makes no new screen (opcode 9) goes at once: with it the joiner polls again, and the second widget of a
+ * press that ends a text entry (Next after a name) still goes. A press longer than the pace acts again, as on the
+ * original. The join itself is a press (Next of the game list), so the first screen waits as after a click: on a
+ * fast line the press of the join reached the host's Enter Name as Next ("Names Are Blank") and bounced between that
+ * box and Enter Name until it ended. RECOMP_TEST_PLAIN_CHANNELS=1 (tests only) takes each joiner's connection as a
+ * plain one. */
+static int plain_channel(const Sock *k)
+{
+    static int all = -1;
+    if (all < 0) all = getenv("RECOMP_TEST_PLAIN_CHANNELS") && !strcmp(getenv("RECOMP_TEST_PLAIN_CHANNELS"), "1");
+    return k->accepted && (k->plain || all);
+}
+
 long nc_send(uint32_t h, const void *buf, uint32_t n)
 {
     Sock *k = find(h);
@@ -946,6 +981,10 @@ long nc_send(uint32_t h, const void *buf, uint32_t n)
     if (!k->stream) return nc_sendto(h, buf, n, k->peer, k->peer_port);
     if (!k->connected) return fail(HN_NOTCONN);
     if (k->dead) return send_to_gone(k, n);
+    /* The first byte of a packet's body is its opcode: a new screen (0) waits for the pace. */
+    if (n && k->fo.body && k->fo.size && ((const uint8_t *)buf)[0] == 0 && plain_channel(k) &&
+        hn_ms() < k->pace_until)
+        k->paced = 1;
     if (enqueue(k, buf, n) < 0) return send_to_gone(k, n);
     k->n.sends++;
     k->n.bytes_out += n;
@@ -1049,8 +1088,9 @@ long nc_recv(uint32_t h, void *buf, uint32_t n)
     }
     if (r == 0 && n) k->told = 1;   /* the peer closed */
     k->n.bytes_in += (uint64_t)r;
-    uint64_t resets = k->fi.op_packets[0], quits = k->fi.op_packets[4];
+    uint64_t resets = k->fi.op_packets[0], quits = k->fi.op_packets[4], clicks = k->fi.op_packets[6];
     k->n.packets_in += frame_feed(&k->fi, buf, (uint32_t)r);
+    if (k->fi.op_packets[6] != clicks && plain_channel(k)) k->pace_until = hn_ms() + NC_PLAIN_PACE_MS;
     resets_in += k->fi.op_packets[0] - resets;
     if (to_host(k)) {
         if (k->fi.op_packets[0] != resets) k->exit_seen = 0, k->tail[0] = 0;   /* a new host screen */

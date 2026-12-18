@@ -1124,6 +1124,17 @@ static void press_key(const char *name)
     handle_event(&e);
 }
 
+/* Tests only: RECOMP_TEST_PLAIN_CLICKS=1 gives a joining game the presses of the standard PC game 3.9.68 (a joiner
+ * through CM01/02.app Link, tests/smoke/network_run.py --plain-clicks): the client loop's poll without the runtime's
+ * rules (input_poll, CLIENT_LOOP_POLL), and a script click that ends after its 100 ms as a person's press does, not
+ * after the game has polled it (a game that waits in a connect or for the host does not poll). */
+static int plain_clicks(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("RECOMP_TEST_PLAIN_CLICKS") && !strcmp(getenv("RECOMP_TEST_PLAIN_CLICKS"), "1");
+    return on;
+}
+
 static void run_script(void)
 {
     if (!script_loaded) load_script();
@@ -1136,7 +1147,7 @@ static void run_script(void)
             part_start = now;
             continue;
         }
-        if (!strcmp(s->action, "up") && script_click.on && script_click.polls < SCRIPT_CLICK_POLLS &&
+        if (!strcmp(s->action, "up") && script_click.on && !plain_clicks() && script_click.polls < SCRIPT_CLICK_POLLS &&
             SDL_GetTicks64() - script_click.at < SCRIPT_CLICK_LONGEST)
             break;
         if (!strcmp(s->action, "char") && script_char.on && script_char.polls < 1 &&
@@ -1464,14 +1475,7 @@ RT_IMPORT(GetMessageA)
  * above then applies to it as to a held press: the same widget gives nothing. A new host screen before the poll
  * stops the replay before the poll, because the poll acts on the screen with the flag set (lists, entries). */
 #define CLIENT_LOOP_POLL 0x7fdf1cu
-/* Tests only: RECOMP_TEST_PLAIN_CLICKS=1 leaves out both rules above, so that the client loop sends its presses as
- * the standard PC game 3.9.68 does (a joiner through CM01/02.app Link, tests/smoke/network_run.py --plain-clicks). */
-static int plain_clicks(void)
-{
-    static int on = -1;
-    if (on < 0) on = getenv("RECOMP_TEST_PLAIN_CLICKS") && !strcmp(getenv("RECOMP_TEST_PLAIN_CLICKS"), "1");
-    return on;
-}
+/* RECOMP_TEST_PLAIN_CLICKS=1 (plain_clicks, above the script) leaves out both rules above. */
 static uint32_t replay_press;               /* the press that the client loop's poll ran once more */
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
  * as when the original handles a click and its Auto Save. A host's quit saves there (net_session.c). */
