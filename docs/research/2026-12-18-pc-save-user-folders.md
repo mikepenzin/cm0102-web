@@ -49,6 +49,19 @@ begun here takes exactly the paths it took before. The save is not changed: the 
 files in the user folder's `training`, `search` and `print`, and Load Training Schedule and Load Quick Search list and
 load them.
 
+## After the review (C199, C200)
+
+- C199: a PC game folder on D: (`D:\CM0102\training`) was not remapped, because D: is this game folder too: main's
+  build wrote such a schedule to `<user>/CM0102/training` (a real run), where the game finds it but no tab of the page
+  looks. Now the game folder's drive is remapped as well; only `D:\<folder>[\<name>]` itself stays. With the D: save the
+  schedule, the search and the printout now land in `training`, `search` and `print`.
+- C200: files saved before the remap stay where the older version put them (`_outside/.../training`,
+  `CM0102/training`), and the game would no longer list them. `old_folders_move` (src/recomp_rt/win/old_folders.c), called
+  once at each start from main.c, moves every file directly in a folder of one of the four names below the user folder
+  (not its own four, not Databases or backups) to `<user>/<folder>`, as "name (2).ext" and so on where the name is taken.
+  Real run: main's build saved a schedule from the D: save and from the Program Files save; the new build, started on
+  those user folders, moved each to `training/` and Load Training Schedule listed it.
+
 ## Checks (native Linux build, game files 0.8.1 of the site, start.sav made with tests/fixtures/fixtures.py make)
 
 - tests/tacticspath (ctest `tactics_path`): fails before each of the two fixes, passes after.
@@ -57,4 +70,8 @@ load them.
   too: not this change.
 - Save Training Schedule, Save Quick Search and Save Printout (Print To File) on start.sav, then two days of holiday, with
   this build and main's: the same save, byte for byte. These are the calls whose paths the change looks at.
+- After C199 and C200 (head after bc57c0e1): the same four same-save runs against main's build, the same results
+  (ref-build equal in each, options-tabs as main). The three own runs again byte-identical with main's build, and a
+  fourth: Save Training Schedule from the D: save, then two days, the same save as main's (main's build saves it too,
+  in `CM0102/training`). ctest tactics_path and old_folders pass.
 - Not run: `--match` and `same_save_views --check match-tactics` (prematch.sav is made by hand and is not here).
