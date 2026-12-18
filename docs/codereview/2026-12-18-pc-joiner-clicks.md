@@ -70,3 +70,25 @@ The research note says its addresses were not re-read on the branch. I read the 
   above, read in the exe. Add them to the note.
 - After a real 3.9.68 session, the log line "online: a click of channel N held back" counts the holds. If a player
   says a click did nothing, that line shows whether this rule held it.
+
+### Reviewer note (2026-12-18 18:04 UTC): the docs-only commit 99b0a8d4
+
+99b0a8d4 changes only docs/research/2026-12-18-pc-joiner-clicks.md; the code is as at 9c9aaacf, reviewed above. The
+note's new addresses, checked in the exe, all match the text:
+
+| address | instruction |
+|---|---|
+| 0x7fdef1 | `cmp [ecx+0x12f551], ebp` |
+| 0x7fdf17 | `call 0x55f620` |
+| 0x7fdf1c | `mov edi, eax` |
+| 0x7fdf26 | `je 0x7fe1e8` |
+| 0x7fdf2c | `cmp di, [esp+0x10]` |
+| 0x7fe1df | `call 0x568560` |
+| 0x7fe1e8 | `mov [esp+0x10], edi` |
+| 0x565ea6 | the flag set to 1 |
+| 0x56948f | the flag cleared (`mov [ecx+0x12f551], ebp`) |
+| 0x802d33 | the buffer emptied |
+| 0x802da6 | `mov byte [eax+ecx], 9` |
+| 0x802e1d | `call 0x77ac30` |
+
+This also covers the non-blocking point above. No findings at 99b0a8d4.
