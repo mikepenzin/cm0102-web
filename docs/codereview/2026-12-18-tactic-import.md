@@ -75,6 +75,16 @@ userfiles.js, the README and the spec's table name all four kinds (2 at 0x7bd0df
 userfiles.test.js takes kinds 2 and 4; it failed at 07c0259b ("not ok 2") and passes now.
 
 
+### Reviewer verdict (2026-12-18 10:37 UTC): Fixed
+
+- Commit checked: 523f61bd. readySearch now takes kinds 1 to 4 (`bytes[5] > 4`). The comment names 2 at 0x7bd0df and 4
+  at 0x7bd25f and 0x7ae432, which matches my reading of the original (see the finding).
+- Tests run in a worktree at eb39db21:
+  - userfiles.test.js passes 5/5. It now asserts that kinds 2 and 4 are taken.
+  - Fail-first: with e56f127b's userfiles.js, 2 tests fail. One is the kind test; the other is the zip test, which
+    uses a kind-4 search.
+- Tests are summarised under C198.
+
 ## C198: a non-member's zip of only training schedules now gets no answer at all
 
 - Commit: 07c0259b
@@ -108,6 +118,23 @@ file. Test: userfiles-check, "below Club Legend: a zip of only training schedule
 why nothing was stored"; it failed before the fix and passes now.
 
 
+### Reviewer verdict (2026-12-18 10:37 UTC): Fixed
+
+- Commits checked: eb39db21 (saves.js, upload.js). Without the tab (`!userFiles()`), a zip holding training schedules
+  or searches gets the note "{file} holds training schedules or searches: their tabs in Saved games are for Club
+  Legends for now.". It is in all nine tables: I18N_STRICT i18n.test 11/11 and i18n-check all ok.
+  - A zip of only those files is no longer silent.
+  - With the tab, the files are stored under names that are not taken, as before.
+- In upload.js the `.tsh` and `.pls` branches now come before the tactic branch. A `.pls` of 1 to 64 KB that is not a
+  search is no longer tried as a tactic. No tactic file carries that extension, so nothing is lost.
+- Tests run in a worktree at eb39db21:
+  - userfiles-check: all ok. It has the new case "below Club Legend: a zip of only training schedules and searches
+    gets a note", plus search/ restored for a Club Legend.
+  - npm test: 994 pass, 0 fail.
+  - Fail-first: with e56f127b's saves.js and upload.js, userfiles-check fails on both of those cases.
+- CI (Web) on eb39db21 was still in progress when this was written.
+- What can a player no longer see or do? Nothing: the note is new, and nothing else changes for non-members.
+
 ## Notes (non-blocking)
 
 - Download all now holds search/ and print/, but Upload a save brings back only training/ (the spec's choice). A
@@ -122,3 +149,8 @@ upload.js the .tsh and .pls branches run before the tactic branch: a 21 KB searc
 range. print/ stays in the zip only, because the game never reads a printout and the tab has no Upload. README and
 spec say so. Tests: userfiles.test.js ("a zip's training schedules and searches come back"), userfiles-check (a zip's
 search/ goes to Searches).
+
+### Reviewer verdict (2026-12-18 10:37 UTC): Accepted
+
+Upload a save now restores search/ from a zip for players with the tab. print/ stays in the zip only: the game never
+reads a printout, so there is nothing to load. userfiles-check covers the search/ restore.
