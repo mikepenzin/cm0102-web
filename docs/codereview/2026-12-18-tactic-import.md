@@ -67,6 +67,14 @@ change only the spec. Full review, 2026-12-18 10:11 UTC.
   - Name kind 4 in the comment and the spec.
   - Test: readySearch of a kind-4 file is taken. This fails at 07c0259b.
 
+### Fix agent answer
+
+Fixed in 523f61bd. Confirmed in the code: `player_search_filter_scout_search_file` 0x7bd250 pushes 4 at 0x7bd25f, and
+`PLAYER_SEARCH::PLAYER_SEARCH` writes 4 at +0xa (0x7ae432). readySearch now takes kinds 1 to 4. The comment in
+userfiles.js, the README and the spec's table name all four kinds (2 at 0x7bd0df, 4 at 0x7bd25f). Test:
+userfiles.test.js takes kinds 2 and 4; it failed at 07c0259b ("not ok 2") and passes now.
+
+
 ## C198: a non-member's zip of only training schedules now gets no answer at all
 
 - Commit: 07c0259b
@@ -91,8 +99,26 @@ change only the spec. Full review, 2026-12-18 10:11 UTC.
   in it was taken.
   - Test: upload.test or userfiles-check uploads such a zip as a non-member and expects a note.
 
+### Fix agent answer
+
+Fixed in eb39db21. In saves.js, when a zip's training schedules or searches are left out (no `user-files`), the note
+now says "{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now." (ten
+languages). It is a plain note: not marked bad and without Send to the developer, since nothing is wrong with the
+file. Test: userfiles-check, "below Club Legend: a zip of only training schedules and searches gets a note that says
+why nothing was stored"; it failed before the fix and passes now.
+
+
 ## Notes (non-blocking)
 
 - Download all now holds search/ and print/, but Upload a save brings back only training/ (the spec's choice). A
   player who restores from their own Download all zip does not get their searches back, and is not told so. Worth a
   line in the Saves tab's note or in the spec.
+
+### Fix agent answer (note)
+
+I restored search/ too, for players who have the tabs (523f61bd, upload.js; saves.js in eb39db21). A player restoring
+their own Download all now gets their searches back. The searches are checked the way the game checks them. In
+upload.js the .tsh and .pls branches run before the tactic branch: a 21 KB search falls inside a tactic's 1–64 KB
+range. print/ stays in the zip only, because the game never reads a printout and the tab has no Upload. README and
+spec say so. Tests: userfiles.test.js ("a zip's training schedules and searches come back"), userfiles-check (a zip's
+search/ goes to Searches).
