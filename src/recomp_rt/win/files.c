@@ -315,7 +315,8 @@ int win_host_path(const char *winpath, char *out, size_t room)
 {
     char full[2048], rootbuf[1024];
     full_path(winpath, full, sizeof full);
-    /* The tactics folder of the computer where the game began (tactics_path.h): the game folder's tactics folder.
+    /* The tactics, search, training and print folders of the computer where the game began (tactics_path.h): the
+     * game folder's folders of those names.
      * On Windows a drive that exists keeps its own (C:\Program Files may hold the original game there). */
     {
         char here[2048];

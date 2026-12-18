@@ -1,5 +1,5 @@
 #pragma once
-/* The tactics folder of another computer (the browser fork; tests/tacticspath).
+/* The tactics, search, training and print folders of another computer (the browser fork; tests/tacticspath).
  *
  * At the start of a game the game keeps an absolute path to its tactics folder in each human manager's tactic slots
  * (slot +0x18F1, from FUN_0090bea0("tactics"); docs/research/2026-10-16-tactics-inventory.md), and the saved game
@@ -9,15 +9,28 @@
  * E: does not exist (the save fails: "could not be saved") and C:\Program Files is outside the game folder (the tactic
  * would land where Saved games and Cloud Saves do not look).
  *
+ * The same holds for the manager's other three folders, made at the same start from FUN_0090bea0 of "search",
+ * "training" and "print" (HUMAN_MANAGER::reset_human_record 0x5fb810, 0x5fb8e5-0x5fb90e) and handed out by
+ * HUMAN_MANAGER::get_folder_path 0x5fc5b0: Save Training Schedule ("Unable To Save"), Save Quick Search and Save
+ * Printout (printouts..cpp 113) failed for a save begun with its game folder on E: (a real run, 18 December 2026).
+ *
  * tactics_path_of_other_machine: for a full Windows path ("X:\a\b", as full_path in files.c makes it) on a drive other
- * than the game folder's, whose last part, or the part before the last, is a folder named tactics (any case), the
- * same folder or file in the game folder's tactics folder: "<game drive>:\tactics[\<name>]". 1 with out filled, else
+ * than the game folder's, whose last part, or the part before the last, is a folder named tactics, search, training
+ * or print (any case), the same folder or file in the game folder's folder of that name: "<game drive>:\<folder>[\<name>]". 1 with out filled, else
  * 0 (out unchanged in meaning). */
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
+
+static inline int is_manager_folder(const char *part, size_t len)
+{
+    static const char *const names[] = { "tactics", "search", "training", "print" };
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (len == strlen(names[i]) && !strncasecmp(part, names[i], len)) return 1;
+    return 0;
+}
 
 static inline int tactics_path_of_other_machine(const char *path, char game_drive, char *out, size_t room)
 {
@@ -28,7 +41,7 @@ static inline int tactics_path_of_other_machine(const char *path, char game_driv
     if (!last || !last[1]) return 0;
     const char *name = last + 1, *folder = NULL;
     size_t folder_len = 0;
-    if (!strcasecmp(name, "tactics")) {
+    if (is_manager_folder(name, strlen(name))) {
         folder = name;
         folder_len = strlen(name);
         name = NULL;
@@ -36,7 +49,7 @@ static inline int tactics_path_of_other_machine(const char *path, char game_driv
         const char *before = last;
         while (before > path + 2 && before[-1] != '\\') before--;
         folder_len = (size_t)(last - before);
-        if (folder_len != 7 || strncasecmp(before, "tactics", 7)) return 0;
+        if (!is_manager_folder(before, folder_len)) return 0;
         folder = before;
     }
     int n = name ? snprintf(out, room, "%c:\\%.*s\\%s", game_drive, (int)folder_len, folder, name)
