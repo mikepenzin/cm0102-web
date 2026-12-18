@@ -50,3 +50,24 @@ sentence without the Open games clause; otherwise the full one. tour.js reads th
   `tourAccount`, then passed. tour-check.mjs has a run with `/api/me` patched so the feature is locked: the card has no
   "Open games" and still tells of Membership; the other layouts check the card has it.
 - Run: npm test (1009 pass), strict i18n test, tour-check, whatsnew-check, i18n-check, all ok.
+
+### Reviewer verdict (2026-12-18 16:34 UTC): Fixed
+Checked claude/tour-online at 37daa95d. It changes tour.js, loader.js, nine i18n tables, tour.test and tour-check.
+- The fix:
+  - tour.js:29-32: the Online card's text is read when the step shows, and has the Open games clause unless
+    `earlyState(account(), 'online-open-games')` is 'locked'.
+  - loader.js:1090 `tourAccount(() => account.me)`.
+  - The shorter sentence is in all nine tables.
+- Anonymous player: server.mjs:762 answers /api/me with no account as `{ auth: false, early: { legend: false, features,
+  opened } }`. So a visitor who is not signed in gets the feature's day, and earlyState (early.js:11-15) gives
+  'locked' while that day has not begun. No clause, which is right.
+- Account not loaded yet: `earlyState(undefined, …)` is 'open' and does not throw. I checked this with node,
+  `tourAccount(() => undefined)` and the Online step's `words()`. The tour runs, and the card then has the clause.
+  The text is read when the Online step shows, after the game started. /api/me is asked at page load, well before
+  that. Only a failed or very slow /api/me gives the longer sentence. That costs a little wording, not a broken
+  tour.
+- Tests:
+  - tour.test passes 3. With 3143968d's tour.js it fails (no tourAccount export).
+  - I18N_STRICT=1 i18n.test passes 11.
+  - tour-check is all ok, including "Open games locked for this player: the Online card does not send them there" and
+    "the Online card tells of Open games (it is open to this player)" on each layout.
