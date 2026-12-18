@@ -67,3 +67,36 @@ Reviewed 2026-12-18 22:50 UTC by the review agent. Branch claude/contract-back-s
 - CI on 196bfcfa: Native completed success; Web still running at the time of review.
 - Not rerun here, as they are the author's (CLAUDE.md): contract_back_status_run.py, contract_back_run.py and the
   same-save runs (they need the full game Data).
+
+### Reviewer note (2026-12-18 23:18 UTC): re-review of 1d525f46 (the owner widened the scope)
+
+Commit 1d525f46 on 196bfcfa: the squad status opens again in every contract talk (renewals and free agents too), not
+only for a player being bought. **No findings.**
+
+- **The hooks:** `rt_contract_back_status(esi)` and `rt_contract_back_status_set(edi, ebx)` no longer read the transfer
+  offer. The registers are the ones checked above (0x4dd0f9; 0x4de0db and 0x4de126), so the change is only the dropped
+  test. The lock still stays while pending_offer finds an offer of the human's club in neither state 1 nor 4. Option
+  off: both still return before any read.
+- **Renewals of your own players:** the message says these "never go through Set Role At Club". That holds only on
+  the path to 0x4de1f0 (0x4dd3ac..0x4dd3cd). The no-record path reaches Set Role At Club (0x4dd3ce) when:
+  - the call's 4th argument is set (0x4dd30e);
+  - the 0x4cb990 count is 2 or more (0x4dd31d);
+  - the player has no contract with the club (0x4dd328);
+  - or the contract's status is not 1..6, or one of the 0x4dd346..0x4dd374 tests holds.
+  On those paths the original's lock applied, and with the option on every status is offered now. That is the PC
+  patch's scope (74 -> EB at 0x4dd265 and 0x4dda31) and the owner's choice, so it is not a finding. It does contradict
+  the "no change" sentence, so the owner should know that some renewals do change.
+- **settings.txt above 16 KB:** I checked whether anything else reads the file into a 16 KB buffer. Nothing does:
+  - The runtime reads the file one character at a time into a `TEXT_MAX + 128` (1228-byte) line (options.c:334). The
+    longest comment is contract_back's at 757 characters, so its `# ` line fits. A longer line would be skipped, not
+    split.
+  - It writes the whole file through `malloc(room)`, with room computed from the file (options.c:526).
+  - The page reads it whole as a string (loader.js:2086/2139/2169, datasets.js:158, gameoptions.js).
+  - The remaining fixed buffers of 16384 (host/posix.c:220 is /proc/self/cmdline; relay.c:72; display_report.c:30) are
+    not settings.txt.
+  - So only the three `kept` copies in tests/options needed the larger size.
+- **What a player can no longer see or do:** nothing. The option is off by default, and on, it adds a choice in more
+  talks.
+- **Checks on 1d525f46 (worktree):** options_test ok (exit 0); npm test 1017 pass, 0 fail; i18n-check all ok. CI was
+  still running (Native and Web) at the time of review. contract_back_status_run.py, contract_back_run.py and same-save
+  are the author's.
