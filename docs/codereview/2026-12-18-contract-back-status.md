@@ -100,3 +100,21 @@ only for a player being bought. **No findings.**
 - **Checks on 1d525f46 (worktree):** options_test ok (exit 0); npm test 1017 pass, 0 fail; i18n-check all ok. CI was
   still running (Native and Web) at the time of review. contract_back_status_run.py, contract_back_run.py and same-save
   are the author's.
+
+### Reviewer note (2026-12-18 23:24 UTC): light pass of a3b678d2 (test and spec only)
+
+Commit a3b678d2 on 1d525f46 changes only tests/smoke/contract_back_status_run.py and the spec. No code changes, so
+**no findings**.
+
+- **What the smoke test adds:** a free agent case (David Smith). With the option off, the original goes straight to
+  Offer Contract. With it on, Set Role At Club opens and statuses 6 then 5 are set. It also adds an own player's new
+  contract (Vieira): Offer Contract both times, on and off. The six runs play in parallel, each in its own output
+  folder and steps file, so they cannot overwrite each other. The script parses.
+- **The spec's sentence "The original never shows Set Role At Club there" for a renewal:** this is true for Vieira,
+  who has a contract with status 1..6, the direct path to 0x4de1f0. It is not true for every renewal: 0x4dd30e..0x4dd374
+  can still lead to Set Role At Club (0x4dd3ce), as the note above on 1d525f46 says. The case is covered by the owner's
+  scope and the code is right. Only the sentence (and the test's comment citing 0x4dd2c9..0x4dd30d) is narrower than
+  the code.
+- **What a player can no longer see or do:** nothing (test only).
+- **Not run here:** the smoke test needs the full game Data, so it is the author's run. CI on a3b678d2 had just
+  started.
