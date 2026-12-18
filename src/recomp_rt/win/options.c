@@ -149,6 +149,10 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each row of Player History (history_apps.c, callsites.py history_apps): only that column's text changes, never the game. */
     [OPT_HISTORY_APPEARANCES] = {"history_appearances", KIND_ENUM, "split", "split|total|league",
         "history_appearances = total shows a player's appearances on Player History as one number (20 for 10 (10)), and league shows his league appearances only, as the CombineApps and CombineAppsLeagueOnly patches (hodgy) did; the other columns and the lower part of the screen stay as they are. split shows starts (subs), as the original. The game itself plays the same."},
+    /* Read at each build of a player's profile while your bid for him waits for his answer to your contract
+     * (contract_back.c, contract_back.py). */
+    [OPT_CONTRACT_BACK] = {"contract_back", KIND_SWITCH, "off", NULL,
+        "contract_back = on lets you go back to a contract you offered a player you are buying and change it: his Action menu keeps Offer Contract until he answers, and the screen opens with your offer filled in, as the original already does for your own players' contracts. His answer is then due 1 to 5 days after your last offer, as for any offer. off leaves only Withdraw Transfer Bid there, as the original. This changes the game: you can improve an offer before he answers."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},
