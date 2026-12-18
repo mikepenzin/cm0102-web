@@ -11,6 +11,7 @@
 // from one) gets the plain version, and then loads (a run of the game: "Diamond Converted" from 442_diamond_default.pct).
 import { whenCell } from './saves.js';
 import { onLanguage, t } from './i18n.js';
+import { zipBlobEntries, zipBlobEntry } from './zip.js';
 export const TACTICS_DIR = '/user/tactics';
 const VERSION_FROM = 0x98ec54, VERSION_TO = 0x98ec5e, OBFUSCATION = 0x075bcd15, BIG_ENDIAN = 0xf1fffff1;
 const SMALLEST = 0x400, LARGEST = 0x10000;            // the shipped ones are 1,428 to 1,476 bytes
@@ -51,15 +52,42 @@ export function readyTactic(bytes) {
   return { bytes: out, converted: true };
 }
 
-// The name an uploaded file gets in the folder (a preset's .pct becomes .tct, the game's Load lists only those), or
-// null when it is not a tactic file.
+// The name an uploaded tactic gets in the folder: its file name with .tct, the only extension the game's Load lists
+// (0x58fb1b: <folder>\\*.tct). A tactic is judged by what it holds (readyTactic), not by its name: a preset's .pct, a
+// forum's .tac, a browser's .tct.txt or no extension at all all become <name>.tct.
 export function tacticName(fileName, taken) {
-  let base = String(fileName).split(/[\\/]/).pop().replace(/[\u0000-\u001f:*?"<>|]/g, '_').trim();
-  if (/\.pct$/i.test(base)) base = `${base.slice(0, -4)}.tct`;
-  if (!/\.tct$/i.test(base) || base.length <= 4) return null;
+  const own = String(fileName).split(/[\\/]/).pop();
+  let base = own.replace(/[\u0000-\u001f:*?"<>|]/g, '_').trim().replace(/\.txt$/i, '');
+  if (/\.(tct|pct|tac)$/i.test(base)) base = base.slice(0, -4);
+  if (!base.trim()) base = 'tactic';
+  base = `${base}${/\.TCT$/.test(own) ? '.TCT' : '.tct'}`;          // the PC's own name kept as it was
   if (!taken.has(base.toLowerCase())) return base;
   const stem = base.slice(0, -4);
   for (let i = 2; ; i++) if (!taken.has(`${stem} (${i}).tct`.toLowerCase())) return `${stem} (${i}).tct`;
+}
+
+const isZip = (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5);
+
+// The tactics of one upload, judged by what each file holds: [{ name, bytes, converted? }] to store, or
+// [{ name, why, key, vars? }] refused (why in English, key for the page's translation). A zip gives every tactic in it,
+// wherever in its folders; its other files are left out quietly, and a zip with none is refused. name: the file's own
+// name (the folder's name is tacticName at the store, which knows the names taken).
+export async function tacticsOfUpload(file) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (isZip(head)) {
+    let entries;
+    try { entries = await zipBlobEntries(file); } catch (e) { return [{ name: file.name, why: e.message, key: e.key ?? e.message, vars: e.vars }]; }
+    const out = [];
+    for (const e of entries) {
+      if (e.name.endsWith('/') || e.size < SMALLEST || e.size > LARGEST) continue;
+      const tc = readyTactic(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
+      if (!tc.why) out.push({ name: tacticName(e.name, new Set()), bytes: tc.bytes, converted: tc.converted });
+    }
+    return out.length ? out : [{ name: file.name, why: 'it holds no tactic of CM 01/02', key: 'it holds no tactic of CM 01/02' }];
+  }
+  if (file.size > LARGEST) return [{ name: file.name, ...refusal({ key: 'it is too large to be a tactic of CM 01/02' }) }];
+  const tc = readyTactic(new Uint8Array(await file.arrayBuffer()));
+  return [tc.why ? { name: file.name, ...tc } : { name: tacticName(file.name, new Set()), bytes: tc.bytes, converted: tc.converted }];
 }
 
 const saveLink = (blob, name) => {
@@ -117,13 +145,13 @@ export function mountTacticsPanel({ FS, sync, log, cloud = () => null }) {
     const done = [], refused = [];
     try { FS.mkdirTree(TACTICS_DIR); } catch { /* there already */ }
     for (const file of input.files) {
-      const name = tacticName(file.name, new Set(listTactics(FS).map((f) => f.name.toLowerCase())));
-      if (!name) { refused.push(t('{file}: only .tct files (or a preset\'s .pct) are tactics', { file: file.name })); continue; }
-      const tc = readyTactic(new Uint8Array(await file.arrayBuffer()));
-      if (tc.why) { refused.push(t('{file}: {why}', { file: file.name, why: t(tc.key ?? tc.why) })); continue; }
-      FS.writeFile(`${TACTICS_DIR}/${name}`, tc.bytes);
-      done.push(name.slice(0, -4));
-      log(`page: uploaded the tactic ${name}${tc.converted ? ' (a preset\'s file, made loadable)' : ''}`);
+      for (const tc of await tacticsOfUpload(file)) {
+        if (tc.why) { refused.push(t('{file}: {why}', { file: file.name, why: t(tc.key ?? tc.why, tc.vars) })); continue; }
+        const name = tacticName(tc.name, new Set(listTactics(FS).map((f) => f.name.toLowerCase())));
+        FS.writeFile(`${TACTICS_DIR}/${name}`, tc.bytes);
+        done.push(name.slice(0, -4));
+        log(`page: uploaded the tactic ${name}${tc.converted ? ' (a preset\'s file, made loadable)' : ''}`);
+      }
     }
     input.value = '';
     if (done.length) { sync(); cloud()?.run(); }

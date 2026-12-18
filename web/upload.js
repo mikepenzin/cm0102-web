@@ -11,7 +11,7 @@
 //   a data set or one of its files, a picture, a text, an empty file, or a file that is not a saved game of CM 01/02.
 import { DATA_SET_FILES } from './dataset.js';
 import { SAVE_HEADER, saveProblem } from './saves.js';
-import { readyTactic } from './tactics.js';
+import { readyTactic, tacticName } from './tactics.js';
 import { PACKED_PIECE, zipBlobEntries, zipBlobEntry, zipStreamEntry } from './zip.js';
 import { pieceStream } from './disk.js';
 
@@ -91,9 +91,9 @@ export async function sortUpload(file, depth = 0) {
     const files = entries.filter((e) => !e.name.endsWith('/'));
     for (const e of files) {
       if (/\.sav$/i.test(e.name) && !/(^|\/)backups\//i.test(e.name)) out.saves.push({ name: base(e.name), size: e.size, blob: () => zipBlobEntry(file, e), stream: () => zipStreamEntry(file, e), from: 'zip' });
-      else if (/\.(tct|pct)$/i.test(e.name) && e.size < 65536) {
+      else if (e.size >= 0x400 && e.size <= 0x10000 && !/(^|\/)backups\//i.test(e.name)) {      // a tactic, whatever its name
         const t = readyTactic(new Uint8Array(await (await zipBlobEntry(file, e)).arrayBuffer()));
-        if (!t.why) out.tactics.push({ name: base(e.name).replace(/\.pct$/i, '.tct'), bytes: t.bytes });
+        if (!t.why) out.tactics.push({ name: tacticName(e.name, new Set()), bytes: t.bytes });
       }
     }
     const setFiles = files.filter((e) => SETS.has(base(e.name).toLowerCase())).length;
@@ -157,7 +157,7 @@ export async function sortUpload(file, depth = 0) {
 
   if (file.size <= 65536) {                                                         // a tactic
     const t = readyTactic(new Uint8Array(await file.arrayBuffer()));
-    if (!t.why) { out.tactics.push({ name: base(file.name).replace(/\.(pct|tct)?$/i, '.tct'), bytes: t.bytes }); return out; }
+    if (!t.why) { out.tactics.push({ name: tacticName(file.name, new Set()), bytes: t.bytes }); return out; }
   }
 
   return refuse(out, kindOf(head, file.name) ?? saveProblem(head, file.size));

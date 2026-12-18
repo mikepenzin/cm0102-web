@@ -617,7 +617,10 @@ Download all takes them too (`tactics/` in the zip). An upload must be a tactic 
 0x98EC54 to 0x98EC5E at offset 0, in either byte order (big-endian when the file ends with 0xF1FFFFF1, as the loader
 0x5b5d10 reads it). The presets that ship in `Data` (`*.pct`) store the version plus 0x075BCD15 and differ in nothing
 else from the same tactic saved by the game; the tactics screen's Load refuses such a file ("Unable To Load"), so an
-upload of one, as a `.pct` or a `.tct`, is stored with the plain version and as `.tct`, and then loads. They stay in the
+upload of one, as a `.pct` or a `.tct`, is stored with the plain version and as `.tct`, and then loads. A file is judged by what it holds, not its name (18 December 2026: a player's forum tactic came as `.tac`): a
+tactic named `.tac`, `.tct.txt` or with no extension is stored as `<name>.tct`, the only name the game's Load lists
+(`file_dialog_build` 0x58f7c0 searches `<folder>\*.tct`), and a `.zip` gives every tactic in it (`tacticsOfUpload`); Upload
+a save does the same with a zip's tactics. They stay in the
 browser's storage with the rest of the user folder, and with Cloud Saves they go to every device of the account
 (Cloud saves, below).
 

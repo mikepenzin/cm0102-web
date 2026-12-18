@@ -83,3 +83,9 @@ test('a .sav.gz damaged after its first bytes: its stream fails with the transla
   await assert.rejects(new Response(await r.saves[0].stream()).arrayBuffer(),
     (e) => e.key === 'it is packed (gzip) and does not unpack: it is damaged' && /damaged/.test(e.message));
 });
+
+test('a zip\'s tactic under another name (.tac, .tct.txt) goes to the tactics by what it holds', async () => {
+  const zip = await writeZip([{ name: 'Matt.sav', data: fakeSaveBytes(3) }, { name: 'Forum/Narrow.tac', data: tactic() },
+    { name: 'Forum/Wide.tct.txt', data: tactic() }, { name: 'Forum/readme.txt', data: Buffer.alloc(2000, 0x41) }]);
+  assert.deepEqual(names(await sortUpload(file('Matt.zip', zip))), { saves: ['Matt.sav'], tactics: ['Narrow.tct', 'Wide.tct'], why: null });
+});

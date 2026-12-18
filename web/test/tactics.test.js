@@ -2,7 +2,8 @@
 // and the names uploads get.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readyTactic, tacticName } from '../tactics.js';
+import { readyTactic, tacticName, tacticsOfUpload } from '../tactics.js';
+import { writeZip } from '../zip.js';
 
 // A tactic as the game saves it: 1,476 bytes, version 0x98EC5E little-endian, a tail that is not the big-endian mark.
 const tactic = ({ version = 0x98ec5e, size = 1476, big = false } = {}) => {
@@ -48,13 +49,42 @@ test('other files are refused with a reason', () => {
   assert.match(readyTactic(save).why, /not a tactic/);
 });
 
-test('names: .tct kept, a preset\'s .pct becomes .tct, others refused, taken names numbered', () => {
+test('names: .tct kept, a preset\'s .pct becomes .tct, any other name gets .tct, taken names numbered', () => {
   const none = new Set();
   assert.equal(tacticName('My 4-4-2.tct', none), 'My 4-4-2.tct');
   assert.equal(tacticName('C:\\Games\\CM\\tactics\\Attack.TCT', none), 'Attack.TCT');
   assert.equal(tacticName('442_diamond_default.pct', none), '442_diamond_default.tct');
-  assert.equal(tacticName('notes.txt', none), null);
-  assert.equal(tacticName('.tct', none), null);
+  assert.equal(tacticName('.tct', none), 'tactic.tct');
   assert.equal(tacticName('a:b?.tct', none), 'a_b_.tct');
   assert.equal(tacticName('Attack.tct', new Set(['attack.tct', 'attack (2).tct'])), 'Attack (3).tct');
+});
+
+// A player asked for a forum tactic (18 December 2026): it came as Narrow.tac, or as Narrow.tct.txt after a browser's
+// download, or in a zip. The Tactics tab judges a file by what it holds, as Upload a save does; the name only names it.
+test('names of a tactic under another name: .tac, .tct.txt, no extension', () => {
+  const none = new Set();
+  assert.equal(tacticName('Narrow.tac', none), 'Narrow.tct');
+  assert.equal(tacticName('Narrow.tct.txt', none), 'Narrow.tct');
+  assert.equal(tacticName('Narrow 4.1.2.1.2', none), 'Narrow 4.1.2.1.2.tct');
+  assert.equal(tacticName('wibwob', none), 'wibwob.tct');
+});
+
+test('an upload is taken by what it holds: a tactic under any name, the tactics of a zip, others refused', async () => {
+  const file = (name, data) => new File([data], name);
+  let r = await tacticsOfUpload(file('Narrow.tac', tactic()));
+  assert.deepEqual(r.map((x) => [x.name, x.why]), [['Narrow.tct', undefined]]);
+  r = await tacticsOfUpload(file('Narrow.tct.txt', tactic({ version: 0x07f4b971 })));
+  assert.equal(r[0].name, 'Narrow.tct');
+  assert.equal(new DataView(r[0].bytes.buffer).getUint32(0, true), 0x98ec5c);
+  r = await tacticsOfUpload(file('notes.txt', new TextEncoder().encode('hello')));
+  assert.equal(r.length, 1);
+  assert.match(r[0].why, /too short/);
+  const zip = await writeZip([{ name: 'Forum pack/Narrow.tct', data: tactic() }, { name: 'Forum pack/Wide.tac', data: tactic({ version: 0x98ec5c }) },
+    { name: 'Forum pack/readme.txt', data: new TextEncoder().encode('Put the files in tactics') }, { name: 'Forum pack/', data: new Uint8Array(0) }]);
+  r = await tacticsOfUpload(file('Narrow pack.zip', zip));
+  assert.deepEqual(r.filter((x) => !x.why).map((x) => x.name), ['Narrow.tct', 'Wide.tct']);
+  assert.equal(r.filter((x) => x.why).length, 0, 'a zip\'s other files are left out quietly');
+  r = await tacticsOfUpload(file('empty.zip', await writeZip([{ name: 'readme.txt', data: new TextEncoder().encode('x') }])));
+  assert.equal(r.length, 1);
+  assert.match(r[0].why, /holds no tactic/);
 });

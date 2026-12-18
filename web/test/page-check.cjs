@@ -1033,16 +1033,17 @@ const NO_CARD = { timeout: 300 };
       { name: 'My 4-4-2.tct', mimeType: 'application/octet-stream', buffer: tct(0x98ec5e) },
       { name: '442_diamond_default.pct', mimeType: 'application/octet-stream', buffer: tct(0x07f4b971) },
       { name: 'junk.tct', mimeType: 'application/octet-stream', buffer: Buffer.from('hello') },
-      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }]);
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') },
+      { name: 'Narrow.tac', mimeType: 'application/octet-stream', buffer: tct(0x98ec5c) }]);   // a forum's tactic: judged by what it holds
     await p.waitForFunction(() => /Uploaded/.test(document.getElementById('tactics-note').textContent));
     const tacticsNote = await p.textContent('#tactics-note');
     const stored = await p.evaluate(() => {
       const FS = window.Module.FS, v = (f) => new DataView(FS.readFile(f).buffer).getUint32(0, true);
-      return [v('/user/tactics/My 4-4-2.tct'), v('/user/tactics/442_diamond_default.tct')];
+      return [v('/user/tactics/My 4-4-2.tct'), v('/user/tactics/442_diamond_default.tct'), v('/user/tactics/Narrow.tct')];
     });
-    check('tactics upload into the folder tactics; a preset is made loadable; other files are refused with a reason',
-      stored[0] === 0x98ec5e && stored[1] === 0x98ec5c && /Uploaded My 4-4-2, 442_diamond_default/.test(tacticsNote)
-        && /junk\.tct: it is too short/.test(tacticsNote) && /notes\.txt: only \.tct files/.test(tacticsNote)
+    check('tactics upload into the folder tactics; a preset is made loadable; a .tac tactic is taken as .tct; other files are refused with a reason',
+      stored[0] === 0x98ec5e && stored[1] === 0x98ec5c && stored[2] === 0x98ec5c && /Uploaded My 4-4-2, 442_diamond_default, Narrow/.test(tacticsNote)
+        && /junk\.tct: it is too short/.test(tacticsNote) && /notes\.txt: it is too short/.test(tacticsNote)
         && /My 4-4-2/.test(await p.textContent('#tactics-list')), `${stored.map((x) => x.toString(16))} | ${tacticsNote}`);
     // Saved games in tabs: Saves, Tactics, Databases; the dialog opens on Saves.
     const tabs = await p.evaluate(() => ({ shown: [...document.querySelectorAll('#saves .tabs [data-tab]')].filter((b) => b.offsetParent !== null).map((b) => b.textContent),
