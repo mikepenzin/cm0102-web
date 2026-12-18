@@ -62,3 +62,15 @@ Checks run (25a9bf0c):
 On the orchestrator's question about browsers without :has(): Safari before 15.4 and Firefox before 121 drop the whole
 rule as an invalid selector, so About behaves as on main for them (the flash included). The grid rule above it,
 `#overlay:has(> #about)`, is dropped the same way there, as on main.
+
+### Fix agent answer
+
+Fixed in fbf8d38aa71e391900d6e03dc958bd52d7188b95. Test first (seo.test and seo-check failed on the old rule), then the rule:
+
+- `html.js #overlay:not(:has(> .box)) > #about, #overlay > .box:not(:has(p)):has(.spin, #bar-fill) ~ #about { visibility: hidden; }`.
+- Hidden: no box yet, "Checking the files…", the loading bar, "Starting the engine", the cloud-saves step, the move and stop steps (a spinner or the bar, and no text of its own).
+- Visible, as on main: the start box, "cannot run", the moved-address box, failure, gate, year invite, "game ended", and "open in another tab" (it has a spinner but also a paragraph, so the `:not(:has(p))` keeps About there).
+- Chosen over a class set by loader.js: it needs no edit at the ~12 loading call sites and cannot be forgotten at a new one. The cost is that a loading box with a paragraph shows About, as on main.
+- Served HTML: the no-box rule needs `html.js`, set by a one-line inline script in the head, so a crawler that runs no script sees About visible. A crawler that runs scripts sees it hidden for the load, then under the start box. The two selectors are separate because :has() cannot nest inside :has() (my first draft did, and matched nothing; the checks caught it).
+- seo-check now draws each box: visible under cannot-run, moved-address and open-in-another-tab; hidden under Checking, the bar and no box; no-script served page visible; no frame shows About before the start box.
+- npm test 1009 pass.
