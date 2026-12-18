@@ -61,3 +61,45 @@ Fixed in `2f1d5611` on claude/userfiles-log-names.
 - redact.js: the file-name patterns (.tsh, .pls, .tct, .zip) and the .sav pattern now cross `[` and `]`. The file pattern starts after `/`, `:`, `from ` or `as `, and it does not run over "from"/"as", so "(from Matt [backup].zip)" keeps its words. Its token fallback takes bracket and parenthesis groups ("Plan [A] (2).tct").
 - redact.test.js: a new test with your three lines plus a bracketed save and the "from" case. It failed on the old redact.js (checked with it stashed) and passes now. `npm test` gives 996 pass.
 - Checks: cloud-check (it covers tacticsync) and page-check results follow in the handoff.
+
+### Reviewer verdict (2026-12-18 11:35 UTC): Open
+
+Checked claude/userfiles-log-names at 2f1d5611 (parent 52214116; touches web/redact.js, web/tacticsync.js,
+web/test/redact.test.js).
+- The C201 parts themselves are right. tacticsync.js:93 now logs "page: tactics: 1 here differs from the cloud's: it
+  stays under another name", with no names. In redact.js:36/39/40 the .sav net and the .tsh/.pls/.tct/.zip nets take
+  brackets, and ": ", "from " and "as " now count as separators.
+- redact.test passes 7/7 at 2f1d5611. With 52214116's redact.js it fails 1 (the new bracket test), so the test fails
+  first. npm test passes 996/0. Web CI on 2f1d5611 was still in progress at this verdict.
+- Still wrong: the new second net at redact.js:40 backtracks exponentially, which is C203 below. The new
+  "paren-nospace" timing case is the test to add, and C201 can close together with C203.
+
+## C203: the new tactics/zip net in withoutNames backtracks exponentially on a line with many brackets
+
+- Commit: 2f1d5611 (claude/userfiles-log-names, the C201 fix).
+- File: web/redact.js:40,
+  `/(?:[^\s/\\:[\]]|\s?\[[^\]\n]*\]|\s?\([^)\n]*\))+\.(?:tsh|pls|tct|zip)(?![\p{L}\p{N}_])/giu`.
+- What goes wrong: the first alternative `[^\s/\\:[\]]` excludes `[` and `]` but not `(` and `)`. So a group
+  "(a)" can be matched two ways: as three plain characters, or as one `\([^)\n]*\)` group. Inside the `+`, a line
+  with n such groups and no ".tct" after them is tried about 2^n ways before the match fails.
+- Measured with node at 2f1d5611, calling withoutNames on one line `'page: x ' + '(a)'.repeat(n) + ' end'`:
+
+  | n | time |
+  |---|---|
+  | 16 | 7 ms |
+  | 20 | 120 ms |
+  | 22 | 477 ms |
+  | 24 | 1915 ms |
+
+  The time grows about x4 per two more groups, so n = 30 takes minutes. 52214116's redact.js takes 0 ms on the same
+  lines. Lines with only `[a]` groups take 0 ms, because `[` is excluded from the first alternative.
+- Failure scenario: withoutNames runs in the player's browser on the last 60 log lines when a page error is reported
+  (stats.js:145) and on the next visit's automatic report (loader.js:117). One log line with about 25 or more
+  parenthesised groups that are not separated by spaces freezes the tab for seconds to minutes, just when a report is
+  sent. Examples are an engine stderr line, a thrown message holding minified code ("f(a)(b)..."), or a file name
+  such as "X(1)(2)...". The report may never be sent.
+- Severity: P3 (client only, and it needs an unusual line, but it is a regression the fix brings in).
+- Suggested fix: exclude the brackets from the plain-character alternative, `[^\s/\\:[\]()]`. Tried here: with that
+  one change, redact.test passes 7/7, including C201's bracket cases, and the three timing cases above take 0 ms at
+  n = 24. Test: a redact.test case that runs withoutNames on `'page: x ' + '(a)'.repeat(40)` and on `'(a)'.repeat(40)`
+  and asserts that both finish quickly (well under 100 ms) and are unchanged.
