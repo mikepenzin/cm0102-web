@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>CM 01/02 – play Championship Manager 01/02 free in your browser</title>
 <meta name="description" content="Play the original Championship Manager 01/02 free in your browser. Nothing to install, online with friends, ten languages, works on phones. A fan project.">
+<script>document.documentElement.classList.add('js')</script>
 <link rel="canonical" href="https://cm0102.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CM 01/02 in the Browser">
@@ -296,8 +297,9 @@
     background: radial-gradient(ellipse at center, rgba(11, 13, 16, .82), rgba(11, 13, 16, .96)); overflow: auto; }
   /* About and the questions (static text for search engines and AI assistants: the second row, below the overlay's height, so the box stays centred; loader.js drawOverlay keeps it). */
   #overlay:has(> #about) { grid-template-rows: minmax(100%, auto) auto; }
-  /* Not seen while the page loads, checks the files or starts the engine: only under the start box (the box with #go). It stays in the HTML. */
-  #overlay:not(:has(#go)) > #about { visibility: hidden; }
+  /* Not seen while the page loads, checks the files or starts the engine (no box yet, or a box with a spinner or the loading bar and no
+     text of its own); under every other box it stays, as before. Without the page's script (html.js, set in the head) it is always seen. */
+  html.js #overlay:not(:has(> .box)) > #about, #overlay > .box:not(:has(p)):has(.spin, #bar-fill) ~ #about { visibility: hidden; }
   #about { max-width: 540px; width: 100%; margin: 28px auto 12px; color: var(--muted); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
   #about h1 { font-size: 16px; margin: 0 0 8px; color: var(--text); }
   #about h2 { font-size: 14px; margin: 18px 0 4px; color: var(--text); }
