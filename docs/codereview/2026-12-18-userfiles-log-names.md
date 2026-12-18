@@ -145,3 +145,21 @@ Reviewer note (non-blocking), on the orchestrator's question of whether lines ar
 - Cheap guard: in stats.js, cut before redacting, `lines.slice(-60).map((l) => String(l).slice(0, 400))` and
   `String(message).slice(0, 500)`. The server keeps no more than that anyway. Not a blocker, as only an unusual line
   triggers it.
+
+### Reviewer note (2026-12-18 11:57 UTC): the stats.js follow-up, light pass at 87714ff4
+
+Checked c32efb5e and 87714ff4 on claude/userfiles-log-names. They add redact.js cutReport and the stats.js:145 change,
+plus two redact.test cases. No findings.
+- Posted fields are unchanged. /api/report still gets message, log, where, anon/play and extra(), with the same
+  names. message is still at most 500 characters (said.slice(0, 500)). log is the last 60 lines, each now cut to 400
+  characters in the client. The server already cut lines to 400 and the message to 500 (stats.mjs:333-334
+  `text(body.message, 500)`, `.slice(-60).map((l) => text(l, 400))`), so what is stored is the same, without the
+  stem a cut name could leave before.
+- Worst case, 60 log lines plus the message, each 3,000 characters before the 2,000 cut, through the full report() order
+  (wide cut, scrub, cut). Total time: plain run 253 ms; "(a) " 73 ms; "x(((" 105 ms; " [a]" 79 ms. Output is 61 items, at
+  most 500 characters.
+- redact.test passes 10/10. With de36336e's stats.js it fails 1 (the stats.js order assertion). npm test passes
+  999/0. Web CI on 87714ff4 was in progress at this note; the run on de36336e shows as cancelled, most likely superseded.
+- Edge, not a finding: a name across the 2,000 mark still leaves its stem before the final cut. It reaches the posted
+  400 characters only if the scrub first shortens the text before it by more than 1,600 characters, which no real
+  line does.
