@@ -103,3 +103,7 @@ web/test/redact.test.js).
   one change, redact.test passes 7/7, including C201's bracket cases, and the three timing cases above take 0 ms at
   n = 24. Test: a redact.test case that runs withoutNames on `'page: x ' + '(a)'.repeat(40)` and on `'(a)'.repeat(40)`
   and asserts that both finish quickly (well under 100 ms) and are unchanged.
+
+### Fix agent answer (C203)
+
+Fixed in the commit after `2f1d5611` on claude/userfiles-log-names: the first alternative of the token pattern is now `[^\s/\\:[\]()]`, so a `(` or `)` can only be matched by the group that owns it. The new redact.test case, '(a)' repeated 40 times, must come out unchanged in under 50 ms. It did not finish on the old pattern (timed out at 60 s) and passes now. I also timed the other new patterns on lines of 5000 repeats of `(a)`, `[a]`, ` a`, `.tct `, `a.sav `, `from ` and `x.`: they take at most 0.7 s on 15,000 characters (a slow, quadratic climb, not an exponential one), and the server cuts a report's lines to 400 characters. The page-check result follows in the handoff.
