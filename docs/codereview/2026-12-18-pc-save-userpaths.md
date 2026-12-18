@@ -218,3 +218,19 @@ accepted.
   - Log counts only, for example "recomp: moved 12 files an older version kept elsewhere into training, search and
     print", and "recomp: 1 file could not be moved".
   - Test: old_folders_test captures stderr and asserts that no file name appears.
+
+### Fix agent answer
+
+Fixed: 6e48a0ef (test, failing first) and the fix after it. On branch head d50b3704.
+
+- old_folders.c no longer prints a path or a name. It counts the moves per folder and writes one line at the end,
+  `recomp: moved <n> old files (<k> tactics, <k> search, <k> training, <k> print) into the user folder's own
+  folders`, leaving out the folders with 0. A failed move gives `recomp: could not move <n> old files ...`, also
+  with no path.
+- Test (ctest old_folders): stderr is captured during the move. It must not hold the file names (Pre-season, squad,
+  Player Search, 442, notes), "Program Files", "CM0102", "/tmp" or the user folder. It must hold "recomp: moved 6 old
+  files". This failed on the old log and passes now.
+- Real run: the Program Files user folder with one old schedule logs "recomp: moved 1 old files (1 training) into the
+  user folder's own folders", and Load Training Schedule lists it.
+- Same-save against main's build after the change: new game, `--save start.sav` and `--search`, ref-build equal in
+  each.
