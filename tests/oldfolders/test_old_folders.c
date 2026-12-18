@@ -61,7 +61,31 @@ int main(void)
     put("backups/training/x.tsh", "bk");
     put("settings.txt", "s");
 
+    /* The log carries counts only (review C202): no player's file names nor folder paths, as stderr goes into the
+     * page's log and its error reports. */
+    char log_path[300];
+    snprintf(log_path, sizeof log_path, "%s.log", root);
+    fflush(stderr);
+    int saved = dup(2);
+    FILE *log = freopen(log_path, "w", stderr);
     count(old_folders_move(root), 6, "first call");
+    fflush(stderr);
+    dup2(saved, 2);
+    close(saved);
+    {
+        char text[4096] = "";
+        FILE *f = fopen(log_path, "r");
+        size_t n = f ? fread(text, 1, sizeof text - 1, f) : 0;
+        text[n] = 0;
+        if (f) fclose(f);
+        const char *private_words[] = { "Pre-season", "squad", "Player Search", "442", "notes", "Program Files", "CM0102",
+                                        "/tmp", root };
+        for (size_t i = 0; i < sizeof private_words / sizeof private_words[0]; i++)
+            if (strstr(text, private_words[i])) { printf("FAIL the log names \"%s\": %s", private_words[i], text); failed = 1; }
+        if (!strstr(text, "recomp: moved 6 old files")) { printf("FAIL no count in the log: %s\n", text); failed = 1; }
+        unlink(log_path);
+    }
+    (void)log;
     want("Training/Pre-season.tsh", "pre");
     want("Training/own.tsh", "own");
     want("search/Player Search1.pls", "pls");
