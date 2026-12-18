@@ -10,6 +10,7 @@
  * Environment: RECOMP_TRACE=1 (print import calls), RECOMP_SCRIPT and RECOMP_DUMP
  * (user32.c), RECOMP_NO_BOX=1 (message boxes only on stderr), RECOMP_USER_DIR (another user folder,
  * for test runs). */
+#include "old_folders.h"
 #include "win.h"
 #include "qsort6.h"
 
@@ -133,6 +134,8 @@ int main(int argc, char **argv)
         return 0;
     }
     host_link_listen(win_user_dir);
+    /* Training schedules, searches, printouts and tactics an older version kept out of reach (old_folders.h). */
+    old_folders_move(win_user_dir);
     win_trace = getenv("RECOMP_TRACE") && *getenv("RECOMP_TRACE");
     win_read_settings();
     season_init();                       /* RECOMP_START_SEASON (season.c) */

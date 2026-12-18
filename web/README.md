@@ -611,7 +611,11 @@ writes `<name>.tct` in the folder `tactics` of the user folder, and Tactics, Loa
 keeps the tactics folder of the computer where the game began (`E:\tactics` from the Bosman Edition on a PC,
 `C:\Program Files (x86)\Championship Manager 01-02\tactics` from the original): the engine takes such a path as the
 game folder's `tactics` (`src/recomp_rt/win/tactics_path.h`, in `win_host_path`), so an uploaded save saves its tactics
-here too (before, Save As said "could not be saved", or wrote where Saved games does not look). Saved games has a
+here too (before, Save As said "could not be saved", or wrote where Saved games does not look). The same for the
+manager's `training`, `search` and `print` folders (Save Training Schedule, Save Quick Search, Save Printout; before,
+"Unable To Save", or a file in `/user/_outside/...`; docs/research/2026-12-18-pc-save-user-folders.md), also from a PC
+game folder on D:. At the start the engine moves the files an older version kept in such places into `/user/<folder>`
+(`old_folders.c`; "(2)" where the name is taken, nothing overwritten). Saved games has a
 Tactics section to download them, upload others (from the PC game or a friend; several at once) and delete them, and
 Download all takes them too (`tactics/` in the zip). An upload must be a tactic of the game: a version word of
 0x98EC54 to 0x98EC5E at offset 0, in either byte order (big-endian when the file ends with 0xF1FFFFF1, as the loader

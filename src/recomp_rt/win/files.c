@@ -315,12 +315,16 @@ int win_host_path(const char *winpath, char *out, size_t room)
 {
     char full[2048], rootbuf[1024];
     full_path(winpath, full, sizeof full);
-    /* The tactics folder of the computer where the game began (tactics_path.h): the game folder's tactics folder.
-     * On Windows a drive that exists keeps its own (C:\Program Files may hold the original game there). */
+    /* The tactics, search, training and print folders of the computer where the game began (tactics_path.h): the
+     * game folder's folders of those names. A path in the game folder stays its own.
+     * On Windows a drive that exists keeps its own (C:\Program Files may hold the original game there); the game
+     * folder's drive D: is the game folder there too. */
     {
-        char here[2048];
-        if ((!HOST_FOLDS_CASE || !drive_root(full[0], rootbuf, sizeof rootbuf))
-            && tactics_path_of_other_machine(full, host_cd_drive(), here, sizeof here))
+        char here[2048], own[1100];
+        win_windows_path(win_game_dir, own, sizeof own);
+        if ((!HOST_FOLDS_CASE || toupper((unsigned char)full[0]) == toupper((unsigned char)host_cd_drive())
+             || !drive_root(full[0], rootbuf, sizeof rootbuf))
+            && tactics_path_of_other_machine(full, host_cd_drive(), own, here, sizeof here))
             snprintf(full, sizeof full, "%s", here);
     }
     const char *root = drive_root(full[0], rootbuf, sizeof rootbuf);
