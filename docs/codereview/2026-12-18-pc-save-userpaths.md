@@ -90,6 +90,21 @@ Fixed (7133fbbb test, failing first; 294d3551 fix). On branch head d0c81f4a.
   - Save Training Schedule from that save, then two days: the same save as main's build, byte for byte.
   - The four ref-build runs and the three start.sav runs: see C200's answer.
 
+### Reviewer verdict (2026-12-18 11:22 UTC): Fixed
+
+- Commits checked: 7133fbbb (test) and 294d3551.
+  - tactics_path.h: on the game's drive, a path whose folder part is one of the four names is now remapped unless it
+    is already `D:\<folder>[\<name>]` (`folder == path + 3`). The own guard still comes first.
+  - files.c: on Windows the game's own drive is no longer exempted by `drive_root`, so D:\CM0102\training is
+    remapped there too. Other existing drives keep their paths.
+- Tests run in a worktree at d0c81f4a (cmake and ninja):
+  - tactics_path_test: PASS.
+  - Fail-first: with 0f7c5021's tactics_path.h, the same test fails on `D:\Games\CM0102\print\squad.txt`,
+    `D:\Games\CM0102\search` and `D:\CM0102\tactics\matt.tct`.
+- The game's own files on D: (D:\Data\...) have no manager-folder part, so they are untouched.
+- Same-save and match: not run by me (no full game Data here, see above). Web and Native CI on d0c81f4a were still in
+  progress.
+
 ## C200: training schedules and searches saved before this fix in such a save drop out of the game's Load list
 
 - Commit: b2a0f8f5. Files: src/recomp_rt/win/files.c win_host_path (the remap now covers search, training and print);
@@ -150,6 +165,27 @@ accepted.
 - Not run: a same-save run on a user folder that has files to move. The move happens before the game starts and
   touches only those files.
 
+### Reviewer verdict (2026-12-18 11:22 UTC): Fixed
+
+- Commits checked: 4523ab8d (test) and bc57c0e1 (old_folders.c, called from main.c before the settings and the game).
+- Its reach:
+  - At depth 0 it skips the user folder's own four folders, Databases and backups.
+  - Below that, it moves only files lying directly in a folder named tactics, search, training or print. The page
+    makes no such folder elsewhere: saves are files at depth 0, large saves are parts in IndexedDB, not folders, and
+    a zip upload is never unpacked into folders.
+  - So a save called "print" (a file) or a data set folder is not touched.
+- Losing nothing:
+  - host_rename_new never overwrites. A taken name becomes "(2)" and so on, up to 1000.
+  - A failed rename leaves the file where it was, and it is tried again at the next start. An error part-way through
+    therefore costs nothing.
+- Start-up cost: one readdir per folder and one stat per entry of /user, outside Databases and backups. In the browser
+  that is MEMFS, which is cheap.
+  - The 1 MB name buffer per level is freed on return. Peak memory is about 1 MB per folder level along the current
+    path, at most 17 levels; a few MB for a normal user folder.
+- Tests: old_folders_test PASS in the worktree, with moves from _outside/.../search, TACTICS and print (the last as
+  "squad (3).txt").
+- The log lines it writes are C202 below.
+
 ## What can a player no longer see or do?
 
 - A game begun in the browser or on a Mac or Linux: nothing. The guard keeps its paths, and the author's byte-identical
@@ -157,3 +193,28 @@ accepted.
 - A save from a PC on E: and the like: it can now save what failed before.
 - A save from the original game in C:\Program Files: earlier schedules, searches and printouts disappear from the
   game's Load lists (C200).
+
+## C202: the one-time move logs each file's full path and name, which the page's log and automatic reports carry
+
+- Commit: bc57c0e1
+- File:
+  - src/recomp_rt/win/old_folders.c, move_file: `fprintf(stderr, "recomp: moved %s to %s (an older version kept it
+    there)\n", from, to)`, and the "could not move" line.
+  - web/loader.js:2041: `printErr: log`, so the engine's stderr goes into the page's log.
+- What goes wrong:
+  - Each moved file's path is logged. That includes the player's own names for training schedules, searches,
+    printouts and tactics, and the PC folder they came from, for example ".../_outside/Program Files
+    (x86)/Championship Manager 01-02/search/Player Search1.pls" (old_folders_test's own output).
+  - The owner has just asked for file names to be kept out of these logs, because automatic error reports carry the
+    log (claude/userfiles-log-names).
+  - The redactor's new net there covers .tsh, .pls and .tct after a "/". It does not cover printouts (.txt), names
+    with brackets (C201), or the PC folder path. And on this branch alone the net is not there at all.
+  - If the move is not stored in the browser's storage before the tab closes, it runs again at the next start and
+    logs the same lines again.
+- Scenario: a player with an original-game PC save and a dozen saved schedules and searches starts the new version.
+  The log holds every name. If the game then hits an error, the automatic report sends them.
+- Severity: P3 (privacy: a player's own file names and folder layout in an automatic report).
+- Fix:
+  - Log counts only, for example "recomp: moved 12 files an older version kept elsewhere into training, search and
+    print", and "recomp: 1 file could not be moved".
+  - Test: old_folders_test captures stderr and asserts that no file name appears.
