@@ -1,0 +1,42 @@
+# Review: claude/tour-online (an Online step in the first-visit tour)
+
+Reviewed 2026-12-18 16:18 UTC by the review agent. Branch claude/tour-online at 3143968d, one commit on main. A page change, so a
+review with browser runs.
+
+## Checks run (3143968d)
+
+- tour.test: 2 pass.
+- tour-check: all ok.
+- Long languages: tour-check run with `?lang=de`, `nl`, `fr` and `pt`, adapted for a translated "Done".
+  - On laptop, phone upright and phone sideways, every card is on the screen, beside its button, over none of the
+    page's buttons, the Online card included.
+  - The Online step comes after Squad Hub and before Keyboard, in each language.
+  - The only FAIL lines were the English title comparisons, which are expected under another language.
+- No lobby named: tour-check with `startDemoSite({})` and Online taken out of the expected lists.
+  - The steps are the same as on main on all three layouts, and there are no page errors.
+  - The step is left out cleanly where #online-open is hidden (tour.js:84 and :142 filter on `shown`).
+- CI: the Actions API listed no run for 3143968d at this review.
+- What a player can no longer see or do: nothing. The change adds one step.
+
+## C205: the tour tells every player to pick a game from Open games, which is still for Club Legends only
+
+- Commit: 3143968d.
+- File: web/tour.js:24-25, the text "Play with friends. Join a friend's game with a code or link, free and without an
+  account, or pick one from Open games. Hosting a game is part of Membership."
+- What goes wrong:
+  - Open games is an early-access feature: features.js `online-open-games`, added 16 December 2026 (ee8e8e4d), with
+    14 days of Club Legends only from the day the server first sees it.
+  - The Online panel gates it: onlineui.js:253 `earlyState(me(), GAMES_KEY)`, and :324 shows `lockedHtml` to anyone
+    else.
+  - The tour shows once to every new player, who is almost never a Club Legend. During the early period it points
+    them at a tab that only shows them the locked line.
+- Failure scenario: a new player on 20 December finishes the tour, opens Online and goes to Open games. They find
+  "Club Legends first" where the tour said they could pick a game. The tour does not run again on its own, so once
+  Open games opens to everyone the card already shown does not correct itself either.
+- Severity: P3 (one misleading clause for about two weeks, no loss of data or function).
+- Suggested fix: tour.js steps may take a function as their text ("A text may be a function, read when its step
+  shows", tour.js:13-15).
+  - Add ", or pick one from Open games" only when `earlyState(me, 'online-open-games')` is open.
+  - Or drop the clause until the feature is out. The nine tables then need the shorter sentence, or both.
+  - Test: tour.test or tour-check with a player whose early state for online-open-games is locked expects no "Open
+    games" in the card, and a Club Legend's card has it.
