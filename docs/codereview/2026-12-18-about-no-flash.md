@@ -74,3 +74,36 @@ Fixed in fbf8d38aa71e391900d6e03dc958bd52d7188b95. Test first (seo.test and seo-
 - Served HTML: the no-box rule needs `html.js`, set by a one-line inline script in the head, so a crawler that runs no script sees About visible. A crawler that runs scripts sees it hidden for the load, then under the start box. The two selectors are separate because :has() cannot nest inside :has() (my first draft did, and matched nothing; the checks caught it).
 - seo-check now draws each box: visible under cannot-run, moved-address and open-in-another-tab; hidden under Checking, the bar and no box; no-script served page visible; no frame shows About before the start box.
 - npm test 1009 pass.
+
+### Reviewer verdict (2026-12-18 16:42 UTC): Fixed
+
+Checked claude/about-no-flash at fbf8d38a. It changes index.html, seo.test and seo-check.
+- The rule (index.html:302) hides About only with no box yet, or under a box that has a spinner or the loading bar and
+  no paragraph.
+- The inline head script (index.html:8) adds `js` to `<html>`.
+- CSP: there is none to break it. No Content-Security-Policy or script-src is set anywhere in web/: `git grep` over
+  server.mjs and the HTML finds none. So the inline script runs.
+- Probe (Chromium, the branch's index.html, the module script removed, each box drawn as drawOverlay draws it),
+  computed visibility of #about:
+
+  | state | visibility |
+  |---|---|
+  | served page, scripts on | hidden |
+  | served page, scripts off | visible |
+  | "Checking the files…" | hidden |
+  | loading bar | hidden |
+  | cloud-saves step | hidden |
+  | "moves to another tab" spinner | hidden |
+  | "Starting the game…" (it has a paragraph) | visible |
+  | "This browser cannot run the game" | visible |
+  | moved-address box | visible |
+  | "The game ended" | visible |
+  | start box | visible |
+
+  The boxes a player reads and stays on show About again, as on main. "Starting the game…" still shows it, because it
+  has a paragraph. That is the trade-off the answer names, and it keeps main's behaviour there.
+- Tests:
+  - seo.test passes 14.
+  - seo-check is all ok.
+  - page-check.cjs, the full run: 212 ok, 0 FAIL, exit 0. It ran in the background; my first foreground run was cut
+    off at the 10-minute limit, not by a failure.
