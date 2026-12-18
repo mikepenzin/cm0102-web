@@ -102,6 +102,13 @@ answer rules of any offer. The AI does not use these screens.
   menu's Offer Contract. Off: both times the Offer Contract screen at once, squad rotation kept, no log line. On: both
   times Set Role At Club ("squad status open again", twice); first team, Set ("squad status set 2"), Offer, Yes; his
   Action menu logs the offer pending (one offer). On main's build the two on-checks fail (0 opened, nothing set).
+- The same check, a free agent: David Smith (no club, 16), Approach To Sign, decent young player, Set, Cancel;
+  Approach To Sign again. Off: the Offer Contract screen at once (£275 a week, the status kept). On: Set Role At Club
+  ("squad status open again"); hot prospect, Set ("set 5"): the Offer Contract screen of that status (£650 asked,
+  £12,500 allowed). On main's build the on-check fails.
+- The same check, your own player's new contract: Vieira, Offer New Contract, Back, again: the Offer Contract screen
+  both times, on and off, nothing logged. The original never shows Set Role At Club there, so the owner's "renewals too"
+  (18 December) needs nothing more: there is no lock to lift.
 - No player of start.sav found in a short search (Rivaldo, Shevchenko, Hasselbaink, Nedved, Crespo, Trezeguet,
   Batistuta, Kluivert reject the move; Viduka refuses for Leeds, not for the status; Mike Duff, Kanouté, Pauleta accept
   squad rotation) gives the status refusal itself, so the check uses the lock that follows it, the same code (the record

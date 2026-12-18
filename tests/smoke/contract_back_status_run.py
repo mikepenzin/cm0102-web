@@ -16,9 +16,13 @@ Back; then his profile, Action, Offer Contract:
   logged.
 - on: both times Set Role At Club (the log: "squad status open again"); the second time first team, Set ("squad status
   set 2"), Offer, Yes; his Action menu then logs his offer pending ("contract back: offer contract", one offer).
-Screen dumps: setrole, offer1, again, action, again2, offer2, offered, menu. Each run takes about two and a half minutes.
+Screen dumps: setrole, offer1, again, action, again2, offer2, offered, menu.
+A free agent (David Smith, no club): Approach To Sign, decent young player, Set, Cancel; Approach To Sign again: off, the
+Offer Contract screen at once; on, Set Role At Club, hot prospect set. Your own player's new contract (Vieira) never
+shows Set Role At Club: on and off alike. The six runs play at the same time, about three minutes.
 """
 import os
+import concurrent.futures
 import re
 import subprocess
 import sys
@@ -50,30 +54,47 @@ STEPS = [
     "116500 click 45 300", "118000 click 140 352", "120500 type Pauleta", "122500 press return",
     "125500 click 180 208", f"128500 {ACTION}", "130500 dump {d}/menu.bmp", "131500 quit",  # his Action menu
 ]
+# A free agent: David Smith (no club, 16), Approach To Sign; decent young player, Set; Cancel (back to his profile, the
+# talks stay); Approach To Sign again; hot prospect, Set.
+FREE = [
+    "1000 click 45 300", "2500 click 140 352", "6000 type Smith", "8000 press return", "11000 click 180 251",
+    f"14000 {ACTION}", "16000 click 705 80", "18500 dump {d}/setrole.bmp",               # Approach To Sign
+    "19000 click 380 300", f"21000 {OK}", "23500 dump {d}/offer1.bmp",                   # decent young player, Set
+    "24000 click 270 573",                                                               # Cancel
+    f"27000 {ACTION}", "29000 click 705 80", "31500 dump {d}/again.bmp",                 # Approach To Sign again
+    "32000 click 380 279", f"34000 {OK}", "36500 dump {d}/offer2.bmp", "37000 quit",     # on: hot prospect, Set
+]
+# Your own player's new contract: Patrick Vieira, Offer New Contract, Back... the original never shows Set Role At Club
+# there (0x4dd2c9..0x4dd30d): on and off alike, the Offer Contract screen both times and no log line.
+RENEWAL = [
+    "1000 click 45 300", "2500 click 140 352", "6000 type Vieira", "8000 press return", "11000 click 180 208",
+    f"14000 {ACTION}", "16000 click 705 80", "18500 dump {d}/offer1.bmp",                # Offer New Contract
+    "19000 click 270 573", f"22000 {ACTION}", "24000 click 705 80", "26500 dump {d}/again.bmp", "27000 quit",
+]
 TITLE = (100, 85, 800, 125)          # the screen's yellow title: "Set Role At Club" or "Offer Contract"
 OPEN = "recomp: contract back: squad status open again"
 SET = re.compile(r"recomp: contract back: squad status set (\d+)")
 OFFER = re.compile(r"recomp: contract back: offer contract \(offer state \d+, wage (\d+), offers (\d+)\)")
 
 
-def run(program, game, work, extra, on):
-    out = os.path.join(work, "on" if on else "off")
-    path = os.path.join(work, "status.steps")
+def run(program, game, work, extra, name, steps, on, agains):
+    out = os.path.join(work, f"{name}-{'on' if on else 'off'}")
+    path = os.path.join(work, f"{name}-{'on' if on else 'off'}.steps")
     with open(path, "w") as f:
-        f.write("\n".join(STEPS) + "\n")
+        f.write("\n".join(steps) + "\n")
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, "start.sav", path, out, *extra,
                         "--set", f"contract_back={'on' if on else 'off'}"], capture_output=True, text=True)
     log_path = os.path.join(out, "stderr.txt")
     log = open(log_path, errors="replace").read() if os.path.exists(log_path) else ""
-    shot = lambda name: os.path.join(out, name + ".bmp")  # noqa: E731
+    shot = lambda n: os.path.join(out, n + ".bmp")  # noqa: E731
     try:
-        again_role = [differing_share(shot(a), shot("setrole"), TITLE) == 0 for a in ("again", "again2")]
-        again_offer = [differing_share(shot(a), shot("offer1"), TITLE) == 0 for a in ("again", "again2")]
+        role = [os.path.exists(shot("setrole")) and differing_share(shot(a), shot("setrole"), TITLE) == 0 for a in agains]
+        offer = [differing_share(shot(a), shot("offer1"), TITLE) == 0 for a in agains]
     except OSError:
-        again_role = again_offer = [False, False]
+        role = offer = [False] * len(agains)
     return dict(code=r.returncode, opened=log.count(OPEN), set=[int(m.group(1)) for m in SET.finditer(log)],
                 offers=[(int(m.group(1)), int(m.group(2))) for m in OFFER.finditer(log)],
-                again_role=again_role, again_offer=again_offer, out=out)
+                again_role=role, again_offer=offer, out=out)
 
 
 def main(argv):
@@ -82,30 +103,43 @@ def main(argv):
         return 2
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     keep = os.environ.get("CONTRACT_BACK_KEEP")
+    cases = [("bought", STEPS, ("again", "again2")), ("free", FREE, ("again",)), ("renewal", RENEWAL, ("again",))]
     with tempfile.TemporaryDirectory(prefix="cm0102-contract-status-") as work:
         work = keep or work
         os.makedirs(work, exist_ok=True)
-        off = run(program, game, work, argv[3:], False)
-        on = run(program, game, work, argv[3:], True)
+        with concurrent.futures.ThreadPoolExecutor(6) as pool:
+            jobs = {(n, on): pool.submit(run, program, game, work, argv[3:], n, steps, on, agains)
+                    for n, steps, agains in cases for on in (False, True)}
+            res = {k: j.result() for k, j in jobs.items()}
+    off, on = res[("bought", False)], res[("bought", True)]
+    foff, fon = res[("free", False)], res[("free", True)]
+    roff, ron = res[("renewal", False)], res[("renewal", True)]
     checks = [
-        ("both runs end well", off["code"] == 0 and on["code"] == 0, f"codes {off['code']}, {on['code']}"),
-        ("off: Offer Contract again, from the news and from the Action menu, goes straight to the Offer Contract "
-         "screen, the status kept (the original)", off["again_offer"] == [True, True] and off["again_role"] == [False, False],
-         f"{off['again_offer']}"),
-        ("off: nothing read or written (no log line)", off["opened"] == 0 and off["set"] == [], ""),
-        ("on: Offer Contract again, from the news and from the Action menu, opens Set Role At Club",
-         on["again_role"] == [True, True] and on["opened"] == 2,
-         f"{on['opened']} times opened"),
-        ("on: first team is set (squad rotation first)", on["set"] == [3, 2], repr(on["set"])),
-        ("on: the offer is made and waits for his answer (one offer)", len(on["offers"]) >= 1 and
+        ("all six runs end well", all(r["code"] == 0 for r in res.values()), repr([r["code"] for r in res.values()])),
+        ("bought, off: Offer Contract again, from the news and from the Action menu, goes straight to the Offer "
+         "Contract screen, the status kept (the original)",
+         off["again_offer"] == [True, True] and off["again_role"] == [False, False], f"{off['again_offer']}"),
+        ("bought, off: nothing read or written (no log line)", off["opened"] == 0 and off["set"] == [], ""),
+        ("bought, on: Offer Contract again, from the news and from the Action menu, opens Set Role At Club",
+         on["again_role"] == [True, True] and on["opened"] == 2, f"{on['opened']} times opened"),
+        ("bought, on: first team is set (squad rotation first)", on["set"] == [3, 2], repr(on["set"])),
+        ("bought, on: the offer is made and waits for his answer (one offer)", len(on["offers"]) >= 1 and
          all(n == 1 for _, n in on["offers"]), repr(on["offers"])),
+        ("free agent, off: Approach To Sign again goes straight to the Offer Contract screen (the original)",
+         foff["again_offer"] == [True] and foff["again_role"] == [False] and foff["opened"] == 0 and foff["set"] == [],
+         ""),
+        ("free agent, on: Approach To Sign again opens Set Role At Club; hot prospect is set (decent young first)",
+         fon["again_role"] == [True] and fon["opened"] == 1 and fon["set"] == [6, 5], repr(fon["set"])),
+        ("own player's new contract, on and off: no Set Role At Club either time, nothing logged (unchanged)",
+         roff["again_offer"] == [True] and ron["again_offer"] == [True] and
+         roff["opened"] == ron["opened"] == 0 and roff["set"] == ron["set"] == [], ""),
     ]
     ok = True
     for what, good, detail in checks:
         print(f"{'ok  ' if good else 'FAIL'} {what}{': ' + detail if detail else ''}")
         ok &= good
     if keep:
-        print(f"screens: {off['out']}, {on['out']}")
+        print(f"screens: {work}")
     print("contract back status: all ok" if ok else "contract back status: FAILED")
     return 0 if ok else 1
 
