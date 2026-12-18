@@ -1,0 +1,99 @@
+counts staff player nonplayer club: [[9520, 7214, 2367, 2086], [11848, 8460, 3421, 2373], [14576, 10747, 3864, 2444], [14906, 9239, 5648, 2781], [173608, 143173, 30830, 7500]]
+continent.dat                            fixed 1188
+officials.dat                                53578 ->     53578  best player: -0.015*n+55841 maxerr 2152
+first_names.dat                          fixed 2657820
+second_names.dat                         fixed 6264660
+common_names.dat                         fixed 796320
+city.dat                                 fixed 374192
+club.dat                                   1211966 ->   4357500  best club: 581.000*n+-0 maxerr 0
+nat_club.dat                             fixed 247506
+staff_comp.dat                           fixed 54843
+club_comp.dat                            fixed 46331
+nation_comp.dat                          fixed 15622
+club_comp_history.dat                        25662 ->     25662  best player: -0.033*n+30392 maxerr 4496
+nation_comp_history.dat                  fixed 7098
+colour.dat                               fixed 1972
+nation.dat                               fixed 61770
+stadium.dat                              fixed 695526
+staff.dat                                  1047200 ->  19096880  best staff: 110.000*n+0 maxerr 0
+Preferences.dat                             473616 ->   8982792  best player: 62.475*n+38098 maxerr 29336
+nonplayer.dat                               165716 ->   2158116  best nonplayer: 69.999*n+36 maxerr 28
+player.dat                                  504980 ->  10022110  best player: 70.000*n+0 maxerr 0
+index.dat                                    11999 ->     33655  best club: 4.000*n+3655 maxerr 0
+general.dat                                 781207 ->  13798299  best staff: 79.316*n+28435 maxerr 2927
+human_manager.dat                        fixed 683644
+scout_manager.dat                        fixed 108824
+news.dat                                 fixed 22504
+staff records.dat                           611390 ->   8120406  best nonplayer: 265.014*n+-57080 maxerr 70300
+match_stats.dat                          fixed 120028
+player stats.dat                            310506 ->   6628467  best player: 46.406*n+-15843 maxerr 25157
+club history.dat                             40196 ->    126820  best club: 16.000*n+6820 maxerr 0
+club records.dat                           1242232 ->   5763380  best staff: 27.111*n+1059958 maxerr 75819
+tactics.dat                                 657431 ->   1442461  best club: 145.000*n+354961 maxerr 0
+discipline.dat                              276584 ->   5038124  best staff: 29.017*n+555 maxerr 212
+awards.dat                                    8902 ->     28285  best staff: 0.103*n+10544 maxerr 2620
+fine.dat                                      2524 ->      7938  best club: 1.000*n+438 maxerr 0
+awol.dat                                      9536 ->    173624  best staff: 1.000*n+16 maxerr 0
+dispute.dat                                   9528 ->    173616  best staff: 1.000*n+8 maxerr 0
+notes.dat                                fixed 128
+injury.dat                                  376734 ->   6893896  best staff: 39.748*n+-6751 maxerr 5088
+national_teams.dat                           67612 ->    172331  best staff: 0.624*n+64131 maxerr 2458
+fifa_rankings.dat                        fixed 10207
+contract.dat                                666421 ->   9954981  best staff: 56.345*n+174593 maxerr 44578
+finance.dat                                 901808 ->   2845434  best club: 359.000*n+152934 maxerr 0
+transfer.dat                               4257326 ->  20243562  best nonplayer: 566.386*n+2742986 maxerr 415380
+retire.dat                                    7352 ->    101238  best player: 0.693*n+1976 maxerr 577
+media.dat                                       58 ->      1208  best player: 0.009*n+-18 maxerr 28
+fog.dat                                      85749 ->   1562541  best staff: 9.000*n+69 maxerr 0
+man_conf.dat                                183552 ->    579458  best club: 73.123*n+31035 maxerr 91
+off.dat                                      77390 ->     77390  best player: -0.006*n+78337 maxerr 901
+simulated_stats.dat                           8504 ->     31488  best nonplayer: 0.806*n+6643 maxerr 234
+training.dat                                 70039 ->    885793  best player: 6.000*n+26755 maxerr 0
+squad_manager.dat                        fixed 4
+Inter-American Cup_199.tmp               fixed 1781
+English FA Cup_351.tmp                   fixed 11413
+uefa_seeding.tmp                         fixed 1522
+Inter-Toto Cup_330.tmp                       14307 ->     44142  best player: 0.216*n+13219 maxerr 925
+club history.tmp                               106 ->       106  best player: -0.000*n+134 maxerr 80
+club_dates.tmp                                5024 ->     15852  best club: 2.000*n+852 maxerr 0
+European Super Cup_329.tmp               fixed 1781
+English Third Division_10.tmp            fixed 10007
+FIFA Club World Championship_104.tmp     fixed 1852
+World Cup CONCACAF Qualifying Section_438.tmp fixed 7458
+conmebol_seeding.tmp                     fixed 117
+English Vans Trophy_354.tmp              fixed 12505
+World Cup South American Qualifying Section_440.tmp fixed 3606
+Friendly.tmp                                 17005 ->     18121  best club: -0.015*n+18307 maxerr 1271
+UEFA Cup_328.tmp                         fixed 25741
+World Cup European Qualifying Section_442.tmp fixed 2512
+Oceania Nations Cup_435.tmp              fixed 1852
+English First Division_8.tmp             fixed 10007
+World Cup Asian Qualifying Section_439.tmp fixed 2212
+Stadium.tmp                                 135885 ->    136005  best player: 0.015*n+133825 maxerr 2486
+Confederations Cup_436.tmp               fixed 1852
+staff history.tmp                             2793 ->      8094  best club: 0.827*n+2095 maxerr 1876
+English Second Division_9.tmp            fixed 10007
+European Champions Cup_326.tmp               13710 ->     20820  best player: 0.052*n+13394 maxerr 102
+Asian Cup_446.tmp                        fixed 1852
+English Charity Shield_353.tmp           fixed 1781
+match_stats_matches.tmp                  fixed 34500000
+computer events1.tmp                          3148 ->      3470  best nonplayer: 0.015*n+3008 maxerr 163
+injury_history.tmp                           77760 ->   1443984  best staff: 8.339*n+-3864 maxerr 2890
+English Premier Division_7.tmp           fixed 8435
+ban_history.tmp                                 48 ->       528  best player: 0.003*n+92 maxerr 115
+Copa America_450.tmp                          8688 ->     13818  best club: 0.918*n+6927 maxerr 257
+European Championship Qualifying_443.tmp fixed 2316
+European Football Championship_449.tmp   fixed 2032
+player stats history.tmp                   3110225 ->  24613336  best staff: 130.633*n+1936252 maxerr 112105
+World Cup Oceania Qualifying Section_437.tmp      5533 ->     12238  best staff: 0.040*n+5258 maxerr 114
+English League Cup_352.tmp               fixed 18572
+Intercontinental Cup_325.tmp             fixed 1781
+African Cup of Nations_451.tmp           fixed 1852
+Olympic Games_448.tmp                    fixed 1852
+FIFA World Cup_447.tmp                   fixed 2208
+HostCountry.tmp                          fixed 1940
+World Cup African Qualifying Section_441.tmp fixed 9446
+fixtures_#.tmp.parts                        201678 ->    212106  best nonplayer: -2.814*n+302818 maxerr 156688
+fifa_transfer_rules.zip                  fixed 2
+fixtures_2001.tmp                           131302 ->    141730  best nonplayer: -1.476*n+189708 maxerr 83570
+fixtures_2002.tmp                            70314 ->     70314  best nonplayer: -1.339*n+113048 maxerr 73118
