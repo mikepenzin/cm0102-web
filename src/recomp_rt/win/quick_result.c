@@ -27,6 +27,7 @@
  * The button is there for a match that one human watches. A network game does not have it: no run has shown that
  * it works there. While nobody clicks it, no game memory changes except the widgets of the screen. */
 #include "win.h"
+#include "options.h"
 
 #include <string.h>
 
@@ -110,7 +111,9 @@ static uint32_t quick_entry(void)
  * the arguments of the Kick Off button (0x719586). */
 void quick_result_widget_before(void)
 {
-    if (rd32(g_mem, cpu.esp) != rt_site_speed_button || !quick_entry()) return;
+    /* The option off (docs/specs/2026-12-18-quick-result-option.md): no button, and nothing called for it. Row 6 is the
+     * last of the bar (0x718e90 asks for rows 0 to 5), so no other button moves. */
+    if (rd32(g_mem, cpu.esp) != rt_site_speed_button || !options_bool(OPT_QUICK_RESULT_BUTTON) || !quick_entry()) return;
     uint32_t args[18];
     for (int i = 0; i < 18; i++) args[i] = rt_arg(i);
     static const char label[] = "Quick\nResult";

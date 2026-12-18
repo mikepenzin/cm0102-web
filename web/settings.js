@@ -61,6 +61,9 @@ const GROUPS = () => [
         t('Bigger knocks: also after a harder knock to one of your players, warned or not. About once a match.'),
         t('Every knock: after any knock to one of your players, even the lightest. About two or three times a match.'),
         t('The match stops at the next stop in play and your tactics open, so you can see who was hurt.')]],
+    // The button of the match screen before kick off (0.8.0 slice 14, quick_result.c); off takes it away.
+    ['quick_result_button', t('Quick Result button'), t('On the match screen before kick off; when it opens next'), null,
+      'quick-result-button'],
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],

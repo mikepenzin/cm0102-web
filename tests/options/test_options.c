@@ -91,6 +91,8 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_CHAIRMAN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_BOARD_ALLOWS_ANY_FEE) == 0);
     CHECK(options_bool(OPT_CONTRACT_BACK) == 0);
+    /* The Quick Result button of the match screen (0.8.0 slice 14): on by default, as before the option. */
+    CHECK(options_bool(OPT_QUICK_RESULT_BUTTON) == 1);
     /* Player History's appearances: the original's starts (subs) by default. */
     CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
     CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
@@ -171,6 +173,8 @@ int main(void)
     CHECK(strstr(get(), "board_allows_any_fee = on stops your board cancelling your transfers") != NULL);
     CHECK(strstr(get(), "\ncontract_back = off\n") != NULL);
     CHECK(strstr(get(), "contract_back = on lets you go back to a contract you offered a player you are buying") != NULL);
+    CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
+    CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);

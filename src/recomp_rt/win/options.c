@@ -153,6 +153,9 @@ static const OptionDef defs[OPT_COUNT] = {
      * (contract_back.c, contract_back.py). */
     [OPT_CONTRACT_BACK] = {"contract_back", KIND_SWITCH, "off", NULL,
         "contract_back = on lets you go back to a contract you offered a player you are buying and change it: his Action menu keeps Offer Contract until he answers, and the screen opens with your offer filled in, as the original already does for your own players' contracts. His answer is then due 1 to 5 days after your last offer, as for any offer. off leaves only Withdraw Transfer Bid there, as the original. This changes the game: you can improve an offer before he answers."},
+    /* Read at each build of the match screen (quick_result.c): off, the screen is the original's, without the button. */
+    [OPT_QUICK_RESULT_BUTTON] = {"quick_result_button", KIND_SWITCH, "on", NULL,
+        "quick_result_button = off takes the Quick Result button off the match screen, so it cannot be pressed by accident; the match is played with Kick Off, as in the original. on shows it before kick off (Bosman Edition 0.8.0). It applies when the match screen is built next. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},
