@@ -57,3 +57,15 @@ test('the log lines of a chosen data set and of the background pictures say what
   assert.match(src('setspanel.js'), /log\(`page: data set \$\{set\.name\} chosen for the next new game/);
   assert.match(src('backgrounds.js'), /background set \$\{set\.name\}/);
 });
+
+test('names of training schedules, searches, tactics and zips go too (a second net)', () => {
+  assert.deepEqual(withoutNames([
+    'page: uploaded training/Pre season.tsh through Saved games (from My saves.zip)',
+    'page: x: Wonderkids.pls and Wide.tct left',
+    'userfiles: uploaded 1 training schedule',
+  ], []), [
+    'page: uploaded training/[a file] through Saved games (from [a file])',
+    'page: x: [a file] and [a file] left',
+    'userfiles: uploaded 1 training schedule',
+  ]);
+});

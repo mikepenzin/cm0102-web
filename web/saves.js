@@ -629,7 +629,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       const entries = [], lost = [];
       for (const f of files) {
         try { entries.push({ name: f.name, blob: await readBlob(FS, f.path), size: f.size }); }
-        catch (err) { lost.push(f.name); log(`page: download all: ${f.name} left out: ${err.message}`); }
+        catch (err) { lost.push(f.name); log(`page: download all: a file left out: ${err.message}`); }
       }
       if (!entries.length) {
         throw Object.assign(new Error(`the browser's storage no longer has ${lost.join(', ')}`), { key: 'the browser\'s storage no longer has {names}', vars: { names: lost.join(', ') } });
@@ -792,18 +792,19 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         }
         if (why) { refused.push({ key: '{file}: {why}', vars: { file: label, why } }); refusedFiles.push(file); continue; }
         done.push(name);
-        log(`page: uploaded the save ${name} (${mb(one.size)})${one.name === file.name ? '' : ` from ${file.name}`}`);
+        log(`page: uploaded the save ${name} (${mb(one.size)})${one.name === file.name ? '' : ' from a zip'}`);
       }
       for (const tc of sorted.tactics) {
         try { FS.mkdirTree(TACTICS_DIR); } catch { /* there */ }
         const name = tacticName(tc.name, new Set(listTactics(FS).map((f) => f.name.toLowerCase())));
         FS.writeFile(`${TACTICS_DIR}/${name}`, tc.bytes);
         tacticsDone.push(name.slice(0, -4));
-        log(`page: uploaded the tactic ${name} through Saved games (from ${file.name})`);
+        log('zip import: 1 tactic restored');
       }
       // A zip's training schedules and searches (Download all's training/ and search/): to Training and Searches, for a
       // player who has those tabs (userFiles(), features.js 'user-files'). For anyone else they are left out, with a
       // note that says why (review C198: a zip of only these was refused before, and must not now go unanswered).
+      const restored = {};
       const extra = { training: sorted.training ?? [], searches: sorted.searches ?? [] };
       if (!userFiles() && (extra.training.length || extra.searches.length)) {
         notes.push({ key: '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
@@ -815,9 +816,11 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           const name = userFileName(one.name, kind.ext, new Set(listUserFiles(FS, kind).map((f) => f.name.toLowerCase())));
           FS.writeFile(`${kind.dir}/${name}`, one.bytes);
           out.push(name.slice(0, -kind.ext.length));
-          log(`page: uploaded ${kind.dir.slice(6)}/${name} through Saved games (from ${file.name})`);
+          restored[tab] = (restored[tab] ?? 0) + 1;
         }
       }
+      const parts = KINDS.filter((k) => restored[k.tab]).map((k) => `${restored[k.tab]} ${k.noun[restored[k.tab] === 1 ? 0 : 1]}`);
+      if (parts.length) log(`zip import: ${parts.join(', ')} restored`);
     }
     input.value = '';
     if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();

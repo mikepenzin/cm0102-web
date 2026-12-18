@@ -6,7 +6,7 @@
 // counts, sizes and the rest of each line stay. A report the player sends from Help or the error box keeps the log as
 // it is: they see it and choose to send it (report.js). Pure: the server and the tests import it too.
 
-const SAVE = '[a save]', SET = '[a data set]';
+const SAVE = '[a save]', SET = '[a data set]', FILE = '[a file]';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isSave = (n) => /\.sav(\.\d+)?$/i.test(n) || /\.sav\b/i.test(n);
 // A name as a whole word: not inside a longer word.
@@ -34,6 +34,10 @@ export function withoutNames(lines, names = []) {
     // Names the page does not know (a save gone, one in the cloud only): any "….sav" after a separator.
     // A name may hold brackets ("X (before edit).sav"): it runs from the last separator before ".sav".
     s = s.replace(/([/\\:]\s?|^)([^/\\:\n[\]]*?\.sav(?:\.\d+)?)(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${SAVE}`);
+    // The names of the other files a player brings (training schedules, searches, tactics, a zip): the page's log lines
+    // carry none of them now (userfiles.js fileLine); this is a second net, the same shape as the save names above.
+    s = s.replace(/(\bfrom\s|[/\\:]\s?|^)([^/\\:\n[\]]*?\.(?:tsh|pls|tct|zip))(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${FILE}`);
+    s = s.replace(/[^\s/\\:[\]]+\.(?:tsh|pls|tct|zip)(?![\p{L}\p{N}_])/giu, FILE);
     s = s.replace(/Databases\/(?!\[a data set\])[^/:\n]+/g, `Databases/${SET}`);
     s = s.replace(/\bdata set (?!\[a data set\])(.+?)(?= is in the cloud| came from the cloud| opened in the editor| chosen for| was not| in the place|: |$)/g, `data set ${SET}`);
     s = s.replace(/\bbackground set (?!\[a set\])(.+?)(?=\)|, |: |$)/g, 'background set [a set]');
