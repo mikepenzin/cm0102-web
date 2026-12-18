@@ -48,6 +48,15 @@ int main(void)
     check("C:\\Program Files (x86)\\Championship Manager 01-02\\print\\squad.txt", "D:\\print\\squad.txt");
     check("C:\\Program Files (x86)\\Championship Manager 01-02\\Training\\a.tsh", "D:\\Training\\a.tsh");
     check("D:\\print\\squad.txt", NULL);                                               /* the game folder's own */
+    /* A PC whose game folder was on D: (review C199): D: is this game folder too, so its folders are taken to the
+     * game folder's own, tactics included; D:\\<folder> itself stays. */
+    check("D:\\CM0102\\training\\a.tsh", "D:\\training\\a.tsh");
+    check("D:\\Games\\CM0102\\print\\squad.txt", "D:\\print\\squad.txt");
+    check("D:\\Games\\CM0102\\search", "D:\\search");
+    check("D:\\CM0102\\tactics\\matt.tct", "D:\\tactics\\matt.tct");
+    check("D:\\training\\a.tsh", NULL);
+    check("D:\\Training", NULL);
+    check("D:\\Data\\print.txt", NULL);
     check("E:\\CM0102\\printer\\a.txt", NULL);                                         /* another name */
     check("E:\\CM0102\\Data\\print.txt", NULL);                                        /* a file of that name */
     /* A path in the game folder is its own, whatever the folders above it are called: a Mac or Linux game folder
