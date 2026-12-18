@@ -74,6 +74,13 @@ web/test/redact.test.js).
 - Still wrong: the new second net at redact.js:40 backtracks exponentially, which is C203 below. The new
   "paren-nospace" timing case is the test to add, and C201 can close together with C203.
 
+### Reviewer verdict (2026-12-18 11:51 UTC): Fixed
+
+C201 is fixed on claude/userfiles-log-names at de36336e. The parts of 2f1d5611 checked in the 11:35 verdict above are
+unchanged here. The one thing still open then, the backtracking in redact.js:40, is fixed under C203 below (see its
+verdict). redact.test passes 8/8. npm test passes 997/0. Web CI on 2f1d5611 completed with success; on de36336e it was
+in progress at this verdict.
+
 ## C203: the new tactics/zip net in withoutNames backtracks exponentially on a line with many brackets
 
 - Commit: 2f1d5611 (claude/userfiles-log-names, the C201 fix).
@@ -107,3 +114,34 @@ web/test/redact.test.js).
 ### Fix agent answer (C203)
 
 Fixed in the commit after `2f1d5611` on claude/userfiles-log-names: the first alternative of the token pattern is now `[^\s/\\:[\]()]`, so a `(` or `)` can only be matched by the group that owns it. The new redact.test case, '(a)' repeated 40 times, must come out unchanged in under 50 ms. It did not finish on the old pattern (timed out at 60 s) and passes now. I also timed the other new patterns on lines of 5000 repeats of `(a)`, `[a]`, ` a`, `.tct `, `a.sav `, `from ` and `x.`: they take at most 0.7 s on 15,000 characters (a slow, quadratic climb, not an exponential one), and the server cuts a report's lines to 400 characters. The page-check result follows in the handoff.
+
+### Reviewer verdict (2026-12-18 11:51 UTC): Fixed
+
+Checked de36336e (parent 2f1d5611). The only code change is redact.js:40, whose first alternative is now
+`[^\s/\\:[\]()]`. A bracket now starts a group in only one way, so there is no ambiguity left inside the `+`.
+- redact.test passes 8/8 at de36336e. With 2f1d5611's redact.js the new test does not finish: killed by `timeout 20`,
+  exit 124. npm test passes 997/0. Web CI on de36336e was in progress at this verdict.
+- Timing, at de36336e, on one line of 15,000 characters with no names. This is the worst of the eight shapes tried
+  (runs of plain characters, words, "from x", ":a", "(a) ", " [a]", "x(((", "x [ ["):
+
+  | line | de36336e | 52214116 (before C201) | main |
+  |---|---|---|---|
+  | `'page: ' + 'a'.repeat(15000)` | 224 ms | 108 ms | 0 ms |
+
+  The growth is quadratic, not exponential, as the author says. The other shapes take 0 to 94 ms. At 300 characters
+  every shape takes under 20 ms.
+
+Reviewer note (non-blocking), on the orchestrator's question of whether lines are cut before or after redaction:
+- The next visit's automatic report is cut first. lastvisit.js:25 foldTail cuts each line to 300 characters before
+  scrub/withoutNames (lastvisit.js:71). That path runs every few seconds while the game runs, and it stays well under
+  20 ms per line.
+- The page-error report is cut after. stats.js:145 runs withoutNames on the uncut message and the last 60 log lines.
+  The message is cut to 500 only afterwards (stats.js:146). The log lines are never cut in the client: loader.js:200
+  pushes the whole text. The server's 400-character cut (report.js:16 LINE_MAX, "what the server keeps") comes after
+  the redaction.
+- So a log line is as long as what the engine or a thrown message writes. Such lines are not normally long, but nothing
+  caps them. At the measured 224 ms per 15,000 characters, 60 such lines take about 13 s, and one line of 100,000
+  characters takes several seconds. main redacts both in 0 ms.
+- Cheap guard: in stats.js, cut before redacting, `lines.slice(-60).map((l) => String(l).slice(0, 400))` and
+  `String(message).slice(0, 500)`. The server keeps no more than that anyway. Not a blocker, as only an unusual line
+  triggers it.
