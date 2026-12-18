@@ -69,6 +69,27 @@ review, 2026-12-18 11:01 UTC.
   - Tests: `D:\CM0102\training\a.tsh` -> `D:\training\a.tsh`; `D:\training\a.tsh` stays; `D:\Data\print.txt` stays.
   - Add a same-save run.
 
+### Fix agent answer
+
+Fixed (7133fbbb test, failing first; 294d3551 fix). On branch head d0c81f4a.
+
+- tactics_path_of_other_machine also acts on the game folder's drive now. On D: it leaves only `D:\<folder>[\<name>]`
+  as it is, for all four folders, tactics included.
+- The own-folder guard and the Windows `drive_root` rule stay. On Windows, files.c lets the game drive through as well:
+  there it is the game folder too.
+- Tests:
+  - `D:\CM0102\training\a.tsh` -> `D:\training\a.tsh`.
+  - `D:\Games\CM0102\print\squad.txt` -> `D:\print\squad.txt`.
+  - `D:\Games\CM0102\search` -> `D:\search`.
+  - `D:\CM0102\tactics\matt.tct` -> `D:\tactics\matt.tct`.
+  - `D:\training\a.tsh`, `D:\Training` and `D:\Data\print.txt` stay.
+- Real run, a save with its four folders at `D:\CM0102\<name>`:
+  - main's build writes the schedule to `<user>/CM0102/training` (your scenario, confirmed).
+  - This branch writes the schedule, the search and the printout to `training/`, `search/` and `print/`.
+- Same-save:
+  - Save Training Schedule from that save, then two days: the same save as main's build, byte for byte.
+  - The four ref-build runs and the three start.sav runs: see C200's answer.
+
 ## C200: training schedules and searches saved before this fix in such a save drop out of the game's Load list
 
 - Commit: b2a0f8f5. Files: src/recomp_rt/win/files.c win_host_path (the remap now covers search, training and print);
@@ -92,6 +113,42 @@ review, 2026-12-18 11:01 UTC.
   taken. Do it in the runtime or the page, and log it. Or the owner accepts the loss and the release note says so.
   - Test: a user folder with `_outside/Program Files (x86)/Championship Manager 01-02/training/a.tsh` lists `a.tsh`
     in Load Training Schedule after the change.
+
+### Fix agent answer
+
+Fixed (4523ab8d test, failing first against an empty stand-in; bc57c0e1 move). On branch head d0c81f4a. The loss is not
+accepted.
+
+- How it works:
+  - `old_folders_move` (src/recomp_rt/win/old_folders.c) runs from main.c once at each start, before the game. It is
+    in the runtime, so it covers the browser (after the page has read /user from IndexedDB; the page's next sync keeps
+    it) and the Mac and Linux builds alike.
+  - It walks the user folder and moves every file directly in a folder named tactics, search, training or print (any
+    case) to `<user>/<folder>`, using the spelling already there.
+  - It skips the user folder's own four, Databases and backups.
+  - Where a name is taken, the moved file becomes "name (2).ext", then "(3)", and so on. It uses host_rename_new, so
+    nothing is ever overwritten.
+  - Each move is logged on stderr. A second start finds nothing to move.
+  - It covers `_outside/.../<folder>` (the original game in C:\Program Files, tactics included) and, for C199, the
+    `CM0102/<folder>` of a PC game folder on D:.
+- Unit test (ctest old_folders):
+  - A user folder with the four folders under `_outside/Program Files (x86)/...` (TACTICS in capitals) and
+    `CM0102/print`, and an own `print/squad.txt` and `Training/`.
+  - All six files move: the two squad.txt files become (2) and (3), and the own one keeps its bytes. The own
+    `Training` is used and no second training folder is made.
+  - Databases, backups and `CM0102/Data/print.txt` stay. A second call moves 0.
+- Real run:
+  - main's build saved a schedule from the Program Files save (to `_outside/.../training`) and from the D: save (to
+    `CM0102/training`).
+  - The new build, started on each of those user folders, moved the file to `training/`, and Load Training Schedule
+    listed it.
+- Same-save after both fixes, against main's build:
+  - New game, `--save start.sav`, `--search` and `--options`: ref-build equal in each. options-tabs differs from options
+    in national_teams.dat with main's build alone as well, as before.
+  - Save Training Schedule, Save Quick Search and Save Printout on start.sav, then two days: byte-identical with main's
+    build.
+- Not run: a same-save run on a user folder that has files to move. The move happens before the game starts and
+  touches only those files.
 
 ## What can a player no longer see or do?
 
