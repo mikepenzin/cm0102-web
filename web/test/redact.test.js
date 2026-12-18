@@ -96,3 +96,20 @@ test('a line of many parentheses is redacted fast and comes out unchanged', () =
   assert.deepEqual(withoutNames([line], []), [line]);
   assert.ok(Date.now() - start < 50, `took ${Date.now() - start} ms`);
 });
+
+// Review C203 (suggestion): a report is cut before it is scrubbed, so a very long line never reaches the patterns.
+test('cutReport: the last 60 lines of 400 characters and a message of 500, then the scrub is quick', async () => {
+  const { cutReport } = await import('../redact.js');
+  const { readFileSync } = await import('node:fs');
+  const long = `page: x ${'(a)'.repeat(5000)}`;
+  const lines = Array.from({ length: 80 }, (_, i) => (i === 79 ? long : `line ${i}`));
+  const cut = cutReport('m'.repeat(900), lines);
+  assert.equal(cut.length, 61);
+  assert.equal(cut[0].length, 500);
+  assert.equal(cut[60].length, 400);
+  assert.equal(cut[1], 'line 20');
+  const start = Date.now();
+  withoutNames(cut, []);
+  assert.ok(Date.now() - start < 100);
+  assert.match(readFileSync(new URL('../stats.js', import.meta.url), 'utf8'), /withoutNames\(cutReport\(message, lines\), known\)/, 'stats.js cuts, then scrubs');
+});

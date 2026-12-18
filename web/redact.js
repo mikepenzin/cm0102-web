@@ -19,6 +19,10 @@ export function namesIn(FS, dir = '/user') {
   return [...list(dir).filter((n) => /\.sav$/i.test(n)), ...list(`${dir}/backups`), ...list(`${dir}/Databases`)];
 }
 
+// What an automatic report may hold before it is scrubbed: the last 60 log lines cut to 400 characters each and the
+// message to 500 (the server cuts to the same, stats.mjs), so the scrub never works on a very long line.
+export const cutReport = (message, lines = []) => [String(message).slice(0, 500), ...lines.slice(-60).map((l) => String(l).slice(0, 400))];
+
 export function withoutNames(lines, names = []) {
   const known = [];
   for (const n of new Set(names.map(String))) {

@@ -19,7 +19,7 @@
 // (the sign-in dialog says so) unless the browser said No before; an older one is told once (loader.js, the notice).
 
 const BEAT = 60000, TICK = 5000, IDLE = 5 * 60000, MAX_REPORTS = 3;
-import { withoutNames } from './redact.js';
+import { cutReport, withoutNames } from './redact.js';
 import { FEATURE_OF_ID, sourceOf } from './usage.js';
 
 const ANON_KEY = 'cm0102-anon', CHOICE_KEY = 'cm0102-stats';
@@ -142,7 +142,7 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
       // No name of a save or a data set in an automatic report (redact.js); the save in play goes as play, an account's only.
       let known = [];
       try { known = names() ?? []; } catch { /* no engine yet */ }
-      const [said, ...told] = withoutNames([String(message), ...lines.slice(-60)], known);
+      const [said, ...told] = withoutNames(cutReport(message, lines), known);
       post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: said.slice(0, 500), log: told, where,
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
