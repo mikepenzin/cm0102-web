@@ -234,3 +234,18 @@ Fixed: 6e48a0ef (test, failing first) and the fix after it. On branch head d50b3
   user folder's own folders", and Load Training Schedule lists it.
 - Same-save against main's build after the change: new game, `--save start.sav` and `--search`, ref-build equal in
   each.
+
+### Reviewer verdict (2026-12-18 11:30 UTC): Fixed
+
+Checked claude/pc-save-userpaths at d50b3704 (test 6e48a0ef, fix d50b3704; diff d0c81f4a..d50b3704 touches only
+old_folders.c/.h, the test and the research note).
+- `src/recomp_rt/win/old_folders.c` now prints only two lines, both counts: "recomp: moved %d old files (%s) into the
+  user folder's own folders" (the parts are counts and the fixed folder words from FOLDERS) and "could not move %d old
+  files". No fprintf left that takes a path or a name. `moved_of[folder_index(folder)]` cannot go out of bounds:
+  move_file is reached only when `target` (manager_folder's spelling of one of the four FOLDERS) is non-NULL.
+  `parts[128]` holds at most four "<int> <word>" items.
+- Built here (cmake/ninja, Release): old_folders_test PASS, tactics_path_test PASS.
+- Fail-first: d0c81f4a's old_folders.c with the new test: FAIL ("no count in the log: recomp: moved
+  /tmp/old_folders_test_.../CM0102/print/notes to ..."), FAILED.
+- Web and Native CI on d50b3704 were still in progress at this verdict. The real run and the same-save runs are the
+  author's (no full game Data here).
