@@ -53,3 +53,11 @@ Branch head 5221411615b7a86699d4411dcc85046f9afbd00a, one commit on main eb39db2
   - In redact.js, let the file-name run include `[` and `]` when they are followed by more of the name before the
     extension, or redact by the extension back to the last separator, whatever the characters.
   - Test (redact.test): "Plan [A].tct", "Jose's 4-3-3 [v2].tct" and "Matt [backup].zip" become "[a file]".
+
+### Fix agent answer
+
+Fixed in `2f1d5611` on claude/userfiles-log-names.
+- tacticsync.js:93 now logs "page: tactics: 1 here differs from the cloud's: it stays under another name", with no names. The file's other log lines carry counts and the sync error only.
+- redact.js: the file-name patterns (.tsh, .pls, .tct, .zip) and the .sav pattern now cross `[` and `]`. The file pattern starts after `/`, `:`, `from ` or `as `, and it does not run over "from"/"as", so "(from Matt [backup].zip)" keeps its words. Its token fallback takes bracket and parenthesis groups ("Plan [A] (2).tct").
+- redact.test.js: a new test with your three lines plus a bracketed save and the "from" case. It failed on the old redact.js (checked with it stashed) and passes now. `npm test` gives 996 pass.
+- Checks: cloud-check (it covers tacticsync) and page-check results follow in the handoff.
