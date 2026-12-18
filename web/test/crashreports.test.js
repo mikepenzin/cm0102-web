@@ -15,7 +15,7 @@ const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 const chromeCrash = (over = {}) => ({ age: 2000, type: 'crash', url: 'https://cm0102.app/?engine=asyncify&fresh=1', user_agent: ANDROID,
   body: { reason: 'oom', is_top_level: true, visibility_state: 'visible' }, ...over });
 
-async function site(t) {
+async function site(t, more = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-crash-test-'));
   const gameDir = join(tmp, 'game'), buildDir = join(tmp, 'build');
   mkdirSync(gameDir); mkdirSync(buildDir);
@@ -23,7 +23,7 @@ async function site(t) {
   const manifestPath = join(tmp, 'm.tsv');
   writeFileSync(manifestPath, 'x\t2\tcm0102.exe\n');
   const stats = createStats({ now: () => t.now });
-  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: 'a-token-of-16-chars-or-more' });
+  const server = createApp({ gameDir, buildDir, manifestPath, stats, adminToken: 'a-token-of-16-chars-or-more', ...more });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   return { stats, base, close: () => { server.close(); rmSync(tmp, { recursive: true, force: true }); } };
@@ -77,6 +77,17 @@ test('the game\'s page names the endpoint (Reporting-Endpoints), an absolute add
     const port = new URL(base).port;
     assert.equal(page.headers.get('reporting-endpoints'), `default="https://127.0.0.1:${port}/api/crash", crash-reporting="https://127.0.0.1:${port}/api/crash"`);
     assert.equal((await fetch(`${base}/privacy`)).headers.get('reporting-endpoints'), null, 'only the game\'s page');
+  } finally { close(); }
+});
+
+test('a page served at another address than the site\'s own names its own address: Chrome sends a report to another origin only after a preflight, which /api/crash refuses', async () => {
+  // Research of 18 December 2026 (crashreport check): a page with the endpoint on another origin, Chrome asked OPTIONS
+  // nine times and posted nothing. The site's fly.dev address named https://cm0102.app/api/crash.
+  const t = { now: Date.now() };
+  const { base, close } = await site(t, { publicUrl: 'https://cm0102.example' });
+  try {
+    const port = new URL(base).port;
+    assert.equal((await fetch(`${base}/`)).headers.get('reporting-endpoints'), `default="https://127.0.0.1:${port}/api/crash", crash-reporting="https://127.0.0.1:${port}/api/crash"`);
   } finally { close(); }
 });
 

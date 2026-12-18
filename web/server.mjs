@@ -792,9 +792,12 @@ export function createApp({ hopUrl = null, yearInvite = true, channel = null, ma
   function serveFiles(req, res, path, v) {
     try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), site); return; }
-      // The game's page names where the browser sends its crash reports (stats.mjs crash): this site's own address.
+      // The game's page names where the browser sends its crash reports (stats.mjs crash): the address the page came
+      // from, else the site's own. Chrome sends a report to another origin only after a CORS preflight, which /api/crash
+      // refuses, so a page of the fly.dev address that named the site's own address got none through (crashreport-check,
+      // 18 December 2026).
       const ownHost = /^[\w.-]+(:\d+)?$/.test(String(req.headers.host ?? '')) ? req.headers.host : null;
-      if (path === '/' && stats && (canonical || ownHost)) res.setHeader('Reporting-Endpoints', reportingEndpoints(canonical || `https://${ownHost}`));
+      if (path === '/' && stats && (canonical || ownHost)) res.setHeader('Reporting-Endpoints', reportingEndpoints(ownHost ? `https://${ownHost}` : canonical));
       if (PAGES[path]) { sendFile(req, res, join(HERE, PAGES[path]), TYPES[PAGES[path].slice(PAGES[path].lastIndexOf('.'))]); return; }
       if (path === '/version.json') {
         // Every open page asks every 10 minutes and when it comes back into view: the answer is kept 10 s, not worked
