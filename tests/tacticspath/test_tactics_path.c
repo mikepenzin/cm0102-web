@@ -33,6 +33,20 @@ int main(void)
     check("E:\\tactics\\deeper\\a.tct", NULL);                                          /* a folder below it */
     check("E:\\mytactics\\a.tct", NULL);
     check("E:\\", NULL);
+    /* The other three folders of a human manager (HUMAN_MANAGER::reset_human_record 0x5fb810, 0x5fb8e5-0x5fb90e:
+     * utils_get_user_folder 0x90bea0 of "search", "training" and "print"), seen in a real run to fail the same way:
+     * "Unable To Save" for E:\\CM0102\\training\\x.tsh and E:\\CM0102\\search\\x.pls, printouts..cpp 113 for print. */
+    check("E:\\CM0102\\training\\mine.tsh", "D:\\training\\mine.tsh");
+    check("E:\\CM0102\\training", "D:\\training");
+    check("E:\\CM0102\\training\\*.tsh", "D:\\training\\*.tsh");
+    check("E:\\CM0102\\search\\Player Search1.pls", "D:\\search\\Player Search1.pls");
+    check("E:\\CM0102\\search", "D:\\search");
+    check("E:\\CM0102\\print\\squad.txt", "D:\\print\\squad.txt");
+    check("C:\\Program Files (x86)\\Championship Manager 01-02\\print\\squad.txt", "D:\\print\\squad.txt");
+    check("C:\\Program Files (x86)\\Championship Manager 01-02\\Training\\a.tsh", "D:\\Training\\a.tsh");
+    check("D:\\print\\squad.txt", NULL);                                               /* the game folder's own */
+    check("E:\\CM0102\\printer\\a.txt", NULL);                                         /* another name */
+    check("E:\\CM0102\\Data\\print.txt", NULL);                                        /* a file of that name */
     {
         char small[8];
         if (tactics_path_of_other_machine("E:\\tactics\\long-name.tct", 'D', small, sizeof small)) {
