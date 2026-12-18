@@ -34,8 +34,10 @@
  *   tactics input measures the drop from it and from the pitch (0x89f710: the drag at 0x8a2099, the target at
  *   0x8a20bb). Without it a widescreen joiner's drag on a classic host left the player where he was, and any joiner's
  *   drag on a widescreen host made him FL (run-logs/i212/drag-*).
- * A host value in Widescreen mode that ds_screen did not make (a widget placed from the width of its text, comp_text
- * 0x4aeaf0) goes over the network rounded to a classic value, so a joiner may draw it up to 2 pixels off.
+ * A host value in Widescreen mode that ds_screen did not make goes over the network rounded to a classic value, so a
+ * joiner may draw it up to 2 pixels off. A joiner's screen is laid out as a classic game lays it out (display.c,
+ * joiner_screen, 2026-12-18): text widths and the text with links 0x4aeaf0 in classic pixels, so that a text-sized
+ * widget is as wide as the joiner's text.
  * - Widget changes on the joiner. Opcode 1 sends only the fields that changed. The joiner takes the others from its
  *   own widget ([0xae2918] + index * 0x18c, get_fields at 0x564ef8), whose rectangle it has widened, and builds the
  *   widget again with widget create (0x565c11), which widens it once more. That get_fields gives classic values too.

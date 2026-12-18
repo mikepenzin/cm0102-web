@@ -99,6 +99,7 @@ typedef struct {
     uint64_t opened;
     NcCounts n, last;              /* last: the counts at the last log line */
     Frame fo, fi;
+    int plain;                     /* host: a plain connection, the standard PC game (nc_plain) */
 } Sock;
 
 static Sock socks[MAX_SOCKS];
@@ -537,6 +538,24 @@ int nc_start(void)
     return hn_start() < 0 ? fail_host() : 0;
 }
 
+/* Tests only: RECOMP_TEST_PLAIN_CHANNELS=1 takes each joiner's connection as a plain one (nc_plain). */
+static int test_plain_channels(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("RECOMP_TEST_PLAIN_CHANNELS") && !strcmp(getenv("RECOMP_TEST_PLAIN_CHANNELS"), "1");
+    return on;
+}
+
+/* 1 for a joiner's connection on this host that is a plain one: the standard PC game 3.9.68 through CM01/02.app Link
+ * and the relay (host_net.h hn_plain; only the browser's relay has them). display.c lays out its screens as a classic
+ * game's (2026-12-18). */
+int nc_plain(uint32_t h)
+{
+    for (int i = 0; i < MAX_SOCKS; i++)
+        if (socks[i].handle == h && h) return socks[i].accepted && socks[i].plain;
+    return 0;
+}
+
 static Sock *new_sock(hn_sock s, int stream)
 {
     for (int i = 0; i < MAX_SOCKS; i++)
@@ -857,6 +876,7 @@ uint32_t nc_accept(uint32_t h, uint32_t *addr, uint16_t *port)
      * non-blocking (0x8ae48d), and it never sets the accepted one (0x8ae840). */
     c->blocking = k->blocking;
     c->accepted = 1;
+    c->plain = hn_plain(s) != 0 || test_plain_channels();
     c->control = hello;
     connected(c, a, p);
     if (addr) *addr = a;

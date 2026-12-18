@@ -32,6 +32,8 @@
 #define NC_QUEUE_MAX (16u << 20)
 
 int nc_error(void);
+/* 1 for a joiner's connection on this host that is plain: the standard PC game through CM01/02.app Link. */
+int nc_plain(uint32_t h);
 void nc_set_connect_ms(int ms);    /* tests: the connect timeout, NC_CONNECT_MS by default */
 void nc_set_error(int code);
 
