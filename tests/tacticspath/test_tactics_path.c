@@ -9,11 +9,14 @@
 
 static int failed;
 
+/* The game folder as the game names it: C:\<host path> on Mac, Linux and in the browser (win_windows_path). */
+static const char *own = "C:\\GAME";
+
 static void check(const char *in, const char *want)
 {
     char out[256];
     memset(out, 'x', sizeof out);
-    int got = tactics_path_of_other_machine(in, 'D', out, sizeof out);
+    int got = tactics_path_of_other_machine(in, 'D', own, out, sizeof out);
     if (want ? !got || strcmp(out, want) : got) {
         printf("FAIL %s: got %s\"%s\", want %s\"%s\"\n", in, got ? "" : "none ", got ? out : "", want ? "" : "none ", want ? want : "");
         failed = 1;
@@ -47,9 +50,19 @@ int main(void)
     check("D:\\print\\squad.txt", NULL);                                               /* the game folder's own */
     check("E:\\CM0102\\printer\\a.txt", NULL);                                         /* another name */
     check("E:\\CM0102\\Data\\print.txt", NULL);                                        /* a file of that name */
+    /* A path in the game folder is its own, whatever the folders above it are called: a Mac or Linux game folder
+     * ~/print/cm0102 is C:\\Users\\me\\print\\cm0102, and that folder itself must stay where it is. */
+    own = "C:\\Users\\me\\print\\cm0102";
+    check("C:\\Users\\me\\print\\cm0102", NULL);
+    check("c:\\users\\ME\\Print\\CM0102", NULL);                                      /* any case */
+    check("C:\\Users\\me\\print\\cm0102\\training\\a.tsh", NULL);                    /* its own folder */
+    check("C:\\Users\\me\\print\\cm01022\\print\\a.txt", "D:\\print\\a.txt");      /* another folder */
+    own = "C:\\GAME";
+    check("C:\\GAMES\\CM0102\\print\\a.txt", "D:\\print\\a.txt");                   /* not C:\\GAME */
+    check("C:\\GAME\\print\\a.txt", NULL);
     {
         char small[8];
-        if (tactics_path_of_other_machine("E:\\tactics\\long-name.tct", 'D', small, sizeof small)) {
+        if (tactics_path_of_other_machine("E:\\tactics\\long-name.tct", 'D', own, small, sizeof small)) {
             printf("FAIL a path that does not fit\n");
             failed = 1;
         }
