@@ -7,7 +7,7 @@
 // has the messages and the small helpers.
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, readBlob, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -17,6 +17,7 @@ import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js'
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
+import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
@@ -655,7 +656,7 @@ const backToGame = () => { if (!document.querySelector('dialog[open]') && docume
 $('bar').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#kbd-open')) setTimeout(backToGame); });
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', backToGame);
 $('help-open').onclick = () => openModal($('help'));
-// Saved games in tabs (index.html): Saves, Tactics, Databases. The tab chosen stays for the visit.
+// Saved games in tabs (index.html): Saves, Tactics, Training, Searches, Printouts, Databases. The tab chosen stays for the visit.
 function showSavesTab(tab) {
   const d = $('saves');
   d.dataset.tab = tab;
@@ -2274,9 +2275,15 @@ function runEngine(files, info) {
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         review, t, tn, onLanguage,
         // Download for the PC game (pcsave.js): early access 'plain-pc-download'.
-        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() } });
+        pc: { access: () => featureAccess('plain-pc-download'), signIn: () => account.open() },
+        // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
+        userFiles: () => featureAccess('user-files').state !== 'locked' });
       account.onAccountChange(() => savesPanel.redraw());
       mountTacticsPanel({ FS, sync, log, cloud: () => tacticSync });
+      // Training, Searches and Printouts of Saved games (userfiles.js): early access 'user-files'.
+      const userFiles = mountUserFiles({ FS, sync, log, access: () => featureAccess('user-files'), t, onLanguage, whenCell,
+        signIn: () => { $('saves').close(); account.open(); }, joining: () => account.waitForLegend() });
+      account.onAccountChange(() => userFiles.render());
       // A new version on the server (release.js): a button in the bar loads it the way Restart Game does, the saves
       // stored first; with a game in play the page asks first. The page never loads it by itself.
       let newPlay = '';                                 // the new version's version of online play (version.json play)

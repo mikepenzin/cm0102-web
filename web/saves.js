@@ -11,6 +11,7 @@ import { ownable, pieceStream, storageCopiesFiles, toStoredBlob } from './disk.j
 import { zipOfBlobs } from './zip.js';
 import { sortUpload } from './upload.js';
 import { TACTICS_DIR, listTactics, tacticName } from './tactics.js';
+import { KINDS, listUserFiles, userFileName } from './userfiles.js';
 import { isAway } from './vault.js';
 import { plainName, plainSave } from './pcsave.js';
 
@@ -432,7 +433,8 @@ export function readBlobNow(FS, path) {
 }
 
 // Every file to keep, as the save folder holds them: the saves, backups/ (older copies), tactics/ (the game's tactics,
-// tactics.js) and Databases/ (data sets).
+// tactics.js), training/, search/ and print/ (the game's other files, userfiles.js; for every player: they are the
+// player's own files, kept in the zip as on a PC) and Databases/ (data sets).
 function allFiles(FS) {
   const out = [];
   const walk = (dir, rel) => {
@@ -449,6 +451,7 @@ function allFiles(FS) {
   for (const f of listSaves(FS).saves) out.push({ path: f.path, name: f.name, size: f.size });
   walk(`${SAVE_DIR}/backups`, 'backups');
   walk(`${SAVE_DIR}/tactics`, 'tactics');
+  for (const k of KINDS) walk(k.dir, k.dir.slice(SAVE_DIR.length + 1));
   walk(`${SAVE_DIR}/Databases`, 'Databases');
   return out;
 }
@@ -517,7 +520,7 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
 // in its place. Returns redraw(): the list again (a change of account).
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
-  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {} }) {
+  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -766,7 +769,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
   input.onchange = async () => {
-    const done = [], tacticsDone = [], notes = [], refused = [], refusedFiles = [];
+    const done = [], tacticsDone = [], trainingDone = [], notes = [], refused = [], refusedFiles = [];
     for (const file of input.files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
@@ -798,17 +801,30 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         tacticsDone.push(name.slice(0, -4));
         log(`page: uploaded the tactic ${name} through Saved games (from ${file.name})`);
       }
+      // A zip's training schedules (Download all's training/): to Training, for a player who has that tab (userFiles(),
+      // features.js 'user-files'); left out otherwise, as before.
+      const training = KINDS.find((k) => k.tab === 'training');
+      for (const tr of userFiles() ? sorted.training ?? [] : []) {
+        try { FS.mkdirTree(training.dir); } catch { /* there */ }
+        const name = userFileName(tr.name, training.ext, new Set(listUserFiles(FS, training).map((f) => f.name.toLowerCase())));
+        FS.writeFile(`${training.dir}/${name}`, tr.bytes);
+        trainingDone.push(name.slice(0, -4));
+        log(`page: uploaded the training schedule ${name} through Saved games (from ${file.name})`);
+      }
     }
     input.value = '';
-    if (done.length || tacticsDone.length) sync();
+    if (done.length || tacticsDone.length || trainingDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
+    if (trainingDone.length) document.dispatchEvent(new CustomEvent('cm-user-files-changed'));   // userfiles.js: the list
     say([done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
       : { key: 'Uploaded {names}. Open Restore Saved Game in the game to play it.', vars: { names: done.join(', ') } }) : null,
     tacticsDone.length ? { key: '{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).',
       other: '{names} are tactics: they are under Tactics now (on the tactics screen: Tactics, Load).', n: tacticsDone.length, vars: { names: tacticsDone.join(', ') } } : null,
+    trainingDone.length ? { key: '{names} is a training schedule: it is under Training now.',
+      other: '{names} are training schedules: they are under Training now.', n: trainingDone.length, vars: { names: trainingDone.join(', ') } } : null,
     ...notes, ...refused],
-    refused.length > 0 && done.length === 0 && tacticsDone.length === 0, refusedFiles);
+    refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0, refusedFiles);
   };
   // Another language: what is shown again in it.
   onLanguage(() => {

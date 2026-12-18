@@ -478,8 +478,11 @@
   #sets tr.use .use-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   #sets tr.use .small { display: block; margin-top: 8px; }
   dialog .dlg-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  #sets:not([hidden]), #tactics:not([hidden]), .tab-saves { display: contents; }
-  /* Saved games in tabs: Saves, Tactics, Databases (loader.js showSavesTab). A tab whose section is hidden (no game yet)
+  #sets:not([hidden]), #tactics:not([hidden]), #saves .uf:not([hidden]), .tab-saves { display: contents; }
+  #saves .uf-note { margin: 8px 0 0; white-space: pre-line; }
+  #saves .uf-note:empty { display: none; }
+  #saves .uf .row { margin-top: 10px; }
+  /* Saved games in tabs: Saves, Tactics, Training, Searches, Printouts, Databases (loader.js showSavesTab). A tab whose section is hidden (no game yet)
      is not offered, and with none but Saves there is no tab bar. */
   #saves .tabs, #online .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 10px; }
   #saves .tabs button, #online .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 36px; padding: 0 14px; color: var(--muted); }
@@ -489,9 +492,13 @@
   @media (pointer: coarse) { #saves .tabs button, #online .tabs button { height: 44px; } }
   @media (max-width: 480px) { #saves .tabs button { padding: 0 8px; } }   /* three tabs in French or Portuguese on a phone */
   #saves:has(#tactics[hidden]) .tabs [data-tab="tactics"], #saves:has(#sets[hidden]) .tabs [data-tab="sets"] { display: none; }
+  #saves:has(#uf-training[hidden]) .tabs [data-tab="training"], #saves:has(#uf-searches[hidden]) .tabs [data-tab="searches"], #saves:has(#uf-printouts[hidden]) .tabs [data-tab="printouts"] { display: none; }
   #saves:has(#tactics[hidden]):has(#sets[hidden]) .tabs { display: none; }
+  /* Six tabs (Saves, Tactics, Training, Searches, Printouts, Databases): a second line when they do not fit, never cut. */
+  #saves .tabs { flex-wrap: wrap; }
   /* Three tabs in the Online window (My games): on a phone in a longer language a label takes two lines, never cut. */
   #online .tabs [role="tab"] { flex: 0 1 auto; min-width: 0; white-space: normal; height: auto; }
+  #saves:not([data-tab="training"]) #uf-training, #saves:not([data-tab="searches"]) #uf-searches, #saves:not([data-tab="printouts"]) #uf-printouts,
   #saves:not([data-tab="tactics"]) #tactics, #saves:not([data-tab="sets"]) #sets, #saves[data-tab]:not([data-tab="saves"]) .tab-saves { display: none !important; }
   #saves #tactics > h3, #saves #sets > h3:not(.sets-head) { display: none; }   /* the tab names them */
   /* Narrow screens (a phone held upright): each row of a list is a card, its name on the first line, its size, date
@@ -1261,7 +1268,7 @@
   <dialog id="saves" aria-labelledby="saves-title">
     <h2 id="saves-title" data-t>Saved games</h2>
     <div class="tabs" role="tablist" aria-label="Saved games" data-t-attr="aria-label">
-      <button role="tab" id="tab-saves" data-tab="saves" aria-selected="true" aria-controls="saves-panel" data-t>Saves</button><button role="tab" id="tab-tactics" data-tab="tactics" aria-selected="false" aria-controls="tactics" tabindex="-1" data-t>Tactics</button><button role="tab" id="tab-sets" data-tab="sets" aria-selected="false" aria-controls="sets" tabindex="-1" data-t>Databases</button>
+      <button role="tab" id="tab-saves" data-tab="saves" aria-selected="true" aria-controls="saves-panel" data-t>Saves</button><button role="tab" id="tab-tactics" data-tab="tactics" aria-selected="false" aria-controls="tactics" tabindex="-1" data-t>Tactics</button><button role="tab" id="tab-training" data-tab="training" aria-selected="false" aria-controls="uf-training" tabindex="-1" data-t>Training</button><button role="tab" id="tab-searches" data-tab="searches" aria-selected="false" aria-controls="uf-searches" tabindex="-1" data-t>Searches</button><button role="tab" id="tab-printouts" data-tab="printouts" aria-selected="false" aria-controls="uf-printouts" tabindex="-1" data-t>Printouts</button><button role="tab" id="tab-sets" data-tab="sets" aria-selected="false" aria-controls="sets" tabindex="-1" data-t>Databases</button>
     </div>
     <div class="dlg-body">
     <div class="tab-saves" id="saves-panel" role="tabpanel" aria-labelledby="tab-saves">
@@ -1277,7 +1284,7 @@
     <p id="saves-note" class="small" role="status"></p>
     <div class="row">
       <button class="primary" id="saves-upload" data-t>Upload a save…</button>
-      <button id="saves-all" title="One zip of every save, older copy, tactic and data set, as the save folder holds them" data-t-attr="title" data-t>Download all</button>
+      <button id="saves-all" title="One zip of every save, older copy, tactic, training schedule, search, printout and data set, as the save folder holds them" data-t-attr="title" data-t>Download all</button>
       <input type="file" id="saves-file" accept=".sav,.zip" multiple hidden>
     </div>
     </div>
@@ -1290,6 +1297,32 @@
       <p id="tactics-note" class="small" role="status"></p>
       <div class="row"><button id="tactics-upload" data-t>Upload a tactic…</button>
         <input type="file" id="tactics-file" multiple hidden></div>
+    </section>
+    <section id="uf-training" class="uf" role="tabpanel" aria-labelledby="tab-training" hidden>
+      <p class="uf-intro small"></p>
+      <div class="uf-lock" hidden></div>
+      <div class="uf-body">
+        <div class="uf-list dlg-list"></div>
+        <p class="uf-note small" role="status"></p>
+        <div class="row"><button class="uf-upload"></button><input type="file" class="uf-file" multiple hidden></div>
+      </div>
+    </section>
+    <section id="uf-searches" class="uf" role="tabpanel" aria-labelledby="tab-searches" hidden>
+      <p class="uf-intro small"></p>
+      <div class="uf-lock" hidden></div>
+      <div class="uf-body">
+        <div class="uf-list dlg-list"></div>
+        <p class="uf-note small" role="status"></p>
+        <div class="row"><button class="uf-upload"></button><input type="file" class="uf-file" multiple hidden></div>
+      </div>
+    </section>
+    <section id="uf-printouts" class="uf" role="tabpanel" aria-labelledby="tab-printouts" hidden>
+      <p class="uf-intro small"></p>
+      <div class="uf-lock" hidden></div>
+      <div class="uf-body">
+        <div class="uf-list dlg-list"></div>
+        <p class="uf-note small" role="status"></p>
+      </div>
     </section>
     <section id="sets" role="tabpanel" aria-labelledby="tab-sets" hidden>
       <h3 data-t-html>Data sets <span class="small">for new games</span></h3>

@@ -47,6 +47,9 @@ export const FEATURES = [
   { key: 'plain-pc-download', name: 'Download for the PC game (without the Bosman Edition)',
     title: 'Download for the PC game', where: 'saves',
     line: 'A copy of a save that the PC game without the Bosman Edition loads with its fixtures and results.' },   // Saved games, a save's ⋯ menu: the copy for CM 01/02 3.9.68 (pcsave.js)
+  { key: 'user-files', name: 'Training, searches and printouts in Saved games',
+    title: 'Training schedules, searches and printouts', where: 'saves',
+    line: 'Download, upload and delete the training schedules, searches and printouts you saved in the game.' },   // Saved games: the tabs Training, Searches and Printouts (userfiles.js)
   // Each new game option is a feature (settings.js GROUPS, its fifth field): its row in Settings, Options.
   { key: 'uncapped-attributes', name: 'Option: attributes above 20',
     title: 'Attributes above 20', where: 'patches',

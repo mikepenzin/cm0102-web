@@ -624,6 +624,22 @@ a save does the same with a zip's tactics. They stay in the
 browser's storage with the rest of the user folder, and with Cloud Saves they go to every device of the account
 (Cloud saves, below).
 
+**Training schedules, searches and printouts (`userfiles.js`; features.js `user-files`, Club Legends first).** The
+game writes three more kinds of a player's files, each in a folder of the user folder beside `tactics` (the folders of
+`HUMAN_MANAGER::reset_human_record` 0x5fb810): training schedules (`training/*.tsh`, Load and Save Training Schedule),
+searches and short lists (`search/*.pls`, Load and Save Short List, the search screen) and printouts (`print/*.txt`,
+Save Printout, the Hall of Fame). Saved games has a tab for each, after Tactics: a list, Download and Delete, and
+Upload for training schedules and searches (several at once, or a zip). An upload is judged by what it holds, as the
+game checks it: a training schedule starts with 0x200CB and 1 (`training_schedule_read_file_header` 0x8b5820), a search
+with 0x24A9E, 1 and its kind 1 to 3 (`player_search_read_file_header` 0x7bcee0); anything else is refused with its
+reason. A search keeps the password of the manager who saved it (+0x134; the Load list compares it with the manager's,
+`HUMAN_MANAGER::get_password` 0x5fde40, so the game asks for it): the note says so. A search made in another game can
+list other people (the game drops the invalid ones, `purge_invalid_results` 0x7b1520). Printouts only download: the
+game never reads them. Download all takes the three folders for every player (the zip holds a player's files as a PC
+does), and Upload a save brings a zip's `training/` back to Training for a player who has the tab. Not in Cloud Saves:
+a later decision (the owner, 18 December 2026). The research: docs/specs/2026-12-18-tactic-import.md. Tests:
+`test/userfiles.test.js`, userfiles-check.mjs.
+
 ## Cloud saves
 
 Cloud Saves are one of the two parts of **Membership**, the paid plan (the other is the Scout, "The Scout"): a member
@@ -1042,6 +1058,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
 | `season-review` | Saved games: Season review on a save's row, a season's review | CI | `test/review-check.mjs` ("a save's row is Play, Season review, Download and ⋯", "the review: club, trophy, table") |
 | `plain-pc-download` | Saved games: a save's ⋯ menu, Download for the PC game (without the Bosman Edition) | CI | `test/review-check.mjs` ("open: a save's ⋯ has Download for the PC game, no badge", "open: the copy has a fixtures part a year and no merged part") |
+| `user-files` | Saved games: the tabs Training, Searches and Printouts | CI | `test/userfiles-check.mjs` ("Training: the list of the folder training, with the Early access badge (it is there)", "open: the tab and its list, no badge, no locked line") |
 | `uncapped-attributes` | Settings, Patches row; the game: a player's profile shows values above 20 | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/uncap_run.py` ("on: values above 20, each in blue"; prematch.sav) |
 | `school-wonderkids` | Settings, Patches row; the game: Find, Player, "School" lists the wonderkids only | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases school` (start.sav) |
 | `any-club-finances` | Settings, Patches row; the game: a club's View menu has Finances, Income and Expenditure | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases finances` (prematch.sav) |
@@ -2713,6 +2730,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   New data set, an edit with a move to another club, Add a player, an unknown club refused, Save, Delete; the Data sets
   of Saved games: Use (through settings.txt and through the runtime call), Download, Upload of a zip and of the 20
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
+- `NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]`: the tabs Training, Searches and
+  Printouts of Saved games (early access `user-files`): the six tabs, Saves first; each list, Upload with its refusals and
+  a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the
+  locked line (signed in and signed out), the open tabs without the badge; a phone in English and French.
 - `NODE_PATH=$(npm root -g) node web/test/review-check.mjs [screenshot folder]`: Season review on a laptop and a phone:
   a save's row (Play, Season review, Download, ⋯, one height on one line), the dimmed button of a save with no finished
   season and its line, the ⋯ menu and Escape, the seasons, a season's review, its picture (1200 x 675), Squad Hub's

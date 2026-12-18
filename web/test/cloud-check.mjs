@@ -835,7 +835,7 @@ try {
         [...document.querySelectorAll('#saves .tabs [data-tab]')].filter((b) => b.tabIndex === 0).length].join('/')));
     }
     check('the tabs of Saved games go by the arrow keys, Home and End, with one of them in the Tab order',
-      keys.join(' ') === 'tactics/tactics/1 saves/saves/1 sets/sets/1 sets/sets/1', keys.join(' '));
+      keys.join(' ') === 'printouts/printouts/1 saves/saves/1 sets/sets/1 sets/sets/1', keys.join(' '));
     await p.waitForSelector('#sets-lib button[data-lib-get]', { timeout: 20000 });
     check('the Databases tab names its two lists with headings one level under the dialog\'s',
       await p.evaluate(() => [...document.querySelectorAll('#sets h3.sets-head')].filter((h) => h.offsetParent).length) === 2);
