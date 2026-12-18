@@ -57,6 +57,8 @@ int main(void)
     check("c:\\users\\ME\\Print\\CM0102", NULL);                                      /* any case */
     check("C:\\Users\\me\\print\\cm0102\\training\\a.tsh", NULL);                    /* its own folder */
     check("C:\\Users\\me\\print\\cm01022\\print\\a.txt", "D:\\print\\a.txt");      /* another folder */
+    own = "C:\\";                                                                     /* a game folder at the root */
+    check("C:\\print\\a.txt", NULL);
     own = "C:\\GAME";
     check("C:\\GAMES\\CM0102\\print\\a.txt", "D:\\print\\a.txt");                   /* not C:\\GAME */
     check("C:\\GAME\\print\\a.txt", NULL);

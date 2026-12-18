@@ -16,7 +16,10 @@
  *
  * tactics_path_of_other_machine: for a full Windows path ("X:\a\b", as full_path in files.c makes it) on a drive other
  * than the game folder's, whose last part, or the part before the last, is a folder named tactics, search, training
- * or print (any case), the same folder or file in the game folder's folder of that name: "<game drive>:\<folder>[\<name>]". 1 with out filled, else
+ * or print (any case), the same folder or file in the game folder's folder of that name: "<game drive>:\<folder>[\<name>]".
+ * A path in the game folder itself (own: the game folder as the game names it, "C:\Users\me\print\cm0102" on a Mac
+ * whose game folder is ~/print/cm0102) is the game folder's own and stays as it is, whatever the folders above it are
+ * called. 1 with out filled, else
  * 0 (out unchanged in meaning). */
 #include <stddef.h>
 #include <stdio.h>
@@ -32,9 +35,13 @@ static inline int is_manager_folder(const char *part, size_t len)
     return 0;
 }
 
-static inline int tactics_path_of_other_machine(const char *path, char game_drive, char *out, size_t room)
+static inline int tactics_path_of_other_machine(const char *path, char game_drive, const char *own, char *out, size_t room)
 {
     if (!isalpha((unsigned char)path[0]) || path[1] != ':' || toupper((unsigned char)path[0]) == toupper((unsigned char)game_drive))
+        return 0;
+    size_t own_len = own ? strlen(own) : 0;
+    while (own_len > 3 && own[own_len - 1] == '\\') own_len--;
+    if (own_len && !strncasecmp(path, own, own_len) && (path[own_len] == '\\' || !path[own_len] || own[own_len - 1] == '\\'))
         return 0;
     /* The last two parts: "...\<folder>\<name>" or "...\<folder>". */
     const char *last = strrchr(path, '\\');

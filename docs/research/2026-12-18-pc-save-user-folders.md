@@ -42,7 +42,9 @@ under `/user/_outside`, where no tab of the page looks.)
 
 `tactics_path_of_other_machine` (src/recomp_rt/win/tactics_path.h, called by `win_host_path`) now takes a folder named
 tactics, search, training or print (any case) of a drive other than the game folder's to the game folder's folder of that
-name. The save is not changed: the game keeps and shows its own strings (the Load dialog still says
+name. A path inside the game folder itself is left as it is (a Mac or Linux game folder such as `~/print/cm0102` would
+otherwise have been taken for a print folder; the browser's game folder is fixed and could not meet this). So a save
+begun here takes exactly the paths it took before. The save is not changed: the game keeps and shows its own strings (the Load dialog still says
 "Directory: E:\CM0102\training"); only where the file lands on the host changes. After the fix, the same runs put all six
 files in the user folder's `training`, `search` and `print`, and Load Training Schedule and Load Quick Search list and
 load them.
