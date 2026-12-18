@@ -14,9 +14,10 @@
  * HUMAN_MANAGER::get_folder_path 0x5fc5b0: Save Training Schedule ("Unable To Save"), Save Quick Search and Save
  * Printout (printouts..cpp 113) failed for a save begun with its game folder on E: (a real run, 18 December 2026).
  *
- * tactics_path_of_other_machine: for a full Windows path ("X:\a\b", as full_path in files.c makes it) on a drive other
- * than the game folder's, whose last part, or the part before the last, is a folder named tactics, search, training
+ * tactics_path_of_other_machine: for a full Windows path ("X:\a\b", as full_path in files.c makes it) whose last part, or the part before the last, is a folder named tactics, search, training
  * or print (any case), the same folder or file in the game folder's folder of that name: "<game drive>:\<folder>[\<name>]".
+ * The game folder's drive is no exception (review C199): a PC whose game folder was D:\CM0102 names
+ * D:\CM0102\training, and D: is this game folder too; only D:\<folder>[\<name>] itself is already the right one.
  * A path in the game folder itself (own: the game folder as the game names it, "C:\Users\me\print\cm0102" on a Mac
  * whose game folder is ~/print/cm0102) is the game folder's own and stays as it is, whatever the folders above it are
  * called. 1 with out filled, else
@@ -37,8 +38,8 @@ static inline int is_manager_folder(const char *part, size_t len)
 
 static inline int tactics_path_of_other_machine(const char *path, char game_drive, const char *own, char *out, size_t room)
 {
-    if (!isalpha((unsigned char)path[0]) || path[1] != ':' || toupper((unsigned char)path[0]) == toupper((unsigned char)game_drive))
-        return 0;
+    if (!isalpha((unsigned char)path[0]) || path[1] != ':' || path[2] != '\\') return 0;
+    int game = toupper((unsigned char)path[0]) == toupper((unsigned char)game_drive);
     size_t own_len = own ? strlen(own) : 0;
     while (own_len > 3 && own[own_len - 1] == '\\') own_len--;
     if (own_len && !strncasecmp(path, own, own_len) && (path[own_len] == '\\' || !path[own_len] || own[own_len - 1] == '\\'))
@@ -59,6 +60,7 @@ static inline int tactics_path_of_other_machine(const char *path, char game_driv
         if (!is_manager_folder(before, folder_len)) return 0;
         folder = before;
     }
+    if (game && folder == path + 3) return 0;   /* already the game folder's: D:\<folder>[\<name>] */
     int n = name ? snprintf(out, room, "%c:\\%.*s\\%s", game_drive, (int)folder_len, folder, name)
                  : snprintf(out, room, "%c:\\%.*s", game_drive, (int)folder_len, folder);
     return n > 0 && (size_t)n < room;
