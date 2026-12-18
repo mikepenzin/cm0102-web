@@ -2,7 +2,7 @@
 // Club Legends first): the page with the stand-in engine and files in the user folder's training, search and print
 // folders. A Club Legend: the six tabs in order, Saves first; each tab's list, the badge, Upload (refusals with their
 // reason, a password noted), Download, Delete; Printouts without Upload; Download all with the three folders; Upload a
-// save's zip bringing training/ back. A player below Club Legend: the locked line, no list, nothing stored. Signed out:
+// save's zip bringing training/ and search/ back. A player below Club Legend: the locked line, no list, nothing stored. Signed out:
 // the locked line with Sign in. The key's day passed: the tabs, no badge. A phone: every tab in view.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]
 import { createRequire } from 'node:module';
@@ -123,11 +123,14 @@ try {
     check('Download all holds training/, search/ and print/', ['training/Light.tsh', 'training/Pre-season.tsh', 'search/Wonderkids.pls', 'search/Locked.pls', 'print/League table.txt'].every((n) => names.includes(n)), names.join(', '));
     // Upload a save with a zip of Download all: its training schedules come back under Training.
     await p.evaluate(() => { window.Module.FS.unlink('/user/training/Light.tsh'); });
-    const zip = Buffer.from(await writeZip([{ name: 'training/Light.tsh', data: schedule() }, { name: 'tactics/Wide.tac', data: (() => { const t = Buffer.alloc(1476); t.writeUInt32LE(0x98ec5e, 0); return t; })() }]));
+    await p.evaluate(() => { window.Module.FS.unlink('/user/search/Wonderkids.pls'); });
+    const zip = Buffer.from(await writeZip([{ name: 'training/Light.tsh', data: schedule() }, { name: 'search/Wonderkids.pls', data: search() }, { name: 'tactics/Wide.tac', data: (() => { const t = Buffer.alloc(1476); t.writeUInt32LE(0x98ec5e, 0); return t; })() }]));
     await p.setInputFiles('#saves-file', [{ name: 'CM 01-02 saves.zip', mimeType: 'application/zip', buffer: zip }]);
     await p.waitForFunction(() => /under Training now/.test(document.getElementById('saves-note').textContent), null, { timeout: 10000 }).catch(() => {});
-    check('Upload a save: a zip\'s training/ goes to Training, and its tactic to Tactics', /Light is a training schedule: it is under Training now/.test(await p.textContent('#saves-note'))
-      && await p.evaluate(() => window.Module.FS.readdir('/user/training').includes('Light.tsh') && window.Module.FS.readdir('/user/tactics').includes('Wide.tct')), await p.textContent('#saves-note'));
+    check('Upload a save: a zip\'s training/ goes to Training, its search/ to Searches, and its tactic to Tactics', /Light is a training schedule: it is under Training now/.test(await p.textContent('#saves-note'))
+      && /Wonderkids is a search: it is under Searches now/.test(await p.textContent('#saves-note'))
+      && await p.evaluate(() => window.Module.FS.readdir('/user/training').includes('Light.tsh') && window.Module.FS.readdir('/user/search').includes('Wonderkids.pls')
+        && window.Module.FS.readdir('/user/tactics').includes('Wide.tct')), await p.textContent('#saves-note'));
     check('Club Legend: no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
@@ -149,7 +152,15 @@ try {
     await p.setInputFiles('#saves-file', [{ name: 'all.zip', mimeType: 'application/zip', buffer: zip }]);
     await p.waitForFunction(() => document.getElementById('saves-note').textContent.length > 0, null, { timeout: 10000 }).catch(() => {});
     check('below Club Legend: a zip\'s training/ is not stored (the feature does nothing)', !(await p.evaluate(() => window.Module.FS.readdir('/user/training').some((n) => n.endsWith('.tsh'))))
-      && !/Training/.test(await p.textContent('#saves-note')), await p.textContent('#saves-note'));
+      && !/under Training now/.test(await p.textContent('#saves-note')), await p.textContent('#saves-note'));
+    // Review C198: a zip of nothing but training schedules and searches is said, not silently dropped.
+    const only = Buffer.from(await writeZip([{ name: 'training/Light.tsh', data: schedule() }, { name: 'search/Kids.pls', data: search() }]));
+    await p.evaluate(() => { document.getElementById('saves-note').textContent = ''; });
+    await p.setInputFiles('#saves-file', [{ name: 'training.zip', mimeType: 'application/zip', buffer: only }]);
+    await p.waitForFunction(() => document.getElementById('saves-note').textContent.length > 0, null, { timeout: 10000 }).catch(() => {});
+    check('below Club Legend: a zip of only training schedules and searches gets a note that says why nothing was stored',
+      /training\.zip holds training schedules or searches: their tabs in Saved games are for Club Legends for now/.test(await p.textContent('#saves-note'))
+        && !(await p.evaluate(() => window.Module.FS.readdir('/user/training').some((n) => n.endsWith('.tsh')))), await p.textContent('#saves-note'));
     check('below Club Legend: no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }

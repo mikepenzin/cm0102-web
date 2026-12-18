@@ -636,7 +636,10 @@ reason. A search keeps the password of the manager who saved it (+0x134; the Loa
 `HUMAN_MANAGER::get_password` 0x5fde40, so the game asks for it): the note says so. A search made in another game can
 list other people (the game drops the invalid ones, `purge_invalid_results` 0x7b1520). Printouts only download: the
 game never reads them. Download all takes the three folders for every player (the zip holds a player's files as a PC
-does), and Upload a save brings a zip's `training/` back to Training for a player who has the tab. Not in Cloud Saves:
+does), and Upload a save brings a zip's `training/` and `search/` back to Training and Searches for a player who has
+the tabs (anyone else gets a note that says why they were left out); `print/` stays in the zip (the game never reads a
+printout). A search's kind is 1 to 4: 4 is the search screens' player search (0x7bd25f, written by the constructor at
+0x7ae432). Not in Cloud Saves:
 a later decision (the owner, 18 December 2026). The research: docs/specs/2026-12-18-tactic-import.md. Tests:
 `test/userfiles.test.js`, userfiles-check.mjs.
 

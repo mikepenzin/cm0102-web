@@ -1805,4 +1805,6 @@ export default {
   "Searches": "Zoeken",
   "Printouts": "Afdrukken",
   "One zip of every save, older copy, tactic, training schedule, search, printout and data set, as the save folder holds them": "Eén zip van elke save, oudere kopie, tactiek, elk trainingsschema, elke zoekopdracht, elke afdruk en dataset, zoals de savemap ze bewaart",
+  "{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.": "{file} bevat trainingsschema's of zoekopdrachten: hun tabbladen in Savegames zijn voorlopig alleen voor Club Legends.",
+  "{names} is a search: it is under Searches now.": {"one":"{names} is een zoekopdracht: die staat nu onder Zoeken.","other":"{names} zijn zoekopdrachten: die staan nu onder Zoeken."},
 };

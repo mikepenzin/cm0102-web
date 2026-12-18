@@ -1805,4 +1805,6 @@ export default {
   "Searches": "Buscas",
   "Printouts": "Impressões",
   "One zip of every save, older copy, tactic, training schedule, search, printout and data set, as the save folder holds them": "Um zip com todos os saves, cópias antigas, táticas, planos de treino, buscas, impressões e bancos de dados, como a pasta de saves os guarda",
+  "{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.": "{file} contém planos de treino ou buscas: as abas deles em Jogos salvos são só para os Club Legends por enquanto.",
+  "{names} is a search: it is under Searches now.": {"one":"{names} é uma busca: agora está em Buscas.","many":"{names} são buscas: agora estão em Buscas.","other":"{names} são buscas: agora estão em Buscas."},
 };

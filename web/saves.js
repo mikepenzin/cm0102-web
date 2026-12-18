@@ -769,7 +769,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
   });
   // Each file by what it is (upload.js): its saves, its tactics, or why neither, with what to do.
   input.onchange = async () => {
-    const done = [], tacticsDone = [], trainingDone = [], notes = [], refused = [], refusedFiles = [];
+    const done = [], tacticsDone = [], trainingDone = [], searchesDone = [], notes = [], refused = [], refusedFiles = [];
     for (const file of input.files) {
       let sorted;
       try { sorted = await sortUpload(file); } catch (err) { sorted = { saves: [], tactics: [], notes: [], noteKeys: [], why: err.message, whyKey: err.key, whyVars: err.vars }; }
@@ -801,30 +801,39 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
         tacticsDone.push(name.slice(0, -4));
         log(`page: uploaded the tactic ${name} through Saved games (from ${file.name})`);
       }
-      // A zip's training schedules (Download all's training/): to Training, for a player who has that tab (userFiles(),
-      // features.js 'user-files'); left out otherwise, as before.
-      const training = KINDS.find((k) => k.tab === 'training');
-      for (const tr of userFiles() ? sorted.training ?? [] : []) {
-        try { FS.mkdirTree(training.dir); } catch { /* there */ }
-        const name = userFileName(tr.name, training.ext, new Set(listUserFiles(FS, training).map((f) => f.name.toLowerCase())));
-        FS.writeFile(`${training.dir}/${name}`, tr.bytes);
-        trainingDone.push(name.slice(0, -4));
-        log(`page: uploaded the training schedule ${name} through Saved games (from ${file.name})`);
+      // A zip's training schedules and searches (Download all's training/ and search/): to Training and Searches, for a
+      // player who has those tabs (userFiles(), features.js 'user-files'). For anyone else they are left out, with a
+      // note that says why (review C198: a zip of only these was refused before, and must not now go unanswered).
+      const extra = { training: sorted.training ?? [], searches: sorted.searches ?? [] };
+      if (!userFiles() && (extra.training.length || extra.searches.length)) {
+        notes.push({ key: '{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.', vars: { file: file.name } });
+      }
+      for (const [tab, list, out] of [['training', extra.training, trainingDone], ['searches', extra.searches, searchesDone]]) {
+        const kind = KINDS.find((k) => k.tab === tab);
+        for (const one of userFiles() ? list : []) {
+          try { FS.mkdirTree(kind.dir); } catch { /* there */ }
+          const name = userFileName(one.name, kind.ext, new Set(listUserFiles(FS, kind).map((f) => f.name.toLowerCase())));
+          FS.writeFile(`${kind.dir}/${name}`, one.bytes);
+          out.push(name.slice(0, -kind.ext.length));
+          log(`page: uploaded ${kind.dir.slice(6)}/${name} through Saved games (from ${file.name})`);
+        }
       }
     }
     input.value = '';
-    if (done.length || tacticsDone.length || trainingDone.length) sync();
+    if (done.length || tacticsDone.length || trainingDone.length || searchesDone.length) sync();
     render();
     if (tacticsDone.length) document.dispatchEvent(new CustomEvent('cm-tactics-changed'));   // tactics.js: the list, the cloud
-    if (trainingDone.length) document.dispatchEvent(new CustomEvent('cm-user-files-changed'));   // userfiles.js: the list
+    if (trainingDone.length || searchesDone.length) document.dispatchEvent(new CustomEvent('cm-user-files-changed'));   // userfiles.js: the lists
     say([done.length ? (play?.can() ? { key: 'Uploaded {names}. Press Play to open it in the game.', vars: { names: done.join(', ') } }
       : { key: 'Uploaded {names}. Open Restore Saved Game in the game to play it.', vars: { names: done.join(', ') } }) : null,
     tacticsDone.length ? { key: '{names} is a tactic: it is under Tactics now (on the tactics screen: Tactics, Load).',
       other: '{names} are tactics: they are under Tactics now (on the tactics screen: Tactics, Load).', n: tacticsDone.length, vars: { names: tacticsDone.join(', ') } } : null,
     trainingDone.length ? { key: '{names} is a training schedule: it is under Training now.',
       other: '{names} are training schedules: they are under Training now.', n: trainingDone.length, vars: { names: trainingDone.join(', ') } } : null,
+    searchesDone.length ? { key: '{names} is a search: it is under Searches now.',
+      other: '{names} are searches: they are under Searches now.', n: searchesDone.length, vars: { names: searchesDone.join(', ') } } : null,
     ...notes, ...refused],
-    refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0, refusedFiles);
+    refused.length > 0 && done.length === 0 && tacticsDone.length === 0 && trainingDone.length === 0 && searchesDone.length === 0, refusedFiles);
   };
   // Another language: what is shown again in it.
   onLanguage(() => {

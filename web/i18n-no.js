@@ -1805,4 +1805,6 @@ export default {
   "Searches": "Søk",
   "Printouts": "Utskrifter",
   "One zip of every save, older copy, tactic, training schedule, search, printout and data set, as the save folder holds them": "Én zip-fil med alle lagringer, eldre kopier, taktikker, treningsplaner, søk, utskrifter og datasett, slik lagringsmappen har dem",
+  "{file} holds training schedules or searches: their tabs in Saved games are for Club Legends for now.": "{file} inneholder treningsplaner eller søk: fanene deres i Lagrede spill er foreløpig bare for Club Legends.",
+  "{names} is a search: it is under Searches now.": {"one":"{names} er et søk: det ligger nå under Søk.","other":"{names} er søk: de ligger nå under Søk."},
 };
