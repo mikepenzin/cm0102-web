@@ -109,7 +109,7 @@ saved), Download, Delete, and:
   gets " (2)").
 - Searches: Upload of any search the game's header check takes; a search with a manager's password is noted (the game
   asks for it). The owner's decision 4 ("refuse a search whose owner name does not match") rested on a misread: the
-  string is a password, and the page knows neither the manager nor the password; sent to the orchestrator.
+  string is a password, and the page knows neither the manager nor the password. Corrected and agreed (18 December).
 - Printouts: Download and Delete only.
 - Upload a save (Saves tab) and a zip: a `.tsh` goes to Training as a tactic goes to Tactics today.
 
@@ -127,8 +127,10 @@ Tab names in ten languages (web-languages): Training, Searches, Printouts.
   `training/` back), which changes what Download all's zip holds.
 - **Engine:** mapping a PC-begun save's `training`, `search` and `print` folders as `tactics` is mapped is game code (a
   same-save run). Proposed as its own change.
-- Searches from another player: the owner agreed to refuse one whose owner name does not match; the string is a
-  password (section 4), so the page takes any search the game takes and notes a password. Awaiting the owner.
+- Searches from another player (decided, 18 December): the first decision ("refuse one whose owner name does not
+  match") rested on a misread; the string is the manager's password (section 4). Agreed instead: take any search the
+  game's header check takes, note a password (the game asks for it itself) and say that a search of another game can
+  list other people (the game drops the invalid ones, so no crash).
 
 ## 7. Built (18 December 2026)
 
