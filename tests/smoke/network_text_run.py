@@ -4,7 +4,7 @@ mode must not change what a joiner in Classic mode sees on the screens of a runn
 
 Usage:
     python3 tests/smoke/network_text_run.py <cm0102_recomp> <game folder> --out <folder> [--address a.b.c.d]
-        [--runs classic,widescreen,hidden] [--slow k] [--compare-only]
+        [--runs classic,widescreen,hidden,bosman,bosman-old] [--slow k] [--compare-only]
 
 Each run is one LAN network game (Online play off) of a new game, England only: the host makes the game and its
 manager at Arsenal (tests/online/season_net_run.py, leg 0), one joiner in Classic mode joins and makes its manager at
@@ -13,11 +13,16 @@ and a player's profile (JOIN_GAME below), with a dump of each. The run is made o
 and once in Widescreen mode; the joiner is in Classic mode in both, as the standard PC game 3.9.68 always is. A third
 run, hidden, has the host in Widescreen mode with the Hidden attributes column on (hidden_attributes = on, and
 RECOMP_HIDDEN_COLUMN=1 for the browser's column in a native build). The host opens a profile of its own squad too.
+In these three runs the host takes the joiner as a plain one (the standard PC game through CM01/02.app Link,
+RECOMP_TEST_PLAIN_CHANNELS=1). The runs bosman and bosman-old have a Bosman joiner and the host's Hidden attributes
+column: the joiner keeps today's screens (equal to bosman-old, where RECOMP_NET_HOST_LAYOUT=1 keeps the old ones) and
+the 4th column.
 
 The check: the texts of each dump of the joiner with a widescreen host equal those of the same dump with a classic
 host, pixel for pixel (CHECKS). The joiner's click on the nation in the profile's header line opens the same screen
-with both hosts (the link buttons sit on the names). The owner's decision of 18 December 2026: a joiner's profile keeps
-three columns when the host has the Hidden attributes column on, and the host's own profile has four (HIDDEN_CHECKS). The texts of Text::draw_wrapped 0x4aeaf0 (news text, the profile's header line "Born ... (Age ..).
+with both hosts (the link buttons sit on the names). The owner's decision of 18 December 2026: a plain joiner's profile
+keeps three columns when the host has the Hidden attributes column on, the host's own profile has four, and a Bosman
+joiner's screens are as before (HIDDEN_CHECKS). The texts of Text::draw_wrapped 0x4aeaf0 (news text, the profile's header line "Born ... (Age ..).
 <nation> (.. caps).") were laid out by a widescreen host in screen pixels and sent as classic rects 0.625 as wide
 as the text, so the joiner wrapped them in a one-line widget and showed only the first part (net_scale.c, display.c).
 
@@ -65,7 +70,12 @@ HOST_GAME = [
     "116000 dump {d}/host-profile.bmp",
     "119000 quit",
 ]
-RUNS = {"classic": ("classic", False), "widescreen": ("widescreen", False), "hidden": ("widescreen", True)}
+# run: (host mode, Hidden attributes column on the host, the joiner is plain, the old layout (RECOMP_NET_HOST_LAYOUT=1)).
+# A plain joiner is the standard PC game through CM01/02.app Link (host/net_web.c hn_plain); here the host takes the
+# LAN joiner as one with RECOMP_TEST_PLAIN_CHANNELS=1. A Bosman joiner (the runs bosman*) keeps today's screens.
+RUNS = {"classic": ("classic", False, True, False), "widescreen": ("widescreen", False, True, False),
+        "hidden": ("widescreen", True, True, False), "bosman": ("widescreen", True, False, False),
+        "bosman-old": ("widescreen", True, False, True)}
 # The parts of the dumps that must be equal, in classic pixels: the texts of 0x4aeaf0 on them. The rest of a screen
 # may differ: a host in another mode plays another day (rule Q152, text_size.c), for example another player injured.
 CHECKS = [
@@ -77,9 +87,13 @@ CHECKS = [
 ]
 # The attribute table of the profile (classic pixels; the host's dump is widescreen, scaled).
 TABLE = (110, 160, 780, 380)
-HIDDEN_CHECKS = [   # (run, run, dump, equal?, what)
-    ("widescreen", "hidden", "j-4-profile.bmp", True, "the joiner's profile has the three columns of the original"),
-    ("widescreen", "hidden", "host-profile.bmp", False, "the host's profile has the 4th column (Hidden attributes)"),
+HIDDEN_CHECKS = [   # (run, run, dump, box, equal?, what)
+    ("widescreen", "hidden", "j-4-profile.bmp", TABLE, True, "the plain joiner's profile has the three columns of the original"),
+    ("widescreen", "hidden", "host-profile.bmp", TABLE, False, "the host's profile has the 4th column (Hidden attributes)"),
+    ("widescreen", "bosman", "j-4-profile.bmp", TABLE, False, "a Bosman joiner's profile has the 4th column"),
+    ("bosman-old", "bosman", "j-4-profile.bmp", (0, 0, 800, 600), True, "a Bosman joiner's profile is today's"),
+    ("bosman-old", "bosman", "j-1-news.bmp", (0, 0, 800, 600), True, "a Bosman joiner's news is today's"),
+    ("bosman-old", "bosman", "j-2-confirm.bmp", (0, 0, 800, 600), True, "a Bosman joiner's Please Confirm is today's"),
 ]
 
 
@@ -90,7 +104,7 @@ def scaled(box):
 
 
 def game(program, game_dir, address, slow, run, out):
-    host_mode, hidden = RUNS[run]
+    host_mode, hidden, plain, old_layout = RUNS[run]
     work = os.path.join(out, f"host-{run}")
     os.makedirs(work, exist_ok=True)
     o = {"nations": "England", "via": "lan", "address": address, "slow": slow}
@@ -118,6 +132,10 @@ def game(program, game_dir, address, slow, run, out):
                    RECOMP_NET_LOG=os.path.join(work, f"{name}-net.log"), RECOMP_SCRIPT="; ".join(script))
         if name == "host" and hidden:
             env["RECOMP_HIDDEN_COLUMN"] = "1"
+        if name == "host" and plain:
+            env["RECOMP_TEST_PLAIN_CHANNELS"] = "1"
+        if name == "host" and old_layout:
+            env["RECOMP_NET_HOST_LAYOUT"] = "1"
         err = open(os.path.join(work, f"{name}-stderr.txt"), "w", errors="replace")
         args = [program, "--game", game_dir] + (["-seed", "1"] if name == "host" else [])
         procs.append((name, subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL, stderr=err), err))
@@ -169,14 +187,15 @@ def main(argv):
             ok = ok and good
             print(f"{'ok' if good else 'FAIL'} {what} ({d}): {share * 100:.2f} % of its pixels differ "
                   f"(joiner of a classic host against a widescreen host)")
-    if have and {"widescreen", "hidden"} <= set(works):
-        for r1, r2, d, equal, what in HIDDEN_CHECKS:
-            box = TABLE if d.startswith("j-") else scaled(TABLE)
-            share = smoke_run.differing_share(os.path.join(works[r1], d), os.path.join(works[r2], d), box)
-            good = (share == 0) == equal
-            ok = ok and good
-            print(f"{'ok' if good else 'FAIL'} {what}: {share * 100:.2f} % of the table's pixels differ from "
-                  f"the run without the option")
+    for r1, r2, d, box, equal, what in HIDDEN_CHECKS:
+        if not have or not {r1, r2} <= set(works):
+            continue
+        box = box if d.startswith("j-") else scaled(box)
+        share = smoke_run.differing_share(os.path.join(works[r1], d), os.path.join(works[r2], d), box)
+        good = (share == 0) == equal
+        ok = ok and good
+        print(f"{'ok' if good else 'FAIL'} {what}: {share * 100:.2f} % of its pixels differ between the runs {r1} "
+              f"and {r2}")
     print(f"network text run: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 
