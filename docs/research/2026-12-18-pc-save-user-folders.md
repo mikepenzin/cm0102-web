@@ -58,7 +58,8 @@ load them.
 - C200: files saved before the remap stay where the older version put them (`_outside/.../training`,
   `CM0102/training`), and the game would no longer list them. `old_folders_move` (src/recomp_rt/win/old_folders.c), called
   once at each start from main.c, moves every file directly in a folder of one of the four names below the user folder
-  (not its own four, not Databases or backups) to `<user>/<folder>`, as "name (2).ext" and so on where the name is taken.
+  (not its own four, not Databases or backups) to `<user>/<folder>`, as "name (2).ext" and so on where the name is taken;
+  the log gives counts only, never a name or a path (review C202).
   Real run: main's build saved a schedule from the D: save and from the Program Files save; the new build, started on
   those user folders, moved each to `training/` and Load Training Schedule listed it.
 

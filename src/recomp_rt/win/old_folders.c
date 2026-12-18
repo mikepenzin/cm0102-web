@@ -10,12 +10,20 @@
 static const char *const FOLDERS[] = { "tactics", "search", "training", "print" };
 /* The spelling of each in the user folder: the one there, else the lower case one (the game finds either). */
 static char spelling[4][256];
+/* Counts for the log, which names no file nor folder (review C202: stderr goes into the page's log). */
+static int moved_of[4], not_moved;
+
+static int folder_index(const char *name)
+{
+    for (int i = 0; i < 4; i++)
+        if (!strcasecmp(name, FOLDERS[i])) return i;
+    return -1;
+}
 
 static const char *manager_folder(const char *name)
 {
-    for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++)
-        if (!strcasecmp(name, FOLDERS[i])) return spelling[i];
-    return NULL;
+    int i = folder_index(name);
+    return i < 0 ? NULL : spelling[i];
 }
 
 static int exists(const char *path)
@@ -35,13 +43,13 @@ static int move_file(const char *from, const char *user_dir, const char *folder,
     int stem = (int)(dot && dot != name ? (size_t)(dot - name) : strlen(name)) & 0xff;   /* a name is < 256 */
     for (int n = 2; n <= 1000; n++) {
         if (!exists(to) && host_rename_new(from, to) == 0) {
-            fprintf(stderr, "recomp: moved %s to %s (an older version kept it there)\n", from, to);
+            moved_of[folder_index(folder)]++;
             return 1;
         }
         if (!exists(to)) break;     /* the move itself failed */
         snprintf(to, sizeof to, "%s/%.*s (%d)%s", dir, stem, name, n, name + stem);
     }
-    fprintf(stderr, "recomp: could not move %s to %s\n", from, dir);
+    not_moved++;
     return 0;
 }
 
@@ -91,5 +99,17 @@ int old_folders_move(const char *user_dir)
         for (size_t i = 0; i < 4; i++)
             if (!strcasecmp(e, FOLDERS[i])) snprintf(spelling[i], sizeof spelling[i], "%s", e);
     host_closedir(d);
-    return walk(user_dir, user_dir, 0);
+    memset(moved_of, 0, sizeof moved_of);
+    not_moved = 0;
+    int moved = walk(user_dir, user_dir, 0);
+    if (moved) {
+        char parts[128] = "";
+        for (int i = 0; i < 4; i++)
+            if (moved_of[i])
+                snprintf(parts + strlen(parts), sizeof parts - strlen(parts), "%s%d %s", parts[0] ? ", " : "",
+                         moved_of[i], FOLDERS[i]);
+        fprintf(stderr, "recomp: moved %d old files (%s) into the user folder's own folders\n", moved, parts);
+    }
+    if (not_moved) fprintf(stderr, "recomp: could not move %d old files into the user folder's own folders\n", not_moved);
+    return moved;
 }
