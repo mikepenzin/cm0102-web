@@ -66,6 +66,11 @@ of an earlier run whose host had the joiners' mode (--same-as <its --shots folde
 what a joiner sees. --online-off turns Online play off in every game of a LAN run, so no game talks to the lobby.
 tests/smoke/network_display_run.py runs the four combinations.
 
+--plain-clicks (2026-12-18) runs each joiner of a LAN run with RECOMP_TEST_PLAIN_CLICKS=1: its client loop sends its
+presses as the standard PC game 3.9.68 does, without the runtime's rules (user32.c, the poll at 0x7fdf17), as a friend
+through CM01/02.app Link, and the host with RECOMP_TEST_PLAIN_CHANNELS=1: it takes each joiner's connection as a plain
+one, as the relay's plain channels. Checks 2, 5 and 6 then show whether one press acts on one host screen.
+
 --game-name <word> names the host's game (default Bosman). --remote n (with --relay and --lobby-url) runs the host only and waits --remote-wait seconds (default 1800) at
 its Enter Name for n joiners on other computers, for example the GitHub machines of
 .github/workflows/online-join.yml (tests/smoke/relay_join_remote.py). The checks are 1, 4 (the host's side, n
@@ -392,7 +397,7 @@ def main(argv):
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
     address, shots, joiners, slow, lobby, lobby_url, relay = lan_address(), None, 1, 1.0, False, None, False
     remote, remote_wait = 0, 1800
-    same_as, online_off = None, False
+    same_as, online_off, plain_clicks = None, False, False
     rest = args[2:]
     while rest:
         k = rest.pop(0)
@@ -401,6 +406,9 @@ def main(argv):
             continue
         if k == "--online-off":
             online_off = True
+            continue
+        if k == "--plain-clicks":
+            plain_clicks = True
             continue
         if not rest:
             print(__doc__)
@@ -471,7 +479,8 @@ def main(argv):
                   True, False)]
         host_env = {"RECOMP_LOBBY_URL": lobby_url}
     else:
-        specs = [(f"join{n}", joiner_steps(address, n), {}, not online_off, True) for n in range(1, joiners + 1)]
+        plain = {"RECOMP_TEST_PLAIN_CLICKS": "1"} if plain_clicks else {}
+        specs = [(f"join{n}", joiner_steps(address, n), dict(plain), not online_off, True) for n in range(1, joiners + 1)]
         host_env = {}
     players = [x for x in specs if x[4]]
     listed = []
@@ -484,6 +493,8 @@ def main(argv):
         if lobby:
             threading.Thread(target=keep_awake, args=(lobby_url, stop), daemon=True).start()
         steps = host_steps(remote, remote_wait * 1000) if remote else host_steps(len(specs))
+        if plain_clicks:      # the host takes each joiner's connection as a plain one (net_core.c, plain_pace)
+            host_env = dict(host_env, RECOMP_TEST_PLAIN_CHANNELS="1")
         host, host_err = start(program, game, work, "host", steps, shots, slow, host_env, not online_off)
         ready = wait_for(os.path.join(shots, "host-stderr.txt"), f"screen {NAME_BUILD}", host, 240 * slow)
         check(ready, "the host reaches its Enter Name screen with the network game made")

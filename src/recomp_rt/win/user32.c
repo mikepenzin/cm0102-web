@@ -1464,6 +1464,14 @@ RT_IMPORT(GetMessageA)
  * above then applies to it as to a held press: the same widget gives nothing. A new host screen before the poll
  * stops the replay before the poll, because the poll acts on the screen with the flag set (lists, entries). */
 #define CLIENT_LOOP_POLL 0x7fdf1cu
+/* Tests only: RECOMP_TEST_PLAIN_CLICKS=1 leaves out both rules above, so that the client loop sends its presses as
+ * the standard PC game 3.9.68 does (a joiner through CM01/02.app Link, tests/smoke/network_run.py --plain-clicks). */
+static int plain_clicks(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("RECOMP_TEST_PLAIN_CLICKS") && !strcmp(getenv("RECOMP_TEST_PLAIN_CLICKS"), "1");
+    return on;
+}
 static uint32_t replay_press;               /* the press that the client loop's poll ran once more */
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
  * as when the original handles a click and its Auto Save. A host's quit saves there (net_session.c). */
@@ -1688,7 +1696,7 @@ RT_WRAP(0055f620, input_poll)
     waits_poll();
     squad_numbers_test_poll();
     squad_size_poll();             /* the squad size limit: the first page back once its screen is left */
-    int replay = poll_ret == CLIENT_LOOP_POLL && click_press == press_count && replay_press != press_count &&
+    int replay = poll_ret == CLIENT_LOOP_POLL && !plain_clicks() && click_press == press_count && replay_press != press_count &&
                  !(buttons & 1) && !rd32(g_mem, 0xb67a34u) && mouse_x == press_x && mouse_y == press_y &&
                  nc_resets_in() == click_resets;
     if (replay) {
@@ -1712,7 +1720,7 @@ RT_WRAP(0055f620, input_poll)
     if (widget == 0xffffu || !held) return;
     /* The client loop of a joining game sends each press to one host screen only. */
     uint64_t resets = nc_resets_in();
-    if (poll_ret == CLIENT_LOOP_POLL && press_count == click_press &&
+    if (poll_ret == CLIENT_LOOP_POLL && !plain_clicks() && press_count == click_press &&
         (widget == click_widget || resets != click_resets)) { cpu.eax |= 0xffffu; return; }
     click_press = press_count, click_widget = widget, click_resets = resets;
     uint32_t top = rd32(g_mem, 0xb74450u + 0x7d4u + 0x0eu);   /* the screen node on top (waits.c) */
