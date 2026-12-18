@@ -38,7 +38,7 @@ import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { mountVisitMark, newGameStops } from './lastvisit.js';
-import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice } from './breadcrumb.js';
+import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
 import { mountReport, watchSaveInPlay } from './report.js';
@@ -99,6 +99,8 @@ await setLanguage(pickLanguage({ stored: langParam ?? keptLang, browser: navigat
 }
 
 const lines = [];
+// The log's count of lines and the heartbeat's (aliveNow), and what the heartbeat says besides the log (below).
+let logCount = 0, tailCount = -1, workAt = 0, inputAt = 0, gameDay = null;
 // This visit is the editor on its own (bigset.js): a large data set asked for it on an iPhone or iPad, and the page
 // loaded again. The note is taken off as it is read, so the next load of the page starts the game.
 const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
@@ -122,28 +124,44 @@ const NEW_GAME_STEP = /^(Initialising game data|Player Initialisation|Initialisi
 // the browser freezing it, with the time since the page started. A line of a hidden or frozen page is written into the
 // mark at once (alive): iOS may close it next, with no pagehide, and the report of that stop has the line.
 let visitBegan = 0;
-const aliveNow = () => { if (visit.active) visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined }); };
+// What goes with each heartbeat besides the log (breadcrumb.js activityLines): when the engine last worked between two
+// sleeps (stoppableSleep), the player's last input, and the game's last day in the log (gameDayOf). The tail is folded
+// and scrubbed again only when the log has a new line since (logCount).
+for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(type, () => { inputAt = performance.now(); }, { capture: true, passive: true });
+const agoS = (at) => (at > 0 ? Math.round((performance.now() - at) / 100) / 10 : undefined);
+const aliveNow = () => {
+  if (!visit.active) return;
+  const fresh = tailCount !== logCount;
+  tailCount = logCount;
+  visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined,
+    workAgo: agoS(workAt), inputAgo: agoS(inputAt), ...(gameDay ? { gameDay } : {}) }, { same: !fresh });
+};
 addEventListener('pagehide', (e) => { log(lifecycleLine('pagehide', performance.now(), e.persisted ? 'kept for the back button' : '')); visit.end({ hide: e.persisted }); });
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
 visit.away(document.hidden);
 document.addEventListener('visibilitychange', () => { visit.away(document.hidden); log(lifecycleLine('visibilitychange', performance.now(), document.visibilityState)); aliveNow(); });
 document.addEventListener('freeze', () => { log(lifecycleLine('freeze', performance.now())); aliveNow(); });
-// Every 10 s while marked, the mark takes the log's last lines, how long the visit has run and the device's memory
-// (Chrome tells it), so the report of a sudden stop says what the page did last (lastvisit.js, alive).
-setInterval(aliveNow, 10000);
+// Every 5 s while marked (with the breadcrumb, below: one write), the mark takes the log's last lines, how long the visit
+// has run and the device's memory (Chrome tells it), so the report of a sudden stop says what the page did last
+// (lastvisit.js, alive). It was every 10 s, apart from the breadcrumb's own write every 5 s: the last 10 s of the log were
+// never in a report (research of 18 December 2026), and now there is one write every 5 s, not three every 10 s.
 // The memory breadcrumb (breadcrumb.js): every 5 s while marked, and at once when the phase changes (download,
 // initialising, in game, saving), the mark keeps the engine's memory, the guest heap's top, the JavaScript heap (where
 // the browser tells it) and the sizes of the save loaded and of one being written, so the report of a sudden stop says
 // how much memory the tab held. A few numbers read, no work per frame. The phase is saving for the whole save (the
 // engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
 // the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
-const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text) });
+const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text), tab: () => tabBytes });
+// The whole tab's memory where the browser measures it (breadcrumb.js tabMemory: a cross-origin-isolated page in
+// Chromium, which this site is not), once a minute: a measure waits for a collection. Elsewhere nothing runs.
+let tabBytes;
+if (tabMemoryHow().startsWith('the whole tab')) setInterval(() => { if (visit.active) tabMemory().then((b) => { tabBytes = b; }); }, 60000);
 for (const name of ['begin', 'step']) {
   const own = visit[name];
   visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
 }
-setInterval(() => crumbs.tick(), 5000);
+setInterval(() => visit.batch(() => { crumbs.tick(); aliveNow(); }), 5000);
 // The download breadcrumb (breadcrumb.js downloadLines): from the click on Start to the game's first step, the visit mark
 // keeps the phase of the start, the bytes, the files in flight, the connections and the trial compile. Written at once on
 // a change of phase, a large file begun or done and the compile's end, else at most once a second.
@@ -172,14 +190,15 @@ function openFolderPressed() {
   $('saves-open').click();
 }
 
-// After a save's load (the game's step "Loading game data" or "Processing, Please Wait" done): the engine's memory and the
+// After a save's load (the game's step "Loading game data" or "Processing, Please Wait" done, breadcrumb.js loadDoneStep:
+// step is its name): the engine's memory and the
 // guest heap's high-water, numbers only, so a load on the JSPI and on the Asyncify engine compare (an iPhone loaded a
 // 468 MB save on JSPI, and its tab was closed on Asyncify, 10 December 2026).
 function logLoadMemory(step) {
   const c = memoryCrumb({ module: window.Module ?? null, phase: 'in game' });
   if (!c.wasm && !c.heapTop) return;
   const mbOf = (b) => `${Math.round(b / 1048576)} MB`;
-  log(`page: after ${step.replace(/ took .*$/, '')}: ${[c.wasm ? `engine memory ${mbOf(c.wasm)}` : '', c.heapTop ? `guest heap high-water ${mbOf(c.heapTop)}` : '',
+  log(`page: after ${step}: ${[c.wasm ? `engine memory ${mbOf(c.wasm)}` : '', c.heapTop ? `guest heap high-water ${mbOf(c.heapTop)}` : '',
     c.jsUsed ? `JavaScript heap ${mbOf(c.jsUsed)}` : ''].filter(Boolean).join(', ')}`);
 }
 
@@ -189,15 +208,27 @@ function log(text) {
   progress?.line(String(text));
   if (OPEN_FOLDER.test(String(text))) setTimeout(openFolderPressed);   // after the engine's own turn
   const stage = /^recomp: progress: (.+)$/.exec(String(text));
-  const making = stage && NEW_GAME_STEP.exec(stage[1]);
-  if (making && !making[2]) visit.newGame();
-  if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
-  if (stage) visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
-  if (stage) dlEnd();                                 // the game runs: the download breadcrumb has done its work
-  // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
-  if (stage && (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making)) snowBusy();
-  if (stage && /^(Loading game data|Processing, Please Wait) took [\d.]+ s$/.test(stage[1])) logLoadMemory(stage[1]);
+  if (!stage) { keepLine(text); return; }
+  // A progress line: the visit mark's step and its log tail in one write (lastvisit.js batch), so a sudden stop's report
+  // has the game's last long job even when the tab died before the next heartbeat (research of 18 December 2026).
+  visit.batch(() => {
+    const making = NEW_GAME_STEP.exec(stage[1]);
+    if (making && !making[2]) visit.newGame();
+    if (making?.[1] === 'Creating Shortlists' && making[2]) visit.newGameDone();
+    visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
+    dlEnd();                                           // the game runs: the download breadcrumb has done its work
+    // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
+    if (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making) snowBusy();
+    const loaded = loadDoneStep(stage[1]);
+    if (loaded) logLoadMemory(loaded);
+    gameDay = gameDayOf(stage[1]) ?? gameDay;
+    keepLine(text);
+    aliveNow();
+  });
+}
+function keepLine(text) {
   lines.push(String(text));
+  logCount++;
   if (lines.length > 3000) lines.splice(0, lines.length - 3000);
   $('log').textContent = lines.join('\n');
 }
@@ -1751,7 +1782,7 @@ function stoppableSleep(imports, unwatch) {
   imports.env.emscripten_sleep = new Real((ms) => new Promise((resolve, reject) => {
     if (engine.letGo) { reject(new EngineLetGo()); return; }
     const t = performance.now();
-    if (t - wokeAt > WORK_MS) busy.note(t);
+    if (t - wokeAt > WORK_MS) { busy.note(t); workAt = t; }
     const wake = () => reject(new EngineLetGo());
     engine.wake = wake;
     const slept = (document.hidden && hiddenSleep(ms)) || (tickSleep && ms <= SHORT_SLEEP_MS ? tickSleep(ms) : sleep(ms));
@@ -2815,6 +2846,7 @@ async function start() {
   await copyStep(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
   log(deviceMemoryLine());
+  log(`page: the tab's memory in a sudden stop's report: ${tabMemoryHow()}`);   // breadcrumb.js tabMemory
   if (editorAlone) log(`page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? `; chosen with ?engine=${info.chosen.forced}` : info.chosen.firefox ? '; Firefox gets the Asyncify build (its JSPI ended games with no error)' : hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (forcedEngine() && !info.chosen.forced) log(`page: ?engine=${forcedEngine()} asked for, but this server or browser cannot run that build: the normal engine runs`);
@@ -2899,7 +2931,7 @@ async function start() {
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
-    for (const line of [...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
+    for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
     // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an

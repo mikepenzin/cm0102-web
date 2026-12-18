@@ -214,3 +214,37 @@ the same save say the tab died.
 
 - Whether to answer the Android player's report asking for the save (it writes to a player).
 - The words of a start-box line after repeated stops (recommendation 4), if wanted.
+
+## Built on claude/sudden-stop-diagnostics (the orchestrator's go, 18 December 2026)
+
+Recommendations 2 and 3, and a test of 1. Nothing a player sees changes.
+
+- **The last seconds in the mark** (`lastvisit.js` `batch`, `loader.js`): the heartbeat is every 5 s, in one write
+  with the breadcrumb (before: the breadcrumb's write every 5 s and the tail's every 10 s, three writes in 10 s, now two),
+  and each of the game's progress lines writes the step and the tail at once in one write. The tail is folded and
+  scrubbed again only when the log has a new line. With it: `workAgo` (seconds since the engine last worked between two
+  sleeps, from the busy sign's measure in `stoppableSleep`), `inputAgo` (the player's last pointer, key, wheel or
+  touch) and `gameDay` (the last day the progress lines named: a weekday, a date and a part of the day only,
+  `breadcrumb.js` `gameDayOf`). The report says: "page: at the last heartbeat the game was at work (its last work 1 s
+  before), the player's last input 35 s before; the last game day in the log: …" (`activityLines`).
+- **The memory line after a load** (`breadcrumb.js` `loadDoneStep`): it now comes after "Processing, Please Wait ...
+  took n s" too (a test that failed first, `test/stopdiag.test.js`).
+- **The tab's memory**: `performance.measureUserAgentSpecificMemory` (Chromium 89 and later) works only in a
+  cross-origin-isolated page (COOP and COEP headers), which this site is not, and making it so would touch every
+  third-party piece the page loads (sign-in, payments). So the breadcrumb takes `tab` only where it can be measured
+  (once a minute: the measure waits for a collection), today nowhere. What each browser gives: Chromium (Chrome, Edge,
+  Chrome on Android) the JavaScript heap (`performance.memory`, in the breadcrumb since before), Firefox and Safari
+  nothing. The log says which at the start ("page: the tab's memory in a sudden stop's report: …"). The renderer's
+  whole size on Android stays out of reach of a page.
+- **Chrome's crash reports, tested** (`web/test/crashreport-check.mjs`): the real server behind a local https
+  address, the game's page in Playwright's full Chromium 158. A `Page.crash`, the renderer processes killed with
+  SIGKILL (as a system kills them) and a JavaScript heap run out each produced a crash report at `/api/crash`, kept with
+  its reason (none, none, `oom`) and visibility. Playwright's headless shell sends no reports at all. So the server
+  and the header work. One gap found and fixed: a page served at another address than the one its header named (the
+  fly.dev address named `https://cm0102.app/api/crash`) gets no report through, because Chrome sends a report to
+  another origin only after a CORS preflight, and `/api/crash` refuses OPTIONS (seen: nine OPTIONS, no POST). The page
+  now names its own address (`server.mjs`, test in `test/crashreports.test.js` that failed first). The preview names
+  its own (preview.cm0102.app) and the main site its own, so the players of these reports were not affected by it.
+- Still open: whether Chrome on Android reports a renderer that Android's low-memory killer ends. Desktop Linux does
+  (SIGKILL above). If the admin panel shows Android crash reports in general but none near these stops, that is the
+  answer.

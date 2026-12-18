@@ -1402,13 +1402,27 @@ band in six leagues, three seeds each).
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
     report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
-    Every 10 s the mark also takes the log's last 30 lines (a line repeated in a row once, with its count), how long
-    the visit has run and the device's memory (Chrome tells it), so the report's log says what the page did last ("the
-    last visit was last alive … its last log lines:").
+    Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
+    progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
+    and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome
+    tells it), so the report's log says what the page did last ("the last visit was last alive … its last log lines:").
+    It was every 10 s, and a tab that died within those 10 s left its last lines out (research of 18 December 2026,
+    `docs/research/2026-12-18-sudden-stops.md`). With it go when the engine last worked between two of its sleeps
+    (`workAgo`), the player's last input (`inputAgo`) and the game's last day in the log (`gameDay`, a weekday, a date
+    and a part of the day only: `breadcrumb.js` `gameDayOf`); the report says "at the last heartbeat the game was at
+    work (its last work 1 s before), the player's last input 35 s before; the last game day in the log: …"
+    (`activityLines`). The whole tab's memory goes into the breadcrumb (`tab`, "the tab n MB") only where the browser
+    measures it: `performance.measureUserAgentSpecificMemory` (Chromium 89 and later) in a cross-origin-isolated page,
+    which this site is not, so today no browser; Chromium browsers (Chrome, Edge, Chrome on Android) give the
+    JavaScript heap (`performance.memory`, already in the breadcrumb), Firefox and Safari nothing. The log says which
+    at the start ("the tab's memory in a sudden stop's report: …"). Diagnostics only: nothing a player sees.
   - Chrome's own crash report of the tab says why it died, where it knows (17 December 2026, research
     `docs/research/2026-12-16-claude-marked-errors.md` on `claude/error-triage-1216`, "1. Sudden stops"). The game's
     page (`/` only) has `Reporting-Endpoints: default="<site>/api/crash", crash-reporting="<site>/api/crash"` (an
-    absolute https address: Chrome takes no relative one; crash reports go to `crash-reporting`, else `default`). The
+    absolute https address: Chrome takes no relative one; crash reports go to `crash-reporting`, else `default`).
+    `<site>` is the address the page came from (its Host), else the site's own: Chrome sends a report to another
+    origin only after a CORS preflight, which `/api/crash` refuses, so the fly.dev address once named the site's own
+    and none came through (`test/crashreport-check.mjs`, 18 December 2026). The
     browser itself posts its reports there (`application/reports+json`, an array; Chromium browsers only, not Safari
     or Chrome on an iPhone, and not guaranteed). `POST /api/crash` (server.mjs `crashRoute`, stats.mjs `crash`): 32 KB
     at most, 1 to 20 reports, of the last hour (`age`); only the types crash, intervention and deprecation (other types
@@ -2776,6 +2790,13 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   `web/test/build-probe.sh <SDL2 source folder> <probe folder>` (an unpacked SDL2 release of libsdl.org, and `emcc`
   on the PATH). Needs Playwright.
 
+- `NODE_PATH=$(npm root -g) node web/test/crashreport-check.mjs`: Chrome's crash reports reach this server. The real
+  server behind a local https address (openssl makes a certificate of a day), the game's page in Playwright's full
+  Chromium (`channel: 'chromium'`: the headless shell sends no reports; `--short-reporting-delay`), then its renderer
+  crashed three ways: `Page.crash` (reason none), its own renderer processes killed with SIGKILL as a system does
+  (reason none; only this browser's, from `SystemInfo.getProcessInfo`), and the JavaScript heap run out (reason `oom`).
+  Each must arrive at `POST /api/crash` with its reason, visibility and engine. About a minute; in no CI. It passed on
+  18 December 2026 (Chromium 158, Linux): so a missing crash report under a sudden stop is not this server's doing.
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
   the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,
