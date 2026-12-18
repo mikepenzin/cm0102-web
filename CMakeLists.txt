@@ -939,6 +939,12 @@ if(NOT WIN32)
     add_executable(tactics_path_test tests/tacticspath/test_tactics_path.c)
     target_include_directories(tactics_path_test PRIVATE src/recomp_rt/win)
     add_test(NAME tactics_path COMMAND tactics_path_test)
+    # Files an older version kept in _outside/.../training and the like move to the user folder's own (old_folders.c,
+    # review C200).
+    add_executable(old_folders_test tests/oldfolders/test_old_folders.c src/recomp_rt/win/old_folders.c
+        src/recomp_rt/host/posix.c)
+    target_include_directories(old_folders_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME old_folders COMMAND old_folders_test)
     add_executable(draw_test tests/recomp/heap_top_stub.c tests/draw/test_draw.c src/recomp_rt/win/draw.c)
     if(NOT APPLE)
         target_link_libraries(draw_test PRIVATE m)
