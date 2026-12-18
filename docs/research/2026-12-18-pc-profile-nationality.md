@@ -146,15 +146,17 @@ first: on today's main the joiner's header widget is narrower than its text.
 
 ## 8. The fix as built (18 December 2026)
 
-`src/recomp_rt/win/display.c`, `joiner_screen`: the slot being built (0xb77c7a) has Display 1 (0xca72f5) in its record
-(+0x28 of the records of 0x300 bytes from 0xb74c24). Then, in Widescreen mode:
+`src/recomp_rt/win/display.c`, `display_plain_joiner`: the slot being built (0xb77c7a) has Display 1 (0xca72f5) in its
+record (+0x28 of the records of 0x300 bytes from 0xb74c24), and its manager's connection is a plain one (section 11).
+Then, in Widescreen mode:
 
 - the wrap of `Text::draw_wrapped` 0x4aeaf0 leaves x1 and x2 classic;
 - the widget create 0x55f990 scales the x of comp_text's widgets as any other (no `from_comp_text` exception);
 - the wrap of the text width 0x5e5ad0 gives the original's width for every call, with the original's text sizes
   (`text_size_normal` in `text_size.c`, for a host with `text_size = large`).
 
-The host's own screen (Display 0) is built as before. `RECOMP_NET_HOST_LAYOUT=1` (tests only) keeps the old layout.
+The host's own screen (Display 0) is built as before, and so is a Bosman joiner's (section 11).
+`RECOMP_NET_HOST_LAYOUT=1` (tests only) keeps the old screens for every joiner.
 The Hidden attributes column: section 9.
 
 The test, `tests/smoke/network_text_run.py`: one LAN game with the host in Classic mode and one with the host in
@@ -172,15 +174,16 @@ The owner decided: a joiner laid out as Classic (the PC game) gets the original'
 Hidden attributes column, even when the host has it on; the host keeps its four columns.
 
 Built: `src/recomp_rt/win/groups.c` `rt_hidden_columns` (called by the profile build 0x87a510 at 0x87a54f,
-`tools/recomp/hidden_attributes.py`) turns the column off while the slot being built is a joiner's
-(`display_joiner_slot`, `display.c`: Display 1 in the slot's record). That holds in either host mode, because every
-joiner's screen is now laid out as Classic (section 8); the host cannot tell the standard PC game from a Bosman
-Edition joiner, so a Bosman joiner gets three columns too. The desktop Bosman Edition's form of the option (a
-second page behind a button, `page_mode`) is unchanged.
+`tools/recomp/hidden_attributes.py`) turns the column off while the slot being built is a plain joiner's
+(`display_plain_joiner`, section 11), in either host mode. A Bosman joiner keeps the column (the orchestrator's
+correction of the first build, which gave every joiner three columns). The desktop Bosman Edition's form of the option
+(a second page behind a button, `page_mode`) is unchanged.
 
 Test: `tests/smoke/network_text_run.py`, run `hidden` (host in Widescreen mode with `hidden_attributes = on` and
-the browser's column, `RECOMP_HIDDEN_COLUMN=1`): the joiner's attribute table equals that of the run without the
-option, and the host's own profile differs from it (the 4th column, "Hidden").
+the browser's column, `RECOMP_HIDDEN_COLUMN=1`, a plain joiner): the joiner's attribute table equals that of the run
+without the option, and the host's own profile differs from it (the 4th column, "Hidden"). Runs `bosman` and
+`bosman-old` (a Bosman joiner, the option on): the joiner's profile has the 4th column, and its news, Please Confirm
+and profile equal those of `bosman-old`, where `RECOMP_NET_HOST_LAYOUT=1` keeps today's screens.
 
 The same test also clicks the nation in the joiner's profile header ("English.", a link of 0x4ae8a0) and checks that
 it opens the same screen as with a classic host: the link buttons sit on the names.
@@ -214,3 +217,23 @@ connection a new screen for a person to have seen it (b); nothing on the host ma
 shorter round trip helps (the relay's 50 ms batches for plain channels, the Link app's own forwarding). Both are
 click handling with their own risk and tests (a native joiner without the runtime's click rule, a delayed
 connection), so they belong on their own branch.
+
+## 11. Only plain joiners (18 December 2026)
+
+The first build laid out every joiner's screen as Classic and gave every joiner three columns. The orchestrator asked
+that both apply only to the standard PC game, so that browser (Bosman) friends keep today's layout and the Hidden
+attributes column. The host knows which connection is which:
+
+- `net_core.c`: a joiner's connection is plain when the relay marked its channel plain (`host_net.h` `hn_plain`,
+  `host/net_web.c`): CM01/02.app Link with the standard game, let in without the `BOSMAN HELLO` join check
+  (`check_pending`). `nc_plain(handle)` gives it. `RECOMP_TEST_PLAIN_CHANNELS=1` (tests only) takes every joiner's
+  connection as plain, for a LAN test.
+- `display.c` `display_plain_joiner`: from the slot being built to its connection, as the original sends to it. The
+  slot record's +0 is the manager's network slot n (stored at 0x7ff6ef); `Network::send_packet` 0x77ac30 sends to slot n
+  through the connection index at Network +0x4b8 + 2n (0x77adad; the Network object at 0xb77c90); and
+  `TcpIp::send_to_connection` 0x8ae8d0 takes the socket from the table at TcpIp +0 (0x8ae8d1..0x8ae8f6), which is the
+  runtime's handle.
+
+A host on a computer (native build) has no plain connections (`hn_plain` gives 0 in `net_posix.c` and `net_win32.c`),
+so its joiners keep today's screens. A Bosman joiner in Classic mode of a widescreen host still sees the cut texts
+(the host cannot see a Bosman joiner's mode): a known limit, as on main.

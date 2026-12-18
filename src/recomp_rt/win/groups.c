@@ -113,10 +113,11 @@ static const struct { const char *name; int from_staff; uint32_t off; int kind; 
  * and the 4th column's pair of area bytes after the game's three ([esp+0x4c..0x51] = 3, 2, 3, 2, 3, 2). */
 void rt_hidden_columns(uint32_t esp)
 {
-    /* A joiner's profile keeps the original's three columns (the owner's decision of 18 December 2026,
-     * docs/research/2026-12-18-pc-profile-nationality.md): the host lays a joiner's screen out as a classic game
-     * (display.c), where four columns leave a value too little room, and the standard PC game has no such column. */
-    groups.hidden = column_mode() && options_bool(OPT_HIDDEN_ATTRIBUTES) && !display_joiner_slot();
+    /* A plain joiner's profile (the standard PC game through CM01/02.app Link) keeps the original's three columns
+     * (the owner's decision of 18 December 2026, docs/research/2026-12-18-pc-profile-nationality.md): the host lays its
+     * screen out as a classic game (display.c), where four columns leave a value too little room. A Bosman joiner
+     * keeps the 4th column. */
+    groups.hidden = column_mode() && options_bool(OPT_HIDDEN_ATTRIBUTES) && !display_plain_joiner();
     if (!groups.hidden) return;
     wr8(g_mem, esp + 0x52, 3);
     wr8(g_mem, esp + 0x53, 2);
