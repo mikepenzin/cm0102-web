@@ -179,7 +179,7 @@ function slogan(text) {
   return `<template>
   <style>
     #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
-    #slogan-text { color: ${COLORS.text}; font-size: 96px; font-weight: 900; letter-spacing: -.03em; line-height: 1.12; max-width: 1500px; }
+    #slogan-text { text-wrap: balance; color: ${COLORS.text}; font-size: 96px; font-weight: 900; letter-spacing: -.03em; line-height: 1.12; max-width: 1500px; }
     #slogan-rule { width: 96px; height: 4px; border-radius: 2px; background: ${COLORS.accent}; margin: 0 auto 36px; }
   </style>
   <div id="root" data-composition-id="slogan" data-width="${W}" data-height="${H}">
