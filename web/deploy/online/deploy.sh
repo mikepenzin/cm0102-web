@@ -10,7 +10,8 @@
 #
 # --wait asks again every minute until no game runs, then goes on (at most --timeout minutes, 120 by default; then it
 # stops with nothing done). --force goes on whatever runs (it says how many it ends). With neither, a running game, or
-# a count that cannot be read, stops it.
+# a count that cannot be read, stops it. For a deploy the count is read after staging (stage.mjs runs npm ci, and a game
+# can start meanwhile), right before fly deploy; with --wait the staged files are kept while it waits.
 #
 # The count: GET /api/admin/online-running on the site (server.mjs), which asks the relay's GET /v1/running with a key
 # made from CM_ONLINE_SECRET (onlinepass.mjs runningToken); counts only. A game runs while at least one human manager
@@ -51,6 +52,11 @@ count() {
   sed -n 's/.*"running":\([0-9][0-9]*\).*/\1/p' <<<"$body"
 }
 
+# A deploy stages first: the guard below must be the last thing before fly, since a game can start while npm ci runs.
+if [[ "$what" == deploy ]]; then
+  if [[ -n "${CM_STAGE:-}" ]]; then $CM_STAGE; else node "$here/stage.mjs"; fi
+fi
+
 deadline=$(( $(date +%s) + timeout_min * 60 ))
 while :; do
   n="$(count)"
@@ -73,7 +79,6 @@ done
 
 if [[ "$what" == deploy ]]; then
   shift
-  if [[ -n "${CM_STAGE:-}" ]]; then $CM_STAGE; else node "$here/stage.mjs"; fi
   (cd "${CM_STAGE_DIR:-$here/stage}" && "${fly[@]}" deploy -a "$app" "$@")
 else
   shift 2

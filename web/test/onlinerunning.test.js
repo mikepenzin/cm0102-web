@@ -95,21 +95,26 @@ test('the site\'s admin route asks the relay: the admin token only, counts only'
 
 // --- The deploy guard, with a stand-in count and a stand-in fly ---
 const SCRIPT = fileURLToPath(new URL('../deploy/online/deploy.sh', import.meta.url));
-async function guard(answers, args, env = {}) {
+async function guard(answers, args, env = {}, risesDuringStage = false) {
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-guard-test-'));
   const log = join(tmp, 'fly.log');
   writeFileSync(join(tmp, 'fly.sh'), `#!/bin/sh\necho "$@" >> "${log}"\n`);
   chmodSync(join(tmp, 'fly.sh'), 0o755);
+  const staged = join(tmp, 'staged');
+  writeFileSync(join(tmp, 'stage.sh'), `#!/bin/sh\ntouch "${staged}"\n`);
+  chmodSync(join(tmp, 'stage.sh'), 0o755);
   let asked = 0;
   const srv = http.createServer((req, res) => {
-    const a = answers[Math.min(asked++, answers.length - 1)];
+    // risesDuringStage: no game runs until staging has happened, then one does (a game starts while npm ci runs).
+    const a = risesDuringStage ? (existsSync(staged) ? 1 : 0) : answers[Math.min(asked, answers.length - 1)];
+    asked++;
     res.writeHead(a === null ? 500 : 200, { 'Content-Type': 'application/json' });
     res.end(a === null ? '{"error":"x"}' : JSON.stringify({ running: a, games: a, hosts: a, managers: a }));
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const r = await new Promise((resolve) => execFile('bash', [SCRIPT, ...args], { env: { ...process.env, CM_ADMIN_TOKEN: '',
-      CM_RUNNING_URL: `http://127.0.0.1:${srv.address().port}/api/admin/online-running`, CM_FLY: join(tmp, 'fly.sh'), CM_STAGE: 'true',
+      CM_RUNNING_URL: `http://127.0.0.1:${srv.address().port}/api/admin/online-running`, CM_FLY: join(tmp, 'fly.sh'), CM_STAGE: risesDuringStage ? join(tmp, 'stage.sh') : 'true',
       CM_STAGE_DIR: tmp, CM_WAIT_SECONDS: '0', ...env } }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr })));
     return { ...r, asked, fly: existsSync(log) ? readFileSync(log, 'utf8').trim() : '' };
   } finally { srv.close(); rmSync(tmp, { recursive: true, force: true }); }
@@ -136,6 +141,15 @@ test('the guard: --wait asks until none runs; its timeout stops it; --force goes
   const forced = await guard([3], ['--force', 'deploy']);
   assert.deepEqual([forced.code, forced.fly], [0, 'deploy -a cm0102-online'], forced.out);
   assert.match(forced.out, /--force: going on, 3 running game\(s\)/);
+});
+
+test('the guard: a game that starts while staging runs is caught, because the count is read after staging', async () => {
+  const r = await guard([0], ['deploy'], {}, true);
+  assert.equal(r.fly, '', 'fly deploy not called');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /1 game\(s\) running on cm0102-online/);
+  const waited = await guard([0], ['--wait', '--timeout', '0', 'deploy'], { CM_WAIT_SECONDS: '1' }, true);
+  assert.deepEqual([waited.code, waited.fly], [2, ''], waited.out);
 });
 
 test('the guard: fly secrets set restarts the machine too, so it is guarded the same way', async () => {
