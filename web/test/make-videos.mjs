@@ -411,7 +411,7 @@ async function squadhubVideo() {
   const row = `#saves-list tr:has-text("${SAVE.name}")`;
   // Its start page
   await v.point('#editor-open');
-  await v.say('Squad Hub is in the bar at the top', 'the players of your saved games, and your own databases', 4200);
+  await v.say('Squad Hub is in the bar at the top', 'the players of your saved games, and data sets for new games', 4200);
   await v.click('#editor-open');
   await p.waitForSelector('#editor[open] #editor-new');
   await v.say('Its start page: a saved game, or a data set', 'a data set is your own copy of the game\'s database, for new games', 4600);
@@ -485,7 +485,7 @@ async function squadhubVideo() {
   await v.say('A data set: name it, then New data set', 'a copy of the game\'s own database, about 60 MB', 3800);
   await v.type('#editor-new-name', 'My database');
   await v.click('#editor-new');
-  await p.waitForSelector('#editor-results .ed-row', { timeout: 180000 });
+  await v.offscreen(() => p.waitForSelector('#editor-results .ed-row', { timeout: 180000 }));   // the copy: cut out
   await v.click('#editor-results .ed-row:has-text("Totti")');
   await p.waitForSelector('#editor-form [data-f="club"]');
   await v.say('Its players: name, nationality, club and contract too', 'and ability, positions and attributes, for every new game', 4400);
