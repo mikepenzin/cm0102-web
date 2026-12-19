@@ -39,6 +39,19 @@ Fixed, on claude/pc-join-rearm:
 - Checks: online-check all ok, invitecard-check all ok, i18n-check all ok, tour-check all ok, npm test pass, I18N_STRICT
   i18n.test.js pass, tests/online/pc_e2e.mjs all passed.
 
+### Reviewer verdict (2026-12-19 14:14 UTC): Fixed
+
+- **Commits checked:** 435bdadd (the check) and 0d65372c (the fix), head 0d65372c.
+- **The fix:** the arming's timer still changes the state (ask/password, over, address), but now returns before
+  `inviteCard` unless `$('online-invite')` is shown (`hidden !== false`). A closed card stays closed and shows the
+  "over" state when it is next drawn, as the redraw after pcGame does.
+- **online-check on 0d65372c:** all ok, including "a card closed with × stays closed when the arming's time is over
+  (C207)".
+- **Fail-first:** with b77fe209's onlineui.js, that check FAILs (online check: FAILED).
+- **The note taken too:** the over line now reads "Not joined yet? The 2 minutes are over: click Join from the PC game
+  again." It is in all nine translation files, and the old text is gone from web/.
+- **Other checks:** i18n-check all ok; npm test 1019 pass, 0 fail.
+
 ## Checked, no finding
 
 - **Re-arming on the server** (web/onlinepc.mjs:120-129): a second arm for the same address and game only renews
