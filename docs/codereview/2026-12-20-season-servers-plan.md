@@ -27,6 +27,24 @@ run and no build. One finding.
   path, with its conditions (0xdd7118, the slot's record count, the word at 0xb77c5a). Say which path a server joiner
   takes, or mark that as unread.
 
+### Fix agent answer
+
+Fixed in 68abc91a (claude/season-servers-plan). I read 0x838a80 again (cm0102.exe 3.9.68) and the finding is right:
+section 1a cited the pushes of the other branch. It now describes both:
+
+- +8 or +0xc of 0xb63c98 above 0 (0x838a85..0x838a95): jump to 0x838b86, Manager Status (0x81ff10, 0x820950) pushed
+  at 0x838b9b, then 0x7ff270 with 0 to 4 (0x838baf..0x838bef), return at 0x838bf4.
+- Both 0: 0xdd7118 set gives the squad screen 0x453d60 (0x838b79) and then 0x820d40 (0x838b81). Otherwise, with
+  `[0xb74c24 + ch*0x300]` != 0 (0x838ab5) and the channel's record count at 0xb77c5a + 2 × the argument equal to 1
+  (0x838ac8), Manager Status is pushed at 0x838af5 (0xdd7128 set, then the first branch's tail from 0x838b02) or at
+  0x838b07 (then 0x7ff270 five times and 0x820d40 at 0x838b60). Every other case goes to 0x820d40 (0x838b65,
+  0x838b6a).
+
+Which path a server joiner takes: on a season server the clubs of players who left are on holiday, so +0xc is above 0
+and a joiner takes the first branch (Manager Status at 0x838b9b), as the doc's last line of that item now says. A
+joiner of a server where no club is Away and none is computer controlled takes the second branch; the doc gives its
+conditions. No other section changed; section 2a's "join in progress" line holds for both branches.
+
 ## What was checked (read, cm0102.exe 3.9.68)
 
 - 0x7fc7e0 starts the function (sub esp,0x438).
