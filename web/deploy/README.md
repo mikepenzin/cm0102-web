@@ -464,8 +464,28 @@ to the store, so the machine's memory holds none of it.
 The lobby and relay of online play in the browser (`web/online.mjs`; `docs/specs/2026-12-14-browser-online-play-spec.md`)
 run as their own Fly app, `cm0102-online`, so that a deploy of the site never cuts a running game. One machine, always
 on (`web/deploy/online/fly.toml`): the games live in its memory, and a host and its human managers must reach the same
-machine. Never scale it past one. A restart (a deploy of this app, a crash) ends the running games: each host's game
-registers again with its code and token, and its human managers join again with their manager passwords.
+machine. Never scale it past one. A restart (a deploy of this app, a change of its secrets, a crash) ends the running
+games: each host's game registers again with its code and token, and its human managers join again with their manager
+passwords. A deploy of the site (`cm0102-web`, the preview) ends none.
+
+**Deploy it and change its secrets only through its guard**, `web/deploy/online/deploy.sh`: it asks the live relay how
+many games are running and refuses while any is.
+
+```bash
+web/deploy/online/deploy.sh deploy                    # stage and fly deploy, if no game runs (options after deploy go to fly deploy)
+web/deploy/online/deploy.sh --wait deploy             # asks again every minute until none runs (--timeout <minutes>, 120)
+web/deploy/online/deploy.sh --force deploy            # now, ending the running games (it says how many)
+web/deploy/online/deploy.sh --wait secrets set NAME=value   # fly secrets set -a cm0102-online restarts the machine too
+```
+
+The count comes from the site, `GET /api/admin/online-running` (the admin token: in a cloud session the proxy adds it
+for `cm0102-web.fly.dev`; elsewhere `CM_ADMIN_TOKEN=… web/deploy/online/deploy.sh …`), which asks the relay's
+`GET /v1/running` with a key made from `CM_ONLINE_SECRET` (`onlinepass.mjs` `runningToken`; never public, counts only:
+`{"running","games","hosts","managers"}`). A game is running while at least one human manager (a friend on the PC game
+too) is connected to it, its host connected or away; a host alone is not counted, as its page registers again after a
+restart and nobody is cut off. A count that cannot be read stops the guard (`--force` goes on). The secret itself is set
+by the owner only, in his own terminal (skill `online-play`): `fly secrets set` of `CM_ONLINE_SECRET` through the guard
+is still his.
 
 Both apps hold the same secret, `CM_ONLINE_SECRET`: the site signs a member's host pass with it
 (`web/onlinepass.mjs`, `POST /api/online/host-pass`), and the relay checks the pass when a game registers. Without it
@@ -485,7 +505,7 @@ curl https://online.cm0102.app/v1/health              # {"ok":true,"api":1}
 
 The stage (`web/deploy/online/stage.mjs`, gitignored) installs the app's one dependency, `ws`, on this computer against
 `web/deploy/online/package-lock.json`, so the image build runs no `npm` and needs no network, as the site's stage does.
-A later deploy: `node web/deploy/online/stage.mjs && (cd web/deploy/online/stage && fly deploy)`.
+A later deploy: `web/deploy/online/deploy.sh deploy` (above; it runs the stage and `fly deploy`).
 
 `CM_ONLINE_ORIGINS` lists the pages that may call it (comma-separated; add the preview's address for its tests). A
 WebSocket with another page's `Origin` is refused; the PC game sends no `Origin` and is let in. Cost: about $2.19 a
@@ -510,8 +530,8 @@ fly ips allocate-v4 -a cm0102-online                 # dedicated IPv4, about $2 
 fly ips list -a cm0102-online                        # note the v4 address marked dedicated (not "shared"): <IPV4>
 # DNS for cm0102.app: an A record pc.online.cm0102.app -> <IPV4>, and NO AAAA record for that name.
 fly certs add pc.online.cm0102.app -a cm0102-online  # wait until fly certs show says it is issued
-fly secrets set -a cm0102-online CM_PC_ADDRESS=<IPV4> CM_PC_ARM_URL=https://pc.online.cm0102.app
-node web/deploy/online/stage.mjs && (cd web/deploy/online/stage && fly deploy)   # fly.toml's [[services]] on 6667
+web/deploy/online/deploy.sh --wait secrets set CM_PC_ADDRESS=<IPV4> CM_PC_ARM_URL=https://pc.online.cm0102.app
+web/deploy/online/deploy.sh --wait deploy           # fly.toml's [[services]] on 6667
 ```
 
 Then check:
@@ -523,13 +543,24 @@ dig +short AAAA pc.online.cm0102.app                 # nothing
 nc -vz <IPV4> 6667                                   # open; the app closes it at once (nothing armed)
 ```
 
+The friend's join window: "Join from the PC game" arms the friend's IPv4 for `CM_ONLINE_PC_ARM_SECONDS` (whole seconds,
+120 to 1800; unset or not a number: 600, ten minutes, the owner's choice of 19 December 2026). `/v1/pc` and the arming
+answer it as `armSeconds`, and the invite card's timer and its "within {n} minutes" texts follow it, so changing it needs
+no code deploy. Setting it restarts the relay's machine, which ends running games, so through the guard:
+
+```bash
+web/deploy/online/deploy.sh --wait secrets set CM_ONLINE_PC_ARM_SECONDS=300   # five minutes
+curl https://online.cm0102.app/v1/pc                 # ..."armSeconds":300}
+```
+
 `CM_PC_PROXY_PROTO=0` turns the PROXY line off (only for a test without Fly's proxy: on Fly every connection would
 then seem to come from the proxy). `CM_PC_PORT` changes the inside port (default 6667; `fly.toml`'s `internal_port`
 must match). To turn the feature off: `fly secrets unset -a cm0102-online CM_PC_ADDRESS CM_PC_ARM_URL` (the page then
-shows Link only), and `fly ips release <IPV4> -a cm0102-online` to stop paying for the address.
+shows Link only; an unset restarts the machine too, and the guard takes only `secrets set`: first check that the site's
+`GET /api/admin/online-running` answers `"running":0`), and `fly ips release <IPV4> -a cm0102-online` to stop paying for the address.
 
 Limits (in memory, nothing logged with an address): arming 10 tries and 5 failures (unknown code, a game that does not
-take PC friends, a wrong password) per address in 10 minutes, one game armed per address at a time, 10 minutes each,
+take PC friends, a wrong password) per address in 10 minutes, one game armed per address at a time, for `CM_ONLINE_PC_ARM_SECONDS` (10 minutes by default),
 used by the first connection; connections 3 at once and 10 a minute per address, 300 in all (`fly.toml` concurrency);
 the PROXY line within 5 s; 5 minutes with no byte ends a connection; a packet length outside the original's 1 to
 49,999 ends it.

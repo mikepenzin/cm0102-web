@@ -828,6 +828,13 @@ try {
     await p.click('#online-invite-pc-go');
     await p.waitForFunction(() => /within 10 minutes/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
     check('the friend\'s card: after the time was over, Join from the PC game arms again', /within 10 minutes/.test(await p.locator('#online-invite-pc').innerText()) && arms.at(-1) === 'derby', arms.join());
+    // The texts follow the relay's armSeconds (CM_ONLINE_PC_ARM_SECONDS), whatever it is set to: 3 minutes here.
+    armFor = 180;
+    await p.click('#online-invite-pc-go');
+    await p.waitForFunction(() => /within 3 minutes/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
+    const three = await p.locator('#online-invite-pc').innerText();
+    check('the friend\'s card: a relay set to 180 s, the card says 3 minutes', /Now, within 3 minutes: start/.test(three) && /join within 3 minutes\./.test(three) && !/10 minutes/.test(three), three);
+    armFor = 600;
     // C207: a card the friend closed (×) stays closed when the arming's time is over.
     armFor = 1;
     await p.click('#online-invite-pc-go');

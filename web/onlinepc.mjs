@@ -11,7 +11,7 @@
 //   a server on the internet, and this bridge opens no UDP port at all (no list answer, no amplification).
 // So a connection says only where it comes from. The friend arms it first, on the invite page, over IPv4 (review C128,
 // C129): POST /v1/games/<code>/pc (online.mjs) checks the game password as any join does, and arms the friend's IPv4
-// for ARM_SECONDS. The first connection from that address uses the arming up; a connection with none is closed at once.
+// for armSeconds (ARM_SECONDS unless the relay's CM_ONLINE_PC_ARM_SECONDS says otherwise). The first connection from that address uses the arming up; a connection with none is closed at once.
 //
 // Limits, in memory only (no address is logged or stored; the maps go with their time window):
 // - arming: ARMS_PER_ADDRESS calls and ARM_FAILS_PER_ADDRESS failures (an unknown code, a game that does not take PC
@@ -27,7 +27,19 @@ import { createRequire } from 'node:module';
 const WebSocket = createRequire(import.meta.url)('ws');
 
 export const PC_PORT = 6667;                          // the original's port, UDP and TCP (section 2)
-export const ARM_SECONDS = 600;                    // 10 minutes (the owner, 19 December 2026; was 2)
+// How long an arming lasts: 10 minutes by default (the owner, 19 December 2026; it was 2). The relay's
+// CM_ONLINE_PC_ARM_SECONDS changes it without a code deploy (armSecondsOf). At least 2 minutes, so the invite card's
+// "{n} minutes" is always a plural; at most 30.
+export const ARM_SECONDS = 600;
+export const ARM_SECONDS_MIN = 120;
+export const ARM_SECONDS_MAX = 1800;
+// A setting's text to the arming's seconds: whole seconds, held to ARM_SECONDS_MIN..ARM_SECONDS_MAX; anything that is
+// not a number (unset, empty, "10m") gives ARM_SECONDS.
+export function armSecondsOf(v) {
+  const s = String(v ?? '').trim();
+  if (!/^\d{1,9}$/.test(s)) return ARM_SECONDS;
+  return Math.min(ARM_SECONDS_MAX, Math.max(ARM_SECONDS_MIN, Number(s)));
+}
 export const ARM_WINDOW_MS = 10 * 60 * 1000;
 export const ARMS_PER_ADDRESS = 10;
 export const ARM_FAILS_PER_ADDRESS = 5;
@@ -95,9 +107,9 @@ export class FrameReader {
 
 // ticket(code): a plain ticket for the game (online.mjs), or null when the game is gone or takes no PC friends now.
 // relayUrl(): the relay's own WebSocket address (ws://127.0.0.1:<port>). proxyProto: read the PROXY line first (on Fly).
-// idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones).
+// idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones). armSeconds: an arming's length.
 export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxyProto = false, log = () => {},
-  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS }) {
+  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS }) {
   const arms = new Map();                             // address -> { code, until }
   const counts = new Map();                           // address -> { since, arms, fails, minute, conns, open }
   let open = 0;
@@ -134,7 +146,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
     const t = now(), r = arms.get(address);
     if (r && r.until > t && r.code !== code) return false;
     if (!r && arms.size >= MAX_ADDRESSES) { prune(); if (arms.size >= MAX_ADDRESSES) return false; }
-    arms.set(address, { code, until: t + ARM_SECONDS * 1000 });
+    arms.set(address, { code, until: t + armSeconds * 1000 });
     return true;
   }
   function takeArm(address) {
@@ -251,7 +263,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
   timer.unref();
 
   return {
-    server, mayArm, armFailed, arm,
+    server, mayArm, armFailed, arm, armSeconds,
     close() { clearInterval(timer); server.close(); },
     // Test hooks: counts only, no address.
     counts: () => ({ arms: arms.size, addresses: counts.size, open }),

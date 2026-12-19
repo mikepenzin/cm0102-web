@@ -591,11 +591,12 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // with the same password, and once the time is over the card says so (over) and asks again (the player report of 19
   // December 2026: a retry needed the link opened again, as the card stayed armed for good).
   const pcJoin = { game: undefined, state: 'ask', error: '', address: '', password: '', over: false, timer: null, armedOnce: false, armSeconds: undefined };
-  // The arming's length, as the relay says it (armSeconds of /v1/pc and of the arming; 10 minutes since the owner's
-  // decision of 19 December 2026): the card's timer and its texts follow it. Always several minutes, so "{n} minutes".
+  // The arming's length, as the relay says it (armSeconds of /v1/pc and of the arming: the relay's
+  // CM_ONLINE_PC_ARM_SECONDS, 120 to 1800, 600 by default): the card's timer and its texts follow it. The relay holds it
+  // to 2 minutes at least, so the texts' "{n} minutes" is always a plural.
   const ARM_SECONDS_DEFAULT = 600;
   const armSecs = (s) => (Number(s) > 0 ? Number(s) : ARM_SECONDS_DEFAULT);
-  const pcMinutes = () => Math.max(1, Math.round(armSecs(pcJoin.armSeconds ?? pcInfo?.armSeconds) / 60));
+  const pcMinutes = () => Math.max(2, Math.floor(armSecs(pcJoin.armSeconds ?? pcInfo?.armSeconds) / 60));   // whole minutes, never more than it is
   const pcErrorText = (e) => ({
     wrong_password: t('Wrong password'), too_many_attempts: t('Too many wrong passwords, try again in a minute'),
     pc_ipv6: t('This connection reaches us by IPv6 only, and the PC game needs IPv4. Use CM01/02.app Link below.'),
