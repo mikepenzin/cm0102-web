@@ -27,12 +27,11 @@ this is the order the orchestrator follows with both sites running different cod
 
 - **dockerd often fails the first try** in the session (the image build or the push): run the command again before
   looking for a cause.
-- **dockerd can be gone by the promote** when hours pass after the preview (19 December 2026: `--promote` printed
-  "dockerd did not start" and exited 0 with the live site unchanged). Before `--promote`, run `docker info`; if it fails,
-  start containerd, wait until `/run/containerd/containerd.sock` answers, then dockerd, and log in to registry.fly.io.
-  After every deploy, read `version.json` of the site and compare the release, not the exit code.
-- **The promote is its own command**, never chained after the preview deploy. Auto mode may block it; the owner then
-  allows that exact command once.
+- **A step can exit 0 and change nothing.** Check each step's result where it shows (the site's `version.json`, the
+  release it names), never the exit code alone. Before a step that needs a tool or daemon, check it still runs: a long
+  session loses them between steps.
+- **Each step that changes a live site is its own command**, never chained after another. A blocked one waits for the
+  owner's allowance of that exact command.
 - **The relay is its own app**, deployed first when the page needs it: skill `online-play`.
 - Secrets (`CM_ONLINE_SECRET`, Fly tokens) are set by the owner, never through a session.
 - A cloud deploy stops at `engine-guard.sh` when engine files changed: add `--build-engine`.

@@ -21,6 +21,9 @@ it? Anything is a finding. Every feature has a check that shows it on screen (sk
 removing it fails the checks. (Lesson of 7 December 2026: the Bosman 0.8.1 update replaced this fork's 4th column of
 hidden attributes with the original's same-named option, and nothing stopped it.)
 
+What a player or the owner is told about the site (where a control is, what it does, who has it) comes from the code,
+read for that answer, never from memory or a summary.
+
 Function map names (`docs/research/function-map/`) are hints. Before a spec, research claim or code change relies on a function of the original, read that function's code and cite its address in the doc.
 
 Every change is reviewed before it reaches main. Work on your own `claude/<topic>` branch; the only push to main you

@@ -439,8 +439,8 @@ The Bosman Edition Options screen in the game. It opens from the start screen an
 _Avoid_: preferences, settings menu
 
 **Patches tab**:
-The tab of the page's Settings window that lists the game options with a key in `web/features.js` (the fifth field of their row in `web/settings.js` GROUPS), such as Contract back or Board allows any fee, without the group headings. The Options tab beside it lists the options without a key, under their group headings (Game, Transfers, …). When telling a player where an option is, look up its row: a key means Settings → Patches, and Club Legends only until its early access day.
-_Avoid_: Settings → Transfers (for a keyed option), the Options tab (for a keyed option)
+The tab of the page's Settings window that lists the options whose row in `web/settings.js` GROUPS has a feature key (its fifth field), without group headings. The Options tab lists the others, under their group headings.
+_Avoid_: naming an option's group as the place a player finds it
 
 **Assistant selection**:
 The assistant manager picks the player's team, from the Assistant drop-down on the squad screen (0.3.0, #12): best team, most match-fit team or under-21 team. It scores each player by the average of the key shown attributes for the position times positional fit, and finds the eleven with the highest total (0.3.1).
