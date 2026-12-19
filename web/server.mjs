@@ -31,7 +31,7 @@ import { cloudFromEnv, coffeeFromEnv } from './cloud.mjs';
 import { createLibrary } from './library.mjs';
 import { createBackgrounds } from './backgrounds.mjs';
 import { createShares } from './shares.mjs';
-import { createOnlinePass } from './onlinepass.mjs';
+import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
 import { createEarly, isEarly, todayUTC, validDay } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, statsStore } from './stats.mjs';
@@ -283,7 +283,8 @@ export function reportingEndpoints(origin) {
   return `default="${at}", crash-reporting="${at}"`;
 }
 
-async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t) }) {
+async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, supportToken = null, library, backgrounds, early, draw, release = () => null, log = (t) => console.log(t),
+  onlineRunning = null }) {
   const path = url.pathname;
   if (path === '/api/crash') { await crashRoute(req, res, { stats, release }); return; }
   const user = await liveUser(cloud, req);
@@ -390,12 +391,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const admin = (adminToken && bearer === adminToken) || (user && admins.has(String(user.email).toLowerCase()));
-  // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
-  // developer's session, web/README.md "Support token").
+  // The support token (CM_SUPPORT_TOKEN): reads the error reports, sets their state and reads the online-running count
+  // (the relay's deploy guard, from a cloud session), nothing else (web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
   if (support && !(((req.method === 'GET' || path === '/api/admin/report-save') && (path === '/api/admin/errors' || path === '/api/admin/report' || path === '/api/admin/report-save'))
-    || (req.method === 'PUT' && path === '/api/admin/errors'))) {
-    req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
+    || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
+    req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
@@ -486,6 +487,15 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (body.day !== null && !validDay(body.day)) { json(res, 400, { error: 'day: a day YYYY-MM-DD, or null to open it now' }); return; }
     try { json(res, 200, { features: list(await early.set(String(body.key ?? ''), body.day)), today: todayUTC() }); }
     catch (err) { json(res, err.status ?? 500, { error: err.message }); }
+    return;
+  }
+  if (path === '/api/admin/online-running' && req.method === 'GET') {
+    // How many games a restart of online play's relay would end (onlinepass.mjs askRunning; the relay's deploy guard,
+    // web/deploy/online/deploy.sh). Counts only.
+    req.resume();
+    if (!onlineRunning) { json(res, 404, { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)' }); return; }
+    const r = await onlineRunning();
+    json(res, r.status, r.body);
     return;
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
@@ -639,7 +649,7 @@ export function hopFromEnv(env) {
 }
 
 export function createApp({ hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -677,7 +687,7 @@ export function createApp({ hopUrl = null, yearInvite = true, channel = null, ma
       if (stats && (url.pathname === '/api/crash' || url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
         // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
-        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log,
+        statsRoute(req, res, url, { stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, draw, log, onlineRunning,
           release: () => { try { return released.release ?? releaseOf(inv); } catch { return null; } } }).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
@@ -1177,7 +1187,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const server = createApp({ asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
-    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass, onlineUrl: /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '') ? process.env.CM_ONLINE_URL.replace(/\/+$/, '') : null, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null, hopUrl: hopFromEnv(process.env),
+    adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
+    onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
+      ? () => askRunning({ secret: process.env.CM_ONLINE_SECRET, onlineUrl: process.env.CM_ONLINE_URL }) : null,
+    onlineUrl: /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '') ? process.env.CM_ONLINE_URL.replace(/\/+$/, '') : null, early, move, publicUrl: process.env.CM_PUBLIC_URL ?? null, hopUrl: hopFromEnv(process.env),
     // A shared year card's short link (yearlink.mjs, made above): its figures kept 90 days in the store.
     yearLink, linkDownload: createLinkDownload({ log: (t) => console.log(t) }) });
   server.listen(port, host, () => console.log(`open http://${host}:${port} in Chrome`));

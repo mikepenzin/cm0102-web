@@ -28,6 +28,12 @@ play's relay". This skill is the map, the order of a deploy and the traps.
   `UNLIST_RETRY_MS`); never show a state the server has not confirmed.
 - **Passwords:** the game's password and the managers' passwords are the game's own; a career's places stay its
   managers'.
+- **A PC friend's join window**: "Join from the PC game" arms the friend's address for `CM_ONLINE_PC_ARM_SECONDS` on
+  `cm0102-online` (onlinepc.mjs `armSecondsOf`: whole seconds, 120 to 1800, 600 when unset or not a number); `/v1/pc`
+  and the arming give it as `armSeconds`, and the card's timer and its "{n} minutes" texts follow it, so a change needs no
+  code deploy: `web/deploy/online/deploy.sh --wait secrets set CM_ONLINE_PC_ARM_SECONDS=<seconds>` (setting it restarts the
+  relay's machine, which ends running games: hence the guard). One click still lets one connection in, from that
+  address, for that game.
 - **Host away** (`HOST_AWAY_SECONDS` 600, online.mjs): the relay keeps the human managers; the host resumes with its
   byte counts. A reload or a relay restart: the host registers again with its code and token (kept in the browser,
   `cm0102-online-codes`); a restart ends the running games.
@@ -44,8 +50,14 @@ Game to a player who may not host (`net_web.c`). A new part of online play is a 
 
 1. **The relay first** when the page sends new fields: an old relay ignores unknown fields, so a new page on an old
    relay still works; a new relay never has to wait for the page.
-2. Relay: `node web/deploy/online/stage.mjs && (cd web/deploy/online/stage && fly deploy)`. Docker Hub can answer 429
-   on the node base image: retry after a couple of minutes.
+2. Relay, through its guard: `web/deploy/online/deploy.sh deploy` (it stages and runs `fly deploy`; options after
+   `deploy` go to `fly deploy`). A relay deploy, or `fly secrets set` on it, restarts its one machine and ends every
+   running game; a site deploy ends none. The guard asks the live relay how many games run (the site's
+   `GET /api/admin/online-running`, which asks the relay's `GET /v1/running` with a key made from `CM_ONLINE_SECRET`;
+   counts only) and refuses while any does: `--wait` asks every minute until none (`--timeout <minutes>`, 120),
+   `--force` goes on. A game runs while a human manager (a PC friend too) is connected to it, its host there or away; a
+   host alone is not counted (it registers again after a restart). Docker Hub can answer 429 on the node base image:
+   retry after a couple of minutes.
 3. Then the site (skill `deploy-preview-and-live`).
 4. `CM_ONLINE_ORIGINS` (on `cm0102-online`) must list every page address that calls it, the preview's included
    (`https://preview.cm0102.app`), or its WebSocket is refused.

@@ -7,7 +7,7 @@ import net from 'node:net';
 import WebSocket from 'ws';
 import { createOnline } from '../online.mjs';
 import { signPass, signPcPass, createOnlinePass, verifyPcPass } from '../onlinepass.mjs';
-import { ARM_FAILS_PER_ADDRESS, ARM_SECONDS, ARMS_PER_ADDRESS, CONNS_PER_ADDRESS, FrameReader, MAX_ADDRESSES,
+import { ARM_FAILS_PER_ADDRESS, ARM_SECONDS, ARM_SECONDS_MAX, ARM_SECONDS_MIN, ARMS_PER_ADDRESS, armSecondsOf, CONNS_PER_ADDRESS, FrameReader, HELLO_MAX, MAX_ADDRESSES,
   createPcBridge, ipv4Of, parseProxyV1 } from '../onlinepc.mjs';
 
 const VECTORS = JSON.parse(readFileSync(new URL('../../tests/online/vectors/game-packets.json', import.meta.url), 'utf8'));
@@ -62,6 +62,48 @@ test('arming limits: tries and failures per address, one game at a time, single 
   } finally { b.close(); }
 });
 
+test('the arming lasts 10 minutes (the owner, 19 December 2026): 5 minutes on, it still holds the address', () => {
+  assert.equal(ARM_SECONDS, 600);
+  let t = 0;
+  const b = createPcBridge({ ticket: () => null, relayUrl: () => '', now: () => t });
+  try {
+    assert.equal(b.arm('81.2.69.4', 'AAAAAAAA'), true);
+    t += 5 * 60 * 1000;
+    assert.equal(b.arm('81.2.69.4', 'BBBBBBBB'), false, '5 minutes on: still armed for its game');
+    t += 5 * 60 * 1000;
+    assert.equal(b.arm('81.2.69.4', 'BBBBBBBB'), true, '10 minutes on: over');
+  } finally { b.close(); }
+});
+
+test('CM_ONLINE_PC_ARM_SECONDS: whole seconds from 120 to 1800; anything else is the default, 600', () => {
+  assert.deepEqual([ARM_SECONDS, ARM_SECONDS_MIN, ARM_SECONDS_MAX], [600, 120, 1800]);
+  for (const [v, want] of [[undefined, 600], ['', 600], ['300', 300], [' 180 ', 180], ['120', 120], ['1800', 1800], ['30', 120], ['0', 120],
+    ['99999', 1800], ['10m', 600], ['-60', 600], ['3.5', 600], ['abc', 600], [null, 600], [240, 240]]) assert.equal(armSecondsOf(v), want, String(v));
+  let t = 0;
+  const b = createPcBridge({ ticket: () => null, relayUrl: () => '', now: () => t, armSeconds: 180 });
+  try {
+    assert.equal(b.armSeconds, 180);
+    assert.equal(b.arm('81.2.69.5', 'AAAAAAAA'), true);
+    t += 179 * 1000;
+    assert.equal(b.arm('81.2.69.5', 'BBBBBBBB'), false, 'still armed at 179 s');
+    t += 1000;
+    assert.equal(b.arm('81.2.69.5', 'BBBBBBBB'), true, 'over at 180 s');
+  } finally { b.close(); }
+});
+
+test('the relay\'s setting reaches /v1/pc and the arming\'s answer', async () => {
+  const s = await start({ armSeconds: '180' });
+  try {
+    assert.equal((await s.call('GET', '/v1/pc')).body.armSeconds, 180);
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.deepEqual((await s.call('POST', `/v1/games/${g.code}/pc`, {})).body, { address: '203.0.113.7', armSeconds: 180 });
+    h.ws.terminate();
+  } finally { s.stop(); }
+  const bad = await start({ armSeconds: 'ten' });
+  try { assert.equal((await bad.call('GET', '/v1/pc')).body.armSeconds, 600, 'not a number: the default'); } finally { bad.stop(); }
+});
+
 test('memory: the counts are capped and pruned', () => {
   let t = 0;
   const b = createPcBridge({ ticket: () => null, relayUrl: () => '', now: () => t });
@@ -78,7 +120,7 @@ test('memory: the counts are capped and pruned', () => {
 // --- The relay with the bridge ---
 async function start(o = {}) {
   const online = createOnline({ secret: SECRET, origins: ['https://cm0102.app'], trustProxy: o.trustProxy ?? false, log: () => {},
-    pc: { address: '203.0.113.7', arm: 'https://pc.online.example', proxyProto: o.proxyProto ?? false, limits: o.limits ?? {} } });
+    pc: { address: '203.0.113.7', arm: 'https://pc.online.example', proxyProto: o.proxyProto ?? false, limits: o.limits ?? {}, armSeconds: o.armSeconds } });
   await new Promise((r) => online.server.listen(0, '127.0.0.1', r));
   await new Promise((r) => online.pc.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${online.server.address().port}`;
@@ -160,6 +202,27 @@ test('arming: the password is checked, refusals count toward the guess limit, IP
     assert.equal((await v6.call('POST', `/v1/games/${(await v6.register({ plainPc: true })).code}/pc`, {}, { 'Fly-Client-IP': '81.2.69.161' })).body.error,
       'plain_not_allowed', 'a game whose host did not turn it on');
   } finally { v6.stop(); }
+});
+
+test('an arming 5 minutes old still lets the game\'s connection in; one 10 minutes old does not', async () => {
+  let skew = 0;
+  const s = await start({ limits: { now: () => Date.now() + skew } });   // the bridge's clock only: the game itself stays fresh
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    skew = 5 * 60 * 1000;
+    const pc = await s.game();
+    await until(() => h.texts.length === 1, 'the open line, 5 minutes on');
+    assert.deepEqual(h.texts[0], { t: 'open', ch: 0, plain: true });
+    pc.s.end();
+    await until(() => h.texts.some((m) => m.t === 'close' && m.ch === 0), 'the host is told');
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    skew += ARM_SECONDS * 1000;
+    const late = await s.game();
+    await until(() => late.closed, 'the arming is over');
+    h.ws.terminate();
+  } finally { s.stop(); }
 });
 
 test('a connection with no arming is closed at once; an armed one joins once, as a plain channel', async () => {
@@ -343,6 +406,31 @@ test('a PC Bosman Edition by address: its join block is answered here, and it jo
     await until(() => h.bytes.length === 1 + p.length, 'the click');
     assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), p]), 'the join block never reaches the host');
     assert.equal(pc.closed, false);
+    pc.s.end();
+    h.ws.terminate();
+  } finally { s.stop(); }
+});
+
+// Since 19 December 2026 a joiner's block names its display mode ("display=classic" or "display=wide", net_core.c hello).
+// The longest such block (a version of 31 characters, a password of 71, net_core.c's limits) still fits HELLO_MAX, and
+// the bridge takes it out as before: the channel goes on as a plain one, which the host lays out as Classic.
+test('a PC Bosman Edition by address: the longest join block with its display line is answered too', async () => {
+  const s = await start();
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    const pc = await s.game();
+    const block = `BOSMAN HELLO 1\nversion=${'9'.repeat(31)}\npassword=${'p'.repeat(71)}\ndisplay=classic\n\n`;
+    assert.ok(block.length < 192 && block.length <= HELLO_MAX, 'within net_core.c\'s block and the bridge\'s limit');
+    pc.s.write(Buffer.from(block, 'latin1'));
+    await until(() => pc.got.toString('latin1') === 'BOSMAN OK\n', 'the answer to the join block');
+    await until(() => h.texts.length === 1, 'the open line');
+    assert.deepEqual(h.texts[0], { t: 'open', ch: 0, plain: true });
+    const p = pkt('CLICK 1');
+    pc.s.write(p);
+    await until(() => h.bytes.length === 1 + p.length, 'the click');
+    assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), p]), 'the join block never reaches the host');
     pc.s.end();
     h.ws.terminate();
   } finally { s.stop(); }

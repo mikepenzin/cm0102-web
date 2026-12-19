@@ -33,6 +33,9 @@ this is the order the orchestrator follows with both sites running different cod
   loses them between steps.
 - **Each step that changes a live site is its own command**, never chained after another. A blocked one waits for the
   owner's allowance of that exact command.
-- **The relay is its own app**, deployed first when the page needs it: skill `online-play`.
+- **The relay is its own app**, deployed first when the page needs it: skill `online-play`. A deploy of the site (main or
+  preview) ends no online game; a deploy of the relay, or `fly secrets set` on it, restarts its one machine and ends
+  every running game. So the relay goes only through its guard, `web/deploy/online/deploy.sh` (`--wait` waits until no
+  game runs, `--force` ends them; never `fly deploy` or `fly secrets set` on `cm0102-online` by hand).
 - Secrets (`CM_ONLINE_SECRET`, Fly tokens) are set by the owner, never through a session.
 - A cloud deploy stops at `engine-guard.sh` when engine files changed: add `--build-engine`.

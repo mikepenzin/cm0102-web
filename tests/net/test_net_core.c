@@ -18,6 +18,32 @@ static uint32_t loopback(void) { return htonl(0x7f000001u); }
 /* Polls f until it gives something other than "would block", at most about two seconds. */
 #define POLL(expr, r) do { for (int t_ = 0; t_ < 2000; t_++) { r = (expr); if (r >= 0 || nc_error() != HN_WOULDBLOCK) break; usleep(1000); } } while (0)
 
+/* The join block's display line (2026-12-19): a joiner tells the host its mode. The route hook gives the joiner's
+ * connect one end of a socket pair; the host's end has "BOSMAN OK" waiting, and then holds the joiner's block. */
+static hn_sock route_end, host_end;
+static int route_pair(uint32_t addr, uint16_t port, intptr_t *s)
+{
+    (void)addr, (void)port;
+    *s = (intptr_t)route_end;
+    return 1;
+}
+
+static void join_block(int classic, char *out, size_t room)
+{
+    out[0] = 0;
+    if (hn_pair(&route_end, &host_end) < 0) return;
+    hn_send(host_end, "BOSMAN OK\n", 10);
+    nc_set_classic(classic);
+    uint32_t j = nc_socket(2, 1);
+    int r = nc_connect(j, htonl(0xc0000201u), 6667);
+    usleep(20000);
+    long n = hn_recv(host_end, out, room - 1);
+    out[n > 0 ? n : 0] = 0;
+    if (r != 0) out[0] = 0;
+    nc_close(j);
+    hn_close(host_end);
+}
+
 static uint32_t tcp(void)
 {
     uint32_t s = nc_socket(2, 1);
@@ -286,6 +312,21 @@ int main(void)
     for (int i = 0; i < n; i++) {
         CHECK(ad[i] && ad[i] != loopback(), "adapter %d", i);
         CHECK((bc[i] | ad[i]) == bc[i], "broadcast %d covers the address", i);
+    }
+
+    /* A joiner's block names its display mode; the host's version and password lines are as before. */
+    {
+        static const NcHooks route_hooks = {.route = route_pair};
+        nc_set_hooks(&route_hooks);
+        nc_set_identity("1.0", "", "pw");
+        char block[256];
+        join_block(1, block, sizeof block);
+        CHECK(!strcmp(block, "BOSMAN HELLO 1\nversion=1.0\npassword=pw\ndisplay=classic\n\n"),
+              "a joiner in Classic mode says display=classic: [%s]", block);
+        join_block(0, block, sizeof block);
+        CHECK(!strcmp(block, "BOSMAN HELLO 1\nversion=1.0\npassword=pw\ndisplay=wide\n\n"),
+              "a joiner in Widescreen mode says display=wide: [%s]", block);
+        nc_set_hooks(NULL);
     }
 
     free(body);

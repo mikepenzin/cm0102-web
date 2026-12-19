@@ -50,6 +50,21 @@ const verify = (kind, use) => (secret, pass, now = Date.now()) => {
   return given.length === want.length && timingSafeEqual(given, want) ? account : null;
 };
 export const signPass = sign('p1', 'pass'), verifyPass = verify('p1', 'pass');
+// The site's key for the relay's GET /v1/running (how many games a relay restart would end; the deploy guard,
+// web/deploy/online/deploy.sh): from CM_ONLINE_SECRET, never the secret itself on the wire.
+export const runningToken = (secret) => b64(keyed(secret, 'running', 'v1'));
+// The site asks the relay (onlineUrl, CM_ONLINE_URL) how many games are running: { status, body } for the admin route
+// GET /api/admin/online-running (server.mjs). The body is the relay's counts only.
+export async function askRunning({ secret, onlineUrl, fetchFn = fetch, timeoutMs = 10000 }) {
+  if (!secret || !onlineUrl) return { status: 404, body: { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)' } };
+  try {
+    const r = await fetchFn(`${onlineUrl.replace(/\/+$/, '')}/v1/running`, { headers: { Authorization: `Bearer ${runningToken(secret)}` },
+      signal: AbortSignal.timeout(timeoutMs) });
+    const j = await r.json().catch(() => null);
+    if (r.ok && Number.isInteger(j?.running)) return { status: 200, body: { running: j.running, games: j.games, hosts: j.hosts, managers: j.managers } };
+    return { status: 502, body: { error: `the relay answered ${r.status}` } };
+  } catch { return { status: 502, body: { error: 'the relay did not answer' } }; }
+}
 export const signListPass = sign('l1', 'list'), verifyListPass = verify('l1', 'list');
 export const signPcPass = sign('c1', 'pc'), verifyPcPass = verify('c1', 'pc');
 
