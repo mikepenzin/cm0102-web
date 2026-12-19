@@ -3,8 +3,13 @@
 // films play on, so the game code is ours and the game ends with the film. Everything else is the live site's: the
 // page, the engine and the game files (kept on disk, so the second page and the next run do not download them again).
 // Three answers are not the live site's: /api/me (a role from the video-role cookie: "host" is a Club Legend, who
-// may host; anyone else is a free player), /api/online/host-pass (signed with this relay's secret) and /files.json
-// (its "online" line is the local relay).
+// may host; "member" a Squad Player, Membership and no early access, for the Squad Hub film; anyone else is a free
+// player), /api/online/host-pass (signed with this relay's secret) and /files.json (its "online" line is the local relay).
+// The member is made up (member@example.com) and has no account on the live site: the mirror sends none of its account's
+// calls there. Its Cloud Saves, and every other call of an account (/api/saves, tactics, data sets, the draw, the
+// statistics), are refused here (401), as for a session that ended: the page stops its sync and shows nothing of it in
+// Squad Hub. What Squad Hub gives a member (the full Scout, Staff, Clubs, a player's tabs) the page decides from /api/me
+// alone (scout.js scoutAccess: user.cloud) and reads from the save in the browser, so nothing else is faked for it.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +41,12 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
   site.on('request', async (req, res) => {
     try {
       const url = new URL(req.url, base);
-      const role = /(^|;\s*)video-role=host\b/.test(req.headers.cookie ?? '') ? 'host' : 'friend';
+      const role = /(^|;\s*)video-role=(host|member)\b/.exec(req.headers.cookie ?? '')?.[2] ?? 'friend';
+      // The member's calls of an account: not to the live site (the library's and the backgrounds' lists are public).
+      if (role === 'member' && url.pathname.startsWith('/api/') && url.pathname !== '/api/me'
+        && !(req.method === 'GET' && /^\/api\/(library|backgrounds)(\/|$)/.test(url.pathname))) {
+        return send(res, 401, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify({ error: 'not signed in (video mirror)' })));
+      }
       if (url.pathname === '/api/online/host-pass') {
         return send(res, 200, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify({ pass: signPass(SECRET, 'host'), ...(pc ? { pcPass: signPcPass(SECRET, 'host') } : {}), expireSeconds: 3600 })));
       }
@@ -44,7 +54,9 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
         const up = await fetchUp('/api/me'); const me = await up.json();
         const out = role === 'host'
           ? { ...me, user: { email: 'host@example.com', level: 'legend', cloud: true }, early: { ...(me.early ?? {}), legend: true } }
-          : me;
+          : role === 'member'
+            ? { ...me, user: { email: 'member@example.com', level: 'squad', cloud: true }, early: { ...(me.early ?? {}), legend: false } }
+            : me;
         return send(res, 200, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(out)));
       }
       if (url.pathname === '/files.json') {
