@@ -51,3 +51,58 @@ the fix), on main. Page only (web/onlineui.js), online play: code review with a 
 - online-check on f317c088, with the probe above added: every branch check ok, the probe FAIL (C207).
 - CI had no run for this head at the time of review.
 - Not run here: pc_e2e, invitecard-check, tour-check (the author's), and screens for de/nl/fr.
+
+### Reviewer note (2026-12-19 14:00 UTC): full review of the bridge commits 6e9c5766 and b77fe209 (web/onlinepc.mjs)
+
+Branch head b77fe209. **No findings.** C207 (the page) is still open; its fix comes as a later head.
+
+- **The state machine** (onlinepc.mjs, connection handler):
+  - After takeArm, `first` is an empty Buffer. A Buffer is truthy even when empty, so `if (first) return firstBytes(d)`
+    holds until openRelay.
+  - firstBytes compares against the tag only for as many bytes as have come. Any other first byte opens the relay at
+    once with those bytes, so the standard game is never held up by data it sends.
+  - A whole block (up to its blank line, within HELLO_MAX 256) is answered with "BOSMAN OK\n" and removed. Bytes after
+    it go on to the relay.
+  - A block that grows past 256 bytes, or never ends, closes the connection: proxyMs after the 500 ms wait, by the
+    re-armed timer.
+  - With no byte within helloWaitMs, the relay opens empty. That timer and the second one are cleared in openRelay
+    and in end().
+  - The `if (code) return;` branch cannot be reached: openRelay sets `ws` synchronously or ends.
+- **A Bosman desktop on a plain channel:**
+  - The joiner's sock gets `control` at nc_connect (net_core.c:940).
+  - PING and QUIT go only from accepted socks, the host side (:477-485, :517), and KICK is the host's. So a joiner sends
+    a control packet only as a PONG to a PING (control_arrived :381-384).
+  - A plain channel gets none (hello 0, :759-763). So the joiner sends nothing extra into the host's game stream.
+  - The host sees `open … plain: true` (the new test checks it), so display_plain_joiner and groups give it the classic
+    layout and 3 columns (the pc-profile-nationality change).
+- **The password:** the block's `password=` is not checked here. The game password was checked when the address was
+  armed (POST /v1/games/<code>/pc). No connection gets past takeArm without an arming, and an arming is for one game
+  and one address. No weaker than the standard game's path.
+- **3.9.68:** the standard game sends nothing first (the bridge's comment cites the network research, section 3), so
+  its relay opens 500 ms later than before. That is well within the joiner's own connect wait, and a 3.9.68 that sent
+  first would open it at once.
+- **Deploy order:** onlinepc.mjs runs in the online server (online.mjs), and the page part (C207) does not depend on
+  it. Either order works. The bridge must be live before a desktop can join by address.
+- **What a player can no longer see or do:** nothing. A Bosman desktop joining by address was closed before; now it
+  joins.
+
+### Two notes, not findings
+
+- **A join block that arrives after the 500 ms wait** is sent on to the host as game bytes (first is null by then).
+  FrameReader then reads it as a malformed length and closes, which is the old failure. The wait starts once the PROXY
+  line is read, and the desktop sends its block right after connect. So only a joiner whose block takes over 500 ms
+  to reach the app is hit. That is rare near a Fly edge, but possible on a slow line.
+  - A cheap hardening: while nothing has gone to the relay yet, still take a block that begins with HELLO_TAG.
+  - Or answer "BOSMAN OK" only up to the joiner's own 8 s wait.
+  - The author may decide.
+- **A widescreen desktop joiner now gets the classic layout** from the host: it is a plain channel, as the standard
+  game. A widescreen Bosman joiner draws those screens in its own window. Whether that looks right on a widescreen
+  desktop has not been seen (the author ran no real desktop), so check it on the first real run.
+
+### Checks (this note)
+
+- onlinepc.test.js on b77fe209: 15 pass, 0 fail.
+- Fail-first: the same test with f317c088's onlinepc.mjs, "its join block is answered here…" not ok (14 pass, 1 fail).
+- npm test on b77fe209: 1019 pass, 0 fail.
+- CI had no run for b77fe209 at the time of review.
+- pc_e2e and the online tests are the author's.
