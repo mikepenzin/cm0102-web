@@ -21,7 +21,7 @@ const W = 1920, H = 1080, VW = 1280, VH = 800;
 const FRAME = { left: (W - VW) / 2, top: 60 };
 const INTRO = 3.8, SLOGAN = 3.6, OUTRO = 3.6, ENTER = 0.45;
 // The slogan of every film, on a card just before the end logo (the owner, 19 December 2026). CM_VIDEO_SLOGAN names another.
-export const SLOGAN_TEXT = process.env.CM_VIDEO_SLOGAN || 'Your club. Your legend. Right in your browser.';
+export const SLOGAN_TEXT = process.env.CM_VIDEO_SLOGAN || 'The legendary game. Right in your browser.';
 // The site's own logo (web/icon.svg), drawn inline on the title card and the end card.
 const LOGO = `<svg id="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="190" height="190"><defs><clipPath id="lg"><rect width="512" height="512" rx="104"/></clipPath></defs><g clip-path="url(#lg)"><rect width="512" height="512" fill="#0f6b3c"/><g fill="#128046"><rect x="0" y="0" width="64" height="512"/><rect x="128" y="0" width="64" height="512"/><rect x="256" y="0" width="64" height="512"/><rect x="384" y="0" width="64" height="512"/></g><g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"><path d="M256 84v344"/><circle cx="256" cy="256" r="92"/></g><circle cx="256" cy="256" r="16" fill="#ffffff"/></g></svg>`;
 export const MUSIC_VOLUME = 0.6, MUSIC_FADE_IN = 0.5, MUSIC_FADE_OUT = 4;
