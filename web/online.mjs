@@ -93,7 +93,7 @@ const MESSAGES = {
   unavailable: ['Online games are not available now, try again later', 503], forbidden: ['Not allowed from this site', 403],
   no_list_pass: ['Listing a game in Open games is not open to you yet', 403],
   game_full: ['The game has all the players its host wants', 409], code_in_use: ['This game code is hosted now', 409],
-  pc_ipv6: ['Joining from the PC game needs an IPv4 connection', 409], pc_busy: ['Someone at this internet address is joining from the PC game now, try again in 2 minutes', 409],
+  pc_ipv6: ['Joining from the PC game needs an IPv4 connection', 409], pc_busy: [`Someone at this internet address is joining from the PC game now, try again in ${ARM_SECONDS / 60} minutes`, 409],
   pc_too_many: ['Too many tries from this internet address, try again in 10 minutes', 429],
 };
 

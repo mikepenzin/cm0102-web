@@ -699,13 +699,13 @@ try {
   // friend's invite card offers Join from the PC game first (the game password, then the address), Link after it.
   {
     const PC_EARLY = { 'online-pc-address': LATER };
-    let armFor = 120;                                  // the arming's seconds the stand-in relay answers
+    let armFor = 600;                                  // the arming's seconds the stand-in relay answers
     let armDelay = 0;                                  // ms before the stand-in relay answers an arming
     const lobby = (arms) => async (r) => {
       const u = new URL(r.request().url());
       const body = (status, b) => r.fulfill({ status, contentType: 'application/json', headers: { 'x-bosman-api': '1', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-Bosman-Api' }, body: JSON.stringify(b) });
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'GET, POST' } });
-      if (u.pathname === '/v1/pc') return body(200, { address: '203.0.113.7', arm: 'https://pc.online.example.com', armSeconds: 120 });
+      if (u.pathname === '/v1/pc') return body(200, { address: '203.0.113.7', arm: 'https://pc.online.example.com', armSeconds: 600 });
       if (u.pathname === '/v1/games/K7M2Q9RT') return body(200, { game: { code: 'K7M2Q9RT', name: 'Sunday', password: true, pcAddress: true } });
       if (u.pathname === '/v1/games/K7M2Q9RT/pc') {
         const pw = JSON.parse(r.request().postData() || '{}').password;
@@ -804,11 +804,11 @@ try {
     await p.click('#online-invite-pc-go');
     await p.waitForFunction(() => /203\.0\.113\.7/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
     const armed = await p.locator('#online-invite-pc').innerText();
-    check('the friend\'s card: armed, it says what to type in the game within 2 minutes', /within 2 minutes/.test(armed) && /type 203\.0\.113\.7 and click Join/.test(armed), armed);
+    check('the friend\'s card: armed, it says what to type in the game within 10 minutes (the relay\'s armSeconds)', /within 10 minutes/.test(armed) && /type 203\.0\.113\.7 and click Join/.test(armed), armed);
     check('the friend\'s card: armed, it no longer says this page joins', !/goes to it by itself/.test(await p.locator('#online-invite').innerText()));
     if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-pc-friend-armed.png') });
     // A retry needs no link opened again (the player report of 19 December 2026): an arming is used by one connection and
-    // lasts 2 minutes, so the armed card keeps Join from the PC game, which arms again with the same password; once the
+    // lasts 10 minutes, so the armed card keeps Join from the PC game, which arms again with the same password; once the
     // arming's time is over, the card says so and offers it again.
     check('the friend\'s card: armed, Join from the PC game is still there, for another try', await p.locator('#online-invite-pc-go').count() === 1
       && /Not connected\?/.test(armed), armed);
@@ -818,16 +818,16 @@ try {
     await p.waitForFunction((n) => document.getElementById('online-invite-pc') && !document.getElementById('online-invite-pc-go')?.disabled, before).catch(() => {});
     await p.waitForTimeout(300);
     check('the friend\'s card: another try arms again with the same password, no new link', arms.length === before + 1 && arms.at(-1) === 'derby'
-      && /within 2 minutes/.test(await p.locator('#online-invite-pc').innerText()), arms.join());
+      && /within \d+ minutes/.test(await p.locator('#online-invite-pc').innerText()), arms.join());
     await p.waitForFunction(() => /are over/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 4000 }).catch(() => {});
     const over = await p.locator('#online-invite-pc').innerText();
     check('the friend\'s card: once the arming\'s time is over, it says so and offers Join from the PC game again',
-      /Not joined yet\? The 2 minutes are over/.test(over) && !/within 2 minutes: start/.test(over) && await p.locator('#online-invite-pc-go').count() === 1, over);
+      /Not joined yet\? The \d+ minutes are over/.test(over) && !/within \d+ minutes: start/.test(over) && await p.locator('#online-invite-pc-go').count() === 1, over);
     if (await p.locator('#online-invite-pc-password').count()) await p.fill('#online-invite-pc-password', 'derby');
-    armFor = 120;
+    armFor = 600;
     await p.click('#online-invite-pc-go');
-    await p.waitForFunction(() => /within 2 minutes/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
-    check('the friend\'s card: after the time was over, Join from the PC game arms again', /within 2 minutes/.test(await p.locator('#online-invite-pc').innerText()) && arms.at(-1) === 'derby', arms.join());
+    await p.waitForFunction(() => /within 10 minutes/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
+    check('the friend\'s card: after the time was over, Join from the PC game arms again', /within 10 minutes/.test(await p.locator('#online-invite-pc').innerText()) && arms.at(-1) === 'derby', arms.join());
     // C207: a card the friend closed (×) stays closed when the arming's time is over.
     armFor = 1;
     await p.click('#online-invite-pc-go');
@@ -835,7 +835,7 @@ try {
     await p.click('#online-invite-close');
     await p.waitForTimeout(2500);
     check('the friend\'s card: a card closed with × stays closed when the arming\'s time is over (C207)', await p.locator('#online-invite').isHidden());
-    armFor = 120;
+    armFor = 600;
     // A card closed with × while Join from the PC game waits for its answer stays closed when the answer comes, a good
     // one or a refusal (the follow-up to C207).
     for (const [pw, what] of [['derby', 'armed'], ['wrong', 'refused']]) {

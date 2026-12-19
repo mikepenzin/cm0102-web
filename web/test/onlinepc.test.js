@@ -62,6 +62,19 @@ test('arming limits: tries and failures per address, one game at a time, single 
   } finally { b.close(); }
 });
 
+test('the arming lasts 10 minutes (the owner, 19 December 2026): 5 minutes on, it still holds the address', () => {
+  assert.equal(ARM_SECONDS, 600);
+  let t = 0;
+  const b = createPcBridge({ ticket: () => null, relayUrl: () => '', now: () => t });
+  try {
+    assert.equal(b.arm('81.2.69.4', 'AAAAAAAA'), true);
+    t += 5 * 60 * 1000;
+    assert.equal(b.arm('81.2.69.4', 'BBBBBBBB'), false, '5 minutes on: still armed for its game');
+    t += 5 * 60 * 1000;
+    assert.equal(b.arm('81.2.69.4', 'BBBBBBBB'), true, '10 minutes on: over');
+  } finally { b.close(); }
+});
+
 test('memory: the counts are capped and pruned', () => {
   let t = 0;
   const b = createPcBridge({ ticket: () => null, relayUrl: () => '', now: () => t });
@@ -160,6 +173,27 @@ test('arming: the password is checked, refusals count toward the guess limit, IP
     assert.equal((await v6.call('POST', `/v1/games/${(await v6.register({ plainPc: true })).code}/pc`, {}, { 'Fly-Client-IP': '81.2.69.161' })).body.error,
       'plain_not_allowed', 'a game whose host did not turn it on');
   } finally { v6.stop(); }
+});
+
+test('an arming 5 minutes old still lets the game\'s connection in; one 10 minutes old does not', async () => {
+  let skew = 0;
+  const s = await start({ limits: { now: () => Date.now() + skew } });   // the bridge's clock only: the game itself stays fresh
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    skew = 5 * 60 * 1000;
+    const pc = await s.game();
+    await until(() => h.texts.length === 1, 'the open line, 5 minutes on');
+    assert.deepEqual(h.texts[0], { t: 'open', ch: 0, plain: true });
+    pc.s.end();
+    await until(() => h.texts.some((m) => m.t === 'close' && m.ch === 0), 'the host is told');
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    skew += ARM_SECONDS * 1000;
+    const late = await s.game();
+    await until(() => late.closed, 'the arming is over');
+    h.ws.terminate();
+  } finally { s.stop(); }
 });
 
 test('a connection with no arming is closed at once; an armed one joins once, as a plain channel', async () => {

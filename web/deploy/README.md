@@ -517,7 +517,7 @@ node web/deploy/online/stage.mjs && (cd web/deploy/online/stage && fly deploy)  
 Then check:
 
 ```bash
-curl https://online.cm0102.app/v1/pc                 # {"address":"<IPV4>","arm":"https://pc.online.cm0102.app","armSeconds":120}
+curl https://online.cm0102.app/v1/pc                 # {"address":"<IPV4>","arm":"https://pc.online.cm0102.app","armSeconds":600}
 curl -4 https://pc.online.cm0102.app/v1/health       # {"ok":true,"api":1}
 dig +short AAAA pc.online.cm0102.app                 # nothing
 nc -vz <IPV4> 6667                                   # open; the app closes it at once (nothing armed)
@@ -529,7 +529,7 @@ must match). To turn the feature off: `fly secrets unset -a cm0102-online CM_PC_
 shows Link only), and `fly ips release <IPV4> -a cm0102-online` to stop paying for the address.
 
 Limits (in memory, nothing logged with an address): arming 10 tries and 5 failures (unknown code, a game that does not
-take PC friends, a wrong password) per address in 10 minutes, one game armed per address at a time, 2 minutes each,
+take PC friends, a wrong password) per address in 10 minutes, one game armed per address at a time, 10 minutes each,
 used by the first connection; connections 3 at once and 10 a minute per address, 300 in all (`fly.toml` concurrency);
 the PROXY line within 5 s; 5 minutes with no byte ends a connection; a packet length outside the original's 1 to
 49,999 ends it.

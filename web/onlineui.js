@@ -590,11 +590,16 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // An arming lets one connection in, for its armSeconds (onlinepc.mjs): the armed card keeps the button, which arms again
   // with the same password, and once the time is over the card says so (over) and asks again (the player report of 19
   // December 2026: a retry needed the link opened again, as the card stayed armed for good).
-  const pcJoin = { game: undefined, state: 'ask', error: '', address: '', password: '', over: false, timer: null, armedOnce: false };
+  const pcJoin = { game: undefined, state: 'ask', error: '', address: '', password: '', over: false, timer: null, armedOnce: false, armSeconds: undefined };
+  // The arming's length, as the relay says it (armSeconds of /v1/pc and of the arming; 10 minutes since the owner's
+  // decision of 19 December 2026): the card's timer and its texts follow it. Always several minutes, so "{n} minutes".
+  const ARM_SECONDS_DEFAULT = 600;
+  const armSecs = (s) => (Number(s) > 0 ? Number(s) : ARM_SECONDS_DEFAULT);
+  const pcMinutes = () => Math.max(1, Math.round(armSecs(pcJoin.armSeconds ?? pcInfo?.armSeconds) / 60));
   const pcErrorText = (e) => ({
     wrong_password: t('Wrong password'), too_many_attempts: t('Too many wrong passwords, try again in a minute'),
     pc_ipv6: t('This connection reaches us by IPv6 only, and the PC game needs IPv4. Use CM01/02.app Link below.'),
-    pc_busy: t('Someone at this internet address is joining from the PC game now. Try again in 2 minutes.'),
+    pc_busy: t('Someone at this internet address is joining from the PC game now. Try again in {n} minutes.', { n: pcMinutes() }),
     pc_too_many: t('Too many tries from this internet address. Try again in 10 minutes.'),
     host_not_connected: t('The host is not connected now. Try again when they are back.'),
   })[e] ?? (e === 'network' ? t('Online games are not available now, try again later.') : t('This game does not take friends on the PC game now.'));
@@ -602,12 +607,12 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (!pcInfo || !pcJoin.game?.pcAddress) return '';
     const again = (busy) => `<p class="row"><button type="button" class="primary" id="online-invite-pc-go"${busy ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>`;
     if (pcJoin.state === 'armed' || (pcJoin.state === 'busy' && pcJoin.address)) {
-      return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within 2 minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address }))}</b></p>
-      <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within 2 minutes.'))}</p>
+      return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within {n} minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address, n: pcMinutes() }))}</b></p>
+      <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within {n} minutes.', { n: pcMinutes() }))}</p>
       ${again(pcJoin.state === 'busy')}</div>`;
     }
     const pw = pcJoin.game.password && pcJoin.state !== 'ask';
-    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('Not joined yet? The 2 minutes are over: click Join from the PC game again.'))}</p>` : ''}
+    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('Not joined yet? The {n} minutes are over: click Join from the PC game again.', { n: pcMinutes() }))}</p>` : ''}
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
       ${pw ? `<p class="row"><input type="password" id="online-invite-pc-password" maxlength="64" autocomplete="off" placeholder="${esc(t('Game password'))}"></p>` : ''}
       <p class="row"><button type="button" class="primary" id="online-invite-pc-go"${pcJoin.state === 'busy' ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>
@@ -627,7 +632,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       pcJoin.state = 'armed', pcJoin.address = r.address, pcJoin.password = password, pcJoin.armedOnce = true;
       online.dropInvite?.();                          // the friend plays on the PC game: this page does not join too
       log('page: online: armed for the PC game');
-      const secs = Number(r.armSeconds) > 0 ? Number(r.armSeconds) : 120;
+      const secs = armSecs(r.armSeconds ?? pcInfo?.armSeconds);
+      pcJoin.armSeconds = secs;
       pcJoin.timer = setTimeout(() => {               // the arming is over: ask again
         if (pcJoin.state !== 'armed') return;
         pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.over = true, pcJoin.address = '';

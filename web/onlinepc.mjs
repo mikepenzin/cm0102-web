@@ -27,7 +27,7 @@ import { createRequire } from 'node:module';
 const WebSocket = createRequire(import.meta.url)('ws');
 
 export const PC_PORT = 6667;                          // the original's port, UDP and TCP (section 2)
-export const ARM_SECONDS = 120;
+export const ARM_SECONDS = 600;                    // 10 minutes (the owner, 19 December 2026; was 2)
 export const ARM_WINDOW_MS = 10 * 60 * 1000;
 export const ARMS_PER_ADDRESS = 10;
 export const ARM_FAILS_PER_ADDRESS = 5;
