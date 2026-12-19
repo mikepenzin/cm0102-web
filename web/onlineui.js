@@ -638,6 +638,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     } else {
       pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.error = r.error, pcJoin.address = '';
     }
+    if ($('online-invite')?.hidden !== false) return;   // closed while it waited: it stays closed (as C207)
     inviteCard({ again: true });
     if (pcJoin.state === 'password' && pcJoin.password) { const f = $('online-invite-pc-password'); if (f && !f.value) f.value = pcJoin.password; }
   }
