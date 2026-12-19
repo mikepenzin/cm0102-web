@@ -33,6 +33,12 @@ Docs only, so one light pass (no browser run).
 - **Suggested fix:** say that the script exits 1 at that message, and that a pipe hides the exit code: run it without a
   pipe, or with `set -o pipefail` / `${PIPESTATUS[0]}`. Keep the advice to compare version.json.
 
+### Fix agent answer
+
+Fixed in ae4df731 (claude/orchestrator-notes). Right: the 0 was tail's, the command ended in `| tail -4`. The trap now
+says a pipe hides a failed step, to run with `set -o pipefail` or read `${PIPESTATUS[0]}`, and keeps the `version.json`
+check. (e1f959a0 had already made the notes general at the owner's request; its "can exit 0" line had the same flaw.)
+
 ## Checks
 
 - None run (docs only). Claims checked by reading web/settings.js:173-207, web/index.html:1424-1428, web/features.js
