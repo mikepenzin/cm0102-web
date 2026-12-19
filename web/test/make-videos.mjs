@@ -656,6 +656,8 @@ async function squadhubDeepVideo(site) {
   await v.say('Play loads the edited save in the game', '', 2600);
   await v.click(`${row} button[data-play]`);
   await v.offscreen(() => v.settle(8000, 6));
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('Check it in the game: Find, Player, Del Piero', '', 2600);
   await findPlayer(v, 'Del Piero');
   await v.say('In the game: Del Piero\'s Pace is 20', 'Find, Player, his profile', 3800);
   await v.clickGame(IN.contract);
@@ -680,6 +682,7 @@ async function squadhubDeepVideo(site) {
   });
   await v.click('#editor-add');
   await p.waitForSelector('#editor-apply');
+  await v.say('Add a player opens a new player\'s form', 'attributes left at 0 are random: the game sets them when a new game starts', 3400);
   await v.type('#editor-form [data-f="first"]', 'Nico');
   await v.type('#editor-form [data-f="second"]', 'Demo');
   await v.type('#editor-form [data-f="club"]', 'Juventus (Italy)');
@@ -688,7 +691,7 @@ async function squadhubDeepVideo(site) {
   await v.type('#editor-form [data-f="pa"]', '190');
   await p.press('#editor-form [data-f="pa"]', 'Tab');
   await v.point('#editor-form .ed-name');
-  await v.say('Add a player: Nico Demo, at Juventus', 'ability 150, potential 190; attributes left at 0 the game sets', 4400);
+  await v.say('Add a player: Nico Demo, at Juventus', 'ability 150, potential 190, born 1983', 3800);
   await v.click('#editor-apply');
   await v.pause(600);
   await v.point('#editor-save');
@@ -732,6 +735,8 @@ async function squadhubDeepVideo(site) {
     await v.clickGame(IN.next); await v.pause(30000);
     await v.settle(2000, 4);
   });
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('Your new game: Find, Player, Nico Demo', '', 2600);
   await findPlayer(v, 'Nico Demo');
   await v.say('Nico Demo plays for Juventus in the new game', 'the game set his attributes from his ability', 4200);
   await v.say('Have fun!', 'cm0102.app', 3200);
