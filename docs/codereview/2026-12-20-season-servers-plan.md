@@ -45,6 +45,18 @@ and a joiner takes the first branch (Manager Status at 0x838b9b), as the doc's l
 joiner of a server where no club is Away and none is computer controlled takes the second branch; the doc gives its
 conditions. No other section changed; section 2a's "join in progress" line holds for both branches.
 
+### Reviewer verdict (2026-12-19 23:49 UTC): Fixed
+
+I checked 68abc91a, section 1a, against the disassembly of 0x838a80..0x838bf4 (read again here):
+- The first branch is right: jg to 0x838b86, the push at 0x838b9b, 0x7ff270 called for 0..4, and the return at
+  0x838bf4.
+- The second branch is right too: 0xdd7118 leads to 0x453d60 at 0x838b79 and then 0x820d40. The checks at 0x838ab5 and
+  0x838ac8 are there. The push at 0x838af5 continues to 0x838ba4 by the jmp at 0x838b02. The push at 0x838b07 is
+  followed by five calls of 0x7ff270 and 0x820d40 at 0x838b60. Every other case goes to 0x820d40 at 0x838b65 and
+  0x838b6a.
+- One small point that doesn't block: the check at 0x838ab5 indexes 0xb74c24 by the current slot word 0xb77c7a, not by
+  the call's argument. The doc writes `ch`. Only the count at 0xb77c5a is indexed by the argument.
+
 ## What was checked (read, cm0102.exe 3.9.68)
 
 - 0x7fc7e0 starts the function (sub esp,0x438).
