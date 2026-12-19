@@ -11,6 +11,8 @@
 //   recorded as a made-up member on the local mirror (test/video-site.mjs, role "member"); CM_VIDEO_SITE is not used.
 // squadhubdeep (named only): <folder>/squadhubdeep.mp4, Squad Hub: the deep dive (worked examples, each checked in the
 //   game; it saves the recording save and makes a data set and a new game, all in the throwaway browser profile), as squadhub.
+// settings (named only): <folder>/settings.mp4, Settings: the options tour (every option of Options and Patches, four
+//   effects shown in the game), signed out on the local mirror.
 // The online films (online play: hosting, and a friend joining), no CM_VIDEO_SAVE needed:
 //   NODE_USE_ENV_PROXY=1 NODE_PATH=$(npm root -g) node web/test/make-videos.mjs <folder> online
 //   → online-host.mp4, online-join.mp4 (a friend in the browser) and online-pc.mp4 (a friend on the standard PC game).
@@ -784,6 +786,107 @@ async function squadhubDeepVideo(site) {
   await v.finish('squadhubdeep.mp4');
 }
 
+// ---- Settings: the options tour (every option, what it does, who has it) ----
+// The rows, their tabs and their words are settings.js GROUPS (Options: the game's own, under their group headings;
+// Patches: the ones this site added, each with a feature key) and features.js; who has each is early.js on the live
+// /api/me. Recorded signed out (no member role: nothing in Settings' options is Membership's), on the local mirror only
+// for the page's scripts from this checkout. The early options show as the page shows them to a player who is no Club
+// Legend: the locked line with the day (the live site's early.features on 19 December 2026: history-appearances
+// 21 December, pause-injury-levels 22 December, squad-size-limit and rules-this-game 28 December, contract-back and
+// quick-result-button 1 January 2027). A day that has passed makes those captions wrong: check them before a new
+// recording. Four effects are shown in the game on the recording save (Hidden attributes column with Red for the best,
+// Your manager's attributes, Chairmen's attributes, School: wonderkids only); the others are said, with their row.
+const OPT = (x, y) => [Math.round((x - 56) * 1280 / 1168), Math.round((y - 44) * 800 / 730)];   // a place on the page → the game's picture
+const FIND = { club: [191, 403], nonPlayer: [191, 423], player: [191, 443], first: [267, 274], second: OPT(250, 320),
+  profileTab: OPT(302, 161), generalInfo: OPT(1108, 161), chairman: OPT(290, 527) };
+async function settingsVideo(site) {
+  const v = await recorder('settings', { base: site.base, mirror: true });
+  const { p } = v;
+  const row = `#saves-list tr:has-text("${SAVE.name}")`;
+  const locked = (box, label) => p.locator(`${box} p.row:has-text("${label}") + .early-locked`);
+  const set = async (id, value) => { await v.point(`#opt-${id}`); await p.selectOption(`#opt-${id}`, value); await v.pause(500); };
+  // In the game: Find, a tab of its menu, a name, Enter, the first one found.
+  const find = async (tab, name, pick = FIND.first) => {
+    await v.clickGame(AT.find); await v.clickGame(tab); await v.typeGame(name); await v.keyGame('Enter');
+    await v.settle(1500, 2); await v.clickGame(pick); await v.settle(1500, 2);
+  };
+  await v.open();
+  await v.say('Settings: the options tour', 'every option, what it does, and who has it', 3800);
+  await p.click('#go');
+  await startOnline(v);                                      // the game files, the game's first start: cut out
+  await v.offscreen(async () => {
+    await v.uploadSave();
+    await p.click(`${row} button[data-play]`);
+    await v.settle(8000, 6);
+  });
+  await v.point('#settings-open');
+  await v.say('Settings is in the bar at the top', 'the game\'s options from the page; the game\'s own Options box has them too', 4000);
+  await v.click('#settings-open');
+  await p.waitForSelector('#opt-display');
+  await v.point('#settings-tabs');
+  await v.say('Options, Patches and Backgrounds', 'Options: the game\'s own; Patches: the ones this site added (Backgrounds: its pictures)', 4400);
+  await v.point('#help-colours');
+  await v.say('This page: Language, and Colours of the attribute numbers', 'green or red for the best, in the game and in Squad Hub', 4200);
+  await p.selectOption('#help-colours-pick', 'red');            // for the example in the game, below
+  await v.point('#settings-game h4:has-text("Screen")');
+  await v.say('Screen: display mode, sharp picture, sound, colours and more', 'display mode and sound apply when the page loads again', 4200);
+  await v.point('#settings-game h4:has-text("Game")');
+  await v.say('Game: space to continue, shortcuts, clickable names, team views', 'full player search, faster holidays, save backups, changing rules', 4600);
+  await v.point('#opt-squad_numbers_99');
+  await v.say('Squads: squad numbers 1 to 99', 'new numbers from now on; new games keep database numbers', 3800);
+  await v.point('#rules-this-game');
+  await v.say('Rules of the game in play: six rules for the game you play', 'Club Legends first, everyone from 28 December 2026', 4200);
+  // Patches
+  await v.click('#settings-tab-patches');
+  await p.waitForSelector('#opt-hidden_attributes');
+  await v.say('Patches: the options this site added', 'each new option is Club Legends\' first, then everyone\'s', 3600);
+  await v.click('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
+  await v.point('#settings-patches [data-info-text="pause_minor_injury"]');
+  await v.say('Pause on injury: Off or the game\'s own warnings, for all', 'Bigger knocks and Every knock: Club Legends first, everyone from 22 December 2026', 5000);
+  await v.click('#settings-patches button.info-tag[data-info="pause_minor_injury"]');
+  await v.point(locked('#settings-patches', 'Quick Result button'));
+  await v.say('Quick Result button: off, so it is not pressed by accident', 'Club Legends first, everyone from 1 January 2027', 4200);
+  await v.point(locked('#settings-patches', 'History appearances'));
+  await v.say('History appearances: starts (subs), total, or league only', 'Club Legends first, everyone from 21 December 2026', 4200);
+  await v.point(locked('#settings-patches', 'Contract back'));
+  await v.say('Contract back: change your offer before the player answers', 'Club Legends first, everyone from 1 January 2027', 4200);
+  await v.point(locked('#settings-patches', 'Squad size limit'));
+  await v.say('Squad size limit: 60 or 75 players, for a new game', 'Club Legends first, everyone from 28 December 2026', 4200);
+  await v.point('#opt-board_allows_any_fee');
+  await v.say('Board allows any fee: your deals go through', 'board confidence still drops; it needs a transfer, not shown here', 4200);
+  await v.point('#opt-uncapped_attributes');
+  await v.say('Attributes above 20, Any club\'s finances, All jobs together', 'for everyone; not shown here (this save has one nation, no attribute above 20)', 4600);
+  // The examples: on, then seen in the game
+  await set('hidden_attributes', 'on');
+  await v.say('Example: Hidden attributes column, On', 'a 4th column on the profile with the attributes the game hides', 3800);
+  await set('manager_attributes', 'on');
+  await set('chairman_attributes', 'on');
+  await set('school_wonderkids', 'on');
+  await v.say('And Your manager\'s, Chairmen\'s attributes, School: wonderkids', 'each applies when the game next waits for you', 3800);
+  await v.click('#account-close');
+  await find(AT.findPlayer, 'Del Piero');
+  await v.pointGame(OPT(1000, 370), [285, 274]);
+  await v.say('Del Piero\'s profile: the Hidden column', 'and the numbers in Red for the best (This page, Colours)', 4400);
+  await find(FIND.nonPlayer, 'Sam Demo');
+  await v.clickGame(FIND.profileTab);
+  await v.pause(800);
+  await v.pointGame(OPT(700, 265), [1100, 200]);
+  await v.say('Your manager\'s attributes, on Sam Demo\'s profile', 'the game hides them for your own manager', 4000);
+  await find(FIND.club, 'Milan', FIND.second);
+  await v.clickGame(FIND.generalInfo);
+  await v.pause(800);
+  await v.clickGame(FIND.chairman);
+  await v.pause(1000);
+  await v.pointGame(OPT(700, 315), [1080, 170]);
+  await v.say('Chairmen\'s attributes: Milan\'s chairman', 'Find, Club, General Info, the chairman', 4000);
+  await v.clickGame(AT.find); await v.clickGame(AT.findPlayer); await v.typeGame('School'); await v.keyGame('Enter');
+  await v.settle(1500, 2);
+  await v.pointGame(OPT(530, 470), [1060, 330]);
+  await v.say('School: wonderkids only', 'Find, Player, type School: the wonderkids only', 4000);
+  await v.say('Have fun!', 'cm0102.app', 3200);
+  await v.finish('settings.mp4');
+}
+
 // ---- Online play: hosting, and a friend joining (browser or the standard PC game) ----
 // The game's own screens in the 800x600 places of tests/online/browser_two_pages.mjs (network_run.py), in the film's 1280x800.
 const G = ([x, y]) => [Math.round(x * 1.6), Math.round(y * 4 / 3)];
@@ -1185,6 +1288,11 @@ try {
     const site = await startSite({ upstream: process.env.CM_VIDEO_UPSTREAM || 'https://cm0102.app', cacheDir: join(tmpdir(), 'cm0102-video-mirror'),
       localJs: (path) => (PAGE_JS.has(path.slice(1)) ? readFileSync(join(WEB, path.slice(1))) : null), log: () => {} });
     try { await squadhubDeepVideo(site); } finally { await site.close(); }
+  }
+  if (which === 'settings') {
+    const site = await startSite({ upstream: process.env.CM_VIDEO_UPSTREAM || 'https://cm0102.app', cacheDir: join(tmpdir(), 'cm0102-video-mirror'),
+      localJs: (path) => (PAGE_JS.has(path.slice(1)) ? readFileSync(join(WEB, path.slice(1))) : null), log: () => {} });
+    try { await settingsVideo(site); } finally { await site.close(); }
   }
   if (ONLINE.includes(which)) {
     // One game for the three films: the host's film plays the friends' films while its game is open, then ends the game.
