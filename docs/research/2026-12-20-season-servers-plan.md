@@ -51,8 +51,16 @@ Function names below are the function map's hints; the addresses are what I read
   holiday stamp (0x5fdc30 at 0x762245), adds 0x7d0 and compares the game's millisecond clock (0x90c510 at 0x762252,
   `jl` at 0x762259). That is the only pace the original has.
 - **A joiner's channel.** A joiner who connects gets a screen channel (`scrman_add_player_record` 0x7ff630, read (note));
-  `setup_on_network_player_joined` 0x838a80 opens Manager Status (0x81ff10 pushed at 0x838af5 / 0x838b07) once any
-  manager is computer controlled (+8 of 0xb63c98) or on holiday (+0xc) (0x838a85..0x838a95), read.
+  `setup_on_network_player_joined` 0x838a80 has two branches, read:
+  - When any manager is computer controlled (+8 of 0xb63c98) or on holiday (+0xc) (0x838a85..0x838a95), it jumps to
+    0x838b86 and pushes Manager Status (build 0x81ff10, input 0x820950) at 0x838b9b; then five calls of 0x7ff270
+    (0x838baf..0x838bef) and it returns (0x838bf4).
+  - When both counts are 0: with 0xdd7118 set it opens the club squad screen 0x453d60 (0x838b79) and goes on to
+    `setup_add_human_manager` 0x820d40 (0x838b81). Otherwise, on a channel with a remote player
+    (`[0xb74c24 + ch*0x300]` != 0, 0x838ab5) whose record count at 0xb77c5a + 2 × channel (the call's argument) is 1 (0x838ac8; the count array of reading note section 13), it pushes
+    Manager Status too: at 0x838af5 when 0xdd7128 is set (then as the first branch, 0x838b02), else at 0x838b07 (then
+    0x7ff270 five times and 0x820d40, 0x838b1b..0x838b60). Any other case goes to 0x820d40 (0x838b65, 0x838b6a).
+  So a joiner of a game with an Away club gets Manager Status, where it takes the club back or adds a manager.
 - **Host quit, drop.** A dropped joiner's made manager goes on holiday: `setup_on_network_player_left` 0x838c00 calls
   `set_on_holiday(1, 0)` (0x838c3e..0x838c41) unless already on holiday, and frees a row still being made (state 0 or
   5, 0x838c17..0x838c48), read.
