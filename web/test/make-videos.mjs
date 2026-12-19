@@ -610,9 +610,7 @@ async function squadhubVideo(site) {
 // saved, played, and each change shown on the game's own screens (Find; Player & Staff Search, Short List). The scouts'
 // reports come as news about 30 days later (README, "Scout a player"): not shown, the film plays no days.
 // 5. a data set with a new player, chosen with Use, and a new game started with it, where he plays.
-// The save is uploaded as Juventus.sav: Play typed "Juventus-2" for the longer name into the game's File entry.
 // The page is started again (reload) before the new game, as the game's first screen is where Start New Game is.
-const DEEP_SAVE = 'Juventus.sav';
 const P = (x, y) => [Math.round((x - 56) * 1280 / 1168), Math.round((y - 44) * 800 / 730)];   // a place on the page → the game's picture
 const IN = {
   contract: P(705, 161), manager: P(122, 245), search: P(255, 362), shortList: P(302, 161), listRow: P(705, 348),
@@ -622,7 +620,7 @@ const IN = {
 async function squadhubDeepVideo(site) {
   const v = await recorder('squadhubdeep', { base: site.base, role: 'member', mirror: true });
   const { p } = v;
-  const row = `#saves-list tr:has-text("${DEEP_SAVE}")`;
+  const row = `#saves-list tr:has-text("${SAVE.name}")`;
   await v.open();
   await v.say('Squad Hub: the deep dive', 'how to use it, with worked examples', 3800);
   await p.click('#go');
@@ -630,7 +628,7 @@ async function squadhubDeepVideo(site) {
   await v.offscreen(async () => {
     await p.click('#saves-open');
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#saves-upload')]);
-    await chooser.setFiles({ ...SAVE, name: DEEP_SAVE });
+    await chooser.setFiles(SAVE);
     await p.waitForSelector(row, { timeout: 60000 });
     await p.click('#saves-close');
   });
@@ -708,7 +706,7 @@ async function squadhubDeepVideo(site) {
   await v.point(`${row} button[data-play]`);
   await v.say('Play loads the edited save in the game', '', 2600);
   await v.click(`${row} button[data-play]`);
-  await v.offscreen(() => v.settle(8000, 6));
+  await v.offscreen(() => v.played(SAVE.name));
   await v.pointGame(AT.find, [110, 50]);
   await v.say('Check it in the game: Find, Player, Del Piero', '', 2600);
   await findPlayer(v, 'Del Piero');
@@ -834,7 +832,7 @@ async function settingsVideo(site) {
   await v.offscreen(async () => {
     await v.uploadSave();
     await p.click(`${row} button[data-play]`);
-    await v.settle(8000, 6);
+    await v.played(SAVE.name);
   });
   await v.point('#settings-open');
   await v.say('Settings is in the bar at the top', 'the game\'s options from the page; the game\'s own Options box has them too', 4000);
