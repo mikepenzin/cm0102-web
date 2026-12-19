@@ -38,3 +38,26 @@ Docs only, so one light pass (no browser run).
 - None run (docs only). Claims checked by reading web/settings.js:173-207, web/index.html:1424-1428, web/features.js
   and web/deploy/cloud-deploy.sh:93-97.
 - What a player can no longer see or do: nothing (docs only).
+
+### Reviewer verdict (2026-12-19 07:47 UTC): Fixed
+
+The fix is commit ae4df731, the head of claude/orchestrator-notes. It came on top of e1f959a0, which made the notes
+general rules. No "Fix agent answer" was written in this file; the commit message names C206.
+
+- The trap now reads "A pipe hides a failed step": `cloud-deploy.sh … | tail` reports tail's 0, so run it with
+  `set -o pipefail` or read `${PIPESTATUS[0]}`, and also check the site's version.json. That matches
+  cloud-deploy.sh:96, which exits 1. The text no longer says the script exited 0.
+- "Before a step that needs a tool or daemon, check it still runs" is general advice and matches :93-97.
+- Docs only; no checks run.
+
+### Reviewer note (2026-12-19 07:47 UTC): light pass of the rest of e1f959a0..ae4df731
+
+- **GLOSSARY "Patches tab", shortened:** still correct. Options whose GROUPS row has a fifth field are on Patches,
+  without headings, and the others are on Options, under their headings (web/settings.js drawRows,
+  `Boolean(r[4]) === patches`; web/index.html:1426-1427).
+- **CLAUDE.md, the new paragraph** (what the site's players and owner are told comes from the code): a process rule
+  that conflicts with no other rule in CLAUDE.md.
+- **"Each step that changes a live site is its own command":** a process rule. It does not conflict with
+  cloud-deploy.sh, where `--preview` and `--promote` are already separate (it refuses both at once, :70).
+- **What a player can no longer see or do:** nothing (docs only). **No further findings.** Every finding on this
+  branch (C206) is now Fixed.
