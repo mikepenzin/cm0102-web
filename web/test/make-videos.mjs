@@ -188,7 +188,14 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
   const boot = async () => {
     await p.waitForFunction(() => !/Loading the game files/.test(document.getElementById('overlay')?.innerText ?? ''), null, { timeout: 600000 });
     await settle(20000);
-    for (let i = 0; i < 12; i++) { await clickGame(AT.ok, { steps: 2, wait: 100 }); await pause(4000); }
+    // Ok is pressed only while Game Settings is up: the Bosman Edition's main menu has Extras where Ok is (the menu's
+    // photo makes a much larger PNG than the dialog's flat colours), and a press there opens Extras, not the menu.
+    for (let i = 0; i < 15; i++) {
+      const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 } });
+      if (png.length > 200000) break;
+      await clickGame(AT.ok, { steps: 2, wait: 100 });
+      await pause(4000);
+    }
     await settle(1000);
   };
   const uploadSave = async () => {
@@ -355,7 +362,9 @@ async function appVideo() {
   await v.offscreen(() => v.settle(8000, 6));
   await v.say('Your game, where you left it', '', 3000);
   await v.pointGame(AT.options, [110, 50]);
+  await v.clickGame(AT.options);                        // Game Options opens its menu, Save Game the first line
   await v.say('Save in the game as usual: Game Options, Save Game', 'the save goes to Saved games', 3600);
+  await v.keyGame('Escape');                            // closes the menu (checked: a second click on Game Options closes it too)
   await v.click('#saves-open');
   await v.click('#saves .tabs [data-tab="tactics"]');
   await v.say('Tactics: the ones you saved in the game', 'download them, or upload a .tct from the PC game or a friend', 3800);
