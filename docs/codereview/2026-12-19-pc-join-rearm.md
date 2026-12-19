@@ -25,6 +25,20 @@ the fix), on main. Page only (web/onlineui.js), online play: code review with a 
   - A closed card then shows the "over" state when it is next drawn.
   - Test: add the steps above to online-check, which should fail first on f317c088.
 
+### Fix agent answer
+
+Fixed, on claude/pc-join-rearm:
+- The check first (435bdadd, the reviewer's probe, in web/test/online-check.mjs: arm with armSeconds 1, close with ×, wait 2.5 s):
+  "the friend's card: a card closed with × stays closed when the arming's time is over (C207)". It failed on the branch
+  before the fix (online check: FAILED, that line only).
+- The fix (0d65372c): the timer changes the state (ask/password, over, address) and redraws only a card that is shown
+  (`$('online-invite')?.hidden !== false` returns), as the redraw after pcGame does. A closed card shows the over state
+  when it is next drawn.
+- The note taken too: the line now reads "Not joined yet? The 2 minutes are over: click Join from the PC game again."
+  in all ten languages (the old text removed from the tables).
+- Checks: online-check all ok, invitecard-check all ok, i18n-check all ok, tour-check all ok, npm test pass, I18N_STRICT
+  i18n.test.js pass, tests/online/pc_e2e.mjs all passed.
+
 ## Checked, no finding
 
 - **Re-arming on the server** (web/onlinepc.mjs:120-129): a second arm for the same address and game only renews
