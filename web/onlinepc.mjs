@@ -41,6 +41,19 @@ export const PENDING_BYTES = 64 * 1024;
 export const TO_GAME_QUEUE = 4 * 1024 * 1024;        // a game that does not read this much is ended (relay.c, 4 MiB)
 export const IDLE_MS = 5 * 60 * 1000;                 // the game sends a keepalive after 30 s with no screen (0x7fe212)
 export const MAX_PACKET = 50000;
+// A PC Bosman Edition (0.7.0 and later) sends its join block first on a typed address (the runtime's net_core.c hello and
+// nc_connect: "BOSMAN HELLO 1\nversion=..\npassword=..\n\n", at most 160 bytes) and waits up to 8 s for "BOSMAN OK\n"
+// (the player report of 19 December 2026: the bridge read the block as a malformed length and closed it). The standard
+// game sends nothing first (docs/research/2026-10-27-network-code-reading.md, section 3, "The join handshake"). So the
+// bridge waits HELLO_WAIT_MS for a first byte. A join block is answered here, "BOSMAN OK", and taken out: the game
+// password was checked at the arming, and a joiner only draws the host's screens, so its version is not the browser
+// host's to check (that one is "0.8.1+<engines>", never a computer's). The connection then goes on as a plain one, as
+// the standard game's: the host's engine sends a plain channel no control packets (net_core.c, hello 0), and the
+// Bosman joiner's runtime sends one only to answer one (PONG to PING, control_arrived).
+export const HELLO_TAG = 'BOSMAN HELLO 1\n';
+export const HELLO_OK = 'BOSMAN OK\n';
+export const HELLO_MAX = 256;
+export const HELLO_WAIT_MS = 500;
 
 // The address as the PC game connects from it: an IPv4 address in dotted text, or null (IPv6 cannot be the game's).
 export function ipv4Of(address) {
@@ -84,7 +97,7 @@ export class FrameReader {
 // relayUrl(): the relay's own WebSocket address (ws://127.0.0.1:<port>). proxyProto: read the PROXY line first (on Fly).
 // idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones).
 export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxyProto = false, log = () => {},
-  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS }) {
+  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS }) {
   const arms = new Map();                             // address -> { code, until }
   const counts = new Map();                           // address -> { since, arms, fails, minute, conns, open }
   let open = 0;
@@ -136,7 +149,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
     sock.setNoDelay(true);
     if (open >= maxConns) { sock.destroy(); return; }
     open++;
-    let address = null, counted = null, ws = null, ended = false, idle = null;
+    let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null;
     const reader = new FrameReader();
     let head = Buffer.alloc(0), pending = [], pendingBytes = 0;
     const end = () => {
@@ -146,6 +159,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       if (counted) counted.open--;
       clearTimeout(idle);
       clearTimeout(proxyTimer);
+      clearTimeout(helloTimer);
       sock.destroy();
       if (ws) { try { ws.readyState === WebSocket.CONNECTING ? ws.terminate() : ws.close(1000); } catch { /* closed */ } }
     };
@@ -167,8 +181,29 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       if (c.conns > connRate || c.open >= CONNS_PER_ADDRESS) return end();
       c.open++;
       counted = c;
-      const code = takeArm(address);                  // no arming: closed at once (C128)
-      const tk = code && ticket(code);
+      code = takeArm(address);                        // no arming: closed at once (C128)
+      if (!code) return end();
+      first = Buffer.alloc(0);                         // a join block, or the standard game (HELLO_TAG)
+      helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) openRelay(Buffer.alloc(0)); }, helloWaitMs);
+      if (rest.length) firstBytes(rest);
+    }
+    // The first bytes: a join block (whole, up to its empty line) or not one.
+    function firstBytes(d) {
+      first = Buffer.concat([first, d]);
+      const tag = Buffer.from(HELLO_TAG, 'latin1'), n = Math.min(first.length, tag.length);
+      if (!first.subarray(0, n).equals(tag.subarray(0, n))) return openRelay(first);
+      const stop = first.indexOf('\n\n', 0, 'latin1');
+      if (stop < 0) return first.length > HELLO_MAX ? end() : undefined;
+      if (stop + 2 > HELLO_MAX) return end();
+      const rest = first.subarray(stop + 2);
+      first = null;
+      sock.write(HELLO_OK, 'latin1');
+      openRelay(rest);
+    }
+    function openRelay(rest) {
+      clearTimeout(helloTimer);
+      first = null;
+      const tk = ticket(code);
       if (!tk) return end();
       ws = new WebSocket(`${relayUrl()}/v1/games/${code}/relay?role=manager&ticket=${encodeURIComponent(tk)}`,
         { headers: { 'fly-client-ip': address }, maxPayload: 2 * 1024 * 1024 });
@@ -202,6 +237,8 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       if (ended) return;
       touch();
       if (ws) return fromGame(d);
+      if (first) return firstBytes(d);
+      if (code) return;                               // between the arming's use and the relay: not reached
       head = Buffer.concat([head, d]);
       const p = parseProxyV1(head);
       if (p.error) return end();

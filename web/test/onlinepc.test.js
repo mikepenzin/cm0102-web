@@ -210,7 +210,7 @@ test('a malformed packet ends the connection; the host leaving ends the game\'s'
 });
 
 test('connection limits: per address at once and a minute, in all, the idle and PROXY timeouts', async () => {
-  const s = await start({ limits: { idleMs: 300, maxConns: 6, connRate: CONNS_PER_ADDRESS + 2 } });
+  const s = await start({ limits: { idleMs: 300, maxConns: 6, connRate: CONNS_PER_ADDRESS + 2, helloWaitMs: 50 } });
   try {
     const g = await s.register({ plainPc: true, pcAddress: true });
     const h = await s.host(g.code, g.hostToken);
@@ -319,30 +319,29 @@ test('C192: connections with no arming leave no record, so they cannot crowd out
 });
 
 // The player report of 19 December 2026: a friend on the PC Bosman Edition (0.7.0 and later) who joins by the address sends
-// its join block first ("BOSMAN HELLO 1", net_core.c hello) and waits for the host's answer; the bridge read the block as
-// a malformed length and closed it. Such a game joins as a Bosman manager (not plain): the block goes to the host, whose
-// engine checks the version and password as for any Bosman joiner, and its answer goes back.
-test('a PC Bosman Edition by address: its join block goes to the host on a manager channel, the answer comes back', async () => {
+// its join block first ("BOSMAN HELLO 1", net_core.c hello) and waits for "BOSMAN OK"; the bridge read the block as a
+// malformed length and closed it. The bridge answers the block (the password was checked at the arming; a browser
+// host's version is never a computer's) and carries the game as a plain one, as the standard game.
+test('a PC Bosman Edition by address: its join block is answered here, and it joins as a plain channel', async () => {
   const s = await start();
   try {
     const g = await s.register({ plainPc: true, pcAddress: true });
     const h = await s.host(g.code, g.hostToken);
     assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
     const pc = await s.game();
-    const block = Buffer.from('BOSMAN HELLO 1\nversion=0.8.1\npassword=\n\n');
+    const block = Buffer.from('BOSMAN HELLO 1\nversion=0.8.1\npassword=derby\n\n');
     pc.s.write(block.subarray(0, 9));
     await sleep(20);
     pc.s.write(block.subarray(9));
+    await until(() => pc.got.toString('latin1') === 'BOSMAN OK\n', 'the answer to the join block');
     await until(() => h.texts.length === 1, 'the open line');
-    assert.deepEqual(h.texts[0], { t: 'open', ch: 0 }, 'a Bosman manager, not plain');
-    await until(() => h.bytes.length === 1 + block.length, 'the join block');
-    assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), block]));
-    h.ws.send(Buffer.concat([Buffer.from([0]), Buffer.from('BOSMAN OK\n'), pkt('SCREEN')]));
-    await until(() => pc.got.equals(Buffer.concat([Buffer.from('BOSMAN OK\n'), pkt('SCREEN')])), 'the answer and the screen');
+    assert.deepEqual(h.texts[0], { t: 'open', ch: 0, plain: true });
+    h.ws.send(Buffer.concat([Buffer.from([0]), pkt('SCREEN')]));
+    await until(() => pc.got.equals(Buffer.concat([Buffer.from('BOSMAN OK\n'), pkt('SCREEN')])), 'the screen after the answer');
     const p = pkt('CLICK 1');
     pc.s.write(p);
-    await until(() => h.bytes.length === 1 + block.length + 1 + p.length, 'a packet after the block');
-    assert.deepEqual(h.bytes.subarray(1 + block.length), Buffer.concat([Buffer.from([0]), p]));
+    await until(() => h.bytes.length === 1 + p.length, 'the click');
+    assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), p]), 'the join block never reaches the host');
     assert.equal(pc.closed, false);
     pc.s.end();
     h.ws.terminate();
