@@ -826,6 +826,14 @@ try {
     await p.click('#online-invite-pc-go');
     await p.waitForFunction(() => /within 2 minutes/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
     check('the friend\'s card: after the time was over, Join from the PC game arms again', /within 2 minutes/.test(await p.locator('#online-invite-pc').innerText()) && arms.at(-1) === 'derby', arms.join());
+    // C207: a card the friend closed (×) stays closed when the arming's time is over.
+    armFor = 1;
+    await p.click('#online-invite-pc-go');
+    await p.waitForTimeout(300);
+    await p.click('#online-invite-close');
+    await p.waitForTimeout(2500);
+    check('the friend\'s card: a card closed with × stays closed when the arming\'s time is over (C207)', await p.locator('#online-invite').isHidden());
+    armFor = 120;
     await ctx.close();
   }
 } finally {
