@@ -701,8 +701,7 @@ async function squadhubDeepVideo(site) {
   await v.offscreen(async () => {
     await p.reload();
     await p.getByText('Got it', { exact: true }).click({ timeout: 6000 }).catch(() => {});   // What's new, again after the reload
-    await p.waitForSelector('#go');
-    await p.click('#go');
+    await p.click('#go', { timeout: 15000 }).catch(() => {});     // a reload starts the game by itself (no Start to press)
   });
   await startOnline(v);
   await v.click('#saves-open');
