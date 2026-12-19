@@ -700,6 +700,7 @@ try {
   {
     const PC_EARLY = { 'online-pc-address': LATER };
     let armFor = 120;                                  // the arming's seconds the stand-in relay answers
+    let armDelay = 0;                                  // ms before the stand-in relay answers an arming
     const lobby = (arms) => async (r) => {
       const u = new URL(r.request().url());
       const body = (status, b) => r.fulfill({ status, contentType: 'application/json', headers: { 'x-bosman-api': '1', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-Bosman-Api' }, body: JSON.stringify(b) });
@@ -709,6 +710,7 @@ try {
       if (u.pathname === '/v1/games/K7M2Q9RT/pc') {
         const pw = JSON.parse(r.request().postData() || '{}').password;
         arms.push(pw ?? '');
+        if (armDelay) await new Promise((ok) => setTimeout(ok, armDelay));
         return pw === 'derby' ? body(200, { address: '203.0.113.7', armSeconds: armFor }) : body(403, { error: 'wrong_password', message: 'Wrong password' });
       }
       return r.abort();
@@ -834,6 +836,21 @@ try {
     await p.waitForTimeout(2500);
     check('the friend\'s card: a card closed with × stays closed when the arming\'s time is over (C207)', await p.locator('#online-invite').isHidden());
     armFor = 120;
+    // A card closed with × while Join from the PC game waits for its answer stays closed when the answer comes, a good
+    // one or a refusal (the follow-up to C207).
+    for (const [pw, what] of [['derby', 'armed'], ['wrong', 'refused']]) {
+      await p.goto(`${site.BASE}/?join=K7M2Q9RT`);
+      await p.waitForSelector('#online-invite-pc-go', { timeout: 10000 }).catch(() => {});
+      await p.click('#online-invite-pc-go');
+      await p.fill('#online-invite-pc-password', pw);
+      armDelay = 1500;
+      await p.click('#online-invite-pc-go');
+      await p.waitForTimeout(200);
+      await p.click('#online-invite-close');
+      await p.waitForTimeout(2500);
+      armDelay = 0;
+      check(`the friend's card: a card closed while Join from the PC game waits stays closed when the answer comes (${what})`, await p.locator('#online-invite').isHidden());
+    }
     await ctx.close();
   }
 } finally {
