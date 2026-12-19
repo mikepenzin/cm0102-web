@@ -7,6 +7,7 @@
 // CM_VIDEO_SAVE=<a .sav of a Juventus game> NODE_PATH=$(npm root -g) node web/test/make-videos.mjs <folder> [editor|app]
 //   → <folder>/editor.mp4 and <folder>/app.mp4 (and <folder>/<name>-project/, the HyperFrames project, to edit or
 //   render again: node .claude/skills/hyperframes/scripts/plugin-cli.mjs render, in it)
+// squadhub (named only, not in the two above): <folder>/squadhub.mp4, Squad Hub: the full tour (every tab; it only looks).
 // The online films (online play: hosting, and a friend joining), no CM_VIDEO_SAVE needed:
 //   NODE_USE_ENV_PROXY=1 NODE_PATH=$(npm root -g) node web/test/make-videos.mjs <folder> online
 //   → online-host.mp4, online-join.mp4 (a friend in the browser) and online-pc.mp4 (a friend on the standard PC game).
@@ -392,6 +393,118 @@ async function appVideo() {
   await v.say('On an iPhone or iPad: Share, Add to Home Screen', 'it then opens like an app', 3800);
   await v.say('Have fun!', SITE, 3200);
   await v.finish('app.mp4');
+}
+
+// ---- Squad Hub: the full tour (every tab, and what it is for) ----
+// It only looks: nothing of the save is changed or saved (the editing films show that). The recording is signed out, so
+// it shows what a free player sees: the Membership parts as their invitation, the early features as their locked line
+// (features.js; the days are the live site's /api/me early.features on 19 December 2026: own-club 22 December,
+// plain-pc-download 28 December). A day that has passed makes those captions wrong: check them before a new recording.
+async function squadhubVideo() {
+  const v = await recorder('squadhub');
+  const { p } = v;
+  await v.open();
+  await v.say('Squad Hub: the full tour', 'every tab, and what it is for', 3800);
+  await p.click('#go');
+  await startOnline(v);                                      // the game files, the game's first start: cut out
+  await v.offscreen(async () => { await v.uploadSave(); await v.click('#saves-close'); });
+  const row = `#saves-list tr:has-text("${SAVE.name}")`;
+  // Its start page
+  await v.point('#editor-open');
+  await v.say('Squad Hub is in the bar at the top', 'the players of your saved games, and your own databases', 4200);
+  await v.click('#editor-open');
+  await p.waitForSelector('#editor[open] #editor-new');
+  await v.say('Its start page: a saved game, or a data set', 'a data set is your own copy of the game\'s database, for new games', 4600);
+  await v.click('#editor-close');
+  await v.click('#saves-open');
+  await p.waitForSelector(`${row} button[data-more]`);
+  await v.click(`${row} button[data-more]`);
+  await v.point(`${row} button[data-edit]`);
+  await v.say('Or from Saved games: a save\'s ⋯ menu, Edit in Squad Hub', 'Download for the PC game, under it: Club Legends first, everyone from 28 December 2026', 5200);
+  await v.click(`${row} button[data-edit]`);
+  await p.waitForSelector('#editor[open] .ed-row', { timeout: 120000 });
+  await v.point('#editor-tabs');
+  await v.say('A saved game opens on four tabs', 'Players, Scout, Staff and Clubs', 3600);
+  // Players
+  await v.point('#editor-results');
+  await v.say('Players: everyone in the save, best first', 'current and potential ability on the right', 4000);
+  await v.type('#editor-search', 'nedved');
+  await p.waitForFunction(() => /nedved/i.test(document.querySelector('#editor-results .ed-row')?.textContent ?? ''), null, { timeout: 60000 });
+  await v.say('Search by a player\'s name or club', '', 2800);
+  await p.fill('#editor-search', '');
+  await v.point('#editor-league');
+  await p.selectOption('#editor-league', 'Serie A');
+  await v.pause(700);
+  const juve = await p.$$eval('#editor-club option', (o) => o.find((x) => x.textContent === 'Juventus')?.value);
+  await v.point('#editor-club');
+  await p.selectOption('#editor-club', juve);
+  await p.waitForFunction(() => /Del Piero/.test(document.getElementById('editor-results')?.textContent ?? ''), null, { timeout: 60000 });
+  await v.point('.ed-filters');
+  await v.say('Filter by nationality, league and club', 'here Serie A and Juventus: the whole squad', 4400);
+  await v.click('#editor-results .ed-row:has-text("Del Piero")');
+  await p.waitForSelector('#editor-form [data-f="Pace"]');
+  await v.say('A player: ability, age, positions and attributes', 'as on his profile in the game; members also get his details, personality and contract', 5200);
+  await v.point('#ed-colours');
+  await p.selectOption('#ed-colours', 'red');
+  await v.say('Colours: green or red for the best values', 'your choice, kept in this browser', 3800);
+  await p.selectOption('#ed-colours', 'green');
+  await v.pause(400);
+  await v.point('#editor-form h4:has-text("Hidden")');
+  await v.say('And the hidden attributes the game never shows', 'consistency, important matches, injury proneness and more', 4400);
+  await v.say('Change a value, and Save the game file appears', 'the save as it was is kept too, as an older copy', 4200);
+  // Scout
+  await v.click('#editor-tab-scout');
+  await p.waitForSelector('#scout-filters [data-preset="wonderkids"]');
+  await v.point('#scout-filters');
+  await v.say('Scout: finds players by age, nationality and position', 'and by lowest potential, ability and up to three attributes', 4600);
+  await v.point('[data-preset="wonderkids"]');
+  await v.say('Presets: Wonderkids', '19 or younger, potential 180 or more', 3000);
+  await v.click('[data-preset="wonderkids"]');
+  await p.waitForSelector('#scout-results .scout-held', { timeout: 60000 });
+  await v.point('#scout-results .scout-held');
+  await v.say('A free player sees the first 3 matches', 'the Scout is part of Membership: a member sees the best 100', 4400);
+  await v.point('#scout-results .sl-star');
+  await v.say('The star puts him on your manager\'s Short List', 'the eye asks your club\'s scouts to watch him; both part of Membership', 4600);
+  await v.click('#scout-results .ed-row');
+  await p.waitForSelector('#editor-form #editor-shortlist:not([hidden])');
+  await v.point('#editor-form .ed-name');
+  await v.say('His page has the same: + Shortlist and + Scout', 'for Sam Demo, the manager of this save', 4000);
+  // Staff, Clubs
+  await v.click('#editor-tab-managers');
+  await p.waitForSelector('#editor-managers:not([hidden]) p');
+  await v.say('Staff: the attributes the game keeps hidden', 'of managers, coaches, scouts, physios and chairmen; part of Membership', 4600);
+  await v.click('#editor-tab-clubs');
+  await p.waitForSelector('#editor-clubs:not([hidden]) p');
+  await v.say('Clubs: any club\'s finances, stadium and kits', 'the game shows the money for your own club only; part of Membership', 4600);
+  await v.point('#editor-review');
+  await v.say('Season review: a finished season of this save', 'and a picture to share; this new game has none yet', 4000);
+  // A data set
+  await v.click('#editor-home-button');
+  await p.waitForSelector('#editor-new');
+  await v.point('#editor-new');
+  await v.say('A data set: name it, then New data set', 'a copy of the game\'s own database, about 60 MB', 3800);
+  await v.type('#editor-new-name', 'My database');
+  await v.click('#editor-new');
+  await p.waitForSelector('#editor-results .ed-row', { timeout: 180000 });
+  await v.click('#editor-results .ed-row:has-text("Totti")');
+  await p.waitForSelector('#editor-form [data-f="club"]');
+  await v.say('Its players: name, nationality, club and contract too', 'and ability, positions and attributes, for every new game', 4400);
+  await v.point('#editor-add');
+  await v.say('Add a player makes a new one', '', 2800);
+  await v.click('#editor-tab-ownclub');
+  await p.waitForSelector('#editor-ownclub .early-locked');
+  await v.point('#editor-ownclub .early-locked');
+  await v.say('Create club: your own club in any league, with its squad', 'Club Legends first, everyone from 22 December 2026', 4600);
+  await v.click('#editor-tab-ownplayer');
+  await p.waitForSelector('#editor-ownplayer .early-locked');
+  await v.say('Create player: a new player of your own', 'Club Legends first, everyone from 22 December 2026', 4000);
+  await v.click('#editor-home-button');
+  await p.waitForSelector('#editor-databases');
+  await v.point('#editor-databases');
+  await v.say('To play a data set: Saved games, Databases, Use', 'then start a new game with it', 4000);
+  await v.click('#editor-close');
+  await v.say('Have fun!', SITE, 3200);
+  await v.finish('squadhub.mp4');
 }
 
 // ---- Online play: hosting, and a friend joining (browser or the standard PC game) ----
@@ -785,6 +898,7 @@ try {
   const which = process.argv[3];
   if (!which || which === 'editor') await editorVideo();
   if (!which || which === 'app') await appVideo();
+  if (which === 'squadhub') await squadhubVideo();
   if (ONLINE.includes(which)) {
     // One game for the three films: the host's film plays the friends' films while its game is open, then ends the game.
     const site = await startSite({ upstream: process.env.CM_VIDEO_UPSTREAM || 'https://cm0102.app', cacheDir: join(tmpdir(), 'cm0102-video-mirror'),
