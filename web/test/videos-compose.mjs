@@ -17,8 +17,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const LAUNCHER = resolve(HERE, '../../.claude/skills/hyperframes/scripts/plugin-cli.mjs');
 export const CLI_VERSION = '0.9.70';
 
-const W = 1920, H = 1080, VW = 1280, VH = 800;
-const FRAME = { left: (W - VW) / 2, top: 60 };
+// 4K by default (the owner, 19 December 2026): the composition is 3840x2160 and every CSS size stays in 1920x1080 units, with
+// each scene's root zoomed by K, so the capture (2560x1600, make-videos.mjs) sits 1:1 in device pixels. CM_VIDEO_4K=0 makes 1080p.
+export const K = process.env.CM_VIDEO_4K === '0' ? 1 : 2;
+const LW = 1920, LH = 1080, W = LW * K, H = LH * K, VW = 1280, VH = 800;
+const FRAME = { left: (LW - VW) / 2, top: 60 };
 const INTRO = 3.8, SLOGAN = 3.6, OUTRO = 3.6, ENTER = 0.45;
 // The slogan of every film, on a card just before the end logo (the owner, 19 December 2026). CM_VIDEO_SLOGAN names another.
 export const SLOGAN_TEXT = process.env.CM_VIDEO_SLOGAN || 'The legendary game. Right in your browser.';
@@ -78,14 +81,15 @@ ${script}
 function intro({ title, sub }) {
   return `<template>
   <style>
-    #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
+    #root { position: absolute; inset: 0; }
+    #z { position: absolute; left: 0; top: 0; width: ${LW}px; height: ${LH}px; zoom: ${K}; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
     #intro-box { display: flex; flex-direction: column; align-items: center; gap: 22px; }
     #intro-label { color: ${COLORS.accent}; font-size: 28px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
     #intro-title { color: ${COLORS.text}; font-size: 84px; font-weight: 900; letter-spacing: -.025em; line-height: 1.05; max-width: 1500px; }
     #intro-sub { color: ${COLORS.muted}; font-size: 34px; font-weight: 400; }
     #intro-rule { width: 96px; height: 4px; border-radius: 2px; background: ${COLORS.accent}; }
   </style>
-  <div id="root" data-composition-id="intro" data-width="${W}" data-height="${H}">
+  <div id="root" data-composition-id="intro" data-width="${W}" data-height="${H}"><div id="z">
     <div id="intro-box">
       ${LOGO}
       <div id="intro-label">CM 01/02 in the Browser</div>
@@ -93,7 +97,7 @@ function intro({ title, sub }) {
       <div id="intro-rule"></div>
       <div id="intro-sub" data-var-text="sub">${esc(sub)}</div>
     </div>
-  </div>
+  </div></div>
   <script>
     const tl = gsap.timeline({ paused: true });
     // The title is on the first frame (the thumbnail a player sees); the rule and the line under it come in.
@@ -126,18 +130,19 @@ function screen({ mediaStart, length, steps }) {
   return `<template>
   <style>
     #root { position: absolute; inset: 0; }
+    #z { position: absolute; left: 0; top: 0; width: ${LW}px; height: ${LH}px; zoom: ${K}; }
     #frame { position: absolute; left: ${FRAME.left}px; top: ${FRAME.top}px; width: ${VW}px; height: ${VH}px; overflow: hidden;
       border-radius: 14px; border: 1px solid ${COLORS.line}; box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 6px rgba(255, 255, 255, .02); background: #000; }
     #cam { position: absolute; left: 0; top: 0; width: ${VW}px; height: ${VH}px; transform-origin: 0 0; }
     #capture { position: absolute; left: 0; top: 0; width: ${VW}px; height: ${VH}px; object-fit: contain; }
   </style>
-  <div id="root" data-composition-id="screen" data-width="${W}" data-height="${H}">
+  <div id="root" data-composition-id="screen" data-width="${W}" data-height="${H}"><div id="z">
     <div id="frame">
       <div id="cam" data-layout-allow-overflow>
         <video id="capture" class="clip" src="assets/capture.mp4" data-start="0" data-duration="${length}" data-media-start="${mediaStart}" data-track-index="0" muted playsinline></video>
       </div>
     </div>
-  </div>
+  </div></div>
   <script>
     const tl = gsap.timeline({ paused: true });
     tl.fromTo('#frame', { opacity: 0, scale: 0.97 }, { opacity: 1, scale: 1, duration: ${ENTER}, ease: 'power3.out' }, 0);
@@ -157,15 +162,16 @@ function captions({ steps }) {
     tl.to('#cap-in-${i}', { opacity: 0, duration: 0.15, ease: 'power2.in' }, ${r2(c.end - 0.16)});`).join('\n    ');
   return `<template>
   <style>
-    #root { position: absolute; inset: 0; font-family: Inter, sans-serif; }
+    #root { position: absolute; inset: 0; }
+    #z { position: absolute; left: 0; top: 0; width: ${LW}px; height: ${LH}px; zoom: ${K}; font-family: Inter, sans-serif; }
     .cap { position: absolute; left: 0; right: 0; top: ${FRAME.top + VH + 26}px; text-align: center; overflow: visible; }
     .cap-in { display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .cap b { color: ${COLORS.text}; font-size: 38px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; max-width: 1500px; }
     .cap span { color: ${COLORS.muted}; font-size: 28px; font-weight: 400; line-height: 1.25; max-width: 1500px; }
   </style>
-  <div id="root" data-composition-id="captions" data-width="${W}" data-height="${H}">
+  <div id="root" data-composition-id="captions" data-width="${W}" data-height="${H}"><div id="z">
 ${groups}
-  </div>
+  </div></div>
   <script>
     const tl = gsap.timeline({ paused: true });
     ${tweens}
@@ -178,13 +184,14 @@ ${groups}
 function slogan(text) {
   return `<template>
   <style>
-    #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
+    #root { position: absolute; inset: 0; }
+    #z { position: absolute; left: 0; top: 0; width: ${LW}px; height: ${LH}px; zoom: ${K}; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
     #slogan-text { text-wrap: balance; color: ${COLORS.text}; font-size: 96px; font-weight: 900; letter-spacing: -.03em; line-height: 1.12; max-width: 1500px; }
     #slogan-rule { width: 96px; height: 4px; border-radius: 2px; background: ${COLORS.accent}; margin: 0 auto 36px; }
   </style>
-  <div id="root" data-composition-id="slogan" data-width="${W}" data-height="${H}">
+  <div id="root" data-composition-id="slogan" data-width="${W}" data-height="${H}"><div id="z">
     <div id="slogan-box"><div id="slogan-rule"></div><div id="slogan-text">${esc(text)}</div></div>
-  </div>
+  </div></div>
   <script>
     const tl = gsap.timeline({ paused: true });
     tl.fromTo('#slogan-rule', { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out' }, 0.1);
@@ -199,20 +206,21 @@ function slogan(text) {
 function outro({ sub }) {
   return `<template>
   <style>
-    #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
+    #root { position: absolute; inset: 0; }
+    #z { position: absolute; left: 0; top: 0; width: ${LW}px; height: ${LH}px; zoom: ${K}; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
     #outro-box { display: flex; flex-direction: column; align-items: center; gap: 22px; }
     #outro-title { color: ${COLORS.text}; font-size: 84px; font-weight: 900; letter-spacing: -.03em; }
     #outro-site { color: ${COLORS.accent}; font-size: 44px; font-weight: 700; }
     #outro-note { color: ${COLORS.muted}; font-size: 24px; }
   </style>
-  <div id="root" data-composition-id="outro" data-width="${W}" data-height="${H}">
+  <div id="root" data-composition-id="outro" data-width="${W}" data-height="${H}"><div id="z">
     <div id="outro-box">
       ${LOGO}
       <div id="outro-title">CM 01/02 in the Browser</div>
       <div id="outro-site">${esc(sub)}</div>
       <div id="outro-note">Unofficial fan project</div>
     </div>
-  </div>
+  </div></div>
   <script>
     const tl = gsap.timeline({ paused: true });
     tl.fromTo('#logo', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.5)' }, 0.1);
@@ -278,5 +286,6 @@ export function musicOf(name) {
 }
 
 export function render(dir, output) {
-  return hyperframes(['render', '--output', resolve(output), '--quality', 'delivery'], { cwd: dir });
+  // 4K screen content: CRF 12 (about 5 to 6 Mbit/s for these films, near lossless on flat UI; YouTube re-encodes anyway).
+  return hyperframes(['render', '--output', resolve(output), '--quality', 'delivery', ...(K > 1 ? ['--crf', '12'] : [])], { cwd: dir });
 }
