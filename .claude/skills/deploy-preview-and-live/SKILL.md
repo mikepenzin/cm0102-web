@@ -27,9 +27,10 @@ this is the order the orchestrator follows with both sites running different cod
 
 - **dockerd often fails the first try** in the session (the image build or the push): run the command again before
   looking for a cause.
-- **A step can exit 0 and change nothing.** Check each step's result where it shows (the site's `version.json`, the
-  release it names), never the exit code alone. Before a step that needs a tool or daemon, check it still runs: a long
-  session loses them between steps.
+- **A pipe hides a failed step.** `cloud-deploy.sh … | tail` reports tail's exit code, 0, even when the deploy failed:
+  run it with `set -o pipefail` (or read `${PIPESTATUS[0]}`), and check the result where it shows too (the site's
+  `version.json`, the release it names). Before a step that needs a tool or daemon, check it still runs: a long session
+  loses them between steps.
 - **Each step that changes a live site is its own command**, never chained after another. A blocked one waits for the
   owner's allowance of that exact command.
 - **The relay is its own app**, deployed first when the page needs it: skill `online-play`.
