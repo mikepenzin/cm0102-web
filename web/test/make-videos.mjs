@@ -33,6 +33,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { playEnd } from './playlog.mjs';
 import { composeVideo, musicOf, render } from './videos-compose.mjs';
 import { startSite } from './video-site.mjs';
 
@@ -174,6 +175,22 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
       n = !s || s === 'Ready' ? n + 1 : 0;
     }
   };
+  // After a Play click: until the game pressed Ok for the save and has loaded it, then quiet. A fixed wait is not enough:
+  // the game types the name one key per input poll, slowly under the recording, and a click or key of the next step
+  // ended the typing at "Juventus-2" and ran Ok on it ("File Doesn't Exist", 19 December 2026; playlog.mjs).
+  const played = async (name) => {
+    const logText = () => p.evaluate(() => document.getElementById('log')?.textContent ?? '');
+    const from = await logText().then((l) => l.length, () => 0);
+    for (const t = Date.now(); ; await pause(500)) {
+      if (Date.now() - t > 600000) throw new Error(`Play ${name}: no end in 10 minutes`);
+      const log = await logText().catch(() => null);   // null: the page reloads (a game was in play)
+      const end = log === null ? null : playEnd(log.length < from ? log : log.slice(from), name);
+      if (end === 'ok') break;
+      if (end) throw new Error(`Play ${name}: ${end}`);
+    }
+    await p.waitForFunction(() => window.Module?._rt_web_in_game?.() === 1, null, { timeout: 600000, polling: 500 });
+    await settle(3000, 4);
+  };
   // Work that is not in the film: what it shows is cut from the capture.
   const offscreen = async (fn) => {
     const start = now();
@@ -228,7 +245,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     await p.waitForSelector('#go');
     await p.click('#consent-no', { timeout: 8000 }).catch(() => {});
   };
-  return { p, ctx, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, offscreen, boot, uploadSave, open, harvest, finish };
+  return { p, ctx, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, played, offscreen, boot, uploadSave, open, harvest, finish };
 }
 
 // In a game: Find, Player, the name, the first player found; his Profile, pointed at his Pace.
@@ -284,7 +301,7 @@ async function editorVideo() {
   await v.point(`${row} button[data-play]`);
   await v.say('Play it: the game loads the edited save', '', 2400);
   await v.click(`${row} button[data-play]`);
-  await v.offscreen(() => v.settle(8000, 6));
+  await v.offscreen(() => v.played(SAVE.name));
   await v.pointGame(AT.find, [110, 50]);
   await v.say('In the game, Find the player', '', 2200);
   await findPlayer(v, 'Del Piero');
@@ -350,7 +367,7 @@ async function appVideo() {
   await v.point('#saves-list button[data-play]');
   await v.say('Play loads a save at once', '', 2200);
   await v.click('#saves-list button[data-play]');
-  await v.offscreen(() => v.settle(8000, 6));
+  await v.offscreen(() => v.played(SAVE.name));
   await v.say('Your game, where you left it', '', 3000);
   await v.pointGame(AT.options, [110, 50]);
   await v.say('Save in the game as usual: Game Options, Save Game', 'the save goes to Saved games', 3600);
