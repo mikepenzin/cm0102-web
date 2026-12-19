@@ -391,12 +391,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const admin = (adminToken && bearer === adminToken) || (user && admins.has(String(user.email).toLowerCase()));
-  // The support token (CM_SUPPORT_TOKEN): reads the error reports and nothing else (for investigating them from a
-  // developer's session, web/README.md "Support token").
+  // The support token (CM_SUPPORT_TOKEN): reads the error reports, sets their state and reads the online-running count
+  // (the relay's deploy guard, from a cloud session), nothing else (web/README.md "Support token").
   const support = !admin && Boolean(supportToken && bearer === supportToken);
   if (support && !(((req.method === 'GET' || path === '/api/admin/report-save') && (path === '/api/admin/errors' || path === '/api/admin/report' || path === '/api/admin/report-save'))
-    || (req.method === 'PUT' && path === '/api/admin/errors'))) {
-    req.resume(); json(res, 403, { error: 'the support token reads the error reports and sets their state only' }); return;
+    || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
+    req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {

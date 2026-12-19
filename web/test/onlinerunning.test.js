@@ -85,7 +85,13 @@ test('the site\'s admin route asks the relay: the admin token only, counts only'
     assert.equal(ok.status, 200);
     assert.deepEqual(await ok.json(), { running: 0, games: 0, hosts: 0, managers: 0 });
     assert.equal((await fetch(at)).status, 401, 'signed out');
-    assert.equal((await fetch(at, { headers: { Authorization: 'Bearer a-support-token-of-16-chars' } })).status, 403, 'not the support token');
+    const sup = { Authorization: 'Bearer a-support-token-of-16-chars' };
+    const viaSupport = await fetch(at, { headers: sup });
+    assert.equal(viaSupport.status, 200, 'the support token reads the count');
+    assert.deepEqual(await viaSupport.json(), { running: 0, games: 0, hosts: 0, managers: 0 });
+    assert.equal((await fetch(at, { method: 'POST', headers: sup })).status, 403, 'not a non-GET');
+    assert.equal((await fetch(at.replace('online-running', 'backups'), { headers: sup })).status, 403, 'not another admin route');
+    assert.equal((await fetch(at.replace('online-running', 'draw'), { method: 'POST', headers: sup })).status, 403, 'not a POST elsewhere');
     // A relay with another secret, or none answering: the site says so, the guard reads no count.
     assert.equal((await askRunning({ secret: 'another-secret-of-some-length', onlineUrl: s.base })).status, 502);
     assert.equal((await askRunning({ secret: SECRET, onlineUrl: 'http://127.0.0.1:9' })).status, 502);

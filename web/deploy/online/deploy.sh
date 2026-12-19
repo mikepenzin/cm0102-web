@@ -15,8 +15,8 @@
 #
 # The count: GET /api/admin/online-running on the site (server.mjs), which asks the relay's GET /v1/running with a key
 # made from CM_ONLINE_SECRET (onlinepass.mjs runningToken); counts only. A game runs while at least one human manager
-# (a friend on the PC game too) is connected to it, its host connected or away. The site takes the admin token: in a
-# cloud session the proxy adds it for cm0102-web.fly.dev; elsewhere set CM_ADMIN_TOKEN.
+# (a friend on the PC game too) is connected to it, its host connected or away. The site takes the admin token or the support
+# token: in a cloud session the proxy adds the support token for cm0102-web.fly.dev; elsewhere set CM_ADMIN_TOKEN.
 # Stand-ins for the checks (test/onlinedeploy.test.js): CM_RUNNING_URL (the count's address), CM_FLY (the fly command),
 # CM_STAGE (the stage command), CM_STAGE_DIR (where fly deploy runs), CM_WAIT_SECONDS (between asks, 60).
 set -euo pipefail

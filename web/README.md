@@ -534,7 +534,7 @@ of each record. Before: some seven reads an account at each request, 55 s for 2,
 `test/adminlists.test.js`, early-check.mjs ("The admin page: its tabs, its refresh, and a slow server").
 It is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
-token) reads the error reports and sets their state, nothing else, for a developer's session (Claude Code) to investigate
+token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
