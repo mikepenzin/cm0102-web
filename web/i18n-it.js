@@ -1764,6 +1764,8 @@ export default {
   "Playing the standard PC game (3.9.68) on this PC? No download needed:": "Giochi al gioco per PC normale (3.9.68) su questo PC? Non serve scaricare niente:",
   "Game password": "Password della partita",
   "Join from the PC game": "Entra dal gioco per PC",
+  "Not connected? Click Join from the PC game again, then join within 2 minutes.": "Non si è collegato? Clicca di nuovo Entra dal gioco per PC, poi entra entro 2 minuti.",
+  "The 2 minutes are over. Click Join from the PC game again to join.": "I 2 minuti sono finiti. Clicca di nuovo Entra dal gioco per PC per entrare.",
   "Or get CM01/02.app Link for Windows:": "Oppure scarica CM01/02.app Link per Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Eri nella partita online di un amico ({code}) quando la pagina si è ricaricata.",
   "Back to the online game ({code})": "Torna alla partita online ({code})",

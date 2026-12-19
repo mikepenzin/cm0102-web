@@ -587,7 +587,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // again: drawn anew (a change of language, the download found): its timer goes on as it was.
   // The PC game by address (online-pc-address), first: the invited game's view says whether its host offers it; state:
   // 'ask' (the button), 'password' (the game has one), 'busy', 'armed' (what to type), with error: why the arming failed.
-  const pcJoin = { game: undefined, state: 'ask', error: '', address: '' };
+  // An arming lets one connection in, for its armSeconds (onlinepc.mjs): the armed card keeps the button, which arms again
+  // with the same password, and once the time is over the card says so (over) and asks again (the player report of 19
+  // December 2026: a retry needed the link opened again, as the card stayed armed for good).
+  const pcJoin = { game: undefined, state: 'ask', error: '', address: '', password: '', over: false, timer: null, armedOnce: false };
   const pcErrorText = (e) => ({
     wrong_password: t('Wrong password'), too_many_attempts: t('Too many wrong passwords, try again in a minute'),
     pc_ipv6: t('This connection reaches us by IPv6 only, and the PC game needs IPv4. Use CM01/02.app Link below.'),
@@ -597,30 +600,45 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   })[e] ?? (e === 'network' ? t('Online games are not available now, try again later.') : t('This game does not take friends on the PC game now.'));
   function pcCardHtml() {
     if (!pcInfo || !pcJoin.game?.pcAddress) return '';
-    if (pcJoin.state === 'armed') {
-      return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within 2 minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address }))}</b></p></div>`;
+    const again = (busy) => `<p class="row"><button type="button" class="primary" id="online-invite-pc-go"${busy ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>`;
+    if (pcJoin.state === 'armed' || (pcJoin.state === 'busy' && pcJoin.address)) {
+      return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within 2 minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address }))}</b></p>
+      <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within 2 minutes.'))}</p>
+      ${again(pcJoin.state === 'busy')}</div>`;
     }
     const pw = pcJoin.game.password && pcJoin.state !== 'ask';
-    return `<div id="online-invite-pc"><p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
+    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('The 2 minutes are over. Click Join from the PC game again to join.'))}</p>` : ''}
+      <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
       ${pw ? `<p class="row"><input type="password" id="online-invite-pc-password" maxlength="64" autocomplete="off" placeholder="${esc(t('Game password'))}"></p>` : ''}
       <p class="row"><button type="button" class="primary" id="online-invite-pc-go"${pcJoin.state === 'busy' ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>
       ${pcJoin.error ? `<p class="small bad" id="online-invite-pc-error">${esc(pcErrorText(pcJoin.error))}</p>` : ''}</div>`;
   }
   async function pcGo() {
     if (pcJoin.state === 'busy') return;
-    if (pcJoin.game.password && pcJoin.state === 'ask') { pcJoin.state = 'password'; inviteCard({ again: true }); $('online-invite-pc-password')?.focus(); return; }
-    const password = $('online-invite-pc-password')?.value ?? '';
-    pcJoin.state = 'busy', pcJoin.error = '';
+    const armedNow = pcJoin.state === 'armed';
+    if (!armedNow && pcJoin.game.password && pcJoin.state === 'ask') { pcJoin.state = 'password'; inviteCard({ again: true }); $('online-invite-pc-password')?.focus(); return; }
+    const password = armedNow ? pcJoin.password : $('online-invite-pc-password')?.value ?? '';
+    clearTimeout(pcJoin.timer);
+    pcJoin.state = 'busy', pcJoin.error = '', pcJoin.over = false;
+    if (!armedNow) pcJoin.address = '';
     inviteCard({ again: true });
     const r = await online.armPc(pcInfo, joinCode, password);
     if (r.ok) {
-      pcJoin.state = 'armed', pcJoin.address = r.address;
+      pcJoin.state = 'armed', pcJoin.address = r.address, pcJoin.password = password, pcJoin.armedOnce = true;
       online.dropInvite?.();                          // the friend plays on the PC game: this page does not join too
       log('page: online: armed for the PC game');
+      const secs = Number(r.armSeconds) > 0 ? Number(r.armSeconds) : 120;
+      pcJoin.timer = setTimeout(() => {               // the arming is over: ask again
+        if (pcJoin.state !== 'armed') return;
+        pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.over = true, pcJoin.address = '';
+        inviteCard({ again: true });
+        if (pcJoin.game.password) { const f = $('online-invite-pc-password'); if (f) f.value = pcJoin.password; }
+      }, secs * 1000);
     } else {
-      pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.error = r.error;
+      pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.error = r.error, pcJoin.address = '';
     }
     inviteCard({ again: true });
+    if (pcJoin.state === 'password' && pcJoin.password) { const f = $('online-invite-pc-password'); if (f && !f.value) f.value = pcJoin.password; }
   }
 
   function inviteCard({ again = false } = {}) {
@@ -635,7 +653,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     card.hidden = false;
     card.innerHTML = `<button type="button" class="x" id="online-invite-close" aria-label="${esc(t('Close'))}">×</button>
       <p><b>${esc(t('You are joining a friend\'s online game ({code}).', { code: joinCode }))}</b></p>
-      ${pcJoin.state === 'armed' ? '' : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
+      ${pcJoin.armedOnce ? '' : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
       ${pc}
       ${linkHref ? `<p class="small">${esc(pc ? t('Or get CM01/02.app Link for Windows:') : t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
         <a id="online-invite-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link'))}</a></p>

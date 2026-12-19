@@ -1764,6 +1764,8 @@ export default {
   "Playing the standard PC game (3.9.68) on this PC? No download needed:": "Speel je het gewone pc-spel (3.9.68) op deze pc? Geen download nodig:",
   "Game password": "Wachtwoord van het spel",
   "Join from the PC game": "Meedoen vanuit het pc-spel",
+  "Not connected? Click Join from the PC game again, then join within 2 minutes.": "Geen verbinding? Klik nog eens op Meedoen vanuit het pc-spel en doe binnen 2 minuten mee.",
+  "The 2 minutes are over. Click Join from the PC game again to join.": "De 2 minuten zijn voorbij. Klik nog eens op Meedoen vanuit het pc-spel om mee te doen.",
   "Or get CM01/02.app Link for Windows:": "Of haal CM01/02.app Link voor Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Je zat in het online spel van een vriend ({code}) toen de pagina opnieuw laadde.",
   "Back to the online game ({code})": "Terug naar het online spel ({code})",

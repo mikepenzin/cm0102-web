@@ -1764,6 +1764,8 @@ export default {
   "Playing the standard PC game (3.9.68) on this PC? No download needed:": "Spiller du det almindelige pc-spil (3.9.68) på denne pc? Ingen download nødvendig:",
   "Game password": "Spillets adgangskode",
   "Join from the PC game": "Vær med fra pc-spillet",
+  "Not connected? Click Join from the PC game again, then join within 2 minutes.": "Ikke forbundet? Klik på Vær med fra pc-spillet igen, og vær med inden for 2 minutter.",
+  "The 2 minutes are over. Click Join from the PC game again to join.": "De 2 minutter er gået. Klik på Vær med fra pc-spillet igen for at være med.",
   "Or get CM01/02.app Link for Windows:": "Eller hent CM01/02.app Link til Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Du var i en vens onlinespil ({code}), da siden blev indlæst igen.",
   "Back to the online game ({code})": "Tilbage til onlinespillet ({code})",
