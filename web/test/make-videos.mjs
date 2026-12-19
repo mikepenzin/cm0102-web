@@ -27,7 +27,7 @@
 // (test/video-music/); CM_VIDEO_MUSIC (or CM_VIDEO_MUSIC_APP, CM_VIDEO_MUSIC_EDITOR) names another file, or none.
 // Other music on a film already made: node web/test/videos-music.mjs <folder> [editor|app].
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import http from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,7 +82,40 @@ const OVERLAY = String.raw`(() => {
   addEventListener('mousedown', () => { const p = document.getElementById('vid-ptr'); if (!p) return; p.classList.remove('down'); void p.offsetWidth; p.classList.add('down'); }, true);
 })();`;
 
-const browser = await chromium.launch();
+// 4K by default (the owner, 19 December 2026): the page is recorded at a device scale factor of 2 (a 1280x800 viewport in
+// CSS pixels, 2560x1600 pixels), so the page's own text and the pointer are sharp. Playwright's recordVideo does not give 2x
+// frames (with a scale factor of 2 it puts a 1280x800 picture in the corner of a 2560x1600 frame), so the page is
+// recorded with the browser's screencast (CDP Page.startScreencast), which gives the real 2560x1600 frames when the browser
+// itself runs at scale 2 (--force-device-scale-factor=2 and no emulated viewport). CM_VIDEO_4K=0 records 1280x800 (1080p films).
+const FOURK = process.env.CM_VIDEO_4K !== '0';
+const browser = await chromium.launch(FOURK ? { args: ['--force-device-scale-factor=2', '--window-size=1280,800'] } : {});
+
+// The screencast of a page into an MP4 of constant 30 fps (JPEG frames piped into ffmpeg; the screencast sends a frame
+// when the page changes, so the last frame is repeated to the wall clock). The capture starts when this returns.
+async function startScreencast(ctx, p, file) {
+  const cdp = await ctx.newCDPSession(p);
+  const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-r', '30', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+  let latest = null, written = 0;
+  const closed = new Promise((res) => ff.on('close', res));
+  cdp.on('Page.screencastFrame', async (f) => {
+    latest = Buffer.from(f.data, 'base64');
+    await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1 });
+  const t0 = Date.now();
+  const tick = () => {
+    if (!latest) return;
+    for (const due = Math.floor((Date.now() - t0) / 1000 * 30); written < due; written++) ff.stdin.write(latest);
+  };
+  const timer = setInterval(tick, 15);
+  return { async stop() {
+    clearInterval(timer); tick();
+    await cdp.send('Page.stopScreencast').catch(() => {});
+    ff.stdin.end(); await closed;
+    return file;
+  } };
+}
 let current = null;                                      // the film being recorded: a failure leaves its screen
 
 // The parts of the capture that are cut out of the film ([start, end] on its clock), and a time on the film's clock.
@@ -98,8 +131,8 @@ function cutTime(cuts, t) {
 async function recorder(name, { base = BASE, role = null, mirror = false } = {}) {
   const dir = join(tmp, `video-${name}`);
   // A new profile: no game files, no saves, the game's first start (its Game Settings).
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true,
-    serviceWorkers: 'block', recordVideo: { dir, size: { width: 1280, height: 800 } },
+  const ctx = await browser.newContext({ viewport: FOURK ? null : { width: 1280, height: 800 }, acceptDownloads: true,
+    serviceWorkers: 'block', ...(FOURK ? {} : { recordVideo: { dir, size: { width: 1280, height: 800 } } }),
     ...(role ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   if (role) await ctx.addCookies([{ name: 'video-role', value: role, url: base }]);       // video-site.mjs: who the page is
   await ctx.addInitScript(OVERLAY);
@@ -113,6 +146,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(WEB, new URL(route.request().url()).pathname.slice(1))) }));
   const p = await ctx.newPage();
   current = { name, p };
+  const cap = FOURK ? await startScreencast(ctx, p, join(tmp, `${name}-raw.mp4`)) : null;
   const t0 = Date.now();                                 // the capture starts with the page
   const now = () => (Date.now() - t0) / 1000;
   p.on('dialog', (d) => d.accept());
@@ -191,7 +225,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     // Ok is pressed only while Game Settings is up: the Bosman Edition's main menu has Extras where Ok is (the menu's
     // photo makes a much larger PNG than the dialog's flat colours), and a press there opens Extras, not the menu.
     for (let i = 0; i < 15; i++) {
-      const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 } });
+      const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 }, scale: 'css' });
       if (png.length > 200000) break;
       await clickGame(AT.ok, { steps: 2, wait: 100 });
       await pause(4000);
@@ -208,12 +242,12 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
   // The capture at 30 fps without the cut parts, and the steps' times on the cut clock (finish makes the film of them;
   // the film made of two recordings, online-pc-address, joins them first).
   const harvest = async () => {
-    const video = p.video();
-    await ctx.close();
-    const webm = await video.path();
+    let webm;
+    if (cap) { webm = await cap.stop(); await ctx.close(); }
+    else { const video = p.video(); await ctx.close(); webm = await video.path(); }
     const capture = join(tmp, `${name}-capture.mp4`);
     const keep = cuts.length ? `,select='not(${cuts.map((c) => `between(t,${c.start.toFixed(3)},${c.end.toFixed(3)})`).join('+')})',setpts=N/30/TB` : '';
-    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', webm, '-vf', `fps=30${keep}`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', capture]);
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', webm, '-vf', `fps=30${keep}`, '-c:v', 'libx264', '-preset', FOURK ? 'veryfast' : 'slow', '-crf', '14', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', capture]);
     return { capture, steps: captions.map((c) => ({ ...c, start: cutTime(cuts, c.start), end: cutTime(cuts, c.end) })), cuts };
   };
   const finish = async (file, queue = null) => {
@@ -419,7 +453,7 @@ async function startOnline(v, done = () => false) {
     await p.waitForFunction(() => !/Loading the game files/.test(document.getElementById('overlay')?.innerText ?? ''), null, { timeout: 600000 });
     await v.settle(20000);
     for (let i = 0; i < 15; i++) {
-      const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 } });
+      const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 }, scale: 'css' });
       if (png.length > 200000 || done()) break;
       await v.clickGame(AT.ok, { steps: 2, wait: 100 });
       await v.pause(4000);
