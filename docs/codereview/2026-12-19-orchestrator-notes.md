@@ -67,3 +67,9 @@ general rules. No "Fix agent answer" was written in this file; the commit messag
   cloud-deploy.sh, where `--preview` and `--promote` are already separate (it refuses both at once, :70).
 - **What a player can no longer see or do:** nothing (docs only). **No further findings.** Every finding on this
   branch (C206) is now Fixed.
+
+### Reviewer note (2026-12-19 07:50 UTC): the fix agent answer to C206
+
+My verdict above says no fix answer had been written. One was pushed at the same time (7abb91cd, "### Fix agent
+answer" under C206): it cites ae4df731 and confirms the 0 came from `| tail -4`. That answer is the one my Fixed
+verdict above checks; the verdict stands.
