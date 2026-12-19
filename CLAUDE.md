@@ -25,7 +25,7 @@ What a player or the owner is told about the site (where a control is, what it d
 read for that answer, never from memory or a summary.
 
 Anything that should repeat or run on its own (a schedule, an event, a recurring upload or post) is built in Zapier, through
-the Zapier connector, not as a scheduled task of a session (the owner's preference, 19 December 2026). The game's YouTube
+the Zapier connector, not as a scheduled task of a session; the agents' own loops (reviews, merges, the daily check) excepted (the owner's preference, 19 December 2026). The game's YouTube
 channel, CM 01-02 in Browser, is the default YouTube account there; uploads go unlisted first, and the owner makes them public.
 
 Function map names (`docs/research/function-map/`) are hints. Before a spec, research claim or code change relies on a function of the original, read that function's code and cite its address in the doc.
