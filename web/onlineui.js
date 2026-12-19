@@ -607,7 +607,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       ${again(pcJoin.state === 'busy')}</div>`;
     }
     const pw = pcJoin.game.password && pcJoin.state !== 'ask';
-    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('The 2 minutes are over. Click Join from the PC game again to join.'))}</p>` : ''}
+    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('Not joined yet? The 2 minutes are over: click Join from the PC game again.'))}</p>` : ''}
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
       ${pw ? `<p class="row"><input type="password" id="online-invite-pc-password" maxlength="64" autocomplete="off" placeholder="${esc(t('Game password'))}"></p>` : ''}
       <p class="row"><button type="button" class="primary" id="online-invite-pc-go"${pcJoin.state === 'busy' ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>
@@ -631,6 +631,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       pcJoin.timer = setTimeout(() => {               // the arming is over: ask again
         if (pcJoin.state !== 'armed') return;
         pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.over = true, pcJoin.address = '';
+        if ($('online-invite')?.hidden !== false) return;   // closed by the friend: it stays closed (C207)
         inviteCard({ again: true });
         if (pcJoin.game.password) { const f = $('online-invite-pc-password'); if (f) f.value = pcJoin.password; }
       }, secs * 1000);

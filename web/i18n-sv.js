@@ -1765,7 +1765,7 @@ export default {
   "Game password": "Spelets lösenord",
   "Join from the PC game": "Var med från PC-spelet",
   "Not connected? Click Join from the PC game again, then join within 2 minutes.": "Inte ansluten? Klicka på Var med från PC-spelet igen och var med inom 2 minuter.",
-  "The 2 minutes are over. Click Join from the PC game again to join.": "De 2 minuterna är slut. Klicka på Var med från PC-spelet igen för att vara med.",
+  "Not joined yet? The 2 minutes are over: click Join from the PC game again.": "Inte med än? De 2 minuterna är slut: klicka på Var med från PC-spelet igen.",
   "Or get CM01/02.app Link for Windows:": "Eller hämta CM01/02.app Link för Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Du var i en väns onlinespel ({code}) när sidan laddades om.",
   "Back to the online game ({code})": "Tillbaka till onlinespelet ({code})",

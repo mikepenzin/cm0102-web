@@ -1765,7 +1765,7 @@ export default {
   "Game password": "Spillets passord",
   "Join from the PC game": "Bli med fra PC-spillet",
   "Not connected? Click Join from the PC game again, then join within 2 minutes.": "Ikke tilkoblet? Klikk Bli med fra PC-spillet igjen, og bli med innen 2 minutter.",
-  "The 2 minutes are over. Click Join from the PC game again to join.": "De 2 minuttene er over. Klikk Bli med fra PC-spillet igjen for å bli med.",
+  "Not joined yet? The 2 minutes are over: click Join from the PC game again.": "Ikke med ennå? De 2 minuttene er over: klikk Bli med fra PC-spillet igjen.",
   "Or get CM01/02.app Link for Windows:": "Eller hent CM01/02.app Link for Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Du var i en venns nettspill ({code}) da siden ble lastet inn på nytt.",
   "Back to the online game ({code})": "Tilbake til nettspillet ({code})",

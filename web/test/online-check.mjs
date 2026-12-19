@@ -820,7 +820,7 @@ try {
     await p.waitForFunction(() => /are over/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 4000 }).catch(() => {});
     const over = await p.locator('#online-invite-pc').innerText();
     check('the friend\'s card: once the arming\'s time is over, it says so and offers Join from the PC game again',
-      /The 2 minutes are over/.test(over) && !/within 2 minutes: start/.test(over) && await p.locator('#online-invite-pc-go').count() === 1, over);
+      /Not joined yet\? The 2 minutes are over/.test(over) && !/within 2 minutes: start/.test(over) && await p.locator('#online-invite-pc-go').count() === 1, over);
     if (await p.locator('#online-invite-pc-password').count()) await p.fill('#online-invite-pc-password', 'derby');
     armFor = 120;
     await p.click('#online-invite-pc-go');
