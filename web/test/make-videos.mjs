@@ -103,6 +103,8 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     ...(role ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   if (role) await ctx.addCookies([{ name: 'video-role', value: role, url: base }]);       // video-site.mjs: who the page is
   await ctx.addInitScript(OVERLAY);
+  // The monthly draw's card (a site notice) is not in the films.
+  await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#draw-card,#consent-card,#consent{display:none!important}'; document.head.append(s); }));
   // The first-visit tour (tour.js) is not in the films: they show the buttons themselves.
   await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); } catch { /* none */ } });
   // The page's own scripts from this checkout (the films show the page about to be released); the engine, the game

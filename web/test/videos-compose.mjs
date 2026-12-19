@@ -1,6 +1,6 @@
 // The how-to videos as HyperFrames projects (web/README.md, "How-to videos"; the skill in .claude/skills/hyperframes):
 // a title card, the screen capture of the page in a frame, a caption under it for each step (and a gentle zoom on what
-// the step points at), and an end card. make-videos.mjs records the capture and the steps' times; this writes the
+// the step points at), the slogan card and the end card (the site's logo on the title card and the end card). make-videos.mjs records the capture and the steps' times; this writes the
 // project, and render() makes the MP4 with the HyperFrames CLI (telemetry off).
 //
 // Music (optional): a track under the whole film from its start, faded in over MUSIC_FADE_IN s and out over the end
@@ -19,7 +19,11 @@ export const CLI_VERSION = '0.9.70';
 
 const W = 1920, H = 1080, VW = 1280, VH = 800;
 const FRAME = { left: (W - VW) / 2, top: 60 };
-const INTRO = 3.8, OUTRO = 3.2, ENTER = 0.45;
+const INTRO = 3.8, SLOGAN = 3.6, OUTRO = 3.6, ENTER = 0.45;
+// The slogan of every film, on a card just before the end logo (the owner, 19 December 2026). CM_VIDEO_SLOGAN names another.
+export const SLOGAN_TEXT = process.env.CM_VIDEO_SLOGAN || 'Your club. Your legend. Right in your browser.';
+// The site's own logo (web/icon.svg), drawn inline on the title card and the end card.
+const LOGO = `<svg id="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="190" height="190"><defs><clipPath id="lg"><rect width="512" height="512" rx="104"/></clipPath></defs><g clip-path="url(#lg)"><rect width="512" height="512" fill="#0f6b3c"/><g fill="#128046"><rect x="0" y="0" width="64" height="512"/><rect x="128" y="0" width="64" height="512"/><rect x="256" y="0" width="64" height="512"/><rect x="384" y="0" width="64" height="512"/></g><g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"><path d="M256 84v344"/><circle cx="256" cy="256" r="92"/></g><circle cx="256" cy="256" r="16" fill="#ffffff"/></g></svg>`;
 export const MUSIC_VOLUME = 0.6, MUSIC_FADE_IN = 0.5, MUSIC_FADE_OUT = 4;
 const COLORS = { ground: '#0b0d10', panel: '#151a20', line: '#29313b', text: '#e8ebef', muted: '#97a2af', accent: '#35b673' };
 
@@ -83,6 +87,7 @@ function intro({ title, sub }) {
   </style>
   <div id="root" data-composition-id="intro" data-width="${W}" data-height="${H}">
     <div id="intro-box">
+      ${LOGO}
       <div id="intro-label">CM 01/02 in the Browser</div>
       <h1 id="intro-title" data-var-text="title">${esc(title)}</h1>
       <div id="intro-rule"></div>
@@ -92,6 +97,7 @@ function intro({ title, sub }) {
   <script>
     const tl = gsap.timeline({ paused: true });
     // The title is on the first frame (the thumbnail a player sees); the rule and the line under it come in.
+    tl.fromTo('#logo', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.5)' }, 0);
     tl.fromTo('#intro-title', { scale: 1.02 }, { scale: 1, duration: 1.2, ease: 'power2.out' }, 0);
     tl.fromTo('#intro-rule', { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out' }, 0.25);
     tl.fromTo('#intro-sub', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.4);
@@ -169,24 +175,50 @@ ${groups}
 `;
 }
 
-function outro({ text, sub }) {
+function slogan(text) {
   return `<template>
   <style>
     #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
-    #outro-box { display: flex; flex-direction: column; align-items: center; gap: 20px; }
-    #outro-title { color: ${COLORS.text}; font-size: 104px; font-weight: 900; letter-spacing: -.03em; }
-    #outro-site { color: ${COLORS.accent}; font-size: 38px; font-weight: 700; }
+    #slogan-text { color: ${COLORS.text}; font-size: 96px; font-weight: 900; letter-spacing: -.03em; line-height: 1.12; max-width: 1500px; }
+    #slogan-rule { width: 96px; height: 4px; border-radius: 2px; background: ${COLORS.accent}; margin: 0 auto 36px; }
+  </style>
+  <div id="root" data-composition-id="slogan" data-width="${W}" data-height="${H}">
+    <div id="slogan-box"><div id="slogan-rule"></div><div id="slogan-text">${esc(text)}</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#slogan-rule', { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out' }, 0.1);
+    tl.fromTo('#slogan-text', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.25);
+    tl.to('#slogan-box', { opacity: 0, duration: 0.35, ease: 'power2.in' }, ${SLOGAN - 0.4});
+    window.__timelines['slogan'] = tl;
+  </script>
+</template>
+`;
+}
+
+function outro({ sub }) {
+  return `<template>
+  <style>
+    #root { position: absolute; inset: 0; display: grid; place-items: center; font-family: Inter, sans-serif; text-align: center; }
+    #outro-box { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+    #outro-title { color: ${COLORS.text}; font-size: 84px; font-weight: 900; letter-spacing: -.03em; }
+    #outro-site { color: ${COLORS.accent}; font-size: 44px; font-weight: 700; }
+    #outro-note { color: ${COLORS.muted}; font-size: 24px; }
   </style>
   <div id="root" data-composition-id="outro" data-width="${W}" data-height="${H}">
     <div id="outro-box">
-      <div id="outro-title" data-var-text="end">${esc(text)}</div>
+      ${LOGO}
+      <div id="outro-title">CM 01/02 in the Browser</div>
       <div id="outro-site">${esc(sub)}</div>
+      <div id="outro-note">Unofficial fan project</div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    tl.fromTo('#outro-title', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.55, ease: 'back.out(1.6)' }, 0.15);
-    tl.fromTo('#outro-site', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 0.45);
+    tl.fromTo('#logo', { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(1.5)' }, 0.1);
+    tl.fromTo('#outro-title', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.3);
+    tl.fromTo('#outro-site', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 0.55);
+    tl.fromTo('#outro-note', { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.8);
     window.__timelines['outro'] = tl;
   </script>
 </template>
@@ -201,26 +233,28 @@ export function composeVideo({ dir, capture, log, music = null }) {
   copyFileSync(capture, join(dir, 'assets', 'capture.mp4'));
   const musicFile = music ? `music${extname(music).toLowerCase() || '.mp3'}` : null;
   if (music) copyFileSync(music, join(dir, 'assets', musicFile));
-  const total = r2(INTRO + p.length + OUTRO);
+  const total = r2(INTRO + p.length + SLOGAN + OUTRO);
   const host = (id, start, duration, kind = 'graphics', lane = 0) => `  <div id="${id}" data-composition-id="${id}" data-composition-src="compositions/${id}.html" data-start="${start}" data-duration="${duration}" data-track-index="${lane}" data-track-kind="${kind}" data-width="${W}" data-height="${H}"></div>`;
   const vars = JSON.stringify([
     { id: 'title', type: 'string', label: 'Title', default: p.title.text },
     { id: 'sub', type: 'string', label: 'Line under the title', default: p.title.sub ?? '' },
-    { id: 'end', type: 'string', label: 'End card', default: p.end.text },
+    { id: 'slogan', type: 'string', label: 'Slogan before the end card', default: SLOGAN_TEXT },
   ]);
   const index = page(`<div id="root" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${W}" data-height="${H}" data-fps="30">
   <div id="bg"></div>
 ${host('intro', 0, INTRO)}
 ${host('screen', INTRO, p.length)}
 ${host('captions', INTRO, p.length, 'captions', 1)}
-${host('outro', r2(INTRO + p.length), OUTRO)}
+${host('slogan', r2(INTRO + p.length), SLOGAN)}
+${host('outro', r2(INTRO + p.length + SLOGAN), OUTRO)}
 ${musicFile ? `  <audio id="music" class="clip" src="assets/${musicFile}" data-start="0" data-duration="${total}" data-track-index="2" data-volume="${MUSIC_VOLUME}" data-fade-in="${MUSIC_FADE_IN}" data-fade-out="${MUSIC_FADE_OUT}"></audio>` : ''}
 </div>`, `window.__timelines['main'] = gsap.timeline({ paused: true });`).replace('<html lang="en">', `<html lang="en" data-composition-variables='${vars.replace(/'/g, '&#39;')}'>`);
   writeFileSync(join(dir, 'index.html'), index);
   writeFileSync(join(dir, 'compositions', 'intro.html'), intro({ title: p.title.text, sub: p.title.sub }));
   writeFileSync(join(dir, 'compositions', 'screen.html'), screen(p));
   writeFileSync(join(dir, 'compositions', 'captions.html'), captions(p));
-  writeFileSync(join(dir, 'compositions', 'outro.html'), outro({ text: p.end.text, sub: p.end.sub }));
+  writeFileSync(join(dir, 'compositions', 'slogan.html'), slogan(SLOGAN_TEXT));
+  writeFileSync(join(dir, 'compositions', 'outro.html'), outro({ sub: p.end.sub }));
   writeFileSync(join(dir, 'hyperframes.json'), JSON.stringify({ paths: { blocks: 'compositions', assets: 'assets' }, media: { autoProxy: true } }, null, 2));
   return total;
 }
