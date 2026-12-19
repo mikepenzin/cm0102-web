@@ -54,7 +54,8 @@ export const TO_GAME_QUEUE = 4 * 1024 * 1024;        // a game that does not rea
 export const IDLE_MS = 5 * 60 * 1000;                 // the game sends a keepalive after 30 s with no screen (0x7fe212)
 export const MAX_PACKET = 50000;
 // A PC Bosman Edition (0.7.0 and later) sends its join block first on a typed address (the runtime's net_core.c hello and
-// nc_connect: "BOSMAN HELLO 1\nversion=..\npassword=..\n\n", at most 160 bytes) and waits up to 8 s for "BOSMAN OK\n"
+// nc_connect: "BOSMAN HELLO 1\nversion=..\npassword=..\ndisplay=classic|wide\n\n", at most 192 bytes; the display line
+// since 19 December 2026) and waits up to 8 s for "BOSMAN OK\n"
 // (the player report of 19 December 2026: the bridge read the block as a malformed length and closed it). The standard
 // game sends nothing first (docs/research/2026-10-27-network-code-reading.md, section 3, "The join handshake"). So the
 // bridge waits HELLO_WAIT_MS for a first byte. A join block is answered here, "BOSMAN OK", and taken out: the game
@@ -62,6 +63,9 @@ export const MAX_PACKET = 50000;
 // host's to check (that one is "0.8.1+<engines>", never a computer's). The connection then goes on as a plain one, as
 // the standard game's: the host's engine sends a plain channel no control packets (net_core.c, hello 0), and the
 // Bosman joiner's runtime sends one only to answer one (PONG to PING, control_arrived).
+// The block's display line changes nothing here: a plain channel is laid out as Classic by the host (display.c
+// display_plain_joiner), which is what a joiner in Classic mode asks for, and a Widescreen one widens it, as from a
+// classic host (docs/research/2026-12-18-pc-profile-nationality.md, section 12).
 export const HELLO_TAG = 'BOSMAN HELLO 1\n';
 export const HELLO_OK = 'BOSMAN OK\n';
 export const HELLO_MAX = 256;

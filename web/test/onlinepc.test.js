@@ -7,7 +7,7 @@ import net from 'node:net';
 import WebSocket from 'ws';
 import { createOnline } from '../online.mjs';
 import { signPass, signPcPass, createOnlinePass, verifyPcPass } from '../onlinepass.mjs';
-import { ARM_FAILS_PER_ADDRESS, ARM_SECONDS, ARM_SECONDS_MAX, ARM_SECONDS_MIN, ARMS_PER_ADDRESS, armSecondsOf, CONNS_PER_ADDRESS, FrameReader, MAX_ADDRESSES,
+import { ARM_FAILS_PER_ADDRESS, ARM_SECONDS, ARM_SECONDS_MAX, ARM_SECONDS_MIN, ARMS_PER_ADDRESS, armSecondsOf, CONNS_PER_ADDRESS, FrameReader, HELLO_MAX, MAX_ADDRESSES,
   createPcBridge, ipv4Of, parseProxyV1 } from '../onlinepc.mjs';
 
 const VECTORS = JSON.parse(readFileSync(new URL('../../tests/online/vectors/game-packets.json', import.meta.url), 'utf8'));
@@ -406,6 +406,31 @@ test('a PC Bosman Edition by address: its join block is answered here, and it jo
     await until(() => h.bytes.length === 1 + p.length, 'the click');
     assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), p]), 'the join block never reaches the host');
     assert.equal(pc.closed, false);
+    pc.s.end();
+    h.ws.terminate();
+  } finally { s.stop(); }
+});
+
+// Since 19 December 2026 a joiner's block names its display mode ("display=classic" or "display=wide", net_core.c hello).
+// The longest such block (a version of 31 characters, a password of 71, net_core.c's limits) still fits HELLO_MAX, and
+// the bridge takes it out as before: the channel goes on as a plain one, which the host lays out as Classic.
+test('a PC Bosman Edition by address: the longest join block with its display line is answered too', async () => {
+  const s = await start();
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    const pc = await s.game();
+    const block = `BOSMAN HELLO 1\nversion=${'9'.repeat(31)}\npassword=${'p'.repeat(71)}\ndisplay=classic\n\n`;
+    assert.ok(block.length < 192 && block.length <= HELLO_MAX, 'within net_core.c\'s block and the bridge\'s limit');
+    pc.s.write(Buffer.from(block, 'latin1'));
+    await until(() => pc.got.toString('latin1') === 'BOSMAN OK\n', 'the answer to the join block');
+    await until(() => h.texts.length === 1, 'the open line');
+    assert.deepEqual(h.texts[0], { t: 'open', ch: 0, plain: true });
+    const p = pkt('CLICK 1');
+    pc.s.write(p);
+    await until(() => h.bytes.length === 1 + p.length, 'the click');
+    assert.deepEqual(h.bytes, Buffer.concat([Buffer.from([0]), p]), 'the join block never reaches the host');
     pc.s.end();
     h.ws.terminate();
   } finally { s.stop(); }

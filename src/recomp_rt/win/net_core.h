@@ -34,6 +34,10 @@
 int nc_error(void);
 /* 1 for a joiner's connection on this host that is plain: the standard PC game through CM01/02.app Link. */
 int nc_plain(uint32_t h);
+/* 1 for a joiner's connection on this host laid out as Classic: a plain one, or a Bosman joiner in Classic mode (its
+ * join block's display=classic). nc_set_classic: this game's own mode, sent in its join block. */
+int nc_classic(uint32_t h);
+void nc_set_classic(int classic);
 void nc_set_connect_ms(int ms);    /* tests: the connect timeout, NC_CONNECT_MS by default */
 void nc_set_error(int code);
 
@@ -76,7 +80,8 @@ void nc_set_hooks(const NcHooks *h);
 
 /* The join check (0.7.0 slice 4). When an identity is set, a joiner's connect to an address that is not
  * 127.x sends one line block before the game sees the connection:
- *     "BOSMAN HELLO 1\nversion=<v>\npassword=<p>\n\n"
+ *     "BOSMAN HELLO 1\nversion=<v>\npassword=<p>\ndisplay=<classic|wide>\n\n"
+ * (display= since 2026-12-19; a host reads only the keys it knows, so older hosts and joiners still meet)
  * and the host's accept answers "BOSMAN OK\n", "BOSMAN VERSION <host version>\n" or "BOSMAN PASSWORD\n"
  * before it gives the game the connection. The game's own bytes come only after "OK". The loopback test
  * 0x8af290 connects to 127.0.0.1 and gets no check. A host waits NC_HELLO_MS for the block, then closes. */

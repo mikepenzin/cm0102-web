@@ -100,6 +100,7 @@ typedef struct {
     NcCounts n, last;              /* last: the counts at the last log line */
     Frame fo, fi;
     int plain;                     /* host: a plain connection, the standard PC game (nc_plain) */
+    int classic;                   /* host: a Bosman joiner whose join block said display=classic (nc_classic) */
 } Sock;
 
 static Sock socks[MAX_SOCKS];
@@ -556,6 +557,20 @@ int nc_plain(uint32_t h)
     return 0;
 }
 
+/* 1 for a joiner's connection on this host whose screens a classic game would lay out: a plain one (always Classic),
+ * or a Bosman joiner whose join block said display=classic (hello below, 2026-12-19). A Bosman joiner in Widescreen
+ * mode, and an older one that sends no display line, give 0: the host's layout, as before. */
+int nc_classic(uint32_t h)
+{
+    for (int i = 0; i < MAX_SOCKS; i++)
+        if (socks[i].handle == h && h) return socks[i].accepted && (socks[i].plain || socks[i].classic);
+    return 0;
+}
+
+/* This game's display mode, for its join block: 1 Classic, 0 Widescreen (display.c win_read_settings). */
+static int my_classic;
+void nc_set_classic(int classic) { my_classic = classic != 0; }
+
 static Sock *new_sock(hn_sock s, int stream)
 {
     for (int i = 0; i < MAX_SOCKS; i++)
@@ -724,6 +739,7 @@ static struct {
     uint64_t since;
     int len, ready;                /* ready: it passed, and waits for the game's accept */
     int hello;                     /* it passed with a join block: control packets work (0.7.0 slice 7) */
+    int classic;                   /* its join block said display=classic (nc_classic) */
     char buf[256];
 } pending[PENDING];
 
@@ -746,7 +762,7 @@ static void serve_listeners(void)
             if (c == HN_INVALID) break;
             pending[i].listen = socks[k].handle, pending[i].s = c, pending[i].addr = a, pending[i].port = p;
             pending[i].since = hn_ms(), pending[i].len = 0, pending[i].ready = is_loopback(a);
-            pending[i].hello = 0;
+            pending[i].hello = pending[i].classic = 0;
         }
         /* A human manager through the relay (relay.h): its join block comes through the relay like any bytes. */
         for (int i = 0; hooks && hooks->incoming && i < PENDING; i++) {
@@ -760,7 +776,7 @@ static void serve_listeners(void)
              * block: the lobby checked its game password before the relay let it in, and its channel gets no control
              * packets (hello 0), which the standard game would read as its own. */
             pending[i].since = hn_ms(), pending[i].len = 0, pending[i].ready = hn_plain(c) != 0;
-            pending[i].hello = 0;
+            pending[i].hello = pending[i].classic = 0;
         }
     }
     for (int i = 0; i < PENDING; i++)
@@ -840,6 +856,11 @@ static int check_pending(int i)
         }
         send_line(pending[i].s, "BOSMAN OK\n");
         pending[i].hello = 1;
+        /* The joiner's display mode (2026-12-19): "classic" or "wide"; an older joiner sends none, and gets the host's
+         * layout as before. */
+        char display[16];
+        block_value(pending[i].buf, "display", display, sizeof display);
+        pending[i].classic = !strcmp(display, "classic");
         return 1;
     }
     hn_close(pending[i].s);
@@ -855,11 +876,12 @@ uint32_t nc_accept(uint32_t h, uint32_t *addr, uint16_t *port)
     uint32_t a = 0;
     uint16_t p = 0;
     hn_sock s = HN_INVALID;
-    int hello = 0;
+    int hello = 0, classic = 0;
     if (identity) {                /* flush_all above served the join blocks: take one that passed */
         for (int i = 0; s == HN_INVALID && i < PENDING; i++)
             if (pending[i].listen == h && pending[i].ready) {
                 s = pending[i].s, a = pending[i].addr, p = pending[i].port, hello = pending[i].hello;
+                classic = pending[i].classic;
                 pending[i].listen = 0;
             }
         if (s == HN_INVALID) return fail(HN_WOULDBLOCK), NC_INVALID;
@@ -877,6 +899,7 @@ uint32_t nc_accept(uint32_t h, uint32_t *addr, uint16_t *port)
     c->blocking = k->blocking;
     c->accepted = 1;
     c->plain = hn_plain(s) != 0 || test_plain_channels();
+    c->classic = classic;
     c->control = hello;
     connected(c, a, p);
     if (addr) *addr = a;
@@ -887,8 +910,16 @@ uint32_t nc_accept(uint32_t h, uint32_t *addr, uint16_t *port)
 /* The joiner's side of the join check on a connected socket. 0 when the host said OK. */
 static int hello(Sock *k)
 {
-    char block[160], line[64];
-    snprintf(block, sizeof block, "BOSMAN HELLO 1\nversion=%s\npassword=%s\n\n", my_version, join_password);
+    char block[192], line[64];
+    /* display= (2026-12-19): this game's mode, so that a widescreen host lays out a Classic joiner's screens as a classic
+     * host would (nc_classic, display.c). A host before it reads only version= and password= (block_value) and ignores
+     * the line. RECOMP_TEST_OLD_HELLO=1 (tests only) sends the block of a joiner before it, with no display line. */
+    const char *old = getenv("RECOMP_TEST_OLD_HELLO");
+    if (old && !strcmp(old, "1"))
+        snprintf(block, sizeof block, "BOSMAN HELLO 1\nversion=%s\npassword=%s\n\n", my_version, join_password);
+    else
+        snprintf(block, sizeof block, "BOSMAN HELLO 1\nversion=%s\npassword=%s\ndisplay=%s\n\n", my_version,
+                 join_password, my_classic ? "classic" : "wide");
     send_line(k->s, block);
     uint64_t until = hn_ms() + NC_HELLO_WAIT_MS;
     int n = 0;

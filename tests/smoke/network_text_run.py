@@ -4,7 +4,8 @@ mode must not change what a joiner in Classic mode sees on the screens of a runn
 
 Usage:
     python3 tests/smoke/network_text_run.py <cm0102_recomp> <game folder> --out <folder> [--address a.b.c.d]
-        [--runs classic,widescreen,hidden,bosman,bosman-old] [--slow k] [--compare-only]
+        [--runs classic,widescreen,hidden,bosman,bosman-old,bosman-older,bosman-wide,bosman-wide-old] [--slow k]
+        [--compare-only]
 
 Each run is one LAN network game (Online play off) of a new game, England only: the host makes the game and its
 manager at Arsenal (tests/online/season_net_run.py, leg 0), one joiner in Classic mode joins and makes its manager at
@@ -14,9 +15,12 @@ and once in Widescreen mode; the joiner is in Classic mode in both, as the stand
 run, hidden, has the host in Widescreen mode with the Hidden attributes column on (hidden_attributes = on, and
 RECOMP_HIDDEN_COLUMN=1 for the browser's column in a native build). The host opens a profile of its own squad too.
 In these three runs the host takes the joiner as a plain one (the standard PC game through CM01/02.app Link,
-RECOMP_TEST_PLAIN_CHANNELS=1). The runs bosman and bosman-old have a Bosman joiner and the host's Hidden attributes
-column: the joiner keeps today's screens (equal to bosman-old, where RECOMP_NET_HOST_LAYOUT=1 keeps the old ones) and
-the 4th column.
+RECOMP_TEST_PLAIN_CHANNELS=1). The bosman runs have a Bosman joiner and the host's Hidden attributes column. In bosman
+the joiner is in Classic mode and says so in its join block (net_core.c hello, display=classic, 2026-12-19): its texts
+must equal those of the classic run, as a plain joiner's do, and its profile keeps the 4th column. bosman-old is the
+same game with RECOMP_NET_HOST_LAYOUT=1 (the old screens), and bosman-older has a joiner that sends no display line
+(RECOMP_TEST_OLD_HELLO=1, a joiner before 2026-12-19): it keeps the old screens, equal to bosman-old. In bosman-wide
+the Bosman joiner is in Widescreen mode: its screens are today's, equal to bosman-wide-old (RECOMP_NET_HOST_LAYOUT=1).
 
 The check: the texts of each dump of the joiner with a widescreen host equal those of the same dump with a classic
 host, pixel for pixel (CHECKS). The joiner's click on the nation in the profile's header line opens the same screen
@@ -70,12 +74,18 @@ HOST_GAME = [
     "116000 dump {d}/host-profile.bmp",
     "119000 quit",
 ]
-# run: (host mode, Hidden attributes column on the host, the joiner is plain, the old layout (RECOMP_NET_HOST_LAYOUT=1)).
+# run: (host mode, Hidden attributes column on the host, the joiner is plain, the old layout (RECOMP_NET_HOST_LAYOUT=1),
+# the joiner's mode, the joiner sends the join block of a joiner before 2026-12-19 (RECOMP_TEST_OLD_HELLO=1)).
 # A plain joiner is the standard PC game through CM01/02.app Link (host/net_web.c hn_plain); here the host takes the
-# LAN joiner as one with RECOMP_TEST_PLAIN_CHANNELS=1. A Bosman joiner (the runs bosman*) keeps today's screens.
-RUNS = {"classic": ("classic", False, True, False), "widescreen": ("widescreen", False, True, False),
-        "hidden": ("widescreen", True, True, False), "bosman": ("widescreen", True, False, False),
-        "bosman-old": ("widescreen", True, False, True)}
+# LAN joiner as one with RECOMP_TEST_PLAIN_CHANNELS=1. A Bosman joiner (the runs bosman*) tells its mode.
+RUNS = {"classic": ("classic", False, True, False, "classic", False),
+        "widescreen": ("widescreen", False, True, False, "classic", False),
+        "hidden": ("widescreen", True, True, False, "classic", False),
+        "bosman": ("widescreen", True, False, False, "classic", False),
+        "bosman-old": ("widescreen", True, False, True, "classic", False),
+        "bosman-older": ("widescreen", True, False, False, "classic", True),
+        "bosman-wide": ("widescreen", True, False, False, "widescreen", False),
+        "bosman-wide-old": ("widescreen", True, False, True, "widescreen", False)}
 # The parts of the dumps that must be equal, in classic pixels: the texts of 0x4aeaf0 on them. The rest of a screen
 # may differ: a host in another mode plays another day (rule Q152, text_size.c), for example another player injured.
 CHECKS = [
@@ -87,14 +97,26 @@ CHECKS = [
 ]
 # The attribute table of the profile (classic pixels; the host's dump is widescreen, scaled).
 TABLE = (110, 160, 780, 380)
+ALL = (0, 0, 800, 600)
 HIDDEN_CHECKS = [   # (run, run, dump, box, equal?, what)
     ("widescreen", "hidden", "j-4-profile.bmp", TABLE, True, "the plain joiner's profile has the three columns of the original"),
     ("widescreen", "hidden", "host-profile.bmp", TABLE, False, "the host's profile has the 4th column (Hidden attributes)"),
-    ("widescreen", "bosman", "j-4-profile.bmp", TABLE, False, "a Bosman joiner's profile has the 4th column"),
-    ("bosman-old", "bosman", "j-4-profile.bmp", (0, 0, 800, 600), True, "a Bosman joiner's profile is today's"),
-    ("bosman-old", "bosman", "j-1-news.bmp", (0, 0, 800, 600), True, "a Bosman joiner's news is today's"),
-    ("bosman-old", "bosman", "j-2-confirm.bmp", (0, 0, 800, 600), True, "a Bosman joiner's Please Confirm is today's"),
+    ("widescreen", "bosman", "j-4-profile.bmp", TABLE, False, "a Bosman joiner in Classic mode keeps the 4th column"),
+    ("bosman-old", "bosman", "j-1-news.bmp", ALL, False, "a Bosman joiner in Classic mode no longer gets the old news"),
+    ("bosman-old", "bosman-older", "j-4-profile.bmp", ALL, True, "a joiner that sends no mode: the profile is today's"),
+    ("bosman-old", "bosman-older", "j-1-news.bmp", ALL, True, "a joiner that sends no mode: the news is today's"),
+    ("bosman-old", "bosman-older", "j-2-confirm.bmp", ALL, True, "a joiner that sends no mode: Please Confirm is today's"),
+    ("bosman-wide-old", "bosman-wide", "j-4-profile.bmp", ALL, True, "a Bosman joiner in Widescreen mode: the profile is today's"),
+    ("bosman-wide-old", "bosman-wide", "j-1-news.bmp", ALL, True, "a Bosman joiner in Widescreen mode: the news is today's"),
+    ("bosman-wide-old", "bosman-wide", "j-2-confirm.bmp", ALL, True, "a Bosman joiner in Widescreen mode: Please Confirm is today's"),
+    ("bosman-wide-old", "bosman-wide", "j-5-nation.bmp", ALL, True, "a Bosman joiner in Widescreen mode: the nation's link is today's"),
 ]
+
+
+def mode_of(run, dump):
+    """The mode of the game that made the dump: the joiner's for j-*, the host's for host-*."""
+    host_mode, _, _, _, joiner_mode, _ = RUNS[run]
+    return joiner_mode if dump.startswith("j-") else host_mode
 
 
 def scaled(box):
@@ -104,7 +126,7 @@ def scaled(box):
 
 
 def game(program, game_dir, address, slow, run, out):
-    host_mode, hidden, plain, old_layout = RUNS[run]
+    host_mode, hidden, plain, old_layout, joiner_mode, old_hello = RUNS[run]
     work = os.path.join(out, f"host-{run}")
     os.makedirs(work, exist_ok=True)
     o = {"nations": "England", "via": "lan", "address": address, "slow": slow}
@@ -119,7 +141,7 @@ def game(program, game_dir, address, slow, run, out):
     t_finish = max(int(s.split()[0]) for s in join if s.split()[1] == "click")
     join += [f"{t_finish + int(s.split()[0])} {s.split(' ', 1)[1]}" for s in JOIN_GAME]
     procs = []
-    for name, steps, mode in (("host", host, host_mode), ("join1", join, "classic")):
+    for name, steps, mode in (("host", host, host_mode), ("join1", join, joiner_mode)):
         user = os.path.join(work, name)
         os.makedirs(user, exist_ok=True)
         with open(os.path.join(user, "settings.txt"), "w") as f:
@@ -136,6 +158,8 @@ def game(program, game_dir, address, slow, run, out):
             env["RECOMP_TEST_PLAIN_CHANNELS"] = "1"
         if name == "host" and old_layout:
             env["RECOMP_NET_HOST_LAYOUT"] = "1"
+        if name == "join1" and old_hello:
+            env["RECOMP_TEST_OLD_HELLO"] = "1"
         err = open(os.path.join(work, f"{name}-stderr.txt"), "w", errors="replace")
         args = [program, "--game", game_dir] + (["-seed", "1"] if name == "host" else [])
         procs.append((name, subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL, stderr=err), err))
@@ -179,18 +203,22 @@ def main(argv):
                 print(f"FAIL host {run}: no {d}")
                 ok = False
     have = ok              # every dump is there
-    if have and {"classic", "widescreen"} <= set(works):
-        a, b = works["classic"], works["widescreen"]
+    # The joiner in Classic mode of a widescreen host, plain (widescreen) or Bosman (bosman, 2026-12-19), against the
+    # same joiner of a classic host.
+    for other, who in (("widescreen", "a plain joiner"), ("bosman", "a Bosman joiner in Classic mode")):
+        if not have or not {"classic", other} <= set(works):
+            continue
+        a, b = works["classic"], works[other]
         for d, box, what in CHECKS:
             share = smoke_run.differing_share(os.path.join(a, d), os.path.join(b, d), box)
             good = share == 0
             ok = ok and good
-            print(f"{'ok' if good else 'FAIL'} {what} ({d}): {share * 100:.2f} % of its pixels differ "
+            print(f"{'ok' if good else 'FAIL'} {what} ({d}), {who}: {share * 100:.2f} % of its pixels differ "
                   f"(joiner of a classic host against a widescreen host)")
     for r1, r2, d, box, equal, what in HIDDEN_CHECKS:
         if not have or not {r1, r2} <= set(works):
             continue
-        box = box if d.startswith("j-") else scaled(box)
+        box = scaled(box) if mode_of(r1, d) == "widescreen" else box
         share = smoke_run.differing_share(os.path.join(works[r1], d), os.path.join(works[r2], d), box)
         good = (share == 0) == equal
         ok = ok and good

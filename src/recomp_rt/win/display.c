@@ -44,6 +44,7 @@ void win_read_settings(void)
         rt_screen_w = WIDE_W;
         rt_screen_h = WIDE_H;
     }
+    nc_set_classic(rt_screen_w == CLASSIC_W);   /* the mode a joiner tells its host (net_core.c hello) */
     text_size_init();
 }
 
@@ -123,9 +124,11 @@ void o_004aeaf0(void);
  * showed the first part only. So a plain joiner's screen is laid out as a classic game lays it out: the text with
  * links keeps its classic box, its widgets are scaled as any other, and every text width is the width of the
  * original's text sizes, in pixels. Its profile also keeps the original's three columns (groups.c, the owner's
- * decision of 18 December 2026). A Bosman Edition joiner, in a browser or on a computer, keeps the host's layout and
- * the Hidden attributes column, as before; so does every joiner of a host on a computer (no plain connections there).
- * The host's own screen is unchanged. RECOMP_NET_HOST_LAYOUT=1 (tests only) keeps the old screens for all. */
+ * decision of 18 December 2026). A Bosman Edition joiner in Classic mode, in a browser or on a computer, tells the
+ * host its mode in its join block (net_core.c hello, display=classic, 2026-12-19): its screens are laid out the same
+ * classic way, but its profile keeps the Hidden attributes column (the three columns are a plain joiner's only). A
+ * Bosman joiner in Widescreen mode, and an older one that sends no mode, keep the host's layout, as before. The host's
+ * own screen is unchanged. RECOMP_NET_HOST_LAYOUT=1 (tests only) keeps the old screens for all. */
 #define SLOT_BUILT 0xb77c7au
 #define SLOT_RECORDS 0xb74c24u
 #define SLOT_DISPLAY 0x28u
@@ -133,8 +136,8 @@ void o_004aeaf0(void);
 #define NETWORK 0xb77c90u
 #define NETWORK_SLOTS 0x4b8u
 
-/* 1 while the host builds the screen of a plain joiner (win.h), in either mode. */
-int display_plain_joiner(void)
+/* The connection of the joiner whose screen the host builds now, or 0 (the host's own screen, or no network game). */
+static uint32_t joiner_handle(void)
 {
     static int old = -1;
     if (old < 0) old = getenv("RECOMP_NET_HOST_LAYOUT") != NULL;
@@ -149,10 +152,25 @@ int display_plain_joiner(void)
     int32_t index = (int16_t)rd16(g_mem, net + NETWORK_SLOTS + 2u * (uint32_t)n);
     uint32_t table = rd32(g_mem, net);
     if (index < 0 || !table) return 0;
-    return nc_plain(rd32(g_mem, table + 4u * (uint32_t)index));
+    return rd32(g_mem, table + 4u * (uint32_t)index);
 }
 
-static int joiner_screen(void) { return rt_screen_w != CLASSIC_W && display_plain_joiner(); }
+/* 1 while the host builds the screen of a plain joiner (win.h), in either mode. */
+int display_plain_joiner(void)
+{
+    uint32_t h = joiner_handle();
+    return h && nc_plain(h);
+}
+
+/* 1 while the host builds the screen of a joiner laid out as Classic: a plain one, or a Bosman joiner in Classic mode
+ * (nc_classic, its join block's display=classic, 2026-12-19). */
+static int display_classic_joiner(void)
+{
+    uint32_t h = joiner_handle();
+    return h && nc_classic(h);
+}
+
+static int joiner_screen(void) { return rt_screen_w != CLASSIC_W && display_classic_joiner(); }
 
 RT_WRAP(004aeaf0, comp_text)
 {

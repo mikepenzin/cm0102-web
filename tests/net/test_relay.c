@@ -335,6 +335,8 @@ static void test_relay(void)
     char buf[70000];
     long n = read_for(s, buf, sizeof buf, 10, 2000);
     CHECK(n == 10 && !memcmp(buf, "BOSMAN OK\n", 10), "the join check passes through the relay (%ld)", n);
+    CHECK(!nc_classic(a) && !nc_plain(a), "a join block with no display line (a joiner before 2026-12-19): the host's "
+          "layout, as before");
 
     /* The host sends five packets at once: one batch, one frame. The game's 4-byte lengths go through. */
     /* Slice 7's first PING goes at the host's next call after the accept: let it pass before the count. */
@@ -393,12 +395,15 @@ static void test_relay(void)
     CHECK(n == 0 && kicks == 1, "the host's close kicks the channel (read %ld, kicks %d)", n, kicks);
     hn_close(s);
 
-    /* A second join, then the relay closes the human managers (the host left). */
+    /* A second join, then the relay closes the human managers (the host left). Its join block names Classic mode
+     * (2026-12-19): the host lays out its screens as a classic game's (nc_classic), and it is still no plain joiner. */
     hn_sleep(100);
     CHECK(relay_join(base, "GOOD0001", "1.0", "PC-1", "", 3000, &s, v, sizeof v) == RJ_OK, "a second join");
-    raw_send(s, hello, strlen(hello));
+    const char *hello_classic = "BOSMAN HELLO 1\nversion=1.0\npassword=\ndisplay=classic\n\n";
+    raw_send(s, hello_classic, strlen(hello_classic));
     a = nc_accept_for(l, 3000, &addr);
     CHECK(a != NC_INVALID && read_for(s, buf, sizeof buf, 10, 2000) == 10, "the second join passes");
+    CHECK(nc_classic(a) && !nc_plain(a), "display=classic: a Bosman joiner laid out as Classic");
     fr_close_manager = 1;
     n = read_for(s, buf, sizeof buf, 1, 3000);
     CHECK(n == 0, "the relay's close ends the human manager's socket (%ld)", n);
@@ -424,9 +429,11 @@ static void test_relay(void)
      * socket then ends normally, not with a reset (test 4 of the spec, 2026-10-29: "the connection was lost"). */
     hn_sleep(200);
     CHECK(relay_join(base, "GOOD0001", "1.0", "PC-1", "", 3000, &s, v, sizeof v) == RJ_OK, "a third join");
-    raw_send(s, hello, strlen(hello));
+    const char *hello_wide = "BOSMAN HELLO 1\nversion=1.0\npassword=\ndisplay=wide\n\n";
+    raw_send(s, hello_wide, strlen(hello_wide));
     a = nc_accept_for(l, 3000, &addr);
     CHECK(a != NC_INVALID && read_for(s, buf, sizeof buf, 10, 2000) == 10, "the third join passes");
+    CHECK(!nc_classic(a), "display=wide: the host's layout, as before");
     nc_readable(a, &avail);        /* slice 7's first PING, read off before the count */
     read_for(s, buf, sizeof buf, 1000, 300);
     hn_sleep(150);

@@ -1,6 +1,6 @@
 # Research: cut Profile lines on a PC joiner (CM01/02.app Link, 18 December 2026)
 
-Status: research and fix, 18 December 2026. The fix of section 6 is built (section 8). Terms: `GLOSSARY.md` (Host, Human manager, CM01/02.app Link,
+Status: research and fix, 18 December 2026. The fix of section 6 is built (section 8); a Bosman joiner in Classic mode since 19 December (section 12). Terms: `GLOSSARY.md` (Host, Human manager, CM01/02.app Link,
 Widescreen mode, Classic mode). Addresses are of the clean 3.9.68 `cm0102.exe` (SHA-256 `0c78e7da…bff86`, the
 manifest's), read with capstone. Function map names are hints only.
 
@@ -236,4 +236,54 @@ attributes column. The host knows which connection is which:
 
 A host on a computer (native build) has no plain connections (`hn_plain` gives 0 in `net_posix.c` and `net_win32.c`),
 so its joiners keep today's screens. A Bosman joiner in Classic mode of a widescreen host still sees the cut texts
-(the host cannot see a Bosman joiner's mode): a known limit, as on main.
+(the host cannot see a Bosman joiner's mode): a known limit, as on main. Section 12 lifts it.
+
+## 12. A Bosman joiner tells its mode (19 December 2026)
+
+A player's report: a friend in the browser game set to Classic mode joined a host in Widescreen mode and saw the cut
+texts of section 1 ("29. Matthew" for "29. Matthew Ghent (Barnsley)", "Born <date> (Age"). The limit of section 11.
+
+**What travels.** The join block of a Bosman joiner (`net_core.c` `hello`, the runtime's, not the original's: the
+original sends nothing before its first packet, reading note `2026-10-27-network-code-reading.md`, section 3) has one
+more line, its display mode:
+
+    BOSMAN HELLO 1\nversion=<v>\npassword=<p>\ndisplay=classic\n\n      (or display=wide)
+
+The mode comes from `settings.txt` at the start (`display.c` `win_read_settings`, `nc_set_classic`); it applies at the
+next start (options_screen.c), so it cannot change during a game. The block is at most 153 bytes with net_core.c's
+limits (version 31, password 71), within its 192-byte buffer, a host's 256-byte read (`check_pending`) and the PC
+bridge's `HELLO_MAX` (256).
+
+**The host.** `check_pending` reads `display=` with `block_value`, as it reads `version=` and `password=`, and the
+accepted connection keeps it (`Sock.classic`). `nc_classic(h)` is 1 for a plain connection or one whose block said
+`classic`. `display.c` lays out a joiner's screen the classic way of section 8 when `nc_classic` is 1
+(`display_classic_joiner`, used by the wraps of 0x4aeaf0, 0x55f990 and 0x5e5ad0); the three-column profile of section
+9 stays a plain joiner's only (`display_plain_joiner`, groups.c), so a Bosman joiner in Classic mode keeps the Hidden
+attributes column. The slot to connection walk is section 11's, read again for this change in the clean exe:
+0x7ff6d3 (`mov edi, 0xb77c94`), 0x7ff6ef (the network slot into the record), 0x7ff724/0x7ff729 (Display 1 0xca72f5
+into record +0x28), `Network::send_packet` 0x77ac30 at 0x77adad (`mov ax, [esi + edx*2 + 0x4b8]`), and
+`TcpIp::send_to_connection` 0x8ae8d0 at 0x8ae8d1..0x8ae8f6 (the socket from the table at TcpIp +0).
+
+**Old versions, both ways.**
+- An older joiner (before this change) sends no `display=` line: `block_value` gives an empty value, the connection is
+  not classic, and the host lays out its screens as before (the host's layout, the cut texts in Classic mode).
+- An older host reads the new block as before: it checks the first line, then takes only `version=` and `password=`
+  (`block_value` looks for its key in each line and skips the others) and waits for the empty line. The extra line is
+  ignored, and the joiner gets today's screens.
+- The join check stays version-strict (`BOSMAN VERSION`), so in practice a host and its joiner run the same release;
+  the two cases above are what a mixed pair would do.
+- The PC Bosman desktop by address (`web/onlinepc.mjs`): the bridge answers the block and takes it out, and the
+  connection goes on as a plain channel. A plain channel is already laid out as Classic (section 11), so a Classic PC
+  Bosman joiner gets it; one in Widescreen mode gets classic text widened, as from a classic host (section 6, notes),
+  and the three columns, both as before this change. The bridge's test sends the longest block with its display line.
+
+**Not changed.** A Bosman joiner in Widescreen mode, the host's own screen, a game without joiners (no Display 1 slot,
+so same-save runs the same code) and every joiner of `RECOMP_NET_HOST_LAYOUT=1`.
+
+**Tests.** `tests/net/test_net_core.c`: the block names `display=classic` or `display=wide`. `tests/net/test_relay.c`:
+a block without the line is not classic, `display=classic` is (and not plain), `display=wide` is not.
+`web/test/onlinepc.test.js`: the longest block with the line passes the PC bridge. `tests/smoke/network_text_run.py`:
+run `bosman` (host in Widescreen mode with the Hidden attributes column, a Bosman joiner in Classic mode) must have the
+news heading, the Please Confirm text, the profile's title and header line and the nation's link of the `classic`
+run, and keeps the 4th column; `bosman-older` (`RECOMP_TEST_OLD_HELLO=1`, a joiner that sends no mode) equals
+`bosman-old` (the old layout); `bosman-wide` (a Bosman joiner in Widescreen mode) equals `bosman-wide-old`.
