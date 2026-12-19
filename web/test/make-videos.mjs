@@ -864,14 +864,20 @@ async function settingsVideo(site) {
   await set('school_wonderkids', 'on');
   await v.say('And Your manager\'s, Chairmen\'s attributes, School: wonderkids', 'each applies when the game next waits for you', 3800);
   await v.click('#account-close');
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('In the game: Find, Player, Del Piero', '', 2400);
   await find(AT.findPlayer, 'Del Piero');
   await v.pointGame(OPT(1000, 370), [285, 274]);
   await v.say('Del Piero\'s profile: the Hidden column', 'and the numbers in Red for the best (This page, Colours)', 4400);
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('Find, Non-Player, Sam Demo', '', 2400);
   await find(FIND.nonPlayer, 'Sam Demo');
   await v.clickGame(FIND.profileTab);
   await v.pause(800);
   await v.pointGame(OPT(700, 265), [1100, 200]);
   await v.say('Your manager\'s attributes, on Sam Demo\'s profile', 'the game hides them for your own manager', 4000);
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('Find, Club, Milan', '', 2400);
   await find(FIND.club, 'Milan', FIND.second);
   await v.clickGame(FIND.generalInfo);
   await v.pause(800);
@@ -879,10 +885,12 @@ async function settingsVideo(site) {
   await v.pause(1000);
   await v.pointGame(OPT(700, 315), [1080, 170]);
   await v.say('Chairmen\'s attributes: Milan\'s chairman', 'Find, Club, General Info, the chairman', 4000);
+  await v.pointGame(AT.find, [110, 50]);
+  await v.say('Find, Player, type School', '', 2400);
   await v.clickGame(AT.find); await v.clickGame(AT.findPlayer); await v.typeGame('School'); await v.keyGame('Enter');
   await v.settle(1500, 2);
   await v.pointGame(OPT(530, 470), [1060, 330]);
-  await v.say('School: wonderkids only', 'Find, Player, type School: the wonderkids only', 4000);
+  await v.say('School: wonderkids only', 'the list holds the wonderkids only', 4000);
   await v.say('Have fun!', 'cm0102.app', 3200);
   await v.finish('settings.mp4');
 }
