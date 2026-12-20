@@ -64,6 +64,10 @@ test('PC smoke client uses the actual invite, proxy, relay and plain channel for
   }
   assert.equal(dials, 2);
   assert.equal(opens, 2);
+  const armed = await checkJoin({ code, password: 'test', request, dial, armOnly: true });
+  assert.deepEqual(armed, { address: loop });
+  assert.equal(relay.pc.counts().arms, 1);
+  assert.equal(dials, 2, 'reserve the one-use connection for the real game');
 });
 
 async function fixture(t, respond, mode = 'standard', timeout = 2000) {
