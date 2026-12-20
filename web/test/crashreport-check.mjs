@@ -32,7 +32,7 @@ writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(tmp, 'k.pem'), '-out', join(tmp, 'c.pem'), '-days', '1', '-subj', '/CN=localhost'], { stdio: 'ignore' });
 
 const stats = createStats({});
-const app = createApp({ gameDir, buildDir, manifestPath: join(tmp, 'm.tsv'), stats, adminToken: 'a-token-of-16-chars-or-more' });
+const app = createApp({ yearInvite: false, gameDir, buildDir, manifestPath: join(tmp, 'm.tsv'), stats, adminToken: 'a-token-of-16-chars-or-more' });
 await new Promise((r) => app.listen(0, '127.0.0.1', r));
 const appPort = app.address().port;
 // The https front: each request piped to the app as it came (its Host too, so the page names this address).

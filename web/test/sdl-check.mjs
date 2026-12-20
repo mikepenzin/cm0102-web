@@ -32,7 +32,7 @@ writeFileSync(join(tmp, 'manifest.tsv'), '# sha256\tsize\tpath\nx\t2\tcm0102.exe
 for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(tmp, 'build', 'seasons', `${t}.tsv`), 'x\n');
 for (const ext of ['js', 'wasm']) copyFileSync(join(probe, `cm0102_recomp.${ext}`), join(tmp, 'build', `cm0102_recomp.${ext}`));
 writeFileSync(join(tmp, 'build', 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv') });
+const server = createApp({ yearInvite: false, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv') });
 await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
 
 // What the probe printed, as objects.

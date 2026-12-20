@@ -688,6 +688,24 @@ try {
       await shot(p, `pill-game-${name.replace(/\W+/g, '-')}`);
       await ctx.close();
     }
+    // The card's window, on its edges (20 December 00:00 to 7 January 00:00 UTC), whatever the real date: a player with a save
+    // meets the card and starts the game from its own button; just outside the window the start box (#go) is there, no card.
+    for (const [day, inside] of [['2026-12-19T23:59:00Z', false], ['2026-12-20T00:00:30Z', true], ['2027-01-06T23:59:00Z', true], ['2027-01-07T00:00:30Z', false]]) {
+      const { ctx, p } = await page(ME(), { clock: day, local: seen });
+      await saveHere(p);
+      if (inside) {
+        check(`the card window, ${day}: a player with a save meets the card`, await invite(p));
+        await p.click('#yi-start');
+        await toGame(p);
+        check(`the card window, ${day}: Start the game, from the card, starts the game`, await gameRuns(p));
+      } else {
+        const go = await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 }).then(() => true, () => false);
+        check(`the card window, ${day}: outside it, no card, the game starts as before`, go && await p.locator('#overlay .year-invite').count() === 0);
+        await toGame(p);
+        check(`the card window, ${day}: outside it, the game runs`, await gameRuns(p));
+      }
+      await ctx.close();
+    }
     // Had already: no invite again. On the start screen the pill above the start box (the owner, 12 December 2026: "I
     // liked this kind of wrap 2026 year style button, just add an X to close"), not the strip; its ✕ hides it for good
     // (after a reload too), never opens the story, and the story stays in Help.
