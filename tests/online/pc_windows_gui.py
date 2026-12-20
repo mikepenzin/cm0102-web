@@ -110,7 +110,8 @@ def describe(api, hwnd):
     safe_class = cls if all(c.isascii() and (c.isalnum() or c in ' #_-') for c in cls) else 'other'
     bounds = win.RECT()
     api.GetClientRect(hwnd, ctypes.byref(bounds))
-    return f'game title={safe_title!r} class={safe_class!r} client={bounds.right}x{bounds.bottom}'
+    return (f'game title={safe_title!r} class={safe_class!r} client={bounds.right}x{bounds.bottom} '
+            f'minimized={bool(api.IsIconic(hwnd))}')
 
 
 def acknowledge_sound(api, hwnd, pid):
@@ -164,6 +165,8 @@ def exercise(api, game):
     seen = False
     previous_window = None
     sound_acknowledged = None
+    main_window = None
+    restore_requested = False
     last_frame = None
     count = changes = 0
     next_report = 0
@@ -174,6 +177,21 @@ def exercise(api, game):
                 raise SystemExit('Windows client closed after its sound warning. Use a runner with audio output.')
             raise SystemExit('Windows client closed during startup')
         hwnd = api.GetForegroundWindow()
+        if hwnd and own_window(api, hwnd, game.pid) and window_class(api, hwnd) == 'main':
+            main_window = hwnd
+        # The sound warning can leave the game minimized and no longer foreground.
+        # Give the dialog time to close, then restore only the original process's main window.
+        if (sound_acknowledged is not None and not restore_requested and not clicked
+                and time.monotonic() - sound_acknowledged >= 1 and main_window
+                and own_window(api, main_window, game.pid) and window_class(api, main_window) == 'main'
+                and api.IsWindowEnabled(main_window) and api.IsIconic(main_window)):
+            restore_requested = True
+            if not api.ShowWindowAsync(main_window, 9):  # SW_RESTORE
+                raise SystemExit('Could not queue restoration of the minimized game')
+            print('Requested one restore of the minimized game after the sound warning', flush=True)
+            previous = None
+            next_report = 0
+            continue  # Resume normal checks only when the foreground window renders again.
         if not hwnd or not own_window(api, hwnd, game.pid):
             previous = None
             continue
@@ -248,6 +266,8 @@ def main():
         raise SystemExit('This test requires Windows')
     api = ctypes.WinDLL('user32', use_last_error=True)
     api.GetForegroundWindow.restype = win.HWND
+    api.IsIconic.argtypes = [win.HWND]
+    api.ShowWindowAsync.argtypes = [win.HWND, ctypes.c_int]
     api.GetWindowThreadProcessId.argtypes = [win.HWND, ctypes.POINTER(win.DWORD)]
     api.GetClientRect.argtypes = [win.HWND, ctypes.POINTER(win.RECT)]
     api.ClientToScreen.argtypes = [win.HWND, ctypes.POINTER(win.POINT)]
