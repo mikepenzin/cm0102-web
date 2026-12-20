@@ -49,6 +49,16 @@ Fixed in 0cdc79d5, with the test first: `a_certificate_for_another_name_names_no
 - Run: cargo test -p link-core (38 passed), clippy (no warnings), link_e2e and link_ui_check (all steps).
   desktop/README is updated.
 
+### Reviewer verdict (2026-12-20 09:25 UTC): Fixed
+
+Checked 0cdc79d5a96b587fd567b6c3382d9ac5eab7c042. `cause_text` walks the causes, including io errors' inner errors, and
+for any `rustls::Error` writes only `tls_text`: the certificate error's variant name, or the Debug of
+InvalidMessage/AlertDescription (fixed enums, no strings), never its Display. Other causes keep `no_address`.
+- `cargo test -p link-core` at 0cdc79d5: 38 passed, 0 failed.
+- Fail-first: `cause_text` was made to return the old `no_address(&c.to_string())`. Then
+  a_certificate_for_another_name_names_no_host fails (lobby.rs:381), and the other 37 pass. With the code restored,
+  38 pass.
+
 ## The orchestrator's questions
 
 - **Can an address, game code, ticket, password or file name reach the window detail or the log?** Except for C212's
