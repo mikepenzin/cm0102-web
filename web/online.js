@@ -39,6 +39,9 @@ export const PING_MS = 30000, RETRY_MS = 60000, REPLAY_BYTES = 256 * 1024, WAKE_
 // A PC pass request (the site's host pass, for pcAddress) that has not answered in this long is given up, and the next
 // heartbeat asks again (the owner, 20 December 2026: one that hung held the heartbeat, and the relay ended the game).
 export const PC_PASS_TIMEOUT_MS = 15000;
+// A heartbeat with no answer in this long is given up (aborted), so one that hangs never holds the next ones (review
+// C215): shorter than the 30 s between them, well inside the relay's 90 s (online.mjs EXPIRE_SECONDS).
+export const BEAT_TIMEOUT_MS = 20000;
 // A host's reload is a pause (features.js online-reload-pause; docs/specs/2026-12-16-online-reload-pause.md): the page
 // that reloads closes its relay socket with CLOSE_HOST_RELOAD and sends no DELETE; the relay holds the game
 // RELOAD_HOLD_MS. A friend whose link ends with CLOSE_HOST_RESTARTED (the host is back with a fresh game) asks the
@@ -169,7 +172,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   // session that asked. A reply for a session that closed, or that a next game took the place of, changes nothing, and
   // an entry that such a reply made is deleted, so it neither stays in the lobby nor gives its code to the next game.
   const host = { state: STATE.NONE, code: '', token: '', refusal: '', game: null, sentPassword: null, sentPlain: null, sentPc: null,
-    busy: false, retryAt: 0, beatMs: 30000, timer: null, closed: false, session: 0, listPass: null, pcPass: null, pcPassFresh: false, pcPassAsk: null };
+    busy: false, retryAt: 0, beatMs: 30000, timer: null, closed: false, session: 0, listPass: null, pcPass: null, pcPassFresh: false, pcPassAsk: null,
+    beating: null, beatAgain: false };
   // Open games (features.js online-open-games). on: this hosted game is listed; at each new hosted game it is the
   // host's choice (choice, from the tick; it lasts until that game closes) or else cfg.listDefault(game) (the owner, 16
   // December 2026: listed by default; onlineui.js says when not). nick: optional, never an email; max: the limit of
@@ -243,7 +247,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   function newSession() {
     clearTimeout(host.timer);
     Object.assign(host, { session: ++sessions, state: STATE.NONE, code: '', token: '', refusal: '', busy: false, retryAt: 0,
-      closed: false, sentPassword: null, sentPlain: null, sentPc: null, timer: null, pcPassFresh: false, pcPassAsk: null });
+      closed: false, sentPassword: null, sentPlain: null, sentPc: null, timer: null, pcPassFresh: false, pcPassAsk: null,
+      beating: null, beatAgain: false });
   }
   function stateFields(g) {
     return { season: g.season, day: g.day, humanClubs: g.humanClubs, awayClubs: g.awayClubs ?? [], freeSeats: g.freeSeats,
@@ -324,15 +329,20 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       host.pcPass = got.pcPass, host.pcPassFresh = true;
       // Sent at once, not a heartbeat later (review C214); a heartbeat on its way beats again when it is done.
       if (host.state !== STATE.OPEN || host.closed) return;
-      if (host.beating) host.beatAgain = true;
+      if (host.beating === host.session) host.beatAgain = true;
       else { clearTimeout(host.timer); host.timer = setTimeout(beat, 0); }
     });
   }
   async function beat() {
     if (host.state !== STATE.OPEN || host.closed) return;
-    if (host.beating) { host.beatAgain = true; return; }   // one at a time: it goes once the one on its way is done
-    host.beating = true, host.beatAgain = false;
-    try { await beatOnce(); } finally { host.beating = false; }
+    // One at a time, within a hosted game: host.beating is the session whose heartbeat is on its way (review C215: a
+    // plain flag, left set by a heartbeat that never answered, held every later game's heartbeats). A beat asked
+    // meanwhile goes once that one is done.
+    if (host.beating === host.session) { host.beatAgain = true; return; }
+    const mine = host.session;
+    host.beating = mine, host.beatAgain = false;
+    try { await beatOnce(); } finally { if (host.beating === mine) host.beating = null; }
+    if (mine !== host.session) return;
     if (host.beatAgain && host.state === STATE.OPEN && !host.closed) { host.beatAgain = false; clearTimeout(host.timer); host.timer = setTimeout(beat, 0); }
   }
   async function beatOnce() {
@@ -356,7 +366,12 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     // no heartbeat keeps the game listed even when the DELETE failed (the owner's report of 16 December 2026).
     const wasOn = listing.on;
     body.listed = wasOn;
-    const r = await call('POST', `/v1/games/${host.code}/heartbeat`, { token: host.token, body });
+    // Its own time limit (BEAT_TIMEOUT_MS): aborted, and given up even where the fetch does not end on the abort.
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    let limit = null;
+    const late = new Promise((resolve) => { limit = setTimeout(() => { try { ac?.abort(); } catch { /* ended */ } resolve({ result: LH.UNAVAILABLE }); }, BEAT_TIMEOUT_MS); });
+    const r = await Promise.race([call('POST', `/v1/games/${host.code}/heartbeat`, { token: host.token, body, ...(ac ? { signal: ac.signal } : {}) }), late]);
+    clearTimeout(limit);
     if (stale(sess)) return;                           // the heartbeat of a game that closed: nothing follows from it
     if (r.result === LH.OK) {
       touchCode(g);
