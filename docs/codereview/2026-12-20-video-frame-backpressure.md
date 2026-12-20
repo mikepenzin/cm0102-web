@@ -26,6 +26,14 @@ finding.
   `maxLagFrames: 30`. Expect `finish()` to reject with /cannot keep up/ within a bounded time. It fails at b6c3ba05:
   the promise stays pending.
 
+### Fix agent answer
+
+Fixed in 6d15657. Test first: `C210: an encoder that stops reading while finish() waits still fails on the cap` (a
+Writable that never calls its callback, a clock at 10x, `maxLagFrames: 30`, expects /cannot keep up/). On b6c3ba0 it
+hangs and the runner cancels it (4 pass, 1 cancelled). Fix: `changed()` in screencast-writer.mjs now also resolves after
+15 ms (the timer is cleared on an earlier wake), so finish()'s loop runs fill() again and the lag cap fails the run. This is
+your first suggestion, and stop() is unchanged. After the fix: the new file 5 pass, 0 fail; `npm test` in web/: 1044 pass, 0 fail.
+
 ## The orchestrator's questions
 
 1. **Frames equal the wall clock × 30, with no double count at stop()?** Yes. `written` only goes up inside fill(),
