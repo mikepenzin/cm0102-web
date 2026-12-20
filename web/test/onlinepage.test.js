@@ -684,3 +684,58 @@ test('C213: a new PC pass that does not come once is asked again on the next hea
     assert.ok(calls >= 3);
   } finally { h.stop(); j.stop(); relay.close(); }
 });
+
+// The owner, 20 December 2026: a PC pass request that hangs once PC friends are turned on held the heartbeat (beat()
+// awaited it with no time limit), and the relay ends a game with no heartbeat for 90 s (online.mjs EXPIRE_SECONDS),
+// cutting off its players. Heartbeats go on their own; pcAddress waits for a pass that came.
+test('a PC pass request that never settles does not hold the heartbeats: the game lives on past 90 s', async () => {
+  let skew = 0;
+  const relay = createRelay({ secret: SECRET, origins: [], trustProxy: false, log: () => {}, now: () => Date.now() + skew,
+    pc: { address: '203.0.113.7', arm: 'https://pc.example' } });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${relay.server.address().port}`;
+  let calls = 0;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: () => (++calls === 1 ? Promise.resolve({ pass: signPass(SECRET, 'g1') }) : new Promise(() => {})) });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    h.configure({ pcAddress: true });                  // the pass request hangs from here
+    await until(() => calls >= 2);
+    for (let i = 0; i < 6; i++) {                      // 150 s on the relay's clock, heartbeats every 50 ms here
+      await new Promise((r) => setTimeout(r, 300));
+      skew += 25000;
+    }
+    const view = await j.pcGame(code);
+    assert.ok(view, 'the game is still open on the relay');
+    assert.equal(view.pcAddress, undefined, 'no pass came: pcAddress stays off (C213)');
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
+
+test('a PC pass request that hangs is given up after a while and asked again; pcAddress goes on once one comes', async () => {
+  const { relay, base } = await pcRelay();
+  let calls = 0;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: () => {
+      calls++;
+      if (calls === 2) return new Promise(() => {});  // the first request after turning it on hangs
+      return Promise.resolve({ pass: signPass(SECRET, 'g1'), pcPass: signPcPass(SECRET, 'g1') });
+    } });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    h.configure({ pcAddress: true });
+    let seen = false;
+    for (let i = 0; i < 80 && !seen; i++) { seen = (await j.pcGame(code))?.pcAddress === true; if (!seen) await new Promise((r) => setTimeout(r, 50)); }
+    assert.equal(seen, true, 'the hung request was given up and a new one brought the pass');
+    assert.ok(calls >= 3);
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
