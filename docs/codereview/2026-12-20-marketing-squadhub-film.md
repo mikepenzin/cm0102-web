@@ -28,3 +28,32 @@ its test). Reviewed by risk: test tooling and docs, no page code. No film run (t
 - **What can a player no longer see or do?** Nothing; no player-facing file changes.
 - CI on d47a4679: one workflow (CM01/02.app Link) was still in progress when this was written. The orchestrator
   reports npm test 1036 pass, 0 fail. The suite was not rerun here.
+
+### Reviewer note (2026-12-20 01:10 UTC): re-review of the delta to b0ecb5213eecc3e0f87f913549993f422a09f313
+
+Light pass of d47a4679..b0ecb521: 18e0b9a6 (web/test/make-videos.mjs, +25/-1) and the merge of main bfd21b78, whose
+test files were reviewed in 2026-12-20-checks-year-card-date.md and which does not touch make-videos.mjs. **No
+findings.**
+
+- **The Date proxy (make-videos.mjs, the recorder's init script) is correct.** I ran the same proxy under Node:
+  - \`new Date()\` gives 2026-12-19T12:00:00Z, while \`new Date(0)\` and \`new Date(2020,0,1)\` are unshifted.
+  - \`Date()\` gives the shifted string, and \`Date.now()\` advances (≥ 50 ms after a 60 ms wait).
+  - \`Date.parse\` and \`Date.UTC\` are unchanged, \`instanceof Date\` holds, and a subclass (\`class X extends Date\`)
+    gets the shifted time and is still an instance.
+  - Since it is an init script, the offset is computed again at each page load (the deep dive's reload), so the page
+    starts each load at 12:00 of the day. That is clear of CHRISTMAS.card and .snow (from 20 Dec 00:00), unless a
+    single load runs more than 12 hours.
+  - \`performance.now\` and workers are not moved, which doesn't matter for the page's windows (christmas.js pageNow
+    reads Date.now).
+  - A side effect to know about: the page's clock is a day or more behind the server. Server-checked expiries (the host
+    pass, the relay's) use the server's real time; a page that compared an issued-at with its own now would see it in
+    the future. I found no such check on the film paths. This is a note, not a finding.
+- **expectGame.** It takes an 800x520 CSS-pixel PNG of the game area and requires at least 60000 bytes.
+  - False failure: a black or empty canvas compresses to a few KB, far under 60000, so it is caught. A game screen that
+    is mostly flat colour could also fall under 60000. I did not measure that (no film run here); the orchestrator's
+    render of all four films will show it, since the check throws.
+  - False pass: any large picture in that area passes, including a page overlay over the canvas (the start box's
+    backdrop, a card). played() first waits for \`_rt_web_in_game() === 1\`, so a pass there means the game is
+    loaded. In boot() and startOnline() the check rests on the size alone. The deep dive's reload adds an explicit
+    #go check, and with the date pinned the year card cannot appear.
+- Nothing ships to players: only web/test changes in 18e0b9a6. The merge brings only main's reviewed files.
