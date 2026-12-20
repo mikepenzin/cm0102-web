@@ -1765,6 +1765,7 @@ export default {
   "Game password": "Mot de passe de la partie",
   "Join from the PC game": "Rejoindre depuis le jeu PC",
   "Not connected? Click Join from the PC game again, then join within {n} minutes.": "Pas connecté ? Clique à nouveau sur Rejoindre depuis le jeu PC, puis rejoins dans les {n} minutes.",
+  "Each click lets in one try, and only from this internet connection: join on this PC, with no VPN, phone or other network in between.": "Chaque clic permet un essai, et seulement depuis cette connexion internet : rejoins sur ce PC, sans VPN, téléphone ni autre réseau entre les deux.",
   "Not joined yet? The {n} minutes are over: click Join from the PC game again.": "Pas encore rejoint ? Les {n} minutes sont écoulées : clique à nouveau sur Rejoindre depuis le jeu PC.",
   "Or get CM01/02.app Link for Windows:": "Ou récupère CM01/02.app Link pour Windows :",
   "You were in a friend's online game ({code}) when the page loaded again.": "Vous étiez dans la partie en ligne d'un ami ({code}) quand la page s'est rechargée.",

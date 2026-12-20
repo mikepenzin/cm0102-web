@@ -1765,6 +1765,7 @@ export default {
   "Game password": "Wachtwoord van het spel",
   "Join from the PC game": "Meedoen vanuit het pc-spel",
   "Not connected? Click Join from the PC game again, then join within {n} minutes.": "Geen verbinding? Klik nog eens op Meedoen vanuit het pc-spel en doe binnen {n} minuten mee.",
+  "Each click lets in one try, and only from this internet connection: join on this PC, with no VPN, phone or other network in between.": "Elke klik geeft één poging, en alleen vanaf deze internetverbinding: doe mee op deze pc, zonder vpn, telefoon of een ander netwerk ertussen.",
   "Not joined yet? The {n} minutes are over: click Join from the PC game again.": "Nog niet meegedaan? De {n} minuten zijn voorbij: klik nog eens op Meedoen vanuit het pc-spel.",
   "Or get CM01/02.app Link for Windows:": "Of haal CM01/02.app Link voor Windows:",
   "You were in a friend's online game ({code}) when the page loaded again.": "Je zat in het online spel van een vriend ({code}) toen de pagina opnieuw laadde.",

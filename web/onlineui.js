@@ -610,6 +610,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (pcJoin.state === 'armed' || (pcJoin.state === 'busy' && pcJoin.address)) {
       return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within {n} minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address, n: pcMinutes() }))}</b></p>
       <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within {n} minutes.', { n: pcMinutes() }))}</p>
+      <p class="small" id="online-invite-pc-once">${esc(t('Each click lets in one try, and only from this internet connection: join on this PC, with no VPN, phone or other network in between.'))}</p>
       ${again(pcJoin.state === 'busy')}</div>`;
     }
     const pw = pcJoin.game.password && pcJoin.state !== 'ask';
