@@ -114,12 +114,34 @@ def describe(api, hwnd):
 
 
 def acknowledge_sound(api, hwnd, pid):
-    # One observed single-button DirectSound startup warning on machines without audio.
-    button = api.GetDlgItem(hwnd, 1)  # IDOK
-    if (button and own_window(api, button, pid) and window_class(api, button) == 'Button'
-            and not api.GetDlgItem(hwnd, 2) and api.GetForegroundWindow() == hwnd):
-        return api.PostMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
-    return False
+    # Windows may retain hidden controls on a message box. Act only when the
+    # previously identified game sound warning has one visible, enabled OK.
+    if api.GetForegroundWindow() != hwnd or not own_window(api, hwnd, pid):
+        return False
+    buttons = []
+    child = None
+    for _ in range(16):
+        child = api.FindWindowExW(hwnd, child, 'Button', None)
+        if not child:
+            break
+        if not own_window(api, child, pid):
+            return False
+        if api.IsWindowVisible(child):
+            buttons.append(child)
+    else:
+        return False
+    ids = [api.GetDlgCtrlID(b) for b in buttons]
+    print(f'Game sound warning: visible button IDs={ids}', flush=True)
+    if len(buttons) != 1:
+        return False
+    button = buttons[0]
+    buf = ctypes.create_unicode_buffer(32)
+    if not api.SendMessageTimeoutW(button, 0x000D, len(buf), buf, 2, 250, None):
+        return False
+    if (buf.value.replace('&', '').strip().lower() != 'ok'
+            or not api.IsWindowEnabled(button) or api.GetForegroundWindow() != hwnd):
+        return False
+    return api.PostMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
 
 
 def game_origin(api, pid):
@@ -148,6 +170,8 @@ def exercise(api, game):
     while time.monotonic() < deadline:
         time.sleep(0.4)
         if game.poll() is not None:
+            if sound_acknowledged is not None:
+                raise SystemExit('Windows client closed after its sound warning. Use a runner with audio output.')
             raise SystemExit('Windows client closed during startup')
         hwnd = api.GetForegroundWindow()
         if not hwnd or not own_window(api, hwnd, game.pid):
@@ -208,6 +232,8 @@ def exercise(api, game):
         elif kind == 'menu' and clicked:
             print('PASS - original Windows settings and Setup Game rendered')
             return
+    if sound_acknowledged is not None and not clicked:
+        raise SystemExit('Settings never appeared after the sound warning. Test on a runner with audio output.')
     if not seen:
         raise SystemExit('No foreground 800x600 game window. Check desktop, DirectDraw and audio support.')
     raise SystemExit('Did not see Setup Game after OK' if clicked else 'Did not recognize initial settings')
@@ -226,9 +252,9 @@ def main():
     api.GetClientRect.argtypes = [win.HWND, ctypes.POINTER(win.RECT)]
     api.ClientToScreen.argtypes = [win.HWND, ctypes.POINTER(win.POINT)]
     api.GetClassNameW.argtypes = api.GetWindowTextW.argtypes = [win.HWND, win.LPWSTR, ctypes.c_int]
-    api.FindWindowExW.restype = api.GetDlgItem.restype = win.HWND
+    api.FindWindowExW.restype = win.HWND
     api.FindWindowExW.argtypes = [win.HWND, win.HWND, win.LPCWSTR, win.LPCWSTR]
-    api.GetDlgItem.argtypes = [win.HWND, ctypes.c_int]
+    api.GetDlgCtrlID.argtypes = api.IsWindowVisible.argtypes = api.IsWindowEnabled.argtypes = [win.HWND]
     api.SendMessageTimeoutW.argtypes = [win.HWND, win.UINT, win.WPARAM, win.LPWSTR,
                                        win.UINT, win.UINT, ctypes.c_void_p]
     api.PostMessageW.argtypes = [win.HWND, win.UINT, win.WPARAM, win.LPARAM]
