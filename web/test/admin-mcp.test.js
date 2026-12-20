@@ -106,3 +106,17 @@ test('people, members, backups: filters, linked identities, paging and entitleme
   assert.equal((await call('members')).items[0].signedIn.id,'g:11');
   assert.deepEqual((await call('backups',{sub:'11'})).backups,['backups?sub=11']);
 });
+const reportKey='reports/2026-01-15/123-a.json';
+const full={...seed.reports[0],key:reportKey,log:['join failed','Authorization: Bearer private'],save:{done:true,key:'private'},game:'1'};
+test('investigate, report, attachment: evidence, redaction and one-time transfer',async t=>{
+  const f=await tools(t,async p=>p==='stats'?seed:p==='errors'?{reports:[full]}:full);
+  const r=await f.call('investigate',{person:'a:1',search:'join',from:'2026-01-14T00:00:00Z'});
+  assert.equal(r.items[0].key,reportKey);assert.equal(r.groups[0].count,1);
+  const d=await f.call('report',{key:reportKey});assert.ok(!JSON.stringify(d).includes('private'));assert.equal(d.log[0],'join failed');
+  const a=await f.call('attachment',{key:reportKey,kind:'submitted'});
+  const url=new URL(a.url),headers={authorization:'Bearer '+f.tok.access_token};
+  f.opts.store.get=async()=> (await import('node:stream')).Readable.from([Buffer.from('save')]);
+  assert.equal((await fetch(url)).status,401);
+  assert.equal(await (await fetch(url,{headers})).text(),'save');
+  assert.equal((await fetch(url,{headers})).status,409);
+});

@@ -80,7 +80,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         return send(200,{issuer:origin,authorization_endpoint:origin+'/oauth/authorize',token_endpoint:origin+'/oauth/token',
           revocation_endpoint:origin+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],
           token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:scopes});
-      if(path==='/mcp/admin'){
+      if(path==='/mcp/admin'||path.startsWith('/mcp/admin/download/')){
         let grant;
         try{
           grant=await get('access',/^Bearer ([\w-]+)$/i.exec(req.headers.authorization)?.[1]);
@@ -88,6 +88,25 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         }catch{
           res.setHeader('WWW-Authenticate','Bearer resource_metadata="'+metadata+'"');
           return send(401,{error:'invalid_token'});
+        }
+        if(path.startsWith('/mcp/admin/download/')){
+          requireThat(req.method==='GET',405);
+          const id=path.split('/').at(-1), file=await get('download',id);
+          requireThat(file.family===grant.family,403);
+          await claim(id);
+          const r=await api(grant)('report?key='+encodeURIComponent(file.key));
+          let stream;
+          if(file.kind==='submitted'){
+            requireThat(r.sent&&r.save?.done,404);
+            stream=await store.get(file.key.replace(/\.json$/,'.sav.gz'));
+          }else{
+            const sub=/^g:([\w-]{1,64})$/.exec(r.id)?.[1];
+            requireThat(!r.sent&&sub,404);
+            stream=(await cloud.reportSave(sub,Date.parse(r.at),r.play??null))?.r;
+          }
+          requireThat(stream,404);
+          res.writeHead(200,{'Content-Type':'application/gzip','Content-Disposition':'attachment'});
+          stream.on('error',()=>res.destroy()).pipe(res);return;
         }
         requireThat(post,405);limit('user:'+grant.sub,90);
         requireThat(req.headers['content-type']?.split(';')[0]==='application/json',415);
@@ -110,6 +129,13 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
             }
           });
         };
+        register('attachment','One-time authenticated download within 60 seconds.',{
+          key:z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/),kind:z.enum(['submitted','automatic'])
+        },async({key,kind})=>{
+          const r=await api(grant)('report?key='+encodeURIComponent(key));
+          requireThat(kind==='submitted'?r.sent&&r.save?.done:!r.sent&&/^g:/.test(r.id),404);
+          return {url:resource+'/download/'+await save('download',{family:grant.family,key,kind},60000)};
+        });
         reads(register,api?.(grant));
         register('online','Current online game counts',{},async()=>{
           const r=await onlineRunning();requireThat(r.status===200,503);return r.body;

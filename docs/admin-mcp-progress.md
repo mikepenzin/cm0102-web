@@ -6,7 +6,7 @@ The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase statu
 2. Implemented. 2 SDK and OAuth tests passed. Production staging and full boundary matrix pending | OAuth discovery, Google session consent, PKCE, rotation, revoke, issuer isolation, scope and account checks, SDK HTTP transport, rate limiting, audit, redaction and staging. Run local adversarial tests and SDK calls.
 3. Implemented. 3 SDK tests passing. UTC periods, distribution, funnel and weighted retention checked | Overview and Insights rows. Compare charts and funnel arithmetic on seeded fixtures.
 4. Implemented. 4 SDK tests passing. Tested filters, linked browser, pagination, membership join and backup selection | People, backups and Members reads. Verify sorting, links and paging.
-5. Pending | Errors reads and exports, correlation, online counts and restricted transfers. Verify sanitization and evidence limits.
+5. Implemented. 5 SDK tests passing. Verified log match, redaction and attachment replay. Log matching is page scoped | Errors reads and exports, correlation, online counts and restricted transfers. Verify sanitization and evidence limits.
 6. Pending | Library, Backgrounds, Early and Draw reads. Verify projections.
 7. Pending | Human approval, stale state, cancellation, expiration, concurrency, replay and audit. Test shared storage across instances.
 8. Pending | People, backups, Members and Errors writes. Verify entitlement preservation, conditional restore, batch and answer outcomes.
