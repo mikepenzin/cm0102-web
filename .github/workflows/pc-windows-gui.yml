@@ -1,0 +1,53 @@
+# Offline after setup. Do not add an invite, upload game files, or cache this folder.
+name: Original PC client menu check
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/pc-join-coverage]
+    paths:
+      - .github/workflows/pc-windows-gui.yml
+      - tests/online/pc_windows_gui.py
+
+permissions:
+  contents: read
+
+jobs:
+  menu:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tests/online
+            tools/clean_files
+
+      - name: Prepare the verified 3.9.68 files outside the checkout
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/maxevans60/cm0102-bosman-edition/releases/download/v0.8.12/CM0102-Bosman-Edition-0.8.12-Setup.exe'
+          $sha = 'be87a1ed9ef8caf373091a6431d7bfc1aaa1d2e70a60ae6ecc8e519abec68426'
+          New-Item -ItemType Directory -Path pc-gui | Out-Null
+          Set-Location pc-gui
+          curl.exe --fail --silent --show-error --location --proto '=https' --max-time 300 --output setup.exe $url
+          if ($LASTEXITCODE -ne 0) { throw 'Windows release download failed' }
+          if ((Get-FileHash setup.exe -Algorithm SHA256).Hash -ne $sha) { throw 'Unexpected Windows release digest' }
+          7z x -y setup.exe 'game/*' | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Game folder extraction failed' }
+
+      - name: Verify the settings screen and click through to Setup Game
+        shell: pwsh
+        run: |
+          python -m pip install --only-binary=:all: Pillow
+          if ($LASTEXITCODE -ne 0) { throw 'Pillow installation failed' }
+          python -I tests/online/pc_windows_gui.py "$env:RUNNER_TEMP/pc-gui/game"
+
+      - name: Remove the temporary installation
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'pc-gui'
+          if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
