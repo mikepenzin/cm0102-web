@@ -1737,6 +1737,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // The same, only while the account is there (liveSession): for a request that writes for the account.
     liveUserOf: (req) => liveSession(req),
     // Whether the account's record is there now (a fresh read): a write that ran beside a deletion checks it after.
+    adminIdentity: async (sub) => { const a = await account(sub, true); return a && { sub, email: a.email }; },
     hasAccount: async (sub) => Boolean(await account(sub, true)),
     // Resolves once the store's CORS rules are set, or found not to be: whether the page may go to the store directly.
     directReady: directReady.then(() => direct),
