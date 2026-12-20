@@ -21,9 +21,13 @@ void o_00543280(void);
 
 RT_WRAP(00543280, staff_is_player_attribute_visible)
 {
-    if (!rule_on(RULE_NO_MASKING)) {
-        o_00543280();
+    if (rule_on(RULE_NO_MASKING)) {
+        rt_ret_cdecl(1);
         return;
     }
-    rt_ret_cdecl(1);
+    if (rt_arg(1) && guest_knows_nothing()) {   /* a hosted guest with no manager knows nothing (guest_profile.c) */
+        rt_ret_cdecl(0);
+        return;
+    }
+    o_00543280();
 }

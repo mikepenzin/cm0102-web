@@ -117,6 +117,8 @@ void net_session_in_turn(int on);       /* 1 while the human turn 0x5cde40 runs 
 void net_session_game_ends(void);       /* at free_game_data 0x82ff40: the game ends */
 int net_session_joined(void);           /* 1 while this program is the joiner of a network game */
 int net_session_hosting(void);          /* 1 while this game hosts a network game */
+int guest_knows_nothing(void);          /* guest_profile.c: the slot is a hosted guest's with no manager, masking on */
+void guest_profile_hidden(uint32_t staff);   /* guest_profile.c: the log line of a hidden profile */
 typedef struct {                        /* one joining computer: its managers' names and clubs, empty while made */
     int slot, managers;
     char name[64], club[48];

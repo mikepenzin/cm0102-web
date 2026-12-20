@@ -16,13 +16,55 @@
  * what the original returns after the box's Ok. So while this game hosts a network game and the slot has no human
  * manager, the wrap returns 0 without the box: the original's own way on, without stopping the host. The guest gets
  * the profile with its public fields and no compare players (a manager-less slot has none). No other manager's
- * players are read. With a manager on the slot, in a single-player game, and on a joiner, the original runs. */
+ * players are read. With a manager on the slot, in a single-player game, and on a joiner, the original runs.
+ * 0x87065e (in 0x870650) is not reached with 0: its only caller 0x7633f2 runs only when both players are set
+ * (0x7633e1, 0x7633e5). The compare dialog 0x88c460, which both 0 results open (menu item 0x434 at 0x76340b, the
+ * profile's Action at 0x888fee), reads the slot's manager [+0x39] and [+0x24] before it tests it (0x88c496..0x88c4a3):
+ * with no manager that is guest memory 0x24..0x3c, which nothing writes (Windows maps nothing below 0x10000), so both
+ * are 0 and the dialog draws no picture (tests/smoke/guest_profile_run.py, check 6). */
 #include "win.h"
+#include "rules.h"
 
 #include <stdio.h>
 
 #define PLAYER_SLOT 0xb77c7au        /* s16: the player slot that has the turn */
 #define PLAYER_MANAGER 0xb74c26u     /* per player slot, 0x300 bytes apart: the slot's human manager, 0 when none */
+#define MASKING 0x9cc270u            /* byte: the game's attribute masking (Start New Game, "Attribute Masking" Yes) */
+#define FOG 0xae2a60u                /* the unknown-player table, the fog of war */
+
+/* What a guest with no manager knows of a player (the owner's decision of 20 December 2026, review C216 option b):
+ * nothing, as a manager whose scouts know nothing of him. The game hides a player's attribute from a viewer in
+ * Database::staff_is_player_attribute_visible 0x543280 (cdecl: viewer manager, staff, attribute): it shows it when
+ * the viewer, the staff or the fog table [0xae2a60] is 0 (0x543285..0x5432a1), when masking [0x9cc270] is off
+ * (0x5432af), or when the viewer has no fog map (0x5432bd); else by the viewer's club's knowledge level of the player
+ * (0x5b02f0): 3 all (0x5432cd), 2 and 1 a pattern of attributes (0x5432d5, 0x543390), 0 none (0x543434). The
+ * profile's getter 0x543440 (cdecl: viewer, staff, attribute) gives 0xf9, drawn as "-", for a hidden one (0x5434c6),
+ * but with a viewer that has no fog map it gives the true value without the test (0x543485..0x54349e).
+ * A screen built for a slot with no manager passes viewer 0, so the original shows every true attribute. While this
+ * game hosts a network game and the slot has no manager, with the game's masking on and the rule option "No
+ * attribute masking" off (no_masking.c), the test gives 0 for every attribute (level 0) and the getter 0xf9: the
+ * view of a manager who knows nothing. With masking off, or the rule on, every manager sees every attribute, and so
+ * does the guest. Never another manager's knowledge: the guest's view has none. The checks: no_masking.c (0x543280),
+ * uncap.c (0x543440), picker.c (the runtime's own views). */
+int guest_knows_nothing(void)
+{
+    if (!net_session_hosting()) return 0;
+    if (rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u)) return 0;
+    return g_mem[MASKING] && rd32(g_mem, FOG) && !rule_on(RULE_NO_MASKING);
+}
+
+/* The profile's getter hid a player's attribute from such a guest: a line once for each slot and player. */
+void guest_profile_hidden(uint32_t staff)
+{
+    static uint32_t told_staff;
+    static int told_slot = -1;
+    int slot = (int16_t)rd16(g_mem, PLAYER_SLOT);
+    if (told_staff == staff && told_slot == slot) return;
+    told_staff = staff;
+    told_slot = slot;
+    fprintf(stderr, "recomp: guest profile: channel %d knows nothing of player %#x: attributes hidden\n", slot,
+            staff);
+}
 
 void o_007f7920(void);
 
