@@ -97,6 +97,37 @@ The fix (a9449b23, web/online.js):
 
 Checks: npm test 1060 pass, 0 fail; online-check.mjs all ok; phonehost-check.mjs all ok.
 
+### Reviewer verdict (2026-12-20 12:20 UTC): Fixed
+
+Checked claude/pc-pass-beat-independent a9449b23, with tests fa4e43c3. In web/online.js:
+- `host.beating` holds the session (`mine`). `finally` clears it only while it still equals `mine`, and newSession()
+  resets `beating: null, beatAgain: false`. A beat whose session changed returns before the beatAgain re-schedule
+  (`if (mine !== host.session) return`).
+- beatOnce races `call(…, { signal })` against a BEAT_TIMEOUT_MS (20 s) timer that aborts and resolves UNAVAILABLE,
+  and the timer is cleared after the race.
+
+The two questions:
+- **A given-up beat that settles late can't clear the flag or apply its answer.** Once the race has settled on the
+  timeout, the late response goes nowhere: `r` is already the UNAVAILABLE result. A beat of an older session that
+  ends late meets `host.beating !== mine` (null or the new session) and leaves the flag alone, then returns at
+  `mine !== host.session`. Its stale(sess) check in beatOnce already kept its answer out.
+- **beatAgain can't loop.** It is set only by a beat() call during one on its way, or by a pass that comes. It is
+  reset at the start of each beat and acted on once, by one setTimeout(beat, 0). A pass sets it at most once per
+  request, and pcPassFresh is cleared once pcAddress is sent, so nothing asks again by itself.
+
+Tests:
+- `node --test test/onlinepage.test.js`: 38 pass, 0 fail.
+- Fail-first: with 901752b9's online.js put back, test 37 "C215: a heartbeat that never answers does not stop the
+  next hosted game's heartbeats" and test 38 "C215: a heartbeat that hangs is given up, and the next ones keep the
+  same game open" fail, and the other 36 pass.
+- My C215 probe, extended (added, then removed): one heartbeat of the first game is held, then lobbyClose and host
+  again. The second game sent 5 heartbeats in 300 ms (quickBeats). After the held heartbeat was let go, 6 more in the
+  next 300 ms: the same rate, no burst. The state stayed OPEN.
+- `npm test`: 1059 pass, 0 fail, 7 skipped. The author reports 1060; 0 failed, so I take the difference to be a
+  skip or count.
+
+Every finding on claude/pc-pass-beat-independent (C214, C215) is Fixed.
+
 ## The orchestrator's questions
 
 - **The in-flight pass against unticks, re-ticks, leave/close and re-host:**
