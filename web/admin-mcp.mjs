@@ -7,300 +7,497 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 
-const hash = s => createHash('sha256').update(s).digest('base64url');
+const hash = (s) => createHash('sha256').update(s).digest('base64url');
 const random = () => randomBytes(32).toString('base64url');
-const escape = s => String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const scopes = ['admin:read','admin:write'];
-function requireThat(ok,status=400){if(!ok)throw Object.assign(new Error('rejected'),{status});}
-async function body(req,max=16384){
-  const chunks=[]; let n=0;
-  for await(const c of req){n+=c.length;requireThat(n<=max,413);chunks.push(c);}
+const escape = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const scopes = ['admin:read', 'admin:write'];
+function requireThat(ok, status = 400) {
+  if (!ok) throw Object.assign(new Error('rejected'), { status });
+}
+async function body(req, max = 16384) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of req) {
+    n += c.length;
+    requireThat(n <= max, 413);
+    chunks.push(c);
+  }
   return Buffer.concat(chunks);
 }
-function fields(params){
-  const result=Object.create(null);
-  for(const [k,v] of params){requireThat(!(k in result));result[k]=v;}
+function fields(params) {
+  const result = Object.create(null);
+  for (const [k, v] of params) {
+    requireThat(!(k in result));
+    result[k] = v;
+  }
   return result;
 }
-export function sanitize(value){
-  return JSON.parse(JSON.stringify(value,(k,v)=>{
-    if(/password|secret|cookie|authorization|token|signature|presign/i.test(k))return '[redacted]';
-    if(typeof v!=='string')return v;
-    return v.replace(/https?:\/\/[^\s]+\?[^\s]*/gi,'[private URL]')
-      .replace(/(?:bearer\s+|(?:authorization|cookie|password|token|secret|api[_-]?key)\s*[:=]\s*)[^\r\n]*/gi,'[redacted]');
-  }));
+export function sanitize(value) {
+  return JSON.parse(
+    JSON.stringify(value, (k, v) => {
+      if (/password|secret|cookie|authorization|token|signature|presign/i.test(k)) return '[redacted]';
+      if (typeof v !== 'string') return v;
+      return v
+        .replace(/https?:\/\/[^\s]+\?[^\s]*/gi, '[private URL]')
+        .replace(
+          /(?:bearer\s+|(?:authorization|cookie|password|token|secret|api[_-]?key)\s*[:=]\s*)[^\r\n]*/gi,
+          '[redacted]',
+        );
+    }),
+  );
 }
-export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,log=console.log,api,onlineRunning}){
-  const base=new URL(origin);
-  requireThat(base.origin===origin && (base.protocol==='https:'||['localhost','127.0.0.1'].includes(base.hostname)));
-  const resource=origin+'/mcp/admin', metadata=origin+'/.well-known/oauth-protected-resource/mcp/admin';
-  const key=(kind,id)=>'admin-mcp/'+hash(origin)+'/'+kind+'/'+hash(id);
-  async function save(kind,value,ttl){
-    const id=random();
-    requireThat(await store.put(key(kind,id),Buffer.from(JSON.stringify({...value,exp:now()+ttl})),{ifAbsent:true}),503);
+export function createAdminMcp({
+  origin,
+  clients,
+  store,
+  cloud,
+  admins,
+  now = Date.now,
+  log = console.log,
+  api,
+  onlineRunning,
+}) {
+  for (const [client, redirects] of Object.entries(clients)) {
+    requireThat(client.length && Array.isArray(redirects) && redirects.length);
+    for (const redirect of redirects) {
+      const u = new URL(redirect);
+      requireThat(
+        !u.hash &&
+          !u.username &&
+          !u.password &&
+          !redirect.includes('*') &&
+          (u.protocol === 'https:' ||
+            (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))),
+      );
+    }
+  }
+  const base = new URL(origin);
+  requireThat(
+    base.origin === origin && (base.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(base.hostname)),
+  );
+  const resource = origin + '/mcp/admin',
+    metadata = origin + '/.well-known/oauth-protected-resource/mcp/admin';
+  const key = (kind, id) => 'admin-mcp/' + hash(origin) + '/' + kind + '/' + hash(id);
+  async function save(kind, value, ttl) {
+    const id = random();
+    requireThat(
+      await store.put(key(kind, id), Buffer.from(JSON.stringify({ ...value, exp: now() + ttl })), { ifAbsent: true }),
+      503,
+    );
     return id;
   }
-  async function get(kind,id){
-    requireThat(typeof id==='string' && /^[\w-]{43}$/.test(id));
-    const b=await store.getBuffer(key(kind,id));requireThat(b);
-    const v=JSON.parse(b);requireThat(v.exp>now());return v;
+  async function get(kind, id) {
+    requireThat(typeof id === 'string' && /^[\w-]{43}$/.test(id));
+    const b = await store.getBuffer(key(kind, id));
+    requireThat(b);
+    const v = JSON.parse(b);
+    requireThat(v.exp > now());
+    return v;
   }
-  const claim=async id=>requireThat(await store.put(key('spent',id),Buffer.from('1'),{ifAbsent:true}),409);
-  async function identity(u){
-    requireThat(u?.sub && admins.has(String(u.email).toLowerCase()),403);
-    const a=await cloud.adminIdentity(u.sub);
-    requireThat(a && a.email===u.email,403);
-    return {sub:u.sub,email:u.email};
+  const claim = async (id) => requireThat(await store.put(key('spent', id), Buffer.from('1'), { ifAbsent: true }), 409);
+  async function identity(u) {
+    requireThat(u?.sub && admins.has(String(u.email).toLowerCase()), 403);
+    const a = await cloud.adminIdentity(u.sub);
+    requireThat(a && a.email === u.email, 403);
+    return { sub: u.sub, email: u.email };
   }
-  async function valid(v){
-    requireThat(Object.hasOwn(clients,v.client_id) && clients[v.client_id].includes(v.redirect_uri));
-    requireThat(!await store.getBuffer(key('revoked',v.family)));
+  async function valid(v) {
+    requireThat(Object.hasOwn(clients, v.client_id) && clients[v.client_id].includes(v.redirect_uri));
+    requireThat(!(await store.getBuffer(key('revoked', v.family))));
     return identity(v);
   }
-  const uploads=grant=>async(id,kind,read)=>{
-    const slot=await get('slot',id);
-    requireThat(slot.family===grant.family&&slot.kind===kind,403);
-    const info=await store.getBuffer(key('info',id));requireThat(info,404);
-    if(!read)return JSON.parse(info);
-    await claim('use:'+id);
-    const bytes=await store.getBuffer(key('bytes',id));
-    requireThat(bytes&&hash(bytes)===JSON.parse(info).digest,409);
+  const uploads = (grant) => async (id, kind, read) => {
+    const slot = await get('slot', id);
+    requireThat(slot.family === grant.family && slot.kind === kind, 403);
+    const info = await store.getBuffer(key('info', id));
+    requireThat(info, 404);
+    if (!read) return JSON.parse(info);
+    await claim('use:' + id);
+    const bytes = await store.getBuffer(key('bytes', id));
+    requireThat(bytes && hash(bytes) === JSON.parse(info).digest, 409);
     return bytes;
   };
-  const rates=new Map();
-  function limit(id,max){
-    const minute=Math.floor(now()/60000);
-    if(rates.get('minute')!==minute){rates.clear();rates.set('minute',minute);}
-    const n=(rates.get(id)||0)+1;requireThat(n<=max && rates.size<10000,429);rates.set(id,n);
+  const rates = new Map();
+  function limit(id, max) {
+    const minute = Math.floor(now() / 60000);
+    if (rates.get('minute') !== minute) {
+      rates.clear();
+      rates.set('minute', minute);
+    }
+    const n = (rates.get(id) || 0) + 1;
+    requireThat(n <= max && rates.size < 10000, 429);
+    rates.set(id, n);
   }
-  return async function handle(req,res,url){
-    const path=url.pathname, post=req.method==='POST';
-    const send=(status,data,type='application/json')=>{
-      res.writeHead(status,{'Content-Type':type});res.end(typeof data==='string'?data:JSON.stringify(data));
+  return async function handle(req, res, url) {
+    const path = url.pathname,
+      post = req.method === 'POST';
+    const send = (status, data, type = 'application/json') => {
+      res.writeHead(status, { 'Content-Type': type });
+      res.end(typeof data === 'string' ? data : JSON.stringify(data));
     };
-    const html=s=>send(200,'<!doctype html><meta charset="utf-8"><title>CM Admin</title>'+s,'text/html; charset=utf-8');
-    const redirect=u=>{res.writeHead(303,{Location:String(u)});res.end();};
-    res.setHeader('Cache-Control','no-store');
-    res.setHeader('Referrer-Policy','strict-origin');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; form-action 'self'");
-    try{
-      requireThat(req.headers.host===base.host && (!req.headers.origin||req.headers.origin===origin),403);
-      limit('ip:'+req.socket.remoteAddress,300);
-      if(path==='/mcp/admin/approve'||path.startsWith('/mcp/admin/approve/')){
-        requireThat(post||req.method==='GET',405);
-        const user=await identity(cloud.userOf(req));
-        let id=path.split('/').at(-1),form;
-        if(post){
-          requireThat(req.headers.origin===origin,403);
-          form=fields(new URLSearchParams(String(await body(req))));
-          const t=await get('csrf',form.ticket);requireThat(t.sub===user.sub,403);id=t.id;
+    const html = (s) =>
+      send(200, '<!doctype html><meta charset="utf-8"><title>CM Admin</title>' + s, 'text/html; charset=utf-8');
+    const redirect = (u) => {
+      res.writeHead(303, { Location: String(u) });
+      res.end();
+    };
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'strict-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; form-action 'self'");
+    try {
+      requireThat(req.headers.host === base.host && (!req.headers.origin || req.headers.origin === origin), 403);
+      limit('ip:' + req.socket.remoteAddress, 300);
+      if (path === '/mcp/admin/approve' || path.startsWith('/mcp/admin/approve/')) {
+        requireThat(post || req.method === 'GET', 405);
+        const user = await identity(cloud.userOf(req));
+        let id = path.split('/').at(-1),
+          form;
+        if (post) {
+          requireThat(req.headers.origin === origin, 403);
+          form = fields(new URLSearchParams(String(await body(req))));
+          const t = await get('csrf', form.ticket);
+          requireThat(t.sub === user.sub, 403);
+          id = t.id;
         }
-        const v=await get('preview',id);
-        requireThat(v.grant.sub===user.sub && v.grant.scope.includes('admin:write'),403);
+        const v = await get('preview', id);
+        requireThat(v.grant.sub === user.sub && v.grant.scope.includes('admin:write'), 403);
         await valid(v.grant);
-        requireThat(!await store.getBuffer(key('spent',id)),409);
-        if(!post){
-          const ticket=await save('csrf',{sub:user.sub,id},300000);
-          return html('<h1>Review '+escape(v.name)+'</h1><pre>'+escape(JSON.stringify(sanitize(v.preview),null,2))+
-            '</pre><form method="post" action="/mcp/admin/approve"><input type="hidden" name="ticket" value="'+ticket+'"><label>Type CONFIRM <input autocomplete="off" name="confirm"></label><button name="decision" value="cancel">Cancel</button><button name="decision" value="approve">Approve</button></form>');
+        requireThat(!(await store.getBuffer(key('spent', id))), 409);
+        if (!post) {
+          const ticket = await save('csrf', { sub: user.sub, id }, 300000);
+          return html(
+            '<h1>Review ' +
+              escape(v.name) +
+              '</h1><pre>' +
+              escape(JSON.stringify(sanitize(v.preview), null, 2)) +
+              '</pre><form method="post" action="/mcp/admin/approve"><input type="hidden" name="ticket" value="' +
+              ticket +
+              '"><label>Type CONFIRM <input autocomplete="off" name="confirm"></label><button name="decision" value="cancel">Cancel</button><button name="decision" value="approve">Approve</button></form>',
+          );
         }
-        const audit={actor:hash(user.sub),action:v.name,request:hash(id),target:hash(JSON.stringify(v.args))};
-        const record=async(status,result)=>{
-          log(JSON.stringify({...audit,status,at:now()}));
-          await store.put(key('result',id),Buffer.from(JSON.stringify({status,result:sanitize(result??null)})));
+        const audit = {
+          actor: hash(user.sub),
+          action: v.name,
+          request: hash(id),
+          target: hash(JSON.stringify(v.args)),
         };
-        if(form.decision==='cancel'){
-          await claim(id);await record('cancelled');return html('Cancelled.');
+        const record = async (status, result) => {
+          log(JSON.stringify({ ...audit, status, at: now() }));
+          await store.put(key('result', id), Buffer.from(JSON.stringify({ status, result: sanitize(result ?? null) })));
+        };
+        if (form.decision === 'cancel') {
+          await claim(id);
+          await record('cancelled');
+          return html('Cancelled.');
         }
-        requireThat(form.decision==='approve'&&form.confirm==='CONFIRM',403);
-        const action=actions(api(v.grant),uploads(v.grant),p=>record('executing',p))[v.name];
-        const current=await action.current(v.args);
-        requireThat(JSON.stringify(current)===JSON.stringify(v.preview.current),409);
-        await valid(v.grant);requireThat(now()<v.exp&&now()<v.grant.exp,403);
+        requireThat(form.decision === 'approve' && form.confirm === 'CONFIRM', 403);
+        const action = actions(api(v.grant), uploads(v.grant), (p) => record('executing', p))[v.name];
+        const current = await action.current(v.args);
+        requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
+        await valid(v.grant);
+        requireThat(now() < v.exp && now() < v.grant.exp, 403);
         await claim(id);
         await record('executing');
-        try{
+        try {
           await valid(v.grant);
-          const result=await action.apply(v.args);
-          await record('completed',result);
-          return html('<h1>Completed</h1><pre>'+escape(JSON.stringify(sanitize(result),null,2))+'</pre>');
-        }catch(e){
-          await record('verify_before_retry',{status:e.status||503});
+          const result = await action.apply(v.args);
+          await record('completed', result);
+          return html('<h1>Completed</h1><pre>' + escape(JSON.stringify(sanitize(result), null, 2)) + '</pre>');
+        } catch (e) {
+          await record('verify_before_retry', { status: e.status || 503 });
           throw e;
         }
       }
-      if(path==='/.well-known/oauth-protected-resource/mcp/admin')
-        return send(200,{resource,authorization_servers:[origin],scopes_supported:scopes});
-      if(path==='/.well-known/oauth-authorization-server')
-        return send(200,{issuer:origin,authorization_endpoint:origin+'/oauth/authorize',token_endpoint:origin+'/oauth/token',
-          revocation_endpoint:origin+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],
-          token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:scopes});
-      if(path==='/mcp/admin'||path.startsWith('/mcp/admin/upload/')||path.startsWith('/mcp/admin/download/')){
+      if (path === '/.well-known/oauth-protected-resource/mcp/admin')
+        return send(200, { resource, authorization_servers: [origin], scopes_supported: scopes });
+      if (path === '/.well-known/oauth-authorization-server')
+        return send(200, {
+          issuer: origin,
+          authorization_endpoint: origin + '/oauth/authorize',
+          token_endpoint: origin + '/oauth/token',
+          revocation_endpoint: origin + '/oauth/revoke',
+          response_types_supported: ['code'],
+          grant_types_supported: ['authorization_code', 'refresh_token'],
+          token_endpoint_auth_methods_supported: ['none'],
+          code_challenge_methods_supported: ['S256'],
+          scopes_supported: scopes,
+        });
+      if (path === '/mcp/admin' || path.startsWith('/mcp/admin/upload/') || path.startsWith('/mcp/admin/download/')) {
         let grant;
-        try{
-          grant=await get('access',/^Bearer ([\w-]+)$/i.exec(req.headers.authorization)?.[1]);
+        try {
+          grant = await get('access', /^Bearer ([\w-]+)$/i.exec(req.headers.authorization)?.[1]);
           await valid(grant);
-        }catch{
-          res.setHeader('WWW-Authenticate','Bearer resource_metadata="'+metadata+'"');
-          return send(401,{error:'invalid_token'});
+        } catch {
+          res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="' + metadata + '"');
+          return send(401, { error: 'invalid_token' });
         }
-        if(path.startsWith('/mcp/admin/upload/')){
-          requireThat(req.method==='PUT'&&grant.scope.includes('admin:write'),403);
-          const id=path.split('/').at(-1),slot=await get('slot',id);
-          requireThat(slot.family===grant.family,403);
-          requireThat(Number(req.headers['content-length'])===slot.size,413);
-          await claim('put:'+id);
-          const bytes=await body(req,slot.size);
-          requireThat(bytes.length===slot.size,400);
-          await inspect(slot.kind,bytes);
-          await valid(grant);requireThat(now()<slot.exp&&now()<grant.exp,403);
-          const info={kind:slot.kind,size:slot.size,digest:hash(bytes)};
-          await store.put(key('bytes',id),bytes,{ifAbsent:true});
-          await store.put(key('info',id),Buffer.from(JSON.stringify(info)),{ifAbsent:true});
-          return send(201,info);
+        if (path.startsWith('/mcp/admin/upload/')) {
+          requireThat(req.method === 'PUT' && grant.scope.includes('admin:write'), 403);
+          const id = path.split('/').at(-1),
+            slot = await get('slot', id);
+          requireThat(slot.family === grant.family, 403);
+          requireThat(Number(req.headers['content-length']) === slot.size, 413);
+          await claim('put:' + id);
+          const bytes = await body(req, slot.size);
+          requireThat(bytes.length === slot.size, 400);
+          await inspect(slot.kind, bytes);
+          await valid(grant);
+          requireThat(now() < slot.exp && now() < grant.exp, 403);
+          const info = { kind: slot.kind, size: slot.size, digest: hash(bytes) };
+          await store.put(key('bytes', id), bytes, { ifAbsent: true });
+          await store.put(key('info', id), Buffer.from(JSON.stringify(info)), { ifAbsent: true });
+          return send(201, info);
         }
-        if(path.startsWith('/mcp/admin/download/')){
-          requireThat(req.method==='GET',405);
-          const id=path.split('/').at(-1), file=await get('download',id);
-          requireThat(file.family===grant.family,403);
+        if (path.startsWith('/mcp/admin/download/')) {
+          requireThat(req.method === 'GET', 405);
+          const id = path.split('/').at(-1),
+            file = await get('download', id);
+          requireThat(file.family === grant.family, 403);
           await claim(id);
-          const r=await api(grant)('report?key='+encodeURIComponent(file.key));
+          const r = await api(grant)('report?key=' + encodeURIComponent(file.key));
           let stream;
-          if(file.kind==='submitted'){
-            requireThat(r.sent&&r.save?.done,404);
-            stream=await store.get(file.key.replace(/\.json$/,'.sav.gz'));
-          }else{
-            const sub=/^g:([\w-]{1,64})$/.exec(r.id)?.[1];
-            requireThat(!r.sent&&sub,404);
-            stream=(await cloud.reportSave(sub,Date.parse(r.at),r.play??null))?.r;
+          if (file.kind === 'submitted') {
+            requireThat(r.sent && r.save?.done, 404);
+            stream = await store.get(file.key.replace(/\.json$/, '.sav.gz'));
+          } else {
+            const sub = /^g:([\w-]{1,64})$/.exec(r.id)?.[1];
+            requireThat(!r.sent && sub, 404);
+            stream = (await cloud.reportSave(sub, Date.parse(r.at), r.play ?? null))?.r;
           }
-          requireThat(stream,404);
-          res.writeHead(200,{'Content-Type':'application/gzip','Content-Disposition':'attachment'});
-          stream.on('error',()=>res.destroy()).pipe(res);return;
+          requireThat(stream, 404);
+          res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': 'attachment' });
+          stream.on('error', () => res.destroy()).pipe(res);
+          return;
         }
-        requireThat(post,405);limit('user:'+grant.sub,90);
-        requireThat(req.headers['content-type']?.split(';')[0]==='application/json',415);
-        const rpc=JSON.parse(await body(req,262144));
+        requireThat(post, 405);
+        limit('user:' + grant.sub, 90);
+        requireThat(req.headers['content-type']?.split(';')[0] === 'application/json', 415);
+        const rpc = JSON.parse(await body(req, 262144));
         requireThat(rpc && !Array.isArray(rpc));
-        const server=new McpServer({name:'cm0102-admin',version:'1.0.0'});
-        const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
-        const register=(name,description,schema,run,write=false)=>{
-          if(write&&!grant.scope.includes('admin:write'))return;
-          server.registerTool(name,{description,inputSchema:z.strictObject(schema),annotations:{readOnlyHint:!write}},async args=>{
-            const audit={at:now(),actor:hash(grant.sub),tool:name,target:hash(JSON.stringify(args))};
-            try{
-              await valid(grant);
-              const output=await run(args);
-              log(JSON.stringify({...audit,outcome:'ok'}));
-              if(name==='panel_image')return {content:[output]};
-              return {content:[{type:'text',text:JSON.stringify(sanitize(output))}]};
-            }catch(e){
-              log(JSON.stringify({...audit,outcome:'failed'}));
-              return {isError:true,content:[{type:'text',text:JSON.stringify({error:'operation_failed',status:e.status||503})}]};
-            }
-          });
+        const server = new McpServer({ name: 'cm0102-admin', version: '1.0.0' });
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: undefined,
+          enableJsonResponse: true,
+        });
+        const register = (name, description, schema, run, write = false) => {
+          if (write && !grant.scope.includes('admin:write')) return;
+          server.registerTool(
+            name,
+            { description, inputSchema: z.strictObject(schema), annotations: { readOnlyHint: !write } },
+            async (args) => {
+              const audit = { at: now(), actor: hash(grant.sub), tool: name, target: hash(JSON.stringify(args)) };
+              try {
+                await valid(grant);
+                const output = await run(args);
+                log(JSON.stringify({ ...audit, outcome: 'ok' }));
+                if (name === 'panel_image') return { content: [output] };
+                return { content: [{ type: 'text', text: JSON.stringify(sanitize(output)) }] };
+              } catch (e) {
+                log(JSON.stringify({ ...audit, outcome: 'failed' }));
+                return {
+                  isError: true,
+                  content: [
+                    { type: 'text', text: JSON.stringify({ error: 'operation_failed', status: e.status || 503 }) },
+                  ],
+                };
+              }
+            },
+          );
         };
-        const imageId=z.string().regex(/^[a-f0-9]{16}$/);
-        register('panel_image','Read a database title card by id or a background thumbnail by set id and picture id.',
-          {id:imageId,picture:imageId.optional()},async({id,picture})=>{
-            const read=api(grant);
-            if(picture){
-              const set=(await read('backgrounds')).sets.find(s=>s.id===id);
-              requireThat(set?.pictures.some(p=>p.id===picture),404);
-            }else requireThat((await read('library')).entries.some(e=>e.id===id&&e.card),404);
-            const bytes=await store.getBuffer(picture?'backgrounds/sets/'+id+'/'+picture+'.thumb.jpg':'library/'+id+'.png');
-            requireThat(bytes&&bytes.length<=2*1024*1024,404);
-            return {type:'image',mimeType:picture?'image/jpeg':'image/png',data:bytes.toString('base64')};
-          });
-        register('attachment','One-time authenticated download within 60 seconds.',{
-          key:z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/),kind:z.enum(['submitted','automatic'])
-        },async({key,kind})=>{
-          const r=await api(grant)('report?key='+encodeURIComponent(key));
-          requireThat(kind==='submitted'?r.sent&&r.save?.done:!r.sent&&/^g:/.test(r.id),404);
-          return {url:resource+'/download/'+await save('download',{family:grant.family,key,kind},60000)};
-        });
-        reads(register,api?.(grant),cloud,now);
-        if(grant.scope.includes('admin:write')){
-          register('upload','Request a one-time authenticated PUT for a ZIP or JPEG/PNG/WebP. No publication.',{
-            kind:z.enum(['zip','picture']),size:z.int().positive()
-          },async({kind,size})=>{
-            requireThat(size<=limits[kind],413);
-            limit('uploads:'+grant.sub,40);
-            const id=await save('slot',{kind,size,family:grant.family},600000);
-            return {id,url:resource+'/upload/'+id,size,expiresIn:600};
-          },true);
-          const service=actions(api(grant),uploads(grant));
-          for(const [name,action] of Object.entries(service)){
-            register(name,'Preview only. Human approval required. '+action.effect,action.schema,async args=>{
-              const current=await action.current(args);
-              const ttl=Math.min(300000,grant.exp-now());
-              requireThat(ttl>0,403);
-              const preview={action:name,current,proposed:args,consequences:action.effect,expires:new Date(now()+ttl).toISOString()};
-              const id=await save('preview',{grant,name,args,preview},ttl);
-              return {...preview,id,approval:resource+'/approve/'+id};
-            },true);
+        const imageId = z.string().regex(/^[a-f0-9]{16}$/);
+        register(
+          'panel_image',
+          'Read a database title card by id or a background thumbnail by set id and picture id.',
+          { id: imageId, picture: imageId.optional() },
+          async ({ id, picture }) => {
+            const read = api(grant);
+            if (picture) {
+              const set = (await read('backgrounds')).sets.find((s) => s.id === id);
+              requireThat(
+                set?.pictures.some((p) => p.id === picture),
+                404,
+              );
+            } else
+              requireThat(
+                (await read('library')).entries.some((e) => e.id === id && e.card),
+                404,
+              );
+            const bytes = await store.getBuffer(
+              picture ? 'backgrounds/sets/' + id + '/' + picture + '.thumb.jpg' : 'library/' + id + '.png',
+            );
+            requireThat(bytes && bytes.length <= 2 * 1024 * 1024, 404);
+            return { type: 'image', mimeType: picture ? 'image/jpeg' : 'image/png', data: bytes.toString('base64') };
+          },
+        );
+        register(
+          'attachment',
+          'One-time authenticated download within 60 seconds.',
+          {
+            key: z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/),
+            kind: z.enum(['submitted', 'automatic']),
+          },
+          async ({ key, kind }) => {
+            const r = await api(grant)('report?key=' + encodeURIComponent(key));
+            requireThat(kind === 'submitted' ? r.sent && r.save?.done : !r.sent && /^g:/.test(r.id), 404);
+            return {
+              url: resource + '/download/' + (await save('download', { family: grant.family, key, kind }, 60000)),
+            };
+          },
+        );
+        reads(register, api?.(grant), cloud, now);
+        if (grant.scope.includes('admin:write')) {
+          register(
+            'upload',
+            'Request a one-time authenticated PUT for a ZIP or JPEG/PNG/WebP. No publication.',
+            {
+              kind: z.enum(['zip', 'picture']),
+              size: z.int().positive(),
+            },
+            async ({ kind, size }) => {
+              requireThat(size <= limits[kind], 413);
+              limit('uploads:' + grant.sub, 40);
+              const id = await save('slot', { kind, size, family: grant.family }, 600000);
+              return { id, url: resource + '/upload/' + id, size, expiresIn: 600 };
+            },
+            true,
+          );
+          const service = actions(api(grant), uploads(grant));
+          for (const [name, action] of Object.entries(service)) {
+            register(
+              name,
+              'Preview only. Human approval required. ' + action.effect,
+              action.schema,
+              async (args) => {
+                requireThat(JSON.stringify(sanitize(args)) === JSON.stringify(args));
+                const current = await action.current(args);
+                const ttl = Math.min(300000, grant.exp - now());
+                requireThat(ttl > 0, 403);
+                const preview = {
+                  action: name,
+                  current,
+                  proposed: args,
+                  consequences: action.effect,
+                  expires: new Date(now() + ttl).toISOString(),
+                };
+                const id = await save('preview', { grant, name, args, preview }, ttl);
+                return { ...preview, id, approval: resource + '/approve/' + id };
+              },
+              true,
+            );
           }
-          register('operation','Read the outcome of your approved operation within five minutes.',{id:z.string().length(43)},async({id})=>{
-            const v=await get('preview',id);requireThat(v.grant.family===grant.family,403);
-            const b=await store.getBuffer(key('result',id));
-            return b?JSON.parse(b):{status:await store.getBuffer(key('spent',id))?'unknown':'pending'};
-          });
+          register(
+            'operation',
+            'Read the outcome of your approved operation within five minutes.',
+            { id: z.string().length(43) },
+            async ({ id }) => {
+              const v = await get('preview', id);
+              requireThat(v.grant.family === grant.family, 403);
+              const b = await store.getBuffer(key('result', id));
+              return b ? JSON.parse(b) : { status: (await store.getBuffer(key('spent', id))) ? 'unknown' : 'pending' };
+            },
+          );
         }
-        register('online','Current online game counts',{},async()=>{
-          const r=await onlineRunning();requireThat(r.status===200,503);return r.body;
+        register('online', 'Current online game counts', {}, async () => {
+          const r = await onlineRunning();
+          requireThat(r.status === 200, 503);
+          return r.body;
         });
-        res.once('close',()=>server.close().catch(()=>{}));
+        res.once('close', () => server.close().catch(() => {}));
         await server.connect(transport);
-        return await transport.handleRequest(req,res,rpc);
+        return await transport.handleRequest(req, res, rpc);
       }
-      requireThat(post || (req.method==='GET' && path==='/oauth/authorize'),405);
-      if(post)requireThat(req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'),415);
-      const p=fields(post?new URLSearchParams(String(await body(req))):url.searchParams);
-      if(path==='/oauth/authorize'){
-        const session=cloud.userOf(req);
-        if(!session&&!post)return html('<a target="_blank" rel="noopener" href="/auth/google/start">Sign in with Google</a> in a new tab, then reload this page.');
-        const user=await identity(session);
-        if(!post){
-          requireThat(Object.hasOwn(clients,p.client_id)&&clients[p.client_id].includes(p.redirect_uri));
-          requireThat(p.resource===resource && p.response_type==='code' && p.code_challenge_method==='S256' && /^[\w-]{43}$/.test(p.code_challenge));
-          const scope=(p.scope||'admin:read').split(' ');
-          requireThat(scope.includes('admin:read')&&scope.every(s=>scopes.includes(s)));
-          const ticket=await save('consent',{...user,scope,client_id:p.client_id,redirect_uri:p.redirect_uri,state:p.state,challenge:p.code_challenge},300000);
-          return html('<h1>CM Admin access</h1><p>'+escape([user.email,p.client_id,p.redirect_uri,...scope].join(' · '))+'</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="'+ticket+'"><button name="decision" value="deny">Deny</button><button name="decision" value="allow">Allow</button></form>');
+      requireThat(post || (req.method === 'GET' && path === '/oauth/authorize'), 405);
+      if (post) requireThat(req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'), 415);
+      const p = fields(post ? new URLSearchParams(String(await body(req))) : url.searchParams);
+      if (path === '/oauth/authorize') {
+        const session = cloud.userOf(req);
+        if (!session && !post)
+          return html(
+            '<a target="_blank" rel="noopener" href="/auth/google/start">Sign in with Google</a> in a new tab, then reload this page.',
+          );
+        const user = await identity(session);
+        if (!post) {
+          requireThat(Object.hasOwn(clients, p.client_id) && clients[p.client_id].includes(p.redirect_uri));
+          requireThat(
+            p.resource === resource &&
+              p.response_type === 'code' &&
+              p.code_challenge_method === 'S256' &&
+              /^[\w-]{43}$/.test(p.code_challenge),
+          );
+          const scope = (p.scope || 'admin:read').split(' ');
+          requireThat(scope.includes('admin:read') && scope.every((s) => scopes.includes(s)));
+          const ticket = await save(
+            'consent',
+            {
+              ...user,
+              scope,
+              client_id: p.client_id,
+              redirect_uri: p.redirect_uri,
+              state: p.state,
+              challenge: p.code_challenge,
+            },
+            300000,
+          );
+          return html(
+            '<h1>CM Admin access</h1><p>' +
+              escape([user.email, p.client_id, p.redirect_uri, ...scope].join(' · ')) +
+              '</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="' +
+              ticket +
+              '"><button name="decision" value="deny">Deny</button><button name="decision" value="allow">Allow</button></form>',
+          );
         }
-        requireThat(req.headers.origin===origin,403);
-        const v=await get('consent',p.ticket);requireThat(v.sub===user.sub&&v.email===user.email,403);
+        requireThat(req.headers.origin === origin, 403);
+        const v = await get('consent', p.ticket);
+        requireThat(v.sub === user.sub && v.email === user.email, 403);
         await claim(p.ticket);
-        const dest=new URL(v.redirect_uri);
-        if(v.state!==undefined)dest.searchParams.set('state',v.state);
-        if(p.decision==='allow')dest.searchParams.set('code',await save('code',{...v,family:random()},60000));
-        else dest.searchParams.set('error','access_denied');
-        res.removeHeader('Content-Security-Policy');return redirect(dest);
+        const dest = new URL(v.redirect_uri);
+        if (v.state !== undefined) dest.searchParams.set('state', v.state);
+        if (p.decision === 'allow')
+          dest.searchParams.set('code', await save('code', { ...v, family: random() }, 60000));
+        else dest.searchParams.set('error', 'access_denied');
+        res.removeHeader('Content-Security-Policy');
+        return redirect(dest);
       }
-      if(path==='/oauth/revoke'){
-        for(const kind of ['access','refresh']){
-          const v=await get(kind,p.token).catch(e=>{if(e.status!==400)throw e;});
-          if(v?.client_id===p.client_id && v)await store.put(key('revoked',v.family),Buffer.from('1'));
+      if (path === '/oauth/revoke') {
+        for (const kind of ['access', 'refresh']) {
+          const v = await get(kind, p.token).catch((e) => {
+            if (e.status !== 400) throw e;
+          });
+          if (v && v.client_id === p.client_id) await store.put(key('revoked', v.family), Buffer.from('1'));
         }
-        return send(200,{});
+        return send(200, {});
       }
-      requireThat(path==='/oauth/token',404);
-      try{
-        const first=p.grant_type==='authorization_code';
-        requireThat(first||p.grant_type==='refresh_token');
-        const id=first?p.code:p.refresh_token;
-        const v=await get(first?'code':'refresh',id);
-        requireThat(p.resource===resource&&v.client_id===p.client_id);
-        if(first)requireThat(p.redirect_uri===v.redirect_uri && /^[\w.~-]{43,128}$/.test(p.code_verifier) && hash(p.code_verifier)===v.challenge);
-        await valid(v);await claim(id);
-        const {sub,email,scope,family,client_id,redirect_uri}=v;
-        const grant={sub,email,scope,family,client_id,redirect_uri};
-        return send(200,{access_token:await save('access',grant,600000),refresh_token:await save('refresh',grant,2592000000),
-          token_type:'Bearer',expires_in:600,scope:scope.join(' ')});
-      }catch{return send(400,{error:'invalid_grant'});}
-    }catch(e){
-      if(res.headersSent)return res.destroy();
-      send(e.status||500,{error:'request_rejected'});
+      requireThat(path === '/oauth/token', 404);
+      try {
+        const first = p.grant_type === 'authorization_code';
+        requireThat(first || p.grant_type === 'refresh_token');
+        const id = first ? p.code : p.refresh_token;
+        const v = await get(first ? 'code' : 'refresh', id);
+        requireThat(p.resource === resource && v.client_id === p.client_id);
+        requireThat(p.scope === undefined || p.scope === v.scope.join(' '));
+        if (first)
+          requireThat(
+            p.redirect_uri === v.redirect_uri &&
+              /^[\w.~-]{43,128}$/.test(p.code_verifier) &&
+              hash(p.code_verifier) === v.challenge,
+          );
+        await valid(v);
+        await claim(id);
+        const { sub, email, scope, family, client_id, redirect_uri } = v;
+        const grant = { sub, email, scope, family, client_id, redirect_uri };
+        return send(200, {
+          access_token: await save('access', grant, 600000),
+          refresh_token: await save('refresh', grant, 2592000000),
+          token_type: 'Bearer',
+          expires_in: 600,
+          scope: scope.join(' '),
+        });
+      } catch {
+        return send(400, { error: 'invalid_grant' });
+      }
+    } catch (e) {
+      if (res.headersSent) return res.destroy();
+      send(e.status || 500, { error: 'request_rejected' });
     }
   };
 }

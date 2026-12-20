@@ -1,6 +1,6 @@
 # Admin MCP progress
 
-The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase status unless individually overridden. Verified means passing evidence, pending includes untested work.
+The 131 task rows in [coverage](admin-mcp-coverage.md) inherit their phase status unless individually overridden. Verified means passing evidence, pending includes untested work.
 
 1. Verified inventory baseline. Inspected CLAUDE, glossary, web README, web-checks, admin.html and server, authentication, storage and domain modules at a9449b2346fa1fff8cdd369734a55e82037b9520. Checked 117 mapped behaviors across nine tabs and resolved each UI symbol against source. Final completeness audit pending.
 2. Implemented. 2 SDK and OAuth tests passed. Production staging and full boundary matrix pending | OAuth discovery, Google session consent, PKCE, rotation, revoke, issuer isolation, scope and account checks, SDK HTTP transport, rate limiting, audit, redaction and staging. Run local adversarial tests and SDK calls.
@@ -15,4 +15,5 @@ The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase statu
 10a. Verified staging fix. The no-dependencies fixture failed with static imports. Lazy loading passed all 12 stage tests. stageDeps installed 99 packages in a clean directory and both admin entry modules imported from the staged file lists.
 11. Implemented. 12 SDK tests passing. Compared six skill documents and operator guide with live registry | Six portable skills, connection, operations, security and rollback documentation. Verify names against registry.
 12a. Verified audit corrections. Added WebP, panel images, attachment facts, draw rules, UTC default, upload processing stages, and rejected extra action fields. Fixed Chromium form Origin rejection using strict-origin. 16 MCP tests passed, including issuer isolation, production createApp, unauthorized credentials and one-use transfers. Browser check with fake Google and S3 confirmed player denial, consent deny and allow, cancellation, confirmation and REST-visible effect.
+12b. Verified 131 mappings, 25 distinct tools, 14 exposed to read-only grants. Added fresh report reads for MCP approval, callback validation, mismatched scope rejection and tests for alternate approvers. All 20 focused tests passed. See the matrix for the 14 additional behaviors.
 12. Pending | Reinspect all controls, compare tools and tests, run web-checks, regressions and production staging. Report coverage, missing capabilities, head and review handoff.

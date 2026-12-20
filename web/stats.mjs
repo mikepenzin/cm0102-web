@@ -639,9 +639,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   }
 
   // The reports for the admin page's Errors tab (and the support token): each with its state and the developer's answer.
-  async function errorsList() {
+  async function errorsList({ fresh = false } = {}) {
     await ready;
-    const [st, ans] = await Promise.all([states(), answers()]);
+    const [st, ans] = await Promise.all([fresh && store ? readStates() : states(), answers(fresh)]);
     const chrome = crashOfStops(data.reports ?? []);
     return (data.reports ?? []).map((r) => ({ ...r, state: st[r.key]?.state ?? 'open', ...(ans[r.key] ? { answer: ans[r.key] } : {}),
       ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }));
@@ -710,9 +710,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     }
   }
   // { key: { text, at, seen } } for the admin's list.
-  async function answers() {
+  async function answers(fresh = false) {
     const out = {};
-    for (const list of Object.values(await answersById())) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
+    for (const list of Object.values(fresh && store ? await readAnswers() : await answersById())) for (const { key, text, at, seen } of list) out[key] = { text, at, seen };
     return out;
   }
   // The admin's answer to a report (key); an empty text takes it away. A new text is unseen again.

@@ -573,7 +573,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     const limit = limitArg === null ? Infinity : Number(limitArg);
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
-    const all = await stats.errorsList();
+    const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
     await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
     return;
   }
