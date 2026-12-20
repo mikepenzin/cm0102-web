@@ -3,7 +3,8 @@
 //!   link-cli --relay http://127.0.0.1:8099 --code K7M2Q9RT [--password pw]
 //!            [--listen 127.0.0.1:6667] [--list-port 0.0.0.0:6667] [--answer-to 127.0.0.1:6667]
 //!
-//! Without --listen it takes this computer's own addresses, as the app does. Each event is one JSON line on stdout.
+//! Without --listen it takes this computer's own addresses, as the app does. With it, the list answers go from the first
+//! --listen address, as the app's go from the computer's first address. Each event is one JSON line on stdout.
 use link_core::bridge::{self, Config, Event};
 use link_core::lobby::Lobby;
 use std::net::{Ipv4Addr, SocketAddrV4};
@@ -65,6 +66,7 @@ async fn main() {
             .collect();
         cfg.listen = listen;
         cfg.answer_to = answer_to;
+        cfg.answer_from = cfg.listen.first().map(|a| SocketAddrV4::new(*a.ip(), 0));
         cfg.list_port = list_port;
     }
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();

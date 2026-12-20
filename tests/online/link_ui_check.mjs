@@ -7,6 +7,7 @@
 //   the link's game.
 // - A link to a game that is not open, during play: the play view stays, with the error, and nothing stops.
 // - A link while Join is still pending (C153): the game being joined stays until Join settles, then the question.
+// - The typed address hint, and the one for a game whose ~net.out reading finds none of the computer's addresses.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -102,6 +103,18 @@ await step('a link when not playing opens its game at once', async (p) => {
   await p.waitForSelector('#v-game', { state: 'visible', timeout: 2000 });
   assert.equal(await p.textContent('#g-name'), 'Next week');
   assert.ok(!(await shown(p, '#switch')));
+});
+
+// The typed address (link-core netout.rs): when the game's own address reading finds none of the computer's addresses,
+// its list stays empty, and the window says so; otherwise, and off Windows (no gameSees), the usual hint.
+await step('the typed address: the usual hint, and the game\'s ~net.out problem', async (p) => {
+  const typed = async (e) => {
+    await p.evaluate((e) => window.fire('link', e), { event: 'waiting', addresses: ['192.168.1.23', '172.27.80.1'], ...e });
+    return p.textContent('#p-typed');
+  };
+  assert.equal(await typed({}), 'Not in the list? Type 192.168.1.23 in Join Network Game, then click Join.');
+  assert.equal(await typed({ gameSees: ['172.27.80.1'] }), 'Not in the list? Type 192.168.1.23 in Join Network Game, then click Join.');
+  assert.match(await typed({ gameSees: [] }), /^Your game cannot read this computer's network \(its ~net\.out file\), so its list will stay empty\. Type 192\.168\.1\.23 in Join Network Game/);
 });
 
 // Review C153: a link while Join is still pending keeps the game being joined until Join settles.

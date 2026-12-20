@@ -37,3 +37,22 @@ fn primary_ipv4() -> Option<Ipv4Addr> {
         _ => None,
     }
 }
+
+/// What `ipconfig` prints, as the game's address scan reads it (0x8aef84..0x8aefee; [`crate::netout`]). Windows only.
+pub fn ipconfig_text() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000; // no console window flashes up
+        let out = std::process::Command::new("ipconfig")
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()?;
+        // The console's code page: only the colons and digits count, and they are the same in every one.
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}

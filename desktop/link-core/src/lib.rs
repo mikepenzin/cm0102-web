@@ -7,6 +7,7 @@
 //! - [`list`]: the game list packets of the original (`CM3 LIST SERVER REQ` and `ACK`).
 //! - [`bridge`]: the game's LAN side: the list answer, and its TCP connection carried over the relay's WebSocket.
 //! - [`addrs`]: the computer's own IPv4 addresses.
+//! - [`netout`]: the addresses the standard game finds for itself (its `~net.out` reading).
 //!
 //! The library has no window, so its tests run anywhere. The Windows app (`desktop/src-tauri`) and the test program
 //! `link-cli` (tests/online/link_e2e.mjs) use it.
@@ -16,6 +17,7 @@ pub mod bridge;
 pub mod code;
 pub mod list;
 pub mod lobby;
+pub mod netout;
 
 /// The relay app of online play in the browser (web/deploy/online/).
 pub const DEFAULT_RELAY: &str = "https://online.cm0102.app";

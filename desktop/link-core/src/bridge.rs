@@ -4,8 +4,11 @@
 //! (or one typed in Join Network Game). The app:
 //!
 //! 1. Answers the list question with the invited game only ([`list::list_answer`]). It also sends that answer to the
-//!    game's own list socket every [`ANSWER_EVERY`], unasked: the game takes an answer at any time (0x77b092), and
-//!    this works even where the question's broadcast does not reach the app.
+//!    game's own list sockets every [`ANSWER_EVERY`], unasked: the game takes an answer at any time (0x77b092), and
+//!    this works even where the question's broadcast does not reach the app. The game binds one list socket to each
+//!    address its `~net.out` gives (0x8aec05; [`crate::netout`]), which on a PC with several adapters can be any of
+//!    them, so the answer goes to every own address, always from the first one: the game lists each sender address
+//!    once (0x77b145), so the friend sees one row, at an address the app listens on.
 //! 2. Takes the game's TCP connection on the computer's own addresses, port 6667. Only from the computer itself:
 //!    another computer on the network could otherwise use the friend's place in the game.
 //! 3. For each connection: a plain ticket from the lobby (the password check's ticket when it is still fresh), the
@@ -48,6 +51,10 @@ pub enum Event {
     /// Ready for the game. `addresses`: where the game can join by typing (Join Network Game).
     Waiting {
         addresses: Vec<String>,
+        /// Windows only: the own addresses the game finds for itself (its `~net.out` reading, [`crate::netout`]).
+        /// Empty: the game's list cannot work on this computer, and the friend types an address instead.
+        #[serde(rename = "gameSees", skip_serializing_if = "Option::is_none")]
+        game_sees: Option<Vec<String>>,
     },
     /// The game's list asked, and got the invited game.
     ListAnswered,
@@ -81,8 +88,13 @@ pub struct Config {
     pub listen: Vec<SocketAddrV4>,
     /// Where the list question is heard (0.0.0.0:6667 on Windows), or None: the answer goes out unasked only.
     pub list_port: Option<SocketAddrV4>,
-    /// Where the answer goes unasked: the game's list socket (the computer's address, port 6667).
+    /// Where the answer goes unasked: the game's list sockets (each of the computer's addresses, port 6667).
     pub answer_to: Vec<SocketAddrV4>,
+    /// Where every answer is sent from (the first own address, any port; never port 6667, the game's), so the game
+    /// shows one row. None, or a failed bind: from the socket that hears the question.
+    pub answer_from: Option<SocketAddrV4>,
+    /// Read `ipconfig` as the game does, to tell the window when the game's list cannot work (Windows only).
+    pub check_game_view: bool,
     /// Who may connect: the computer's own addresses.
     pub allowed_peers: Vec<Ipv4Addr>,
     /// The ticket of the password check, and when it came.
@@ -102,25 +114,40 @@ impl Config {
         password: Option<String>,
         first_ticket: Option<(String, Instant)>,
     ) -> Config {
-        let own = addrs::local_ipv4();
+        let mut c = Config::for_addresses(
+            lobby,
+            game,
+            password,
+            first_ticket,
+            addrs::local_ipv4(),
+            crate::GAME_PORT,
+            cfg!(windows).then(|| SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, crate::GAME_PORT)),
+        );
+        c.check_game_view = cfg!(windows);
+        c
+    }
+
+    /// The set-up for the given own addresses (the first is the one the system picks for the internet) and port.
+    pub fn for_addresses(
+        lobby: Lobby,
+        game: &Game,
+        password: Option<String>,
+        first_ticket: Option<(String, Instant)>,
+        own: Vec<Ipv4Addr>,
+        port: u16,
+        list_port: Option<SocketAddrV4>,
+    ) -> Config {
         Config {
             lobby,
             code: game.code.clone(),
             password,
             host_name: game.host_name.clone(),
             game_name: game.name.clone(),
-            listen: own
-                .iter()
-                .map(|a| SocketAddrV4::new(*a, crate::GAME_PORT))
-                .collect(),
-            list_port: cfg!(windows)
-                .then(|| SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, crate::GAME_PORT)),
-            // One row in the list: the answer goes to the first address only (the game lists each sender address).
-            answer_to: own
-                .first()
-                .map(|a| SocketAddrV4::new(*a, crate::GAME_PORT))
-                .into_iter()
-                .collect(),
+            listen: own.iter().map(|a| SocketAddrV4::new(*a, port)).collect(),
+            list_port,
+            answer_to: own.iter().map(|a| SocketAddrV4::new(*a, port)).collect(),
+            answer_from: own.first().map(|a| SocketAddrV4::new(*a, 0)),
+            check_game_view: false,
             allowed_peers: own,
             first_ticket,
         }
@@ -186,6 +213,21 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
         .filter_map(|l| l.local_addr().ok())
         .map(|a| a.ip().to_string())
         .collect();
+    let game_sees = if cfg.check_game_view {
+        let own = cfg.allowed_peers.clone();
+        tokio::task::spawn_blocking(addrs::ipconfig_text)
+            .await
+            .ok()
+            .flatten()
+            .map(|t| {
+                crate::netout::game_sees(&t, &own)
+                    .iter()
+                    .map(|a| a.to_string())
+                    .collect()
+            })
+    } else {
+        None
+    };
     let udp = match cfg.list_port {
         Some(a) => match UdpSocket::bind(a).await {
             Ok(s) => s,
@@ -197,6 +239,11 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
             .await
             .map_err(|e| LobbyError::new("network", e.to_string()))?,
     };
+    // A failed bind (an address that went away): the answers go from the socket that hears the question.
+    let from = match cfg.answer_from {
+        Some(a) => UdpSocket::bind(a).await.ok(),
+        None => None,
+    };
     let shared = Arc::new(Shared {
         lobby: cfg.lobby,
         code: cfg.code,
@@ -205,7 +252,10 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
         first: Mutex::new(cfg.first_ticket),
         events,
     });
-    shared.say(Event::Waiting { addresses });
+    shared.say(Event::Waiting {
+        addresses,
+        game_sees,
+    });
 
     let mut tasks = JoinSet::new(); // dropped with this future: every listener and its connections end
     for l in listeners {
@@ -213,6 +263,7 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
     }
     answer_loop(
         udp,
+        from,
         list::list_answer(&cfg.host_name, &cfg.game_name),
         cfg.answer_to,
         shared,
@@ -223,6 +274,7 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
 
 async fn answer_loop(
     udp: UdpSocket,
+    from_socket: Option<UdpSocket>,
     answer: [u8; list::ACK_LEN],
     to: Vec<SocketAddrV4>,
     shared: Arc<Shared>,
@@ -235,7 +287,13 @@ async fn answer_loop(
             r = udp.recv_from(&mut buf) => match r {
                 Ok((n, from)) => {
                     if list::is_list_request(&buf[..n]) {
-                        let _ = udp.send_to(&answer, from).await;
+                        let sent = match &from_socket {
+                            Some(s) => s.send_to(&answer, from).await.is_ok(),
+                            None => false,
+                        };
+                        if !sent {
+                            let _ = udp.send_to(&answer, from).await;
+                        }
                         if told.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
                             told = Some(Instant::now());
                             shared.say(Event::ListAnswered);
@@ -247,7 +305,13 @@ async fn answer_loop(
             },
             _ = every.tick() => {
                 for a in &to {
-                    let _ = udp.send_to(&answer, a).await;
+                    let sent = match &from_socket {
+                        Some(s) => s.send_to(&answer, a).await.is_ok(),
+                        None => false,
+                    };
+                    if !sent {
+                        let _ = udp.send_to(&answer, a).await;
+                    }
                 }
             }
         }
@@ -701,6 +765,100 @@ mod tests {
         assert_eq!(close_reason(None), "connection_lost");
     }
 
+    fn a_game() -> Game {
+        Game {
+            code: "K7M2Q9RT".into(),
+            name: "Sunday".into(),
+            host_name: "Matt".into(),
+            version: String::new(),
+            database: String::new(),
+            season: 2001,
+            day: String::new(),
+            human_clubs: vec![],
+            free_seats: 1,
+            managers_online: 1,
+            password: false,
+        }
+    }
+
+    /// A free UDP port on 127.0.0.1.
+    async fn free_udp_port() -> u16 {
+        let s = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        s.local_addr().unwrap().port()
+    }
+
+    /// The next list answer the game's socket gets, and its sender.
+    async fn next_ack(game: &UdpSocket) -> (Vec<u8>, SocketAddr) {
+        let mut buf = [0u8; 2048];
+        let (n, from) = tokio::time::timeout(Duration::from_secs(5), game.recv_from(&mut buf))
+            .await
+            .expect("an answer within 5 s")
+            .unwrap();
+        (buf[..n].to_vec(), from)
+    }
+
+    /// The real 3.9.68 game binds its list socket to each address its ~net.out gives (0x8aec05), which on a computer
+    /// with several adapters need not be the one the system picks for the internet. The unasked answer reaches it on
+    /// any of the computer's addresses, and always from the same address: one row (the game lists each sender, 0x77b145).
+    #[tokio::test]
+    async fn the_unasked_answer_reaches_a_game_on_any_own_address() {
+        let (first, second) = (Ipv4Addr::new(127, 0, 0, 2), Ipv4Addr::new(127, 0, 0, 3));
+        let game = UdpSocket::bind((second, 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let cfg = Config::for_addresses(
+            Lobby::new("http://127.0.0.1:1").unwrap(),
+            &a_game(),
+            None,
+            None,
+            vec![first, second],
+            port,
+            None,
+        );
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(run(cfg, tx));
+        for _ in 0..2 {
+            let (ack, from) = next_ack(&game).await;
+            assert_eq!(&ack[..19], list::ACK);
+            assert_eq!(ack.len(), list::ACK_LEN);
+            assert_eq!(
+                from.ip(),
+                std::net::IpAddr::V4(first),
+                "one row, at the first address"
+            );
+        }
+        running.abort();
+    }
+
+    /// Asked: the answer goes back to the asking socket, from the same first address.
+    #[tokio::test]
+    async fn the_asked_answer_comes_from_the_first_address() {
+        let (first, second) = (Ipv4Addr::new(127, 0, 0, 4), Ipv4Addr::new(127, 0, 0, 5));
+        let game = UdpSocket::bind((second, 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let list_at = SocketAddrV4::new(Ipv4Addr::LOCALHOST, free_udp_port().await);
+        let mut cfg = Config::for_addresses(
+            Lobby::new("http://127.0.0.1:1").unwrap(),
+            &a_game(),
+            None,
+            None,
+            vec![first, second],
+            port,
+            Some(list_at),
+        );
+        cfg.answer_to.clear(); // only the asked answer
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(run(cfg, tx));
+        assert!(matches!(rx.recv().await, Some(Event::Waiting { .. })));
+        game.send_to(b"CM3 LIST SERVER REQ\0", list_at)
+            .await
+            .unwrap();
+        let (ack, from) = next_ack(&game).await;
+        assert_eq!(&ack[..19], list::ACK);
+        assert_eq!(from.ip(), std::net::IpAddr::V4(first));
+        assert_eq!(rx.recv().await, Some(Event::ListAnswered));
+        running.abort();
+    }
+
     #[test]
     fn this_computer() {
         let g = Game {
@@ -728,7 +886,16 @@ mod tests {
                 .all(|a| a.port() == 6667 && !a.ip().is_loopback()),
             "never 127.0.0.1 (0x8af3e5)"
         );
-        assert!(c.answer_to.len() <= 1, "one row in the game list");
+        assert_eq!(
+            c.answer_to, c.listen,
+            "the game's list socket can be on any own address"
+        );
+        assert_eq!(
+            c.answer_from,
+            c.listen.first().map(|a| SocketAddrV4::new(*a.ip(), 0)),
+            "one row: always from the first address, never from port 6667"
+        );
+        assert_eq!(c.check_game_view, cfg!(windows));
         assert_eq!(c.list_port.is_some(), cfg!(windows));
     }
 }

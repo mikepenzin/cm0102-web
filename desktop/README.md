@@ -44,11 +44,19 @@ window's title and its texts say CM01/02.app Link.
     once, within 60 s.
   - `list.rs`: the original's list packets: `CM3 LIST SERVER REQ` (20 bytes) and the 119-byte `ACK` (tag, host name,
     game name at byte 69). Network code reading (`docs/research/2026-10-27-network-code-reading.md`), section 2.
-  - `bridge.rs`: answers the list with the invited game only (asked, on 0.0.0.0:6667 on Windows, and unasked, to the
-    game's own list socket every 2 s); takes the game's TCP connection on the computer's own addresses, port 6667
+  - `bridge.rs`: answers the list with the invited game only (asked, on 0.0.0.0:6667 on Windows, and unasked, to
+    each of the computer's own addresses, port 6667, every 2 s: the game's list sockets are on whichever addresses its
+    `~net.out` gives). Every answer goes from the computer's first address (any port, never 6667), so the game shows
+    one row (it lists each sender address once, 0x77b145); takes the game's TCP connection on the computer's own addresses, port 6667
     (never 127.0.0.1, where the game's loopback test listens), and only from this computer; for each connection a
     plain ticket and the relay's WebSocket, the bytes passed both ways as they are (the relay keeps the game's 4-byte
     length framing in the stream). It tells the window when the host is away and back, left, or removed the friend.
+  - `netout.rs`: the addresses the standard game finds for itself, from `ipconfig` read as `TcpIp::scan_adapter_addresses`
+    0x8aee20 reads its `~net.out`: it counts every `:` character (0x8af05c..0x8af06a) and takes the line where the count
+    mod 5 is 3 as an address (0x8af082..0x8af100), which fits Windows 2000 only. On Windows 10 and 11 the IPv6 lines move
+    the count, so the game may read an IPv6 line, a mask, or another adapter (a VPN, WSL's vEthernet). The app runs
+    `ipconfig` on Windows and, when the game finds none of the computer's addresses, the window says the list will stay
+    empty and gives the address to type.
   - `src/bin/link-cli.rs`: the same without a window, for the tests and for a try by hand.
 - `src-tauri/`: the Windows app (Tauri 2): the link scheme (deep-link plugin), one copy at a time (single-instance:
   a second link goes to the open app), the signed updates (updater plugin), the per-user NSIS installer
@@ -79,7 +87,9 @@ Not tested yet:
 
 - The real 3.9.68 program, on Windows 10 and 11: the list row, the join, a match day, install without admin, the link,
   uninstall. The Windows-only list socket (0.0.0.0:6667 beside the game's own bind to its address) is the part to
-  watch: if the game's list stays empty, joining by the typed address still works.
+  watch: if the game's list stays empty, joining by the typed address still works. The owner's first try (20 December
+  2026, Windows 11, a PC with several adapters) showed an empty list with version 0.1.0, which answered only the first
+  address; the `~net.out` reading above is the other suspect.
 - A browser host: slice 2 builds it.
 - The research's rough edges: through the relay's delay a Next after typing a name may need a second click (the click
   fixes live in Bosman Edition's runtime), and a sound only Bosman Edition has is unknown to 3.9.68.

@@ -105,7 +105,11 @@ async function join() {
 function onEvent(e) {
   switch (e.event) {
     case 'waiting':
-      if (e.addresses?.length) $('p-typed').textContent = `Not in the list? Type ${e.addresses[0]} in Join Network Game, then click Join.`;
+      if (!e.addresses?.length) break;
+      // gameSees: the addresses the game finds for itself (link-core netout.rs). None: its list stays empty on this PC.
+      $('p-typed').textContent = Array.isArray(e.gameSees) && !e.gameSees.length
+        ? `Your game cannot read this computer's network (its ~net.out file), so its list will stay empty. Type ${e.addresses[0]} in Join Network Game, then click Join.`
+        : `Not in the list? Type ${e.addresses[0]} in Join Network Game, then click Join.`;
       break;
     case 'listAnswered': status('Your game found the game. Pick it in the list.', 'wait'); break;
     case 'gameConnected': error('play-error', ''); status('Your game is joining…', 'wait'); break;
