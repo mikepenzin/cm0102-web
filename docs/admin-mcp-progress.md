@@ -1,0 +1,16 @@
+# Admin MCP progress
+
+The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase status unless individually overridden. Verified means passing evidence, pending includes untested work.
+
+1. Verified inventory baseline. Inspected CLAUDE, glossary, web README, web-checks, admin.html and server, authentication, storage and domain modules at a9449b2346fa1fff8cdd369734a55e82037b9520. Checked 117 mapped behaviors across nine tabs and resolved each UI symbol against source. Final completeness audit pending.
+2. Pending | OAuth discovery, Google session consent, PKCE, rotation, revoke, issuer isolation, scope and account checks, SDK HTTP transport, rate limiting, audit, redaction and staging. Run local adversarial tests and SDK calls.
+3. Pending | Overview and Insights rows. Compare charts and funnel arithmetic on seeded fixtures.
+4. Pending | People, backups and Members reads. Verify sorting, links and paging.
+5. Pending | Errors reads and exports, correlation, online counts and restricted transfers. Verify sanitization and evidence limits.
+6. Pending | Library, Backgrounds, Early and Draw reads. Verify projections.
+7. Pending | Human approval, stale state, cancellation, expiration, concurrency, replay and audit. Test shared storage across instances.
+8. Pending | People, backups, Members and Errors writes. Verify entitlement preservation, conditional restore, batch and answer outcomes.
+9. Pending | Library, Backgrounds and Early writes. Test uploads, limits, cards, thumbnails and dates.
+10. Pending | Draw writes. Test eligibility, concurrency and duplicate prevention.
+11. Pending | Six portable skills, connection, operations, security and rollback documentation. Verify names against registry.
+12. Pending | Reinspect all controls, compare tools and tests, run web-checks, regressions and production staging. Report coverage, missing capabilities, head and review handoff.
