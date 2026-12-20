@@ -158,3 +158,28 @@ test('invalid codes, untrusted arming endpoints and disabled offers never reach 
     assert.equal(dials, 0);
   }
 });
+
+test('a refused reservation explains the failure without spending another attempt or dialing TCP', async () => {
+  for (const [status, error, expected] of [
+    [409, 'host_not_connected', 'host_not_connected'],
+    [409, 'pc_busy', 'pc_busy'],
+    [409, 'pc_ipv6', 'pc_ipv6'],
+    [429, 'pc_too_many', 'pc_too_many'],
+    [403, 'plain_not_allowed', 'plain_not_allowed'],
+    [500, 'unexpected server error for ABCDEFGH at 127.0.0.1', 'refused'],
+  ]) {
+    let reservations = 0, dials = 0;
+    const request = async (target, opts) => {
+      if (opts.method === 'POST') {
+        reservations++;
+        return Response.json({ error }, { status });
+      }
+      return Response.json(target.endsWith('/v1/pc') ? { arm: url, address: loop } : { game: { pcAddress: true } },
+        { headers: { 'X-Bosman-Api': '1' } });
+    };
+    await assert.rejects(checkJoin({ code: 'ABCDEFGH', request, dial: () => { dials++; } }),
+      { message: 'arming failed: ' + expected });
+    assert.equal(reservations, 1);
+    assert.equal(dials, 0);
+  }
+});
