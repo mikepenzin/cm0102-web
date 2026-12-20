@@ -81,7 +81,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
     const html=s=>send(200,'<!doctype html><meta charset="utf-8"><title>CM Admin</title>'+s,'text/html; charset=utf-8');
     const redirect=u=>{res.writeHead(303,{Location:String(u)});res.end();};
     res.setHeader('Cache-Control','no-store');
-    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Referrer-Policy','strict-origin');
     res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; form-action 'self'");
     try{
       requireThat(req.headers.host===base.host && (!req.headers.origin||req.headers.origin===origin),403);
@@ -113,7 +113,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
           await claim(id);await record('cancelled');return html('Cancelled.');
         }
         requireThat(form.decision==='approve'&&form.confirm==='CONFIRM',403);
-        const action=actions(api(v.grant),uploads(v.grant))[v.name];
+        const action=actions(api(v.grant),uploads(v.grant),p=>record('executing',p))[v.name];
         const current=await action.current(v.args);
         requireThat(JSON.stringify(current)===JSON.stringify(v.preview.current),409);
         await valid(v.grant);requireThat(now()<v.exp&&now()<v.grant.exp,403);
@@ -190,15 +190,28 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
             const audit={at:now(),actor:hash(grant.sub),tool:name,target:hash(JSON.stringify(args))};
             try{
               await valid(grant);
-              const data=sanitize(await run(args));
+              const output=await run(args);
               log(JSON.stringify({...audit,outcome:'ok'}));
-              return {content:[{type:'text',text:JSON.stringify(data)}]};
+              if(name==='panel_image')return {content:[output]};
+              return {content:[{type:'text',text:JSON.stringify(sanitize(output))}]};
             }catch(e){
               log(JSON.stringify({...audit,outcome:'failed'}));
               return {isError:true,content:[{type:'text',text:JSON.stringify({error:'operation_failed',status:e.status||503})}]};
             }
           });
         };
+        const imageId=z.string().regex(/^[a-f0-9]{16}$/);
+        register('panel_image','Read a database title card by id or a background thumbnail by set id and picture id.',
+          {id:imageId,picture:imageId.optional()},async({id,picture})=>{
+            const read=api(grant);
+            if(picture){
+              const set=(await read('backgrounds')).sets.find(s=>s.id===id);
+              requireThat(set?.pictures.some(p=>p.id===picture),404);
+            }else requireThat((await read('library')).entries.some(e=>e.id===id&&e.card),404);
+            const bytes=await store.getBuffer(picture?'backgrounds/sets/'+id+'/'+picture+'.thumb.jpg':'library/'+id+'.png');
+            requireThat(bytes&&bytes.length<=2*1024*1024,404);
+            return {type:'image',mimeType:picture?'image/jpeg':'image/png',data:bytes.toString('base64')};
+          });
         register('attachment','One-time authenticated download within 60 seconds.',{
           key:z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/),kind:z.enum(['submitted','automatic'])
         },async({key,kind})=>{
@@ -208,7 +221,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         });
         reads(register,api?.(grant),cloud,now);
         if(grant.scope.includes('admin:write')){
-          register('upload','Request a one-time authenticated PUT for a ZIP or JPEG/PNG. No publication.',{
+          register('upload','Request a one-time authenticated PUT for a ZIP or JPEG/PNG/WebP. No publication.',{
             kind:z.enum(['zip','picture']),size:z.int().positive()
           },async({kind,size})=>{
             requireThat(size<=limits[kind],413);

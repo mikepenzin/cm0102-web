@@ -130,7 +130,9 @@ export function createLibrary({ s3, presign = (m, k, o) => s3.presign?.(m, k, o)
       if (method === 'GET') {
         // Uploads that were never named (a page closed in between) go after a day.
         if (!req.panelReadOnly) for (const o of await s3.list('library/incoming/').catch(() => [])) if (Date.parse(o.modified) < Date.now() - 86400e3) await s3.delete(o.key).catch(() => {});
-        send(res, 200, { entries: listed(await index(true)), max: MAX_LIBRARY_ZIP });
+        const ix = await index(true);
+        send(res, 200, { entries: listed(ix), max: MAX_LIBRARY_ZIP,
+          ...(req.panelReadOnly ? { cardTargets: ix.entries.filter(e => e.card === undefined).slice(0, CARDS_AT_ONCE) } : {}) });
         return;
       }
       if (method !== 'POST') { req.resume(); send(res, 405, { error: 'GET or POST' }); return; }

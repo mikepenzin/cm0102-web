@@ -19,7 +19,7 @@ export async function fixture(t, extra={}) {
   const origin='http://127.0.0.1:'+server.address().port,resource=origin+'/mcp/admin';
   const opts={origin,store,admins,cloud:{userOf:r=>r.headers.cookie==='admin'?user:null,adminIdentity:async()=>account},
     now:()=>time,clients:{local:['http://localhost/cb']},log:()=>{},...extra};
-  handler=createAdminMcp(opts);
+  handler=extra.build?await extra.build(opts):createAdminMcp(opts);
   const post=(path,data,cookie='')=>fetch(origin+path,{method:'POST',headers:{cookie,origin},body:new URLSearchParams(data),redirect:'manual'});
   async function authorize(scope='admin:read'){
     const code_verifier=randomBytes(32).toString('base64url');
@@ -230,4 +230,72 @@ test('six operator skills describe registered tools and approval boundaries',asy
   }
   const guide=readFileSync(new URL('../../docs/admin-mcp.md',import.meta.url),'utf8');
   for(const name of names)assert.ok(guide.includes('`'+name+'`'),name);
+});
+test('production createApp with panel handlers, membership, real statistics and shared-store issuer isolation',async t=>{
+  const {createApp}=await import('../server.mjs'),{createStats}=await import('../stats.mjs');
+  const stats=createStats(),user={sub:'11',email:'admin@example.org'};
+  let gift=null;
+  const f=await fixture(t,{build:async opts=>{
+    Object.assign(opts.cloud,{accounts:async()=>[user],planOfSub:async()=>({level:gift??'free'}),
+      give:async(sub,level)=>{assert.equal(sub,'11');gift=level;return {level};}});
+    const server=createApp({adminMcp:{clients:opts.clients,store:opts.store},admins:[user.email],cloud:opts.cloud,
+      gameDir:'/tmp',buildDir:'/tmp',publicUrl:opts.origin,stats,log:()=>{}});
+    return (req,res)=>server.emit('request',req,res);
+  }});
+  const tok=await f.login(write),c=await f.connect(tok.access_token);
+  const other=await fixture(t,{store:f.opts.store});
+  assert.equal((await fetch(other.resource,{headers:{authorization:'Bearer '+tok.access_token}})).status,401);
+  for(const name of ['people','overview','insights','investigate','members']){
+    const r=await c.callTool({name,arguments:{}});
+    assert.ok(!r.isError,name+': '+r.content[0].text);
+  }
+  const p=JSON.parse((await c.callTool({name:'gift',arguments:{id:'g:11',level:'squad'}})).content[0].text);
+  const go=await confirm(f,p);assert.equal((await go()).status,200);assert.equal(gift,'squad');
+});
+test('panel thumbnails, WebP and default early date',async t=>{
+  const id='b'.repeat(16);
+  const f=await tools(t,async p=>p==='library'?{entries:[{id,card:true}]}:{sets:[{id,pictures:[{id}]}]},write);
+  const d=await f.call('databases');assert.match(d.defaultEarly,/^20/);
+  f.opts.store.getBuffer=async function(original,k){return k.startsWith('backgrounds/')||k.startsWith('library/')?Buffer.from('image'):original(k)}.bind(null,f.opts.store.getBuffer);
+  for(const args of [{id},{id,picture:id}]){
+    const r=await f.client.callTool({name:'panel_image',arguments:args});
+    assert.equal(r.content[0].type,'image');
+  }
+  const {inspect}=await import('../admin-content.mjs');
+  const c=(await import('@napi-rs/canvas')).createCanvas(16,10);
+  assert.equal((await inspect('picture',await c.encode('webp',80))).w,16);
+});
+test('opening and bulk safety, draw rules, transfer ownership and automatic saves',async t=>{
+  const f=await tools(t,async p=>p==='draw'?{entries:[],draws:[],newAccounts:{},month:'2026-12'}:
+    p==='library'?{entries:[]}:p==='errors'?{reports:[full]}:{...full,sent:false},write);
+  assert.equal((await f.call('draw')).rules,'/draw-rules');
+  const a=await f.call('attachment',{key:reportKey,kind:'automatic'});
+  const wrong=await f.login();
+  assert.equal((await fetch(a.url,{headers:{authorization:'Bearer '+wrong.access_token}})).status,403);
+  f.opts.cloud.reportSave=async sub=>{
+    assert.equal(sub,'11');
+    return {r:(await import('node:stream')).Readable.from([Buffer.from('cloud')])};
+  };
+  assert.equal(await (await fetch(a.url,{headers:{authorization:'Bearer '+f.tok.access_token}})).text(),'cloud');
+  for(const [name,args] of [['database',{action:'cards',name:'misleading'}],['background',{action:'create',name:'Demo',picture:'a'.repeat(16)}],
+    ['set_states',{state:'closed',keys:[reportKey]}],['set_states',{state:'fixed',keys:Array(101).fill(reportKey)}],
+    ['attachment',{key:reportKey,kind:'submitted'}],['answer',{key:'../private',text:'x'}]]){
+    assert.ok((await f.client.callTool({name,arguments:args})).isError,name);
+  }
+});
+test('OAuth discovery and rate bounds, invalid redirects, consent denial and resource mismatch',async t=>{
+  const f=await fixture(t);
+  const res=await fetch(f.resource),origin=new URL(f.resource).origin;
+  assert.equal(res.status,401);
+  const metadata=await (await fetch(res.headers.get('www-authenticate').split('"')[1])).json();
+  assert.equal(metadata.resource,f.resource);
+  const discovery=await (await fetch(origin+'/.well-known/oauth-authorization-server')).json();
+  assert.deepEqual(discovery.code_challenge_methods_supported,['S256']);
+  const p=new URLSearchParams({client_id:'local',redirect_uri:'https://invalid.invalid/',resource:f.resource,response_type:'code',code_challenge_method:'S256',code_challenge:'z'.repeat(43)});
+  for(const change of [{},{redirect_uri:'http://localhost/cb',scope:'admin'},{resource:'https://elsewhere',redirect_uri:'http://localhost/cb'}]){
+    const r=await fetch(origin+'/oauth/authorize?'+new URLSearchParams({...Object.fromEntries(p),...change}),{headers:{cookie:'admin'}});
+    assert.equal(r.status,400);
+  }
+  for(let i=0;i<301;i++)await fetch(f.resource);
+  assert.equal((await fetch(f.resource)).status,429);
 });

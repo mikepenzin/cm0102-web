@@ -7,7 +7,7 @@ function found(value){
   if(!value)throw Object.assign(Error('missing target'),{status:404});
   return value;
 }
-export function actions(api,upload){
+export function actions(api,upload,progress){
   const reportKey=z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/);
   const reports=async keys=>{const rows=(await api("errors")).reports;return keys.map(k=>found(rows.find(r=>r.key===k)));};
   async function account(a){
@@ -15,7 +15,7 @@ export function actions(api,upload){
     return {id:p.id,email:p.email,plan:p.plan};
   }
   return {
-    ...contentActions(api,upload),
+    ...contentActions(api,upload,progress),
     gift:{
       schema:{id:accountId,level:z.enum(['squad','legend']).nullable()},
       effect:'Set or revoke a gifted level. Paid membership remains in effect.',

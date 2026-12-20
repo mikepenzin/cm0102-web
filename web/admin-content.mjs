@@ -9,8 +9,9 @@ const requireValue=(v,status=400)=>{if(!v)throw Object.assign(Error('invalid con
 export const limits={zip:MAX_LIBRARY_ZIP,picture:MAX_SETS_PICTURE};
 export async function inspect(kind,bytes){
   if(kind==='zip')return requireValue(!inspectSetZip(bytes).why,422);
-  // Restrict native decoding to JPEG and PNG, never paths or URLs.
-  requireValue(bytes.subarray(0,3).toString('hex')==='ffd8ff'||bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a',422);
+  // Restrict native decoding to JPEG, PNG and WebP, never paths or URLs.
+  const webp=bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP';
+  requireValue(webp||bytes.subarray(0,3).toString('hex')==='ffd8ff'||bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a',422);
   const image=await loadImage(bytes).catch(()=>null);
   requireValue(image&&image.width&&image.height&&image.width*image.height<=40000000,422);
   const scale=Math.min(1,2560/image.width),w=Math.round(image.width*scale),h=Math.round(image.height*scale);
@@ -25,7 +26,10 @@ export async function inspect(kind,bytes){
 }
 const id=z.string().regex(/^[a-f0-9]{16}$/),name=z.string().trim().min(1).max(60);
 const day=z.iso.date().nullable(),file=z.string().regex(/^[\w-]{43}$/);
-export function contentActions(api,upload){
+function restrict(a,allowed){
+  requireValue(Object.keys(a).every(k=>k==='action'||allowed.includes(k)));
+}
+export function contentActions(api,upload,progress){
   const db=async id=>requireValue((await api('library')).entries.find(e=>e.id===id),404);
   return {
     database:{
@@ -33,7 +37,10 @@ export function contentActions(api,upload){
       schema:{action:z.enum(['add','edit','remove','cards']),id:id.optional(),name:name.optional(),season:z.int().min(FIRST_SEASON).max(LAST_SEASON).optional(),
         note:z.string().max(500).optional(),early:day.optional(),upload:file.optional()},
       async current({action,id,upload:slot,...fields}){
-        if(action==='cards')return (await api('library')).entries.filter(e=>e.card===undefined).slice(0,CARDS_AT_ONCE);
+        const params={...fields,...(id?{id}:{}),...(slot?{upload:slot}:{})};
+        restrict(params,{add:['name','note','early','season','upload'],edit:['id','name','note','season','early'],remove:['id'],cards:[]}[action]);
+        if(action==='cards')return {batchLimit:CARDS_AT_ONCE,targets:(await api('library')).cardTargets};
+        if(action==='edit')requireValue(Object.keys(fields).length);
         const old=action==='add'?null:await db(id);
         if(action!=='remove')requireValue(!entryFields({...old,...fields}).why);
         if(action==='add'){
@@ -47,9 +54,11 @@ export function contentActions(api,upload){
         if(action==='remove')return api('library/'+id,'DELETE');
         if(action==='edit')return api('library/'+id,'PATCH',fields);
         const bytes=await upload(slot,'zip',true);
+        await progress({stage:'validated',bytes:bytes.length});
         const start=await api('library','POST',{size:bytes.length});
         const path='library/'+start.id;
         await api(path+'/body','PUT',bytes,'application/zip');
+        await progress({stage:'processing',bytes:bytes.length});
         return api(path+'/done','POST',fields);
       }
     },
@@ -58,6 +67,7 @@ export function contentActions(api,upload){
       schema:{action:z.enum(['create','rename','upload','publish','unpublish','remove_picture','delete']),id:id.optional(),
         name:name.optional(),picture:id.optional(),uploads:z.array(file).min(1).max(MAX_SET_PICTURES).optional()},
       async current(a){
+        restrict(a,{create:['name'],rename:['id','name'],upload:['id','uploads'],delete:['id'],publish:['id'],unpublish:['id'],remove_picture:['id','picture']}[a.action]);
         if(['create','rename'].includes(a.action))requireValue(a.name);
         if(a.action==='create')return null;
         const set=requireValue((await api('backgrounds')).sets.find(s=>s.id===a.id),404);
@@ -81,6 +91,7 @@ export function contentActions(api,upload){
               const picture=path+'/pictures/'+randomBytes(8).toString('hex');
               results.push(await api(picture+'?w='+w+'&h='+h,'PUT',pic,'image/jpeg'));
               await api(picture+'/thumb','PUT',thumb,'image/jpeg');
+              await progress({stage:'pictures',processed:results.length,total:a.uploads.length});
             }
             return {processed:results.length,results};
           }

@@ -9,7 +9,7 @@ Connect to the intended CM Admin environment with admin:read. Use the minimum id
 
 ## Execution order
 
-Read `databases`, `backgrounds` and `early`. For each requested file call `upload`, PUT the bytes using the same authenticated client, then use the slot ID in `database` or `background`. Use `opening` for a UTC date or null to open now.
+View title cards or thumbnails with `panel_image`. Read `databases`, `backgrounds` and `early`. For each requested file call `upload`, PUT the bytes using the same authenticated client, then use the slot ID in `database` or `background`. Use `opening` for a UTC date or null to open now.
 
 ## Evidence
 
