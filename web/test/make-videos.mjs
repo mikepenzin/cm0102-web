@@ -42,6 +42,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { playEnd } from './playlog.mjs';
 import { composeVideo, musicOf, render } from './videos-compose.mjs';
 import { startSite } from './video-site.mjs';
+import { createFrameWriter, exited } from './screencast-writer.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -104,23 +105,19 @@ async function startScreencast(ctx, p, file) {
   const cdp = await ctx.newCDPSession(p);
   const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-r', '30', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });
-  let latest = null, written = 0;
-  const closed = new Promise((res) => ff.on('close', res));
+  // The frames go through test/screencast-writer.mjs: a bounded queue (no write while ffmpeg's input is full, the due frames are
+  // caught up after 'drain'), a clear error if ffmpeg falls more than 10 s behind the clock, and a rejected stop() if ffmpeg dies.
+  const fw = createFrameWriter({ stream: ff.stdin, done: exited(ff) });
   cdp.on('Page.screencastFrame', async (f) => {
-    latest = Buffer.from(f.data, 'base64');
+    fw.setFrame(Buffer.from(f.data, 'base64'));
     await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1 });
-  const t0 = Date.now();
-  const tick = () => {
-    if (!latest) return;
-    for (const due = Math.floor((Date.now() - t0) / 1000 * 30); written < due; written++) ff.stdin.write(latest);
-  };
-  const timer = setInterval(tick, 15);
+  const timer = setInterval(() => fw.tick(), 15);
   return { async stop() {
-    clearInterval(timer); tick();
+    clearInterval(timer);
     await cdp.send('Page.stopScreencast').catch(() => {});
-    ff.stdin.end(); await closed;
+    await fw.finish();
     return file;
   } };
 }
