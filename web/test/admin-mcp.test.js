@@ -127,3 +127,31 @@ test('databases, backgrounds, early and draw: preserve metadata and restrictions
   const early=await call('early');assert.ok(early.features[0].legends);assert.equal(early.databases.length,1);
   const d=await call('draw');assert.equal(d.entries[0].eligible,false);assert.equal(d.newAccounts.dec,2);
 });
+const write='admin:read admin:write';
+async function confirm(f,p,decision='approve'){
+  const url=new URL(p.approval);
+  const html=await (await fetch(url,{headers:{cookie:'admin'}})).text();
+  const ticket=html.match(/name="ticket" value="([^"]+)"/)?.[1];
+  if(!ticket)throw Error(html);
+  return ()=>f.post('/mcp/admin/approve',{ticket,decision,confirm:'CONFIRM'},'admin');
+}
+test('gift: write scope, browser approval, cancellation, stale preview, expiry, concurrent claims and removal',async t=>{
+  let writes=0,level='free';
+  const api=async(path,m)=>m==='POST'?{n:++writes}:{people:[{id:'g:11',plan:{level}}]};
+  const read=await tools(t,api);
+  assert.ok(!(await read.client.listTools()).tools.some(t=>t.name==='gift'));
+  assert.ok((await read.client.callTool({name:'gift',arguments:{id:'g:11',level:'legend'}})).isError);
+  const f=await tools(t,api,write);
+  const preview=()=>f.call('gift',{id:'g:11',level:'legend'});
+  const p=await preview();assert.equal(writes,0);
+  const go=await confirm(f,p),again=await confirm(f,p);
+  f.restart();
+  const replies=await Promise.all([go(),again()]);
+  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);assert.equal(writes,1);
+  assert.equal((await f.call('operation',{id:p.id})).status,'completed');
+  const cancel=await confirm(f,await preview(),'cancel');await cancel();
+  const stale=await confirm(f,await preview());level='squad';assert.equal((await stale()).status,409);
+  const expired=await confirm(f,await preview());f.advance(301000);assert.equal((await expired()).status,400);
+  const revoked=await confirm(f,await preview());f.admins.clear();assert.equal((await revoked()).status,403);
+  assert.equal(writes,1);
+});

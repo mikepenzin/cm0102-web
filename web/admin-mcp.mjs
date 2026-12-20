@@ -1,3 +1,4 @@
+import { actions } from './admin-actions.mjs';
 import { reads } from './admin-tools.mjs';
 // Stateless HTTP. Grants and one-time claims are shared by all instances of one issuer.
 import { createHash, randomBytes } from 'node:crypto';
@@ -74,6 +75,49 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
     try{
       requireThat(req.headers.host===base.host && (!req.headers.origin||req.headers.origin===origin),403);
       limit('ip:'+req.socket.remoteAddress,300);
+      if(path==='/mcp/admin/approve'||path.startsWith('/mcp/admin/approve/')){
+        requireThat(post||req.method==='GET',405);
+        const user=await identity(cloud.userOf(req));
+        let id=path.split('/').at(-1),form;
+        if(post){
+          requireThat(req.headers.origin===origin,403);
+          form=fields(new URLSearchParams(String(await body(req))));
+          const t=await get('csrf',form.ticket);requireThat(t.sub===user.sub,403);id=t.id;
+        }
+        const v=await get('preview',id);
+        requireThat(v.grant.sub===user.sub && v.grant.scope.includes('admin:write'),403);
+        await valid(v.grant);
+        requireThat(!await store.getBuffer(key('spent',id)),409);
+        if(!post){
+          const ticket=await save('csrf',{sub:user.sub,id},300000);
+          return html('<h1>Review '+escape(v.name)+'</h1><pre>'+escape(JSON.stringify(sanitize(v.preview),null,2))+
+            '</pre><form method="post" action="/mcp/admin/approve"><input type="hidden" name="ticket" value="'+ticket+'"><label>Type CONFIRM <input autocomplete="off" name="confirm"></label><button name="decision" value="cancel">Cancel</button><button name="decision" value="approve">Approve</button></form>');
+        }
+        const audit={actor:hash(user.sub),action:v.name,request:hash(id),target:hash(JSON.stringify(v.args))};
+        const record=async(status,result)=>{
+          log(JSON.stringify({...audit,status,at:now()}));
+          await store.put(key('result',id),Buffer.from(JSON.stringify({status,result:sanitize(result??null)})));
+        };
+        if(form.decision==='cancel'){
+          await claim(id);await record('cancelled');return html('Cancelled.');
+        }
+        requireThat(form.decision==='approve'&&form.confirm==='CONFIRM',403);
+        const action=actions(api(v.grant))[v.name];
+        const current=await action.current(v.args);
+        requireThat(JSON.stringify(current)===JSON.stringify(v.preview.current),409);
+        await valid(v.grant);requireThat(now()<v.exp&&now()<v.grant.exp,403);
+        await claim(id);
+        await record('executing');
+        try{
+          await valid(v.grant);
+          const result=await action.apply(v.args);
+          await record('completed',result);
+          return html('<h1>Completed</h1><pre>'+escape(JSON.stringify(sanitize(result),null,2))+'</pre>');
+        }catch(e){
+          await record('verify_before_retry',{status:e.status||503});
+          throw e;
+        }
+      }
       if(path==='/.well-known/oauth-protected-resource/mcp/admin')
         return send(200,{resource,authorization_servers:[origin],scopes_supported:scopes});
       if(path==='/.well-known/oauth-authorization-server')
@@ -137,6 +181,24 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
           return {url:resource+'/download/'+await save('download',{family:grant.family,key,kind},60000)};
         });
         reads(register,api?.(grant),cloud,now);
+        if(grant.scope.includes('admin:write')){
+          const service=actions(api(grant));
+          for(const [name,action] of Object.entries(service)){
+            register(name,'Preview only. Human approval required. '+action.effect,action.schema,async args=>{
+              const current=await action.current(args);
+              const ttl=Math.min(300000,grant.exp-now());
+              requireThat(ttl>0,403);
+              const preview={action:name,current,proposed:args,consequences:action.effect,expires:new Date(now()+ttl).toISOString()};
+              const id=await save('preview',{grant,name,args,preview},ttl);
+              return {...preview,id,approval:resource+'/approve/'+id};
+            },true);
+          }
+          register('operation','Read the outcome of your approved operation within five minutes.',{id:z.string().length(43)},async({id})=>{
+            const v=await get('preview',id);requireThat(v.grant.family===grant.family,403);
+            const b=await store.getBuffer(key('result',id));
+            return b?JSON.parse(b):{status:await store.getBuffer(key('spent',id))?'unknown':'pending'};
+          });
+        }
         register('online','Current online game counts',{},async()=>{
           const r=await onlineRunning();requireThat(r.status===200,503);return r.body;
         });
