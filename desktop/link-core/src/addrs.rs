@@ -56,3 +56,47 @@ pub fn ipconfig_text() -> Option<String> {
         None
     }
 }
+
+/// The 169.254.x addresses among these (an adapter with no DHCP answer: Bluetooth, an unplugged one, Wi-Fi Direct).
+/// The app never listens on them or names them, but the game's `~net.out` reading can bind its list there.
+pub fn link_local_of(all: &[Ipv4Addr]) -> Vec<Ipv4Addr> {
+    let mut v: Vec<Ipv4Addr> = all.iter().copied().filter(|a| a.is_link_local()).collect();
+    v.dedup();
+    v
+}
+
+/// The computer's own 169.254.x addresses.
+pub fn link_local_ipv4() -> Vec<Ipv4Addr> {
+    let all: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.ip() {
+            std::net::IpAddr::V4(a) => Some(a),
+            _ => None,
+        })
+        .collect();
+    link_local_of(&all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_local_only() {
+        let all = [
+            Ipv4Addr::new(172, 21, 240, 1),
+            Ipv4Addr::new(169, 254, 78, 111),
+            Ipv4Addr::LOCALHOST,
+            Ipv4Addr::new(192, 168, 1, 76),
+            Ipv4Addr::new(169, 254, 42, 157),
+        ];
+        assert_eq!(
+            link_local_of(&all),
+            [
+                Ipv4Addr::new(169, 254, 78, 111),
+                Ipv4Addr::new(169, 254, 42, 157)
+            ]
+        );
+    }
+}

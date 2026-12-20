@@ -123,6 +123,7 @@ impl Config {
             crate::GAME_PORT,
             cfg!(windows).then(|| SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, crate::GAME_PORT)),
         );
+        c.also_answer(&addrs::link_local_ipv4());
         c.check_game_view = cfg!(windows);
         c
     }
@@ -151,6 +152,29 @@ impl Config {
             allowed_peers: own,
             first_ticket,
         }
+    }
+}
+
+impl Config {
+    /// Answers the list on these addresses too, at the listen port, without listening or sending from them: the
+    /// computer's 169.254.x addresses, where the game's `~net.out` reading can put a list socket ([`crate::netout`]).
+    pub fn also_answer(&mut self, extra: &[Ipv4Addr]) {
+        let port = self
+            .answer_to
+            .first()
+            .or(self.listen.first())
+            .map_or(crate::GAME_PORT, |a| a.port());
+        for a in extra {
+            let to = SocketAddrV4::new(*a, port);
+            if !self.answer_to.contains(&to) {
+                self.answer_to.push(to);
+            }
+        }
+    }
+
+    /// The computer's addresses the game's own address reading is checked against: every address answered.
+    pub fn game_view_targets(&self) -> Vec<Ipv4Addr> {
+        self.answer_to.iter().map(|a| *a.ip()).collect()
     }
 }
 
@@ -214,7 +238,7 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
         .map(|a| a.ip().to_string())
         .collect();
     let game_sees = if cfg.check_game_view {
-        let own = cfg.allowed_peers.clone();
+        let own = cfg.game_view_targets();
         tokio::task::spawn_blocking(addrs::ipconfig_text)
             .await
             .ok()
@@ -829,6 +853,47 @@ mod tests {
         running.abort();
     }
 
+    /// The game's ~net.out reading can land on a 169.254.x address (Bluetooth, an unplugged adapter): its list socket
+    /// is then there (0x8aec05). The app never listens or sends from such an address, but answers to it, still from the
+    /// first address. 127.0.0.7 stands in for one here.
+    #[tokio::test]
+    async fn the_unasked_answer_reaches_a_game_on_a_link_local_address() {
+        let (first, link_local) = (Ipv4Addr::new(127, 0, 0, 6), Ipv4Addr::new(127, 0, 0, 7));
+        let game = UdpSocket::bind((link_local, 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let mut cfg = Config::for_addresses(
+            Lobby::new("http://127.0.0.1:1").unwrap(),
+            &a_game(),
+            None,
+            None,
+            vec![first],
+            port,
+            None,
+        );
+        cfg.also_answer(&[link_local]);
+        assert_eq!(
+            cfg.listen,
+            [SocketAddrV4::new(first, port)],
+            "no listening there"
+        );
+        assert_eq!(cfg.allowed_peers, [first]);
+        assert_eq!(
+            cfg.game_view_targets(),
+            [first, link_local],
+            "counted as the game's address"
+        );
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(run(cfg, tx));
+        let (ack, from) = next_ack(&game).await;
+        assert_eq!(&ack[..19], list::ACK);
+        assert_eq!(
+            from.ip(),
+            std::net::IpAddr::V4(first),
+            "one row, at the first address"
+        );
+        running.abort();
+    }
+
     /// Asked: the answer goes back to the asking socket, from the same first address.
     #[tokio::test]
     async fn the_asked_answer_comes_from_the_first_address() {
@@ -887,8 +952,15 @@ mod tests {
             "never 127.0.0.1 (0x8af3e5)"
         );
         assert_eq!(
-            c.answer_to, c.listen,
+            c.answer_to[..c.listen.len()],
+            c.listen[..],
             "the game's list socket can be on any own address"
+        );
+        assert!(
+            c.answer_to[c.listen.len()..]
+                .iter()
+                .all(|a| a.ip().is_link_local() && a.port() == 6667),
+            "and on a 169.254.x one"
         );
         assert_eq!(
             c.answer_from,

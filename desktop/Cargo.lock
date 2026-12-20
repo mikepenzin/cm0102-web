@@ -466,7 +466,7 @@ dependencies = [
 
 [[package]]
 name = "cm0102-link"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "link-core",
  "serde",
@@ -2013,7 +2013,7 @@ dependencies = [
 
 [[package]]
 name = "link-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures-util",
  "if-addrs",
