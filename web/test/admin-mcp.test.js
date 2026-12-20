@@ -155,3 +155,27 @@ test('gift: write scope, browser approval, cancellation, stale preview, expiry, 
   const revoked=await confirm(f,await preview());f.admins.clear();assert.equal((await revoked()).status,403);
   assert.equal(writes,1);
 });
+async function apply(f,name,args){
+  const p=await f.call(name,args),go=await confirm(f,p);
+  assert.equal((await go()).status,200);
+  return (await f.call('operation',{id:p.id})).result;
+}
+test('link_member, restore, set_states and answer freeze the chosen targets',async t=>{
+  const member='f'.repeat(64),at='2026-01-10T00-00-00-000Z';
+  const f=await tools(t,async(p,m,a)=>m?{p,a}:p==='members'?{members:[{key:member}]}:p==='errors'?{reports:[full]}:p==='stats'?seed:{backups:[{at}]},write);
+  assert.equal((await apply(f,'restore',{sub:'11',at})).p,'backups');
+  for(const v of [member,null])assert.equal((await apply(f,'link_member',{id:'g:11',member:v})).a.member,v);
+  for(const state of ['open','fixed','nofix','notneeded','feature','claude'])
+    assert.deepEqual((await apply(f,'set_states',{keys:[reportKey,reportKey],state})).a.keys,[reportKey]);
+  for(const text of ['first','edit',''])assert.equal((await apply(f,'answer',{key:reportKey,text})).a.text,text);
+});
+test('a concurrent cloud file is never overwritten or removed from backup',async()=>{
+  const {createCloud}=await import('../cloud.mjs');
+  let attempted=false;
+  const cloud=createCloud({clientId:'x',clientSecret:'x',sessionSecret:'s'.repeat(40),log:()=>{},s3:{
+    head:async()=>({metadata:{}}),list:async p=>[{key:p+'saves/11/a'}],getBuffer:async()=>Buffer.from('old'),
+    put:async(k,b,o)=>{attempted=true;assert.ok(o.ifAbsent);return null},delete:()=>assert.fail()
+  }});
+  const r=await cloud.restoreBackup('11','2026-01-10T00-00-00-000Z');
+  assert.equal(r.skipped,1);assert.ok(attempted);
+});

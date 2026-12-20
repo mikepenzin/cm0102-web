@@ -1512,8 +1512,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let restored = 0, skipped = 0;
     for (const o of objs) {
       const key = o.key.slice(prefix.length);
-      if (await s3.head(key).catch(() => null)) { skipped++; continue; }
-      await s3.copy(o.key, key);
+      const allowed = [tacticsKey(sub), ledgerKey(sub)].includes(key)
+        || [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`].some(prefix => key.startsWith(prefix));
+      if (!allowed || key.split('/').some(part => part === '..' || part === '.')) throw new Error('unexpected backup target');
+      const source = await s3.head(o.key);
+      const bytes = source && await s3.getBuffer(o.key);
+      if (!bytes || !(await s3.put(key, bytes, { ifAbsent: true, metadata: source.metadata,
+        type: key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.json') ? 'application/json' : 'application/gzip' }))) {
+        skipped++;
+        continue;
+      }
       await s3.delete(o.key);
       restored++;
     }
