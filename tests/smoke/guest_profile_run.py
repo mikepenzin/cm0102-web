@@ -4,43 +4,54 @@
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
 
-A LAN run of three games on this computer, with Online play off (no lobby), built on tests/smoke/dropin_run.py:
+A LAN run of four games on this computer, with Online play off (no lobby), built on tests/smoke/dropin_run.py.
+Three cases (the owner's acceptance of 20 December 2026, review C216): a manager who dropped and reconnects (join2,
+on Manager Status before its password), a new guest with no manager (join3), and the manager back after its password
+(join2 again). Each opens a player's profile and asks to compare, from the profile's Action and from the left bar.
 
-    host   makes the network game "Bosman", its own manager with Arsenal, and waits on Manager Status.
+    host   makes the network game "Bosman", its own manager with Arsenal, and waits on Manager Status. It clicks
+           Finish after join2 (FINISH_MS), the game starts, and it quits after join2 is done.
     join1  joins, makes the manager "Join Two" with the second club of Select Team, and quits: a drop. Its club goes
            on holiday.
     join2  joins. The host opens Manager Status for it (setup_on_network_player_joined 0x838a80) before it takes a
            manager: its channel has no human manager ([0xb74c26 + channel * 0x300] is 0). It clicks Arsenal, the
            host's club, on its row of Manager Status, then a player of Arsenal's squad: the host builds the
-           player's profile (staff_screens_build_profile_screen 0x870700) for join2's channel. The build asks the
-           scout manager for the two players to compare (SCOUT_MANAGER::get_compare_player 0x7f7920, called at
-           0x870864 and 0x870875), and the getter, with no manager on the channel, shows the error box with
-           scout_manager.cpp line 762 (0x2fa, at 0x7f7964) on the HOST and returns 0. The guest sees "Contacting"
-           until someone clicks Ok on the host. src/recomp_rt/win/guest_profile.c returns 0 without the box there.
-           join2 then clicks its old manager's row back on Manager Status, types the password, and opens the same
-           player again, now with a manager: the profile with the manager's data.
-    join3  (the second guest) joins after join2's first profile and clicks through Manager Status meanwhile: it must
-           get its screens, so the host is not stuck in a box. It opens the same player, with no manager too, and
-           clicks Action, Compare Players, Compare two chosen players. The profile's action 0x888260 asks the getter
-           (0x888f20, 0x888f2f), finds no players and opens the compare dialog (0x888fee to 0x88c440). The dialog's
-           build 0x88c460 reads the slot's manager [+0x39], [+0x24] (0x88c496..0x88c4a3) before any test of it: with
-           no manager that is guest memory 0x24..0x3c, which no game writes (Windows maps nothing below 0x10000), so
-           both are 0 and the build draws no picture. It then asks the getter again (0x88c520, 0x88c52f) and shows the
-           original's "Can not compare players". The other way to the dialog, the left bar's item 0x434 (0x76340b),
-           is not on the left bar of a guest without a manager (Add Manager and two greyed items).
+           player's profile (staff_screens_build_profile_screen 0x870700) for join2's channel.
+           - The build asks the scout manager for the two players to compare (SCOUT_MANAGER::get_compare_player
+             0x7f7920, called at 0x870864 and 0x870875). With no manager on the channel the getter shows the error
+             box with scout_manager.cpp line 762 (0x2fa, at 0x7f7964) on the HOST and returns 0, and the guest sees
+             "Contacting Server..." until someone clicks Ok there. src/recomp_rt/win/guest_profile.c returns 0
+             without the box.
+           - The profile's cells come from 0x543440 with viewer 0 (no manager), which gives the true attributes. A
+             guest with no manager now sees the view of a manager who knows nothing: "-" (guest_profile.c).
+           - Action, Compare Players, Compare two chosen players: the profile's action 0x888260 asks the getter
+             (0x888f20, 0x888f2f), finds no players and opens the compare dialog (0x888fee to 0x88c440). The dialog's
+             build 0x88c460 reads the slot's manager [+0x39], [+0x24] (0x88c496..0x88c4a3) before any test of it:
+             with no manager that is guest memory 0x24..0x3c, which no game writes (Windows maps nothing below
+             0x10000), so both are 0 and the build draws no picture. It then asks the getter again (0x88c520,
+             0x88c52f) and shows the original's "Can not compare players". Okay closes it.
+           It waits while join3 plays, then goes back to Manager Status, clicks its old manager's row, types the
+           password, opens the same player (the manager's own view at once) and compares from the Action again. It
+           clicks Finish; in the game it opens its left bar section and clicks Compare two chosen players, the side
+           bar item 0x434 (built at 0x75ef29, handled at 0x7633af): the dialog again, then Okay.
+    join3  (a new guest) joins after join2's first profile, while join2's manager is still on holiday (else the host
+           gives it Enter Name), and does what join2 did with no manager: the profile and the Action's compare. The
+           left bar of a guest with no manager is Add Manager, Chat and Exit Game: the item 0x434 is in the section
+           of a manager in the game only.
 
 Checks:
     1 the host shows no message box of the game (no "scout_manager..cpp" box, no other)
     2 the host builds join2's first profile for its channel with no manager there (the runtime's line from the call
-      at 0x870864), and join2's screen after the click is the profile, not "Contacting Server..." (its dump
-      differs from the club's dump in most of the screen)
-    3 join2 takes its manager back (its row goes from On Holiday to Playing) and the same profile opens again, now
-      with the manager's view of the player (attributes the manager does not know show "-"), which differs from
-      the view without a manager (the true attributes: no manager's knowledge hides any)
+      at 0x870864), and join2's screen after the click is the profile, not "Contacting Server..."
+    3 the profiles of join2 and join3 with no manager hide every attribute (the runtime's line for each channel), and
+      both see the same screen: no manager's knowledge in it, the host's included
     4 join3 reaches Manager Status and the club screen meanwhile: the host is not stuck in a box
-    6 join3's Compare two chosen players, with no manager, gives the original's dialog: the host built it through the
-      getter (the runtime's line from 0x88c520) with no box (check 1), and join3's screen changed to it
-    5 every game ends with code 0
+    5 join2 takes its manager back (its row goes from On Holiday to Playing) and the same profile shows the manager's
+      own view at once, which differs from the view with no manager; every game ends with code 0
+    6 Compare two chosen players from the profile's Action gives the original's dialog, and Okay closes it: join2 and
+      join3 with no manager (the host built it through the getter at 0x88c520 with no box), join2 with its manager
+    7 in the game, join2's left bar item Compare two chosen players (0x434) gives the dialog, and Okay closes it
+    8 a guest with no manager has no manager's section on its left bar (the joiner's screen log), so no item 0x434
 """
 import os
 import subprocess
@@ -56,13 +67,35 @@ import smoke_run  # noqa: E402
 CLUB_LINK = "click 420 193"         # Manager Status: the club of the first row (the host's Arsenal)
 PLAYER_ROW = "click 225 209"       # the club's squad: the first player, Holloway (GK)
 ACTION = "click 720 14"             # the profile's Action drop-down
-COMPARE_MENU = "move 700 99"        # Action: Compare Players (a submenu)
-COMPARE_TWO = "click 527 142"       # Compare Players: Compare two chosen players
+LEFT_MANAGER = "click 45 165"       # in the game, the left bar's section of the manager (his name)
+LEFT_COMPARE = "click 188 323"      # its item Compare two chosen players (0x434, built at 0x75ef29)
+OKAY = "click 445 572"              # the compare dialog's Okay
 BACK = "click 358 572"              # the Back bar
 
 
+FINISH_MS = 235000                  # the host's Finish, from its Manager Status
+
+
+def compare_steps(n, t, tag, row):
+    """Action, Compare Players, Compare two chosen players on the open profile, then the dialog's Okay. row: the y of
+    Compare Players in the Action menu (99 with no manager; 183 with one, whose menu has five more items before it).
+    The submenu opens level with it, and its third item is Compare two chosen players. The dumps
+    join<n>-<tag>-menu, -compare and -okay. About 16 s."""
+    return [
+        f"{t} {ACTION}",
+        f"{t + 3000} move 700 {row}",       # Action: Compare Players (a submenu, opened by the pointer)
+        f"{t + 6000} dump {{d}}/join{n}-{tag}-menu.bmp",
+        f"{t + 6500} move 600 {row}",       # along the submenu's first row
+        f"{t + 7000} click 527 {row + 43}", # Compare two chosen players
+        f"{t + 12000} dump {{d}}/join{n}-{tag}-compare.bmp",
+        f"{t + 12500} {OKAY}",
+        f"{t + 16000} dump {{d}}/join{n}-{tag}-okay.bmp",
+    ]
+
+
 def join_steps(n, address, take_back=False):
-    """A joiner that arrives on Manager Status with no manager and opens a player of the host's club."""
+    """A joiner that arrives on Manager Status with no manager, opens a player of the host's club and asks to compare.
+    With take_back it then resumes the manager on holiday (the second row, password pw) and does the same again."""
     steps = nr.START + [
         "3500 click 612 243",               # Join Network Game
         "wait screen:0x81f8d0",
@@ -79,34 +112,43 @@ def join_steps(n, address, take_back=False):
         f"{t + 10500} dump {{d}}/join{n}-3-profile.bmp",
     ]
     t += 11000
+    steps += compare_steps(n, t, "4", 99)
+    t += 17000
     if take_back:
+        t += 40000                          # the second guest (join3) joins and compares meanwhile: a manager must
+                                            # still be on holiday for it to get Manager Status, not Enter Name
         steps += [
-            f"{t + 15000} dump {{d}}/join{n}-4-later.bmp",
-            f"{t + 15500} {BACK}",
-            f"{t + 19500} {BACK}",
-            f"{t + 23500} dump {{d}}/join{n}-5-status.bmp",
-            f"{t + 24000} click 150 211",   # Manager Status: the second row, the manager on holiday
-            f"{t + 28000} click 445 340",   # the password field
-            f"{t + 28500} type pw",
-            f"{t + 30000} click 705 572",   # Ok (ends the text entry)
-            f"{t + 31500} click 705 572",   # Ok
-            f"{t + 35500} dump {{d}}/join{n}-6-back.bmp",
-            f"{t + 36000} {CLUB_LINK}",
-            f"{t + 40500} {PLAYER_ROW}",
-            f"{t + 45500} dump {{d}}/join{n}-7-profile.bmp",
-            f"{t + 46000} quit",
+            f"{t} {BACK}",
+            f"{t + 4000} {BACK}",
+            f"{t + 8000} dump {{d}}/join{n}-5-status.bmp",
+            f"{t + 8500} click 150 211",    # Manager Status: the second row, the manager on holiday
+            f"{t + 12500} click 445 340",   # the password field
+            f"{t + 13000} type pw",
+            f"{t + 14500} click 705 572",   # Ok (ends the text entry)
+            f"{t + 16000} click 705 572",   # Ok
+            f"{t + 20000} dump {{d}}/join{n}-6-back.bmp",
+            f"{t + 20500} {CLUB_LINK}",
+            f"{t + 25000} {PLAYER_ROW}",
+            f"{t + 30000} dump {{d}}/join{n}-7-profile.bmp",
         ]
-    else:
+        t += 31000
+        steps += compare_steps(n, t, "8", 183)
+        t += 17000
         steps += [
-            f"{t} {ACTION}",
-            f"{t + 3000} dump {{d}}/join{n}-4-action.bmp",
-            f"{t + 3500} {COMPARE_MENU}",
-            f"{t + 6500} dump {{d}}/join{n}-5-compare-menu.bmp",
-            f"{t + 7000} move 600 99",      # along the submenu's first row
-            f"{t + 7500} {COMPARE_TWO}",
-            f"{t + 12500} dump {{d}}/join{n}-6-compare.bmp",
-            f"{t + 15000} quit",
+            f"{t} {BACK}",
+            f"{t + 4000} {BACK}",
+            f"{t + 8000} dump {{d}}/join{n}-9-status.bmp",
+            f"{t + 8500} click 705 572",    # Manager Status: Finish (the host finishes after it: the game starts)
+            f"{t + 60000} dump {{d}}/join{n}-10-game.bmp",
+            f"{t + 60500} {LEFT_MANAGER}",
+            f"{t + 63500} dump {{d}}/join{n}-11-manager.bmp",
+            f"{t + 64000} {LEFT_COMPARE}",
+            f"{t + 69000} dump {{d}}/join{n}-12-compare.bmp",
+            f"{t + 69500} {OKAY}",
+            f"{t + 73000} dump {{d}}/join{n}-13-okay.bmp",
         ]
+        t += 75000
+    steps += [f"{t + 1000} quit"]
     return steps
 
 
@@ -149,7 +191,8 @@ def main(argv):
             procs.append((name, p, e))
             return p
 
-        host = start("host", dr.host_steps(220000, finish=False))
+        # The host clicks Finish on Manager Status after join2's Finish, and stays in the game until join2 is done.
+        host = start("host", dr.host_steps(FINISH_MS)[:-1] + ["150000 quit"])
         host_log = os.path.join(shots, "host-stderr.txt")
         try:
             ready = nr.wait_for(host_log, f"screen {dr.STATUS_BUILD}", host, 300 * slow)
@@ -160,8 +203,8 @@ def main(argv):
                 time.sleep(4 * slow)
                 h_before = len(text(host_log))
                 p2 = start("join2", join_steps(2, address, take_back=True))
-                # join3 joins once join2's first profile was asked for (its dump is 10.5 s after the click)
-                nr.wait_for(os.path.join(shots, "join2-stderr.txt"), "join2-3-profile", p2, 120 * slow)
+                # join3 joins once join2 has its first profile, while join2's manager is still on holiday
+                nr.wait_for(os.path.join(shots, "join2-stderr.txt"), "join2-3-profile", p2, 150 * slow)
                 p3 = start("join3", join_steps(3, address))
                 for name, p, _ in procs[1:]:
                     try:
@@ -194,18 +237,42 @@ def main(argv):
         check("guest profile: no manager on channel" in after and "from 0x870869" in after,
               "2 the host builds join2's profile on a channel with no manager (the getter's call at 0x870864)")
         check(first > 0.3, f"2 join2 sees the profile, not \"Contacting Server...\" ({first:.0%} of the screen changed)")
+        hidden = sorted({l.split("channel ")[1].split()[0] for l in after.splitlines()
+                         if "guest profile: channel" in l and "knows nothing of player" in l})
+        check(len(hidden) >= 2, f"3 the profile of join2 and of join3, each with no manager, hides every attribute "
+                                f"(\"-\"), as for a manager who knows nothing: channels {hidden}")
+        same = shown("join2-3-profile", "join3-3-profile")
+        check(os.path.exists(os.path.join(shots, "join3-3-profile.bmp")) and same == 0.0,
+              f"3 join2 and join3 see the same profile with no manager: no one's knowledge in it ({same:.1%} differs)")
         again = shown("join2-6-back", "join2-7-profile")
         back = shown("join2-5-status", "join2-6-back")
         check(back > 0.003 and again > 0.3,
-              f"3 join2 takes its manager back and the profile opens again ({back:.1%}, {again:.0%} changed)")
+              f"5 join2 takes its manager back and the profile opens again ({back:.1%}, {again:.0%} changed)")
         own = shown("join2-3-profile", "join2-7-profile")
-        check(own > 0.003, f"3 with the manager, the profile shows the manager's view of the player, not the one "
-                           f"without a manager ({own:.1%} differs)")
+        check(own > 0.003, f"5 with the manager the profile shows the manager's view of the player at once, not the "
+                           f"one without a manager ({own:.1%} differs)")
         j3 = shown("join3-1-status", "join3-2-club")
         check(j3 > 0.3, f"4 join3 reaches the club screen from Manager Status meanwhile ({j3:.0%} changed)")
-        cmp = shown("join3-5-compare-menu", "join3-6-compare")
-        check("(from 0x88c525)" in after and cmp > 0.15,
-              f"6 join3's Compare two chosen players gives the original's dialog, no box ({cmp:.0%} changed)")
+        for who, tag in (("join2", "4"), ("join3", "4"), ("join2", "8")):
+            cmp = shown(f"{who}-{tag}-menu", f"{who}-{tag}-compare")
+            ok = shown(f"{who}-{tag}-compare", f"{who}-{tag}-okay")
+            check(cmp > 0.15 and ok > 0.15, f"6 {who}'s Compare two chosen players ({'with' if tag == '8' else 'no'} "
+                                            f"manager) gives the original's dialog and Okay closes it "
+                                            f"({cmp:.0%}, {ok:.0%} changed)")
+        check("(from 0x88c525)" in after, "6 the host built the dialog for a channel with no manager without a box")
+        game = shown("join2-9-status", "join2-10-game")
+        cmp = shown("join2-11-manager", "join2-12-compare")
+        ok = shown("join2-12-compare", "join2-13-okay")
+        check(game > 0.3 and cmp > 0.15 and ok > 0.15,
+              f"7 in the game, join2's left bar item Compare two chosen players (0x434) gives the original's dialog and "
+              f"Okay closes it ({game:.0%}, {cmp:.0%}, {ok:.0%} changed)")
+        bars = [l.split("left bar ", 1)[1] for l in text(os.path.join(shots, "join3-stderr.txt")).splitlines()
+                if "left bar " in l]
+        in_game = [l for l in text(os.path.join(shots, "join2-stderr.txt")).splitlines()
+                   if "left bar " in l and "|Join Two|Competitions|" in l]
+        check(bars and not any("|Competitions|" in b for b in bars) and bool(in_game),
+              "8 the left bar of a guest with no manager has no manager's section (Add Manager, Chat, Exit Game), so "
+              "no item 0x434; join2's has it in the game")
         for name, p, _ in procs:
             check(p.returncode == 0, f"5 {name} ended with code {p.returncode}")
     print("guest profile run: " + ("PASS" if not failed else f"FAIL ({len(failed)})"))
