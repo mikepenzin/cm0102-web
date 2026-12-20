@@ -136,7 +136,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
           requireThat(kind==='submitted'?r.sent&&r.save?.done:!r.sent&&/^g:/.test(r.id),404);
           return {url:resource+'/download/'+await save('download',{family:grant.family,key,kind},60000)};
         });
-        reads(register,api?.(grant));
+        reads(register,api?.(grant),cloud,now);
         register('online','Current online game counts',{},async()=>{
           const r=await onlineRunning();requireThat(r.status===200,503);return r.body;
         });

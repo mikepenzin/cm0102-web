@@ -1,3 +1,4 @@
+import { SITTING_OUT_DAYS } from './draw.mjs';
 import { z } from 'zod';
 import { Readable } from 'node:stream';
 
@@ -8,7 +9,7 @@ export function panelApi(route,services){
     const url=new URL('/api/admin/'+path,'https://internal');
     if(!url.pathname.startsWith('/api/admin/'))throw Error('invalid path');
     const bytes=Buffer.isBuffer(data)?data:Buffer.from(JSON.stringify(data??{}));
-    const req=Object.assign(Readable.from([bytes]),{method,url:url.pathname+url.search,
+    const req=Object.assign(Readable.from([bytes]),{method,panelReadOnly:true,url:url.pathname+url.search,
       headers:{'x-cm':'1','content-length':String(bytes.length),'content-type':type,host:'internal'}});
     let status,result;
     const res={writeHead(n){status=n;},end(b){result=b?JSON.parse(String(b)):{};}};
@@ -53,7 +54,7 @@ function analytics({periods,cohorts,windows},days){
     firstWeek:n?due.reduce((a,c)=>a+c.w1*c.w1n,0)/n:null,
     mobileShare:total?devices.reduce((a,d)=>a+(['Phone','Tablet'].includes(d.name)?d.people:0),0)/total:null};
 }
-export function reads(register,api){
+export function reads(register,api,cloud,now){
   register('overview','Dashboard, attention and UTC comparisons. Null previous means incomplete history.',range,
     async({days})=>overview(await api('stats'),(await api('library').catch(()=>null))?.entries,days));
   register('insights','Funnel, engagement, features, retention, devices and acquisition.',range,
@@ -120,5 +121,20 @@ export function reads(register,api){
       sent:g.filter(r=>r.sent).length,keys:g.map(r=>r.key)})).sort((a,b)=>b.count-a.count);
     return {...result,items,groups,channels:counts(rows.map(r=>r.channel??'live')),crashes,
       limits:'Retained index only. Total and channel counts precede page text search. Chrome correlations and join causes are hypotheses. Crash aggregates are site-wide. Missing logs do not confirm success.'};
+  });
+  register('databases','List database metadata, missing cards, ZIP limits and availability.',{},()=>api('library'));
+  register('backgrounds','List background sets, publication and picture metadata.',{},()=>api('backgrounds'));
+  register('early','UTC availability and permanent restrictions.',{},async()=>{
+    const r=await api('early');return {...r,databases:(await api('library')).entries.filter(e=>e.early)};
+  });
+  register('draw','Current switches, participants, eligibility, winners, usage and registrations.',paging,async a=>{
+    const d=await api('draw'),entries=page(d.entries,a);
+    const recent=new Set(d.draws.filter(r=>r.winner&&now()-Date.parse(r.at)<SITTING_OUT_DAYS*day).map(r=>r.winner.sub));
+    const details=[];
+    for(const e of entries.items){
+      const plan=await cloud.planOfSub(e.sub).catch(()=>({readFailed:true}));
+      details.push({...e,eligible:recent.has(e.sub)?false:plan?.readFailed?null:!!plan&&!plan.admin&&plan.paidLevel!=='legend'});
+    }
+    return {...d,total:entries.total,next:entries.next,entries:details};
   });
 }

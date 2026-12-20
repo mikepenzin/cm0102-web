@@ -26,7 +26,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
 
-const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
+export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const GRACE_DAYS = 14;                // the original rules: a prize's cloud saves deleted this long after it ends
 // NEW_RULE_FROM (christmas.mjs): the first draw under the rule of 13 December 2026 (the record's month '2026-12': the

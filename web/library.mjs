@@ -129,7 +129,7 @@ export function createLibrary({ s3, presign = (m, k, o) => s3.presign?.(m, k, o)
     if (!id) {
       if (method === 'GET') {
         // Uploads that were never named (a page closed in between) go after a day.
-        for (const o of await s3.list('library/incoming/').catch(() => [])) if (Date.parse(o.modified) < Date.now() - 86400e3) await s3.delete(o.key).catch(() => {});
+        if (!req.panelReadOnly) for (const o of await s3.list('library/incoming/').catch(() => [])) if (Date.parse(o.modified) < Date.now() - 86400e3) await s3.delete(o.key).catch(() => {});
         send(res, 200, { entries: listed(await index(true)), max: MAX_LIBRARY_ZIP });
         return;
       }

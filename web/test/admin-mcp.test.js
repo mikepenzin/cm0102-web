@@ -120,3 +120,10 @@ test('investigate, report, attachment: evidence, redaction and one-time transfer
   assert.equal(await (await fetch(url,{headers})).text(),'save');
   assert.equal((await fetch(url,{headers})).status,409);
 });
+test('databases, backgrounds, early and draw: preserve metadata and restrictions',async t=>{
+  const {call}=await tools(t,async p=>({library:{entries:[{early:'2027-01-01'}]},backgrounds:{sets:[{pictures:[1]}]},early:{features:[{legends:true}],today:'2026-12-01'},draw:{entries:[{sub:'11'}],draws:[],newAccounts:{dec:2}}})[p],undefined,{cloud:{userOf:()=>({sub:'11',email:'admin@example.org'}),adminIdentity:async()=>({email:'admin@example.org'}),planOfSub:async()=>({admin:true})}});
+  assert.equal((await call('databases')).entries.length,1);
+  assert.equal((await call('backgrounds')).sets[0].pictures[0],1);
+  const early=await call('early');assert.ok(early.features[0].legends);assert.equal(early.databases.length,1);
+  const d=await call('draw');assert.equal(d.entries[0].eligible,false);assert.equal(d.newAccounts.dec,2);
+});
