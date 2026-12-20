@@ -62,3 +62,7 @@ and 9 language tables. Page text only, so a light pass. No findings.
   "móvil", de uses "Handy", fr uses tu ("rejoins"), and each uses the button's name as that table already does.
 - **Checks.** \`node test/i18n-check.mjs\` at 4fe6b751: all ok. Online-check is the author's (it passed for them).
 - **What can a player no longer see or do?** Nothing. One line is added.
+
+### Reviewer note (2026-12-20 10:35 UTC)
+
+In the follow-up above, each backslash before a backtick is a writing slip and should be ignored. For example, "\`takeArm\`" means `takeArm`. The content is unchanged.
