@@ -2452,7 +2452,11 @@ them and sends clicks. In the browser the network under it is new:
   block first on a typed address (`BOSMAN HELLO 1`, net_core.c) and waits for `BOSMAN OK`: the bridge waits 500 ms
   (`HELLO_WAIT_MS`) for a first byte, answers a join block itself (the password was checked at the arming; a browser
   host's version is never a computer's) and carries the game as a plain one (the player report of 19 December 2026:
-  the block was read as a malformed length and closed). Limits and deploy: `web/deploy/README.md`, "Joining from the
+  the block was read as a malformed length and closed). The relay's log has the stages, never an address, code or
+  ticket: `online pc: arming <outcome>` for each arming (ok, unknown_game, plain_not_allowed, pc_busy, wrong_password,
+  host_not_connected, …), `online pc: connection proxy …, arming ok, first silent|hello|data, upgrade ok|<refusal>,
+  closed [by the game|the relay|idle] after N ms` for each armed connection, and one line a minute counting the others
+  (no arming, a bad PROXY line, past the limits). Limits and deploy: `web/deploy/README.md`, "Joining from the
   PC game by address". Untested with a real 3.9.68 game.
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds

@@ -114,6 +114,16 @@ export class FrameReader {
 // idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones). armSeconds: an arming's length.
 export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxyProto = false, log = () => {},
   idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS }) {
+  // The stage log (20 December 2026: a player's "Unable to connect" could not be placed): one line for each armed
+  // connection when it ends, its stages and outcome only; the others (no arming, a bad or missing PROXY line, past the
+  // limits: mostly scans of port 6667) are counted and written as one line a minute. Never an address, code or ticket.
+  const strangers = { noArming: 0, badProxy: 0, limits: 0 };
+  function flushStageCounts() {
+    const parts = [[strangers.noArming, 'with no arming'], [strangers.badProxy, 'with a bad PROXY line'], [strangers.limits, 'past the limits']]
+      .filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
+    if (parts.length) log(`online pc: in the last minute: ${parts.join(', ')}`);
+    strangers.noArming = strangers.badProxy = strangers.limits = 0;
+  }
   const arms = new Map();                             // address -> { code, until }
   const counts = new Map();                           // address -> { since, arms, fails, minute, conns, open }
   let open = 0;
@@ -163,14 +173,19 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
   const server = net.createServer({ pauseOnConnect: false }, (sock) => {
     sock.on('error', () => {});
     sock.setNoDelay(true);
-    if (open >= maxConns) { sock.destroy(); return; }
+    if (open >= maxConns) { strangers.limits++; sock.destroy(); return; }
     open++;
     let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null;
+    const t0 = now(), st = { proxy: proxyProto ? 'none' : 'off', first: 'none', upgrade: 'none' };
+    let armed = false, stranger = null;
     const reader = new FrameReader();
     let head = Buffer.alloc(0), pending = [], pendingBytes = 0;
-    const end = () => {
+    // by: who ended it ('the game', 'the relay', 'idle'), or nothing (the bridge itself, after a refusal).
+    const end = (by) => {
       if (ended) return;
       ended = true;
+      if (armed) log(`online pc: connection proxy ${st.proxy}, arming ok, first ${st.first}, upgrade ${st.upgrade}, closed${typeof by === 'string' ? ` by ${by}` : ''} after ${Math.max(0, now() - t0)} ms`);
+      else if (stranger) strangers[stranger]++;
       open--;
       if (counted) counted.open--;
       clearTimeout(idle);
@@ -179,16 +194,17 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       sock.destroy();
       if (ws) { try { ws.readyState === WebSocket.CONNECTING ? ws.terminate() : ws.close(1000); } catch { /* closed */ } }
     };
-    const touch = () => { clearTimeout(idle); idle = setTimeout(end, idleMs); };
-    const proxyTimer = proxyProto ? setTimeout(end, proxyMs) : null;
+    const touch = () => { clearTimeout(idle); idle = setTimeout(() => end('idle'), idleMs); };
+    const proxyTimer = proxyProto ? setTimeout(() => { stranger = 'badProxy'; end(); }, proxyMs) : null;
     touch();
-    sock.on('close', end);
+    sock.on('close', () => end('the game'));
 
     function start(a, rest) {
       clearTimeout(proxyTimer);
       address = ipv4Of(a);
       // An address with no arming leaves no record (C192): it is closed before anything is counted for it.
-      if (!address || !arms.has(address)) return end();
+      if (!address || !arms.has(address)) { stranger = 'noArming'; return end(); }
+      stranger = 'limits';
       const c = countOf(address);
       if (!c) return end();
       const t = now();
@@ -198,21 +214,23 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       c.open++;
       counted = c;
       code = takeArm(address);                        // no arming: closed at once (C128)
-      if (!code) return end();
+      if (!code) { stranger = 'noArming'; return end(); }
+      stranger = null, armed = true;
       first = Buffer.alloc(0);                         // a join block, or the standard game (HELLO_TAG)
-      helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) openRelay(Buffer.alloc(0)); }, helloWaitMs);
+      helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) { st.first = 'silent'; openRelay(Buffer.alloc(0)); } }, helloWaitMs);
       if (rest.length) firstBytes(rest);
     }
     // The first bytes: a join block (whole, up to its empty line) or not one.
     function firstBytes(d) {
       first = Buffer.concat([first, d]);
       const tag = Buffer.from(HELLO_TAG, 'latin1'), n = Math.min(first.length, tag.length);
-      if (!first.subarray(0, n).equals(tag.subarray(0, n))) return openRelay(first);
+      if (!first.subarray(0, n).equals(tag.subarray(0, n))) { st.first = 'data'; return openRelay(first); }
       const stop = first.indexOf('\n\n', 0, 'latin1');
       if (stop < 0) return first.length > HELLO_MAX ? end() : undefined;
       if (stop + 2 > HELLO_MAX) return end();
       const rest = first.subarray(stop + 2);
       first = null;
+      st.first = 'hello';
       sock.write(HELLO_OK, 'latin1');
       openRelay(rest);
     }
@@ -220,10 +238,23 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       clearTimeout(helloTimer);
       first = null;
       const tk = ticket(code);
-      if (!tk) return end();
+      if (!tk) { st.upgrade = 'no_ticket'; return end(); }
       ws = new WebSocket(`${relayUrl()}/v1/games/${code}/relay?role=manager&ticket=${encodeURIComponent(tk)}`,
         { headers: { 'fly-client-ip': address }, maxPayload: 2 * 1024 * 1024 });
+      // A refused upgrade: the relay's error code (online.mjs MESSAGES: host_not_connected, bad_ticket, relay_full, …).
+      ws.on('unexpected-response', (req, res) => {
+        let body = '';
+        res.on('data', (d) => { if (body.length < 512) body += d; });
+        res.on('end', () => {
+          let e = null;
+          try { e = JSON.parse(body)?.error; } catch { /* not the relay's JSON */ }
+          st.upgrade = typeof e === 'string' && /^[a-z_]{1,32}$/.test(e) ? e : `http_${res.statusCode}`;
+          end();
+        });
+        res.on('error', () => end());
+      });
       ws.on('open', () => {
+        st.upgrade = 'ok';
         if (ended) return;
         for (const p of pending) ws.send(p);
         pending = [], pendingBytes = 0;
@@ -235,8 +266,8 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
         if (sock.writableLength > TO_GAME_QUEUE) return end();
         sock.write(data);
       });
-      ws.on('close', end);
-      ws.on('error', end);
+      ws.on('close', () => end('the relay'));
+      ws.on('error', () => end());
       if (rest.length) fromGame(rest);
     }
     function fromGame(chunk) {
@@ -257,7 +288,8 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       if (code) return;                               // between the arming's use and the relay: not reached
       head = Buffer.concat([head, d]);
       const p = parseProxyV1(head);
-      if (p.error) return end();
+      if (p.error) { stranger = 'badProxy'; return end(); }
+      st.proxy = 'ok';
       if (!p.wait) start(p.address, p.rest);
     });
     if (!proxyProto) start(sock.remoteAddress, Buffer.alloc(0));
@@ -265,10 +297,13 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
   server.maxConnections = maxConns + 10;
   const timer = setInterval(prune, 30000);
   timer.unref();
+  const stageTimer = setInterval(flushStageCounts, 60000);
+  stageTimer.unref();
 
   return {
     server, mayArm, armFailed, arm, armSeconds,
-    close() { clearInterval(timer); server.close(); },
+    close() { clearInterval(timer); clearInterval(stageTimer); server.close(); },
+    flushStageCounts,
     // Test hooks: counts only, no address.
     counts: () => ({ arms: arms.size, addresses: counts.size, open }),
   };

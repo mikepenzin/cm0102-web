@@ -495,9 +495,8 @@ test('stage log: an armed connection\'s stages, silent or with a join block, and
     await until(() => h.texts.filter((m) => m.t === 'open').length === 2, 'hello: joined');
     b.s.destroy();
     await until(() => pcLines(lines).filter((l) => l.includes('closed')).length === 2, 'its line');
-    h.ws.terminate();
-    await sleep(50);
     const c = await go(Buffer.alloc(0));
+    h.ws.terminate();                                  // the host drops in the first-byte wait (armed while it was there)
     await until(() => c.closed, 'no host');
     await until(() => pcLines(lines).filter((l) => l.includes('closed')).length === 3, 'its line');
     const conn = pcLines(lines).filter((l) => l.includes('closed'));
