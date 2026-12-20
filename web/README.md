@@ -2456,7 +2456,8 @@ them and sends clicks. In the browser the network under it is new:
   after 1 s) no longer costs the friend the arming: the bridge waits up to 2 s (`HOST_WAIT_MS`) for the host, the
   game's bytes held, and ends the connection if the game closed, changed its password or stopped taking PC friends. A
   game that closes drops its unused armings, so the address can arm another game at once. When the host ticks PC
-  friends while hosting, the page asks the site for a new PC pass first (the one of the registration may have run out
+  friends while hosting, the page asks the site for a new PC pass (beside the heartbeats, which never wait for it;
+  one with no answer in 15 s, `PC_PASS_TIMEOUT_MS`, is asked again) (the one of the registration may have run out
   after 6 hours), and what a registration carried is what counts as sent (the external review of 20 December 2026,
   `docs/research/external/2026-12-20-pc-join/`). The relay's log has the stages, never an address, code or
   ticket: `online pc: arming <outcome>` for each arming (ok, unknown_game, plain_not_allowed, pc_busy, wrong_password,

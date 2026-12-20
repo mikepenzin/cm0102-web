@@ -35,6 +35,9 @@ export async function fetchHostPass(fetch = globalThis.fetch?.bind(globalThis)) 
   return { error: 'unavailable' };
 }
 export const PING_MS = 30000, RETRY_MS = 60000, REPLAY_BYTES = 256 * 1024, WAKE_PONG_MS = 5000;
+// A PC pass request (the site's host pass, for pcAddress) that has not answered in this long is given up, and the next
+// heartbeat asks again (the owner, 20 December 2026: one that hung held the heartbeat, and the relay ended the game).
+export const PC_PASS_TIMEOUT_MS = 15000;
 // A host's reload is a pause (features.js online-reload-pause; docs/specs/2026-12-16-online-reload-pause.md): the page
 // that reloads closes its relay socket with CLOSE_HOST_RELOAD and sends no DELETE; the relay holds the game
 // RELOAD_HOLD_MS. A friend whose link ends with CLOSE_HOST_RESTARTED (the host is back with a fresh game) asks the
@@ -165,7 +168,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   // session that asked. A reply for a session that closed, or that a next game took the place of, changes nothing, and
   // an entry that such a reply made is deleted, so it neither stays in the lobby nor gives its code to the next game.
   const host = { state: STATE.NONE, code: '', token: '', refusal: '', game: null, sentPassword: null, sentPlain: null, sentPc: null,
-    busy: false, retryAt: 0, beatMs: 30000, timer: null, closed: false, session: 0, listPass: null, pcPass: null };
+    busy: false, retryAt: 0, beatMs: 30000, timer: null, closed: false, session: 0, listPass: null, pcPass: null, pcPassFresh: false, pcPassAsk: null };
   // Open games (features.js online-open-games). on: this hosted game is listed; at each new hosted game it is the
   // host's choice (choice, from the tick; it lasts until that game closes) or else cfg.listDefault(game) (the owner, 16
   // December 2026: listed by default; onlineui.js says when not). nick: optional, never an email; max: the limit of
@@ -239,7 +242,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   function newSession() {
     clearTimeout(host.timer);
     Object.assign(host, { session: ++sessions, state: STATE.NONE, code: '', token: '', refusal: '', busy: false, retryAt: 0,
-      closed: false, sentPassword: null, sentPlain: null, sentPc: null, timer: null });
+      closed: false, sentPassword: null, sentPlain: null, sentPc: null, timer: null, pcPassFresh: false, pcPassAsk: null });
   }
   function stateFields(g) {
     return { season: g.season, day: g.day, humanClubs: g.humanClubs, awayClubs: g.awayClubs ?? [], freeSeats: g.freeSeats,
@@ -301,20 +304,36 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     clearTimeout(host.timer);
     host.timer = setTimeout(beat, host.beatMs);
   }
+  // A new PC pass, asked beside the heartbeats, never in their way (the owner, 20 December 2026: a request that hung
+  // held the heartbeat, and the relay ends a game with no heartbeat for 90 s). One at a time; one with no answer in
+  // PC_PASS_TIMEOUT_MS is given up, and the next heartbeat asks again. A pass that comes is sent by the next heartbeat.
+  function askPcPass(sess) {
+    if (host.pcPassAsk) return;
+    const ask = {};
+    host.pcPassAsk = ask;
+    let timer = null;
+    const over = new Promise((resolve) => { timer = setTimeout(() => resolve(null), PC_PASS_TIMEOUT_MS); });
+    Promise.race([Promise.resolve().then(hostPass).catch(() => null), over]).then((got) => {
+      clearTimeout(timer);
+      if (host.pcPassAsk !== ask || stale(sess)) return;
+      host.pcPassAsk = null;
+      if (typeof got?.listPass === 'string') host.listPass = got.listPass;
+      if (typeof got?.pcPass === 'string') host.pcPass = got.pcPass, host.pcPassFresh = true;
+    });
+  }
   async function beat() {
     if (host.state !== STATE.OPEN || host.closed) return;
     const sess = host.session;
     // PC friends by address turned on: a new PC pass first. The one of the registration lasts 6 hours
     // (onlinepass.mjs PASS_SECONDS), and the relay leaves pcAddress off with one that ran out (C193; the external
     // review of 20 December 2026: a host who turned it on later had no friend able to join, and no word of it).
-    // No new pass (the site did not answer, review C213): pcAddress waits for the next heartbeat, still unsent.
+    // No new pass yet (asked, slow, or the site did not answer, review C213): pcAddress waits, still unsent, and this
+    // heartbeat goes all the same.
     let pcReady = true;
-    if (cfg.pcAddress && cfg.pcAddress !== host.sentPc) {
-      const got = await Promise.resolve().then(hostPass).catch(() => null);
-      if (stale(sess) || host.state !== STATE.OPEN || host.closed) return;
-      pcReady = typeof got?.pcPass === 'string';
-      if (pcReady) host.pcPass = got.pcPass;
-      if (typeof got?.listPass === 'string') host.listPass = got.listPass;
+    if (!cfg.pcAddress) host.pcPassFresh = false;      // unticked meanwhile: a later tick asks for its own
+    if (cfg.pcAddress && cfg.pcAddress !== host.sentPc && !host.pcPassFresh) {
+      askPcPass(sess);
+      pcReady = false;
     }
     const g = host.game, body = stateFields(g);
     if ((g.password ?? '') !== host.sentPassword) body.password = g.password ?? '';
@@ -330,7 +349,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       touchCode(g);
       if ('password' in body) host.sentPassword = body.password;
       if ('plainPc' in body) host.sentPlain = body.plainPc;
-      if ('pcAddress' in body) host.sentPc = body.pcAddress;
+      if ('pcAddress' in body) host.sentPc = body.pcAddress, host.pcPassFresh = false;   // a later turn-on asks again
       if (!wasOn && !listing.on && (listing.state === 'removing' || listing.state === 'stuck')) {   // the lobby let it go
         listing.n++, listing.state = 'off', listing.error = '';
         log('online: Open games: off (the heartbeat)');
