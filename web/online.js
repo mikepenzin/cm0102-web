@@ -307,16 +307,19 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     // PC friends by address turned on: a new PC pass first. The one of the registration lasts 6 hours
     // (onlinepass.mjs PASS_SECONDS), and the relay leaves pcAddress off with one that ran out (C193; the external
     // review of 20 December 2026: a host who turned it on later had no friend able to join, and no word of it).
+    // No new pass (the site did not answer, review C213): pcAddress waits for the next heartbeat, still unsent.
+    let pcReady = true;
     if (cfg.pcAddress && cfg.pcAddress !== host.sentPc) {
       const got = await Promise.resolve().then(hostPass).catch(() => null);
       if (stale(sess) || host.state !== STATE.OPEN || host.closed) return;
-      if (typeof got?.pcPass === 'string') host.pcPass = got.pcPass;
+      pcReady = typeof got?.pcPass === 'string';
+      if (pcReady) host.pcPass = got.pcPass;
       if (typeof got?.listPass === 'string') host.listPass = got.listPass;
     }
     const g = host.game, body = stateFields(g);
     if ((g.password ?? '') !== host.sentPassword) body.password = g.password ?? '';
     if (cfg.plainPc !== host.sentPlain) body.plainPc = cfg.plainPc;
-    if (cfg.pcAddress !== host.sentPc) Object.assign(body, pcFields());
+    if (cfg.pcAddress !== host.sentPc && pcReady) Object.assign(body, pcFields());
     // Open games: listed: true keeps the listing alive; false lets it go (online.mjs), so the moment the host unticks,
     // no heartbeat keeps the game listed even when the DELETE failed (the owner's report of 16 December 2026).
     const wasOn = listing.on;
