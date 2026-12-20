@@ -80,6 +80,23 @@ The serialization added for this fix has a problem of its own, C215 below.
 - **Test:** the probe above, asserting the second game's heartbeats reach the relay (or that the game is still open
   after 90 s on the relay's clock, as in the 7c02dda7 test).
 
+### Fix agent answer
+
+Fixed. Tests first (fa4e43c3, onlinepage.test.js, both failing at 901752b9):
+- "C215: a heartbeat that never answers does not stop the next hosted game's heartbeats": the first heartbeat hangs for
+  good (a fetch that ignores the abort), lobbyClose, host again; the relay's clock moves 150 s; the new game must still
+  be open.
+- "C215: a heartbeat that hangs is given up, and the next ones keep the same game open": the same game, 150 s.
+
+The fix (a9449b23, web/online.js):
+- `host.beating` is the session whose heartbeat is on its way, cleared in `finally` only if it still matches, and reset
+  (with `beatAgain`) in `newSession()`; a beat of an old session that ends late changes nothing. `askPcPass`'s "beat
+  now" checks the same.
+- Each heartbeat has its own limit, `BEAT_TIMEOUT_MS` (20 s, inside the 30 s between heartbeats and the relay's 90 s):
+  an AbortController aborts the fetch, and a race gives the heartbeat up even where the fetch ignores the abort.
+
+Checks: npm test 1060 pass, 0 fail; online-check.mjs all ok; phonehost-check.mjs all ok.
+
 ## The orchestrator's questions
 
 - **The in-flight pass against unticks, re-ticks, leave/close and re-host:**
