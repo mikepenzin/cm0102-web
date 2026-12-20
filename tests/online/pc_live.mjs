@@ -1,5 +1,5 @@
 // Opt-in check for a disposable browser-hosted game. See pc_join.md.
-// No host token, port probe, retries or clicks. One arm and one TCP connection.
+// No host token, port probe, retries or clicks. Use --arm-only for a real game, or --live to dial once.
 import net from 'node:net';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,7 +12,7 @@ const site = 'https://cm0102.app';
 const hello = 'BOSMAN HELLO 1\nversion=0.8.1\npassword=\ndisplay=classic\n\n';
 
 // For tests, inject the HTTP transport and dialer. The CLI has no arbitrary target option.
-export async function checkJoin({ code, password = '', mode = 'standard', request = fetch,
+export async function checkJoin({ code, password = '', mode = 'standard', armOnly = false, request = fetch,
   dial = (host) => net.connect({ host, port: PC_PORT, family: 4 }), timeout = 20000 }) {
   if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(code ?? '')) throw Error('invalid test game code');
   if (!['standard', 'bosman'].includes(mode)) throw Error('invalid client mode');
@@ -30,6 +30,7 @@ export async function checkJoin({ code, password = '', mode = 'standard', reques
       throw Error('arming failed: ' + reason);
     }
     if (a.address !== info.address) throw Error('relay changed during arming');
+    if (armOnly) return { address: a.address };
     const started = performance.now();
     const socket = dial(a.address);
     let stage = 'TCP connect';
@@ -72,14 +73,16 @@ export async function checkJoin({ code, password = '', mode = 'standard', reques
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  if (process.argv[2] !== '--live' || !process.env.CM_TEST_GAME) {
-    console.error('Requires a disposable CM_TEST_GAME and --live [standard|bosman]. See tests/online/pc_join.md.');
+  const armOnly = process.argv[2] === '--arm-only' && process.argv.length === 3;
+  if ((!armOnly && process.argv[2] !== '--live') || !process.env.CM_TEST_GAME) {
+    console.error('Requires a disposable CM_TEST_GAME and either --arm-only or --live [standard|bosman]. See tests/online/pc_join.md.');
     process.exitCode = 2;
   } else {
     try {
       const result = await checkJoin({ code: process.env.CM_TEST_GAME.trim().toUpperCase(),
-        password: process.env.CM_TEST_PASSWORD, mode: process.argv[3] });
-      console.log('PASS: received reset through draw', result);
+        password: process.env.CM_TEST_PASSWORD, armOnly, mode: process.argv[3] });
+      if (armOnly) console.log('Armed for the game at', result.address);
+      else console.log('PASS: received reset through draw', result);
     } catch (e) {
       console.error(/^(invalid |test game |arming failed: |relay changed |TCP connect |Bosman reply |first screen )/.test(e.message)
         ? e.message : 'PC join check failed');
