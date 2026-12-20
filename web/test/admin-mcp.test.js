@@ -75,3 +75,26 @@ test('SDK call and staging, cookie alone, ordinary player and wrong Origin',asyn
   f.admins.clear();
   assert.equal((await f.post('/oauth/authorize',{},'admin')).status,403);
 });
+async function tools(t,api,scope,opts={}){
+  const f=await fixture(t,{api:()=>api,...opts}), tok=await f.login(scope), client=await f.connect(tok.access_token);
+  const call=async(name,args={})=>{
+    const r=await client.callTool({name,arguments:args});
+    assert.ok(!r.isError,r.content[0].text);return JSON.parse(r.content[0].text);
+  };
+  return {...f,call,client,tok};
+}
+const seed={at:'2026-01-15T00:00:00Z',accountsOn:true,totals:{people:2,hours:4,allowed30:3,declined30:1},
+  people:[{id:'g:11',kind:'account',plan:{level:'legend'},email:'alice@example.org'},{id:'a:1',account:'g:11'}],
+  days:[{day:'2026-01-15',active:7,seconds:3600,new:1,reports:2}],
+  reports:[{id:'g:11',at:'2026-01-15T00:00:00Z',key:'k',message:'oops',sent:true}],
+  insights:{periods:{7:{features:[],funnel:[{people:4},{people:1}],devices:{cls:[{name:'Phone',people:2}]}}},cohorts:[{w1:.5,w1n:4},{w1:null}]}};
+test('overview and insights: UTC zero fill, levels, attention, comparison, funnel, devices and cohorts',async t=>{
+  const {call}=await tools(t,async path=>path==='library'?{entries:[{}]}:seed);
+  for(const days of [7,30,90]){
+    const d=await call('overview',{days});
+    assert.equal(d.daily.length,days);assert.equal(d.current.hours,1);assert.equal(d.previous,null);
+    assert.equal(d.members,1);assert.equal(d.consent,.75);assert.equal(d.attention.missingCards,1);
+  }
+  const i=await call('insights',{days:7});
+  assert.equal(i.biggestDrop.share,.75);assert.equal(i.mobileShare,1);assert.equal(i.firstWeek,.5);
+});

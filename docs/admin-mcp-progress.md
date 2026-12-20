@@ -4,7 +4,7 @@ The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase statu
 
 1. Verified inventory baseline. Inspected CLAUDE, glossary, web README, web-checks, admin.html and server, authentication, storage and domain modules at a9449b2346fa1fff8cdd369734a55e82037b9520. Checked 117 mapped behaviors across nine tabs and resolved each UI symbol against source. Final completeness audit pending.
 2. Implemented. 2 SDK and OAuth tests passed. Production staging and full boundary matrix pending | OAuth discovery, Google session consent, PKCE, rotation, revoke, issuer isolation, scope and account checks, SDK HTTP transport, rate limiting, audit, redaction and staging. Run local adversarial tests and SDK calls.
-3. Pending | Overview and Insights rows. Compare charts and funnel arithmetic on seeded fixtures.
+3. Implemented. 3 SDK tests passing. UTC periods, distribution, funnel and weighted retention checked | Overview and Insights rows. Compare charts and funnel arithmetic on seeded fixtures.
 4. Pending | People, backups and Members reads. Verify sorting, links and paging.
 5. Pending | Errors reads and exports, correlation, online counts and restricted transfers. Verify sanitization and evidence limits.
 6. Pending | Library, Backgrounds, Early and Draw reads. Verify projections.

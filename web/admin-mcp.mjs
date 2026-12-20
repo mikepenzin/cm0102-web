@@ -1,3 +1,4 @@
+import { reads } from './admin-tools.mjs';
 // Stateless HTTP. Grants and one-time claims are shared by all instances of one issuer.
 import { createHash, randomBytes } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -27,7 +28,7 @@ export function sanitize(value){
       .replace(/(?:bearer\s+|(?:authorization|cookie|password|token|secret|api[_-]?key)\s*[:=]\s*)[^\r\n]*/gi,'[redacted]');
   }));
 }
-export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,log=console.log,onlineRunning}){
+export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,log=console.log,api,onlineRunning}){
   const base=new URL(origin);
   requireThat(base.origin===origin && (base.protocol==='https:'||['localhost','127.0.0.1'].includes(base.hostname)));
   const resource=origin+'/mcp/admin', metadata=origin+'/.well-known/oauth-protected-resource/mcp/admin';
@@ -109,6 +110,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
             }
           });
         };
+        reads(register,api?.(grant));
         register('online','Current online game counts',{},async()=>{
           const r=await onlineRunning();requireThat(r.status===200,503);return r.body;
         });
