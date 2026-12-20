@@ -58,4 +58,31 @@ export function reads(register,api){
     async({days})=>overview(await api('stats'),(await api('library').catch(()=>null))?.entries,days));
   register('insights','Funnel, engagement, features, retention, devices and acquisition.',range,
     async({days})=>analytics((await api('stats')).insights,days));
+  const paging={offset:z.int().min(0).default(0),limit:z.int().min(1).max(100).default(50)};
+  const search=z.string().max(256).default('');
+  const page=(rows,{offset,limit})=>({total:rows.length,items:rows.slice(offset,offset+limit),next:offset+limit<rows.length?offset+limit:null});
+  const sub=z.string().regex(/^[\w-]{1,64}$/);
+  register('people','Search people, account activity, linked browsers and entitlements.',{
+    ...paging,search,showLinked:z.boolean().default(false),kind:z.enum(['all','account','anon','week','errors',...levels]).default('all'),
+    sort:z.enum(['first','last','seconds','sessions','days','sets','saves','reports','plan','who']).default('last'),
+    ascending:z.boolean().default(false)
+  },async a=>{
+    const {people,at,reports}=await api('stats');
+    const linked=Map.groupBy(people.filter(p=>p.account),p=>p.account);
+    const rows=people.filter(p=>(a.showLinked||!p.account)&&[p.email,p.name,p.id,p.browser].join(' ').toLowerCase().includes(a.search.trim().toLowerCase()));
+    const kinds={all:()=>true,account:p=>p.kind==='account',anon:p=>p.kind!=='account',week:p=>p.last>=Date.parse(at)-7*day,errors:p=>p.reports>0,
+      ...Object.fromEntries(levels.map(l=>[l,p=>level(p)===l]))};
+    const key=p=>a.sort==='who'?(p.email||p.id).toLowerCase():['saves','sets'].includes(a.sort)?p[a.sort]?.n??0:
+      a.sort==='plan'?(level(p)?1+2*levels.indexOf(level(p))+Number(!!p.plan?.paidLevel):0):p[a.sort]??'';
+    const r=page(rows.filter(kinds[a.kind]).sort((x,y)=>(key(x)<key(y)?-1:key(x)>key(y)?1:0)*(a.ascending?1:-1)),a);
+    return {...r,counts:Object.fromEntries(Object.entries(kinds).map(([k,fn])=>[k,rows.filter(fn).length])),
+      items:r.items.map(p=>({...p,level:level(p),linked:linked.get(p.id)??[],recentReports:reports.filter(x=>x.id===p.id)}))};
+  });
+  register('members','Buy Me a Coffee levels, links and webhook status.',{...paging,search},async a=>{
+    const {members,...status}=await api('members');
+    const seen=new Map((await api('stats')).people.filter(p=>p.email).map(p=>[p.email.toLowerCase(),p]));
+    const r=page(members.filter(m=>m.email.toLowerCase().includes(a.search.toLowerCase())),a);
+    return {...status,...r,items:r.items.map(m=>({...m,signedIn:seen.get(m.email.toLowerCase())??null}))};
+  });
+  register('backups','Deleted cloud file backups by account sub without g: prefix.',{sub},({sub})=>api('backups?sub='+sub));
 }

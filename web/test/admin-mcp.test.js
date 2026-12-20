@@ -98,3 +98,11 @@ test('overview and insights: UTC zero fill, levels, attention, comparison, funne
   const i=await call('insights',{days:7});
   assert.equal(i.biggestDrop.share,.75);assert.equal(i.mobileShare,1);assert.equal(i.firstWeek,.5);
 });
+test('people, members, backups: filters, linked identities, paging and entitlement',async t=>{
+  const {call}=await tools(t,async p=>p==='stats'?seed:p==='members'?{members:[{email:'alice@example.org'}]}:{backups:[p]});
+  const r=await call('people',{kind:'legend',search:'alice',sort:'plan'});
+  assert.equal(r.items[0].linked[0].id,'a:1');assert.equal(r.total,1);
+  assert.equal((await call('people',{showLinked:true,offset:1})).items.length,1);
+  assert.equal((await call('members')).items[0].signedIn.id,'g:11');
+  assert.deepEqual((await call('backups',{sub:'11'})).backups,['backups?sub=11']);
+});
