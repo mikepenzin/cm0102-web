@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOnline as createRelay } from '../online.mjs';
-import { signPass, signPcPass } from '../onlinepass.mjs';
+import { PASS_SECONDS, signPass, signPcPass } from '../onlinepass.mjs';
 import { createOnline, fetchHostPass, STATE, LH, RJ, NT, RETRY_MS } from '../online.js';
 
 const SECRET = 'a-test-secret-of-some-length';
@@ -605,4 +605,82 @@ test('the invited game is no longer in the list: the page is told, once per answ
     await until(() => j.lobbyGameTake(false));
     assert.deepEqual(gone, ['ZZZZZZZZ']);
   } finally { s.stop(); }
+});
+
+// The external review of 20 December 2026 (docs/research/external/2026-12-20-pc-join/, "Two earlier ways the invitation
+// can go missing"). Heartbeats here every 50 ms (the page's own timer, made short), not 30 s.
+async function pcRelay() {
+  const relay = createRelay({ secret: SECRET, origins: [], trustProxy: false, log: () => {}, pc: { address: '203.0.113.7', arm: 'https://pc.example' } });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  return { relay, base: `http://127.0.0.1:${relay.server.address().port}` };
+}
+const quickBeats = (f, ms) => setTimeout(f, ms >= 5000 ? 50 : ms);
+
+test('a host that turns on PC friends by address once its PC pass ran out sends a new one (pcAddress is taken)', async () => {
+  const { relay, base } = await pcRelay();
+  // The site's passes, signed so that they run out 1.5 s after they are given (PASS_SECONDS, 6 hours, has passed).
+  const old = () => Date.now() - PASS_SECONDS * 1000 + 1500;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: async () => ({ pass: signPass(SECRET, 'g1', old()), pcPass: signPcPass(SECRET, 'g1', old()) }) });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    await new Promise((r) => setTimeout(r, 1700));      // the PC pass of the registration has run out
+    h.configure({ pcAddress: true });
+    let seen = false;
+    for (let i = 0; i < 60 && !seen; i++) { seen = (await j.pcGame(code))?.pcAddress === true; if (!seen) await new Promise((r) => setTimeout(r, 50)); }
+    assert.equal(seen, true, 'the relay offers it: the page asked the site for a new PC pass');
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
+
+test('PC friends turned on while the registration is on its way are sent on the next heartbeat', async () => {
+  const { relay, base } = await pcRelay();
+  let h;
+  h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    // The page's box changes just after the registration left (the relay's address came in meanwhile, onlineui.js).
+    hostPass: async () => { globalThis.setTimeout(() => h.configure({ pcAddress: true }), 0); return { pass: signPass(SECRET, 'g1'), pcPass: signPcPass(SECRET, 'g1') }; } });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    let seen = false;
+    for (let i = 0; i < 60 && !seen; i++) { seen = (await j.pcGame(code))?.pcAddress === true; if (!seen) await new Promise((r) => setTimeout(r, 50)); }
+    assert.equal(seen, true, 'what the registration carried is what was sent');
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
+
+// Review C213: the site's answer for a new PC pass did not come (a deploy, no network): the heartbeat leaves pcAddress
+// out and the next one tries again, rather than sending the old pass and counting pcAddress as sent.
+test('C213: a new PC pass that does not come once is asked again on the next heartbeat', async () => {
+  const { relay, base } = await pcRelay();
+  const old = () => Date.now() - PASS_SECONDS * 1000 + 1500;
+  let calls = 0;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: async () => {
+      calls++;
+      if (calls === 1) return { pass: signPass(SECRET, 'g1', old()), pcPass: signPcPass(SECRET, 'g1', old()) };
+      if (calls === 2) throw new Error('the site did not answer');
+      return { pass: signPass(SECRET, 'g1'), pcPass: signPcPass(SECRET, 'g1') };
+    } });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    await new Promise((r) => setTimeout(r, 1700));      // the registration's PC pass has run out
+    h.configure({ pcAddress: true });
+    let seen = false;
+    for (let i = 0; i < 60 && !seen; i++) { seen = (await j.pcGame(code))?.pcAddress === true; if (!seen) await new Promise((r) => setTimeout(r, 50)); }
+    assert.equal(seen, true, 'the next heartbeat had a fresh PC pass');
+    assert.ok(calls >= 3);
+  } finally { h.stop(); j.stop(); relay.close(); }
 });

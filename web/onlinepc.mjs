@@ -70,6 +70,12 @@ export const HELLO_TAG = 'BOSMAN HELLO 1\n';
 export const HELLO_OK = 'BOSMAN OK\n';
 export const HELLO_MAX = 256;
 export const HELLO_WAIT_MS = 500;
+// The host page's relay socket can drop during that wait; the page connects again after 1 s (online.js). The relay then
+// refuses a new manager (host_not_connected) and the arming is already used, so the PC game was closed (the external
+// review of 20 December 2026, finding 1; before b77fe209a the manager's socket opened at once). The bridge waits up to
+// HOST_WAIT_MS for the host, asking every HOST_POLL_MS, and holds the game's bytes meanwhile (the socket is paused).
+export const HOST_WAIT_MS = 2000;
+export const HOST_POLL_MS = 100;
 
 // The address as the PC game connects from it: an IPv4 address in dotted text, or null (IPv6 cannot be the game's).
 export function ipv4Of(address) {
@@ -112,7 +118,9 @@ export class FrameReader {
 // ticket(code): a plain ticket for the game (online.mjs), or null when the game is gone or takes no PC friends now.
 // relayUrl(): the relay's own WebSocket address (ws://127.0.0.1:<port>). proxyProto: read the PROXY line first (on Fly).
 // idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones). armSeconds: an arming's length.
-export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxyProto = false, log = () => {},
+// hostOf(code): at the arming's use, a function that says whether that game's host may take the connection now:
+// 'ready', 'away' (its relay socket is not there now) or 'gone' (the game closed, or no longer takes this connection).
+export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready', now = () => Date.now(), proxyProto = false, log = () => {},
   idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS }) {
   // The stage log (20 December 2026: a player's "Unable to connect" could not be placed): one line for each armed
   // connection when it ends, its stages and outcome only; the others (no arming, a bad or missing PROXY line, past the
@@ -163,6 +171,11 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
     arms.set(address, { code, until: t + armSeconds * 1000 });
     return true;
   }
+  // A game that closed: its unused armings go with it, so the address may arm another game at once (finding 2 of the
+  // external review: since 7af7ef0d0 an arming lasts 10 minutes). Counts stay.
+  function forgetGame(code) {
+    for (const [a, r] of arms) if (r.code === code) arms.delete(a);
+  }
   function takeArm(address) {
     const r = arms.get(address);
     arms.delete(address);
@@ -175,7 +188,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
     sock.setNoDelay(true);
     if (open >= maxConns) { strangers.limits++; sock.destroy(); return; }
     open++;
-    let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null;
+    let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null, host = null;
     const t0 = now(), st = { proxy: proxyProto ? 'none' : 'off', first: 'none', upgrade: 'none' };
     let armed = false, stranger = null;
     const reader = new FrameReader();
@@ -216,6 +229,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       code = takeArm(address);                        // no arming: closed at once (C128)
       if (!code) { stranger = 'noArming'; return end(); }
       stranger = null, armed = true;
+      host = hostOf(code);
       first = Buffer.alloc(0);                         // a join block, or the standard game (HELLO_TAG)
       helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) { st.first = 'silent'; openRelay(Buffer.alloc(0)); } }, helloWaitMs);
       if (rest.length) firstBytes(rest);
@@ -234,9 +248,18 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       sock.write(HELLO_OK, 'latin1');
       openRelay(rest);
     }
-    function openRelay(rest) {
+    function openRelay(rest, waited = 0) {
       clearTimeout(helloTimer);
+      if (ended) return;
       first = null;
+      const state = host();
+      if (state === 'gone') { st.upgrade = 'host_gone'; return end(); }
+      if (state === 'away') {                         // its host is reconnecting: wait a little, the game's bytes held
+        if (waited >= HOST_WAIT_MS) { st.upgrade = 'host_away'; return end(); }
+        sock.pause();
+        helloTimer = setTimeout(() => openRelay(rest, waited + HOST_POLL_MS), HOST_POLL_MS);
+        return;
+      }
       const tk = ticket(code);
       if (!tk) { st.upgrade = 'no_ticket'; return end(); }
       ws = new WebSocket(`${relayUrl()}/v1/games/${code}/relay?role=manager&ticket=${encodeURIComponent(tk)}`,
@@ -269,6 +292,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
       ws.on('close', () => end('the relay'));
       ws.on('error', () => end());
       if (rest.length) fromGame(rest);
+      if (!ended && sock.isPaused()) sock.resume();
     }
     function fromGame(chunk) {
       let packets;
@@ -301,7 +325,7 @@ export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxy
   stageTimer.unref();
 
   return {
-    server, mayArm, armFailed, arm, armSeconds,
+    server, mayArm, armFailed, arm, forgetGame, armSeconds,
     close() { clearInterval(timer); clearInterval(stageTimer); server.close(); },
     flushStageCounts,
     // Test hooks: counts only, no address.

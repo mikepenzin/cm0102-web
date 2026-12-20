@@ -450,6 +450,83 @@ test('a PC Bosman Edition by address: a join block that never ends, or too long,
   } finally { s.stop(); }
 });
 
+// The external review of 20 December 2026 (docs/research/external/2026-12-20-pc-join/, finding 1): since b77fe209a the
+// bridge opens the manager's WebSocket only after the 500 ms first-byte wait. A host page whose relay socket drops in that
+// window (it reconnects after 1 s, online.js) had the upgrade refused (host_not_connected): the arming was used up and
+// the PC game's connection closed. The bridge now waits a short while for the host to be back.
+test('a host that drops during the first-byte wait and is back within 2 s still gets the PC game', async () => {
+  const s = await start({ limits: { helloWaitMs: 150 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
+    const pc = await s.game();
+    await until(() => s.online.pc.counts().arms === 0, 'the arming is taken');
+    h.ws.terminate();
+    await sleep(300);                                  // the first-byte wait is over with no host
+    assert.equal(pc.closed, false, 'the PC game waits for its host');
+    const p = pkt('CLICK 1');
+    pc.s.write(p);                                     // bytes meanwhile are kept, not lost
+    const back = await s.host(g.code, g.hostToken);
+    await until(() => back.texts.length === 1 && back.bytes.length === 1 + p.length, 'one channel, its bytes');
+    assert.deepEqual(back.texts[0], { t: 'open', ch: 0, plain: true });
+    assert.deepEqual(back.bytes, Buffer.concat([Buffer.from([0]), p]));
+    back.ws.send(Buffer.concat([Buffer.from([0]), pkt('SCREEN')]));
+    await until(() => pc.got.equals(pkt('SCREEN')), 'the screen');
+    pc.s.end();
+    back.ws.terminate();
+  } finally { s.stop(); }
+});
+
+test('the wait for the host is short: a host that stays away, or turns PC friends off, ends the PC game\'s connection', async () => {
+  for (const off of [false, true]) {
+    const s = await start({ limits: { helloWaitMs: 150 } });
+    try {
+      const g = await s.register({ plainPc: true, pcAddress: true });
+      const h = await s.host(g.code, g.hostToken);
+      await s.call('POST', `/v1/games/${g.code}/pc`, {});
+      const pc = await s.game();
+      await until(() => s.online.pc.counts().arms === 0, 'the arming is taken');
+      h.ws.terminate();
+      const t0 = Date.now();
+      if (off) {
+        await sleep(250);
+        assert.equal((await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false }, { Authorization: `Bearer ${g.hostToken}` })).status, 200);
+        const back = await s.host(g.code, g.hostToken);
+        await until(() => pc.closed, 'turned off: closed');
+        assert.equal(back.texts.length, 0, 'no channel opened');
+        back.ws.terminate();
+      } else {
+        await until(() => pc.closed, 'closed after the wait');
+        assert.ok(Date.now() - t0 < 3000, 'within about 2 s');
+      }
+    } finally { s.stop(); }
+  }
+});
+
+// Finding 2: an unused arming for a game that closed held the address for that game for the whole arming (10 minutes
+// since 7af7ef0d0): arming a new game from the same address gave pc_busy. A closed game's armings go with it.
+test('a closed game\'s unused arming does not hold the address for another game', async () => {
+  let skew = 0;
+  const s = await start({ limits: { now: () => Date.now() + skew } });
+  try {
+    const a = await s.register({ plainPc: true, pcAddress: true });
+    const b = await s.register({ plainPc: true, pcAddress: true });
+    const ha = await s.host(a.code, a.hostToken);
+    const hb = await s.host(b.code, b.hostToken);
+    assert.equal((await s.call('POST', `/v1/games/${a.code}/pc`, {})).status, 200);
+    assert.equal((await s.call('POST', `/v1/games/${b.code}/pc`, {})).body.error, 'pc_busy', 'a live game keeps its arming');
+    ha.ws.close(1000);                                 // game A stops hosting
+    await sleep(50);
+    skew = 3 * 60 * 1000;
+    assert.equal((await s.call('POST', `/v1/games/${b.code}/pc`, {})).status, 200, 'B may be armed now');
+    const pc = await s.game();
+    await until(() => hb.texts.some((m) => m.t === 'open' && m.plain), 'the PC game joins B');
+    pc.s.end();
+    hb.ws.terminate();
+  } finally { s.stop(); }
+});
+
 // The stage log (the orchestrator, 20 December 2026: a player's "Unable to connect" could not be placed). One line per
 // arming and per armed connection, stages and outcomes only; connections with no arming or a bad PROXY line (scans of
 // port 6667) are counted and written as one line a minute. Never an address, code, ticket or password.
@@ -502,7 +579,8 @@ test('stage log: an armed connection\'s stages, silent or with a join block, and
     const conn = pcLines(lines).filter((l) => l.includes('closed'));
     assert.match(conn[0], /^online pc: connection proxy ok, arming ok, first silent, upgrade ok, closed by the game after \d+ ms$/);
     assert.match(conn[1], /^online pc: connection proxy ok, arming ok, first hello, upgrade ok, closed by the game after \d+ ms$/);
-    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_not_connected, closed after \d+ ms$/);
+    // Since the host wait (finding 1): its host stayed away for the whole wait.
+    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_away, closed after \d+ ms$/);
     clean(lines, g);
   } finally { s.stop(); }
 });
@@ -520,5 +598,25 @@ test('stage log: connections with no arming, a bad PROXY line or past the rate a
     s.online.pc.flushStageCounts();
     assert.deepEqual(pcLines(lines), ['online pc: in the last minute: 3 with no arming, 1 with a bad PROXY line']);
     clean(lines, g);
+  } finally { s.stop(); }
+});
+
+// The host wait's own exits say why in the stage log (the reviewer's merge note): host_away (the wait ran out) and
+// host_gone (the game closed, its password changed, or it stopped taking PC friends), never "upgrade none".
+test('stage log: a connection the host wait ends says host_gone', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t), limits: { helloWaitMs: 150 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    const pc = await s.game();
+    await until(() => s.online.pc.counts().arms === 0, 'the arming is taken');
+    h.ws.terminate();
+    await sleep(250);
+    await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false }, { Authorization: `Bearer ${g.hostToken}` });
+    await until(() => pc.closed, 'turned off: closed');
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    assert.match(pcLines(lines).find((l) => l.includes('closed')), /upgrade host_gone, closed after \d+ ms$/);
   } finally { s.stop(); }
 });
