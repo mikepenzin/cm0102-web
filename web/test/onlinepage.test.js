@@ -739,3 +739,48 @@ test('a PC pass request that hangs is given up after a while and asked again; pc
     assert.ok(calls >= 3);
   } finally { h.stop(); j.stop(); relay.close(); }
 });
+
+// Review C214: a pass that came was sent only on the next scheduled heartbeat, up to 30 s later. The page beats at once
+// when it comes (never beside a heartbeat on its way). Heartbeats here every 2 s.
+test('C214: a PC pass that comes is sent at once, not a heartbeat later', async () => {
+  const { relay, base } = await pcRelay();
+  let calls = 0, asked = 0;
+  const h = createOnline({ base, version: 'r100', setTimeout: (f, ms) => setTimeout(f, ms >= 5000 ? 2000 : ms), log: () => {},
+    hostPass: async () => { if (++calls > 1) asked = Date.now(); return { pass: signPass(SECRET, 'g1'), pcPass: signPcPass(SECRET, 'g1') }; } });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    h.configure({ pcAddress: true });
+    await until(() => asked > 0, 5000);                // the heartbeat that asks for the pass
+    let seenAt = 0;
+    for (let i = 0; i < 120 && !seenAt; i++) { if ((await j.pcGame(code))?.pcAddress === true) seenAt = Date.now(); else await new Promise((r) => setTimeout(r, 25)); }
+    assert.ok(seenAt, 'pcAddress went on');
+    assert.ok(seenAt - asked < 1000, `on at once, not at the next heartbeat (${seenAt - asked} ms)`);
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
+
+// The reviewer's note with C214: a pass request given up is aborted, so a hung fetch ends.
+test('a PC pass request given up is aborted (its signal)', async () => {
+  const { relay, base } = await pcRelay();
+  let calls = 0, signal = null;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: (o) => { if (++calls === 1) return Promise.resolve({ pass: signPass(SECRET, 'g1') }); signal ??= o?.signal ?? null; return new Promise(() => {}); } });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    h.configure({ pcAddress: true });
+    await until(() => calls >= 2);
+    assert.ok(signal, 'the request has a signal');
+    await until(() => signal.aborted, 3000);
+  } finally { h.stop(); relay.close(); }
+  // fetchHostPass passes it on to fetch.
+  let given = null;
+  const ac = new AbortController();
+  await fetchHostPass(async (url, o) => { given = o.signal; throw new Error('aborted'); }, { signal: ac.signal });
+  assert.equal(given, ac.signal);
+});
