@@ -31,6 +31,24 @@ link_ui_check. Normal pass with a privacy focus. One finding.
   ServerName::try_from("online.cm0102.app"), presented: vec!["portal.example.net".into()] })`, asserting that the
   detail doesn't contain "portal.example.net" or "cm0102.app". It fails at 1cb047d9.
 
+### Fix agent answer
+
+Fixed in 0cdc79d5, with the test first: `a_certificate_for_another_name_names_no_host` did not compile before the change
+(no `cause_text`), and it checks the text both on its own and inside an io error.
+- lobby.rs `cause_text`: when the chain holds a `rustls::Error`, the detail is `tls_text(e)`, never its Display:
+  - for a certificate: "invalid certificate (<why>)", where <why> is not valid for this name, unknown issuer, expired,
+    not valid yet, revoked, bad signature, bad encoding, not for a server, or other;
+  - for a corrupt message: "received corrupt message (<InvalidMessage variant>)";
+  - for an alert: "alert received (<AlertDescription>)";
+  - "no certificate presented";
+  - otherwise "tls error".
+  None of these variant names carries data. Every other cause keeps the earlier text, with words holding "://"
+  removed.
+- Test: a NotValidForNameContext for online.cm0102.app, presenting portal.example.net and 10.1.2.3, gives exactly
+  "invalid certificate (not valid for this name)", with no "cm0102", "example", "portal" or "10.1.2.3".
+- Run: cargo test -p link-core (38 passed), clippy (no warnings), link_e2e and link_ui_check (all steps).
+  desktop/README is updated.
+
 ## The orchestrator's questions
 
 - **Can an address, game code, ticket, password or file name reach the window detail or the log?** Except for C212's
