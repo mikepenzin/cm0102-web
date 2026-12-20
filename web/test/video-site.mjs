@@ -36,6 +36,14 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
       try { return await fetch(upstream + path, { redirect: 'manual' }); } catch (e) { if (n > 3) throw e; await new Promise((r) => setTimeout(r, 1000 * (n + 1))); }
     }
   };
+  // The cache: a request with a query (the game's files and the engine carry their version in it: files.json `v`,
+  // `version`) is kept in cacheDir for good; everything else (index.html, the page's scripts and styles, version.json) is
+  // kept in a folder of the live site's release (/version.json), so a new release is fetched again and an old page
+  // never meets new scripts (the films stopped on a black canvas when index.html was a few days old: 20 December 2026).
+  let release = 'unknown';
+  try { release = String((await (await fetchUp('/version.json')).json()).release ?? 'unknown').replace(/[^\w.-]/g, '_'); } catch (e) { log(`mirror: no /version.json: ${e.message}`); }
+  const unversioned = join(cacheDir, `release-${release}`);
+  mkdirSync(unversioned, { recursive: true });
   const send = (res, status, headers, body) => { res.writeHead(status, { ...headers, 'content-length': body.length }); res.end(body); };
 
   site.on('request', async (req, res) => {
@@ -70,7 +78,7 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
         return send(res, up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' }, Buffer.from(await up.arrayBuffer()));
       }
       const key = createHash('sha1').update(url.pathname + url.search).digest('hex');
-      const f = join(cacheDir, key);
+      const f = join(url.search ? cacheDir : unversioned, key);
       if (!existsSync(f + '.h')) {
         const up = await fetchUp(url.pathname + url.search);
         const body = Buffer.from(await up.arrayBuffer());
