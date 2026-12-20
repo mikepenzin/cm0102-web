@@ -38,6 +38,23 @@ jobs:
           7z x -y setup.exe 'game/*' | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Game folder extraction failed' }
 
+      - name: Check Windows audio on the disposable hosted runner
+        shell: pwsh
+        run: |
+          # Some Server images leave audio stopped. No drivers or startup settings are changed.
+          foreach ($name in 'AudioEndpointBuilder', 'Audiosrv') {
+            $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
+            if (!$svc) {
+              Write-Host "$name is unavailable"
+              continue
+            }
+            if ($svc.Status -eq 'Stopped' -and $svc.StartType -ne 'Disabled') {
+              Start-Service -InputObject $svc -ErrorAction Continue
+              $svc.Refresh()
+            }
+            Write-Host "$name status=$($svc.Status) startup=$($svc.StartType)"
+          }
+
       - name: Verify the settings screen and click through to Setup Game
         shell: pwsh
         run: |
