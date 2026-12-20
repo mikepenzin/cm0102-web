@@ -1,4 +1,3 @@
-import { panelApi } from './admin-tools.mjs';
 // The web app: serves the browser build of the recompiled game and the player's game files to a page that runs the
 // game in the browser (web/README.md). The browser does all the work; this server only hands out files.
 //
@@ -41,7 +40,6 @@ import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
-import { createAdminMcp } from './admin-mcp.mjs';
 import { createDraw } from './draw.mjs';
 import { createChristmas } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
@@ -662,15 +660,23 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const token = adminToken && adminToken.length >= 16 ? adminToken : null;
   const support = supportToken && supportToken.length >= 16 && supportToken !== token ? supportToken : null;
-  const mcp = adminMcp && !stopped && cloud && stats && createAdminMcp({
-    ...adminMcp, api: panelApi(statsRoute, { stats, cloud, admins: adminSet, library, backgrounds, early, draw, log, onlineRunning }), origin: canonical, cloud, admins: adminSet, log, now, onlineRunning
-  });
+  const mcp = adminMcp && !stopped && cloud && stats;
+  let handler;
+  function loadAdmin() {
+    return Promise.all([import('./admin-mcp.mjs'), import('./admin-tools.mjs')]).then(([{createAdminMcp}, {panelApi}]) =>
+      createAdminMcp({ ...adminMcp, origin: canonical, cloud, admins: adminSet, log, now, onlineRunning,
+        api: panelApi(statsRoute, { stats, cloud, admins: adminSet, library, backgrounds, early, draw, log, onlineRunning }) }));
+  }
   return http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
       if (mcp && (url.pathname === '/mcp/admin' || url.pathname.startsWith('/mcp/admin/')
         || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-'))) {
-        return mcp(req, res, url);
+        handler ??= loadAdmin();
+        return handler.then(run => run(req, res, url)).catch(() => {
+          if (res.headersSent) res.destroy();
+          else json(res, 503, { error: 'admin_mcp_unavailable' });
+        });
       }
       // The hop: a page of the site comes here by its other address (another site for the browser) and is sent straight
       // back to the site's own address. WebKit gives the page that comes back a process of its own, where a reload
