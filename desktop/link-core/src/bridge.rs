@@ -90,6 +90,10 @@ pub struct Config {
     pub list_port: Option<SocketAddrV4>,
     /// Where the answer goes unasked: the game's list sockets (each of the computer's addresses, port 6667).
     pub answer_to: Vec<SocketAddrV4>,
+    /// Answered unasked too, but only from [`Config::answer_from`]: the computer's 169.254.x addresses, where the app
+    /// does not listen. From any other socket the system picks the source, and the row would be at an address the
+    /// friend cannot join (review C211).
+    pub answer_only_from_first: Vec<SocketAddrV4>,
     /// Where every answer is sent from (the first own address, any port; never port 6667, the game's), so the game
     /// shows one row. None, or a failed bind: from the socket that hears the question.
     pub answer_from: Option<SocketAddrV4>,
@@ -147,6 +151,7 @@ impl Config {
             listen: own.iter().map(|a| SocketAddrV4::new(*a, port)).collect(),
             list_port,
             answer_to: own.iter().map(|a| SocketAddrV4::new(*a, port)).collect(),
+            answer_only_from_first: vec![],
             answer_from: own.first().map(|a| SocketAddrV4::new(*a, 0)),
             check_game_view: false,
             allowed_peers: own,
@@ -166,15 +171,19 @@ impl Config {
             .map_or(crate::GAME_PORT, |a| a.port());
         for a in extra {
             let to = SocketAddrV4::new(*a, port);
-            if !self.answer_to.contains(&to) {
-                self.answer_to.push(to);
+            if !self.answer_to.contains(&to) && !self.answer_only_from_first.contains(&to) {
+                self.answer_only_from_first.push(to);
             }
         }
     }
 
     /// The computer's addresses the game's own address reading is checked against: every address answered.
     pub fn game_view_targets(&self) -> Vec<Ipv4Addr> {
-        self.answer_to.iter().map(|a| *a.ip()).collect()
+        self.answer_to
+            .iter()
+            .chain(&self.answer_only_from_first)
+            .map(|a| *a.ip())
+            .collect()
     }
 }
 
@@ -290,6 +299,7 @@ pub async fn run(cfg: Config, events: Events) -> Result<(), LobbyError> {
         from,
         list::list_answer(&cfg.host_name, &cfg.game_name),
         cfg.answer_to,
+        cfg.answer_only_from_first,
         shared,
     )
     .await;
@@ -301,8 +311,12 @@ async fn answer_loop(
     from_socket: Option<UdpSocket>,
     answer: [u8; list::ACK_LEN],
     to: Vec<SocketAddrV4>,
+    only_from_first: Vec<SocketAddrV4>,
     shared: Arc<Shared>,
 ) {
+    // From the socket that hears the question only to an address the app listens on: elsewhere the system picks the
+    // source, and the row would be at an address the friend cannot join (review C211).
+    let listened = |ip: &Ipv4Addr| shared.allowed.contains(ip);
     let mut every = tokio::time::interval(ANSWER_EVERY);
     let mut buf = [0u8; 2048];
     let mut told: Option<Instant> = None;
@@ -315,7 +329,8 @@ async fn answer_loop(
                             Some(s) => s.send_to(&answer, from).await.is_ok(),
                             None => false,
                         };
-                        if !sent {
+                        let fallback = matches!(from, SocketAddr::V4(f) if listened(f.ip()));
+                        if !sent && fallback {
                             let _ = udp.send_to(&answer, from).await;
                         }
                         if told.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
@@ -335,6 +350,11 @@ async fn answer_loop(
                     };
                     if !sent {
                         let _ = udp.send_to(&answer, a).await;
+                    }
+                }
+                if let Some(s) = &from_socket {
+                    for a in &only_from_first {
+                        let _ = s.send_to(&answer, a).await;
                     }
                 }
             }
@@ -894,6 +914,63 @@ mod tests {
         running.abort();
     }
 
+    /// Review C211: without the first address to send from (its bind failed), nothing goes to a 169.254.x address:
+    /// from any other socket the system picks the source, and the row would be at an address the app does not listen on.
+    #[tokio::test]
+    async fn no_answer_to_a_link_local_address_without_the_first_address() {
+        let (first, link_local) = (Ipv4Addr::new(127, 0, 0, 8), Ipv4Addr::new(127, 0, 0, 9));
+        let game = UdpSocket::bind((link_local, 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let mut cfg = Config::for_addresses(
+            Lobby::new("http://127.0.0.1:1").unwrap(),
+            &a_game(),
+            None,
+            None,
+            vec![first],
+            port,
+            None,
+        );
+        cfg.also_answer(&[link_local]);
+        cfg.answer_from = None;
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(run(cfg, tx));
+        let mut buf = [0u8; 2048];
+        let got = tokio::time::timeout(Duration::from_secs(3), game.recv_from(&mut buf)).await;
+        assert!(got.is_err(), "no datagram: {got:?}");
+        running.abort();
+    }
+
+    /// The same for the asked answer: without the first address, a question from an address the app does not listen
+    /// on (a game list socket on a 169.254.x address) gets no answer from the socket that heard it (review C211).
+    #[tokio::test]
+    async fn no_asked_answer_to_an_unlistened_address_without_the_first_address() {
+        let (first, link_local) = (Ipv4Addr::new(127, 0, 0, 10), Ipv4Addr::new(127, 0, 0, 11));
+        let game = UdpSocket::bind((link_local, 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let list_at = SocketAddrV4::new(Ipv4Addr::LOCALHOST, free_udp_port().await);
+        let mut cfg = Config::for_addresses(
+            Lobby::new("http://127.0.0.1:1").unwrap(),
+            &a_game(),
+            None,
+            None,
+            vec![first],
+            port,
+            Some(list_at),
+        );
+        cfg.answer_to.clear();
+        cfg.answer_from = None;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let running = tokio::spawn(run(cfg, tx));
+        assert!(matches!(rx.recv().await, Some(Event::Waiting { .. })));
+        game.send_to(b"CM3 LIST SERVER REQ\0", list_at)
+            .await
+            .unwrap();
+        let mut buf = [0u8; 2048];
+        let got = tokio::time::timeout(Duration::from_secs(3), game.recv_from(&mut buf)).await;
+        assert!(got.is_err(), "no datagram: {got:?}");
+        running.abort();
+    }
+
     /// Asked: the answer goes back to the asking socket, from the same first address.
     #[tokio::test]
     async fn the_asked_answer_comes_from_the_first_address() {
@@ -952,12 +1029,11 @@ mod tests {
             "never 127.0.0.1 (0x8af3e5)"
         );
         assert_eq!(
-            c.answer_to[..c.listen.len()],
-            c.listen[..],
+            c.answer_to, c.listen,
             "the game's list socket can be on any own address"
         );
         assert!(
-            c.answer_to[c.listen.len()..]
+            c.answer_only_from_first
                 .iter()
                 .all(|a| a.ip().is_link_local() && a.port() == 6667),
             "and on a 169.254.x one"
