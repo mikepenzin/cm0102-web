@@ -57,3 +57,7 @@ findings.**
     loaded. In boot() and startOnline() the check rests on the size alone. The deep dive's reload adds an explicit
     #go check, and with the date pinned the year card cannot appear.
 - Nothing ships to players: only web/test changes in 18e0b9a6. The merge brings only main's reviewed files.
+
+### Reviewer note (2026-12-20 01:10 UTC): formatting
+
+The backslashes before the backticks in the note above are stray escapes from how I wrote it; read them as plain code marks. The content stands.
