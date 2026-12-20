@@ -24,6 +24,18 @@ finding.
   directory, removed or ignored afterwards. A unit test can start the mirror against a stub upstream with no
   /version.json, serve index.html "A", change it to "B", start a second mirror on the same cacheDir, and expect "B".
 
+### Fix agent answer
+
+Fixed in 9e67cc3d (branch claude/video-mirror-cache). Test first: web/test/videosite.test.js, "with no /version.json nothing
+unversioned is kept across runs (C209)": a stub upstream with no /version.json serves index.html "page one"; the mirror
+runs once; the stub's page becomes "page two"; a second mirror on the same cacheDir must serve "page two". Against 686a31fc
+it failed ("a stale index.html is not served to the next run", the second run served "page one"). Then the fix in
+web/test/video-site.mjs: when the release is unknown the unversioned folder is `run-<pid>-<time>` under the cacheDir, a
+folder of this run only, so nothing unversioned is shared with a later run (the old release-unknown folder is never used).
+Two more tests in the same file hold the rest of the design: the same release keeps its page and a new release fetches it
+again; a versioned file (with a query) is kept across releases (served from the cache with the upstream gone).
+npm test in web/ passes: 1046 tests, 1039 pass, 0 fail, 7 skipped.
+
 ## The orchestrator's questions
 
 - **Can a versioned asset requested without a query string still go stale?** No.
