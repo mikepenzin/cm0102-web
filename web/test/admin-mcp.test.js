@@ -204,3 +204,18 @@ test('upload, database, background, opening: validate bytes, thumbnails and perm
   await apply(f,'opening',{kind:'database',key:id,day:'2027-01-01'});
   assert.ok((await f.client.callTool({name:'opening',arguments:{kind:'feature',key:'preview',day:null}})).isError);
 });
+test('draw_action: pause, resume, skip, unskip, pending last month and no duplicate award',async t=>{
+  let awards=0;const d={month:'2026-12',first:'2026-01',entries:[],skip:[],draws:[],paused:false};
+  const f=await tools(t,async(p,m,a)=>{
+    if(!m)return d;
+    if(a.action==='skip')d.skip=[a.month];if(a.action==='unskip')d.skip=[];
+    if(a.action==='draw'){awards++;d.draws.push({month:a.month});}
+    return {action:a.action};
+  },write);
+  for(const action of ['pause','resume','skip','unskip'])
+    assert.equal((await apply(f,'draw_action',{action,...(action.includes('skip')?{month:d.month}:{})})).action,action);
+  const args={action:'draw',month:'2026-11'};
+  await apply(f,'draw_action',args);
+  for(const month of ['2026-11','2026-12','2026-10'])assert.ok((await f.client.callTool({name:'draw_action',arguments:{...args,month}})).isError);
+  assert.equal(awards,1);
+});

@@ -45,5 +45,19 @@ export function actions(api,upload){
       effect:'Send or edit a player-visible answer. Empty text removes it.',
       current:async a=>(await reports([a.key]))[0],apply:a=>api('report-answer','PUT',a)
     },
+    draw_action:{
+      schema:{action:z.enum(['pause','resume','skip','unskip','draw']),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()},
+      effect:'Change automatic draw scheduling or run the pending draw once. Drawing may award 30 days of Club Legend and email the winner.',
+      async current({action,month}){
+        const d=await api('draw');
+        const previous=new Date(Date.parse(d.month+'-01T00:00:00Z')-86400000).toISOString().slice(0,7);
+        const ok=action==='draw'?month===previous&&month>=d.first&&!d.skip.includes(month)&&!d.draws.some(x=>x.month===month)
+          :action.endsWith('skip')?month===d.month&&d.skip.includes(month)===(action==='unskip'):month===undefined;
+        if(!ok)throw Object.assign(Error('ineligible month'),{status:409});
+        return {month:d.month,paused:d.paused,skip:d.skip,mailOn:d.mailOn,
+          participants:action==='draw'?d.entries.map(e=>e.sub).sort():undefined};
+      },
+      apply:a=>api('draw','POST',a)
+    },
   };
 }
