@@ -784,3 +784,66 @@ test('a PC pass request given up is aborted (its signal)', async () => {
   await fetchHostPass(async (url, o) => { given = o.signal; throw new Error('aborted'); }, { signal: ac.signal });
   assert.equal(given, ac.signal);
 });
+
+// Review C215: one heartbeat that never answers left beat() marked busy for good (host.beating was not the session's):
+// the next hosted game never sent one, and the relay ended it after 90 s. And a heartbeat now has its own time limit,
+// so one that hangs cannot hold the next ones of the same game either (the owner's ask of 20 December 2026).
+function hangingFetch({ honourAbort }) {
+  let hung = 0;
+  const f = (url, o = {}) => {
+    if (String(url).includes('/heartbeat') && hung === 0) {
+      hung++;
+      return new Promise((resolve, reject) => {
+        if (honourAbort) o.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    }
+    return fetch(url, o);
+  };
+  f.hung = () => hung;
+  return f;
+}
+async function aliveAfter90s(j, code, bump) {
+  for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 300)); bump(25000); }
+  return Boolean(await j.pcGame(code));
+}
+
+test('C215: a heartbeat that never answers does not stop the next hosted game\'s heartbeats', async () => {
+  let skew = 0;
+  const relay = createRelay({ secret: SECRET, origins: [], trustProxy: false, log: () => {}, now: () => Date.now() + skew });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${relay.server.address().port}`;
+  const f = hangingFetch({ honourAbort: false });
+  const h = createOnline({ base, version: 'r100', fetch: f, setTimeout: quickBeats, log: () => {}, hostPass: async () => signPass(SECRET, 'g1') });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    await until(() => f.hung() === 1);                 // its first heartbeat hangs, for good
+    h.lobbyClose();
+    h.lobbyHost(game({ gameId: 'save-web-0002' }));
+    await until(() => h.lobbyState().state === STATE.OPEN && h.lobbyState().code);
+    const { code } = h.lobbyState();
+    assert.equal(await aliveAfter90s(j, code, (ms) => { skew += ms; }), true, 'the new game\'s heartbeats keep it open');
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
+
+test('C215: a heartbeat that hangs is given up, and the next ones keep the same game open', async () => {
+  let skew = 0;
+  const relay = createRelay({ secret: SECRET, origins: [], trustProxy: false, log: () => {}, now: () => Date.now() + skew });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${relay.server.address().port}`;
+  const f = hangingFetch({ honourAbort: true });
+  const h = createOnline({ base, version: 'r100', fetch: f, setTimeout: quickBeats, log: () => {}, hostPass: async () => signPass(SECRET, 'g1') });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    await until(() => f.hung() === 1);
+    assert.equal(await aliveAfter90s(j, code, (ms) => { skew += ms; }), true, 'the later heartbeats keep it open');
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
