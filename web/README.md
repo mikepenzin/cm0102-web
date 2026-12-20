@@ -2460,7 +2460,7 @@ them and sends clicks. In the browser the network under it is new:
   after 6 hours), and what a registration carried is what counts as sent (the external review of 20 December 2026,
   `docs/research/external/2026-12-20-pc-join/`). The relay's log has the stages, never an address, code or
   ticket: `online pc: arming <outcome>` for each arming (ok, unknown_game, plain_not_allowed, pc_busy, wrong_password,
-  host_not_connected, …), `online pc: connection proxy …, arming ok, first silent|hello|data, upgrade ok|<refusal>,
+  host_not_connected, …), `online pc: connection proxy …, arming ok, first silent|hello|data, upgrade ok|<refusal>|host_away|host_gone,
   closed [by the game|the relay|idle] after N ms` for each armed connection, and one line a minute counting the others
   (no arming, a bad PROXY line, past the limits). Limits and deploy: `web/deploy/README.md`, "Joining from the
   PC game by address". Untested with a real 3.9.68 game.

@@ -253,9 +253,9 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
       if (ended) return;
       first = null;
       const state = host();
-      if (state === 'gone') return end();
+      if (state === 'gone') { st.upgrade = 'host_gone'; return end(); }
       if (state === 'away') {                         // its host is reconnecting: wait a little, the game's bytes held
-        if (waited >= HOST_WAIT_MS) return end();
+        if (waited >= HOST_WAIT_MS) { st.upgrade = 'host_away'; return end(); }
         sock.pause();
         helloTimer = setTimeout(() => openRelay(rest, waited + HOST_POLL_MS), HOST_POLL_MS);
         return;
