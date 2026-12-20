@@ -10,7 +10,7 @@ The 117 task rows in [coverage](admin-mcp-coverage.md) inherit their phase statu
 6. Implemented. 6 SDK tests passing. Verified metadata, permanent flags and admin exclusion | Library, Backgrounds, Early and Draw reads. Verify projections.
 7. Implemented. 7 SDK tests passing. Gift pilot exercised concurrent POSTs, expiry, cancellation, stale state and role removal | Human approval, stale state, cancellation, expiration, concurrency, replay and audit. Test shared storage across instances.
 8. Implemented. 9 SDK tests passing. Conditional storage conflict, six states, links and answers tested | People, backups, Members and Errors writes. Verify entitlement preservation, conditional restore, batch and answer outcomes.
-9. Pending | Library, Backgrounds and Early writes. Test uploads, limits, cards, thumbnails and dates.
+9. Implemented. 10 SDK tests passing. Valid and invalid ZIP and image bytes, thumbnail calls, metadata actions and restricted dates tested | Library, Backgrounds and Early writes. Test uploads, limits, cards, thumbnails and dates.
 10. Pending | Draw writes. Test eligibility, concurrency and duplicate prevention.
 11. Pending | Six portable skills, connection, operations, security and rollback documentation. Verify names against registry.
 12. Pending | Reinspect all controls, compare tools and tests, run web-checks, regressions and production staging. Report coverage, missing capabilities, head and review handoff.

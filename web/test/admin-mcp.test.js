@@ -179,3 +179,28 @@ test('a concurrent cloud file is never overwritten or removed from backup',async
   const r=await cloud.restoreBackup('11','2026-01-10T00-00-00-000Z');
   assert.equal(r.skipped,1);assert.ok(attempted);
 });
+test('upload, database, background, opening: validate bytes, thumbnails and permanent features',async t=>{
+  const id='a'.repeat(16),calls=[];
+  const f=await tools(t,async(p,m,b)=>{
+    if(m){calls.push([p,m]);return {id,ok:true};}
+    return p==='early'?{features:[{key:'preview',legends:true},{key:'x'}]}:p==='library'?{entries:[{id,season:2001,name:'Test'}]}:{sets:[{id,pictures:[{id}]}]};
+  },write);
+  const upload=async(kind,bytes,want=201)=>{
+    const slot=await f.call('upload',{kind,size:bytes.length});
+    const r=await fetch(slot.url,{method:'PUT',body:bytes,headers:{authorization:'Bearer '+f.tok.access_token}});
+    assert.equal(r.status,want);return slot.id;
+  };
+  await upload('zip',Buffer.from('bad'),422);await upload('picture',Buffer.from('bad'),422);
+  const {writeZip}=await import('../zip.js'),{fakeDataSet}=await import('./fakes.mjs');
+  const zip=await writeZip(Object.entries(fakeDataSet()).map(([name,data])=>({name:'Test/'+name,data})));
+  await apply(f,'database',{action:'add',name:'Demo',season:2001,upload:await upload('zip',zip),early:null});
+  assert.ok(calls.some(([p])=>p.endsWith('/done')));
+  const img=(await import('@napi-rs/canvas')).createCanvas(40,30).toBuffer('image/jpeg');
+  await apply(f,'background',{action:'upload',id,uploads:[await upload('picture',img),await upload('picture',img)]});
+  assert.equal(calls.filter(([p])=>p.endsWith('/thumb')).length,2);
+  for(const a of [{action:'create',name:'Test'},{action:'rename',id,name:'Test'},{action:'publish',id},{action:'unpublish',id},{action:'remove_picture',id,picture:id},{action:'delete',id}])await apply(f,'background',a);
+  for(const a of [{action:'edit',id,note:'note'},{action:'cards'},{action:'remove',id}])await apply(f,'database',a);
+  await apply(f,'opening',{kind:'feature',key:'x',day:null});
+  await apply(f,'opening',{kind:'database',key:id,day:'2027-01-01'});
+  assert.ok((await f.client.callTool({name:'opening',arguments:{kind:'feature',key:'preview',day:null}})).isError);
+});

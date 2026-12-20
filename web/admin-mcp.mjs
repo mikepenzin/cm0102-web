@@ -1,3 +1,4 @@
+import { limits, inspect } from './admin-content.mjs';
 import { actions } from './admin-actions.mjs';
 import { reads } from './admin-tools.mjs';
 // Stateless HTTP. Grants and one-time claims are shared by all instances of one issuer.
@@ -56,6 +57,16 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
     requireThat(!await store.getBuffer(key('revoked',v.family)));
     return identity(v);
   }
+  const uploads=grant=>async(id,kind,read)=>{
+    const slot=await get('slot',id);
+    requireThat(slot.family===grant.family&&slot.kind===kind,403);
+    const info=await store.getBuffer(key('info',id));requireThat(info,404);
+    if(!read)return JSON.parse(info);
+    await claim('use:'+id);
+    const bytes=await store.getBuffer(key('bytes',id));
+    requireThat(bytes&&hash(bytes)===JSON.parse(info).digest,409);
+    return bytes;
+  };
   const rates=new Map();
   function limit(id,max){
     const minute=Math.floor(now()/60000);
@@ -102,7 +113,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
           await claim(id);await record('cancelled');return html('Cancelled.');
         }
         requireThat(form.decision==='approve'&&form.confirm==='CONFIRM',403);
-        const action=actions(api(v.grant))[v.name];
+        const action=actions(api(v.grant),uploads(v.grant))[v.name];
         const current=await action.current(v.args);
         requireThat(JSON.stringify(current)===JSON.stringify(v.preview.current),409);
         await valid(v.grant);requireThat(now()<v.exp&&now()<v.grant.exp,403);
@@ -124,7 +135,7 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         return send(200,{issuer:origin,authorization_endpoint:origin+'/oauth/authorize',token_endpoint:origin+'/oauth/token',
           revocation_endpoint:origin+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],
           token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:scopes});
-      if(path==='/mcp/admin'||path.startsWith('/mcp/admin/download/')){
+      if(path==='/mcp/admin'||path.startsWith('/mcp/admin/upload/')||path.startsWith('/mcp/admin/download/')){
         let grant;
         try{
           grant=await get('access',/^Bearer ([\w-]+)$/i.exec(req.headers.authorization)?.[1]);
@@ -132,6 +143,21 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         }catch{
           res.setHeader('WWW-Authenticate','Bearer resource_metadata="'+metadata+'"');
           return send(401,{error:'invalid_token'});
+        }
+        if(path.startsWith('/mcp/admin/upload/')){
+          requireThat(req.method==='PUT'&&grant.scope.includes('admin:write'),403);
+          const id=path.split('/').at(-1),slot=await get('slot',id);
+          requireThat(slot.family===grant.family,403);
+          requireThat(Number(req.headers['content-length'])===slot.size,413);
+          await claim('put:'+id);
+          const bytes=await body(req,slot.size);
+          requireThat(bytes.length===slot.size,400);
+          await inspect(slot.kind,bytes);
+          await valid(grant);requireThat(now()<slot.exp&&now()<grant.exp,403);
+          const info={kind:slot.kind,size:slot.size,digest:hash(bytes)};
+          await store.put(key('bytes',id),bytes,{ifAbsent:true});
+          await store.put(key('info',id),Buffer.from(JSON.stringify(info)),{ifAbsent:true});
+          return send(201,info);
         }
         if(path.startsWith('/mcp/admin/download/')){
           requireThat(req.method==='GET',405);
@@ -182,7 +208,15 @@ export function createAdminMcp({origin,clients,store,cloud,admins,now=Date.now,l
         });
         reads(register,api?.(grant),cloud,now);
         if(grant.scope.includes('admin:write')){
-          const service=actions(api(grant));
+          register('upload','Request a one-time authenticated PUT for a ZIP or JPEG/PNG. No publication.',{
+            kind:z.enum(['zip','picture']),size:z.int().positive()
+          },async({kind,size})=>{
+            requireThat(size<=limits[kind],413);
+            limit('uploads:'+grant.sub,40);
+            const id=await save('slot',{kind,size,family:grant.family},600000);
+            return {id,url:resource+'/upload/'+id,size,expiresIn:600};
+          },true);
+          const service=actions(api(grant),uploads(grant));
           for(const [name,action] of Object.entries(service)){
             register(name,'Preview only. Human approval required. '+action.effect,action.schema,async args=>{
               const current=await action.current(args);
