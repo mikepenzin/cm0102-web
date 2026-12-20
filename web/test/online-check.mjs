@@ -805,6 +805,8 @@ try {
     await p.waitForFunction(() => /203\.0\.113\.7/.test(document.getElementById('online-invite-pc')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
     const armed = await p.locator('#online-invite-pc').innerText();
     check('the friend\'s card: armed, it says what to type in the game within 10 minutes (the relay\'s armSeconds)', /within 10 minutes/.test(armed) && /type 203\.0\.113\.7 and click Join/.test(armed), armed);
+    // The incident of 19 December 2026: one click lets in one try, from the page's own connection (onlinepc.mjs).
+    check('the friend\'s card: armed, it says each click is one try, from this PC\'s connection only', /Each click lets in one try, and only from this internet connection/.test(armed), armed);
     check('the friend\'s card: armed, it no longer says this page joins', !/goes to it by itself/.test(await p.locator('#online-invite').innerText()));
     if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-pc-friend-armed.png') });
     // A retry needs no link opened again (the player report of 19 December 2026): an arming is used by one connection and
