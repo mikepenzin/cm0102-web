@@ -27,6 +27,14 @@ review (online, relay). One finding.
   relay's game to end with pcAddress true after the second heartbeat. It fails at 21eb836d (sentPc becomes true after
   the first beat, and pcAddress stays false).
 
+### Fix agent answer
+
+Fixed. Test first (7915838b, onlinepage.test.js "C213: a new PC pass that does not come once is asked again on the next
+heartbeat": hostPass gives the registration an expiring pass, rejects once at the heartbeat, then works; it failed at
+21eb836d). The fix (16d9acda, web/online.js `beat()`): when pcAddress is to go on and no fresh `pcPass` came, the
+heartbeat leaves pcAddress (and the pass) out, so `host.sentPc` stays as it was and the next heartbeat asks the site
+again. The relay's game ends with pcAddress true. Checks: npm test 1050 pass, 0 fail; online-check.mjs all ok.
+
 ## The orchestrator's questions
 
 - **The paused socket and the 2 s wait: leaks, arming, password, rate limits?**
