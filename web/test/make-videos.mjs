@@ -95,6 +95,7 @@ const OVERLAY = String.raw`(() => {
 // recorded with the browser's screencast (CDP Page.startScreencast), which gives the real 2560x1600 frames when the browser
 // itself runs at scale 2 (--force-device-scale-factor=2 and no emulated viewport). CM_VIDEO_4K=0 records 1280x800 (1080p films).
 const FOURK = process.env.CM_VIDEO_4K !== '0';
+const VIDEO_DAY = process.env.CM_VIDEO_DAY || '2026-12-19';
 const browser = await chromium.launch(FOURK ? { args: ['--force-device-scale-factor=2', '--window-size=1280,800'] } : {});
 
 // The screencast of a page into an MP4 of constant 30 fps (JPEG frames piped into ffmpeg; the screencast sends a frame
@@ -143,6 +144,19 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     ...(role ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   if (role) await ctx.addCookies([{ name: 'video-role', value: role, url: base }]);       // video-site.mjs: who the page is
   await ctx.addInitScript(OVERLAY);
+  // The page's clock is pinned to a day outside the Christmas windows (christmas.js: the year card "Your 2026 in CM", the
+  // snow and the hat), so a film made on another day shows the same page: the card has no Start button of the game's own
+  // and a film made while it is on is black (20 December 2026). The Date of the page is the real one moved by a fixed
+  // offset (it still runs). CM_VIDEO_DAY=<YYYY-MM-DD> picks another day, none leaves the real clock.
+  if (VIDEO_DAY !== 'none') await ctx.addInitScript((day) => {
+    const RD = Date, off = RD.parse(`${day}T12:00:00Z`) - RD.now();
+    const pinned = new Proxy(RD, {
+      construct: (t, a, nt) => Reflect.construct(t, a.length ? a : [RD.now() + off], nt),
+      apply: (t) => new RD(RD.now() + off).toString(),
+      get: (t, k, r) => (k === 'now' ? () => RD.now() + off : Reflect.get(t, k, r)),
+    });
+    window.Date = pinned;
+  }, VIDEO_DAY);
   // The monthly draw's card (a site notice) is not in the films.
   await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#draw-card,#consent-card,#consent{display:none!important}'; document.head.append(s); }));
   // The first-visit tour (tour.js) is not in the films: they show the buttons themselves.
@@ -217,6 +231,12 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
       n = !s || s === 'Ready' ? n + 1 : 0;
     }
   };
+  // The game's screen is on the page: not a black canvas (a film of a black game is not made). A game screen is a picture, so
+  // its PNG is large; a black canvas is a few KB.
+  const expectGame = async (what) => {
+    const png = await p.screenshot({ clip: { x: 300, y: 120, width: 800, height: 520 }, scale: 'css' });
+    if (png.length < 60000) throw new Error(`${what}: the game's screen is not there (a black canvas, ${png.length} bytes)`);
+  };
   // After a Play click: until the game pressed Ok for the save and has loaded it, then quiet. A fixed wait is not enough:
   // the game types the name one key per input poll, slowly under the recording, and a click or key of the next step
   // ended the typing at "Juventus-2" and ran Ok on it ("File Doesn't Exist", 19 December 2026; playlog.mjs).
@@ -232,6 +252,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     }
     await p.waitForFunction(() => window.Module?._rt_web_in_game?.() === 1, null, { timeout: 600000, polling: 500 });
     await settle(3000, 4);
+    await expectGame(`Play ${name}`);
   };
   // Work that is not in the film: what it shows is cut from the capture.
   const offscreen = async (fn) => {
@@ -254,6 +275,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
       await pause(4000);
     }
     await settle(1000);
+    await expectGame('The first start of the game');
   };
   const uploadSave = async () => {
     await click('#saves-open');
@@ -294,7 +316,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     await p.waitForSelector('#go');
     await p.click('#consent-no', { timeout: 8000 }).catch(() => {});
   };
-  return { p, ctx, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, played, offscreen, boot, uploadSave, open, harvest, finish };
+  return { p, ctx, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, played, expectGame, offscreen, boot, uploadSave, open, harvest, finish };
 }
 
 // In a game: Find, Player, the name, the first player found; his Profile, pointed at his Pace.
@@ -756,6 +778,7 @@ async function squadhubDeepVideo(site) {
     await p.reload();
     await p.getByText('Got it', { exact: true }).click({ timeout: 6000 }).catch(() => {});   // What's new, again after the reload
     await p.click('#go', { timeout: 15000 }).catch(() => {});     // a reload starts the game by itself (no Start to press)
+    if (await p.isVisible('#go').catch(() => false)) throw new Error('The page after the reload shows a start box that is not the game (the year card?)');
   });
   await startOnline(v);
   await v.click('#saves-open');
@@ -932,6 +955,7 @@ async function startOnline(v, done = () => false) {
       await v.pause(4000);
     }
     await clearNotices(p);
+    await v.expectGame('The start of the game');
   });
 }
 async function clearNotices(p) {
