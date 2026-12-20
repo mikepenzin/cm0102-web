@@ -20,7 +20,14 @@ A LAN run of three games on this computer, with Online play off (no lobby), buil
            join2 then clicks its old manager's row back on Manager Status, types the password, and opens the same
            player again, now with a manager: the profile with the manager's data.
     join3  (the second guest) joins after join2's first profile and clicks through Manager Status meanwhile: it must
-           get its screens, so the host is not stuck in a box.
+           get its screens, so the host is not stuck in a box. It opens the same player, with no manager too, and
+           clicks Action, Compare Players, Compare two chosen players. The profile's action 0x888260 asks the getter
+           (0x888f20, 0x888f2f), finds no players and opens the compare dialog (0x888fee to 0x88c440). The dialog's
+           build 0x88c460 reads the slot's manager [+0x39], [+0x24] (0x88c496..0x88c4a3) before any test of it: with
+           no manager that is guest memory 0x24..0x3c, which no game writes (Windows maps nothing below 0x10000), so
+           both are 0 and the build draws no picture. It then asks the getter again (0x88c520, 0x88c52f) and shows the
+           original's "Can not compare players". The other way to the dialog, the left bar's item 0x434 (0x76340b),
+           is not on the left bar of a guest without a manager (Add Manager and two greyed items).
 
 Checks:
     1 the host shows no message box of the game (no "scout_manager..cpp" box, no other)
@@ -31,6 +38,8 @@ Checks:
       with the manager's view of the player (attributes the manager does not know show "-"), which differs from
       the view without a manager (the true attributes: no manager's knowledge hides any)
     4 join3 reaches Manager Status and the club screen meanwhile: the host is not stuck in a box
+    6 join3's Compare two chosen players, with no manager, gives the original's dialog: the host built it through the
+      getter (the runtime's line from 0x88c520) with no box (check 1), and join3's screen changed to it
     5 every game ends with code 0
 """
 import os
@@ -46,6 +55,9 @@ import smoke_run  # noqa: E402
 
 CLUB_LINK = "click 420 193"         # Manager Status: the club of the first row (the host's Arsenal)
 PLAYER_ROW = "click 225 209"       # the club's squad: the first player, Holloway (GK)
+ACTION = "click 720 14"             # the profile's Action drop-down
+COMPARE_MENU = "move 700 99"        # Action: Compare Players (a submenu)
+COMPARE_TWO = "click 527 142"       # Compare Players: Compare two chosen players
 BACK = "click 358 572"              # the Back bar
 
 
@@ -85,7 +97,16 @@ def join_steps(n, address, take_back=False):
             f"{t + 46000} quit",
         ]
     else:
-        steps += [f"{t + 2000} quit"]
+        steps += [
+            f"{t} {ACTION}",
+            f"{t + 3000} dump {{d}}/join{n}-4-action.bmp",
+            f"{t + 3500} {COMPARE_MENU}",
+            f"{t + 6500} dump {{d}}/join{n}-5-compare-menu.bmp",
+            f"{t + 7000} move 600 99",      # along the submenu's first row
+            f"{t + 7500} {COMPARE_TWO}",
+            f"{t + 12500} dump {{d}}/join{n}-6-compare.bmp",
+            f"{t + 15000} quit",
+        ]
     return steps
 
 
@@ -182,6 +203,9 @@ def main(argv):
                            f"without a manager ({own:.1%} differs)")
         j3 = shown("join3-1-status", "join3-2-club")
         check(j3 > 0.3, f"4 join3 reaches the club screen from Manager Status meanwhile ({j3:.0%} changed)")
+        cmp = shown("join3-5-compare-menu", "join3-6-compare")
+        check("(from 0x88c525)" in after and cmp > 0.15,
+              f"6 join3's Compare two chosen players gives the original's dialog, no box ({cmp:.0%} changed)")
         for name, p, _ in procs:
             check(p.returncode == 0, f"5 {name} ended with code {p.returncode}")
     print("guest profile run: " + ("PASS" if not failed else f"FAIL ({len(failed)})"))
