@@ -43,6 +43,10 @@ pub struct Game {
 pub struct LobbyError {
     pub code: String,
     pub message: String,
+    /// For `network`: the failure's kind (timeout, connect, dns, tls, proxy, other) and the deepest cause's text,
+    /// with no address of the request in it. The window shows it under its words; the app's log keeps it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 impl LobbyError {
@@ -50,6 +54,7 @@ impl LobbyError {
         LobbyError {
             code: code.into(),
             message: message.into(),
+            detail: None,
         }
     }
 }
@@ -61,6 +66,66 @@ impl std::fmt::Display for LobbyError {
 }
 
 impl std::error::Error for LobbyError {}
+
+/// Text with no web address in it: a word holding `://` is left out (the request's address holds the game code).
+fn no_address(t: &str) -> String {
+    t.split_whitespace()
+        .filter(|w| !w.contains("://"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The next cause. An `io::Error` that wraps another error gives that error itself: its own `source()` skips a level
+/// (hyper-rustls wraps the rustls error in two io errors).
+fn cause<'a>(
+    c: &'a (dyn std::error::Error + 'static),
+) -> Option<&'a (dyn std::error::Error + 'static)> {
+    match c
+        .downcast_ref::<std::io::Error>()
+        .and_then(|io| io.get_ref())
+    {
+        Some(inner) => Some(inner as &(dyn std::error::Error + 'static)),
+        None => c.source(),
+    }
+}
+
+/// The kind of a failure to reach the relay: timeout, connect, dns, tls, proxy or other.
+fn failure_kind(e: &reqwest::Error) -> &'static str {
+    if e.is_timeout() {
+        return "timeout";
+    }
+    let mut kind = None;
+    let mut next: Option<&(dyn std::error::Error + 'static)> = Some(e);
+    while let Some(c) = next {
+        let text = c.to_string().to_ascii_lowercase();
+        if c.downcast_ref::<rustls::Error>().is_some() {
+            return "tls";
+        }
+        if text.starts_with("dns error") {
+            return "dns";
+        }
+        if text.contains("proxy") || text.contains("tunnel") {
+            kind = Some("proxy");
+        }
+        next = cause(c);
+    }
+    kind.unwrap_or(if e.is_connect() { "connect" } else { "other" })
+}
+
+/// `network`, with the kind and the deepest cause ([`LobbyError::detail`]). No address of the request in either.
+fn network_error(e: &reqwest::Error) -> LobbyError {
+    let mut deepest: &(dyn std::error::Error + 'static) = e;
+    while let Some(c) = cause(deepest) {
+        deepest = c;
+    }
+    let message = no_address(&e.to_string());
+    let cause = no_address(&deepest.to_string());
+    LobbyError {
+        code: "network".into(),
+        message,
+        detail: Some(format!("{}: {}", failure_kind(e), cause)),
+    }
+}
 
 /// The relay's error body, `{"error", "message"}`, or a general one for its status.
 pub fn error_from_body(status: u16, body: &str) -> LobbyError {
@@ -74,6 +139,7 @@ pub fn error_from_body(status: u16, body: &str) -> LobbyError {
         Ok(e) => LobbyError {
             code: e.error,
             message: e.message,
+            detail: None,
         },
         Err(_) => LobbyError::new(
             if status >= 500 {
@@ -95,16 +161,21 @@ pub struct Lobby {
 impl Lobby {
     /// base: the relay app, for example https://online.cm0102.app (http:// for a local test).
     pub fn new(base: &str) -> Result<Lobby, LobbyError> {
+        Lobby::with_timeout(base, Duration::from_secs(20))
+    }
+
+    /// The same with another time limit for each request (the tests).
+    pub fn with_timeout(base: &str, timeout: Duration) -> Result<Lobby, LobbyError> {
         let base = url::Url::parse(base)
             .map_err(|_| LobbyError::new("bad_request", "not a web address"))?;
         if !matches!(base.scheme(), "http" | "https") {
             return Err(LobbyError::new("bad_request", "not a web address"));
         }
         let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(20))
+            .timeout(timeout)
             .user_agent(concat!("CM01/02.app Link/", env!("CARGO_PKG_VERSION")))
             .build()
-            .map_err(|e| LobbyError::new("network", e.to_string()))?;
+            .map_err(|e| network_error(&e))?;
         Ok(Lobby { base, http })
     }
 
@@ -117,12 +188,9 @@ impl Lobby {
     async fn answer<T: for<'de> Deserialize<'de>>(
         r: Result<reqwest::Response, reqwest::Error>,
     ) -> Result<T, LobbyError> {
-        let r = r.map_err(|e| LobbyError::new("network", e.to_string()))?;
+        let r = r.map_err(|e| network_error(&e))?;
         let status = r.status().as_u16();
-        let body = r
-            .text()
-            .await
-            .map_err(|e| LobbyError::new("network", e.to_string()))?;
+        let body = r.text().await.map_err(|e| network_error(&e))?;
         if !(200..300).contains(&status) {
             return Err(error_from_body(status, &body));
         }
@@ -180,6 +248,92 @@ impl Lobby {
             .append_pair("role", "manager")
             .append_pair("ticket", ticket);
         u.to_string()
+    }
+}
+
+#[cfg(test)]
+mod failure_kinds {
+    use super::*;
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::TcpListener;
+
+    /// What the window and the log get for a failure: code network, a kind, and no address of the request.
+    fn check(e: &LobbyError, kind: &str) {
+        assert_eq!(e.code, "network");
+        let d = e.detail.as_deref().expect("a detail");
+        assert!(d.starts_with(&format!("{kind}: ")), "{d}");
+        for leak in ["://", "K7M2Q9RT", "/v1/"] {
+            assert!(!d.contains(leak), "{d}");
+            assert!(!e.message.contains(leak), "{}", e.message);
+        }
+    }
+
+    #[tokio::test]
+    async fn refused() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        drop(l);
+        let e = Lobby::new(&format!("http://127.0.0.1:{port}"))
+            .unwrap()
+            .game("K7M2Q9RT")
+            .await
+            .unwrap_err();
+        check(&e, "connect");
+    }
+
+    #[tokio::test]
+    async fn no_such_name() {
+        let e = Lobby::new("http://no-such-host.invalid")
+            .unwrap()
+            .game("K7M2Q9RT")
+            .await
+            .unwrap_err();
+        check(&e, "dns");
+    }
+
+    /// A server that answers a TLS hello with plain text: what a proxy or filter in the way often does.
+    #[tokio::test]
+    async fn tls() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut c, _) = l.accept().await.unwrap();
+            let _ = c.write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n").await;
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        });
+        let e = Lobby::new(&format!("https://127.0.0.1:{port}"))
+            .unwrap()
+            .game("K7M2Q9RT")
+            .await
+            .unwrap_err();
+        check(&e, "tls");
+    }
+
+    #[tokio::test]
+    async fn timeout() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let _c = l.accept().await.unwrap(); // never answers
+            tokio::time::sleep(Duration::from_secs(10)).await;
+        });
+        let e = Lobby::with_timeout(
+            &format!("http://127.0.0.1:{port}"),
+            Duration::from_millis(300),
+        )
+        .unwrap()
+        .game("K7M2Q9RT")
+        .await
+        .unwrap_err();
+        check(&e, "timeout");
+    }
+
+    #[test]
+    fn a_relay_error_has_no_detail() {
+        assert_eq!(
+            error_from_body(403, r#"{"error":"wrong_password"}"#).detail,
+            None
+        );
     }
 }
 

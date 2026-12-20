@@ -6,6 +6,7 @@
 //!   `stop`: the end of it. Each bridge event goes to the window as the event `link`.
 //! - `check_update` and `install_update`: the signed updates on GitHub Releases (only when the build has the update
 //!   key's public half, desktop/README.md, "Releases").
+//! - Every error the window shows also goes to the errors-only log, `link_core::log` (`app_log_dir()`/link.log).
 
 use link_core::bridge::{self, Config, Event};
 use link_core::lobby::{Game, Lobby, LobbyError};
@@ -30,6 +31,20 @@ fn relay() -> String {
     std::env::var("CM0102_LINK_RELAY").unwrap_or_else(|_| link_core::DEFAULT_RELAY.to_string())
 }
 
+/// Adds an error to the errors-only log (link_core::log; %LOCALAPPDATA%\app.cm0102.link\logs\link.log).
+fn log_error(app: &AppHandle, e: &LobbyError) {
+    if let Ok(dir) = app.path().app_log_dir() {
+        link_core::log::append(&dir, e);
+    }
+}
+
+fn logged<T>(app: &AppHandle, r: Answer<T>) -> Answer<T> {
+    if let Err(e) = &r {
+        log_error(app, e);
+    }
+    r
+}
+
 fn stop_bridge(link: &Link) {
     if let Some(h) = link.bridge.lock().unwrap().take() {
         h.abort();
@@ -46,14 +61,14 @@ async fn look_up(input: &str) -> Answer<(Lobby, Game)> {
 
 /// The game of a link, to show it beside the game being played (review C149). Changes nothing.
 #[tauri::command]
-async fn find_game(input: String) -> Answer<Game> {
-    Ok(look_up(&input).await?.1)
+async fn find_game(input: String, app: AppHandle) -> Answer<Game> {
+    logged(&app, look_up(&input).await.map(|(_, g)| g))
 }
 
 /// The game of a link or a pasted code, as the one to join. A running game goes on until `join` or `stop`.
 #[tauri::command]
-async fn open_code(input: String, link: State<'_, Link>) -> Answer<Game> {
-    let (lobby, game) = look_up(&input).await?;
+async fn open_code(input: String, app: AppHandle, link: State<'_, Link>) -> Answer<Game> {
+    let (lobby, game) = logged(&app, look_up(&input).await)?;
     *link.lobby.lock().unwrap() = Some(lobby);
     *link.game.lock().unwrap() = Some(game.clone());
     Ok(game)
@@ -62,6 +77,11 @@ async fn open_code(input: String, link: State<'_, Link>) -> Answer<Game> {
 /// Checks the game password with the lobby, then waits for the friend's game.
 #[tauri::command]
 async fn join(password: Option<String>, app: AppHandle, link: State<'_, Link>) -> Answer<()> {
+    let r = start(password, app.clone(), &link).await;
+    logged(&app, r)
+}
+
+async fn start(password: Option<String>, app: AppHandle, link: &Link) -> Answer<()> {
     let lobby = link
         .lobby
         .lock()
@@ -76,22 +96,29 @@ async fn join(password: Option<String>, app: AppHandle, link: State<'_, Link>) -
         .ok_or_else(|| LobbyError::new("bad_code", "no game"))?;
     let password = password.filter(|p| !p.is_empty());
     let first = bridge::check(&lobby, &game.code, password.as_deref()).await?;
-    stop_bridge(&link);
+    stop_bridge(link);
     let cfg = Config::for_this_computer(lobby, &game, password, Some(first));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Event>();
     let to_window = app.clone();
     let h = tauri::async_runtime::spawn(async move {
         let pass_on = tauri::async_runtime::spawn(async move {
             while let Some(e) = rx.recv().await {
+                if let Event::Error { code, detail, .. } = &e {
+                    let mut l = LobbyError::new(code, "");
+                    l.detail = detail.clone();
+                    log_error(&to_window, &l);
+                }
                 let _ = to_window.emit("link", e);
             }
         });
         if let Err(e) = bridge::run(cfg, tx).await {
+            log_error(&app, &e);
             let _ = app.emit(
                 "link",
                 Event::Error {
                     code: e.code,
                     message: e.message,
+                    detail: e.detail,
                 },
             );
         }
@@ -140,10 +167,15 @@ async fn check_update(app: AppHandle) -> Option<String> {
 /// Downloads the update, checks its signature, installs it and starts the new version.
 #[tauri::command]
 async fn install_update(app: AppHandle, link: State<'_, Link>) -> Answer<()> {
+    let r = update_now(&app, &link).await;
+    logged(&app, r)
+}
+
+async fn update_now(app: &AppHandle, link: &Link) -> Answer<()> {
     let fail = |e: tauri_plugin_updater::Error| LobbyError::new("update_failed", e.to_string());
     let update = app.updater().map_err(fail)?.check().await.map_err(fail)?;
     let Some(update) = update else { return Ok(()) };
-    stop_bridge(&link);
+    stop_bridge(link);
     update
         .download_and_install(|_, _| {}, || {})
         .await

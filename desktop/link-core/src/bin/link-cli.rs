@@ -44,6 +44,7 @@ async fn main() {
             return say(&Event::Error {
                 code: e.code,
                 message: e.message,
+                detail: e.detail,
             })
         }
     };
@@ -54,6 +55,7 @@ async fn main() {
             return say(&Event::Error {
                 code: e.code,
                 message: e.message,
+                detail: e.detail,
             })
         }
     };
@@ -78,6 +80,7 @@ async fn main() {
         say(&Event::Error {
             code: e.code,
             message: e.message,
+            detail: e.detail,
         });
     }
 }

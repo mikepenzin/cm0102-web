@@ -6,6 +6,7 @@
 //! - [`lobby`]: the relay app's `/v1` API (web/online.mjs): the game, and a single-use plain ticket.
 //! - [`list`]: the game list packets of the original (`CM3 LIST SERVER REQ` and `ACK`).
 //! - [`bridge`]: the game's LAN side: the list answer, and its TCP connection carried over the relay's WebSocket.
+//! - [`log`]: the errors-only log file.
 //! - [`addrs`]: the computer's own IPv4 addresses.
 //! - [`netout`]: the addresses the standard game finds for itself (its `~net.out` reading).
 //!
@@ -17,6 +18,7 @@ pub mod bridge;
 pub mod code;
 pub mod list;
 pub mod lobby;
+pub mod log;
 pub mod netout;
 
 /// The relay app of online play in the browser (web/deploy/online/).

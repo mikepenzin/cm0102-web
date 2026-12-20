@@ -22,7 +22,14 @@ const ERRORS = {
   no_network: 'This computer has no network address. Connect to a network, then click Join again.',
   update_failed: 'The update did not work. Try again later.',
 };
-const say = (e) => ERRORS[e?.code] ?? (e?.message || String(e));
+// A failure to reach cm0102.app names its kind (link-core lobby.rs: timeout, connect, dns, tls, proxy, other) and
+// shows the cause to copy; the same goes to the app's log (link.log).
+function say(e) {
+  const kind = e?.code === 'network' && e?.detail ? e.detail.split(':')[0] : '';
+  const text = kind ? `cm0102.app could not be reached (${kind}). Check your internet connection.`
+    : ERRORS[e?.code] ?? (e?.message || String(e));
+  return e?.detail ? `${text}\nDetails: ${e.detail}` : text;
+}
 
 const ENDED = {
   host_left: 'The host left the game.',

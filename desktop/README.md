@@ -41,7 +41,13 @@ window's title and its texts say CM01/02.app Link.
   - `code.rs`: the game code from a link or a pasted text.
   - `lobby.rs`: `GET /v1/games/<code>` and `POST /v1/games/<code>/join` with `"client": "plain"`. The lobby checks
     the game password and that the host lets friends on the PC game in (`plainPc`), and gives a ticket that works
-    once, within 60 s.
+    once, within 60 s. When cm0102.app cannot be reached (`network`), the error carries a `detail`: the kind (timeout,
+    connect, dns, tls, proxy, other) and the deepest cause, with no web address in it. The window shows both, for
+    example "cm0102.app could not be reached (tls)" and a Details line to copy. TLS is rustls with the Windows
+    certificate store (rustls-platform-verifier); the proxy is Windows' fixed one (`system-proxy`), not a PAC script.
+  - `log.rs`: the errors-only log, `%LOCALAPPDATA%\app.cm0102.link\logs\link.log`: one line per error the window
+    shows, with the time (seconds since 1970), the code and, for `network`, the detail. Never a message, ticket,
+    password, web address, game code or file name. At 256 KB it becomes `link.log.old`.
   - `list.rs`: the original's list packets: `CM3 LIST SERVER REQ` (20 bytes) and the 119-byte `ACK` (tag, host name,
     game name at byte 69). Network code reading (`docs/research/2026-10-27-network-code-reading.md`), section 2.
   - `bridge.rs`: answers the list with the invited game only (asked, on 0.0.0.0:6667 on Windows, and unasked, to

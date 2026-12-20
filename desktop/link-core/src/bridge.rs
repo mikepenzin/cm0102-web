@@ -73,6 +73,9 @@ pub enum Event {
     Error {
         code: String,
         message: String,
+        /// For `network`: the kind and the cause ([`crate::lobby::LobbyError::detail`]).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
     },
 }
 
@@ -408,6 +411,7 @@ async fn session(tcp: TcpStream, shared: Arc<Shared>) {
                 return shared.say(Event::Error {
                     code: e.code,
                     message: e.message,
+                    detail: e.detail,
                 })
             }
         },
@@ -421,6 +425,7 @@ async fn session(tcp: TcpStream, shared: Arc<Shared>) {
             return shared.say(Event::Error {
                 code: e.code,
                 message: e.message,
+                detail: e.detail,
             });
         }
     };

@@ -7,6 +7,7 @@
 //   the link's game.
 // - A link to a game that is not open, during play: the play view stays, with the error, and nothing stops.
 // - A link while Join is still pending (C153): the game being joined stays until Join settles, then the question.
+// - A failure to reach cm0102.app: its kind and the details.
 // - The typed address hint, and the one for a game whose ~net.out reading finds none of the computer's addresses.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -23,6 +24,9 @@ const fake = () => {
   const listeners = {};
   window.calls = [];
   const find = (input) => {
+    if (String(input).toUpperCase().endsWith('NNNNNNNN')) {
+      return Promise.reject({ code: 'network', message: 'error sending request', detail: 'tls: received corrupt message of type InvalidContentType' });
+    }
     const g = games[String(input).split('/').pop().toUpperCase()];
     return g ? Promise.resolve(g) : Promise.reject({ code: 'unknown_game', message: 'The game is no longer open' });
   };
@@ -116,6 +120,17 @@ await step('the typed address: the usual hint, and the game\'s ~net.out problem'
   assert.equal(await typed({ gameSees: ['172.27.80.1'] }), 'Not in the list? Type 192.168.1.23 in Join Network Game, then click Join.');
   assert.match(await typed({ gameSees: [] }), /^Your game cannot read this computer's network \(its ~net\.out file\), so its list will stay empty\. Type 192\.168\.1\.23 in Join Network Game/);
 });
+
+// Link 0.1.2: a failure to reach cm0102.app names its kind and shows the cause to copy (lobby.rs network_error).
+await step('could not be reached: the kind and the details', async (p) => {
+  await p.click('#back');
+  await p.fill('#code', 'NNNNNNNN');
+  await p.click('#code-go');
+  await p.waitForSelector('#code-error', { state: 'visible', timeout: 2000 });
+  assert.equal(await p.textContent('#code-error'),
+    'cm0102.app could not be reached (tls). Check your internet connection.\nDetails: tls: received corrupt message of type InvalidContentType');
+  assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('code-error')).whiteSpace), 'pre-line');
+}, { joined: false });
 
 // Review C153: a link while Join is still pending keeps the game being joined until Join settles.
 const linkDuringJoin = async (p) => {
