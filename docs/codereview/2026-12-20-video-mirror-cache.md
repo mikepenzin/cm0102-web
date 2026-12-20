@@ -36,6 +36,17 @@ Two more tests in the same file hold the rest of the design: the same release ke
 again; a versioned file (with a query) is kept across releases (served from the cache with the upstream gone).
 npm test in web/ passes: 1046 tests, 1039 pass, 0 fail, 7 skipped.
 
+### Reviewer verdict (2026-12-20 01:43 UTC): Fixed
+
+Checked 9e67cc3d. When the release is unknown, video-site.mjs:46 uses `run-<pid>-<time>`, a folder of this run only, so
+nothing unversioned survives into the next run. A known release keeps `release-<id>` as before.
+- `node --test web/test/videosite.test.js` at 9e67cc3d: 3 pass, 0 fail.
+- Fail-first: with 686a31fc's video-site.mjs put back, test 2 ("with no /version.json nothing unversioned is kept
+  across runs (C209)") fails, and the other two pass. With 9e67cc3d restored, all 3 pass.
+- The stub's 404 on /version.json leads to `.json()` throwing, then 'unknown', which is the path C209 named.
+- A small point that doesn't block: the run-* folders are never removed, so they pile up in the cache folder (a tmpdir)
+  on each run that falls back. That is disk only, never a stale page.
+
 ## The orchestrator's questions
 
 - **Can a versioned asset requested without a query string still go stale?** No.
