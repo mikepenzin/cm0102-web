@@ -42,7 +42,8 @@ window's title and its texts say CM01/02.app Link.
   - `lobby.rs`: `GET /v1/games/<code>` and `POST /v1/games/<code>/join` with `"client": "plain"`. The lobby checks
     the game password and that the host lets friends on the PC game in (`plainPc`), and gives a ticket that works
     once, within 60 s. When cm0102.app cannot be reached (`network`), the error carries a `detail`: the kind (timeout,
-    connect, dns, tls, proxy, other) and the deepest cause, with no web address in it. The window shows both, for
+    connect, dns, tls, proxy, other) and the deepest cause, with no web address in it (a TLS failure by its kind only, as "invalid certificate (not valid for this
+    name)": its own text can name hosts). The window shows both, for
     example "cm0102.app could not be reached (tls)" and a Details line to copy. TLS is rustls with the Windows
     certificate store (rustls-platform-verifier); the proxy is Windows' fixed one (`system-proxy`), not a PAC script.
   - `log.rs`: the errors-only log, `%LOCALAPPDATA%\app.cm0102.link\logs\link.log`: one line per error the window

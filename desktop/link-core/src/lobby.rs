@@ -112,6 +112,44 @@ fn failure_kind(e: &reqwest::Error) -> &'static str {
     kind.unwrap_or(if e.is_connect() { "connect" } else { "other" })
 }
 
+/// A TLS failure by its kind only. Its own text can name hosts (the names a certificate was for), so it is never used
+/// (review C212).
+fn tls_text(e: &rustls::Error) -> String {
+    use rustls::CertificateError as C;
+    match e {
+        rustls::Error::InvalidCertificate(c) => {
+            let why = match c {
+                C::NotValidForName | C::NotValidForNameContext { .. } => "not valid for this name",
+                C::UnknownIssuer => "unknown issuer",
+                C::Expired | C::ExpiredContext { .. } => "expired",
+                C::NotValidYet | C::NotValidYetContext { .. } => "not valid yet",
+                C::Revoked => "revoked",
+                C::BadSignature => "bad signature",
+                C::BadEncoding => "bad encoding",
+                C::InvalidPurpose | C::InvalidPurposeContext { .. } => "not for a server",
+                _ => "other",
+            };
+            format!("invalid certificate ({why})")
+        }
+        rustls::Error::InvalidMessage(m) => format!("received corrupt message ({m:?})"),
+        rustls::Error::AlertReceived(a) => format!("alert received ({a:?})"),
+        rustls::Error::NoCertificatesPresented => "no certificate presented".into(),
+        _ => "tls error".into(),
+    }
+}
+
+/// The text of a failure's cause, with no web address or host in it.
+fn cause_text(c: &(dyn std::error::Error + 'static)) -> String {
+    let mut next = Some(c);
+    while let Some(e) = next {
+        if let Some(t) = e.downcast_ref::<rustls::Error>() {
+            return tls_text(t);
+        }
+        next = cause(e);
+    }
+    no_address(&c.to_string())
+}
+
 /// `network`, with the kind and the deepest cause ([`LobbyError::detail`]). No address of the request in either.
 fn network_error(e: &reqwest::Error) -> LobbyError {
     let mut deepest: &(dyn std::error::Error + 'static) = e;
@@ -119,7 +157,7 @@ fn network_error(e: &reqwest::Error) -> LobbyError {
         deepest = c;
     }
     let message = no_address(&e.to_string());
-    let cause = no_address(&deepest.to_string());
+    let cause = cause_text(deepest);
     LobbyError {
         code: "network".into(),
         message,
@@ -326,6 +364,29 @@ mod failure_kinds {
         .await
         .unwrap_err();
         check(&e, "timeout");
+    }
+
+    /// Review C212: a certificate for another name (a captive portal, a filtering proxy) names its hosts in its text.
+    /// The detail keeps only what kind of TLS failure it was.
+    #[test]
+    fn a_certificate_for_another_name_names_no_host() {
+        use rustls::pki_types::ServerName;
+        let e =
+            rustls::Error::InvalidCertificate(rustls::CertificateError::NotValidForNameContext {
+                expected: ServerName::try_from("online.cm0102.app").unwrap(),
+                presented: vec!["portal.example.net".into(), "10.1.2.3".into()],
+            });
+        let t = cause_text(&e);
+        assert_eq!(t, "invalid certificate (not valid for this name)");
+        for leak in ["cm0102", "example", "10.1.2.3", "portal"] {
+            assert!(!t.contains(leak), "{t}");
+        }
+        let io = std::io::Error::new(std::io::ErrorKind::InvalidData, e);
+        assert_eq!(
+            cause_text(&io),
+            "invalid certificate (not valid for this name)",
+            "inside an io error too"
+        );
     }
 
     #[test]
