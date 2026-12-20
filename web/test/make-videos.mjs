@@ -103,10 +103,6 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     ...(role ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
   if (role) await ctx.addCookies([{ name: 'video-role', value: role, url: base }]);       // video-site.mjs: who the page is
   await ctx.addInitScript(OVERLAY);
-  // The year card (christmas.js, 20 Dec 2026 to 7 Jan 2027) takes the start box's place for a player with saves, and no film shows it:
-  // inside that window the page's clock (Date.now) is 10 December 2026.
-  if (Date.now() >= Date.parse('2026-12-20T00:00:00Z') && Date.now() < Date.parse('2027-01-07T00:00:00Z'))
-    await ctx.addInitScript((off) => { const now = Date.now; Date.now = () => now() + off; }, Date.parse('2026-12-10T12:00:00Z') - Date.now());
   // The first-visit tour (tour.js) is not in the films: they show the buttons themselves.
   await ctx.addInitScript(() => { try { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); } catch { /* none */ } });
   // The page's own scripts from this checkout (the films show the page about to be released); the engine, the game
