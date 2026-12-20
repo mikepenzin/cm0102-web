@@ -326,6 +326,7 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
   function remove(g, hostCode = CLOSE_GAME_CLOSED) {
     if (games.get(g.code) !== g) return;
     games.delete(g.code);
+    bridge?.forgetGame(g.code);                       // its unused PC armings go with it (onlinepc.mjs)
     if (byGameId.get(g.gameId) === g.code) byGameId.delete(g.gameId);
     closeSockets(g, hostCode, 'game_closed');
   }
@@ -411,7 +412,14 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
   }
   // The PC game's connection from an armed address (onlinepc.mjs): a plain ticket, made here, as the password was
   // checked at the arming. Only while the host still takes PC friends by address.
+  // hostOf: the game as it was when the arming was used, and whether its host may take the connection now: the same
+  // test as the manager's upgrade below (a host connected, not away). 'gone' when that game closed, was hosted again,
+  // its password changed (the arming checked the old one) or it no longer takes PC friends by address.
   const bridge = pc ? createPcBridge({ ticket: (code) => { const g = games.get(code); return g && pcOffered(g) ? mint(g, 'p') : null; },
+    hostOf: (code) => {
+      const g = games.get(code), pw = g?.password;
+      return () => (!g || games.get(code) !== g || g.password !== pw || !pcOffered(g) ? 'gone' : g.host && !g.awayUntil ? 'ready' : 'away');
+    },
     relayUrl: () => `ws://127.0.0.1:${server.address().port}`, now, proxyProto: Boolean(pc.proxyProto), log, armSeconds: armSecondsOf(pc.armSeconds),
     ...(pc.limits ?? {}) }) : null;
   function checkTicket(g, ticket) {
