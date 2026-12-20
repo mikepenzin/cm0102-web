@@ -2452,7 +2452,13 @@ them and sends clicks. In the browser the network under it is new:
   block first on a typed address (`BOSMAN HELLO 1`, net_core.c) and waits for `BOSMAN OK`: the bridge waits 500 ms
   (`HELLO_WAIT_MS`) for a first byte, answers a join block itself (the password was checked at the arming; a browser
   host's version is never a computer's) and carries the game as a plain one (the player report of 19 December 2026:
-  the block was read as a malformed length and closed). Limits and deploy: `web/deploy/README.md`, "Joining from the
+  the block was read as a malformed length and closed). A host page whose relay socket drops in that wait (it is back
+  after 1 s) no longer costs the friend the arming: the bridge waits up to 2 s (`HOST_WAIT_MS`) for the host, the
+  game's bytes held, and ends the connection if the game closed, changed its password or stopped taking PC friends. A
+  game that closes drops its unused armings, so the address can arm another game at once. When the host ticks PC
+  friends while hosting, the page asks the site for a new PC pass first (the one of the registration may have run out
+  after 6 hours), and what a registration carried is what counts as sent (the external review of 20 December 2026,
+  `docs/research/external/2026-12-20-pc-join/`). Limits and deploy: `web/deploy/README.md`, "Joining from the
   PC game by address". Untested with a real 3.9.68 game.
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds

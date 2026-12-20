@@ -267,11 +267,14 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       return;
     }
     const g = host.game;
-    const body = { ...g, hostPass: pass, plainPc: cfg.plainPc, ...pcFields(), ...(host.code ? { code: host.code, hostToken: host.token } : {}) };
-    let r = await call('POST', '/v1/games', { body });
+    // What the request carries is what counts as sent: the box can change while it is on its way (the external review
+    // of 20 December 2026), and the next heartbeat sends the difference.
+    let sent = { ...g, hostPass: pass, plainPc: cfg.plainPc, ...pcFields(), ...(host.code ? { code: host.code, hostToken: host.token } : {}) };
+    let r = await call('POST', '/v1/games', { body: sent });
     if (!stale(sess) && r.result === LH.API_ERROR && (r.code === 'not_host' || r.code === 'code_in_use') && host.code) {   // a new code
       host.code = host.token = '';
-      r = await call('POST', '/v1/games', { body: { ...g, hostPass: pass, plainPc: cfg.plainPc, ...pcFields() } });
+      sent = { ...g, hostPass: pass, plainPc: cfg.plainPc, ...pcFields() };
+      r = await call('POST', '/v1/games', { body: sent });
     }
     if (stale(sess)) {                                 // its game closed meanwhile: the entry it made goes
       if (r.result === LH.OK && r.json?.code && r.json?.hostToken) call('DELETE', `/v1/games/${r.json.code}`, { token: r.json.hostToken });
@@ -280,7 +283,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     host.busy = false;
     if (r.result === LH.OK && r.json?.code && r.json?.hostToken) {
       host.code = r.json.code, host.token = r.json.hostToken, host.state = STATE.OPEN, host.refusal = '';
-      host.sentPassword = g.password ?? '', host.sentPlain = cfg.plainPc, host.sentPc = cfg.pcAddress;
+      host.sentPassword = sent.password ?? '', host.sentPlain = sent.plainPc, host.sentPc = sent.pcAddress;
       host.beatMs = Math.min(60, Math.max(5, r.json.heartbeatSeconds | 0 || 30)) * 1000;
       keepCode(g, host.code, host.token);
       log(`online: the game is open as ${host.code}`);
@@ -301,6 +304,15 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   async function beat() {
     if (host.state !== STATE.OPEN || host.closed) return;
     const sess = host.session;
+    // PC friends by address turned on: a new PC pass first. The one of the registration lasts 6 hours
+    // (onlinepass.mjs PASS_SECONDS), and the relay leaves pcAddress off with one that ran out (C193; the external
+    // review of 20 December 2026: a host who turned it on later had no friend able to join, and no word of it).
+    if (cfg.pcAddress && cfg.pcAddress !== host.sentPc) {
+      const got = await Promise.resolve().then(hostPass).catch(() => null);
+      if (stale(sess) || host.state !== STATE.OPEN || host.closed) return;
+      if (typeof got?.pcPass === 'string') host.pcPass = got.pcPass;
+      if (typeof got?.listPass === 'string') host.listPass = got.listPass;
+    }
     const g = host.game, body = stateFields(g);
     if ((g.password ?? '') !== host.sentPassword) body.password = g.password ?? '';
     if (cfg.plainPc !== host.sentPlain) body.plainPc = cfg.plainPc;
