@@ -46,3 +46,19 @@ connections log "upgrade none", and the stage log can't place exactly the "Unabl
   pass.
 - `npm test`: 1047 pass, 0 fail, 7 skipped.
 - pc_e2e not run here; the author ran it.
+
+## Follow-up (2026-12-20 10:34 UTC): the armed card's line, head 4fe6b751c0abd25067d1a669d2a4e6144e50f25a
+
+bbb46364 adds the online-check assertion and 4fe6b751 adds the line, in web/onlineui.js:613 (\`#online-invite-pc-once\`)
+and 9 language tables. Page text only, so a light pass. No findings.
+
+- **True to the code.** "Each click lets in one try": the arming is one-time, deleted by \`takeArm\` when the
+  connection arrives (onlinepc.mjs start). "Only from this internet connection": \`arm(address, …)\` is keyed by
+  \`ipv4Of(clientAddress(req))\`, the browser's public IPv4. A PC game behind a VPN, a phone or another network reaches
+  6667 from another address and is closed as "no arming". "Join on this PC" is a little stricter than the code, since
+  another PC behind the same router would also get through. That errs on the safe side, so it isn't a finding.
+- **Translations.** All 9 say the same thing (one try per click, this connection only, this PC, no VPN, phone or other
+  network) and match each table's words: pt uses "celular" and "conexão" as the rest of i18n-pt.js does, es uses
+  "móvil", de uses "Handy", fr uses tu ("rejoins"), and each uses the button's name as that table already does.
+- **Checks.** \`node test/i18n-check.mjs\` at 4fe6b751: all ok. Online-check is the author's (it passed for them).
+- **What can a player no longer see or do?** Nothing. One line is added.

@@ -35,6 +35,18 @@ heartbeat": hostPass gives the registration an expiring pass, rejects once at th
 heartbeat leaves pcAddress (and the pass) out, so `host.sentPc` stays as it was and the next heartbeat asks the site
 again. The relay's game ends with pcAddress true. Checks: npm test 1050 pass, 0 fail; online-check.mjs all ok.
 
+### Reviewer verdict (2026-12-20 10:34 UTC): Fixed
+
+Checked claude/pc-join-admission 16d9acda, with test 7915838b. In web/online.js `beat()`, `pcReady` is false when no
+string `pcPass` came. pcAddress and its pass are then left out of that heartbeat, `host.sentPc` stays unchanged, and
+the next heartbeat asks hostPass() again. Turning PC friends off still goes through, because pcReady is only computed
+when pcAddress is to go on.
+
+- `node --test test/onlinepage.test.js test/onlinepc.test.js`: 55 pass, 0 fail.
+- Fail-first: with 21eb836d's online.js put back, test 32 "C213: a new PC pass that does not come once is asked again
+  on the next heartbeat" fails, and the other 31 in onlinepage pass.
+- `npm test`: 1050 pass, 0 fail, 7 skipped.
+
 ## The orchestrator's questions
 
 - **The paused socket and the 2 s wait: leaks, arming, password, rate limits?**
