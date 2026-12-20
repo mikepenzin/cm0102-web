@@ -44,6 +44,27 @@ Fixed in be7bad6, with the tests first (both fail without the fix: the game sock
   checks `answer_to == listen` and that the extra targets are all 169.254.x on port 6667.
 - Run: `cargo test -p link-core` (30 passed), clippy (no warnings), `link_e2e` (all steps).
 
+### Reviewer verdict (2026-12-20 09:05 UTC): Fixed
+
+Checked be7bad6b4384719077b3bfd5c558966c4d8c873d.
+- The 169.254 targets are now in `answer_only_from_first`, and only `from_socket` sends to them: never `udp`.
+  `listen`, `allowed_peers` and `answer_to` keep no link-local address, and `game_view_targets` still counts them.
+- The asked path: the fallback through `udp` now answers only a question whose sender is an address Link listens on
+  (`shared.allowed`).
+- `cargo test -p link-core` at be7bad6b: 30 passed, 0 failed.
+- Fail-first: in answer_loop the old fallbacks were put back (asked: the `udp` fallback for any sender; unasked: the
+  169.254 targets also sent through `udp`). Then both new tests, no_answer_to_a_link_local_address_without_the_first_address
+  and no_asked_answer_to_an_unlistened_address_without_the_first_address, fail; the link-local test fails too, since the
+  first datagram then comes from 127.0.0.1. With the code restored, 30 pass.
+- **The asked path the orchestrator asked about is kept**, shown by a probe test (added in a worktree, then removed).
+  With `answer_from = None` and own = [127.0.0.12, 127.0.0.13], a question from the game's socket on 127.0.0.13, a
+  listened address, still gets the answer, through the fallback. On Linux it comes from 127.0.0.1, because the test's
+  list socket is bound to 127.0.0.1. On Windows the list socket is 0.0.0.0:6667, and the source for a local listened
+  destination is an own address that Link listens on.
+- A small point that doesn't block: when no answer goes out (first address down, the question from an unlistened
+  address), the ListAnswered event is still sent, so the window says "Your game found the game. Pick it in the list."
+  This is a rare path; consider sending the event only when a datagram went out.
+
 ## The orchestrator's questions
 
 - **Can a 169.254 target become the source or the typed address?**
