@@ -8,9 +8,9 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/pc_live.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
   pull_request:
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/pc_live.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
