@@ -37,6 +37,49 @@ pass request's timeout aborts it (an AbortController; `fetchHostPass(fetch, { si
 with a test that the given-up request's signal is aborted and that fetchHostPass hands the signal to fetch. Checks:
 npm test 1058 pass, 0 fail; online-check.mjs all ok; page-check.cjs (the loader.js line) 212 ok, no FAIL.
 
+### Reviewer verdict (2026-12-20 12:07 UTC): Fixed
+
+Checked claude/pc-pass-beat-independent 901752b9, with test d78687d0.
+- When a string pcPass comes and the host is OPEN, askPcPass's `.then` either schedules `beat` at 0 or, while a beat
+  is on its way, sets `host.beatAgain`. pcAddress now goes on with the next heartbeat after the pass, not a full
+  interval later.
+- The 15 s timeout calls `ac.abort()`, and fetchHostPass passes the signal to fetch.
+- The loader.js line `hostPass: (o) => fetchHostPass(undefined, o)` is right: `undefined` takes the default
+  `globalThis.fetch` parameter, and `o` carries `{ signal }`.
+
+Tests:
+- `node --test test/onlinepage.test.js`: 36 pass, 0 fail.
+- Fail-first: with 7c02dda7's online.js and loader.js put back, test 35 "C214: a PC pass that comes is sent at once,
+  not a heartbeat later" and test 36 "a PC pass request given up is aborted (its signal)" fail, and the other 34 pass.
+- `npm test`: 1058 pass, 0 fail, 7 skipped.
+
+The serialization added for this fix has a problem of its own, C215 below.
+
+## C215: a heartbeat that hangs blocks every heartbeat of the host's next game, so the relay ends that game after 90 s
+
+- **Commit:** 901752b9
+- **Where:** web/online.js `beat()`:
+  - `if (host.beating) { host.beatAgain = true; return; }`, then
+  - `host.beating = true … try { await beatOnce(); } finally { host.beating = false; }`.
+  - `host.beating` is never reset by `newSession()` (it resets session, state, timer, pcPassFresh and pcPassAsk, but
+    not beating or beatAgain).
+  - The heartbeat's `call()` has no timeout: `fetch(api(path), { method, signal, … })` with no signal from beatOnce.
+- **What goes wrong:** if a heartbeat's request never settles (the stall the owner's change is about, on the lobby
+  instead of the site), `host.beating` stays true. When the host closes that game and hosts a new one,
+  every beat of the new game returns at once, only setting beatAgain. The new game sends no heartbeat, and the relay
+  ends it after EXPIRE_SECONDS (90 s), cutting off its friends.
+  - Before 901752b9 each session's beats ran on their own, so the old game's hung request held only its own chain.
+- **Scenario / probe** (added to a copy of onlinepage.test.js, then removed): an injected fetch hangs one heartbeat
+  of the first game. The host closes it with lobbyClose() and hosts again. Over the next 600 ms (about 12 intervals
+  with quickBeats), the second game sent 0 heartbeats at 901752b9 and 11 at 7c02dda7.
+- **Severity:** P2. A hosted game and its players are lost, though only after a heartbeat request hangs.
+- **Fix:** tie the flag to the session. For example, set `host.beating = sess` and, in finally,
+  `if (host.beating === sess) host.beating = null`, and reset `beating`/`beatAgain` in newSession(). Then a stale
+  beat neither blocks nor re-schedules the next game. A timeout on the heartbeat's own request (an AbortController,
+  as for the pass) would also end the hang, and would help the same game.
+- **Test:** the probe above, asserting the second game's heartbeats reach the relay (or that the game is still open
+  after 90 s on the relay's clock, as in the 7c02dda7 test).
+
 ## The orchestrator's questions
 
 - **The in-flight pass against unticks, re-ticks, leave/close and re-host:**
