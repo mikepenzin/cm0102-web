@@ -23,9 +23,10 @@ export const BATCH_MS = 50, QUIET_MS = 2, JOIN_MS = 10;    // relay.h RELAY_BATC
 // games, or null), or { error } with why not: 'sign_in' (401),
 // 'need_legend' or 'need_member' (403, its need), 'unavailable' (no answer, a 5xx, a page that is not the site's API).
 export const PASS_REFUSALS = new Set(['no_pass', 'sign_in', 'need_legend', 'need_member']);
-export async function fetchHostPass(fetch = globalThis.fetch?.bind(globalThis)) {
+// signal: an AbortSignal that ends the request (online.js askPcPass gives one up after PC_PASS_TIMEOUT_MS).
+export async function fetchHostPass(fetch = globalThis.fetch?.bind(globalThis), { signal } = {}) {
   let r;
-  try { r = await fetch('/api/online/host-pass', { method: 'POST', headers: { 'x-cm': '1' } }); } catch { return { error: 'unavailable' }; }
+  try { r = await fetch('/api/online/host-pass', { method: 'POST', headers: { 'x-cm': '1' }, ...(signal ? { signal } : {}) }); } catch { return { error: 'unavailable' }; }
   let json = null;
   try { json = await r.json(); } catch { /* not JSON */ }
   if (r.ok) return typeof json?.pass === 'string' && json.pass ? { pass: json.pass, listPass: typeof json.listPass === 'string' ? json.listPass : null,
@@ -312,17 +313,29 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     const ask = {};
     host.pcPassAsk = ask;
     let timer = null;
-    const over = new Promise((resolve) => { timer = setTimeout(() => resolve(null), PC_PASS_TIMEOUT_MS); });
-    Promise.race([Promise.resolve().then(hostPass).catch(() => null), over]).then((got) => {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;   // a hung fetch ends too
+    const over = new Promise((resolve) => { timer = setTimeout(() => { try { ac?.abort(); } catch { /* ended */ } resolve(null); }, PC_PASS_TIMEOUT_MS); });
+    Promise.race([Promise.resolve().then(() => hostPass(ac ? { signal: ac.signal } : {})).catch(() => null), over]).then((got) => {
       clearTimeout(timer);
       if (host.pcPassAsk !== ask || stale(sess)) return;
       host.pcPassAsk = null;
       if (typeof got?.listPass === 'string') host.listPass = got.listPass;
-      if (typeof got?.pcPass === 'string') host.pcPass = got.pcPass, host.pcPassFresh = true;
+      if (typeof got?.pcPass !== 'string') return;
+      host.pcPass = got.pcPass, host.pcPassFresh = true;
+      // Sent at once, not a heartbeat later (review C214); a heartbeat on its way beats again when it is done.
+      if (host.state !== STATE.OPEN || host.closed) return;
+      if (host.beating) host.beatAgain = true;
+      else { clearTimeout(host.timer); host.timer = setTimeout(beat, 0); }
     });
   }
   async function beat() {
     if (host.state !== STATE.OPEN || host.closed) return;
+    if (host.beating) { host.beatAgain = true; return; }   // one at a time: it goes once the one on its way is done
+    host.beating = true, host.beatAgain = false;
+    try { await beatOnce(); } finally { host.beating = false; }
+    if (host.beatAgain && host.state === STATE.OPEN && !host.closed) { host.beatAgain = false; clearTimeout(host.timer); host.timer = setTimeout(beat, 0); }
+  }
+  async function beatOnce() {
     const sess = host.session;
     // PC friends by address turned on: a new PC pass first. The one of the registration lasts 6 hours
     // (onlinepass.mjs PASS_SECONDS), and the relay leaves pcAddress off with one that ran out (C193; the external

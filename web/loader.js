@@ -2790,7 +2790,7 @@ function mountOnline(info) {
   // player; hosting is for members, and for Club Legends while it is early (onlineui.js hostAccess; the server's host
   // pass says the same). ?join=<code> opens a friend's invite: the game walks its own screens to the game (win/invite.c).
   online = createOnline({ base: info.online ?? '', version: onlineVersion(info), log,
-    hostPass: () => fetchHostPass() });
+    hostPass: (o) => fetchHostPass(undefined, o) });
   online.configure({ enabled: Boolean(info.online) });
   // The Network tab's Test (Options box): its success line in the page's language (the engine's box draws it).
   online.configure({ testLine: (ms) => t('Lobby reachable ({ms} ms)', { ms }) });
