@@ -30,6 +30,20 @@ Link 0.1.2: the 169.254.x addresses become extra targets of the unasked list ans
 - **Test:** As the author's link-local test, with `answer_from = None` (or set to an address that can't be bound), and
   expect no datagram at the stand-in within 3 s. It fails at b8162e42 (the answer arrives from 127.0.0.1).
 
+### Fix agent answer
+
+Fixed in be7bad6, with the tests first (both fail without the fix: the game socket got the answer from 127.0.0.1).
+- The 169.254 targets now live apart from `answer_to`, in `Config::answer_only_from_first` (`also_answer` fills it).
+  The `every.tick()` branch sends to them only through `from_socket`. When that is None, or its send fails, they get
+  nothing. `game_view_targets` still counts them, so gameSees is unchanged.
+- The same defect on the asked path: a question from a game socket on a 169.254 address, with no `from_socket`, was
+  answered from the socket that heard it. The fallback there now answers only an address Link listens on
+  (`allowed_peers`). With the first address working, nothing changes, a LAN asker included.
+- Tests: `no_answer_to_a_link_local_address_without_the_first_address` (your suggestion: `answer_from = None`, no
+  datagram within 3 s) and `no_asked_answer_to_an_unlistened_address_without_the_first_address`. `this_computer` now
+  checks `answer_to == listen` and that the extra targets are all 169.254.x on port 6667.
+- Run: `cargo test -p link-core` (30 passed), clippy (no warnings), `link_e2e` (all steps).
+
 ## The orchestrator's questions
 
 - **Can a 169.254 target become the source or the typed address?**
