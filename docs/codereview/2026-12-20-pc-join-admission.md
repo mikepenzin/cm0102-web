@@ -79,3 +79,36 @@ when pcAddress is to go on.
   turned on while the registration is on its way …". The other 50 pass.
 - `npm test`: 1048 pass, 0 fail. The author reports 1049; I assume the count difference is skips, since 0 failed.
 - Not run here: online-check and pc_e2e (the author ran them).
+
+## Follow-up (2026-12-20 10:37 UTC): the main merge and the host-wait stage codes, head 1cade535c65e39e42521d7d497380bb51f7e70b6
+
+Commits: 943fe44e (merges origin/main a4e848d6, the stage log), 87869914 (failing tests), 1cade535 (the codes). No
+findings.
+
+- **The merge in web/onlinepc.mjs (read with `git show --cc 943fe44e`):** both sides are kept, nothing dropped.
+  - `createPcBridge` keeps the `hostOf` option and gains the stage log (`strangers`, `flushStageCounts`, `stageTimer`).
+  - `end(by)` carries the log line, keeps `open--`, `counted.open--` and the timer clears, and returns early on `ended`.
+  - `start()` sets `armed = true` after `takeArm` and then `host = hostOf(code)`, so the hostOf capture still happens
+    at the arming's use.
+  - `openRelay(rest, waited)` keeps the `if (ended) return` guard, the 'gone' and 'away' exits, `sock.pause()` and the
+    100 ms poll (on helloTimer, which end() clears).
+  - It also gains the `no_ticket` code, the `unexpected-response` handler and the `st.upgrade = 'ok'` on open, and
+    the `sock.resume()` after the ws is created. The returned object has both `forgetGame` and `flushStageCounts`, and
+    close() clears both intervals.
+  - web/online.mjs needed no resolution: the admission's lines (forgetGame in remove(), hostOf) and main's armFail
+    lines don't touch. `git diff a4e848d6 1cade535 -- web/online.mjs` is exactly the admission's 8 lines.
+- **1cade535:** 'gone' sets `st.upgrade = 'host_gone'` and the 2 s run-out sets `host_away`, both fixed words, so
+  nothing private reaches the log. The README line names both. This answers the merge note in
+  2026-12-20-pc-join-stage-log.md.
+- **What can a player no longer see or do?** Nothing. Two log words are added.
+- **C213:** still Fixed. The 16d9acda change to web/online.js is unchanged at 1cade535 (the merge didn't touch
+  online.js).
+
+Tests (worktree at 1cade535):
+- `node --test test/onlinepc.test.js test/onlinepage.test.js`: 59 pass, 0 fail.
+- Fail-first: with 943fe44e's onlinepc.mjs put back, 2 fail, 25 "stage log: an armed connection's stages, … a host
+  that is not there" and 27 "stage log: a connection the host wait ends says host_gone". The other 25 pass.
+- `npm test`: 1054 pass, 0 fail, 7 skipped.
+- pc_e2e is the author's (it passed for them).
+
+Every finding on claude/pc-join-admission (C213) is Fixed.
