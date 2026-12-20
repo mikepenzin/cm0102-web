@@ -87,7 +87,7 @@ def desktop(folder):
             capture()
             while proc.poll() is None:
                 try:
-                    command = input('shot | click X Y | key NAME | text NAME | address IPv4 | quit > ').split()
+                    command = input('shot | restore | click X Y | key NAME | text NAME | address IPv4 | quit > ').split()
                 except EOFError:
                     return
                 match command:
@@ -95,6 +95,9 @@ def desktop(folder):
                         return
                     case ['shot']:
                         pass
+                    case ['restore']:
+                        # Use only when the preview shows Wine's minimized game title at the top left.
+                        xdo('mousemove', '55', '6', 'click', '--repeat', '2', '--delay', '110', '1')
                     case ['click', x, y] if x.isdecimal() and y.isdecimal() and int(x) < 800 and int(y) < 600:
                         # The original client can miss a single instantaneous X11 click.
                         xdo('mousemove', x, y, 'sleep', '0.3', 'mousedown', '1', 'sleep', '0.15', 'mouseup', '1')
