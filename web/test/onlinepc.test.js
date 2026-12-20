@@ -579,7 +579,8 @@ test('stage log: an armed connection\'s stages, silent or with a join block, and
     const conn = pcLines(lines).filter((l) => l.includes('closed'));
     assert.match(conn[0], /^online pc: connection proxy ok, arming ok, first silent, upgrade ok, closed by the game after \d+ ms$/);
     assert.match(conn[1], /^online pc: connection proxy ok, arming ok, first hello, upgrade ok, closed by the game after \d+ ms$/);
-    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_not_connected, closed after \d+ ms$/);
+    // Since the host wait (finding 1): its host stayed away for the whole wait.
+    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_away, closed after \d+ ms$/);
     clean(lines, g);
   } finally { s.stop(); }
 });
@@ -597,5 +598,25 @@ test('stage log: connections with no arming, a bad PROXY line or past the rate a
     s.online.pc.flushStageCounts();
     assert.deepEqual(pcLines(lines), ['online pc: in the last minute: 3 with no arming, 1 with a bad PROXY line']);
     clean(lines, g);
+  } finally { s.stop(); }
+});
+
+// The host wait's own exits say why in the stage log (the reviewer's merge note): host_away (the wait ran out) and
+// host_gone (the game closed, its password changed, or it stopped taking PC friends), never "upgrade none".
+test('stage log: a connection the host wait ends says host_gone', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t), limits: { helloWaitMs: 150 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    const pc = await s.game();
+    await until(() => s.online.pc.counts().arms === 0, 'the arming is taken');
+    h.ws.terminate();
+    await sleep(250);
+    await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false }, { Authorization: `Bearer ${g.hostToken}` });
+    await until(() => pc.closed, 'turned off: closed');
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    assert.match(pcLines(lines).find((l) => l.includes('closed')), /upgrade host_gone, closed after \d+ ms$/);
   } finally { s.stop(); }
 });
