@@ -26,6 +26,17 @@ web/online.js, web/README.md and web/test/onlinepage.test.js. Page code, full re
   must not run alongside: remember to beat again when that one ends. Otherwise two beats can race on the sent flags.
 - **Test:** the probe above, asserting pcAddress is on after the first heartbeat when the pass answers at once.
 
+### Fix agent answer
+
+Fixed. Test first (d78687d0, onlinepage.test.js "C214: a PC pass that comes is sent at once, not a heartbeat later":
+heartbeats every 2 s, pcAddress must be on within 1 s of the heartbeat that asked; it was 2028 ms at 7c02dda7). The
+fix (901752b9, web/online.js): when the pass comes and the host is open and not closed, `askPcPass` beats at once
+(`setTimeout(beat, 0)`); `beat()` now runs one at a time (`host.beating`), and a beat asked while one is on its way
+goes once that one is done (`host.beatAgain`), so two never run side by side. The reviewer's note is taken too: the
+pass request's timeout aborts it (an AbortController; `fetchHostPass(fetch, { signal })`, loader.js passes it on),
+with a test that the given-up request's signal is aborted and that fetchHostPass hands the signal to fetch. Checks:
+npm test 1058 pass, 0 fail; online-check.mjs all ok; page-check.cjs (the loader.js line) 212 ok, no FAIL.
+
 ## The orchestrator's questions
 
 - **The in-flight pass against unticks, re-ticks, leave/close and re-host:**
