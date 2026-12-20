@@ -655,3 +655,32 @@ test('PC friends turned on while the registration is on its way are sent on the 
     assert.equal(seen, true, 'what the registration carried is what was sent');
   } finally { h.stop(); j.stop(); relay.close(); }
 });
+
+// Review C213: the site's answer for a new PC pass did not come (a deploy, no network): the heartbeat leaves pcAddress
+// out and the next one tries again, rather than sending the old pass and counting pcAddress as sent.
+test('C213: a new PC pass that does not come once is asked again on the next heartbeat', async () => {
+  const { relay, base } = await pcRelay();
+  const old = () => Date.now() - PASS_SECONDS * 1000 + 1500;
+  let calls = 0;
+  const h = createOnline({ base, version: 'r100', setTimeout: quickBeats, log: () => {},
+    hostPass: async () => {
+      calls++;
+      if (calls === 1) return { pass: signPass(SECRET, 'g1', old()), pcPass: signPcPass(SECRET, 'g1', old()) };
+      if (calls === 2) throw new Error('the site did not answer');
+      return { pass: signPass(SECRET, 'g1'), pcPass: signPcPass(SECRET, 'g1') };
+    } });
+  const j = createOnline({ base, version: 'r100' });
+  try {
+    h.configure({ enabled: true, plainPc: true, pcAddress: false });
+    j.configure({ enabled: true });
+    h.lobbyHost(game());
+    await until(() => h.lobbyState().state === STATE.OPEN);
+    const { code } = h.lobbyState();
+    await new Promise((r) => setTimeout(r, 1700));      // the registration's PC pass has run out
+    h.configure({ pcAddress: true });
+    let seen = false;
+    for (let i = 0; i < 60 && !seen; i++) { seen = (await j.pcGame(code))?.pcAddress === true; if (!seen) await new Promise((r) => setTimeout(r, 50)); }
+    assert.equal(seen, true, 'the next heartbeat had a fresh PC pass');
+    assert.ok(calls >= 3);
+  } finally { h.stop(); j.stop(); relay.close(); }
+});
