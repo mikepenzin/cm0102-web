@@ -141,3 +141,26 @@ Navigation, expansion, selection and clipboard actions use returned IDs and data
 |C129|Backgrounds|renderBackgrounds|view thumbnails|indexed image lookup|panel_image|admin:read|panel thumbnails|
 |C130|Draw|loadDraw|rules link|draw-rules|draw|admin:read|opening and bulk|
 |C131|Draw|loadDraw|paying winner count|draw|draw|admin:read|databases, backgrounds|
+
+## Audit result
+
+|Tab|Mapped behaviors|Registered tools used|
+|---|---:|---|
+|Overview|17|overview|
+|Insights|12|insights|
+|People|17|people, gift, backups, restore|
+|Members|8|members, link_member|
+|Errors|33|investigate, report, attachment, online, set_states, answer, operation|
+|Library|13|databases, database, upload, panel_image|
+|Backgrounds|12|backgrounds, background, upload, panel_image|
+|Early|6|early, opening|
+|Draw|13|draw, draw_action|
+
+All 131 rows reference available tools. The registry has 25 names, including 14 with read-only access. No additional unmapped action was identified in this pass. The approval status lookup and temporary file handles are shared facilities.
+
+## Boundaries
+
+- Report searches use the retained index. Search strings also check logs on the requested page. Follow every offset and inspect unavailable keys before drawing conclusions. Older live entries can lack a game version. A missing game is unknown. Chrome counts cover the site, not a filtered time series. A report correlation does not establish who caused a crash or whether a multiplayer join succeeded.
+- The panel's release history limits 90-day comparisons. A missing prior period remains null. Membership and draw eligibility may be unknown during account-service outages.
+- Processing updates are stage or picture counts. The client measures upload bytes. A browser-ready receipt is not proof of publication. Reread the target after approval. Conditional storage claims prevent replay of one approval. Separate operations remain subject to the underlying services' concurrency behavior. A partial batch cannot be rolled back atomically.
+- This audit covers the admin panel. The preview-only date switch in game Help, support credentials, game engine and relay administration are outside it.

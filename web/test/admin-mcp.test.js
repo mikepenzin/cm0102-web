@@ -713,3 +713,77 @@ test('panel calculations: counters, daily changes, paging, grouping, channel fil
   assert.equal(rep.delivery, 'seen');
   assert.ok(rep.export.includes('join failed'));
 });
+test('SDK integration through real panel services and fake S3: content, reports, early access, draw', async (t) => {
+  const { fakeS3, fakeDataSet } = await import('./fakes.mjs');
+  const { createS3 } = await import('../s3.mjs');
+  const { createApp } = await import('../server.mjs');
+  const { createStats, statsStore } = await import('../stats.mjs');
+  const { createLibrary } = await import('../library.mjs');
+  const { createBackgrounds } = await import('../backgrounds.mjs');
+  const { createEarly } = await import('../early.mjs');
+  const { createDraw } = await import('../draw.mjs');
+  const bucket = await fakeS3();
+  t.after(() => bucket.close());
+  const s3 = createS3({
+    endpoint: bucket.endpoint,
+    bucket: bucket.bucket,
+    accessKeyId: 'tid_test',
+    secretAccessKey: 'tsec_test',
+    pathStyle: true,
+  });
+  const stats = createStats({ store: statsStore(s3) });
+  const { key } = await stats.send({ message: 'join', log: ['join failed'] }, { sub: '11' });
+  const f = await tools(t, null, write, {
+    build: async (opts) => {
+      const cloud = { ...opts.cloud, accounts: async () => [], planOfSub: async () => null };
+      const app = createApp({
+        adminMcp: { clients: opts.clients, store: s3 },
+        admins: ['admin@example.org'],
+        cloud,
+        stats,
+        library: createLibrary({ s3 }),
+        backgrounds: createBackgrounds({ s3 }),
+        early: createEarly({ s3, features: [{ key: 'demo', name: 'Demo' }] }),
+        draw: createDraw({ s3, cloud }),
+        gameDir: '/tmp',
+        buildDir: '/tmp',
+        publicUrl: opts.origin,
+        log: () => {},
+      });
+      return (req, res) => app.emit('request', req, res);
+    },
+  });
+  await apply(f, 'set_states', { keys: [key], state: 'fixed' });
+  await apply(f, 'answer', { key, text: 'Repaired' });
+  const r = await f.call('report', { key });
+  assert.equal(r.answer.text, 'Repaired');
+  assert.equal(r.state, 'fixed');
+  const put = async (kind, bytes) => {
+    const slot = await f.call('upload', { kind, size: bytes.length });
+    const res = await fetch(slot.url, {
+      method: 'PUT',
+      body: bytes,
+      headers: { authorization: 'Bearer ' + f.tok.access_token },
+    });
+    assert.equal(res.status, 201);
+    return slot.id;
+  };
+  const { writeZip } = await import('../zip.js');
+  const zip = await writeZip(Object.entries(fakeDataSet()).map(([name, data]) => ({ name: 'Test/' + name, data })));
+  const entry = await apply(f, 'database', {
+    action: 'add',
+    name: 'Test',
+    season: 2001,
+    upload: await put('zip', zip),
+    early: null,
+  });
+  assert.equal((await f.call('databases')).entries[0].id, entry.id);
+  const set = await apply(f, 'background', { action: 'create', name: 'Stadium' });
+  const img = (await import('@napi-rs/canvas')).createCanvas(64, 40).toBuffer('image/jpeg');
+  await apply(f, 'background', { action: 'upload', id: set.id, uploads: [await put('picture', img)] });
+  assert.equal((await f.call('backgrounds')).sets[0].pictures.length, 1);
+  await apply(f, 'opening', { kind: 'feature', key: 'demo', day: '2027-01-01' });
+  assert.equal((await f.call('early')).features[0].day, '2027-01-01');
+  await apply(f, 'draw_action', { action: 'pause' });
+  assert.ok((await f.call('draw')).paused);
+});
