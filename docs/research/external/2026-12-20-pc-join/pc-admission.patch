@@ -1,0 +1,178 @@
+--- a/web/online.mjs
++++ b/web/online.mjs
+@@ -326,6 +326,7 @@
+   function remove(g, hostCode = CLOSE_GAME_CLOSED) {
+     if (games.get(g.code) !== g) return;
+     games.delete(g.code);
++    bridge?.forgetGame(g.code);
+     if (byGameId.get(g.gameId) === g.code) byGameId.delete(g.gameId);
+     closeSockets(g, hostCode, 'game_closed');
+   }
+@@ -412,6 +413,15 @@
+   // The PC game's connection from an armed address (onlinepc.mjs): a plain ticket, made here, as the password was
+   // checked at the arming. Only while the host still takes PC friends by address.
+   const bridge = pc ? createPcBridge({ ticket: (code) => { const g = games.get(code); return g && pcOffered(g) ? mint(g, 'p') : null; },
++    // Pin the original game while the bridge distinguishes a silent PC from a Bosman client.
++    watchHost: (code) => {
++      const g = games.get(code);
++      const id = g?.gameId, password = g?.password;
++      return () => {
++        if (!g || games.get(code) !== g || id !== g.gameId || password !== g.password || !pcOffered(g)) return 'gone';
++        return live(g) ? 'ready' : 'away';
++      };
++    },
+     relayUrl: () => `ws://127.0.0.1:${server.address().port}`, now, proxyProto: Boolean(pc.proxyProto), log, armSeconds: armSecondsOf(pc.armSeconds),
+     ...(pc.limits ?? {}) }) : null;
+   function checkTicket(g, ticket) {
+--- a/web/onlinepc.mjs
++++ b/web/onlinepc.mjs
+@@ -112,7 +112,7 @@
+ // ticket(code): a plain ticket for the game (online.mjs), or null when the game is gone or takes no PC friends now.
+ // relayUrl(): the relay's own WebSocket address (ws://127.0.0.1:<port>). proxyProto: read the PROXY line first (on Fly).
+ // idleMs, proxyMs, maxConns, connRate: the limits above (tests give smaller ones). armSeconds: an arming's length.
+-export function createPcBridge({ ticket, relayUrl, now = () => Date.now(), proxyProto = false, log = () => {},
++export function createPcBridge({ ticket, relayUrl, watchHost, now = () => Date.now(), proxyProto = false, log = () => {},
+   idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS }) {
+   const arms = new Map();                             // address -> { code, until }
+   const counts = new Map();                           // address -> { since, arms, fails, minute, conns, open }
+@@ -153,6 +153,10 @@
+     arms.set(address, { code, until: t + armSeconds * 1000 });
+     return true;
+   }
++  // End only unused invitations for this game. Keep rate limits and other games intact.
++  function forgetGame(code) {
++    for (const [address, r] of arms) if (r.code === code) arms.delete(address);
++  }
+   function takeArm(address) {
+     const r = arms.get(address);
+     arms.delete(address);
+@@ -166,6 +170,7 @@
+     if (open >= maxConns) { sock.destroy(); return; }
+     open++;
+     let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null;
++    let hostState;
+     const reader = new FrameReader();
+     let head = Buffer.alloc(0), pending = [], pendingBytes = 0;
+     const end = () => {
+@@ -199,6 +204,7 @@
+       counted = c;
+       code = takeArm(address);                        // no arming: closed at once (C128)
+       if (!code) return end();
++      hostState = watchHost?.(code);
+       first = Buffer.alloc(0);                         // a join block, or the standard game (HELLO_TAG)
+       helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) openRelay(Buffer.alloc(0)); }, helloWaitMs);
+       if (rest.length) firstBytes(rest);
+@@ -216,9 +222,21 @@
+       sock.write(HELLO_OK, 'latin1');
+       openRelay(rest);
+     }
+-    function openRelay(rest) {
++    function openRelay(rest, retries = 20) {
+       clearTimeout(helloTimer);
++      if (ended) return;
+       first = null;
++      // A host can disconnect during the 500 ms wait. Allow its first reconnect (1 s in online.js).
++      // Pause TCP until ws is assigned, preserving subsequent bytes without an unbounded JS queue.
++      const state = hostState?.();
++      if (state === 'gone') return end();
++      if (state === 'away') {
++        if (!retries) return end();
++        sock.pause();
++        helloTimer = setTimeout(() => openRelay(rest, retries - 1), 100);
++        return;
++      }
++      hostState = null;
+       const tk = ticket(code);
+       if (!tk) return end();
+       ws = new WebSocket(`${relayUrl()}/v1/games/${code}/relay?role=manager&ticket=${encodeURIComponent(tk)}`,
+@@ -238,6 +256,7 @@
+       ws.on('close', end);
+       ws.on('error', end);
+       if (rest.length) fromGame(rest);
++      if (!ended && sock.isPaused()) sock.resume();
+     }
+     function fromGame(chunk) {
+       let packets;
+@@ -267,7 +286,7 @@
+   timer.unref();
+ 
+   return {
+-    server, mayArm, armFailed, arm, armSeconds,
++    server, mayArm, armFailed, arm, forgetGame, armSeconds,
+     close() { clearInterval(timer); server.close(); },
+     // Test hooks: counts only, no address.
+     counts: () => ({ arms: arms.size, addresses: counts.size, open }),
+--- a/web/test/onlinepc.test.js
++++ b/web/test/onlinepc.test.js
+@@ -449,3 +449,71 @@
+     h.ws.terminate();
+   } finally { s.stop(); }
+ });
++
++test('PC admission waits for a short host reconnect during the first-byte check', async () => {
++  const s = await start({ limits: { helloWaitMs: 150 } });
++  try {
++    const g = await s.register({ plainPc: true, pcAddress: true });
++    const h = await s.host(g.code, g.hostToken);
++    assert.equal((await s.call('POST', `/v1/games/${g.code}/pc`, {})).status, 200);
++    const pc = await s.game();
++    await until(() => s.online.pc.counts().arms === 0, 'arming taken');
++    h.ws.terminate();
++    await sleep(300);      // the original deadline passes without a host
++    assert.equal(pc.closed, false);
++    const p = pkt('input during reconnect');
++    pc.s.write(p);
++    const back = await s.host(g.code, g.hostToken);
++    await until(() => back.texts.some(m => m.t === 'open') && back.bytes.length, 'one channel, input preserved');
++    assert.deepEqual(back.texts, [{ t: 'open', ch: 0, plain: true }]);
++    assert.deepEqual(back.bytes, Buffer.concat([Buffer.of(0), p]));
++    back.ws.send(Buffer.concat([Buffer.of(0), pkt('SCREEN')]));
++    await until(() => pc.got.equals(pkt('SCREEN')), 'screen after reconnect');
++    pc.s.end();
++  } finally { s.stop(); }
++});
++
++test('the PC connection still closes if the host stays offline or withdraws PC access', async () => {
++  for (const withdraw of [true, false]) {
++    const s = await start({ limits: { helloWaitMs: 150 } });
++    try {
++      const g = await s.register({ plainPc: true, pcAddress: true });
++      const h = await s.host(g.code, g.hostToken);
++      await s.call('POST', `/v1/games/${g.code}/pc`, {});
++      const pc = await s.game();
++      await until(() => s.online.pc.counts().arms === 0, 'arming taken');
++      h.ws.terminate();
++      if (withdraw) {
++        await sleep(270);
++        const r = await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false },
++          { Authorization: `Bearer ${g.hostToken}` });
++        assert.equal(r.status, 200);
++        const back = await s.host(g.code, g.hostToken);
++        await until(() => pc.closed, 'withdrawn');
++        assert.equal(back.texts.length, 0);
++      } else await until(() => pc.closed, 'bounded wait');
++      assert.equal(s.online.pc.counts().arms, 0);
++    } finally { s.stop(); }
++  }
++});
++
++test('a removed game releases its unused PC arming and a live game still keeps its own', async () => {
++  let skew = 0;
++  const s = await start({ limits: { now: () => Date.now() + skew } });
++  try {
++    const a = await s.register({ plainPc: true, pcAddress: true });
++    const b = await s.register({ plainPc: true, pcAddress: true });
++    await s.host(a.code, a.hostToken);
++    const h = await s.host(b.code, b.hostToken);
++    const arm = (g) => s.call('POST', `/v1/games/${g.code}/pc`, {});
++    assert.equal((await arm(a)).status, 200);
++    assert.equal((await arm(b)).body.error, 'pc_busy');
++    assert.equal((await s.call('DELETE', `/v1/games/${a.code}`, undefined,
++      { Authorization: `Bearer ${a.hostToken}` })).status, 200);
++    skew = 180000;  // longer than the old two minutes, inside the new ten
++    assert.equal((await arm(b)).status, 200);
++    const pc = await s.game();
++    await until(() => h.texts.some((m) => m.t === 'open' && m.plain), 'the new host takes the PC channel');
++    pc.s.end();
++  } finally { s.stop(); }
++});

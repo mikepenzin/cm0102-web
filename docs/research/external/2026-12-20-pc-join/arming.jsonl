@@ -1,0 +1,19 @@
+{"root":"0a8630a2d","mode":"stale","remainingAfterAction":1,"arm":200,"result":"pass"}
+{"root":"9f65d2782","mode":"stale","remainingAfterAction":1,"arm":200,"result":"pass"}
+{"root":"7af7ef0d0","mode":"stale","remainingAfterAction":1,"arm":"pc_busy","result":"fail","reason":"a live other game alone should hold the address"}
+{"root":"72a6f099e","mode":"stale","remainingAfterAction":1,"arm":"pc_busy","result":"fail","reason":"a live other game alone should hold the address"}
+{"root":"main","mode":"stale","remainingAfterAction":1,"arm":"pc_busy","result":"fail","reason":"a live other game alone should hold the address"}
+{"root":"combined","mode":"stale","remainingAfterAction":0,"arm":200,"result":"pass"}
+{"root":"main","mode":"live","remainingAfterAction":1,"arm":"pc_busy","result":"pass"}
+{"root":"main","mode":"repeat","remainingAfterAction":1,"arm":200,"result":"pass"}
+{"root":"main","mode":"expired","remainingAfterAction":1,"arm":200,"result":"pass"}
+{"root":"combined","mode":"live","remainingAfterAction":1,"arm":"pc_busy","result":"pass"}
+{"root":"combined","mode":"repeat","remainingAfterAction":1,"arm":200,"result":"pass"}
+{"root":"combined","mode":"expired","remainingAfterAction":0,"arm":200,"result":"pass"}
+{"root":"97025f756","mode":"toggle","first":true,"second":true,"passRequests":1,"arm":200,"plainTicket":200,"plainFrame":true,"result":"pass"}
+{"root":"92bfbb46c","mode":"toggle","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}
+{"root":"main","mode":"toggle","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}
+{"root":"0a8630a2d","mode":"race","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}
+{"root":"main","mode":"race","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}
+{"root":"72a6f099e","mode":"race","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}
+{"root":"468e05280","mode":"race","first":false,"second":false,"passRequests":1,"arm":"plain_not_allowed","plainTicket":200,"plainFrame":true,"result":"fail","reason":"newly enabled game should accept a PC invitation"}

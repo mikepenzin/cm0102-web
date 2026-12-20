@@ -1,0 +1,110 @@
+cm0102-web / 2026-12-20 / Node 24.24.0 / ws 8.18.3
+Base 0cdc79d5a96b587fd567b6c3382d9ac5eab7c042
+Selected output from local runs. The probes used no production data.
+
+Original targeted JS suite
+ℹ tests 78
+ℹ suites 0
+ℹ pass 78
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31119.101083
+
+Original tests/online/pc_e2e.mjs
+ok - the game list asks and gets no answer: no UDP port is open
+ok - typed address with no arming: the connection is closed, the host sees nothing
+ok - the invite page: the address, the game offers it, a wrong password arms nothing
+ok - armed: the game joins as a plain channel and gets the host's screen
+ok - clicks go to the host whole, screens come back, a long packet too
+ok - the host is away and back: the click is held, nothing lost or doubled
+ok - the game leaves; the arming was used up; armed again, it joins again
+ok - the host turns it off: no arming
+ok - the host leaves: the game's connection ends
+all passed
+
+Unmodified relay plus only the three new tests
+✖ PC admission waits for a short host reconnect during the first-byte check (356.798823ms)
+✔ the PC connection still closes if the host stays offline or withdraws PC access (461.976891ms)
+✖ a removed game releases its unused PC arming and a live game still keeps its own (21.002807ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 998.772603
+✖ failing tests:
+test at web/test/onlinepc.test.js:453:1
+✖ PC admission waits for a short host reconnect during the first-byte check (356.798823ms)
+  true !== false
+test at web/test/onlinepc.test.js:500:1
+✖ a removed game releases its unused PC arming and a live game still keeps its own (21.002807ms)
+  409 !== 200
+
+Patched targeted JS suite, including the three new tests
+✔ PC admission waits for a short host reconnect during the first-byte check (377.301855ms)
+✔ the PC connection still closes if the host stays offline or withdraws PC access (2520.606703ms)
+✔ a removed game releases its unused PC arming and a live game still keeps its own (517.645715ms)
+ℹ tests 81
+ℹ suites 0
+ℹ pass 81
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30909.09189
+
+Patched tests/online/pc_e2e.mjs
+ok - the game list asks and gets no answer: no UDP port is open
+ok - typed address with no arming: the connection is closed, the host sees nothing
+ok - the invite page: the address, the game offers it, a wrong password arms nothing
+ok - armed: the game joins as a plain channel and gets the host's screen
+ok - clicks go to the host whole, screens come back, a long packet too
+ok - the host is away and back: the click is held, nothing lost or doubled
+ok - the game leaves; the arming was used up; armed again, it joins again
+ok - the host turns it off: no arming
+ok - the host leaves: the game's connection ends
+all passed
+
+Native relay and scale on reviewed main, using the available mbedTLS 3.6.6 for the relay
+relay: all passed
+ok    net_scale: 2816 values, the inverse of the widescreen scale is exact
+
+C network core 0a8630a2d / original
+FAIL tests/net/test_net_core.c:70: item 4: the rest waits in the queue (0)
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: FAILED
+
+C network core 0a8630a2d / test-only SO_SNDBUF=32768
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: ok
+
+C network core 0bc9d391e / original
+FAIL tests/net/test_net_core.c:70: item 4: the rest waits in the queue (0)
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: FAILED
+
+C network core 0bc9d391e / test-only SO_SNDBUF=32768
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: ok
+
+C network core 468e05280 / original
+FAIL tests/net/test_net_core.c:96: item 4: the rest waits in the queue (0)
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: FAILED
+
+C network core 468e05280 / test-only SO_SNDBUF=32768
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: ok
+
+C network core main / original
+FAIL tests/net/test_net_core.c:96: item 4: the rest waits in the queue (0)
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: FAILED
+
+C network core main / test-only SO_SNDBUF=32768
+net_core: no adapter with a broadcast address, the broadcast check is skipped
+net_core: ok

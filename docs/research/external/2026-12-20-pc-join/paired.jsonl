@@ -1,0 +1,16 @@
+{"relay":"main","host":"468e05280","client":"standard","native":true,"armSeconds":600,"upgradeMs":505,"liveAtUpgrade":true,"openMs":507,"consumed":true,"plain":1,"firstMs":518,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"classic","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":6,"consumed":true,"plain":1,"firstMs":16,"helloOK":true,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"wide","native":true,"armSeconds":600,"upgradeMs":5,"liveAtUpgrade":true,"openMs":9,"consumed":true,"plain":1,"firstMs":18,"helloOK":true,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"legacy","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":8,"consumed":true,"plain":1,"firstMs":19,"helloOK":true,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"fragment","native":true,"armSeconds":600,"upgradeMs":513,"liveAtUpgrade":true,"openMs":517,"consumed":true,"plain":1,"firstMs":528,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"split","native":true,"armSeconds":600,"upgradeMs":705,"liveAtUpgrade":true,"openMs":707,"consumed":true,"plain":1,"firstMs":717,"helloOK":true,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"early","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":5,"consumed":true,"plain":1,"firstMs":14,"result":"pass"}
+{"relay":"main","host":"468e05280","client":"pipeline","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":5,"consumed":true,"plain":1,"firstMs":16,"helloOK":true,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"standard","native":true,"armSeconds":600,"upgradeMs":507,"liveAtUpgrade":true,"openMs":509,"consumed":true,"plain":1,"firstMs":518,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"classic","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":6,"consumed":true,"plain":1,"firstMs":15,"helloOK":true,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"wide","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":5,"consumed":true,"plain":1,"firstMs":15,"helloOK":true,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"legacy","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":6,"consumed":true,"plain":1,"firstMs":17,"helloOK":true,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"fragment","native":true,"armSeconds":600,"upgradeMs":514,"liveAtUpgrade":true,"openMs":516,"consumed":true,"plain":1,"firstMs":526,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"split","native":true,"armSeconds":600,"upgradeMs":704,"liveAtUpgrade":true,"openMs":708,"consumed":true,"plain":1,"firstMs":718,"helloOK":true,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"early","native":true,"armSeconds":600,"upgradeMs":4,"liveAtUpgrade":true,"openMs":6,"consumed":true,"plain":1,"firstMs":15,"result":"pass"}
+{"relay":"combined","host":"468e05280","client":"pipeline","native":true,"armSeconds":600,"upgradeMs":5,"liveAtUpgrade":true,"openMs":8,"consumed":true,"plain":1,"firstMs":18,"helloOK":true,"result":"pass"}
