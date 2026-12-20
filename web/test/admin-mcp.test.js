@@ -219,3 +219,15 @@ test('draw_action: pause, resume, skip, unskip, pending last month and no duplic
   for(const month of ['2026-11','2026-12','2026-10'])assert.ok((await f.client.callTool({name:'draw_action',arguments:{...args,month}})).isError);
   assert.equal(awards,1);
 });
+test('six operator skills describe registered tools and approval boundaries',async t=>{
+  const {readFileSync}=await import('node:fs');
+  const f=await tools(t,async()=>({}),write);
+  const names=new Set((await f.client.listTools()).tools.map(t=>t.name));
+  for(const area of ['stats','investigate','reports','accounts','content','draw']){
+    const md=readFileSync(new URL('../../skills/cm0102-admin-'+area+'/SKILL.md',import.meta.url),'utf8');
+    for(const k of ['description:','Example','Evidence','Confirmation','Output'])assert.ok(md.includes(k));
+    for(const tool of md.matchAll(/\x60([a-z_]+)\x60/g)){assert.ok(names.has(tool[1]),tool[1]);}
+  }
+  const guide=readFileSync(new URL('../../docs/admin-mcp.md',import.meta.url),'utf8');
+  for(const name of names)assert.ok(guide.includes('`'+name+'`'),name);
+});
