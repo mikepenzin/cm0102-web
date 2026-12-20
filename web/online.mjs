@@ -528,18 +528,21 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
     // limits too), and failures count toward the address's guess limit.
     if (parts[3] === 'pc') {
       if (method !== 'POST' || !bridge) { req.resume(); fail(req, res, bridge ? 'method_not_allowed' : 'not_found'); return; }
+      // The stage log (onlinepc.mjs): each arming's outcome, its code only (no address, game code or password).
+      const armFail = (rq, rs, error, ...more) => { log(`online pc: arming ${error}`); fail(rq, rs, error, ...more); };
       // Only the site's own pages (a browser always names its page): another site cannot arm its visitor's address.
-      if (req.headers.origin && !origins.includes(req.headers.origin)) { req.resume(); fail(req, res, 'forbidden'); return; }
+      if (req.headers.origin && !origins.includes(req.headers.origin)) { req.resume(); armFail(req, res, 'forbidden'); return; }
       const address = ipv4Of(clientAddress(req));
-      if (!address) { req.resume(); fail(req, res, 'pc_ipv6'); return; }
-      if (!bridge.mayArm(address)) { req.resume(); fail(req, res, 'pc_too_many', {}, { 'Retry-After': '600' }); return; }
+      if (!address) { req.resume(); armFail(req, res, 'pc_ipv6'); return; }
+      if (!bridge.mayArm(address)) { req.resume(); armFail(req, res, 'pc_too_many', {}, { 'Retry-After': '600' }); return; }
       const body = obj(await readBody(req, false) ?? {});
       const pw = password(body);
-      if (!g || !pcOffered(g)) { bridge.armFailed(address); fail(req, res, g ? 'plain_not_allowed' : 'unknown_game'); return; }
-      if (!g.host || g.awayUntil) { fail(req, res, 'host_not_connected'); return; }
+      if (!g || !pcOffered(g)) { bridge.armFailed(address); armFail(req, res, g ? 'plain_not_allowed' : 'unknown_game'); return; }
+      if (!g.host || g.awayUntil) { armFail(req, res, 'host_not_connected'); return; }
       const [error, extra] = join(g, { plain: true, version: null, password: pw, open: false }, addrKey);
-      if (error) { if (error === 'wrong_password') bridge.armFailed(address); fail(req, res, error, extra); return; }
-      if (!bridge.arm(address, g.code)) { fail(req, res, 'pc_busy'); return; }
+      if (error) { if (error === 'wrong_password') bridge.armFailed(address); armFail(req, res, error, extra); return; }
+      if (!bridge.arm(address, g.code)) { armFail(req, res, 'pc_busy'); return; }
+      log('online pc: arming ok');
       json(req, res, 200, { address: pc.address, armSeconds: bridge.armSeconds });
       return;
     }

@@ -119,7 +119,7 @@ test('memory: the counts are capped and pruned', () => {
 
 // --- The relay with the bridge ---
 async function start(o = {}) {
-  const online = createOnline({ secret: SECRET, origins: ['https://cm0102.app'], trustProxy: o.trustProxy ?? false, log: () => {},
+  const online = createOnline({ secret: SECRET, origins: ['https://cm0102.app'], trustProxy: o.trustProxy ?? false, log: o.log ?? (() => {}),
     pc: { address: '203.0.113.7', arm: 'https://pc.online.example', proxyProto: o.proxyProto ?? false, limits: o.limits ?? {}, armSeconds: o.armSeconds } });
   await new Promise((r) => online.server.listen(0, '127.0.0.1', r));
   await new Promise((r) => online.pc.server.listen(0, '127.0.0.1', r));
@@ -524,5 +524,78 @@ test('a closed game\'s unused arming does not hold the address for another game'
     await until(() => hb.texts.some((m) => m.t === 'open' && m.plain), 'the PC game joins B');
     pc.s.end();
     hb.ws.terminate();
+  } finally { s.stop(); }
+});
+
+// The stage log (the orchestrator, 20 December 2026: a player's "Unable to connect" could not be placed). One line per
+// arming and per armed connection, stages and outcomes only; connections with no arming or a bad PROXY line (scans of
+// port 6667) are counted and written as one line a minute. Never an address, code, ticket or password.
+const pcLines = (lines) => lines.filter((l) => l.startsWith('online pc:'));
+const clean = (lines, g) => { for (const l of lines) for (const bad of ['127.0.0.1', '81.2.69', '203.0.113', g.code, g.hostToken, 'derby']) assert.ok(!l.includes(bad), `no ${bad} in: ${l}`); };
+
+test('stage log: each arming\'s outcome', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t) });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true, password: 'derby' });
+    const plain = await s.register({ plainPc: true });
+    const other = await s.register({ plainPc: true, pcAddress: true });
+    await s.host(g.code, g.hostToken); await s.host(other.code, other.hostToken);
+    await s.call('POST', '/v1/games/ZZZZZZZZ/pc', {});
+    await s.call('POST', `/v1/games/${plain.code}/pc`, {});
+    await s.call('POST', `/v1/games/${g.code}/pc`, { password: 'wrong' });
+    await s.call('POST', `/v1/games/${g.code}/pc`, { password: 'derby' });
+    await s.call('POST', `/v1/games/${other.code}/pc`, {});
+    assert.deepEqual(pcLines(lines), ['online pc: arming unknown_game', 'online pc: arming plain_not_allowed',
+      'online pc: arming wrong_password', 'online pc: arming ok', 'online pc: arming pc_busy']);
+    clean(lines, g);
+  } finally { s.stop(); }
+});
+
+test('stage log: an armed connection\'s stages, silent or with a join block, and a host that is not there', async () => {
+  const lines = [];
+  const s = await start({ proxyProto: true, log: (t) => lines.push(t), limits: { helloWaitMs: 50 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    const go = async (first) => {
+      await s.call('POST', `/v1/games/${g.code}/pc`, {});
+      const pc = await s.game();
+      pc.s.write(Buffer.concat([Buffer.from('PROXY TCP4 127.0.0.1 203.0.113.7 50001 6667\r\n'), first]));
+      return pc;
+    };
+    const a = await go(Buffer.alloc(0));
+    await until(() => h.texts.length === 1, 'silent: joined');
+    a.s.destroy();
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    const b = await go(Buffer.from('BOSMAN HELLO 1\nversion=0.8.1\npassword=\n\n'));
+    await until(() => h.texts.filter((m) => m.t === 'open').length === 2, 'hello: joined');
+    b.s.destroy();
+    await until(() => pcLines(lines).filter((l) => l.includes('closed')).length === 2, 'its line');
+    const c = await go(Buffer.alloc(0));
+    h.ws.terminate();                                  // the host drops in the first-byte wait (armed while it was there)
+    await until(() => c.closed, 'no host');
+    await until(() => pcLines(lines).filter((l) => l.includes('closed')).length === 3, 'its line');
+    const conn = pcLines(lines).filter((l) => l.includes('closed'));
+    assert.match(conn[0], /^online pc: connection proxy ok, arming ok, first silent, upgrade ok, closed by the game after \d+ ms$/);
+    assert.match(conn[1], /^online pc: connection proxy ok, arming ok, first hello, upgrade ok, closed by the game after \d+ ms$/);
+    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_not_connected, closed after \d+ ms$/);
+    clean(lines, g);
+  } finally { s.stop(); }
+});
+
+test('stage log: connections with no arming, a bad PROXY line or past the rate are counted, one line a minute', async () => {
+  const lines = [];
+  let t = Date.now();
+  const s = await start({ proxyProto: true, log: (x) => lines.push(x), limits: { now: () => t } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    for (let i = 0; i < 3; i++) { const c = await s.game(); c.s.write('PROXY TCP4 81.2.69.160 203.0.113.7 50000 6667\r\n'); await until(() => c.closed); }
+    const bad = await s.game(); bad.s.write('GET / HTTP/1.1\r\n\r\n'); await until(() => bad.closed);
+    assert.deepEqual(pcLines(lines), [], 'not one line each');
+    t += 61000;
+    s.online.pc.flushStageCounts();
+    assert.deepEqual(pcLines(lines), ['online pc: in the last minute: 3 with no arming, 1 with a bad PROXY line']);
+    clean(lines, g);
   } finally { s.stop(); }
 });
