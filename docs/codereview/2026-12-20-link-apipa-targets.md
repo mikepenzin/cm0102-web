@@ -1,0 +1,51 @@
+# Review: claude/link-apipa-targets (2026-12-20 09:02 UTC)
+
+Branch claude/link-apipa-targets, head b8162e4200a170d87451018463388c12292e3c9a, one commit on fbd938f (Link 0.1.1).
+Link 0.1.2: the 169.254.x addresses become extra targets of the unasked list answer. Normal pass. One finding.
+
+## C211: when the first address can't send, the fallback answers a 169.254 target from the wildcard socket, so the source is no longer the first address
+
+- **Commit:** b8162e42
+- **Where:** desktop/link-core/src/bridge.rs. `also_answer` (about line 161) adds the 169.254 targets to `answer_to`.
+  answer_loop's `every.tick()` branch sends to each target from `from_socket`, and on `None` or a send error it falls
+  back to `udp.send_to(&answer, a)`, where `udp` is bound to 0.0.0.0:6667 (or 0.0.0.0:0). The `from` bind can also
+  fail, giving `from = None` for every answer (about line 267).
+- **What goes wrong:** On the fallback path, the stack picks the source of a datagram to a 169.254 address. For a
+  local destination that is typically the destination address itself, not Link's first address. The game lists the
+  row at the sender's address (0x8ae140 at 0x77b10d, address only). So the friend can see a row at the 169.254
+  address, or a second row beside the first-address one (rows are deduplicated by address only, 0x77b145). Joining
+  that row connects to 169.254.x:6667, where Link doesn't listen (`listen` has no link-local address), and its peer
+  isn't in `allowed_peers`. In 0.1.1 the same fallback only ever targeted addresses Link listens on, so a fallback row
+  was still joinable. This change adds the case where it isn't.
+- **Reproduced** at b8162e42, on Linux with 127.0.0.7 standing in for the 169.254 target (as in the author's test).
+  With `answer_from = None` (the failed-bind case), own = [127.0.0.6] and `also_answer(&[127.0.0.7])`, the game socket
+  on 127.0.0.7 gets the answer **from 127.0.0.1**, not from 127.0.0.6 (probe test, PROBE source 127.0.0.1). On Windows
+  the chosen source for a local 169.254 destination is expected to be that address. Either way it is not the first
+  address, and the commit's own rule ("the source is still the first address") breaks there.
+- **When:** Only if binding `answer_from` fails (the first address went away between `local_ipv4()` and the bind), or
+  a send from it errors (for example, Windows refuses a cross-interface send to a 169.254 address).
+- **Severity:** P3: a row the friend can't join, on an uncommon path; the typed address still works.
+- **Fix:** Keep the extra targets apart from `answer_to`, for example a field `answer_only_from_first: Vec<SocketAddrV4>`.
+  Send to them only through `from_socket`, and skip them when it is None or its send fails: never through `udp`.
+- **Test:** As the author's link-local test, with `answer_from = None` (or set to an address that can't be bound), and
+  expect no datagram at the stand-in within 3 s. It fails at b8162e42 (the answer arrives from 127.0.0.1).
+
+## The orchestrator's questions
+
+- **Can a 169.254 target become the source or the typed address?**
+  - The typed address: no. `Waiting.addresses` comes from the TCP listeners' local addresses, and `listen` is built
+    before `also_answer` and never changed by it, as the new test asserts.
+  - The source on the normal path: no. `answer_from` is `own.first()`, which excludes link-local addresses
+    (`local_ipv4` filters them).
+  - The source on the fallback path: yes (C211).
+- **gameSees:** `game_view_targets()` is every answered address, 169.254 included. So a game whose ~net.out reading
+  lands on a 169.254 address now gets the usual hint, not "cannot read the network". That is right, since Link answers
+  there.
+- **What can a player no longer do?** Nothing. 0.1.1's targets, listeners, peers and hint are all kept. The change only
+  adds targets and widens gameSees.
+
+## Tests run
+
+- `cargo test -p link-core` at b8162e42: 28 passed, 0 failed.
+- The probe above (added in a worktree and then removed): the fallback source is 127.0.0.1.
+- Not run here: clippy, link_e2e, link_ui_check (the author ran them).
