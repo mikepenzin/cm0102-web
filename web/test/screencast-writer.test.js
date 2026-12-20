@@ -75,3 +75,13 @@ test('a real child process that exits early (exit 3) fails; one that reads every
   await fw2.finish();
   assert.equal(fw2.written, 30);
 });
+
+test('C210: an encoder that stops reading while finish() waits still fails on the cap, it does not hang', { timeout: 5000 }, async () => {
+  const w = new Writable({ highWaterMark: 2000, write() { /* never calls back: ffmpeg is alive but reads nothing */ } });
+  const fast = () => Date.now() * 10;                          // the clock runs 10x, so the 30-frame cap is passed in ~100 ms
+  const fw = createFrameWriter({ stream: w, now: fast, maxLagFrames: 30 });
+  fw.setFrame(FRAME);
+  await sleep(10); fw.tick();                                  // a few frames due: two are written, the queue is full
+  assert.ok(!fw.error && fw.written < 5);
+  await assert.rejects(fw.finish(), /cannot keep up/);   // finish() waits for a drain that never comes
+});

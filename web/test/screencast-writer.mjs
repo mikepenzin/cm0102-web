@@ -19,7 +19,9 @@ export function exited(child, name = 'ffmpeg') {
 export function createFrameWriter({ stream, done = null, now = Date.now, fps = 30, maxLagFrames = fps * 10 }) {
   const t0 = now();
   let latest = null, written = 0, paused = false, ending = false, error = null, wake = null;
-  const changed = () => new Promise((r) => { wake = r; });
+  // Resolves on 'drain' or a failure, or after 15 ms: finish() waits in a loop that checks the clock again each time, so an
+  // encoder that stops reading (alive, no drain) still reaches the lag cap instead of hanging the stop (review C210).
+  const changed = () => new Promise((r) => { const t = setTimeout(r, 15); wake = () => { clearTimeout(t); r(); }; });
   const poke = () => { const w = wake; wake = null; w?.(); };
   const fail = (e) => { error ??= e instanceof Error ? e : new Error(String(e)); poke(); };
   const due = () => Math.floor((now() - t0) / 1000 * fps);
