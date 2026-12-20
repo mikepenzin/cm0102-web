@@ -42,7 +42,8 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
   // never meets new scripts (the films stopped on a black canvas when index.html was a few days old: 20 December 2026).
   let release = 'unknown';
   try { release = String((await (await fetchUp('/version.json')).json()).release ?? 'unknown').replace(/[^\w.-]/g, '_'); } catch (e) { log(`mirror: no /version.json: ${e.message}`); }
-  const unversioned = join(cacheDir, `release-${release}`);
+  // No release (the live site's /version.json failed): nothing unversioned is kept across runs, a folder of this run only.
+  const unversioned = join(cacheDir, release === 'unknown' ? `run-${process.pid}-${Date.now()}` : `release-${release}`);
   mkdirSync(unversioned, { recursive: true });
   const send = (res, status, headers, body) => { res.writeHead(status, { ...headers, 'content-length': body.length }); res.end(body); };
 
