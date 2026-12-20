@@ -22,7 +22,7 @@ const build = resolve(process.argv[2] ?? ''), game = resolve(process.argv[3] ?? 
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 
-const server = live ? null : createApp({ gameDir: game, buildDir: build, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
+const server = live ? null : createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
 if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = live ?? `http://127.0.0.1:${server.address().port}`;
 // A Club Legend (the choice is in early access, features.js 'game-colours').

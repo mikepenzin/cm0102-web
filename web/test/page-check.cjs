@@ -54,6 +54,18 @@ const NO_CARD = { timeout: 300 };
   let ok = true;
   const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= cond; };
   const b = await chromium.launch();
+  // The year card ("Your 2026 in CM", christmas.js CHRISTMAS.card, 20 Dec 2026 to 7 Jan 2027) takes the start box's place for a
+  // player with saves, so no page of this check may see the real date inside that window: from then on the page's clock
+  // (Date.now, which christmas.js pageNow reads) is the day before it. The card's own checks are in christmas-check.mjs.
+  const CARD_FROM = Date.parse('2026-12-20T00:00:00Z'), CARD_UNTIL = Date.parse('2027-01-07T00:00:00Z');
+  if (Date.now() >= CARD_FROM && Date.now() < CARD_UNTIL) {
+    const newContext = b.newContext.bind(b), shift = Date.parse('2026-12-10T12:00:00Z') - Date.now();
+    b.newContext = async (...a) => {
+      const c = await newContext(...a);
+      await c.addInitScript((off) => { const now = Date.now; Date.now = () => now() + off; }, shift);
+      return c;
+    };
+  }
   try {
     // The requirement gate: each case in a fresh browser, counting what the page asks the server for.
     const gate = async (name, { suspend = 'asyncify', wasm = null, init = null, ctx = {}, click = false, after = null }) => {

@@ -45,7 +45,7 @@ const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.
   cloudUsers: ['player@example.com'], maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), price: '$5 a month',
   isAdmin: (email) => email === 'player@example.com', storeTtl: 0 });
 const library = createLibrary({ s3, presign: (m, k, o) => cloud.presign(m, k, o), isDirect: () => cloud.isDirect(), log: (t) => logs.push(t) });
-const server = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats({ store: statsStore(s3) }), statsMode: 'optout', library,
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats({ store: statsStore(s3) }), statsMode: 'optout', library,
   admins: ['player@example.com'] });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
@@ -671,7 +671,7 @@ try {
   const coffeeCloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40),
     maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), price: '$5 a month', storeTtl: 0,
     coffee: { secret: 'bmc_check', url: 'https://buymeacoffee.com/someone/membership', levels: [] } });
-  const coffeeServer = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud: coffeeCloud });
+  const coffeeServer = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud: coffeeCloud });
   await new Promise((r) => coffeeServer.listen(0, '127.0.0.1', r));
   const CBASE = `http://127.0.0.1:${coffeeServer.address().port}`;
   try {
@@ -718,7 +718,7 @@ try {
   const wayCloud = createCloud({ s3: storeAt('localhost'), clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40),
     cloudFor: 'everyone', maxSaves: 10, maxPacked: 2 << 20, google: google.google, log: (t) => logs.push(t), storeTtl: 0, origins: [LBASE],
     linkStores: [{ s3: storeAt('127.0.0.1'), name: 'the second address' }], recheck: [] });
-  const wayServer = createApp({ gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud: wayCloud });
+  const wayServer = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud: wayCloud });
   await new Promise((r) => wayServer.listen(freePort, '127.0.0.1', r));
   try {
     check('the configured address refused, another passed: the server takes it', await wayCloud.directReady === true && wayCloud.linkName() === 'the second address'
