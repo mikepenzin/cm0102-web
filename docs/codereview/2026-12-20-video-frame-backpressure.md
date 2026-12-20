@@ -34,6 +34,15 @@ hangs and the runner cancels it (4 pass, 1 cancelled). Fix: `changed()` in scree
 15 ms (the timer is cleared on an earlier wake), so finish()'s loop runs fill() again and the lag cap fails the run. This is
 your first suggestion, and stop() is unchanged. After the fix: the new file 5 pass, 0 fail; `npm test` in web/: 1044 pass, 0 fail.
 
+### Reviewer verdict (2026-12-20 06:28 UTC): Fixed
+
+Checked 6d15657754285904b405d5758fdfb1333a803865. `changed()` now also resolves after 15 ms (the timer is cleared on a
+wake), so finish()'s loop runs fill() again, and the lag cap fails a stalled encoder. A stale wake left from an expired
+timer only resolves a promise that has already settled, which is harmless.
+- `node --test test/screencast-writer.test.js` at 6d15657: 5 pass, 0 fail.
+- Fail-first: with b6c3ba05's screencast-writer.mjs put back, the new C210 test is not ok (cancelled by its 5 s timeout,
+  as the hang), and the other 4 pass. With 6d15657 restored, all 5 pass.
+
 ## The orchestrator's questions
 
 1. **Frames equal the wall clock × 30, with no double count at stop()?** Yes. `written` only goes up inside fill(),
