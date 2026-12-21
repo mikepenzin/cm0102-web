@@ -2819,7 +2819,12 @@ function mountOnline(info) {
   // the host leaves the page, then stored at once (a phone stops the page soon after).
   if (info.online) onlineUi = mountOnlineUi({ online, account, joinCode, backTo: back, toast, log, onPageKey, isRunning: () => running,
     phone: phoneKind(navigator.userAgent, navigator.maxTouchPoints ?? 0),
-    onSaved: () => { sync(); if (vault?.active) vaultRound({ force: true }); },
+    onSaved: () => {
+      sync();
+      if (!vault?.active) return;
+      const from = performance.now();                  // the game goes on meanwhile: this is the browser's storage only
+      vaultRound({ force: true }).then(() => log(`page: online: the save ${vaultFailing ? 'did not reach' : 'is in'} the browser's storage, ${Math.round(performance.now() - from)} ms`));
+    },
     // Join from Settings: the saves go to the browser's storage, then the page loads the invite.
     restartTo: (url) => { running = false; leaving = true; const go = () => { location.href = url; }; storeEverything().then(() => letEngineGo()).then(go, go); setTimeout(go, 15000); } });
 }
