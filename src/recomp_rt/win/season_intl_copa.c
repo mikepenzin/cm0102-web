@@ -750,6 +750,8 @@ static uint32_t table_club(uint32_t stage, int pos)
     return readable(table) ? rd32(g_mem, table + (uint32_t)pos * ROW_SIZE) : 0;
 }
 
+static void leave_out_empty(uint32_t cup);
+
 /* The knockout of 16 teams: the top two of 4 groups in the bracket of the edition. The original (0x5e18a0)
  * ranks the thirds of 3 groups, draws the 8 at random (0x4afb40 at 0x5e1b94), makes the template (index 2,
  * 0x5e1bab) and the Cup_Stage of 8 at stage[2] (0x5e1bfc, argument 11 is 0) and starts it (0x5e1c9c). */
@@ -792,14 +794,80 @@ static void knockout_stage(uint32_t self, uint32_t ko, const uint32_t club[8])
         fprintf(stderr, "recomp: season intl: goldcup %d: no knockout stage\n", year_of(self));
         return;
     }
+    leave_out_empty(cup);
+    if (rt_unwinding) return;
     call_this(CUP_START, cup, 1, zero);
     if (rt_unwinding) return;
     wr32(g_mem, self + 0x30u, ko);
     if (logging()) fprintf(stderr, "recomp: season intl: goldcup %d quarter-finals\n", year_of(self));
 }
 
+/* A quarter-final with an empty place (L28): the other team is through with no match. As the original has it, an entry
+ * with no club moves the round's date on (0x51c4e9, 0x51c9ab), so no quarter-final at all was played, and the cup ends only
+ * when each entry has a result (0x51b3ba). So the empty entry counts as out and leaves its tie (-1: the draw and the set-up
+ * pass it over, 0x51c47f, 0x51c8a8, and its tie gets no fixture, 0x51cc90). The round is then drawn here, as CUP_START does
+ * first (0x51c867), because the draw deals the entries anew; a tie with no team takes one of a full tie; and the team
+ * of each tie with one team goes to its place of the next round, as process_fixture puts a winner there (0x51b414..
+ * 0x51b472): the tie +6 of that round, its first side when +8 is set. */
+#define CUP_DRAW 0x0051c410u            /* thiscall (round) */
+#define TIE_SIZE 0x35u                  /* a tie of [+0xad][round]: s16 +0 and +2, its entries */
+static void leave_out_empty(uint32_t cup)
+{
+    uint32_t list = rd32(g_mem, cup + 0xa7u), rounds = rd32(g_mem, cup + 0xadu), zero[1] = {0};
+    if (!readable(list) || !readable(rounds)) return;
+    uint32_t tie = rd32(g_mem, rounds), next = rd32(g_mem, rounds + 4u), empty = 0;
+    if (!readable(tie) || !readable(next)) return;
+#define ENTRY(t, side) (tie + TIE_SIZE * (uint32_t)(t) + 2u * (uint32_t)(side))
+    for (int k = 0; k < 8; k++) {
+        int at = (int16_t)rd16(g_mem, ENTRY(k / 2, k % 2));
+        if (at < 0 || at >= 8 || rd32(g_mem, list + 6u * (uint32_t)at)) continue;
+        wr16(g_mem, ENTRY(k / 2, k % 2), 0xffffu);
+        wr8(g_mem, list + 6u * (uint32_t)at + 5u, 0xff);
+        empty++;
+    }
+    if (!empty) return;
+    call_this(CUP_DRAW, cup, 1, zero);
+    if (rt_unwinding) return;
+    for (int t = 0; t < 4; t++)
+        for (int u = 0; u < 4 && rd16(g_mem, ENTRY(t, 0)) == 0xffffu && rd16(g_mem, ENTRY(t, 1)) == 0xffffu; u++)
+            if (rd16(g_mem, ENTRY(u, 0)) != 0xffffu && rd16(g_mem, ENTRY(u, 1)) != 0xffffu) {
+                wr16(g_mem, ENTRY(t, 0), rd16(g_mem, ENTRY(u, 1)));
+                wr16(g_mem, ENTRY(u, 1), 0xffffu);
+            }
+    for (int t = 0; t < 4; t++) {
+        int a = (int16_t)rd16(g_mem, ENTRY(t, 0)), b = (int16_t)rd16(g_mem, ENTRY(t, 1)), through = a < 0 ? b : a;
+        int to = (int16_t)rd16(g_mem, ENTRY(t, 0) + 6u);
+        if ((a >= 0) == (b >= 0) || through >= 8 || to < 0 || to > 1) continue;
+        wr16(g_mem, next + TIE_SIZE * (uint32_t)to + (rd16(g_mem, ENTRY(t, 0) + 8u) ? 0u : 2u), (uint32_t)through);
+        if (logging())
+            fprintf(stderr, "recomp: season intl: knockout: %s is through with no match (L28)\n",
+                    win_str(rd32(g_mem, rd32(g_mem, list + 6u * (uint32_t)through) + 0x53u) + 4u));
+    }
+#undef ENTRY
+}
+
+/* The places of the bracket that no team holds (a short group, L28) take the best teams left over, by points, goal
+ * difference and goals per match. With fewer than 8 teams a place stays empty (leave_out_empty). */
+static void fill_places(const uint32_t *g, int groups, uint32_t club[8])
+{
+    for (int k = 0; k < 8; k++) {
+        if (club[k]) continue;
+        double best = 0;
+        for (int i = 0; i < groups; i++)
+            for (int row = 0; readable(g[i]) && row < (int16_t)rd16(g_mem, g[i] + 0x3eu); row++) {
+                uint32_t c = table_club(g[i], row);
+                int in = !c;
+                for (int j = 0; j < 8 && !in; j++) in = j != k && club[j] == c;
+                double score = in ? 0 : season_chain_row_score(g[i], rd32(g_mem, g[i] + TABLE) + (uint32_t)row * ROW_SIZE);
+                if (in || (club[k] && score <= best)) continue;
+                best = score;
+                club[k] = c;
+            }
+    }
+}
+
 /* The club of a place of a group (row 0 the winner), 0 when the group holds no such row: a group can be teams short (L28),
- * and what lies behind its table is no club. A Cup_Stage keeps a 0 as an empty place, also in a save (0x52408f). */
+ * and what lies behind its table is no club. */
 static uint32_t place_club(uint32_t stage, int row)
 {
     return readable(stage) && row < (int16_t)rd16(g_mem, stage + 0x3eu) ? table_club(stage, row) : 0;
@@ -815,12 +883,13 @@ static void knockout16(int e, uint32_t self)
         const char *b = e >= 0 ? bracket_of(e, self, k) : zone_bracket[k];
         club[k] = place_club(g[b[1] - 'A'], b[0] - '1');
     }
+    fill_places(g, groups, club);
     knockout_stage(self, (uint32_t)(e >= 0 ? KO : ZONE_KO), club);
 }
 
 /* 0.7.4 slice 28c (C33): the quarter-finals of a Gold Cup of three groups in the bracket of its edition, in place of the
  * class's draw by chance (0x4afb40 at 0x5e1b94). The two best thirds by points, goal difference and goals, per match, as a
- * group can be a team short (L28); level: the first group (the pages name no case). A place that no team holds stays empty, as in knockout16: the class's draw
+ * group can be a team short (L28); level: the first group (the pages name no case). The class's draw
  * 0x5e18a0 reads the second row of every group (0x5e1944, 0x5e1ad4) with no look at the size. Returns 0 with no table or
  * no bracket for the year. */
 static int knockout12(uint32_t self)
@@ -839,6 +908,7 @@ static int knockout12(uint32_t self)
     char thirds[2] = {(char)(worst == 0 ? 'B' : 'A'), (char)(worst == 2 ? 'B' : 'C')}, place[8][3];
     if (!season_gold_bracket12(year_of(self), thirds, place)) return 0;
     for (int k = 0; k < 8; k++) club[k] = place_club(g[place[k][1] - 'A'], place[k][0] - '1');
+    fill_places(g, 3, club);
     knockout_stage(self, 2u, club);
     return 1;
 }

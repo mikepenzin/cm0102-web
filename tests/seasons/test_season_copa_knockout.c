@@ -29,8 +29,11 @@ int rt_unwinding;
 #define CLUB(g, r) (0x20000u + 0x1000u * (uint32_t)(g) + 0x100u * (uint32_t)(r))
 #define POISON 0xdeadbeefu
 #define HEAP 0x100000u
+#define ENTRIES 0x19000u
+#define ROUNDS 0x19100u
+#define TIES(r) (0x19200u + 0x200u * (uint32_t)(r))
 
-static int groups, class_draw, made;
+static int groups, class_draw, made, drawn;
 static uint32_t heap_at, taken[8];
 
 int season_gold_cup_of(uint32_t self) { return self == SELF; }
@@ -75,6 +78,14 @@ uint32_t rt_callback(uint32_t fn, int n, const uint32_t *args)
         heap_at += (args[0] + 15u) & ~15u;
         return p;
     }
+    if (fn == 0x0051c410u) {            /* the draw deals the entries anew: here two sides change
+                                         * places, so the empty places of the report's cup meet in tie 1 */
+        uint16_t x = rd16(g_mem, TIES(0) + 0x35u), y = rd16(g_mem, TIES(0) + 3 * 0x35u + 2u);
+        drawn++;
+        wr16(g_mem, TIES(0) + 0x35u, y);
+        wr16(g_mem, TIES(0) + 3 * 0x35u + 2u, x);
+        return 0;
+    }
     if (fn == TEMPLATE_FN) {
         wr16(g_mem, args[1], 3);
         wr16(g_mem, args[2], 0);
@@ -83,6 +94,20 @@ uint32_t rt_callback(uint32_t fn, int n, const uint32_t *args)
     if (fn == 0x00522e00u) {
         made++;
         for (int k = 0; k < 8; k++) taken[k] = rd32(g_mem, args[2] + 4u * (uint32_t)k);
+        /* the entries and the ties of the first two rounds, with the links of map_fixture_tree 0x518790: tie t goes to
+         * tie t / 2, an even one to the first side (+8 set) */
+        wr32(g_mem, cpu.ecx + 0xa7u, ENTRIES);
+        wr32(g_mem, cpu.ecx + 0xadu, ROUNDS);
+        wr32(g_mem, ROUNDS, TIES(0));
+        wr32(g_mem, ROUNDS + 4u, TIES(1));
+        for (uint32_t k = 0; k < 8; k++) wr32(g_mem, ENTRIES + 6u * k, taken[k]);
+        for (uint32_t t = 0; t < 4; t++) {
+            wr16(g_mem, TIES(0) + 0x35u * t, 2 * t);
+            wr16(g_mem, TIES(0) + 0x35u * t + 2u, 2 * t + 1);
+            wr16(g_mem, TIES(0) + 0x35u * t + 6u, t / 2);
+            wr16(g_mem, TIES(0) + 0x35u * t + 8u, !(t & 1));
+        }
+        for (uint32_t t = 0; t < 2; t++) wr32(g_mem, TIES(1) + 0x35u * t, 0xffffffffu);
         return cpu.ecx;
     }
     return 0;
@@ -99,7 +124,7 @@ static void cup(int year, int n, const int *sizes)
     memset(g_mem, 0, MEM);
     heap_at = HEAP;
     groups = n;
-    class_draw = made = 0;
+    class_draw = made = drawn = 0;
     for (int k = 0; k < 8; k++) taken[k] = 1;
     wr32(g_mem, SELF, VTABLE);
     wr32(g_mem, VTABLE + 0x3cu, TEMPLATE_FN);
@@ -131,6 +156,25 @@ static void expect(const char *name, const char *const want[8])
     }
 }
 
+/* An empty place leaves its tie (-1) and counts as out, and the other team stands in the semi-final; no tie holds an
+ * entry with no club, which would move the round on day after day (0x51c4e9, 0x51c9ab). */
+static void through(const char *name, int empty)
+{
+    int out = 0;
+    for (uint32_t t = 0; t < 4; t++) {
+        int a = (int16_t)rd16(g_mem, TIES(0) + 0x35u * t), b = (int16_t)rd16(g_mem, TIES(0) + 0x35u * t + 2u);
+        int semi = (int16_t)rd16(g_mem, TIES(1) + 0x35u * (t / 2) + 2u * (t & 1));
+        CHECK(a >= 0 || b >= 0, "%s: tie %u has no team", name, t);
+        CHECK((a < 0 || taken[a]) && (b < 0 || taken[b]), "%s: tie %u waits for a team that never comes", name, t);
+        CHECK(semi == (a < 0 ? b : b < 0 ? a : -1), "%s: tie %u: entry %d in the semi-final", name, t, semi);
+        out += (a < 0) + (b < 0);
+    }
+    for (uint32_t k = 0; k < 8; k++)
+        CHECK(g_mem[ENTRIES + 6u * k + 5u] == (taken[k] ? 0 : 0xff), "%s: the result of entry %u", name, k);
+    CHECK(drawn == (empty > 0), "%s: %d draws before the set-up", name, drawn);
+    CHECK(out == empty, "%s: %d empty sides, not %d", name, out, empty);
+}
+
 int main(void)
 {
     g_mem = calloc(1, MEM);
@@ -141,6 +185,14 @@ int main(void)
     /* The report of 18 December 2026: 6 teams of 12, one in A and in C. */
     cup(2003, 4, short4);
     expect("2003 short", (const char *const[8]){"1C", "2D", "1B", "--", "1A", "2B", "1D", "--"});
+    through("2003 short", 2);
+    /* A group of one, 10 teams: the best third takes the free place, so every quarter-final is played. */
+    cup(2003, 4, (const int[4]){1, 3, 3, 3});
+    expect("2003, A of one", (const char *const[8]){"1C", "2D", "1B", "3B", "1A", "2B", "1D", "2C"});
+    through("2003, A of one", 0);
+    /* A group with no team at all, 4 teams in all: the empty places go to different ties. */
+    cup(2003, 4, (const int[4]){0, 2, 1, 1});
+    through("2003, four teams", 4);
 
     const int full3[3] = {4, 4, 4}, no_c[3] = {4, 3, 2}, pairs[3] = {2, 2, 2}, one[3] = {4, 4, 1};
     cup(2005, 3, full3);
@@ -149,8 +201,10 @@ int main(void)
     expect("2005, C of two", (const char *const[8]){"1A", "2B", "1B", "3A", "2C", "2A", "1C", "3B"});
     cup(2005, 3, pairs);
     expect("2005, no thirds", (const char *const[8]){"1A", "2B", "1B", "--", "2C", "2A", "1C", "--"});
+    through("2005, no thirds", 2);
     cup(2005, 3, one);
-    expect("2005, C of one", (const char *const[8]){"1A", "2B", "1B", "3A", "--", "2A", "1C", "3B"});
+    expect("2005, C of one", (const char *const[8]){"1A", "2B", "1B", "3A", "4A", "2A", "1C", "3B"});
+    through("2005, C of one", 0);
     if (!failures) printf("season_copa_knockout: ok\n");
     return failures != 0;
 }
