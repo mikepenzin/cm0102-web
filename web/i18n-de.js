@@ -1843,5 +1843,8 @@ export default {
   "Choose where you play": "Wähle, wo du spielst",
   "Here, in this browser": "Hier, in diesem Browser",
   "e.g. {code}": "z. B. {code}",
-  "Type your friend's code first.": "Gib zuerst den Code deines Freundes ein.",
+  "Waits for step 1: your game online.": "Wartet auf Schritt 1: dein Spiel online.",
+  "Waits for step 2: your invite sent (Copy or Share).": "Wartet auf Schritt 2: deine Einladung verschickt (Kopieren oder Teilen).",
+  "Waits for step 1: your friend's code.": "Wartet auf Schritt 1: den Code deines Freundes.",
+  "Waits for step 2: Join from the PC game.": "Wartet auf Schritt 2: Mit dem PC-Spiel beitreten.",
 };

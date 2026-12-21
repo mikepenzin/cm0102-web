@@ -56,7 +56,7 @@ async function onlineTab(base, me, { path = '/', shotName = null, download = tru
   const inviteHref = await hrefOf('#online-invite-download');
   // The Online panel (the bar's Online button; it was Settings, Online), its Host a game and Join a game tabs.
   const tab = await p.isVisible('#online-open');
-  let text = '', badge = false, plain = false, tabHref = null, joinText = '';
+  let text = '', badge = false, plain = false, tabHref = null, joinText = '', hostSteps = [], controls = false;
   if (tab) {
     if (!(await p.locator('#online[open]').count())) await p.click('#online-open');   // it opens by itself once a hosted game is online
     await p.waitForSelector('#online[open]');
@@ -66,6 +66,10 @@ async function onlineTab(base, me, { path = '/', shotName = null, download = tru
     badge = await p.locator('#settings-online-body .early-badge').count() > 0;
     plain = await p.locator('#online-plain').count() > 0;
     tabHref = await hrefOf('#online-link-download');
+    hostSteps = await p.evaluate(() => [1, 2, 3].map((n) => { const li = document.getElementById(`online-host-step-${n}`);
+      const w = li?.querySelector('.online-step-wait'); return li ? `${li.dataset.state}${w && !w.hidden ? `:${w.textContent.trim()}` : ''}` : ''; }));
+    controls = await p.evaluate(() => ['online-list', 'online-max', 'online-nick', 'online-plain'].every((id) => { const e = document.getElementById(id); return e && !e.disabled; }));
+    if (SHOTS && shotName === 'legend') { await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.screenshot({ path: join(SHOTS, 'steps-host-empty-phone.png') }); await p.setViewportSize({ width: 1200, height: 820 }); }
     if (SHOTS && shotName) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, `online-${shotName}.png`) }); }
     // Join a game, its own tab since the steps (docs/superpowers/specs/2026-12-20-online-tabs-design.md).
     await p.click('#online-tab-join');
@@ -74,7 +78,7 @@ async function onlineTab(base, me, { path = '/', shotName = null, download = tru
     if (SHOTS && shotName) await p.screenshot({ path: join(SHOTS, `online-${shotName}-join.png`) });
   }
   await ctx.close();
-  return { tab, text, joinText, badge, plain, invite, inviteHref, tabHref, errors };
+  return { tab, text, joinText, hostSteps, controls, badge, plain, invite, inviteHref, tabHref, errors };
 }
 
 try {
@@ -86,6 +90,10 @@ try {
   check('a Club Legend: how to host a saved career (Restore Network Game, not Restore Saved Game)', /Restore Network Game for a saved one/.test(legend.text) && /Restore Saved Game is not hosted/.test(legend.text));
   check('a Club Legend: the option for friends on the PC game, marked untested', legend.plain && /Untested with real 3\.9\.68/.test(legend.text));
   check('a Club Legend: Join a game, in its own tab', join.test(legend.joinText), legend.joinText.slice(0, 200));
+  check('a Club Legend, no game online: step 1 current; steps 2 and 3 wait for it, saying so', legend.hostSteps[0] === 'current'
+    && /^wait:Waits for step 1: your game online/.test(legend.hostSteps[1]) && /^wait:Waits for step 1: your game online/.test(legend.hostSteps[2]), legend.hostSteps.join(' | '));
+  check('a Club Legend, no game online: the Open games choices and the PC box still work before it is online',
+    legend.controls && /List my game in Open games/.test(legend.text) && legend.plain);
   check('a Club Legend: Host a game in three steps', /Start a network game[\s\S]*Invite your friends[\s\S]*How your friends join/.test(legend.text), legend.text.slice(0, 300));
   for (const [name, me] of [['a member while early', ME.squadEarly], ['a free player while early', ME.freeEarly], ['signed out while early', ME.out]]) {
     const r = await onlineTab(site.BASE, me, { shotName: name.replace(/ /g, '-') });
@@ -926,10 +934,19 @@ try {
       const gate = async () => p.evaluate(() => ({ join: document.getElementById('online-join')?.disabled, pc: document.getElementById('online-join-pc-go')?.disabled,
         need: !document.getElementById('online-join-need-code')?.hidden, error: !document.getElementById('online-join-error')?.hidden,
         value: document.getElementById('online-code')?.value, placeholder: document.getElementById('online-code')?.placeholder }));
+      const joinSteps = async () => p.evaluate(() => [1, 2, 3].map((n) => { const li = document.getElementById(`online-join-step-${n}`) ?? document.getElementById(`online-join-pc-step-${n}`);
+        const w = li?.querySelector('.online-step-wait'); return li ? `${li.dataset.state}${w && !w.hidden ? `:${w.textContent.trim()}` : ''}` : ''; }));
       const fromLink = await gate();
+      const linkSteps = await joinSteps();
+      // This code's reservation expired on the card a moment ago: step 3 shows it (current), the tab and the card agree.
+      check('Join a game, a code from the link: step 1 done, step 2 current, step 3 current with the card\'s Reservation expired', linkSteps.join() === 'done,current,current'
+        && /Reservation expired/.test(await p.locator('#online-join-pc-step-3').innerText()), linkSteps.join(' | '));
       check('Join a game, opened from an invite link: its code is in the field, both buttons on', fromLink.value === 'NQPASSWD' && fromLink.join === false && fromLink.pc === false && !fromLink.need, JSON.stringify(fromLink));
       await p.fill('#online-code', '');
       const empty = await gate();
+      const emptySteps = await joinSteps();
+      check('Join a game, no code: step 1 current, steps 2 and 3 wait, saying for what', emptySteps[0] === 'current'
+        && /^wait:Waits for step 1: your friend's code/.test(emptySteps[1]) && /^wait:/.test(emptySteps[2]), emptySteps.join(' | '));
       check('Join a game, no code: Join and Join from the PC game off, "Type your friend\'s code first", no red line', empty.join === true && empty.pc === true && empty.need && !empty.error, JSON.stringify(empty));
       check('Join a game: the placeholder reads as an example, not a typed code', /^e\.g\. K7M2Q9RT$/.test(empty.placeholder ?? ''), empty.placeholder);
       await p.fill('#online-code', 'K7M2');
@@ -940,8 +957,11 @@ try {
       check('Join a game, something that is not a code: off, with the red line', junk.join === true && junk.pc === true && junk.error, JSON.stringify(junk));
       await p.fill('#online-code', ' k7m2 q9rt ');
       const valid = await gate();
+      const validSteps = await joinSteps();
+      check('Join a game, a new code: step 1 done, step 2 current, step 3 waits for Join from the PC game', validSteps[0] === 'done' && validSteps[1] === 'current'
+        && /^wait:Waits for step 2: Join from the PC game/.test(validSteps[2]), validSteps.join(' | '));
       check('Join a game, a code typed in small letters with spaces: both buttons on at once, no line', valid.join === false && valid.pc === false && !valid.need && !valid.error, JSON.stringify(valid));
-      if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.fill('#online-code', ''); await p.waitForTimeout(400); await p.screenshot({ path: resolve(SHOTS, 'online-join-no-code-phone.png') }); await p.setViewportSize({ width: 1200, height: 820 }); }
+      if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.fill('#online-code', ''); await p.waitForTimeout(400); await p.screenshot({ path: resolve(SHOTS, 'steps-join-empty-phone.png') }); await p.setViewportSize({ width: 1200, height: 820 }); }
       await p.fill('#online-code', 'BRQWSERS');
       await p.click('#online-join-pc-go');
       await p.waitForSelector('#online-join-pc-error', { timeout: 5000 }).catch(() => {});
@@ -972,7 +992,9 @@ try {
       await p.waitForFunction(() => /Ready for one PC attempt/.test(document.getElementById('online-join-body')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
       const tabReady = await p.locator('#online-join-body').innerText();
       check('B, Join a game: step 3 says Ready for one PC attempt and what to type', /Ready for one PC attempt/.test(tabReady) && /type 203\.0\.113\.7 and click Join/.test(tabReady), tabReady.slice(0, 400));
-      if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-join-tab-ready.png') });
+      const readySteps = await joinSteps();
+      check('Join a game, armed: step 2 done, step 3 current, live', readySteps.join() === 'done,done,current', readySteps.join(' | '));
+      if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.screenshot({ path: resolve(SHOTS, 'steps-join-ready-phone.png') }); await p.setViewportSize({ width: 1200, height: 820 }); }
       // The owner's find of 21 December 2026: a first try while the host had not ticked Friends on the PC game may join
       // was kept, so a second click after the host ticked it did nothing. A retry looks the game up again, no reload.
       pcLater = false;

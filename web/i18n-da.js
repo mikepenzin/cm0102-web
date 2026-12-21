@@ -1843,5 +1843,8 @@ export default {
   "Choose where you play": "Vælg, hvor du spiller",
   "Here, in this browser": "Her, i denne browser",
   "e.g. {code}": "f.eks. {code}",
-  "Type your friend's code first.": "Skriv først din vens kode.",
+  "Waits for step 1: your game online.": "Venter på trin 1: dit spil online.",
+  "Waits for step 2: your invite sent (Copy or Share).": "Venter på trin 2: din invitation sendt (Kopiér eller Del).",
+  "Waits for step 1: your friend's code.": "Venter på trin 1: din vens kode.",
+  "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
 };

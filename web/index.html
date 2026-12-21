@@ -443,8 +443,16 @@
   .online-step > h4 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
   .online-step-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%;
     font-size: 12px; border: 1px solid var(--line); }
-  .online-step.done .online-step-n { background: var(--accent); border-color: var(--accent); color: var(--bg, #0d1117); }
-  .online-step.off > h4, .online-step.off > .online-step-hint { opacity: .6; }
+  /* A step's state (the owner, 21 December 2026: "step should be visibly detectable"): the current step has an accent
+     border and a filled number; a done step a check mark, calmer; a waiting step is dimmed, dashed, with its wait line.
+     Only the look is dimmed: a waiting step's controls still work. */
+  .online-step.current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .online-step.current .online-step-n { background: var(--accent); border-color: var(--accent); color: var(--bg, #0d1117); font-weight: 700; }
+  .online-step.done .online-step-n { border-color: var(--accent); color: var(--accent); }
+  .online-step.done > h4 { color: var(--muted); }
+  .online-step.off { border-style: dashed; }
+  .online-step.off > h4, .online-step.off > .online-step-hint { opacity: .55; }
+  .online-step-wait { margin: 0 0 4px; color: var(--muted); font-style: italic; }
   .online-box { margin: 6px 0; padding: 6px 8px; background: var(--raised); border-radius: var(--r-sm, 8px); }
   .online-box > b { display: block; }
   .online-box ol { margin: 4px 0; padding-left: 20px; }

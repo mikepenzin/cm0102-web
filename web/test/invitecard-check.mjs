@@ -114,8 +114,17 @@ try {
   check('the bar\'s Online button wears the dot while the game is online', await host.p.evaluate(() => document.getElementById('online-open').classList.contains('hosting')
     && getComputedStyle(document.querySelector('#online-open .dot')).display !== 'none'));
   check('a laptop: no browser tip', !(await visible(host.p, '#browser-tip')));
+  // The owner's "step should be visibly detectable" (21 December 2026): each step says its state, live.
+  const hostSteps = (p) => p.evaluate(() => [1, 2, 3].map((n) => { const li = document.getElementById(`online-host-step-${n}`);
+    const w = li?.querySelector('.online-step-wait'); return `${li?.dataset.state}${w && !w.hidden ? `:${w.textContent.trim()}` : ''}`; }));
+  const online1 = await hostSteps(host.p);
+  check('Host a game, online: step 1 done, step 2 current, step 3 waits for the invite', online1[0] === 'done' && online1[1] === 'current'
+    && /^wait:Waits for step 2/.test(online1[2]), online1.join(' | '));
+  if (SHOTS) { await host.p.setViewportSize({ width: 390, height: 844 }); await host.p.waitForTimeout(300); await shot(host.p, 'steps-host-online-phone'); await host.p.setViewportSize({ width: 1280, height: 860 }); }
   await host.p.evaluate(() => navigator.clipboard.writeText(''));
   await host.p.click('#online-host-copy');
+  const online2 = await hostSteps(host.p);
+  check('Host a game: once the invite is copied, step 2 done and step 3 current, with no reopen', online2.join() === 'done,done,current', online2.join(' | '));
   // C162: the card says it at once on its own button (the toasts show one at a time, behind the open game's toast).
   check('C162: Copy link turns into a check mark on the icon at once', await until(() => iconIs(host.p, '#online-host-copy', 'check'), 1000, 'the icon is a check mark'));
   await host.p.waitForTimeout(2500);
