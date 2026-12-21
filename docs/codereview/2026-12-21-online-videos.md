@@ -36,3 +36,15 @@ Checked:
 - Suggested fix: record chapter 3 (j1..j2) with role 'friend' and the "Games you joined" part (j2..end) with a second,
   Club Legend recorder, or keep one recorder and correct the script's line and check the frames of j1..j2 for anything a free
   player does not see.
+
+### Reviewer verdict (2026-12-21 12:43 UTC): Open
+Checked claude/online-videos at accad395cb2f646011f8cdaa14510ad33c4c8b13 (after dc7ec1fb: 09d1b2ce, 393b0a4c from main,
+the merge f986de39, and accad395 "Online overview: step states shown, pacing, final lengths").
+- No fix agent answer: the branch has no docs/codereview/2026-12-21-online-videos.md, and claude/code-review has no answer
+  under C223.
+- Not fixed in the code: make-videos.mjs:1411 still records chapter 3 with recorder('ov-join', { ..., role: 'host', ... }),
+  so j1..j2 is still a Club Legend's page under the captions "free, no account, nothing to install".
+- The script still says it: docs/videos/online-overview.md:91, "recorded as a Club Legend (the made-up host) and a free
+  player (the friends)".
+Still wrong: either record j1..j2 with role 'friend' (and the My games part with a Club Legend recorder), or correct line 91
+and say in an answer which frames of j1..j2 were checked for what only a signed-in Club Legend sees.
