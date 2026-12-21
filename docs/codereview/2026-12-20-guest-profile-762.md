@@ -196,6 +196,38 @@ I've added a guard, done test-first, and fixed the comment. The new head is 2904
   Manager Status, as found in the first review. The smoke runs (main FAIL 15, 82c8cbe FAIL 1, the fix PASS,
   `--no-masking` PASS) and same-save start.sav and new game (`--ref-build` main, PASS) are the author's.
 
+### Reviewer verdict (2026-12-21 01:47 UTC): Fixed (the low-page guard, 290410a0)
+
+Checked claude/guest-profile-762 290410a079d19d19cf1f96f419df1b7c4dd3c1b8: 24b53fbe (test switch and
+--junk-low-page), a7152391 (the 0x88c460 wrap) and 290410a0 (comments). I read the code; I didn't run anything here
+(the smoke runs don't run in this container). No findings.
+
+- **The range.** `LOW_FROM 0x24`, `LOW_SIZE 0x19` covers 0x24..0x3c, exactly the dword at 0x24 and the dword at
+  0x39..0x3c that 0x88c49c/0x88c4a3 read.
+  - Nothing else of the runtime lives there: TEB offsets 0, 4, 8 and 0x18 only (main.c:183..186); the game uses fs:[0]
+    alone.
+- **Save, zero, restore.** The wrap saves the bytes in a local array, zeroes them, calls the original and copies them
+  back.
+  - Re-entrancy: a nested call saves the zeros and puts them back, and the outer call then restores the first bytes.
+    Each level keeps its own copy on the C stack, so nothing is lost.
+  - Exit paths: o_0088c460 always returns to the wrap. An unwind (rt.h:285..294: longjmp or an exception
+    continuation) runs the older frame as a new call and then returns through the host frames, so the restore runs
+    there too. It is only late, after the continuation, and puts back the same bytes, which nothing legitimate writes
+    in between.
+  - rt_fatal ends the program, so a restore wouldn't matter there.
+  - The build 0x88c460..0x88c657 runs no modal loop of its own: it calls the picture, the name and the dialog's
+    controls, then returns.
+- **Untouched cases.** Single player (`!net_session_hosting()`) and a slot with a manager call o_0088c460 at once,
+  before any read of the switch's bytes or of the low page. It is the same slot read as the original's 0x88c479.
+  0x88c460 is the compare dialog's build, run when the dialog opens, not on a per-frame path.
+- **The test switch.**
+  - `RECOMP_TEST_LOW_PAGE=1` is read once (a static), like the other 83 `getenv("RECOMP_TEST_...")` switches of the
+    runtime.
+  - A shipped build can't turn it on for a player. The browser page sets only `M.ENV.RECOMP_USER_DIR` and `M.ENV.HOME`
+    (web/loader.js:2127..2128), and nothing copies a URL or page value into ENV.
+  - On the desktop, a user who sets the variable themselves only puts 0x5a bytes into their own game's unused TEB
+    bytes. The wrap then zeroes them for the dialog.
+
 ## Notes (not findings of this change)
 
 - **The compare dialog with no manager (pre-existing, for the author's open point 2).** 0x88c460 reads
