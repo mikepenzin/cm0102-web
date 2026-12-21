@@ -67,3 +67,28 @@ web/index.html, 10 language tables). Full review. No findings; two notes.
   shows the address of an arming that is still live.
 - **For the owner (the author's list).** The stepped Host and Join tabs and the invite states have no features.js key
   (CLAUDE.md: every new feature is Club Legends' first). The orchestrator is already asking the owner.
+
+## C221: a first "Join from the PC game" that found no PC game was kept, so a click after the host allowed PC joins did nothing (owner-found)
+
+- **Commit:** fe2df626.
+- **Where:** web/onlineui.js, pcGo. The game was looked up again only when `pcJoin.game === undefined` or `(pcJoin.game === null && pcJoin.error)`.
+- **What goes wrong:**
+  - A first click against a game whose host had not ticked "Friends on the PC game may join" stored the game with `pcAddress: false`.
+  - Every later click found a stored game and went straight to `if (!pcJoin.game?.pcAddress) return`. Nothing was asked again until the code changed or the page was reloaded.
+- **Failure scenario** (found by the owner on 21 December 2026):
+  - The friend clicks Join from the PC game and is told to ask the host to tick the box. The host ticks it.
+  - The friend clicks again, and nothing happens.
+- **Severity:** P2. Found by the owner, not by this review: my review of fe2df626 above missed it.
+- **Fix:** look the game up again on each click while the last answer had no PC address. Recorded with the verdict below.
+
+### Reviewer verdict (2026-12-21 07:03 UTC): Fixed
+
+- Commit read: 797c1a2c.
+  - pcGo now looks the game up again on every click while `!pcJoin.game?.pcAddress`.
+  - The busy check, the cooldown and the stale-answer guard (`n !== pcJoin.attempt || pcJoin.code !== code`) still run first.
+  - A stored answer that has the address is reused, as before.
+- Checks:
+  - `online-check` at 797c1a2c: all ok, 134 lines, including the new case "the host ticks Friends on the PC game may join after a first try; the next click arms, with no reload".
+  - Fail-first: with fe2df626's onlineui.js put back, that case fails (exit 1).
+- **What can a player no longer see or do?** Nothing. A retry now costs one more game lookup while the answer is no, and that lookup is still behind the busy check and the cooldown.
+- **Note (not new, not a finding):** a stored game that has the address is never looked up again. If the host later sets or changes a password, or turns PC joins off, each click arms with the old details and shows the relay's error until the code changes. The error text tells the friend what to do, so this is left as is.
