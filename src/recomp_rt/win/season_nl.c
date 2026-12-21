@@ -257,9 +257,9 @@ uint32_t season_nl_nation_team(int id)
     return 0;
 }
 
-/* A name of the table ("Czech Republic/Czechia") against a name of the data. The table is UTF-8, the data
+/* A name of the table ("Czech Republic/Czechia") against the names of a nation of the data. The table is UTF-8, the data
  * Windows-1252 (season_change_latin1). */
-static int name_matches(const char *names, const char *data)
+static int name_matches(const char *names, int nation)
 {
     char buf[128];
     snprintf(buf, sizeof buf, "%s", names);
@@ -268,7 +268,7 @@ static int name_matches(const char *names, const char *data)
     while (p && *p) {
         char *slash = strchr(p, '/');
         if (slash) *slash = 0;
-        if (!strcmp(p, data)) return 1;
+        if (season_lng_nation_is(nation, p)) return 1;
         p = slash ? slash + 1 : NULL;
     }
     return 0;
@@ -298,7 +298,7 @@ static int nation_by_name(const char *names)
     int any = -1;
     for (int k = n - 1; k >= 0; k--)
         for (int id = 0; id < nation_count(); id++)
-            if (!strcmp(alt[k], win_str(nation_at(id) + NATION_NAME))) {
+            if (season_lng_nation_is(id, alt[k])) {
                 if (season_nl_nation_can_play(id)) return id;
                 if (any < 0) any = id;
             }
@@ -769,7 +769,7 @@ static int left_out(const SeasonNlEdition *e, int nation)
         const SeasonNlTier *t = &season_nl_tiers[i];
         if (strcmp(t->confed, e->confed) || strcmp(t->edition, e->edition)) continue;
         any = 1;
-        if (name_matches(t->nation, win_str(nation_at(nation) + NATION_NAME))) return t->out;
+        if (name_matches(t->nation, nation)) return t->out;
     }
     return any;
 }

@@ -335,7 +335,7 @@ static int nation_named(const char *name, int nations)
 {
     uint32_t table = rd32(g_mem, NATIONS);
     for (int id = 0; readable(table) && id < nations; id++)
-        if (!strcmp(name, win_str(table + (uint32_t)id * NATION_ROW + 4u)) && season_nl_nation_can_play(id)) return id;
+        if (season_lng_nation_is(id, name) && season_nl_nation_can_play(id)) return id;
     return -1;
 }
 

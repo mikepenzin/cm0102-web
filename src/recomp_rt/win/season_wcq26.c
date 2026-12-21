@@ -589,22 +589,23 @@ static const char *const renamed[][2] = {
     {"Netherlands Antilles", "Cura\xe7" "ao"},
 };
 
-static int nation_named(uint32_t nations, int count, const char *name)
+static int nation_named(int count, const char *name)
 {
     for (int id = 0; id < count; id++)
-        if (!strcmp(win_str(nations + (uint32_t)id * NATION_SIZE + 4u), name)) return 1;
+        if (season_lng_nation_is(id, name)) return 1;
     return 0;
 }
 
-/* 1 when the data holds a record with a later name of this name's chain. */
-static int superseded(uint32_t nations, int count, const char *name)
+/* 1 when the data holds a record with a later name of the chain of nation id's name. */
+static int superseded(int count, int id)
 {
-    for (int step = 0; step < 8 && name; step++) {
+    const char *name = NULL;
+    for (int step = 0; step < 8; step++) {
         const char *next = NULL;
         for (size_t k = 0; k < sizeof renamed / sizeof renamed[0]; k++)
-            if (!strcmp(renamed[k][0], name)) next = renamed[k][1];
+            if (step ? !strcmp(renamed[k][0], name) : season_lng_nation_is(id, renamed[k][0])) next = renamed[k][1];
         if (!next) return 0;
-        if (nation_named(nations, count, next)) return 1;
+        if (nation_named(count, next)) return 1;
         name = next;
     }
     return 0;
@@ -628,11 +629,11 @@ static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
     for (int id = 0; id < count && n < max; id++) {
         uint32_t nation = nations + (uint32_t)id * NATION_SIZE, c = rd32(g_mem, nation + 0x71u);
         if (!readable(c) || rd32(g_mem, c) != rd32(g_mem, 0x9cfa10u)) continue;
-        if (!strcmp(win_str(nation + 4u), "Russia") && season_wcq26(self)) {
+        if (season_lng_nation_is(id, "Russia") && season_wcq26(self)) {
             russia = 1;
             continue;
         }
-        if (superseded(nations, count, win_str(nation + 4u))) {
+        if (superseded(count, id)) {
             if (log)
                 fprintf(stderr, "recomp: season intl: wc qualifying %d: Europe leaves out %s (a later record of it "
                                 "is in the data)\n", year_of(self) + 2, win_str(nation + 4u));

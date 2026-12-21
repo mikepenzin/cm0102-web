@@ -601,7 +601,7 @@ int season_gold_cup_pens(uint32_t self)
 static int nation_by_name(const char *name)
 {
     for (int id = 0; id < nation_count(); id++)
-        if (!strcmp(win_str(nation_at(id) + NATION_NAME), name)) return id;
+        if (season_lng_nation_is(id, name)) return id;
     return -1;
 }
 

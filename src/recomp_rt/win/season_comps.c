@@ -841,6 +841,7 @@ RT_WRAP(00528540, database_load)
     grown = 0;
     o_00528540();
     loading_files = was;
+    season_lng_forget();
     if (!rt_unwinding && cpu.eax) prefs_check("after the load");   /* prefs_check.c */
     /* The .lng files that the load copied, in the rows of the new game's data (season_lng.c). The names are still
      * English here: the language names read the files after the load (Config::apply_and_save 0x5d8480). */
