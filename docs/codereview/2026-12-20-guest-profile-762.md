@@ -51,6 +51,65 @@ review. One finding, which needs the owner, plus notes on the original's code.
   - (c) let a guest with no manager open clubs but not player profiles.
   - Whichever is chosen, the smoke test's check 3 should assert it.
 
+### Fix agent answer
+
+Fixed, as the owner chose: option (b), with the owner's acceptance of 20 December 2026. The test commit came first:
+c4ea0ba1 (check 3 fails on 82c8cbe, the wrap alone, and 15 checks fail on main). The fix is ec82c5b6. The rule-option
+test is c99f5e2a.
+
+- **How the game masks an attribute (read in the disassembly).**
+  - `Database::staff_is_player_attribute_visible` 0x543280 (cdecl: viewer manager, staff, attribute) shows the
+    attribute in any of these cases:
+    - the viewer, the staff or the fog table [0xae2a60] is 0 (0x543285..0x5432a1);
+    - the game's masking [0x9cc270] is off (0x5432af);
+    - the viewer has no fog map (0x5432bd).
+  - Otherwise it goes by the club's knowledge level of the player (0x5b02f0):
+    - level 3 shows every attribute (0x5432cd);
+    - levels 2 and 1 show a pattern of attributes (0x5432d5, 0x543390);
+    - level 0 shows none (0x543434).
+  - The profile's getter 0x543440 (cdecl: viewer, staff, attribute) gives 0xf9, drawn as "-", for a hidden attribute
+    (0x5434c6). With a viewer that has no fog map, it returns the true value without the test (0x543485..0x54349e).
+    The profile's cells come from it at 0x87a754 (uncap.c).
+  - A screen built for a slot with no manager passes viewer 0. That is why the guest saw every true attribute.
+- **The rule.** `guest_knows_nothing()` in guest_profile.c is true only when all of these hold:
+  - this game hosts a network game;
+  - the slot [0xb77c7a] has no human manager;
+  - the game's masking [0x9cc270] is on, with the fog table there;
+  - the Bosman rule option "No attribute masking" (no_masking.c) is off.
+
+  Then the guest sees what a manager at knowledge level 0 sees, at three places:
+  - the test 0x543280 gives 0 (no_masking.c);
+  - the getter 0x543440 gives 0xf9 (uncap.c);
+  - picker.c's viewer-0 shortcut asks the same test, so the runtime's own views (comparison, best XI, squad depth)
+    hide the attributes too.
+
+  The profile's hidden-attribute cells (groups.c) already ask 0x543280. With masking off, or the rule on, every manager
+  sees every attribute, and so does the guest. The guest's view holds no manager's knowledge, the host's included.
+  Public fields (name, club, age, nationality, foot, form, morale, condition, the tabs) show as before.
+- **Unchanged.** Single player, a slot with a manager, and a joiner all run the original. Once the guest takes or
+  resumes a manager, the slot has one, so the next screen shows the normal scouting view at once.
+- **Compare, both entry points.**
+  - The profile's Action (0x888f20 → 0x888fee → 0x88c440): run with no manager (the dropped manager reconnecting, and
+    a new guest) and with the manager back. Each time it gives the original's "Can not compare players", and Okay
+    closes it.
+  - The dialog's read of [manager+0x39]/[+0x24] with manager 0 (0x88c496..0x88c4a3) hits guest 0x24..0x3c. Nothing
+    writes there (Windows maps nothing below 0x10000), so it reads 0 and the build draws no picture.
+  - Menu item 0x434 (built at 0x75ef29, handled at 0x76340b) is in the left-bar section of a manager in the game.
+    - A guest with no manager is on Manager Status, whose left bar is Add Manager, Chat and Exit Game, so it can't reach
+      the item. The test asserts this from the joiner's screen log (check 8).
+    - The returning manager, in the game, clicks it and gets the dialog, then Okay (check 7). The host shows no box in
+      any case (check 1).
+- **Checks run** (Linux native build, game files from the live site, exe 0c78e7da):
+  - `tests/smoke/guest_profile_run.py`, the three cases (a dropped manager reconnecting, a new guest, the manager back
+    after resume), each with the profile and both compare routes:
+    - main: FAIL 15;
+    - 82c8cbe: FAIL 1 (check 3: true attributes);
+    - ec82c5b6 and later: PASS, all checks.
+  - `--no-masking` (the rule on, so a guest sees every attribute, as every manager does): PASS.
+  - Same-save start.sav and a new game, `--ref-build` main: PASS, both (64 ok each, ref-build equal).
+  - `dropin_run.py`: PASS. Its Mac-only `sips` PNG step was stubbed.
+  - Not run: prematch.sav and `--match`, because prematch.sav isn't in this container.
+
 ## Notes (not findings of this change)
 
 - **The compare dialog with no manager (pre-existing, for the author's open point 2).** 0x88c460 reads
