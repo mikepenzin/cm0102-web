@@ -38,6 +38,16 @@ static uint32_t nqueues;
 
 /* The crash guards of issue 132 log their first hit (win/original_faults.c). The test needs no line. */
 void rt_crash_site(uint32_t site) { (void)site; }
+void rt_cup_stage_count(uint32_t cup, uint32_t count) { (void)cup; (void)count; }   /* its log line */
+
+/* The squad numbers and squad size patches (tools/recomp/squad_numbers.py, squad_size.py) sit in the guarded
+ * functions 0x85a470 and 0x8e8800. With no extra squad slots they leave the original as it is: no mark, no high
+ * number, no extra slot, 50 slots (the constant 0x32 that rt_squad_slots stands for). */
+void rt_squad_allocate_begin(void) {}
+uint32_t rt_squad_allocate_mark(uint32_t number) { (void)number; return 0; }
+uint32_t rt_squad_allocate_high(uint32_t club) { (void)club; return 0; }
+uint32_t rt_squad_more(uint32_t end) { (void)end; return 0; }
+uint32_t rt_squad_slots(uint32_t club) { (void)club; return 50; }
 
 void guard_stub(uint32_t addr, uint32_t pop)
 {
