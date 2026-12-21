@@ -1200,8 +1200,9 @@ async function pcAddressFriend(site) {
   await v.say('He presses "Join from the PC game"', 'no download, no account; if the game has a password, he types it first', 3600);
   await v.click('#online-invite-pc-go');
   await p.waitForSelector('#online-invite-pc b', { timeout: 15000 });
+  await p.waitForFunction(() => /within 10 minutes/i.test(document.getElementById('online-invite-pc')?.textContent ?? ''), null, { timeout: 15000 });   // the captions say 10
   await v.point('#online-invite-pc');
-  await v.say('The page shows the address to type', `${PC_EXAMPLE}: good for 2 minutes (the address here is an example)`, 3800);
+  await v.say('The page shows the address to type', `${PC_EXAMPLE}: good for 10 minutes (the address here is an example)`, 3800);
   // Then his own game on the same PC: the page's engine plays the part of CM 01/02 (the Bosman Edition's screens are close to 3.9.68's).
   await v.offscreen(async () => {
     await v.open(site.base);
@@ -1221,7 +1222,7 @@ async function pcAddressFriend(site) {
   await v.say('Type the address from the page', 'in the box next to Join', 2800);
   await v.typeGame(PC_EXAMPLE);
   await v.pause(800);
-  await v.say(`${PC_EXAMPLE}, then Join: he is in`, 'the page said it: within 2 minutes', 3600);
+  await v.say(`${PC_EXAMPLE}, then Join: he is in`, 'the page said it: within 10 minutes', 3600);
   await v.say('Have fun!', 'cm0102.app', 3200);
   return v.harvest();
 }
