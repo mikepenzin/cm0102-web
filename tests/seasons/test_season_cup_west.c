@@ -349,8 +349,12 @@ static void cfa(void)
     CHECK(rt_fra_cfa_fill(array, 0x10000u | 66u) == (0x10000u | 72u), "CFA: 72 for the shuffle");
     uint32_t want[6] = {more[3], more[2], more[1], more[0], more[4], more[5]};
     for (int i = 0; i < 6; i++) CHECK(rd32(g_mem, array + 4u * (uint32_t)(66 + i)) == want[i], "CFA: place %d", 66 + i);
+    /* The base game: a full array stays, a short one is filled too (stack values were clubs there). */
     game = 0;
-    CHECK(rt_fra_cfa_fill(array, 66u) == 66u, "CFA: the base game keeps the count");
+    CHECK(rt_fra_cfa_fill(array, 72u) == 72u, "CFA: the base game keeps a full array");
+    for (int i = 66; i < 72; i++) wr32(g_mem, array + 4u * (uint32_t)i, 0xdeadbeefu);
+    CHECK(rt_fra_cfa_fill(array, 66u) == 72u, "CFA: 72 in the base game");
+    for (int i = 0; i < 6; i++) CHECK(rd32(g_mem, array + 4u * (uint32_t)(66 + i)) == want[i], "CFA: base game, place %d", 66 + i);
 }
 
 static void french_lower(void)
