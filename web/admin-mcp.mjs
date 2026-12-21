@@ -149,7 +149,8 @@ export function createAdminMcp({
       rates.set('minute', minute);
     }
     const n = (rates.get(id) || 0) + 1;
-    requireThat(n <= max && rates.size < 10000, 429);
+    // A full table refuses only keys it has not seen this minute; counted clients keep their own budget.
+    requireThat(n <= max && (rates.has(id) || rates.size < 10000), 429);
     rates.set(id, n);
   }
   return async function handle(req, res, url) {
@@ -170,7 +171,12 @@ export function createAdminMcp({
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
       requireThat(req.headers.host === base.host && (!req.headers.origin || req.headers.origin === origin), 403);
-      limit('ip:' + req.socket.remoteAddress, 300);
+      // The client's address, as the server's other limits read it (behind Fly every socket is the proxy's). A request
+      // with an admin's session cookie counts against that admin instead, so anonymous traffic cannot starve the
+      // consent and approval pages. Tool calls also have a per-admin limit below.
+      const session = cloud.userOf(req);
+      const admin = session?.sub && admins.has(String(session.email).toLowerCase()) ? session.sub : null;
+      limit(admin ? 'admin:' + admin : 'ip:' + (req.headers['fly-client-ip'] ?? req.socket.remoteAddress), 300);
       if (path === '/mcp/admin/approve' || path.startsWith('/mcp/admin/approve/')) {
         requireThat(post || req.method === 'GET', 405);
         const user = await identity(cloud.userOf(req));

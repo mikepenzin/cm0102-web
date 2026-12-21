@@ -1492,3 +1492,22 @@ test('G11 row assertions: draw eligibility, history, prize use, paying winners a
   // C126 default UTC opening: 14 days after today, in UTC.
   assert.equal((await call('databases')).defaultEarly, '2026-04-13');
 });
+test('C217 the address limit counts each client address, and a signed-in admin has a budget of its own', async (t) => {
+  const f = await fixture(t);
+  const from = (ip, extra = {}) => ({ headers: { 'fly-client-ip': ip, ...extra } });
+  for (let i = 0; i < 300; i++) await fetch(f.resource, from('203.0.113.1'));
+  assert.equal((await fetch(f.resource, from('203.0.113.1'))).status, 429);
+  // Another client behind the same proxy socket is not affected.
+  assert.equal((await fetch(f.resource, from('203.0.113.2'))).status, 401);
+  const meta = await fetch(new URL(f.resource).origin + '/.well-known/oauth-authorization-server', from('203.0.113.2'));
+  assert.equal(meta.status, 200);
+  // The admin, even from the spent address, still reaches the consent page and the token endpoint.
+  const a = await f.authorize();
+  const tok = await (await f.exchange(a)).json();
+  assert.ok(tok.access_token);
+  const consent = await fetch(
+    new URL(f.resource).origin + '/oauth/authorize?client_id=local',
+    from('203.0.113.1', { cookie: 'admin' }),
+  );
+  assert.notEqual(consent.status, 429);
+});
