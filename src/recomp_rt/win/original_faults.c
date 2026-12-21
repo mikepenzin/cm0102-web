@@ -859,6 +859,19 @@ void rt_crash_site(uint32_t site)
             (int16_t)rd16(g_mem, 0xae2c92u));
 }
 
+/* The stage count bound at 0x520c82 (tools/recomp/crashguards.py): the cup's file name is at +0x53 (0x50 bytes, read
+ * at 0x51fce5). A line each time: a save holds a few cups at most, and each load reads each once. */
+void rt_cup_stage_count(uint32_t cup, uint32_t count)
+{
+    char name[0x51] = "";
+    if (rt_readable(cup + 0x53u) && rt_readable(cup + 0x53u + 0x4fu)) {
+        memcpy(name, g_mem + cup + 0x53u, 0x50);
+        name[0x50] = 0;
+    }
+    fprintf(stderr, "recomp: cup %s: a stage count of %u (%#x) with no stages in the save, read as 0 (0x520c82)\n",
+            name[0] ? name : "?", count, count);
+}
+
 /* A call to an address that is not a recompiled function stops the game (rt_call). The commonest is the League's
  * daily update League::update_for_date 0x6847c0, which calls vtable +0x14 of every stage 0 to +0x30 with no null test
  * (0x6848e5..0x684901, the return address 0x6848fb): an empty or stale slot there gives "call to 0" or "call to 0x1".

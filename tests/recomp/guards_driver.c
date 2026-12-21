@@ -38,6 +38,7 @@ static uint32_t nqueues;
 
 /* The crash guards of issue 132 log their first hit (win/original_faults.c). The test needs no line. */
 void rt_crash_site(uint32_t site) { (void)site; }
+void rt_cup_stage_count(uint32_t cup, uint32_t count) { (void)cup; (void)count; }   /* its log line */
 
 /* The squad numbers and squad size patches (tools/recomp/squad_numbers.py, squad_size.py) sit in the guarded
  * functions 0x85a470 and 0x8e8800. With no extra squad slots they leave the original as it is: no mark, no high
