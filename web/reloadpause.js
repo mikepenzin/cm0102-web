@@ -23,8 +23,10 @@ export const RESUME_MS = RELOAD_HOLD_MS;       // the relay's hold (the owner, 1
 
 // online: online.js's. allowed(): the feature is on for this player (early.js). storage: the browser's (null where
 // denied: every read and write is in try/catch, the C171 trap).
-export function createReloadPause({ online, allowed = () => false, storage = browserStorage(), now = () => Date.now(), log = () => {} }) {
-  const state = { lastAsk: null, files: null };   // lastAsk: null until the first ask of a hosting
+export function createReloadPause({ online, allowed = () => false, storage = browserStorage(), now = () => Date.now(), log = () => {},
+  visible = () => globalThis.document?.visibilityState ?? 'unknown' }) {
+  // lastAsk: null until the first ask of a hosting. waiting: the time of an ask the engine has not answered, or null.
+  const state = { lastAsk: null, files: null, waiting: null };
   const hostingOpen = () => online.hostInfo().state === 2 && Boolean(online.hostInfo().code);
   const read = () => { try { return JSON.parse(storage?.getItem(RESUME_STORE) ?? 'null'); } catch { return null; } };
   // true only when the note is really stored: written, then read back (a full or blocked storage throws, or drops it silently).
@@ -41,16 +43,21 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
 
   // Once a second (onlineui.js): the online save's ask while an open game hosts.
   function tick() {
-    if (!hostingOpen()) { state.lastAsk = null; state.files = null; return; }
+    if (!hostingOpen()) { state.lastAsk = null; state.files = null; state.waiting = null; return; }
     on = isOn();
     if (!on || (state.lastAsk !== null && now() - state.lastAsk < ONLINE_SAVE_EVERY_MS)) return;
     state.lastAsk = now();
-    online.askOnlineSave();
-    log('page: online: the online save is asked (at the next human turn)');
+    online.askOnlineSave();                             // one ask at most waits: a second one is the same ask
+    const late = state.waiting === null ? '' : `; the ask of ${now() - state.waiting} ms ago was not taken yet`;
+    log(`page: online: the online save is asked (at the next human turn)${late}`);
+    state.waiting = now();
   }
-  // The engine's answer (online.js onOnlineSaved): files { online, career }.
+  // The engine's answer (online.js onOnlineSaved): files { online, career }. ok is what the game's save returned: a failed
+  // save keeps the files of the last good one.
   function saved(ok, files) {
-    log(`page: online: the online save ${ok ? `ended (${files?.online}.sav)` : 'could not run'}`);
+    const took = state.waiting === null ? '' : `, ${now() - state.waiting} ms after its ask`;
+    state.waiting = null;
+    log(`page: online: the online save ${ok ? `ended (${files?.online}.sav)` : 'failed or could not run'}${took}, page ${visible()}`);
     if (!ok || !files?.career) return;
     state.files = files;
   }

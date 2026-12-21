@@ -5,7 +5,8 @@
 //    only counted (they are repeats of the latest picture), and after the drain they are written to catch up;
 //  - if the encoder falls behind the clock by more than maxLagFrames (default 10 s of film), the recording fails with a
 //    clear error (time is never dropped silently: a film that is shorter than its captions is broken);
-//  - an encoder that exits early (EPIPE or 'error' on stdin, a non-zero exit code) fails it too, and finish() rejects.
+//  - an encoder that exits early (EPIPE or 'error' on stdin, a non-zero exit code) fails it too, and finish() rejects;
+//  - once caught up, closing the input and the encoder's end may take closeMs (real time), then finish() rejects.
 import { once } from 'node:events';
 
 // A promise of an encoder child process: resolves when it exits with 0, rejects on a non-zero exit, a signal or 'error'.
@@ -16,7 +17,7 @@ export function exited(child, name = 'ffmpeg') {
   });
 }
 
-export function createFrameWriter({ stream, done = null, now = Date.now, fps = 30, maxLagFrames = fps * 10 }) {
+export function createFrameWriter({ stream, done = null, now = Date.now, fps = 30, maxLagFrames = fps * 10, closeMs = 60000 }) {
   const t0 = now();
   let latest = null, written = 0, paused = false, ending = false, error = null, wake = null;
   // Resolves on 'drain' or a failure, or after 15 ms: finish() waits in a loop that checks the clock again each time, so an
@@ -43,7 +44,8 @@ export function createFrameWriter({ stream, done = null, now = Date.now, fps = 3
     tick: fill,
     get written() { return written; },
     get error() { return error; },
-    // The film's end: catch up to the clock, close the encoder's input and wait for it to finish. Rejects on any failure.
+    // The film's end: catch up to the clock, close the encoder's input and wait for it to finish. Rejects on any failure,
+    // and when the encoder is not done closeMs after its input was closed.
     async finish() {
       for (;;) {
         fill();
@@ -51,7 +53,16 @@ export function createFrameWriter({ stream, done = null, now = Date.now, fps = 3
         await changed();
       }
       ending = true;
-      if (!error) { try { stream.end(); if (done) await done; else if (!stream.destroyed) await once(stream, 'finish'); } catch (e) { fail(e); } }
+      if (!error) {
+        let limit;
+        try {
+          stream.end();
+          const closed = done ?? (stream.destroyed ? null : once(stream, 'finish'));
+          await Promise.race([closed, new Promise((_, reject) => {
+            limit = setTimeout(() => reject(new Error(`the encoder did not finish within ${closeMs / 1000} s of the recording's end`)), closeMs);
+          })]);
+        } catch (e) { fail(e); } finally { clearTimeout(limit); }
+      }
       if (error) { stream.destroy(); throw error; }
     },
   };

@@ -124,3 +124,23 @@ test('restoreNetworkGame: the shared entry point asks the engine, and its end co
   assert.equal(restoreNetworkGame({ module: refused, career: 'Sunday', game: 'Sunday' }), 8);
   assert.equal(refused.rtResume, null);
 });
+
+test('the log says how long each online save took from its ask, whether one was still waiting, and that one failed', () => {
+  let t = 1000;
+  const online = fakeOnline(), lines = [];
+  const rp = createReloadPause({ online, allowed: () => true, storage: memStore(), now: () => t, log: (l) => lines.push(l), visible: () => 'hidden' });
+  rp.tick();
+  t += 2300;
+  rp.saved(true, { online: 'Sunday (online)', career: 'Sunday' });
+  assert.match(lines.at(-1), /the online save ended \(Sunday \(online\)\.sav\), 2300 ms after its ask, page hidden/);
+  t = 1000 + ONLINE_SAVE_EVERY_MS; rp.tick();
+  t += ONLINE_SAVE_EVERY_MS; rp.tick();               // no human turn meanwhile: the ask before it was not taken
+  assert.match(lines.at(-1), /is asked .*the ask of 300000 ms ago was not taken yet/);
+  t += 40;
+  rp.saved(false, null);
+  assert.match(lines.at(-1), /the online save failed or could not run, 40 ms after its ask, page hidden/);
+  // A failed save changes nothing of the resume: the last good one still names the career.
+  assert.equal(rp.state.files.career, 'Sunday');
+  t = 1000 + 3 * ONLINE_SAVE_EVERY_MS; rp.tick();
+  assert.doesNotMatch(lines.at(-1), /not taken/);
+});
