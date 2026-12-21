@@ -9,10 +9,10 @@ brackets says where.
 
 | File | What | Length (draft) |
 |---|---|---|
-| `online-overview.mp4` | the overview, five chapters | about 3 minutes |
-| `online-host.mp4` | clip: host a game (chapter 2) | about 1 minute |
-| `online-join.mp4` | clip: join from the browser (chapter 3) | about 40 s |
-| `online-join-pc.mp4` | clip: join from the PC game (chapter 4) | about 50 s |
+| `online-overview.mp4` | the overview, five chapters | 3:25 |
+| `online-host.mp4` | clip: host a game (chapter 2) | 1:13 |
+| `online-join.mp4` | clip: join from the browser (chapter 3) | 0:41 |
+| `online-join-pc.mp4` | clip: join from the PC game (chapter 4) | 0:47 |
 | `*-9x16.mp4` | the three clips for a phone (1080x1920) | as the clips |
 
 Same look as the how-to videos (`videos-compose.mjs`): title card with the logo, the capture in a frame with a caption under
