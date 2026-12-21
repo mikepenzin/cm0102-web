@@ -273,7 +273,9 @@ export function createAdminMcp({
           grant = await get('access', /^Bearer ([\w-]+)$/i.exec(req.headers.authorization)?.[1]);
           await valid(grant);
         } catch {
-          res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="' + metadata + '"');
+          // The scope a client asks for by default (claude.ai uses this one, else every scope offered): read only. A
+          // client that needs admin:write asks for it explicitly, and the person sees it on the consent page.
+          res.setHeader('WWW-Authenticate', 'Bearer resource_metadata="' + metadata + '", scope="admin:read"');
           return send(401, { error: 'invalid_token' });
         }
         if (path.startsWith('/mcp/admin/upload/')) {
@@ -466,6 +468,20 @@ export function createAdminMcp({
       requireThat(post || (req.method === 'GET' && path === '/oauth/authorize'), 405);
       if (post) requireThat(req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'), 415);
       const p = fields(post ? new URLSearchParams(String(await body(req))) : url.searchParams);
+      // A public client may name itself with HTTP Basic and an empty secret (the client_secret_basic shape). It is the
+      // same client id; a secret, or a different id in the body, is refused.
+      const basic = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(req.headers.authorization ?? '')?.[1];
+      if (post && basic) {
+        const [raw, secret, ...rest] = Buffer.from(basic, 'base64').toString().split(':');
+        let id = null;
+        try {
+          id = decodeURIComponent(raw);
+        } catch {
+          // refused below
+        }
+        requireThat(id && secret === '' && !rest.length && (p.client_id === undefined || p.client_id === id));
+        p.client_id = id;
+      }
       if (path === '/oauth/authorize') {
         const session = cloud.userOf(req);
         if (!session && !post)

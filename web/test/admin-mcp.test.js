@@ -1628,4 +1628,71 @@ test('C220 Restore copies on the store side: no file body through the server, ty
   files.push('accounts/11.json');
   copies.length = 0;
   await assert.rejects(cloud.restoreBackup('11', at), /unexpected backup target/);
+});test('claude.ai custom connector: the documented request shape signs in with admin:read only', async (t) => {
+  // claude.com/docs/connectors/building/authentication.md and troubleshooting.md (read 21 December 2026): redirect
+  // https://claude.ai/api/mcp/auth_callback; a blank secret makes a public client; PKCE S256 on every request; the
+  // RFC 8707 resource (canonical server URL) on authorization and token requests; the scope from the 401's
+  // WWW-Authenticate, else every scope in scopes_supported; form-encoded token and refresh requests.
+  const callback = 'https://claude.ai/api/mcp/auth_callback';
+  const f = await fixture(t, { clients: { 'claude-ai': [callback] }, api: () => async () => ({}) });
+  const origin = new URL(f.resource).origin;
+  const challenge = await fetch(f.resource, { method: 'POST' });
+  assert.equal(challenge.status, 401);
+  const www = challenge.headers.get('www-authenticate');
+  assert.match(www, /resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource\/mcp\/admin"/);
+  assert.match(www, /scope="admin:read"/);
+  const prm = await (await fetch(origin + '/.well-known/oauth-protected-resource/mcp/admin')).json();
+  assert.equal(prm.resource, f.resource);
+  assert.deepEqual(prm.authorization_servers, [origin]);
+  const as = await (await fetch(origin + '/.well-known/oauth-authorization-server')).json();
+  assert.equal(as.issuer, origin);
+  assert.deepEqual(as.code_challenge_methods_supported, ['S256']);
+  assert.ok(as.token_endpoint_auth_methods_supported.includes('none'));
+  assert.ok(!as.scopes_supported.includes('offline_access'));
+  const scope = /scope="([^"]+)"/.exec(www)[1];
+  const verifier = randomBytes(32).toString('base64url');
+  const q = new URLSearchParams({
+    response_type: 'code',
+    client_id: 'claude-ai',
+    redirect_uri: callback,
+    scope,
+    state: 'opaque-value',
+    resource: f.resource,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+  });
+  const page = await (await fetch(origin + '/oauth/authorize?' + q, { headers: { cookie: 'admin' } })).text();
+  assert.ok(page.includes('admin:read') && !page.includes('admin:write'), 'the consent page shows read only');
+  const ticket = page.match(/name="ticket" value="([^"]+)"/)[1];
+  const back = new URL((await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')).headers.get('location'));
+  assert.equal(back.origin + back.pathname, callback);
+  assert.equal(back.searchParams.get('state'), 'opaque-value');
+  const form = (data, headers = {}) =>
+    fetch(origin + '/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+      body: new URLSearchParams(data),
+    });
+  const code = { grant_type: 'authorization_code', code: back.searchParams.get('code'), redirect_uri: callback, code_verifier: verifier, resource: f.resource };
+  // A public client with the id as HTTP Basic and an empty secret (client_secret_basic shape) is the same client.
+  const basic = { authorization: 'Basic ' + Buffer.from('claude-ai:').toString('base64') };
+  const tok = await (await form(code, basic)).json();
+  assert.equal(tok.scope, 'admin:read');
+  // Refresh, form-encoded, client id in the body.
+  const r = await form({ grant_type: 'refresh_token', refresh_token: tok.refresh_token, client_id: 'claude-ai', resource: f.resource });
+  assert.equal(r.status, 200);
+  const next = await r.json();
+  const c = await f.connect(next.access_token);
+  const names = (await c.listTools()).tools.map((x) => x.name);
+  assert.ok(names.includes('people') && !names.includes('gift') && !names.includes('upload'));
+  // What stays refused: a secret, a different id in the body and the header, another callback, a trailing-slash resource.
+  const again = async (change, headers) => (await form({ ...code, ...change }, headers)).status;
+  assert.equal(await again({}, { authorization: 'Basic ' + Buffer.from('claude-ai:secret').toString('base64') }), 400);
+  assert.equal(await again({ client_id: 'other' }, basic), 400);
+  const bad = new URLSearchParams(q);
+  bad.set('redirect_uri', 'https://claude.ai/api/mcp/other');
+  assert.equal((await fetch(origin + '/oauth/authorize?' + bad, { headers: { cookie: 'admin' } })).status, 400);
+  bad.set('redirect_uri', callback);
+  bad.set('resource', f.resource + '/');
+  assert.equal((await fetch(origin + '/oauth/authorize?' + bad, { headers: { cookie: 'admin' } })).status, 400);
 });
