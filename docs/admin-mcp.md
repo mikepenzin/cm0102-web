@@ -31,13 +31,9 @@ The human opens the approval URL while signed in to the same account, checks the
 
 ## What changed for the admin panel (endpoint on or off)
 
-One server path the panel uses changed on this branch: Restore of a deleted-files backup (`cloud.mjs` restoreBackup, the panel's People tab and the `restore` tool alike).
+Restore of a deleted-files backup (`cloud.mjs` restoreBackup, the panel's People tab and the `restore` tool alike) copies on the store side as before this branch: for each file, a check that it does not exist again, then a store-side copy and the backup's copy deleted. No file passes through the server's memory (review C220), and each file keeps its stored type and metadata. One addition: every file of the backup must be one of the backup's own kinds for that account (saves, data sets, own pictures, tactics, the year ledger), all checked before anything is copied; anything else stops the restore with nothing copied.
 
-- Before: each file was copied inside the store (a store-side copy), after a check that the file did not exist again. A file that came back between the check and the copy was overwritten.
-- Now: each file is read into server memory (`getBuffer`) and written with a conditional create (If-None-Match), so a file that exists again is never overwritten, even in that window. Only the backup's own kinds may be restored: saves, data sets, own pictures, tactics and the year ledger of that account; anything else stops the restore.
-- Memory: one file at a time. The largest is a save, up to `MAX_GZ` (400 MB compressed, or `CM_CLOUD_MAX_PACKED_MB` if set); a data set is at most 48 MB (`MAX_SET_ZIP`), a picture 2 MB. A machine restoring a backup with a save near that size needs that much free memory for the moment of the copy.
-- Types: saves come back as `application/gzip`, data sets as `application/zip`, pictures as `image/jpeg`, tactics and the ledger as `application/json`, as they were stored. Metadata (raw size, saved time) is kept.
-- Nothing a player or admin could do before is taken away. The page's downloads set their own type.
+Left open, as before this branch: a file the player writes between that check and the copy is overwritten by the backup's version. The store's copy is not made conditional (If-None-Match on CopyObject), because the store (Tigris) has not been shown to honour it. Two approvals of the same restore cannot both run (the target hold, G09).
 
 `CM_ADMIN_MCP_CLIENTS` that is not a JSON map of client ids to lists of addresses turns the endpoint off with one logged line (`admin MCP: CM_ADMIN_MCP_CLIENTS is not …`); one that parses but breaks the address rules leaves the endpoint answering 503, logged once (`admin MCP: not started …`). In both cases the rest of the site starts and runs as usual.
 

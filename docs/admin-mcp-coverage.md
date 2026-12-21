@@ -52,7 +52,7 @@ Navigation, expansion, selection and clipboard actions use returned IDs and data
 |C040|People|give|grant|cloud|gift|admin:write + confirmation|gift: write scope|production createApp L489; gift: write scope L272|Verified|
 |C041|People|give|revoke|cloud|gift|admin:write + confirmation|gift: write scope|G11 row assertions: report filters L1369|Verified|
 |C042|People|showBackups|list|backups|backups|admin:read|people, members|people, members, backups: L194|Verified|
-|C043|People|restoreBackup|restore selected without overwrite|backups|restore|admin:write + confirmation|a concurrent cloud file|a concurrent cloud file L338; link_member, restore, set_states and answer L310|Verified|
+|C043|People|restoreBackup|restore selected without overwrite|backups|restore|admin:write + confirmation|a cloud file that exists again|a cloud file that exists again L337; C220 Restore copies on the store side; link_member, restore, set_states and answer L310|Verified|
 |C044|Members|renderMembers|integration|members|members|admin:read|people, members|G11 row assertions: people search L1309|Verified|
 |C045|Members|renderMembers|webhook|members|members|admin:read|people, members|G11 row assertions: people search L1310|Verified|
 |C046|Members|renderMembers|level|members|members|admin:read|people, members|G11 row assertions: people search L1311, L1312|Verified|

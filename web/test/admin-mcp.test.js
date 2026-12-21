@@ -316,9 +316,9 @@ test('link_member, restore, set_states and answer freeze the chosen targets', as
   for (const text of ['first', 'edit', ''])
     assert.equal((await apply(f, 'answer', { key: reportKey, text })).a.text, text);
 });
-test('a concurrent cloud file is never overwritten or removed from backup', async () => {
+test('a cloud file that exists again is never overwritten or removed from backup', async () => {
   const { createCloud } = await import('../cloud.mjs');
-  let attempted = false;
+  const copied = [];
   const cloud = createCloud({
     clientId: 'x',
     clientSecret: 'x',
@@ -327,18 +327,15 @@ test('a concurrent cloud file is never overwritten or removed from backup', asyn
     s3: {
       head: async () => ({ metadata: {} }),
       list: async (p) => [{ key: p + 'saves/11/a' }],
-      getBuffer: async () => Buffer.from('old'),
-      put: async (k, b, o) => {
-        attempted = true;
-        assert.ok(o.ifAbsent);
-        return null;
-      },
+      copy: async (from, to) => copied.push(to),
+      getBuffer: () => assert.fail('no bytes through the server'),
+      put: () => assert.fail('no write through the server'),
       delete: () => assert.fail(),
     },
   });
   const r = await cloud.restoreBackup('11', '2026-01-10T00-00-00-000Z');
-  assert.equal(r.skipped, 1);
-  assert.ok(attempted);
+  assert.deepEqual(r, { restored: 0, skipped: 1 });
+  assert.deepEqual(copied, []);
 });
 test('upload, database, background, opening: validate bytes, thumbnails and permanent features', async (t) => {
   const id = 'a'.repeat(16),
@@ -1595,29 +1592,36 @@ test('review note 3: a client list that parses but breaks the rules answers 503,
   assert.equal(lines.filter((l) => l.startsWith('admin MCP: not started')).length, 1);
   assert.equal(await get('/version.json').then((s) => s !== 503), true);
 });
-test('review note 1: a restored data set keeps its zip type; saves, pictures and lists keep theirs', async () => {
+test('C220 Restore copies on the store side: no file body through the server, types and metadata kept', async () => {
   const { createCloud } = await import('../cloud.mjs');
-  const types = {};
   const at = '2026-01-10T00-00-00-000Z',
     prefix = `backup/11/${at}/`;
-  const files = ['saves/11/a.sav', 'sets/11/QQ.zip', 'backgrounds/users/11/p.jpg'];
+  const files = ['saves/11/a.sav', 'sets/11/QQ.zip', 'backgrounds/users/11/p.jpg', 'tactics/11.json'];
+  const big = 400 << 20,
+    copies = [],
+    deleted = [];
   const cloud = createCloud({
     clientId: 'x',
     clientSecret: 'x',
     sessionSecret: 's'.repeat(40),
     log: () => {},
     s3: {
-      head: async () => ({ metadata: {} }),
-      list: async () => files.map((k) => ({ key: prefix + k })),
-      getBuffer: async () => Buffer.from('x'),
-      put: async (k, b, o) => ((types[k] = o.type), 'etag'),
-      delete: async () => {},
+      // The account is there; no restored file exists yet.
+      head: async (k) => (k === 'accounts/11.json' ? { size: 10, metadata: {} } : k.startsWith('backup/') ? { size: big, metadata: {} } : null),
+      list: async () => files.map((k) => ({ key: prefix + k, size: big })),
+      get: () => assert.fail('Restore must not read a body'),
+      getBuffer: () => assert.fail('Restore must not read a body'),
+      put: () => assert.fail('Restore must not upload a body'),
+      copy: async (from, to, o) => (copies.push([from, to, o?.metadata ?? null]), 'etag'),
+      delete: async (k) => deleted.push(k),
     },
   });
-  assert.deepEqual(await cloud.restoreBackup('11', at), { restored: 3, skipped: 0 });
-  assert.deepEqual(types, {
-    'saves/11/a.sav': 'application/gzip',
-    'sets/11/QQ.zip': 'application/zip',
-    'backgrounds/users/11/p.jpg': 'image/jpeg',
-  });
+  assert.deepEqual(await cloud.restoreBackup('11', at), { restored: 4, skipped: 0 });
+  // A plain store-side copy (metadata directive COPY): the stored type and metadata come along unchanged.
+  assert.deepEqual(copies, files.map((k) => [prefix + k, k, null]));
+  assert.deepEqual(deleted, files.map((k) => prefix + k));
+  // A target outside the backup's kinds still stops the restore before anything is copied.
+  files.push('accounts/11.json');
+  copies.length = 0;
+  await assert.rejects(cloud.restoreBackup('11', at), /unexpected backup target/);
 });

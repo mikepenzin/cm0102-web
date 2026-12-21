@@ -1510,18 +1510,20 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const prefix = `backup/${sub}/${at}/`, objs = await s3.list(prefix);
     if (!objs.length) throw Object.assign(new Error('no such backup'), { status: 404 });
     let restored = 0, skipped = 0;
-    for (const o of objs) {
-      const key = o.key.slice(prefix.length);
+    // Only the backup's own kinds of this account, all checked before anything is copied.
+    const keys = objs.map((o) => o.key.slice(prefix.length));
+    for (const key of keys) {
       const allowed = [tacticsKey(sub), ledgerKey(sub)].includes(key)
         || [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`].some(prefix => key.startsWith(prefix));
       if (!allowed || key.split('/').some(part => part === '..' || part === '.')) throw new Error('unexpected backup target');
-      const source = await s3.head(o.key);
-      const bytes = source && await s3.getBuffer(o.key);
-      if (!bytes || !(await s3.put(key, bytes, { ifAbsent: true, metadata: source.metadata,
-        type: key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.json') ? 'application/json' : key.endsWith('.zip') ? 'application/zip' : 'application/gzip' }))) {
-        skipped++;
-        continue;
-      }
+    }
+    for (const [i, o] of objs.entries()) {
+      const key = keys[i];
+      // A store-side copy (no bytes through this server: a save may be 400 MB), with its type and metadata. A file that
+      // exists again stays. A file written between this check and the copy would be overwritten: the store's copy has
+      // no tested condition (review C220), the window accepted since 6345e88b.
+      if (await s3.head(key).catch(() => null)) { skipped++; continue; }
+      await s3.copy(o.key, key);
       await s3.delete(o.key);
       restored++;
     }
