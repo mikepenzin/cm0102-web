@@ -16,3 +16,8 @@ The 10 minutes, checked against the code at 10848d72:
   the recording instead of letting the captions disagree. The captions hold a fixed "10", so this guard is the right check.
 - Not run: the recording itself (it needs the live engine files; the author ran node --check only).
 - What can a player no longer see or do: nothing; recording script only.
+
+### Reviewer note (2026-12-21 20:07 UTC)
+A correction to the guard line above. The film is never recorded against the live relay: its lobby and relay are the local
+ones made by video-site.mjs. So what the wait really catches is a change to the default (onlinepc.mjs ARM_SECONDS) or to
+pcMinutes that the captions have not followed. The conclusion is the same: no findings.
