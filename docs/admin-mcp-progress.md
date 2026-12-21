@@ -28,3 +28,9 @@ The 131 task rows in [coverage](admin-mcp-coverage.md) inherit their phase statu
 - The workspace was reconstructed using GitHub file reads at the pinned base after direct Git access failed. The full upstream test-file inventory could not be enumerated. The local suite contains 97 test files. All changed files were compared against the branch. Local checks cannot certify a real OAuth client registration, storage lifecycle, multi-machine deployment or mail delivery.
 - Deployment remains disabled by default. Before release, rerun the unresolved checks in the repository browser environment and obtain the required higher-risk sign-in and entitlement review. No merge or deployment.
 - Final Node 22.24.0 run in web/ with npm ci and npm test, 934 tests, 927 passed, 0 failed, 7 skipped for unavailable real game, alternate data and save fixtures. The focused suite passed 21 of 21 and admin-mcp-check.mjs passed. The earlier Node 24 run also exposed a timing failure in retry.test.js that passed on Node 22.
+
+## Remaining gaps G01–G12 (21 December 2026)
+
+Task list: `docs/research/external/2026-12-21-admin-mcp/remaining-gaps.md` on `claude/pc-join-external-review` (9feda6bcc). Started from b77e1638 on a full git checkout, Node 22.23.5, the container's Playwright Chromium (`/opt/pw-browsers`, no substitute package). The endpoint stays disabled (no `CM_ADMIN_MCP_CLIENTS`).
+
+- G05 Verified. Test `G05 investigate: …` failed first on the old code (first page empty: items.length 0, expected 1, the match was the second index entry and only in its log). `investigate` now reads every candidate report (at most 1000 newest, 8 at a time), then pages the matches. `counts` = candidates, matched, unavailable, truncated; totals, groups, states, sent and channels count the matched set; `crashScope: 'site-wide'`; unknown versions stay `unknown`; [from,to) half-open, from = to refused. `node --test web/test/admin-mcp.test.js`: 22/22.

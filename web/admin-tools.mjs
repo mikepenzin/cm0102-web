@@ -32,6 +32,8 @@ export function panelApi(route, services) {
     };
 }
 const day = 86400000,
+  SCAN_LIMIT = 1000,
+  SCAN_CONCURRENCY = 8,
   range = { days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) };
 const levels = ['free', 'supporter', 'squad', 'legend'];
 const level = (p) => (p.kind === 'account' ? (p.plan?.level ?? (p.cloud ? 'squad' : 'free')) : null);
@@ -244,7 +246,7 @@ export function reads(register, api, cloud, now) {
   );
   register(
     'investigate',
-    'Search retained evidence. UTC interval [from,to). Log matching is limited to the selected index page.',
+    'Search retained evidence. UTC interval [from,to). Text search covers report logs of every candidate (bounded), then pages the matches.',
     {
       ...paging,
       search,
@@ -284,23 +286,34 @@ export function reads(register, api, cloud, now) {
       );
       if (a.from && a.to && Date.parse(a.from) >= Date.parse(a.to))
         throw Object.assign(Error('invalid interval'), { status: 400 });
-      const result = page(rows, a),
-        items = [],
-        unavailable = [];
-      for (const r of result.items) {
+      // Search every retained candidate (bounded, a few report reads at a time), then page the matches, so a log-only
+      // match is never hidden behind an empty first page and totals, groups and channels describe one set.
+      const scanned = rows.slice(0, SCAN_LIMIT),
+        unavailable = [],
+        found = new Array(scanned.length);
+      const check = async (r) => {
         const account = root(r.id),
           email = byId.get(account)?.email;
         const hit = match([r.message, r.note, r.id, r.browser, email].join(' '), a.search);
-        const full = a.search
-          ? await detail(r.key).catch(() => {
-              unavailable.push(r.key);
-              return null;
-            })
-          : null;
+        const full = await detail(r.key).catch(() => {
+          unavailable.push(r.key);
+          return null;
+        });
         const lines = full?.log?.filter((l) => match(l, a.search)).slice(0, 20) ?? [];
-        if (hit || lines.length) items.push({ ...r, account, email, lines, logAvailable: full ? true : undefined });
+        return hit || lines.length ? { ...r, account, email, lines, logAvailable: !!full } : null;
+      };
+      if (a.search) {
+        let next = 0;
+        const worker = async () => {
+          for (let i; (i = next++) < scanned.length; ) found[i] = await check(scanned[i]);
+        };
+        await Promise.all(Array.from({ length: Math.min(SCAN_CONCURRENCY, scanned.length) }, worker));
       }
-      const groups = [...Map.groupBy(a.search ? items : rows, (r) => r.message)]
+      const matched = a.search
+        ? found.filter(Boolean)
+        : rows.map((r) => ({ ...r, account: root(r.id), email: byId.get(root(r.id))?.email }));
+      const result = page(matched, a);
+      const groups = [...Map.groupBy(matched, (r) => r.message)]
         .map(([message, g]) => ({
           message,
           count: g.length,
@@ -314,15 +327,21 @@ export function reads(register, api, cloud, now) {
         .sort((a, b) => b.count - a.count);
       return {
         ...result,
-        items,
         groups,
-        unavailable,
-        stateCounts: counts(rows.map((r) => r.state ?? 'open')),
-        sentCount: rows.filter((r) => r.sent).length,
-        channels: counts(rows.map((r) => r.channel ?? 'live')),
+        unavailable: unavailable.sort(),
+        counts: {
+          candidates: rows.length,
+          matched: matched.length,
+          unavailable: unavailable.length,
+          truncated: a.search ? rows.length - scanned.length : 0,
+        },
+        stateCounts: counts(matched.map((r) => r.state ?? 'open')),
+        sentCount: matched.filter((r) => r.sent).length,
+        channels: counts(matched.map((r) => r.channel ?? 'live')),
         crashes,
+        crashScope: 'site-wide',
         limits:
-          'Retained index only. Total and channel counts precede page text search. Chrome correlations and join causes are hypotheses. Crash aggregates are site-wide. Missing logs do not confirm success.',
+          `Retained index only; text search reads at most ${SCAN_LIMIT} newest candidates (counts.truncated says how many were not read). Totals, groups, states and channels count the matched set. Unavailable reports were not log-searched. Crash aggregates are site-wide, unfiltered. Chrome correlations and join causes are hypotheses. Missing logs do not confirm success. Unknown versions stay unknown.`,
       };
     },
   );

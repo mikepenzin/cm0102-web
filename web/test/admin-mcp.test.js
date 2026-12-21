@@ -787,3 +787,60 @@ test('SDK integration through real panel services and fake S3: content, reports,
   await apply(f, 'draw_action', { action: 'pause' });
   assert.ok((await f.call('draw')).paused);
 });
+test('G05 investigate: search every retained candidate, then page; counts and groups share one scope', async (t) => {
+  const at = (h) => `2026-01-15T${String(h).padStart(2, '0')}:00:00.000Z`;
+  const row = (n, extra = {}) => ({
+    id: 'g:11',
+    key: `reports/2026-01-15/${n}-a.json`,
+    at: at(20 - n),
+    message: 'boom',
+    state: 'open',
+    ...extra,
+  });
+  const index = [
+    row(1, { channel: 'live' }),
+    row(2, { channel: 'preview' }),
+    row(3, { channel: 'live', game: '0.8.1' }),
+    row(4, { message: 'needle in message', channel: 'preview', sent: true }),
+    row(5, { message: 'gone' }),
+  ];
+  const logs = { 1: ['nothing'], 2: ['needle at 2'], 3: ['needle at 3'], 4: [] };
+  const f = await tools(t, async (p) => {
+    if (p === 'stats') return { ...seed, crashes: { count: 9 } };
+    if (p === 'errors') return { reports: index };
+    const n = Number(decodeURIComponent(p).match(/\/(\d+)-a\.json/)[1]);
+    if (n === 5) throw Object.assign(Error('missing'), { status: 404 });
+    return { ...index[n - 1], log: logs[n] };
+  });
+  // A log-only match beyond the first index entry is on the first result page.
+  const first = await f.call('investigate', { search: 'needle', limit: 1 });
+  assert.equal(first.items.length, 1);
+  assert.equal(first.items[0].key, index[1].key);
+  assert.equal(first.items[0].lines[0], 'needle at 2');
+  assert.equal(first.total, 3);
+  assert.equal(first.next, 1);
+  // Totals, groups and channels count the matched set, not the page or the unsearched candidates.
+  assert.deepEqual(first.counts, { candidates: 5, matched: 3, unavailable: 1, truncated: 0 });
+  assert.deepEqual(first.unavailable, [index[4].key]);
+  assert.deepEqual(first.channels, { preview: 2, live: 1 });
+  assert.equal(first.sentCount, 1);
+  assert.deepEqual(first.stateCounts, { open: 3 });
+  const boom = first.groups.find((g) => g.message === 'boom');
+  assert.equal(boom.count, 2);
+  assert.deepEqual(boom.versions, { '0.8.1': 1, unknown: 1 });
+  assert.equal(first.crashScope, 'site-wide');
+  const second = await f.call('investigate', { search: 'needle', limit: 1, offset: 1 });
+  assert.equal(second.items[0].key, index[2].key);
+  assert.deepEqual(second.groups, first.groups);
+  const third = await f.call('investigate', { search: 'needle', limit: 1, offset: 2 });
+  assert.equal(third.items[0].key, index[3].key);
+  assert.equal(third.next, null);
+  // Without text, candidates are the matches and no report file is read.
+  const plain = await f.call('investigate', { limit: 2 });
+  assert.deepEqual(plain.counts, { candidates: 5, matched: 5, unavailable: 0, truncated: 0 });
+  assert.equal(plain.groups.find((g) => g.message === 'boom').count, 3);
+  // UTC half-open interval.
+  const empty = await f.client.callTool({ name: 'investigate', arguments: { from: at(19), to: at(19) } });
+  assert.ok(empty.isError);
+  assert.equal((await f.call('investigate', { from: at(18), to: at(19) })).total, 1);
+});
