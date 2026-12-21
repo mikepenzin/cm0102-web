@@ -121,8 +121,41 @@ try {
   check('Host a game, online: step 1 done, step 2 current, step 3 waits for the invite', online1[0] === 'done' && online1[1] === 'current'
     && /^wait:Waits for step 2/.test(online1[2]), online1.join(' | '));
   if (SHOTS) { await host.p.setViewportSize({ width: 390, height: 844 }); await host.p.waitForTimeout(300); await shot(host.p, 'steps-host-online-phone'); await host.p.setViewportSize({ width: 1280, height: 860 }); }
+  // Step 2 is done only once the invite really went (the owner, 21 December 2026): a failed copy, a share sheet the
+  // host closed, or a share that ends after the host started another hosting leave it current.
+  const step2 = async () => (await hostSteps(host.p))[1];
+  await host.p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) }));
+  await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a copy that failed leaves step 2 current, with no check mark on the icon', await step2() === 'current' && await iconIs(host.p, '#online-host-copy', 'Copy link'), await step2());
+  await host.p.click('#online-host-copy-code');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a code copy that failed leaves step 2 current', await step2() === 'current', await step2());
+  await host.p.evaluate(() => { delete navigator.clipboard.writeText; });
+  const setShare = (p, mode) => p.evaluate((m) => {
+    const fn = m === 'none' ? undefined : m === 'abort' ? async () => { throw new DOMException('closed', 'AbortError'); }
+      : m === 'later' ? () => new Promise((ok) => { window.__shareDone = ok; }) : async () => {};
+    Object.defineProperty(Navigator.prototype, 'share', { configurable: true, get: () => fn });
+  }, mode);
+  await setShare(host.p, 'abort');
+  await host.p.click('#online-host-share');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share sheet the host closed leaves step 2 current', await step2() === 'current', await step2());
+  await setShare(host.p, 'later');
+  await host.p.click('#online-host-share');
+  await host.p.evaluate(() => { const o = window.Module.cmOnline, real = o.hostInfo.bind(o); window.__realHostInfo2 = real; o.hostInfo = () => ({ ...real(), session: real().session + 1000 }); });
+  await host.p.evaluate(() => window.__shareDone());
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share that ends after the host started another hosting does not mark the new one', await step2() === 'current', await step2());
+  await setShare(host.p, 'ok');
+  await host.p.click('#online-host-share');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share that went marks step 2 done (that hosting)', await step2() === 'done', await step2());
+  await host.p.evaluate(() => { window.Module.cmOnline.hostInfo = window.__realHostInfo2; });
+  await setShare(host.p, 'none');
   await host.p.evaluate(() => navigator.clipboard.writeText(''));
   await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(400);
   const online2 = await hostSteps(host.p);
   check('Host a game: once the invite is copied, step 2 done and step 3 current, with no reopen', online2.join() === 'done,done,current', online2.join(' | '));
   // C162: the card says it at once on its own button (the toasts show one at a time, behind the open game's toast).

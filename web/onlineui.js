@@ -606,10 +606,12 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (!panel) return;
     panel.innerHTML = hostHtml();
     // C176: each button reads the live code when pressed; a window left open (focus inside, so not drawn again) may show an older one.
-    const sent = (i) => { inviteSent = i.session; applyHostSteps(); };
-    $('online-host-copy')?.addEventListener('click', () => { const i = hosted(); if (i) { copyLink(inviteUrl(i.code), $('online-host-link'), $('online-host-copy')); sent(i); } });
-    $('online-host-copy-code')?.addEventListener('click', () => { const i = hosted(); if (i) { copyCode(i.code, $('online-host-code'), $('online-host-copy-code')); sent(i); } });
-    $('online-host-share')?.addEventListener('click', () => { const i = hosted(); if (i) { shareLink(i.code, inviteUrl(i.code), $('online-host-link')); sent(i); } });
+    // Step 2 is done once the invite really went: a copy that worked or a share that was sent (not a closed share sheet,
+    // not a failed copy), and only for the hosting the click started in (the owner, 21 December 2026).
+    const sent = (i, went) => Promise.resolve(went).then((ok) => { if (ok && hosted()?.session === i.session) { inviteSent = i.session; applyHostSteps(); } });
+    $('online-host-copy')?.addEventListener('click', () => { const i = hosted(); if (i) sent(i, copyLink(inviteUrl(i.code), $('online-host-link'), $('online-host-copy'))); });
+    $('online-host-copy-code')?.addEventListener('click', () => { const i = hosted(); if (i) sent(i, copyCode(i.code, $('online-host-code'), $('online-host-copy-code'))); });
+    $('online-host-share')?.addEventListener('click', () => { const i = hosted(); if (i) sent(i, shareLink(i.code, inviteUrl(i.code), $('online-host-link'))); });
     $('online-plain')?.addEventListener('change', (e) => {
       plainPc = e.target.checked;
       try { storage?.setItem(PLAIN_STORE, plainPc ? '1' : '0'); } catch { /* no storage */ }
@@ -918,26 +920,30 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // browser cannot copy.
   // Where the browser cannot copy: the text is selected for the player to copy by hand.
   const selectText = (el) => { if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const g = getSelection(); g.removeAllRanges(); g.addRange(r); };
+  // Resolves true once the text is on the clipboard, false where it could not be (the text is selected then).
   function copyText(text, { field = null, button = null, label, done }) {
     const ok = () => {
       toast(done);
-      if (!button) return;
+      if (!button) return true;
       clearTimeout(button.copiedTimer);
       button.dataset.copied = '1';
       button.setAttribute('aria-label', t('Copied')); button.title = t('Copied');
       button.copiedTimer = setTimeout(() => { delete button.dataset.copied; button.setAttribute('aria-label', label); button.title = label; }, 2000);
+      return true;
     };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, () => selectText(field));
-    else selectText(field);
+    const failed = () => { selectText(field); return false; };
+    try { if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).then(ok, failed); } catch { /* no clipboard */ }
+    return Promise.resolve(failed());
   }
   const copyLink = (url, field, button = null) => copyText(url, { field, button, label: t('Copy link'), done: t('Link copied') });
   const copyCode = (code, field, button = null) => copyText(code, { field, button, label: t('Copy code'), done: t('Code copied') });
+  // Resolves true once the invite went: the share sheet sent it, or the copy it falls back to worked.
   async function shareLink(code, url, field) {
     if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: t('Join my CM 01/02 game'), text: inviteMessage(code, url) }); return; }
-      catch (e) { if (e?.name === 'AbortError') return; }      // the player closed the share sheet
+      try { await navigator.share({ title: t('Join my CM 01/02 game'), text: inviteMessage(code, url) }); return true; }
+      catch (e) { if (e?.name === 'AbortError') return false; }      // the player closed the share sheet
     }
-    copyLink(url, field);
+    return copyLink(url, field);
   }
   function syncHostCard() {
     const info = hosted();
