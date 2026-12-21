@@ -24,7 +24,7 @@ int main(void)
     CHECK(attr_scheme_colour(ATTR_SCHEME_BOSMAN, 16) == 0x37E6 && attr_scheme_colour(ATTR_SCHEME_BOSMAN, 20) == 0x37E6);
     CHECK(ATTR_RGB565(255, 80, 80) == 0xFA8A);
 
-    /* Classic is what players of the PC game with coloured attributes know: pale grey for 1 to 5, yellow for 6 to 12,
+    /* Classic is what players of the PC game with coloured attributes know: pale beige for 1 to 5, yellow for 6 to 12,
      * orange, then red for 20. No value is green or blue: green never passes red, and it only falls from 9 up. */
     for (int v = 1; v <= 20; v++) {
         uint32_t c = attr_scheme_colour(ATTR_SCHEME_CLASSIC, v);
@@ -36,7 +36,7 @@ int main(void)
     }
     uint32_t top = attr_scheme_colour(ATTR_SCHEME_CLASSIC, 20), bottom = attr_scheme_colour(ATTR_SCHEME_CLASSIC, 1);
     CHECK(((top >> 5) & 63) / 2 < 8);                                   /* 20 is red */
-    CHECK((bottom & 31) >= 16);                                         /* 1 is pale grey */
+    CHECK((bottom & 31) >= 16);                                         /* 1 is pale beige */
 
     /* Star ranking: the three highest ratings, a tie to the lower id, a repeat once, no score never. */
     uint32_t ids[] = {50, 40, 30, 20, 10, 40, 60};
