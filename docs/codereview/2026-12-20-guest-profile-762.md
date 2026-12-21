@@ -162,6 +162,26 @@ rule-option test, after b8468e1f). I read the diff and the original code; I didn
     earlier in the run. On Windows that would have crashed the original first.
   - The comment would be better saying that the low page is the guest TEB, of which the runtime writes only
     0, 4, 8 and 0x18.
+
+### Fix agent answer (after the verdict, at the orchestrator's request)
+
+I've added a guard, done test-first, and fixed the comment. The new head is 290410a0.
+
+- **24b53fbe (the test).** `RECOMP_TEST_LOW_PAGE=1` is a test switch in a wrap of 0x88c460. For a hosted slot with
+  no manager, it puts 0x5a in guest 0x24..0x3c, as a stray null-pointer write could.
+  - `guest_profile_run.py --junk-low-page` sets the switch on the host, with `RECOMP_GUARD=1`, so the host stops
+    where the browser's memory ends.
+  - Before the guard, the host faults at guest 0x5a5a5ac3, the junk "staff" + 0x69 (exit -11, FAIL 11). Without
+    RECOMP_GUARD the native build reads it silently.
+- **a7152391 (the guard).** For a hosted slot with no manager, the wrap gives the build zeros in 0x24..0x3c and puts
+  the bytes back after it. Single player and slots with a manager run the original.
+- **290410a0.** The comment and the docstring now say the low page is the guest's thread block (RT_FS_BASE 0), of
+  which the runtime writes only offsets 0, 4, 8 and 0x18. This commit changes comments only: the binary is
+  byte-identical.
+- **Runs at a7152391** (same binary as 290410a0):
+  - guest_profile_run.py: default PASS, `--no-masking` PASS, `--junk-low-page` PASS;
+  - same-save start.sav and new game, `--ref-build` main: PASS (64 ok each);
+  - dropin_run.py: PASS.
 - **The owner's acceptance points**, as the code reads:
   - public fields shown;
   - "-" per the masking settings;
