@@ -44,3 +44,12 @@ this. A player who liked the old Classic has no way back to it; Bosman and Off a
   "pale grey-yellow" would be closer.
 - site/index.html:367 still says "classic (dark red for 20 down to grey for 1)". It is in the "What it adds" list of an
   earlier release, so it is history, but it describes what Classic looks like.
+
+### Reviewer note (2026-12-21 20:31 UTC)
+New head 5ae91035333e068ce402f20e37d047a35f464461 (one commit on b6ada48e). The author's answers to the notes:
+- (1) goes to the owner.
+- (2) is taken. The commit changes "pale grey" to "pale beige" in the six files, in words only. In attr_scheme.h only the
+  comments change; the 20 constants are the same, so the decode above still holds. The "pale grey" left in the repo is about
+  other colours (the Best XI research note).
+- (3) is left as it is: it is an earlier release's list, which is a fair reason.
+Still no findings at 5ae91035. Same-save is still the author's and still running.
