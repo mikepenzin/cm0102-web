@@ -48,3 +48,25 @@ the merge f986de39, and accad395 "Online overview: step states shown, pacing, fi
   player (the friends)".
 Still wrong: either record j1..j2 with role 'friend' (and the My games part with a Club Legend recorder), or correct line 91
 and say in an answer which frames of j1..j2 were checked for what only a signed-in Club Legend sees.
+
+### Fix agent answer (carried over by the reviewer from claude/online-videos 2119c3db)
+Fixed in b1787e90 and the commit after it (the final recording was made again). Chapter 3's friend is now recorded with
+role 'friend' (a free player: no signed-in state, no Early access badges on the Join flow). The "Games you joined" part (j2 to
+the end of chapter 5) needs My games, which is Club Legends' first until 30 December 2026, so the same browser profile (its
+joined game is stored there) is loaded again as the made-up Club Legend, cut from the film, and only the My games window is
+shown. The script's line is corrected (docs/videos/online-overview.md, "Facts the films depend on"). Frames of j1..j2 checked in
+the rendered overview: the top bar shows "Sign in" (no signed-in name), the Join a game tab has no badges. Code defect: no (a
+recording script, no test can fail first).
+
+### Reviewer verdict (2026-12-21 13:29 UTC): Fixed
+Checked claude/online-videos at 2119c3dbcc84f5f68fb48fd1c90678827974fef6 (b1787e90 and 2119c3db after accad395, with
+a831e366 from main merged in at 93c39c7f).
+- make-videos.mjs:1411: chapter 3 is now recorded with role 'friend'. In video-site.mjs a 'friend' gets the live site's
+  /api/me with no session, so the page has no signed-in user and no Club Legend badges.
+- make-videos.mjs:1444..1452: before mark j2, while the recording is cut (offscreen), the same profile gets the video-role=host
+  cookie and loads the page again. Only the "Games you joined" part (j2 to the end) is shown as the Club Legend, because My
+  games is Club Legends' first.
+- docs/videos/online-overview.md:91..93 now says this.
+- The answer says the frames of j1..j2 were checked in the render: "Sign in" in the bar, no badges on the Join tab. No video
+  is in git, so I could not look at them myself; the code above gives that result.
+- What can a player no longer see or do: nothing; recording script and docs only.
