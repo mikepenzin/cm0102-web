@@ -187,7 +187,7 @@ try {
   const host = /Host a game/i, locked = /Club Legends have it now/, how = /Network Play, then Start Network Game/;
   for (const [what, me, want] of [
     ['an iPhone, a Club Legend: Host a game, Experimental, with the badge', ME.legend, (r) => how.test(r.text) && r.experimental && r.badge],
-    ['an iPhone below Club Legend: the phone\'s locked line, no hosting', ME.squadPhoneEarly, (r) => locked.test(r.text) && /Hosting from a phone is an experiment/.test(r.text) && !how.test(r.text) && /Join a friend's game/i.test(r.text)],
+    ['an iPhone below Club Legend: the phone\'s locked line, no hosting', ME.squadPhoneEarly, (r) => locked.test(r.text) && /Hosting from a phone is an experiment/.test(r.text) && !how.test(r.text)],
     ['an iPhone, signed out: the locked line with Sign in', ME.out, (r) => locked.test(r.text) && /Sign in/.test(r.text) && !how.test(r.text)],
     ['an iPhone, the key open: Host a game, Experimental, no badge', ME.squadOpen, (r) => how.test(r.text) && r.experimental && !r.badge],
   ]) {

@@ -747,7 +747,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     // Joining from the PC game by address (features.js online-pc-address; onlinepc.mjs). pcInfo: the relay's address
     // for the game to type, and where the arming goes, or null (not offered by this relay). pcGame: the invited game's
     // public view ({ pcAddress, password, name }), or null. armPc: arms this computer's IPv4 for the game:
-    // { ok, address, armSeconds } or { ok: false, error } (online.mjs MESSAGES codes; 'network' when there is no answer).
+    // { ok, address, armSeconds } or { ok: false, error, retryAfter? } (online.mjs MESSAGES codes; 'network' when there is
+    // no answer; retryAfter: the answer's Retry-After in seconds, where it gives one).
     async pcInfo() {
       if (!cfg.base) return null;
       const r = await call('GET', '/v1/pc');
@@ -764,7 +765,9 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
           body: JSON.stringify(password ? { password } : {}) });
         const j = await res.json().catch(() => null);
         if (res.ok && j?.address) return { ok: true, address: j.address, armSeconds: j.armSeconds };
-        return { ok: false, error: j?.error ?? 'network' };
+        // pc_too_many's Retry-After (online.mjs: 600): the card keeps Join from the PC game off that long (P0 · B).
+        const wait = Number(res.headers?.get?.('Retry-After'));
+        return { ok: false, error: j?.error ?? 'network', ...(wait > 0 ? { retryAfter: Math.min(wait, 3600) } : {}) };
       } catch { return { ok: false, error: 'network' }; }
     },
     // The hosted game's name and database (reloadpause.js: the name a resume types), or null.
@@ -901,7 +904,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       listing.state = listing.on ? 'waiting' : 'off';
     },
     // The Options box's Network tab (win/options_screen.c, through net_lobby.c and net_test.c): the game code's link,
-    // as Online -> Host and join gives it (onlineui.js inviteUrl), and its Test: the browser's own lobby answers.
+    // as Online -> Host a game gives it (onlineui.js inviteUrl), and its Test: the browser's own lobby answers.
     inviteLink: (code) => (site && CODE_RE.test(String(code)) ? `${site.replace(/\/+$/, '')}/?join=${code}` : ''),
     // A try that has no answer within testMs ends as "the lobby does not answer", so Test can run again (the owner,
     // 16 December 2026): the timer ends it even where a stalled fetch ignores the abort, and a late answer of an

@@ -51,7 +51,7 @@ async function page(me, path) {
 }
 const shot = (p, name) => p.screenshot({ path: resolve(OUT, name) }).then(() => console.log(resolve(OUT, name)));
 try {
-  // 1. The host: a hosted game, Online, Host and join, "Friends on the PC game may join" ticked, the PC line.
+  // 1. The host: a hosted game, Online, Host a game, "Friends on the PC game may join" ticked, the PC line.
   {
     const { ctx, p } = await page(legend, '/');
     await p.getByRole('button', { name: 'Got it' }).click({ timeout: 8000 }).catch(() => {});
