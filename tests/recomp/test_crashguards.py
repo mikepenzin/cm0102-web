@@ -434,7 +434,7 @@ def arg_averages(stages, last_club, second_club=None):
     return Case(name, 0x409C20, null, ecx=this, args=[0], mem=m)
 
 
-def cup_stage_count(count):
+def cup_stage_count(count, last=-1):
     """Cup::load_from_disk 0x51fc00 (thiscall, by_comp_id 0, ret 4) with the stubs: fopen 0x945b00 gives a FILE,
     every fread 0x945bfe answers 1 and fills nothing, so the cup keeps the fields set here. An error path of the
     function calls exit 0x945934, whose stub returns and leaves its argument on the stack, so the case takes none:
@@ -443,7 +443,9 @@ def cup_stage_count(count):
     +0x1a) and, for a good count, the stages (0x520c8a). The stage array (+0xc) is 0 and the stage count (+0x2c) is
     count. The vtable's +0x20 (0x51fdae, one argument) is the stub of 0x4ab890, which pops 4. A count of 0x3f88d9f0
     is the Johan Cruyff Shield's of the iPad save of 21 December 2026: the guard at 0x520c82 reads it as 0 instead of
-    asking malloc for count * 4 bytes."""
+    asking malloc for count * 4 bytes. last is the index of the last stage (+0x30): the save writes a stage record
+    for each of 0..last whatever the count (0x521561..0x52164a), so with last 0 or more the file holds records and the
+    guard must leave the load to the original (review C222); the player's Shield had -1."""
     m = Mem()
     cup, vt, name = m.new(0x100), m.new(0x40), m.new(0x20)
     m.u32(vt + 0x20, 0x4AB890)
@@ -453,9 +455,10 @@ def cup_stage_count(count):
     m.u16(cup + 0x3C, 1)
     m.u16(cup + 0x3E, 1)
     m.u32(cup + 0x2C, count)
+    m.u32(cup + 0x30, last)
     blocks = [m.new(0x68), m.new(8), m.new(8), m.new(0x10), m.new(4 * 8)]
-    junk = count > 0x100
-    return Case(f"cup stage count {count:#x}" + (" (junk)" if junk else ""), 0x51FC00, junk, ecx=cup, args=[0], mem=m,
+    junk = count > 0x100 and last < 0
+    return Case(f"cup stage count {count:#x}, last stage {last}" + (" (junk)" if junk else ""), 0x51FC00, junk, ecx=cup, args=[0], mem=m,
                 queues={0x945B00: [WORK + 0x100], 0x945BFE: [1] * 200, 0x944E46: blocks})
 
 
@@ -470,6 +473,7 @@ def cases():
     out += [row_counter(1, True), row_counter(1, False), row_counter(2, True), row_counter(2, False)]
     out += [arg_averages(5, 12), arg_averages(3, 12), arg_averages(5, 10, second_club=99)]
     out += [cup_stage_count(0x3F88D9F0), cup_stage_count(0), cup_stage_count(3)]
+    out += [cup_stage_count(0x3F88D9F0, last=0), cup_stage_count(1, last=0)]
     return out
 
 
