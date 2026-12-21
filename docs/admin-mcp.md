@@ -2,6 +2,62 @@
 
 The server is off by default. Keep it off until branch review, deployment-specific OAuth tests and the checks in admin-mcp-progress.md are complete. No engine, relay or save-format change is needed.
 
+## Connect Claude (claude.ai custom connector): the owner's steps
+
+The endpoint is in the site's code once this branch is merged and deployed, and stays off until you set the value below. Nothing here needs a secret: the connector is a public client (no client secret), and you type every value yourself. Do the preview first, use it for a while, then live.
+
+Anthropic's documentation this follows (read 21 December 2026): claude.com/docs/connectors/building/authentication.md (the callback `https://claude.ai/api/mcp/auth_callback`; "If a user leaves an optional client secret blank, Claude uses the client ID as a public client"; Claude asks for the scope named in the 401's `WWW-Authenticate`, else every scope in `scopes_supported`), claude.com/docs/connectors/building/troubleshooting.md (Claude sends `resource`, the server URL without a trailing slash, on the authorization and token requests) and claude.com/docs/connectors/custom/add-unlisted.md (adding a custom connector; "Leave the secret blank unless your authorization server requires one").
+
+**1. Preview: switch it on.** In a terminal where you use Fly:
+
+```
+fly secrets set -a cm0102-web-preview CM_ADMIN_MCP_CLIENTS='{"cm-admin-claude-preview":["https://claude.ai/api/mcp/auth_callback"]}'
+```
+
+The preview already has what else it needs: `CM_PUBLIC_URL=https://preview.cm0102.app`, your email in `CM_ADMIN_EMAILS`, and the bucket. Fly restarts the machines; the server log then has no `admin MCP:` error line. A wrong value only switches the endpoint off, with one line `admin MCP: CM_ADMIN_MCP_CLIENTS is not …` or `admin MCP: not started …`; the site keeps running.
+
+**2. Sign in on the preview.** Open https://preview.cm0102.app in the browser you use for claude.ai and sign in with Google (your admin account).
+
+**3. Add the connector in claude.ai.** Settings, Connectors, Add custom connector:
+- Name: `CM Admin (preview)`
+- Remote MCP server URL: `https://preview.cm0102.app/mcp/admin` (exactly this: https, no slash at the end)
+- Advanced settings, OAuth Client ID: `cm-admin-claude-preview`
+- OAuth Client Secret: leave it empty
+
+Press Add, then Connect. A page of the preview opens: "CM Admin access" with your email, `cm-admin-claude-preview`, the callback and **admin:read** only. If it shows `admin:write`, press Deny and tell the orchestrator. Otherwise press Allow; claude.ai says the connector is connected.
+
+**4. Check it.** In a new chat with the connector on, ask "Use the CM Admin overview tool for the last 7 days." The answer has the dashboard figures. With admin:read the connector lists only reading tools (overview, insights, people, members, backups, investigate, report, attachment, databases, backgrounds, early, draw, panel_image, online); it has no tool that changes anything. The server log has one line per call with the tool's name and hashes, no email.
+
+**5. Live, later.** The same with the live app and its own client entry:
+
+```
+fly secrets set -a cm0102-web CM_ADMIN_MCP_CLIENTS='{"cm-admin-claude":["https://claude.ai/api/mcp/auth_callback"]}'
+```
+
+and a second connector `CM Admin` with `https://cm0102.app/mcp/admin` and the client id `cm-admin-claude`. The preview's and the live site's sign-ins are kept apart (each origin is its own issuer), although they share the bucket.
+
+**Switch it off.** In claude.ai: Settings, Connectors, open the connector and remove (or disconnect) it. On the server, which also ends every sign-in made with it at once:
+
+```
+fly secrets unset -a cm0102-web-preview CM_ADMIN_MCP_CLIENTS
+```
+
+(`-a cm0102-web` for live). The admin page, the REST routes and the support token do not change either way.
+
+**Good to know.**
+- Claude refreshes the sign-in by itself (every ten minutes here). A refresh token used twice ends the sign-in (it may have been copied); then press Connect again.
+- Write tools (gifts, restores, answers, uploads, the draw) need `admin:write`, which this connector does not ask for. Adding it later is a change to review, not a setting.
+- Storage: see "Stored records" below; nothing has to be set on the bucket for this read-only start.
+
+## Stored records and their expiry
+
+The server keeps its OAuth and approval records under `admin-mcp/<hash of the origin>/` in the bucket, and checks each record's own expiry when it reads it: an expired record is never used. It does not delete them.
+
+- **A read-only start writes only small records** (under 1 KB each): consent tickets (5 minutes), codes (1 minute), access tokens (10 minutes), refresh tokens (30 days), one-use markers, revocations, and attachment links (60 seconds). In use, that is a few hundred a day. Nothing has to be set before the read-only start.
+- **One lifecycle rule covers every kind safely:** expire objects under the prefix `admin-mcp/` 31 days or more after they are written. Never fewer: a refresh token lives 30 days, and the one-use markers and revocations that guard it must last as long. The bucket is shared with the whole site, so the rule must have this prefix. Whether Tigris applies prefix-scoped expiry rules is not verified here.
+- **Before write tools are used:** uploads stage up to 128 MB per file under `admin-mcp/<hash>/bytes/`; set a rule for that prefix of one day then (the slot lasts ten minutes).
+- **The server could expire records itself:** an hourly sweep that lists `admin-mcp/` and deletes records whose expiry has passed, with markers and revocations kept 31 days. It is not in this branch: it adds list and delete on the store and touches revocation, so it would be a change of its own with its own review. For the read-only start the lifecycle rule, or nothing, is enough.
+
 ## Operator setup
 
 Use Node 22 or later and install the locked web dependencies with `npm ci`. Use the normal web staging command with dependencies. Configure the existing Google Cloud sign-in, account store, statistics, CM_ADMIN_EMAILS and a canonical HTTPS CM_PUBLIC_URL. Configure the existing relay, membership, mail and content services for the operations you need. Use distinct origins and client registrations for preview and live. Set CM_ADMIN_MCP_CLIENTS to a JSON map of trusted public client IDs to exact redirect URIs. For a local client listening on port 8099 an example value is
