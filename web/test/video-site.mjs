@@ -15,13 +15,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createOnline } from '../online.mjs';
-import { signPass, signPcPass } from '../onlinepass.mjs';
+import { signListPass, signPass, signPcPass } from '../onlinepass.mjs';
 
 const SKIP = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']);
 
 // pc: { address, arm } names a PC address for joining from the PC game by address (online-pc-address; the film online-pc-address),
 // and the host pass then carries a PC pass. Left out, nothing of that is on (the other films).
-export async function startSite({ upstream, cacheDir, localJs = () => null, log = () => {}, pc = null }) {
+// localFile(path) → { type, body } for a page file of this checkout that is not a script (index.html: the live site may be a release behind).
+export async function startSite({ upstream, cacheDir, localJs = () => null, localFile = () => null, log = () => {}, pc = null }) {
   mkdirSync(cacheDir, { recursive: true });
   const SECRET = 'video-relay-secret';
   const site = http.createServer();
@@ -57,7 +58,7 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
         return send(res, 401, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify({ error: 'not signed in (video mirror)' })));
       }
       if (url.pathname === '/api/online/host-pass') {
-        return send(res, 200, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify({ pass: signPass(SECRET, 'host'), ...(pc ? { pcPass: signPcPass(SECRET, 'host') } : {}), expireSeconds: 3600 })));
+        return send(res, 200, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify({ pass: signPass(SECRET, 'host'), listPass: signListPass(SECRET, 'host'), ...(pc ? { pcPass: signPcPass(SECRET, 'host') } : {}), expireSeconds: 3600 })));
       }
       if (url.pathname === '/api/me') {
         const up = await fetchUp('/api/me'); const me = await up.json();
@@ -72,6 +73,8 @@ export async function startSite({ upstream, cacheDir, localJs = () => null, log 
         const up = await fetchUp('/files.json'); const files = await up.json();
         return send(res, 200, { 'content-type': 'application/json', 'cache-control': 'no-store' }, Buffer.from(JSON.stringify({ ...files, online: relayBase })));
       }
+      const file = localFile(url.pathname);
+      if (file) return send(res, 200, { 'content-type': file.type }, file.body);
       const mine = localJs(url.pathname);
       if (mine) return send(res, 200, { 'content-type': 'text/javascript' }, mine);
       if (url.pathname.startsWith('/api/')) {     // the live site's other answers (a mirror has no session)

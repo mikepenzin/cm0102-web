@@ -41,6 +41,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { playEnd } from './playlog.mjs';
 import { composeVideo, musicOf, render } from './videos-compose.mjs';
+import { clock, composeChapters } from './videos-chapters.mjs';
 import { startSite } from './video-site.mjs';
 import { createFrameWriter, exited } from './screencast-writer.mjs';
 
@@ -50,7 +51,7 @@ const OUT = resolve(process.argv[2] ?? '.');
 const BASE = (process.env.CM_VIDEO_SITE || 'https://cm0102-web.fly.dev').replace(/\/+$/, '');
 const SITE = new URL(BASE).host;
 const WHICH = process.argv[3];
-const ONLINE = ['online', 'online-host', 'online-join', 'online-pc', 'online-pc-address'];
+const ONLINE = ['online', 'online-host', 'online-join', 'online-pc', 'online-pc-address', 'online-overview'];
 if (!process.env.CM_VIDEO_SAVE && !ONLINE.includes(WHICH)) throw new Error('CM_VIDEO_SAVE: a .sav of the real game (Juventus, 2001/02)');
 const SAVE = process.env.CM_VIDEO_SAVE ? { name: basename(process.env.CM_VIDEO_SAVE), buffer: readFileSync(process.env.CM_VIDEO_SAVE), mimeType: 'application/octet-stream' } : null;
 mkdirSync(OUT, { recursive: true });
@@ -121,6 +122,8 @@ async function startScreencast(ctx, p, file) {
     return file;
   } };
 }
+// CM_VIDEO_PACE: the time each caption stays, as a share of what the script says (the overview is 0.75: about 3 minutes).
+const PACE = Number(process.env.CM_VIDEO_PACE) > 0 ? Number(process.env.CM_VIDEO_PACE) : (process.argv[3] === 'online-overview' ? 0.75 : 1);
 let current = null;                                      // the film being recorded: a failure leaves its screen
 
 // The parts of the capture that are cut out of the film ([start, end] on its clock), and a time on the film's clock.
@@ -173,11 +176,14 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
   // A step: its words, shown for ms, in the log; the box pointed at just before it (point, not click) is its zoom.
   const captions = [];
   const cuts = [];
+  const marks = {};                                      // mark(name): a chapter's start, on the capture's clock before the cuts
+  const mark = (name) => { marks[name] = now(); };
   let pointed = null;
   const say = async (text, sub = '', ms = 3000) => {
     const start = now();
-    await pause(ms);
-    captions.push({ text, sub, start, end: now(), focus: pointed });
+    const dialog = await p.evaluate(() => Boolean(document.querySelector('dialog[open]'))).catch(() => false);   // the tall (9:16) version crops to a dialog
+    await pause(ms * PACE);
+    captions.push({ text, sub, start, end: now(), focus: pointed, dialog });
     pointed = null;
   };
   const point = async (sel, { steps = 24, wait = 350 } = {}) => {
@@ -290,7 +296,8 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     const capture = join(tmp, `${name}-capture.mp4`);
     const keep = cuts.length ? `,select='not(${cuts.map((c) => `between(t,${c.start.toFixed(3)},${c.end.toFixed(3)})`).join('+')})',setpts=N/30/TB` : '';
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', webm, '-vf', `fps=30${keep}`, '-c:v', 'libx264', '-preset', FOURK ? 'veryfast' : 'slow', '-crf', '14', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', capture]);
-    return { capture, steps: captions.map((c) => ({ ...c, start: cutTime(cuts, c.start), end: cutTime(cuts, c.end) })), cuts };
+    const at = Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, cutTime(cuts, v)]));
+    return { capture, steps: captions.map((c) => ({ ...c, start: cutTime(cuts, c.start), end: cutTime(cuts, c.end) })), cuts, marks: at };
   };
   const finish = async (file, queue = null) => {
     const { capture, steps, cuts: cut } = await harvest();
@@ -313,7 +320,7 @@ async function recorder(name, { base = BASE, role = null, mirror = false } = {})
     await p.waitForSelector('#go');
     await p.click('#consent-no', { timeout: 8000 }).catch(() => {});
   };
-  return { p, ctx, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, played, expectGame, offscreen, boot, uploadSave, open, harvest, finish };
+  return { p, ctx, mark, pause, say, point, click, type, pointGame, clickGame, typeGame, keyGame, settle, played, expectGame, offscreen, boot, uploadSave, open, harvest, finish };
 }
 
 // In a game: Find, Player, the name, the first player found; his Profile, pointed at his Pace.
@@ -1318,6 +1325,222 @@ function stageHtml(uiUrl) {
 }
 
 
+// ---- The overview of online play, in chapters, and its clips (docs/videos/online-overview.md is the script) ----
+// One host page (the host's chapters), then a friend in the browser, then a friend on the PC game's page (the PC game's own
+// step is a card of words, not a recording), then the host's page again (My games, Open games). The friends are recorded while
+// the host's game is open (their time is cut from the host's capture). The film is made of parts of the three recordings
+// (videos-chapters.mjs); the clips (host, join, PC) and their 9:16 versions are cut from the same parts.
+// CM_OVERVIEW_MAKE=main,host,join,pc,tall names what is rendered (default all); the text files (chapters, title, description) always.
+async function overviewVideo(site, queue) {
+  const make = new Set((process.env.CM_OVERVIEW_MAKE || 'main,host,join,pc,tall').split(','));
+  // ---- the host: chapters 1 (what it is), 2 (host a game) ----
+  const h = await recorder('ov-host', { base: site.base, role: 'host', mirror: true });
+  const { p } = h;
+  await h.open();
+  h.mark('c1');
+  await h.say('Online play: a network game with your friends', 'one hosts, the others join: all in the browser', 4200);
+  await h.point('#online-open');
+  await h.say('The Online button, at the top of the page', 'everything about online play is in its window', 3200);
+  await h.click('#online-open');
+  await h.say('The Online window has four tabs', '', 2200);
+  await h.click('#online-tab-games');
+  await h.say('Open games', 'games other players have listed: tap one to join it', 3400);
+  await h.click('#online-tab-mine');
+  await h.say('My games', 'the online games you hosted and joined in this browser', 3400);
+  await h.click('#online-tab-play');
+  await h.say('Host a game', 'start a network game, then invite your friends', 3400);
+  await h.click('#online-tab-join');
+  await h.say('Join a game', 'free, no account: type the code from a friend\'s invite', 3600);
+  await h.click('#online-close');
+  // ---- chapter 2: host a game ----
+  h.mark('c2');
+  await h.say('Host a game', 'you start the game; the page gives you the invite', 3000);
+  await h.point('#go');
+  await h.click('#go');
+  await startOnline(h);
+  await h.pointGame(NET.networkPlay, [150, 50]);
+  await h.say('In the game: Network Play', 'on the start screen', 2400);
+  await h.clickGame(NET.networkPlay);
+  await h.pause(2500);
+  await h.pointGame(NET.startNetwork, [250, 50]);
+  await h.say('Then Start Network Game', 'for a new game; Restore Network Game continues a saved one', 3400);
+  await h.clickGame(NET.startNetwork);
+  await h.pause(5000);
+  await h.say('Name the game, then Next, as in the game', '', 2400);
+  await h.typeGame('Sunday');
+  await h.pause(800);
+  await h.clickGame(NET.next);
+  await h.pause(1500);
+  await h.clickGame(NET.next);
+  await h.offscreen(() => h.pause(4000));
+  await h.clickGame(NET.next);
+  await h.offscreen(async () => { for (let i = 0; i < 480 && !(site.code() && await p.isVisible('#online-host-link')); i++) await h.pause(500); });
+  if (!(await p.isVisible('#online-host-link'))) throw new Error('the Online window did not open on the invite');
+  await h.say('The game is online: the Online window opens on Host a game', 'step 1 is ticked', 3400);
+  await h.point('#online-host-code');
+  await h.say('Step 2: invite your friends', 'a code and a link, for each game', 3000);
+  await h.point('#online-host-copy');
+  await h.say('Copy the link and send it', 'or Share, where your phone or browser has a share sheet', 3200);
+  await h.click('#online-host-copy');
+  await h.pause(600);
+  await h.point('#online-list');
+  await h.say('List my game in Open games', 'on by default: other players find your game in the Open games tab', 4200);
+  await p.selectOption('#online-max', '4');
+  await h.point('#online-max');
+  await h.say('Players from Open games, you included', 'from 2 to 16; friends with your link or code can always join', 4000);
+  await h.point('#online-plain');
+  await h.say('A friend on the PC game (3.9.68)? Tick "Friends on the PC game may join"', 'they join with no download', 4200);
+  await h.click('#online-plain');
+  await p.waitForSelector('#online-pc-line', { timeout: 15000 });
+  await h.point('#online-host-step-3');
+  await h.say('Step 3: how your friends join', 'in a browser with your link; on the PC game with an address', 4200);
+  await h.say('Keep this tab open while your friends play', 'closing it ends the game for them', 3600);
+  await h.click('#online-close');
+  await h.offscreen(async () => {
+    for (let i = 0; i < 60 && !JSON.parse(site.relay.dump())[0]?.pcAddress; i++) await h.pause(500);
+    if (!JSON.parse(site.relay.dump())[0]?.pcAddress) throw new Error('the game does not offer the PC address to the relay');
+  });
+  const code = site.code();
+
+  // ---- chapter 3: a friend joins in the browser (and My games, as a friend) ----
+  let friend;
+  await h.offscreen(async () => {
+    const v = await recorder('ov-join', { base: site.base, role: 'host', mirror: true });   // My games is Club Legends' first (features.js): the made-up friend has it too
+    const q = v.p;
+    await v.offscreen(() => v.open());
+    v.mark('j1');
+    await v.say('A friend joins from the browser', 'free, no account, nothing to install', 3400);
+    await v.point('#online-open');
+    await v.click('#online-open');
+    await v.click('#online-tab-join');
+    await v.say('Join a game', 'type the code from your friend\'s invite', 3000);
+    await v.type('#online-code', code);
+    await v.say('The friend\'s code', 'or open the invite link your friend sent: it does the same', 3400);
+    await v.point('#online-join');
+    await v.say('Join, here in this browser', 'the page loads again with the invite', 2800);
+    await v.click('#online-join');
+    await q.waitForSelector('#go', { timeout: 60000 });
+    await v.point('#online-invite');
+    await v.say('The page says which game you join', 'and the game goes to it by itself', 3400);
+    await v.point('#go');
+    const goText = (await q.locator('#go').first().innerText()).trim();
+    await v.say(`Press "${goText}"`, 'the first visit downloads the game files into this browser: once', 3400);
+    await v.click('#go');
+    // The invite card stays while the pointer is on it and covers the game's Ok button: it is put away (it goes by itself after 30 s).
+    await q.evaluate(() => { const c = document.getElementById('online-invite'); if (c) c.hidden = true; });
+    await startOnline(v, () => site.managers() >= 1);
+    await v.offscreen(async () => {
+      for (let i = 0; i < 240 && site.managers() < 1; i++) await v.pause(500);
+      await v.pause(6000);
+      await clearNotices(q);
+    });
+    if (site.managers() < 1) throw new Error('the friend did not join');
+    await v.pointGame([640, 400]);
+    await v.say('The game joins by itself', 'you are in your friend\'s game: its screens are yours', 4000);
+    v.mark('j2');
+    await v.click('#online-open');
+    await v.click('#online-tab-mine');
+    await q.waitForSelector('#mine-join-0', { timeout: 15000 });
+    await v.point('#mine-joined');
+    await v.say('My games: Games you joined', 'Join again, and whether the host is online now', 4200);
+    await v.click('#online-close');
+    friend = await v.harvest();
+  });
+
+  // ---- chapter 4: a friend on the PC game, no download ----
+  let pc;
+  await h.offscreen(async () => {
+    const v = await recorder('ov-pc', { base: site.base, role: 'friend', mirror: true });
+    const q = v.p;
+    await armRoute(v.ctx, site);
+    await v.offscreen(() => v.open());
+    v.mark('p1');
+    await v.say('A friend on the PC game, CM 01/02 3.9.68', 'no download: the page tells the PC game to let them in', 3800);
+    await v.click('#online-open');
+    await v.click('#online-tab-join');
+    await v.type('#online-code', code);
+    await v.say('Type the code on the PC where the friend plays', 'on the page, not in the PC game', 3200);
+    await v.point('#online-join-pc-go');
+    await v.say('Join from the PC game', 'if the game has a password, the friend types it first', 3200);
+    await v.click('#online-join-pc-go');
+    await q.waitForSelector('#online-join-pc-state', { timeout: 20000 });
+    await q.waitForFunction(() => /Ready for one PC attempt/.test(document.getElementById('online-join-pc-state')?.textContent ?? ''), null, { timeout: 20000 });
+    const three = await q.locator('#online-join-pc-step-3').innerText();
+    if (!/within 10 minutes/i.test(three)) throw new Error(`the PC step does not say 10 minutes: ${three}`);
+    await v.point('#online-join-pc-step-3 .online-address');
+    await v.say('The page shows the address to type', `here ${PC_EXAMPLE}, an example: your page shows the real one`, 4200);
+    await v.point('#online-join-pc-step-3');
+    await v.say('Now, within 10 minutes, in the PC game', '', 3400);
+    pc = await v.harvest();
+  });
+
+  // ---- chapter 5: back on the host's page: My games, Open games ----
+  h.mark('c5');
+  await h.click('#online-open');
+  await h.click('#online-tab-mine');
+  await p.waitForSelector('#mine-hosted .mine-game', { timeout: 15000 });
+  await h.point('#mine-hosted .mine-game');
+  await h.say('My games: Games you host', 'its code and link, Copy and Share; Online now while the game is open', 4200);
+  await h.say('A game keeps its code', 'host it again later and your friends open the same link', 3600);
+  await h.click('#online-tab-games');
+  await p.waitForSelector('#online-games-list .online-game', { timeout: 40000 });
+  await h.point('#online-games-list .online-game');
+  await h.say('Open games: your game is in the list', 'other players tap it to join; it shows how many places are taken', 4400);
+  await h.click('#online-close');
+  h.mark('end');
+  const host = await h.harvest();
+
+  // ---- the film ----
+  const M = host.marks, JM = friend.marks;
+  const part = (file, rec, a, b) => ({ file, from: a, to: b, steps: rec.steps });
+  const joinEnd = Math.max(...friend.steps.map((s) => s.end)) + 0.8, pcEnd = Math.max(...pc.steps.map((s) => s.end)) + 0.8;
+  const pcCard = { seconds: 11, card: { label: 'In the PC game (3.9.68), on the same PC', title: 'Network Game, then Join Network Game', lines: [
+    'Start CM 01/02 in a window and click <b>Network Game</b>', 'Click <b>Join Network Game</b>', `Type the address from the page (<b>${PC_EXAMPLE}</b> here) and click <b>Join</b>`],
+  note: 'A card of words: the PC game itself is not recorded here. The address is an example.' } };
+  const chapters = [
+    { id: 'what', title: 'What online play is', sub: 'one hosts, the others join', parts: [part('host.mp4', host, M.c1, M.c2)] },
+    { id: 'host', title: 'Host a game', sub: 'start it in the game, invite your friends', parts: [part('host.mp4', host, M.c2, M.c5)] },
+    { id: 'join', title: 'Join from the browser', sub: 'a friend types the code, or opens your link', parts: [part('join.mp4', friend, JM.j1, JM.j2)] },
+    { id: 'pc', title: 'Join from the PC game', sub: 'CM 01/02 3.9.68: no download', parts: [part('pc.mp4', pc, pc.marks.p1, pcEnd), pcCard] },
+    { id: 'games', title: 'My games and Open games', sub: 'play it again, or find a game', parts: [part('host.mp4', host, M.c5, M.end), part('join.mp4', friend, JM.j2, joinEnd)] },
+  ];
+  const captures = { 'host.mp4': host.capture, 'join.mp4': friend.capture, 'pc.mp4': pc.capture };
+  const music = overviewMusic();
+  const only = (...ids) => chapters.filter((c) => ids.includes(c.id));
+  const films = [
+    { name: 'online-overview', make: 'main', chapters, title: 'Online play in CM 01/02 in the Browser', sub: 'host a game, join a game, and friends on the PC game', layout: 'wide', cards: true },
+    { name: 'online-host', make: 'host', chapters: only('host'), title: 'How to host an online game', sub: 'start it in the game, invite your friends', layout: 'wide' },
+    { name: 'online-join', make: 'join', chapters: only('join'), title: 'How to join an online game from the browser', sub: 'free, no account, nothing to install', layout: 'wide' },
+    { name: 'online-join-pc', make: 'pc', chapters: only('pc'), title: 'Join from the PC game: no download', sub: 'CM 01/02 3.9.68, with a friend\'s game in the browser', layout: 'wide' },
+    { name: 'online-host-9x16', make: 'host,tall', chapters: only('host'), title: 'How to host an online game', sub: 'start it in the game, invite your friends', layout: 'tall' },
+    { name: 'online-join-9x16', make: 'join,tall', chapters: only('join'), title: 'How to join an online game from the browser', sub: 'free, no account, nothing to install', layout: 'tall' },
+    { name: 'online-join-pc-9x16', make: 'pc,tall', chapters: only('pc'), title: 'Join from the PC game: no download', sub: 'CM 01/02 3.9.68', layout: 'tall' },
+  ];
+  const report = [];
+  for (const f of films) {
+    const project = join(OUT, `${f.name}-project`);
+    rmSync(project, { recursive: true, force: true });
+    const r = composeChapters({ dir: project, chapters: f.chapters, captures, title: f.title, sub: f.sub, endSub: SITE_NAME, layout: f.layout, chapterCards: Boolean(f.cards), music });
+    report.push({ name: f.name, seconds: r.total, chapters: r.chapters.map((c) => ({ title: c.title, at: clock(c.at) })) });
+    if (f.make.split(',').every((m) => make.has(m))) queue.push(async () => {
+      const mp4 = join(OUT, `${f.name}.mp4`);
+      render(project, `${mp4}.part.mp4`);
+      renameSync(`${mp4}.part.mp4`, mp4);
+      console.log(`made ${mp4} (${Math.round(r.total)} s)`);
+    });
+  }
+  writeFileSync(join(OUT, 'overview-report.json'), JSON.stringify({ code, films: report }, null, 1));
+}
+const SITE_NAME = 'cm0102.app';
+// The music under the films: the app film's take, played twice with a crossfade, so it covers the overview (about 3 minutes).
+function overviewMusic() {
+  const one = musicOf('online-overview');
+  if (!one) return null;
+  const out = join(tmp, 'overview-music.mp3');
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', one, '-i', one, '-filter_complex', 'acrossfade=d=6:c1=tri:c2=tri', '-c:a', 'libmp3lame', '-q:a', '3', out]);
+  return out;
+}
+
 try {
   const which = process.argv[3];
   if (!which || which === 'editor') await editorVideo();
@@ -1343,16 +1566,19 @@ try {
     const site = await startSite({ upstream: process.env.CM_VIDEO_UPSTREAM || 'https://cm0102.app', cacheDir: join(tmpdir(), 'cm0102-video-mirror'),
       // The page's scripts from this checkout; the invite link is the live site's address, not the mirror's (the only
       // change: onlineui.js builds the link from location.origin).
+      // The page (index.html) too for the overview: the live site may be a release behind the checkout, and the Online window's steps are in it.
+      localFile: (path) => (which === 'online-overview' && path === '/' ? { type: 'text/html; charset=utf-8', body: readFileSync(join(WEB, 'index.html')) } : null),
       localJs: (path) => {
         if (!PAGE_JS.has(path.slice(1))) return null;
         const code = readFileSync(join(WEB, path.slice(1)), 'utf8');
         return Buffer.from(path === '/onlineui.js' ? code.replace('base = () => location.origin', "base = () => 'https://cm0102.app'") : code);
-      }, log: () => {}, pc: which === 'online-pc-address' ? { address: PC_EXAMPLE, arm: PC_ARM } : null });
+      }, log: () => {}, pc: which === 'online-pc-address' || which === 'online-overview' ? { address: PC_EXAMPLE, arm: PC_ARM } : null });
     const queue = [];
     try {
       // online-pc alone does not play a game (the app's window is faked, the page's card only needs a code): the
       // glossary's example code. `online` plays the one game of the host's film.
-      if (which === 'online-pc-address') await pcAddressVideo(site, queue);
+      if (which === 'online-overview') await overviewVideo(site, queue);
+      else if (which === 'online-pc-address') await pcAddressVideo(site, queue);
       else if (which === 'online-pc') await pcVideo(site, tmp, queue, 'K7M2Q9RT');
       else await hostVideo(site, async () => {
         if (which === 'online' || which === 'online-join') await joinVideo(site, queue);
