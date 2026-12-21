@@ -314,6 +314,57 @@ static uint8_t *fitted_file(const Lng *file, const Lng *eng, const Rows *rows, s
     return out;
 }
 
+/* ---- The English names of the nations ---- */
+
+/* The tables of the season code name nations in English, and a game in another language has the names of its language
+ * in memory ("Brasil", "Estados Unidos"). eng.lng of CM3_TEMP holds the English name of each nation row of the game
+ * that is loaded: a new game copies it and fits it to the data (above), a save brings it back (0x5285f7). Read once
+ * for each data load. */
+#define NAMES_LANGUAGE 0x9b5984u        /* s32: the language of the names in memory; 0, 1, 11 and 12 read eng.lng */
+#define ENGLISH_NATIONS 512
+static char english_nation[ENGLISH_NATIONS][52];
+static int english_nations = -1;        /* -1 not read, 0 no fitting file */
+
+void season_lng_forget(void) { english_nations = -1; }
+
+static int english_in_memory(void)
+{
+    int l = (int32_t)rd32(g_mem, NAMES_LANGUAGE);
+    return l <= 1 || l == 11 || l == 12;
+}
+
+static const char *english_name_of(int id)
+{
+    if (english_in_memory()) return NULL;
+    if (english_nations < 0) {
+        char path[1400];
+        Lng eng;
+        english_nations = 0;
+        if (find_in(win_user_dir, "eng.lng", path, sizeof path) && lng_read(path, &eng, 0)) {
+            int n = eng.count[sections[S_NATIONS].header];
+            if (n == (int32_t)rd32(g_mem, sections[S_NATIONS].count) && n <= ENGLISH_NATIONS) {
+                for (int i = 0; i < n; i++)
+                    name_of(eng.data + eng.at[S_NATIONS] + (size_t)i * sections[S_NATIONS].entry, english_nation[i]);
+                english_nations = n;
+            }
+            lng_free(&eng);
+        }
+        if (!english_nations)
+            fprintf(stderr, "recomp: no eng.lng for the nations of this game: the tables' English names find only the "
+                            "nations whose name is the same in the game's language\n");
+    }
+    return id >= 0 && id < english_nations ? english_nation[id] : NULL;
+}
+
+int season_lng_nation_is(int id, const char *name)
+{
+    if (!strcmp(win_str(rd32(g_mem, sections[S_NATIONS].array) + (uint32_t)id * sections[S_NATIONS].record + 4u), name)) return 1;
+    const char *english = english_name_of(id);
+    return english && !strcmp(english, name);
+}
+
+/* ---- The fit at a data load ---- */
+
 static int written_now;          /* 1 when the last data load wrote the files */
 
 int season_lng_fitted(void) { return written_now; }

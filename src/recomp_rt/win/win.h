@@ -80,6 +80,10 @@ void win_memory_files_clear(void);
  * that load wrote them. */
 void season_lng_fit_temp(void);
 int season_lng_fitted(void);
+/* 1 when nation row id has this name of the season code's tables: its name in memory, or in a game in another language
+ * its English name (eng.lng of the game). forget: at each data load. */
+int season_lng_nation_is(int id, const char *name);
+void season_lng_forget(void);
 
 /* Memory that the runtime owns and never frees, zeroed (kernel32.c). */
 uint32_t win_static_alloc(uint32_t size);

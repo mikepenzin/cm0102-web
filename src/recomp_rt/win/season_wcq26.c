@@ -71,6 +71,7 @@
 #define F_STAGE 0x30u
 #define F_TEAMS 0x3eu
 #define F_YEAR 0x40u
+#define F_STARTED 0x45u                 /* u32: 0 at start_new_season (0x9194c6), 1 after the draw (0x91a743); in the save */
 #define F_TABLE 0xb1u
 #define F_CUP_ROWS 0xa7u                /* Cup: rows of 6 bytes, +0 the team, +5 the status */
 #define ROW_SIZE 0x3bu
@@ -589,22 +590,23 @@ static const char *const renamed[][2] = {
     {"Netherlands Antilles", "Cura\xe7" "ao"},
 };
 
-static int nation_named(uint32_t nations, int count, const char *name)
+static int nation_named(int count, const char *name)
 {
     for (int id = 0; id < count; id++)
-        if (!strcmp(win_str(nations + (uint32_t)id * NATION_SIZE + 4u), name)) return 1;
+        if (season_lng_nation_is(id, name)) return 1;
     return 0;
 }
 
-/* 1 when the data holds a record with a later name of this name's chain. */
-static int superseded(uint32_t nations, int count, const char *name)
+/* 1 when the data holds a record with a later name of the chain of nation id's name. */
+static int superseded(int count, int id)
 {
-    for (int step = 0; step < 8 && name; step++) {
+    const char *name = NULL;
+    for (int step = 0; step < 8; step++) {
         const char *next = NULL;
         for (size_t k = 0; k < sizeof renamed / sizeof renamed[0]; k++)
-            if (!strcmp(renamed[k][0], name)) next = renamed[k][1];
+            if (step ? !strcmp(renamed[k][0], name) : season_lng_nation_is(id, renamed[k][0])) next = renamed[k][1];
         if (!next) return 0;
-        if (nation_named(nations, count, next)) return 1;
+        if (nation_named(count, next)) return 1;
         name = next;
     }
     return 0;
@@ -614,11 +616,8 @@ void o_00919e30(void);
 
 /* The European nations of a campaign's pool, in nation order (out may be NULL to count): every European nation
  * whose national team names it, less Russia from the 2026 cycle (it played the qualifying groups of 2022), less an
- * old record that a later one replaces, less the hosts of the World Cup of the campaign. It reads only the
- * nation, club and host tables, which a load restores in full, so the group sizes of the draw and of a loaded game
- * agree (europe_group_size): the pool size +0xf2 is not in the save
- * (League::load 0x687b10 succeeds at a load, and the ctor then skips build_entry_pool, 0x918328..0x918339), so
- * the group builders 0x9190db and 0x919722 of a loaded game read 0 there. log: 1 for the lines of the pool. */
+ * old record that a later one replaces, less the hosts of the World Cup of the campaign. log: 1 for the lines of
+ * the pool. */
 static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
 {
     uint32_t nations = rd32(g_mem, NATIONS);
@@ -628,11 +627,11 @@ static int europe_nations(uint32_t self, uint32_t *out, int max, int log)
     for (int id = 0; id < count && n < max; id++) {
         uint32_t nation = nations + (uint32_t)id * NATION_SIZE, c = rd32(g_mem, nation + 0x71u);
         if (!readable(c) || rd32(g_mem, c) != rd32(g_mem, 0x9cfa10u)) continue;
-        if (!strcmp(win_str(nation + 4u), "Russia") && season_wcq26(self)) {
+        if (season_lng_nation_is(id, "Russia") && season_wcq26(self)) {
             russia = 1;
             continue;
         }
-        if (superseded(nations, count, win_str(nation + 4u))) {
+        if (superseded(count, id)) {
             if (log)
                 fprintf(stderr, "recomp: season intl: wc qualifying %d: Europe leaves out %s (a later record of it "
                                 "is in the data)\n", year_of(self) + 2, win_str(nation + 4u));
@@ -824,11 +823,18 @@ RT_WRAP(00918200, wcq26_europe_ctor)
 }
 
 /* The size of group g (0 = A): the last (nations - 48) groups of 5, the others of 4 (the real 2026 groups G to L
- * of 5, A to F of 4; 50 nations give K and L of 5). The count is europe_nations, not the pool size +0xf2, which a
- * load does not restore. */
+ * of 5, A to F of 4; 50 nations give K and L of 5). A drawn group has the size that it holds: the nations that this
+ * build counts can differ from those of the build that drew it (a game not in English took Russia in up to 21 December
+ * 2026, C227). Before the draw the pool size +0xf2 counts, which the draw deals and the save holds (0x91b109, read at
+ * 0x91ad13); europe_nations without one. */
 static int europe_group_size(uint32_t self, int g)
 {
-    int pool = europe_nations(self, NULL, POOL_MAX, 0), five = pool - 4 * EU_GROUPS;
+    uint32_t group = rd32(g_mem, self + F_STARTED) ? stage_of(self, g - 1) : 0;
+    int held = group && readable(rd32(g_mem, group + F_TABLE)) ? (int16_t)rd16(g_mem, group + F_TEAMS) : 0;
+    if (held == 4 || held == 5) return held;
+    int pool = (int)rd32(g_mem, self + EU_POOL_SIZE);
+    if (pool <= 0) pool = europe_nations(self, NULL, POOL_MAX, 0);
+    int five = pool - 4 * EU_GROUPS;
     if (five < 0) five = 0;
     if (five > EU_GROUPS) five = EU_GROUPS;
     return g >= EU_GROUPS - five ? 5 : 4;

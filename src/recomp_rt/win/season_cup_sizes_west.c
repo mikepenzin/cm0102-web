@@ -74,12 +74,14 @@
 static int readable(uint32_t p) { return rt_readable(p); }
 
 /* As season_sizes.c: a season game with the sizes on (RECOMP_LEAGUE_SIZES=off: the original's counts). */
-static int sizes_on(void)
+static int sizes_off(void)
 {
     static int off = -1;
     if (off < 0) off = getenv("RECOMP_LEAGUE_SIZES") && !strcmp(getenv("RECOMP_LEAGUE_SIZES"), "off");
-    return !off && season_game_changes();
+    return off;
 }
+
+static int sizes_on(void) { return !sizes_off() && season_game_changes(); }
 
 static int logging(void)
 {
@@ -438,11 +440,13 @@ static int not_zoned(uint32_t club, void *ctx)
 
 /* Fills a league's club array (4 bytes a club, `count` placed) to `places` with French clubs from below the National:
  * first the clubs of the zone that the league's loop takes (zone_key, or no zone for 0), then any. Returns the new
- * count, the high half of count kept. */
+ * count, the high half of count kept. In every game, the base game too: a full array stays as it is, and a short one is a
+ * fault of the original, which reads its last places from the stack (a data update with a National of 19 or fewer:
+ * docs/research/2026-12-21-memory-crashes.md). */
 static uint32_t fill_french_league(uint32_t array, uint32_t count, int places, uint32_t zone_key, const char *name)
 {
     int n = (int16_t)(count & 0xffffu), from = n;
-    if (!sizes_on() || n >= places || n < 0) return count;
+    if (sizes_off() || n >= places || n < 0) return count;
     static const uint32_t skip[] = {0x9cf5d4u, 0x9cf5d0u, 0x9cf5ccu};
     struct zoned z = {{array, n}, 1, zone_key};
     uint32_t nation = nation_of_key(0x9cf300u);
