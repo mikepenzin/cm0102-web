@@ -123,4 +123,3 @@ All line numbers are `web/onlineui.js` on main at 8664d185.
 - Days: live `/api/me` on 2026-12-17 (signed out): online-play and online-plain-pc 2026-12-28, online-phone-host
   2026-12-29, online-reload-pause, online-open-games and online-my-games 2026-12-30. features.js has no days, the server
   gives them. "Members host after": README "Who".
-- Link: the app is untested with a real 3.9.68 (onlineui.js says so).

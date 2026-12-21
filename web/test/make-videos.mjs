@@ -1012,7 +1012,7 @@ async function hostVideo(site, during, queue) {
   await v.click('#online-open');
   await p.waitForSelector('#online-host-link');
   await v.point('#online-plain');
-  await v.say('A friend on the standard PC game (3.9.68)? Tick "Friends on the PC game may join"', 'it is new, and not yet tried with a real 3.9.68 game', 5000);
+  await v.say('A friend on the standard PC game (3.9.68)? Tick "Friends on the PC game may join"', '', 5000);
   await v.click('#online-plain');
   await v.pause(600);
   await v.click('#account-close');
@@ -1083,7 +1083,6 @@ async function pcVideo(site, tmpDir, queue, code = site.code()) {
   // The join page: its card, with the download.
   await v.open(`${site.base}/?join=${code}`);
   await v.say('How to join from the standard PC game', 'CM 01/02 3.9.68: no Bosman Edition needed', 3800);
-  await v.say('This route is new', 'it is not yet tried with a real 3.9.68 game', 3800);
   await v.say('Open your friend\'s invite link in your browser', `cm0102.app/?join=${code}`, 2800);
   await p.waitForSelector('#online-invite-download', { timeout: 15000 });
   await v.point('#online-invite-download');
@@ -1115,7 +1114,7 @@ async function pcVideo(site, tmpDir, queue, code = site.code()) {
   await v.click('#hs-finish');
   await p.evaluate(() => window.scene('link'));
   await link.locator('#code').waitFor();
-  await v.say('CM01/02.app Link', 'its window says it too: not yet tried with a real 3.9.68 game', 3800);
+  await v.say('CM01/02.app Link', '', 3800);
   await v.point('#linkui');
   // paste the link, Find the game
   await v.click(link.locator('#code'));
@@ -1253,7 +1252,7 @@ async function pcAddressVideo(site, queue) {
   if (!(await p.isVisible('#online-host-link'))) throw new Error('the Online window did not open on the invite');
   await v.say('You host your game online as usual', 'the Online window shows your invite', 2600);
   await v.point('#online-plain');
-  await v.say('Step 1: tick "Friends on the PC game may join"', 'it is new, and not yet tried with a real 3.9.68 game', 3400);
+  await v.say('Step 1: tick "Friends on the PC game may join"', '', 3400);
   await v.click('#online-plain');
   // The tick draws the line under it at once (C196).
   await p.waitForSelector('#online-pc-line', { timeout: 15000 });

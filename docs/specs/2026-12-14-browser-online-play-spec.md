@@ -90,7 +90,7 @@ A friend on the standard PC game (owner's change; research section 9; settles C1
 - The relay marks such a channel `"plain": true`. Only a host that turned on `online-plain-pc` gets plain joiners, and
   it skips the `BOSMAN HELLO` check for those channels only.
 - The relay opens no raw TCP port, and nothing is paired by internet address.
-- The feature is marked "untested with real 3.9.68" on the page and in the app until a real player has played it.
+- Tested with real 3.9.68 by the owner and players (December 2026).
 - Hosting from the standard game through the app is a later step. It is only for a signed-in member.
 - Releases: GitHub Releases of this repository, built by GitHub Actions (`tauri-action`), with signed updates (Tauri
   updater).
@@ -151,7 +151,7 @@ the Windows app pass.
    for the host's option.
    - `desktop/`: the Tauri app, the bridge, the link scheme, the per-user installer.
    - The CI release workflow and the update check.
-   - The host's option on the page, and the "untested with real 3.9.68" mark.
+   - The host's option on the page. Tested with real 3.9.68 by the owner and players (December 2026).
    - Checks: Rust tests; a run under Wine with the real 3.9.68 program; web-checks for the option; same-save-check if
      the engine changes.
 7. **Desktop app for Linux** (S, about 1 day): the AppImage, a run under Wine on Linux.

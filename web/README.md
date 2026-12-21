@@ -2777,8 +2777,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   with Copy link and Share; "Friends on the PC game may join"; keep the tab open),
   `online-join.mp4` (a friend in the browser: the invite link, Start the game, the game joins by itself) and
   `online-pc.mp4` (a friend on the standard PC game, 3.9.68: the download on the join page, "Windows protected your PC",
-  CM01/02.app Link, the game's Network Play, Join Network Game; it says on screen that the route is new and not yet tried
-  with a real 3.9.68 game), each 1 to 2 minutes, no CM_VIDEO_SAVE needed. They are recorded on `test/video-site.mjs`, a
+  CM01/02.app Link, the game's Network Play, Join Network Game), each 1 to 2 minutes, no CM_VIDEO_SAVE needed. They are recorded on `test/video-site.mjs`, a
   local mirror of the live site (`CM_VIDEO_UPSTREAM`, default `https://cm0102.app`): the page, the engine and the game
   files are the live site's (kept in `$TMPDIR/cm0102-video-mirror`, 490 MB, so a second run does not download them
   again), the lobby and relay are a local `online.mjs` and the host a Club Legend of its own: hosting needs a member's

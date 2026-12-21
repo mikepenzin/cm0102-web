@@ -2,7 +2,8 @@
 
 A player got an invite link and asked: "What do I click? Or my mate? Does he have to use Bosman? He loves his own
 installs." Three short films answer it, one for each person. Made by `web/test/make-videos.mjs ... online`
-(`web/README.md`, "How-to videos"), 1920x1080 H.264 with the app film's take of "Matchday Manager" under them.
+(`web/README.md`, "How-to videos"), 1920x1080 H.264 with the app film's take of "Matchday Manager" under them. The films
+are not kept in git (removed 21 December 2026): `make-videos.mjs ... online` renders them again.
 
 | File | Who | What it shows | Length |
 |---|---|---|---|
@@ -24,8 +25,7 @@ installs." Three short films answer it, one for each person. Made by `web/test/m
   `tests/online/link_ui_check.mjs` does); its answers (game name, host, places left) are made up for the film.
 - The 3.9.68 menus (the game in a window, Network Play, Join Network Game, the list) are **drawn**, marked on screen
   "Drawn for this film: not a screenshot of 3.9.68". We cannot run Windows or 3.9.68 here.
-- `online-pc.mp4` says on screen, three times, that the PC route is new and not yet tried with a real 3.9.68 game
-  (`desktop/README.md` says so too). `online-pc.mp4` shows the glossary's example code if it is made alone.
+- Tested with real 3.9.68 by the owner and players (December 2026). `online-pc.mp4` shows the glossary's example code if it is made alone.
 - No player data and no real names: the game is called Sunday, its host Host.
 
 ## Make them again
