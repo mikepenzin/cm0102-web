@@ -823,6 +823,14 @@ if(NOT WIN32)
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
     target_include_directories(season_wcq26_groups_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_wcq26_groups COMMAND season_wcq26_groups_test)
+    # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
+    # competition of the season code, so what the test does not reach stays unresolved.
+    add_executable(season_lng_load_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_load.c
+        src/recomp_rt/win/season_comps.c)
+    target_include_directories(season_lng_load_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_lng_load_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_lng_load COMMAND season_lng_load_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c
