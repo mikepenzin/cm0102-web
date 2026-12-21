@@ -65,3 +65,9 @@ Task list: `docs/research/external/2026-12-21-admin-mcp/remaining-gaps.md` on `c
 - `opening` with `day: null` on a database writes today's UTC date, as the panel's Open now (0503c4e7, the G11 test extended first).
 - Stored records: see admin-mcp.md "Stored records and their expiry". Nothing is needed on the bucket for a read-only start; one prefix rule of 31 days or more is safe; a server-side sweep is left as its own change.
 - G08 now: the owner's steps are in admin-mcp.md; the real claude.ai connection on the preview stays open until the owner does them.
+
+## Second review (C225, C226), 21 December 2026
+
+- Merged origin/main again (0107ee63).
+- C225 Fixed (897a4c2a). Test `C225 player-written text …` failed first (no warning export). Report messages, notes, logs, exports, matched lines, user agents, names and referrers now come under an "untrusted" key in each object that holds them, in report, investigate, people, members, overview, insights (sources only) and draw, and such a result starts with a fixed warning block. Overview's repeated messages are objects now ({ count, untrusted: { message } }). Existing tests read the new paths.
+- C226 Fixed. Test `C226 consent warns …` failed first (the object form was refused). The consent page says to allow only a sign-in started just now from one's own Claude connector settings, to press Deny for a link from someone else, and what the client will be able to see. Each client has a scope ceiling: a list of addresses (the present form) is admin:read only, and an authorization asking for more gets 400; `{ redirects, scopes }` names the ceiling; the ceiling is checked on every use, so lowering it ends wider grants. The owner's client id is a placeholder in the docs, made with `openssl rand -hex 16`, never committed or logged. Referer and Sec-Fetch-Site: not checked; why is in admin-mcp.md.

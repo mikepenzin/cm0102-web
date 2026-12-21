@@ -649,15 +649,17 @@ export function hopFromEnv(env) {
 }
 
 // The Admin MCP's settings from CM_ADMIN_MCP_CLIENTS (docs/admin-mcp.md), or null: off. A value that is not a JSON map
-// of client ids to lists of redirect addresses turns the endpoint off with one logged line (not the value), and the
+// of client ids to their entries (a list of redirect addresses, or { redirects, scopes }) turns the endpoint off with one logged line (not the value), and the
 // rest of the site starts as usual. admin-mcp.mjs checks the addresses themselves.
 export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   if (!value || !store) return null;
   let clients;
   try { clients = JSON.parse(value); } catch { clients = undefined; }
+  // Each client: a list of addresses (read only), or { redirects: [addresses], scopes: [the most it may get] }.
+  const strings = (l) => Array.isArray(l) && l.length > 0 && l.every((u) => typeof u === 'string');
   const ok = clients && typeof clients === 'object' && !Array.isArray(clients)
-    && Object.values(clients).every((r) => Array.isArray(r) && r.every((u) => typeof u === 'string'));
-  if (!ok) { log('admin MCP: CM_ADMIN_MCP_CLIENTS is not a JSON map of client ids to redirect lists: the endpoint is off'); return null; }
+    && Object.values(clients).every((c) => strings(c) || (c && typeof c === 'object' && strings(c.redirects) && strings(c.scopes)));
+  if (!ok) { log('admin MCP: CM_ADMIN_MCP_CLIENTS is not a JSON map of client ids to redirect lists or { redirects, scopes }: the endpoint is off'); return null; }
   return { store, clients };
 }
 

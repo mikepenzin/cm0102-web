@@ -43,7 +43,7 @@ const mail = {
 };
 const draw = createDraw({ s3, cloud, mail, first: '2026-01', site: origin, log: () => {} });
 const server = createApp({
-  adminMcp: { clients: { local: ['http://localhost/cb'] }, store: s3 },
+  adminMcp: { clients: { local: { redirects: ['http://localhost/cb'], scopes: ['admin:read', 'admin:write'] } }, store: s3 },
   admins: [admin.email],
   cloud,
   stats: createStats({ store: statsStore(s3) }),

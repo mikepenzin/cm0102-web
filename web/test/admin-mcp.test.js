@@ -32,7 +32,8 @@ export async function fixture(t, extra = {}) {
     admins,
     cloud: { userOf: (r) => (r.headers.cookie === 'admin' ? user : null), adminIdentity: async () => account },
     now: () => time,
-    clients: { local: ['http://localhost/cb'] },
+    // The test client may get write; a list alone would be read only (review C226).
+    clients: { local: { redirects: ['http://localhost/cb'], scopes: ['admin:read', 'admin:write'] } },
     log: () => {},
     ...extra,
   };
@@ -1566,8 +1567,10 @@ test('review note 3: a malformed CM_ADMIN_MCP_CLIENTS disables the endpoint with
     store,
     clients: { local: ['http://localhost/cb'] },
   });
+  const write = '{"local":{"redirects":["http://localhost/cb"],"scopes":["admin:read","admin:write"]}}';
+  assert.deepEqual(adminMcpConfig(write, store, log).clients.local.scopes, ['admin:read', 'admin:write']);
   assert.equal(lines.length, 0);
-  for (const bad of ['{bad', '[]', '"x"', '{"local":"http://localhost/cb"}', '{"local":[1]}', 'null']) {
+  for (const bad of ['{bad', '[]', '"x"', '{"local":"http://localhost/cb"}', '{"local":[1]}', 'null', '{"local":{"redirects":["http://localhost/cb"]}}', '{"local":{"redirects":["http://localhost/cb"],"scopes":"admin:read"}}']) {
     assert.equal(adminMcpConfig(bad, store, log), null, bad);
     assert.match(lines.at(-1), /^admin MCP: CM_ADMIN_MCP_CLIENTS /);
     assert.ok(!lines.at(-1).includes('localhost'), 'the value is not logged');
@@ -1757,4 +1760,47 @@ test('C225 player-written text comes back under untrusted, after a fixed warning
   assert.ok(!plain || plain.content.length === 1);
   const tools2 = (await f.client.listTools()).tools;
   for (const n of ['report', 'investigate', 'people']) assert.match(tools2.find((x) => x.name === n).description, /untrusted/);
+});
+test('C226 consent warns about links from others; each client has a scope ceiling, read only unless configured', async (t) => {
+  const callback = 'https://claude.ai/api/mcp/auth_callback';
+  const f = await fixture(t, {
+    clients: {
+      'claude-ai': [callback],
+      local: { redirects: ['http://localhost/cb'], scopes: ['admin:read', 'admin:write'] },
+    },
+    api: () => async () => ({}),
+  });
+  const origin = new URL(f.resource).origin;
+  const ask = (client, redirect, scope) =>
+    fetch(
+      origin +
+        '/oauth/authorize?' +
+        new URLSearchParams({
+          response_type: 'code',
+          client_id: client,
+          redirect_uri: redirect,
+          scope,
+          state: 's',
+          resource: f.resource,
+          code_challenge: 'c'.repeat(43),
+          code_challenge_method: 'S256',
+        }),
+      { headers: { cookie: 'admin' } },
+    );
+  // The present map form (a list of addresses) is capped at admin:read: a link asking for write is refused.
+  assert.equal((await ask('claude-ai', callback, 'admin:read admin:write')).status, 400);
+  const page = await (await ask('claude-ai', callback, 'admin:read')).text();
+  assert.match(page, /Allow only if you started this yourself, just now/);
+  assert.match(page, /If someone sent you this link, press Deny/);
+  assert.match(page, /will be able to see/);
+  assert.match(page, /email/);
+  // A client configured with write may ask for it; the page says so.
+  const w = await (await ask('local', 'http://localhost/cb', 'admin:read admin:write')).text();
+  assert.match(w, /propose changes/);
+  // Lowering a client's ceiling ends its write grants at the next call.
+  const tok = await f.login('admin:read admin:write');
+  const check = async () => (await fetch(f.resource, { headers: { authorization: 'Bearer ' + tok.access_token } })).status;
+  assert.equal(await check(), 405);
+  f.opts.clients.local.scopes = ['admin:read'];
+  assert.equal(await check(), 401);
 });

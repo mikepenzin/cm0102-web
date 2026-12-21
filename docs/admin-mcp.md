@@ -8,11 +8,21 @@ The endpoint is in the site's code once this branch is merged and deployed, and 
 
 Anthropic's documentation this follows (read 21 December 2026): claude.com/docs/connectors/building/authentication.md (the callback `https://claude.ai/api/mcp/auth_callback`; "If a user leaves an optional client secret blank, Claude uses the client ID as a public client"; Claude asks for the scope named in the 401's `WWW-Authenticate`, else every scope in `scopes_supported`), claude.com/docs/connectors/building/troubleshooting.md (Claude sends `resource`, the server URL without a trailing slash, on the authorization and token requests) and claude.com/docs/connectors/custom/add-unlisted.md (adding a custom connector; "Leave the secret blank unless your authorization server requires one").
 
+**0. Make a client id of your own.** The repository is public, so the id is not one written here. Make one with a long random ending, keep it in your password manager, and never paste it in a chat, an issue or a commit:
+
+```
+echo "cm-admin-claude-preview-$(openssl rand -hex 16)"
+```
+
+Below, `<preview client id>` stands for what that printed (and `<live client id>` for a second one, made the same way, for live). The server does not write client ids to its log.
+
 **1. Preview: switch it on.** In a terminal where you use Fly:
 
 ```
-fly secrets set -a cm0102-web-preview CM_ADMIN_MCP_CLIENTS='{"cm-admin-claude-preview":["https://claude.ai/api/mcp/auth_callback"]}'
+fly secrets set -a cm0102-web-preview CM_ADMIN_MCP_CLIENTS='{"<preview client id>":["https://claude.ai/api/mcp/auth_callback"]}'
 ```
+
+A client written this way (a list of addresses) can only ever get `admin:read`, even if a sign-in link asks for more.
 
 The preview already has what else it needs: `CM_PUBLIC_URL=https://preview.cm0102.app`, your email in `CM_ADMIN_EMAILS`, and the bucket. Fly restarts the machines; the server log then has no `admin MCP:` error line. A wrong value only switches the endpoint off, with one line `admin MCP: CM_ADMIN_MCP_CLIENTS is not …` or `admin MCP: not started …`; the site keeps running.
 
@@ -21,20 +31,20 @@ The preview already has what else it needs: `CM_PUBLIC_URL=https://preview.cm010
 **3. Add the connector in claude.ai.** Settings, Connectors, Add custom connector:
 - Name: `CM Admin (preview)`
 - Remote MCP server URL: `https://preview.cm0102.app/mcp/admin` (exactly this: https, no slash at the end)
-- Advanced settings, OAuth Client ID: `cm-admin-claude-preview`
+- Advanced settings, OAuth Client ID: `<preview client id>`
 - OAuth Client Secret: leave it empty
 
-Press Add, then Connect. A page of the preview opens: "CM Admin access" with your email, `cm-admin-claude-preview`, the callback and **admin:read** only. If it shows `admin:write`, press Deny and tell the orchestrator. Otherwise press Allow; claude.ai says the connector is connected.
+Press Add, then Connect. A page of the preview opens: "CM Admin access" with your email, your client id, the callback and **admin:read**, a warning, and what the connector will be able to see. Press Allow only if you pressed Connect yourself just now. If a page like this ever opens from a link someone sent you, press Deny. claude.ai then says the connector is connected.
 
 **4. Check it.** In a new chat with the connector on, ask "Use the CM Admin overview tool for the last 7 days." The answer has the dashboard figures. With admin:read the connector lists only reading tools (overview, insights, people, members, backups, investigate, report, attachment, databases, backgrounds, early, draw, panel_image, online); it has no tool that changes anything. The server log has one line per call with the tool's name and hashes, no email.
 
 **5. Live, later.** The same with the live app and its own client entry:
 
 ```
-fly secrets set -a cm0102-web CM_ADMIN_MCP_CLIENTS='{"cm-admin-claude":["https://claude.ai/api/mcp/auth_callback"]}'
+fly secrets set -a cm0102-web CM_ADMIN_MCP_CLIENTS='{"<live client id>":["https://claude.ai/api/mcp/auth_callback"]}'
 ```
 
-and a second connector `CM Admin` with `https://cm0102.app/mcp/admin` and the client id `cm-admin-claude`. The preview's and the live site's sign-ins are kept apart (each origin is its own issuer), although they share the bucket.
+and a second connector `CM Admin` with `https://cm0102.app/mcp/admin` and `<live client id>`. The preview's and the live site's sign-ins are kept apart (each origin is its own issuer), although they share the bucket.
 
 **Switch it off.** In claude.ai: Settings, Connectors, open the connector and remove (or disconnect) it. On the server, which also ends every sign-in made with it at once:
 
@@ -46,7 +56,8 @@ fly secrets unset -a cm0102-web-preview CM_ADMIN_MCP_CLIENTS
 
 **Good to know.**
 - Claude refreshes the sign-in by itself (every ten minutes here). A refresh token used twice ends the sign-in (it may have been copied); then press Connect again.
-- Write tools (gifts, restores, answers, uploads, the draw) need `admin:write`, which this connector does not ask for. Adding it later is a change to review, not a setting.
+- Write tools (gifts, restores, answers, uploads, the draw) need `admin:write`. This connector does not ask for it, and a client written as a list of addresses cannot get it. To allow it later, the entry becomes `{"<client id>":{"redirects":["https://claude.ai/api/mcp/auth_callback"],"scopes":["admin:read","admin:write"]}}`: a deliberate change, to be reviewed first. Going back to the list form ends the client's write sign-ins at their next call.
+- The server does not check where the sign-in page was opened from (the Referer or Sec-Fetch-Site headers). claude.ai on the web, its apps and a link pasted into the address bar can all arrive without a usable Referer, and an app's sign-in browser looks the same as a pasted link. So such a check would either block real sign-ins or stop nothing. The protection is the warning on the page and the read-only cap.
 - Storage: see "Stored records" below; nothing has to be set on the bucket for this read-only start.
 
 ## Stored records and their expiry
@@ -63,7 +74,7 @@ The server keeps its OAuth and approval records under `admin-mcp/<hash of the or
 Use Node 22 or later and install the locked web dependencies with `npm ci`. Use the normal web staging command with dependencies. Configure the existing Google Cloud sign-in, account store, statistics, CM_ADMIN_EMAILS and a canonical HTTPS CM_PUBLIC_URL. Configure the existing relay, membership, mail and content services for the operations you need. Use distinct origins and client registrations for preview and live. Set CM_ADMIN_MCP_CLIENTS to a JSON map of trusted public client IDs to exact redirect URIs. For a local client listening on port 8099 an example value is
 
 ```json
-{"cm-admin-local":["http://127.0.0.1:8099/callback"]}
+{"cm-admin-local":{"redirects":["http://127.0.0.1:8099/callback"],"scopes":["admin:read","admin:write"]}}
 ```
 
 Register only controlled HTTPS addresses or a loopback client. Never register a wildcard, fragment or open redirect. Configure the MCP client with the matching client ID and callback, Streamable HTTP transport and the canonical origin followed by /mcp/admin. For example, adapt the following fields to the client's configuration schema.

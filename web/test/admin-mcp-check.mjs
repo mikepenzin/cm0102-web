@@ -47,7 +47,7 @@ try {
     admins: ['admin@example.org'],
     cloud,
     stats: createStats(),
-    adminMcp: { store: s3, clients: { local: [redirect_uri] } },
+    adminMcp: { store: s3, clients: { local: { redirects: [redirect_uri], scopes: ['admin:read', 'admin:write'] } } },
   });
   const code_verifier = randomBytes(32).toString('base64url');
   const query = new URLSearchParams({

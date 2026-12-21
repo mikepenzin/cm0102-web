@@ -87,8 +87,19 @@ export function createAdminMcp({
   api,
   onlineRunning,
 }) {
-  for (const [client, redirects] of Object.entries(clients)) {
+  // A client is a list of redirect addresses (read only: admin:read), or { redirects, scopes } where scopes is the
+  // most it may ever get (review C226). Write access is therefore a deliberate change of the client's entry. Read on
+  // every use, so lowering a ceiling ends the client's wider grants at their next call.
+  const entry = (id) => {
+    const c = Object.hasOwn(clients, id) ? clients[id] : null;
+    return Array.isArray(c) ? { redirects: c, scopes: ['admin:read'] } : c;
+  };
+  const registered = (id, redirect) => entry(id)?.redirects.includes(redirect) ?? false;
+  const allowed = (id, scope) => scope.every((s) => entry(id)?.scopes.includes(s));
+  for (const client of Object.keys(clients)) {
+    const { redirects, scopes: ceiling } = entry(client) ?? {};
     requireThat(client.length && Array.isArray(redirects) && redirects.length);
+    requireThat(Array.isArray(ceiling) && ceiling.includes('admin:read') && ceiling.every((s) => scopes.includes(s)));
     for (const redirect of redirects) {
       const u = new URL(redirect);
       requireThat(
@@ -152,7 +163,7 @@ export function createAdminMcp({
     return { sub: u.sub, email: u.email };
   }
   async function valid(v) {
-    requireThat(Object.hasOwn(clients, v.client_id) && clients[v.client_id].includes(v.redirect_uri));
+    requireThat(registered(v.client_id, v.redirect_uri) && allowed(v.client_id, v.scope));
     requireThat(!(await store.getBuffer(key('revoked', v.family))));
     return identity(v);
   }
@@ -530,7 +541,7 @@ export function createAdminMcp({
           );
         const user = await identity(session);
         if (!post) {
-          requireThat(Object.hasOwn(clients, p.client_id) && clients[p.client_id].includes(p.redirect_uri));
+          requireThat(registered(p.client_id, p.redirect_uri));
           requireThat(
             p.resource === resource &&
               p.response_type === 'code' &&
@@ -538,7 +549,7 @@ export function createAdminMcp({
               /^[\w-]{43}$/.test(p.code_challenge),
           );
           const scope = (p.scope || 'admin:read').split(' ');
-          requireThat(scope.includes('admin:read') && scope.every((s) => scopes.includes(s)));
+          requireThat(scope.includes('admin:read') && scope.every((s) => scopes.includes(s)) && allowed(p.client_id, scope));
           const ticket = await save(
             'consent',
             {
@@ -551,10 +562,19 @@ export function createAdminMcp({
             },
             300000,
           );
+          // The person may be looking at a link someone else started (review C226): say so before the buttons.
+          const can = scope.includes('admin:write')
+            ? "see every player's account and email, plan, play, error reports with their logs and saves, memberships, the draw and the library, and propose changes that you then approve one by one"
+            : "see every player's account and email, plan, play, error reports with their logs and saves, memberships, the draw and the library";
           return html(
             '<h1>CM Admin access</h1><p>' +
               escape([user.email, p.client_id, p.redirect_uri, ...scope].join(' · ')) +
-              '</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="' +
+              '</p><p><strong>Allow only if you started this yourself, just now, from your own Claude connector settings.' +
+              ' If someone sent you this link, press Deny.</strong></p><p>' +
+              escape(p.client_id) +
+              ' will be able to ' +
+              escape(can) +
+              ', until you remove the connector.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="' +
               ticket +
               '"><button name="decision" value="deny">Deny</button><button name="decision" value="allow">Allow</button></form>',
           );
