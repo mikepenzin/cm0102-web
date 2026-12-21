@@ -1530,3 +1530,27 @@ test('C218 a replayed code revokes the grant it issued; a failed replay without 
   // Another sign-in starts a family of its own.
   assert.equal(await check((await f.login()).access_token), 405);
 });
+test('C219 a save downloaded through the MCP writes the panel report-save log line, the actor hashed', async (t) => {
+  const lines = [];
+  const auto = { ...full, sent: false, id: 'g:11', play: null };
+  let report = full;
+  const f = await tools(t, async (p) => (p === 'stats' ? seed : p === 'errors' ? { reports: [report] } : report), 'admin:read', {
+    log: (l) => lines.push(l),
+  });
+  const { Readable } = await import('node:stream');
+  f.opts.store.get = async () => Readable.from([Buffer.from('save')]);
+  f.opts.cloud.reportSave = async () => ({ r: Readable.from([Buffer.from('auto')]), name: 'Club.sav', chosen: 'before', saved: Date.parse('2026-01-14T10:00:00Z') });
+  const headers = { authorization: 'Bearer ' + f.tok.access_token };
+  const take = async (kind) => {
+    const a = await f.call('attachment', { key: reportKey, kind });
+    return (await fetch(a.url, { headers })).text();
+  };
+  assert.equal(await take('submitted'), 'save');
+  report = auto;
+  assert.equal(await take('automatic'), 'auto');
+  const saves = lines.filter((l) => l.startsWith('admin: report-save '));
+  assert.equal(saves.length, 2, lines.join('\n'));
+  assert.match(saves[0], new RegExp(`^admin: report-save ${reportKey}: unknown \\(submitted, saved \\S+\\) to an admin through the MCP [\\w-]{43}$`));
+  assert.equal(saves[1], `admin: report-save ${reportKey}: Club.sav (before, saved 2026-01-14T10:00:00.000Z) to an admin through the MCP ${saves[1].split(' ').at(-1)}`);
+  for (const l of saves) assert.ok(!l.includes('admin@example.org') && !l.includes(' 11 '), l);
+});

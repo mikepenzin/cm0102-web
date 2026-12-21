@@ -300,16 +300,21 @@ export function createAdminMcp({
           requireThat(file.family === grant.family, 403);
           await claim(id);
           const r = await api(grant)('report?key=' + encodeURIComponent(file.key));
-          let stream;
+          let stream, found;
           if (file.kind === 'submitted') {
             requireThat(r.sent && r.save?.done, 404);
             stream = await store.get(file.key.replace(/\.json$/, '.sav.gz'));
+            found = { name: r.save.name ?? 'unknown', chosen: 'submitted', saved: Date.parse(r.at) };
           } else {
             const sub = /^g:([\w-]{1,64})$/.exec(r.id)?.[1];
             requireThat(!r.sent && sub, 404);
-            stream = (await cloud.reportSave(sub, Date.parse(r.at), r.play ?? null))?.r;
+            found = await cloud.reportSave(sub, Date.parse(r.at), r.play ?? null);
+            stream = found?.r;
           }
           requireThat(stream, 404);
+          // The panel's report-save line (server.mjs), with the admin as a hash: which report's save was read, and when.
+          const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
+          log(`admin: report-save ${file.key}: ${found.name} (${found.chosen}, saved ${when}) to an admin through the MCP ${hash(grant.sub)}`);
           res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': 'attachment' });
           stream.on('error', () => res.destroy()).pipe(res);
           return;
