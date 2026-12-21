@@ -100,7 +100,6 @@ test('OAuth PKCE, credential isolation, role and account removal, refresh rotati
   ])
     assert.equal((await f.exchange({ ...a, ...change })).status, 400);
   const tok = await (await f.exchange(a)).json();
-  assert.equal((await f.exchange(a)).status, 400);
   const check = async (token) =>
     (await fetch(f.resource, { headers: { authorization: 'Bearer ' + token, cookie: 'admin' } })).status;
   for (const token of ['', 'legacy', 'support', tok.refresh_token]) assert.equal(await check(token), 401);
@@ -118,8 +117,11 @@ test('OAuth PKCE, credential isolation, role and account removal, refresh rotati
     refresh_token: tok.refresh_token,
   };
   const next = await (await f.exchange(refresh)).json();
-  assert.equal((await f.exchange(refresh)).status, 400);
   assert.equal(await check(next.access_token), 405);
+  // C218: the spent refresh token presented again revokes the whole family (reuse detection).
+  assert.equal((await f.exchange(refresh)).status, 400);
+  assert.equal(await check(next.access_token), 401);
+  assert.equal((await f.exchange({ ...refresh, refresh_token: next.refresh_token })).status, 400);
   await f.post('/oauth/revoke', { client_id: 'local', token: next.refresh_token });
   assert.equal(await check(next.access_token), 401);
   const more = await f.login();
@@ -1510,4 +1512,21 @@ test('C217 the address limit counts each client address, and a signed-in admin h
     from('203.0.113.1', { cookie: 'admin' }),
   );
   assert.notEqual(consent.status, 429);
+});
+test('C218 a replayed code revokes the grant it issued; a failed replay without the verifier does not', async (t) => {
+  const f = await fixture(t);
+  const a = await f.authorize();
+  const tok = await (await f.exchange(a)).json();
+  const check = async (token) => (await fetch(f.resource, { headers: { authorization: 'Bearer ' + token } })).status;
+  assert.equal(await check(tok.access_token), 405);
+  // Without the verifier the replay is refused before the code is looked at as spent: nothing is revoked.
+  assert.equal((await f.exchange({ ...a, code_verifier: 'x'.repeat(43) })).status, 400);
+  assert.equal(await check(tok.access_token), 405);
+  // The full replay of the spent code revokes the family it issued: access and refresh tokens.
+  assert.equal((await f.exchange(a)).status, 400);
+  assert.equal(await check(tok.access_token), 401);
+  const refresh = { grant_type: 'refresh_token', client_id: 'local', resource: f.resource, refresh_token: tok.refresh_token };
+  assert.equal((await f.exchange(refresh)).status, 400);
+  // Another sign-in starts a family of its own.
+  assert.equal(await check((await f.login()).access_token), 405);
 });

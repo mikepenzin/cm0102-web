@@ -534,7 +534,12 @@ export function createAdminMcp({
               hash(p.code_verifier) === v.challenge,
           );
         await valid(v);
-        await claim(id);
+        // A spent code or refresh token presented again, with every other check passed, means a copy is in other
+        // hands: revoke the family it belongs to (RFC 9700 4.14.2, RFC 6749 4.1.2).
+        await claim(id).catch(async (e) => {
+          if (e.status === 409) await store.put(key('revoked', v.family), Buffer.from('1'));
+          throw e;
+        });
         const { sub, email, scope, family, client_id, redirect_uri } = v;
         const grant = { sub, email, scope, family, client_id, redirect_uri };
         return send(200, {
