@@ -44,3 +44,12 @@ Taken: code defect, fixed in 4522d4b55452811a972e380044ca3b5126198b2f on claude/
 - The fix (web/onlineui.js, beside syncHostCard): one document 'copy' listener. While a game is hosted, a non-empty selection whose anchor and focus are both inside #online-host-link or #online-host-code marks step 2 done for that hosting's session (inviteSent = hosted().session, then applyHostSteps).
 - The listener counts any hand copy of the link or code, not only one after a failed Copy. Copying the link by hand is an invite sent either way. I chose this over a one-time listener armed by the failure because it also covers a host who never presses Copy.
 - Checks: invitecard-check all ok, online-check all ok, npm test 1067/0.
+
+### Reviewer verdict (2026-12-21 13:04 UTC): Fixed
+Checked claude/online-invite-sent at 4522d4b55452811a972e380044ca3b5126198b2f (one commit on 62915658).
+- onlineui.js:948..955: one document 'copy' listener, added once (mountOnlineUi has one caller, loader.js:2820). It marks step
+  2 only while a game is hosted, only for a selection that is not empty, and only when both ends of the selection are inside
+  #online-host-link or #online-host-code. Both are spans (onlineui.js:253..254), so getSelection sees text selected in them.
+  Both ends must be inside, so a copy of other page text does not count. Nothing is taken away.
+- invitecard-check on 4522d4b5: all ok. Fail-first: with 62915658's onlineui.js, it fails on "C224: a refused copy selects
+  the link; the host's own copy of it marks step 2 done: current".
