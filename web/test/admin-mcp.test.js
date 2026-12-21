@@ -1092,3 +1092,49 @@ test('G10 disabling the endpoint leaves REST and support-token answers unchanged
     assert.ok(/"actor":"[\w-]{43}"/.test(l), l);
   }
 });
+test('G08 local interop: the MCP SDK OAuth client discovers, authorizes with S256 and resource, refreshes and rotates', async (t) => {
+  const f = await fixture(t, { api: () => async () => ({}) });
+  let saved, verifier, authUrl;
+  const provider = {
+    redirectUrl: 'http://localhost/cb',
+    clientMetadata: { redirect_uris: ['http://localhost/cb'], client_name: 'sdk', scope: 'admin:read' },
+    clientInformation: () => ({ client_id: 'local' }),
+    tokens: () => saved,
+    saveTokens: (x) => (saved = x),
+    redirectToAuthorization: (u) => (authUrl = u),
+    saveCodeVerifier: (v) => (verifier = v),
+    codeVerifier: () => verifier,
+    state: () => 'st',
+  };
+  const transport = new StreamableHTTPClientTransport(new URL(f.resource), { authProvider: provider });
+  const client = new Client({ name: 'sdk', version: '1' });
+  await assert.rejects(client.connect(transport), /Unauthorized/);
+  // The SDK found the issuer from the 401's resource metadata and asked with S256, the resource and the state.
+  assert.equal(authUrl.origin + authUrl.pathname, new URL(f.resource).origin + '/oauth/authorize');
+  assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(authUrl.searchParams.get('resource'), f.resource);
+  assert.equal(authUrl.searchParams.get('client_id'), 'local');
+  // The person's browser: signed in, consents.
+  const html = await (await fetch(authUrl, { headers: { cookie: 'admin' } })).text();
+  const ticket = html.match(/name="ticket" value="([^"]+)"/)[1];
+  const back = new URL((await f.post('/oauth/authorize', { ticket, decision: 'allow' }, 'admin')).headers.get('location'));
+  assert.equal(back.searchParams.get('state'), 'st');
+  await transport.finishAuth(back.searchParams.get('code'));
+  const first = saved;
+  const c2 = new Client({ name: 'sdk', version: '1' });
+  await c2.connect(new StreamableHTTPClientTransport(new URL(f.resource), { authProvider: provider }));
+  t.after(() => c2.close());
+  assert.ok((await c2.listTools()).tools.some((x) => x.name === 'online'));
+  // Past the access token's ten minutes the SDK refreshes by itself; the refresh token rotates and the old one is spent.
+  f.advance(601000);
+  assert.ok((await c2.listTools()).tools.length);
+  assert.notEqual(saved.refresh_token, first.refresh_token);
+  const reuse = await f.exchange({ grant_type: 'refresh_token', client_id: 'local', resource: f.resource, refresh_token: first.refresh_token });
+  assert.equal(reuse.status, 400);
+  // Consent rejection reaches the client as access_denied with the state.
+  const html2 = await (await fetch(authUrl, { headers: { cookie: 'admin' } })).text();
+  const t2 = html2.match(/name="ticket" value="([^"]+)"/)[1];
+  const denied = new URL((await f.post('/oauth/authorize', { ticket: t2, decision: 'deny' }, 'admin')).headers.get('location'));
+  assert.equal(denied.searchParams.get('error'), 'access_denied');
+  assert.equal(denied.searchParams.get('state'), 'st');
+});
