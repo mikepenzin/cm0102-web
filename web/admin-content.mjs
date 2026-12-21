@@ -81,7 +81,9 @@ export function contentActions(api, upload, progress) {
         if (action !== 'remove') requireValue(!entryFields({ ...old, ...fields }).why);
         if (action === 'add') {
           requireValue('early' in fields);
-          return { existing: null, source: await upload(slot, 'zip', false) };
+          const source = await upload(slot, 'zip', false);
+          requireValue(!source.used, 409);
+          return { existing: null, source };
         }
         return old;
       },
@@ -89,13 +91,28 @@ export function contentActions(api, upload, progress) {
         if (action === 'cards') return api('library/cards', 'POST');
         if (action === 'remove') return api('library/' + id, 'DELETE');
         if (action === 'edit') return api('library/' + id, 'PATCH', fields);
-        const bytes = await upload(slot, 'zip', true);
-        await progress({ stage: 'validated', bytes: bytes.length });
-        const start = await api('library', 'POST', { size: bytes.length });
+        // Each stage is recorded; a failure keeps the library id and the last stage reached. The upload is used once,
+        // so a later preview cannot list the same ZIP twice. Staged bytes (library/incoming/) go after a day.
+        const state = { stage: 'claimed' };
+        const step = async (stage, failed, fn) => {
+          try {
+            const r = await fn();
+            Object.assign(state, { stage });
+            return r;
+          } catch (e) {
+            e.progress = { ...state, failed, reason: e.status || 503 };
+            throw e;
+          }
+        };
+        const bytes = await step('validated', 'read', () => upload(slot, 'zip', true));
+        state.bytes = bytes.length;
+        await progress({ ...state });
+        const start = await step('started', 'start', () => api('library', 'POST', { size: bytes.length }));
+        state.library = start.id;
         const path = 'library/' + start.id;
-        await api(path + '/body', 'PUT', bytes, 'application/zip');
-        await progress({ stage: 'processing', bytes: bytes.length });
-        return api(path + '/done', 'POST', fields);
+        await step('staged', 'staging', () => api(path + '/body', 'PUT', bytes, 'application/zip'));
+        await progress({ ...state });
+        return step('listed', 'listing', () => api(path + '/done', 'POST', fields));
       },
     },
     background: {
@@ -133,7 +150,9 @@ export function contentActions(api, upload, progress) {
             a.uploads.length + set.pictures.length <= MAX_SET_PICTURES &&
             new Set(a.uploads).size === a.uploads.length,
         );
-        return { set, sources: await Promise.all(a.uploads.map((slot) => upload(slot, 'picture', false))) };
+        const sources = await Promise.all(a.uploads.map((slot) => upload(slot, 'picture', false)));
+        requireValue(sources.every((x) => !x.used), 409);
+        return { set, sources };
       },
       async apply(a) {
         const path = 'backgrounds/' + a.id;
@@ -150,15 +169,43 @@ export function contentActions(api, upload, progress) {
           case 'remove_picture':
             return api(path + '/pictures/' + a.picture, 'DELETE');
           case 'upload': {
-            const results = [];
-            for (const slot of a.uploads) {
-              const { w, h, pic, thumb } = await inspect('picture', await upload(slot, 'picture', true));
-              const picture = path + '/pictures/' + randomBytes(8).toString('hex');
-              results.push(await api(picture + '?w=' + w + '&h=' + h, 'PUT', pic, 'image/jpeg'));
-              await api(picture + '/thumb', 'PUT', thumb, 'image/jpeg');
-              await progress({ stage: 'pictures', processed: results.length, total: a.uploads.length });
+            // One record per upload: the stages it reached, its picture id, and on failure the reason and cleanup. A
+            // picture whose thumbnail did not follow is removed (DELETE is idempotent); uploads are used once, so the
+            // untouched ones can go in a new preview and a completed one cannot be added twice.
+            const items = a.uploads.map((upload) => ({ upload, stages: [] }));
+            const state = () => ({
+              stage: 'pictures',
+              processed: items.filter((i) => i.done).length,
+              total: items.length,
+              items,
+            });
+            for (const item of items) {
+              try {
+                const bytes = await upload(item.upload, 'picture', true);
+                item.stages.push('read');
+                const { w, h, pic, thumb } = await inspect('picture', bytes);
+                item.stages.push('converted');
+                item.picture = randomBytes(8).toString('hex');
+                const picture = path + '/pictures/' + item.picture;
+                item.result = await api(picture + '?w=' + w + '&h=' + h, 'PUT', pic, 'image/jpeg');
+                item.stages.push('picture');
+                await api(picture + '/thumb', 'PUT', thumb, 'image/jpeg');
+                item.stages.push('thumbnail');
+                item.done = true;
+              } catch (e) {
+                item.failed = { 0: 'read', 1: 'convert', 2: 'picture', 3: 'thumbnail' }[item.stages.length];
+                item.reason = e.status || 503;
+                if (item.picture)
+                  item.cleanup = await api(path + '/pictures/' + item.picture, 'DELETE').then(
+                    () => 'removed',
+                    () => 'failed',
+                  );
+                e.progress = state();
+                throw e;
+              }
+              await progress(state());
             }
-            return { processed: results.length, results };
+            return { processed: items.length, results: items.map((i) => i.result), items };
           }
         }
       },

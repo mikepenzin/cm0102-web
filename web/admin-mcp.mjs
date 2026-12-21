@@ -113,7 +113,7 @@ export function createAdminMcp({
     requireThat(slot.family === grant.family && slot.kind === kind, 403);
     const info = await store.getBuffer(key('info', id));
     requireThat(info, 404);
-    if (!read) return JSON.parse(info);
+    if (!read) return { ...JSON.parse(info), used: !!(await store.getBuffer(key('spent', 'use:' + id))) };
     await claim('use:' + id);
     const bytes = await store.getBuffer(key('bytes', id));
     requireThat(bytes && hash(bytes) === JSON.parse(info).digest, 409);
@@ -215,7 +215,8 @@ export function createAdminMcp({
           await record('completed', result);
           return html('<h1>Completed</h1><pre>' + escape(JSON.stringify(sanitize(result), null, 2)) + '</pre>');
         } catch (e) {
-          await record('verify_before_retry', { status: e.status || 503 });
+          // Keep what the action reached (per-item stages, ids, cleanup) instead of a bare status.
+          await record('verify_before_retry', e.progress ? { status: e.status || 503, ...e.progress } : { status: e.status || 503 });
           throw e;
         }
       }

@@ -919,3 +919,103 @@ test('G06 operation: the receipt expires after its lifetime', async (t) => {
   const c = await f.connect(tok.access_token);
   assert.equal((await c.callTool({ name: 'operation', arguments: { id: p.id } })).isError, true);
 });
+test('G07 interrupted picture batches and ZIP staging leave an accurate receipt and never duplicate', async (t) => {
+  const set = 'b'.repeat(16),
+    stored = new Map(),
+    entries = [],
+    calls = [];
+  let fail = () => false;
+  const f = await tools(
+    t,
+    async (p, m) => {
+      if (m) {
+        calls.push([p, m]);
+        if (fail(p, m)) throw Object.assign(Error('injected'), { status: 502 });
+        const pic = /pictures\/([a-f0-9]{16})/.exec(p)?.[1];
+        if (pic && m === 'PUT' && !p.includes('/thumb')) stored.set(pic, { thumb: false });
+        if (pic && m === 'PUT' && p.includes('/thumb')) stored.get(pic).thumb = true;
+        if (pic && m === 'DELETE') stored.delete(pic);
+        if (p === 'library' && m === 'POST') return { id: 'c'.repeat(16) };
+        if (p.endsWith('/done')) entries.push(p);
+        return { ok: true };
+      }
+      return p === 'library'
+        ? { entries: [] }
+        : { sets: [{ id: set, pictures: [...stored.keys()].map((id) => ({ id })) }] };
+    },
+    write,
+  );
+  const send = async (kind, bytes) => {
+    const slot = await f.call('upload', { kind, size: bytes.length });
+    const r = await fetch(slot.url, { method: 'PUT', body: bytes, headers: { authorization: 'Bearer ' + f.tok.access_token } });
+    assert.equal(r.status, 201);
+    return slot.id;
+  };
+  const run = async (name, args) => {
+    const p = await f.call(name, args);
+    const status = (await (await confirm(f, p))()).status;
+    return { status, op: await f.call('operation', { id: p.id }) };
+  };
+  const img = (await import('@napi-rs/canvas')).createCanvas(40, 30).toBuffer('image/jpeg');
+  const s = [await send('picture', img), await send('picture', img), await send('picture', img)];
+  // The second thumbnail fails after its picture PUT: the first is complete, the second is removed, the third untouched.
+  fail = (p) => p.endsWith('/thumb') && calls.filter(([x]) => x.endsWith('/thumb')).length === 2;
+  const a = await run('background', { action: 'upload', id: set, uploads: s });
+  assert.equal(a.status, 502);
+  assert.equal(a.op.status, 'verify_before_retry');
+  const items = a.op.result.items;
+  assert.deepEqual(
+    items.map((i) => [i.upload, i.stages, i.done ?? false, i.failed ?? null, i.cleanup ?? null]),
+    [
+      [s[0], ['read', 'converted', 'picture', 'thumbnail'], true, null, null],
+      [s[1], ['read', 'converted', 'picture'], false, 'thumbnail', 'removed'],
+      [s[2], [], false, null, null],
+    ],
+  );
+  assert.equal(items[1].reason, 502);
+  assert.deepEqual([...stored.keys()], [items[0].picture]);
+  assert.equal(stored.get(items[0].picture).thumb, true);
+  // A used upload cannot be previewed again; the untouched one completes the batch without duplicates.
+  fail = () => false;
+  for (const used of [s[0], s[1]])
+    assert.ok((await f.client.callTool({ name: 'background', arguments: { action: 'upload', id: set, uploads: [used] } })).isError);
+  const b = await run('background', { action: 'upload', id: set, uploads: [s[2]] });
+  assert.equal(b.status, 200);
+  assert.equal(stored.size, 2);
+  assert.ok([...stored.values()].every((v) => v.thumb));
+  // The picture PUT itself fails: the possibly stored picture is removed, the item says where it stopped.
+  const s4 = await send('picture', img);
+  fail = (p, m) => m === 'PUT' && /pictures\/[a-f0-9]{16}\?/.test(p);
+  const c = await run('background', { action: 'upload', id: set, uploads: [s4] });
+  assert.equal(c.op.result.items[0].failed, 'picture');
+  assert.equal(c.op.result.items[0].cleanup, 'removed');
+  assert.equal(stored.size, 2);
+  // Cleanup that fails is reported as needing reconciliation, not hidden.
+  const s5 = await send('picture', img);
+  fail = (p, m) => (m === 'PUT' && p.endsWith('/thumb')) || m === 'DELETE';
+  const d = await run('background', { action: 'upload', id: set, uploads: [s5] });
+  assert.equal(d.op.result.items[0].cleanup, 'failed');
+  assert.equal(d.op.result.items[0].stages.at(-1), 'picture');
+  // ZIP: the body is staged, then listing fails; the receipt keeps the library id and stage, and no retry lists it twice.
+  fail = (p) => p.endsWith('/done');
+  const { writeZip } = await import('../zip.js'),
+    { fakeDataSet } = await import('./fakes.mjs');
+  const zip = await writeZip(Object.entries(fakeDataSet()).map(([name, data]) => ({ name: 'Test/' + name, data })));
+  const z1 = await send('zip', zip);
+  const e = await run('database', { action: 'add', name: 'Demo', season: 2001, upload: z1, early: null });
+  assert.equal(e.op.status, 'verify_before_retry');
+  assert.deepEqual(e.op.result, {
+    status: 502,
+    stage: 'staged',
+    bytes: zip.length,
+    library: 'c'.repeat(16),
+    failed: 'listing',
+    reason: 502,
+  });
+  fail = () => false;
+  assert.ok(
+    (await f.client.callTool({ name: 'database', arguments: { action: 'add', name: 'Demo', season: 2001, upload: z1, early: null } }))
+      .isError,
+  );
+  assert.equal(entries.length, 0);
+});

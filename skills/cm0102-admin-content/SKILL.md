@@ -17,7 +17,7 @@ Check size, digest, target ID and publication state. Never open permanent restri
 
 ## Confirmation
 
-Require an explicit request and admin:write. Show the exact preview and expiry to the human. They must open the approval URL themselves and check the target. Never approve for them. Check `operation` and reread the record. If an outcome is uncertain, do not retry.
+Require an explicit request and admin:write. Show the exact preview and expiry to the human. They must open the approval URL themselves and check the target. Never approve for them. Check `operation` and reread the record. If an outcome is uncertain, do not retry. After a failed batch, read the per-item stages and cleanup in `operation`, and preview only the uploads it never read.
 
 ## Example
 
