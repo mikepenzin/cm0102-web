@@ -67,7 +67,7 @@ Words in **bold** are the captions (the first line big, the second small under i
   arming time, 10 minutes by default (`CM_ONLINE_PC_ARM_SECONDS`, `onlinepc.mjs` `armSecondsOf`); the recording stops with an
   error if the page says another number, so the caption "within 10 minutes" cannot be wrong.
 - **A card of words** for the PC game's steps: Network Game, Join Network Game, type the address, Join. The PC game is not
-  recorded (no real 3.9.68 here, and "Untested with real 3.9.68" is on the page), so the card says so. The address shown is
+  recorded (no real 3.9.68 here), so the card says so. The address shown is
   203.0.113.7, an example (RFC 5737), as in the earlier film.
 - Each click lets one connection in, only from that PC's internet connection (no VPN, phone or other network): said in the
   page's own words under the address; the video says it once in the description.

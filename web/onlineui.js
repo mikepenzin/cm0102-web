@@ -20,11 +20,11 @@
 // line, and after the early days "Hosting is for members · joining is free" (review C131). The game's own Start Network
 // Game is refused for them too (host/net_web.c), and the page says why.
 // Friends on the PC game (features.js online-plain-pc, the same rules): the host lets friends who play the standard PC
-// game join through CM01/02.app Link. Untested with real 3.9.68 until a real player has played it.
+// game join through CM01/02.app Link.
 // With no download (features.js online-pc-address, Club Legends first; onlinepc.mjs): where the relay names its PC
 // address (GET /v1/pc), a host that lets PC friends in offers this too, and its tab says what the friend does: open the
 // link on that PC, click Join from the PC game (the invite card arms the PC's IPv4 address, with the game password),
-// then type the address in Join Network Game. The invite card offers it first, Link after it. Untested with real 3.9.68.
+// then type the address in Join Network Game. The invite card offers it first, Link after it. Tried and tested with the real 3.9.68 (the owner, 21 December 2026).
 // Join a friend's game: free for everyone, signed in or not. The page loads again with ?join=<code>, and the game walks
 // its own screens to the game (win/invite.c).
 // On ?join=<code>, a card says how a friend on the standard PC game joins instead (CM01/02.app Link, Windows), with what
@@ -278,8 +278,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // The line under "Friends on the PC game may join": drawn again alone when the box changes (the rest of the panel,
   // the nickname and the Open games options included, stays as it is), with step 3's PC box.
   function pcExtraHtml() {
-    return `<p class="small">${esc(pcInfo && pcState() !== 'locked' && plainPc ? t('For friends who play the standard PC game (3.9.68). Untested with real 3.9.68.')
-      : t('For friends who play the standard PC game (3.9.68). They need CM01/02.app Link for Windows. Untested with real 3.9.68.'))}</p>`;
+    return `<p class="small">${esc(pcInfo && pcState() !== 'locked' && plainPc ? t('For friends who play the standard PC game (3.9.68).')
+      : t('For friends who play the standard PC game (3.9.68). They need CM01/02.app Link for Windows.'))}</p>`;
   }
 
   // Step 3's PC box: what a PC friend does with no download (online-pc-address) while "Friends on the PC game may join"
@@ -893,8 +893,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       </ol>` : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
       ${linkHref ? `<p class="small">${esc(byAddress ? t('Or get CM01/02.app Link for Windows:') : t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
         <a id="online-invite-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link'))}</a></p>
-      <p class="small">${esc(t('Windows may say "Windows protected your PC": click More info, then Run anyway.'))}</p>` : ''}
-      ${byAddress || linkHref ? `<p class="small">${esc(t('Untested with real 3.9.68.'))}</p>` : ''}`;
+      <p class="small">${esc(t('Windows may say "Windows protected your PC": click More info, then Run anyway.'))}</p>` : ''}`;
     if (pw && $(`${p}-password`)) $(`${p}-password`).value = pw;
     $('online-invite-close').onclick = () => { card.hidden = true; };
     $(`${p}-go`)?.addEventListener('click', () => { clearTimeout(inviteCard.timer); pcGo(p, joinCode); });

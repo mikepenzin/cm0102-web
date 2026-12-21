@@ -88,7 +88,8 @@ try {
   check('a Club Legend: Host a game, with the Early access badge', host.test(legend.text) && legend.badge, legend.text.slice(0, 120));
   check('a Club Legend: how to start (Network Play, Start Network Game)', /Network Play, then Start Network Game/.test(legend.text));
   check('a Club Legend: how to host a saved career (Restore Network Game, not Restore Saved Game)', /Restore Network Game for a saved one/.test(legend.text) && /Restore Saved Game is not hosted/.test(legend.text));
-  check('a Club Legend: the option for friends on the PC game, marked untested', legend.plain && /Untested with real 3\.9\.68/.test(legend.text));
+  // The owner, 21 December 2026: joining from the PC game is tried and tested; the page no longer says untested.
+  check('a Club Legend: the option for friends on the PC game, no longer marked untested', legend.plain && /For friends who play the standard PC game \(3\.9\.68\)/.test(legend.text) && !/untested/i.test(legend.text));
   check('a Club Legend: Join a game, in its own tab', join.test(legend.joinText), legend.joinText.slice(0, 200));
   check('a Club Legend, no game online: step 1 current; steps 2 and 3 wait for it, saying so', legend.hostSteps[0] === 'current'
     && /^wait:Waits for step 1: your game online/.test(legend.hostSteps[1]) && /^wait:Waits for step 1: your game online/.test(legend.hostSteps[2]), legend.hostSteps.join(' | '));
@@ -109,7 +110,7 @@ try {
   check('after the early days, a free player joins', join.test(freeOpen.joinText));
   const invited = await onlineTab(site.BASE, ME.freeOpen, { path: '/?join=K7M2Q9RT' });
   check('a friend\'s invite: the card with CM01/02.app Link and what Windows says', /K7M2Q9RT/.test(invited.invite) && /Download CM01\/02\.app Link/.test(invited.invite)
-    && /More info, then Run anyway/.test(invited.invite) && /Untested with real 3\.9\.68/.test(invited.invite), invited.invite.slice(0, 160));
+    && /More info, then Run anyway/.test(invited.invite) && !/untested/i.test(invited.invite), invited.invite.slice(0, 160));
   // C152: Join in Settings while a game runs asks first (the page loads again: what is not saved is lost); No keeps it.
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
