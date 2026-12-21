@@ -9,7 +9,7 @@ None of the faults below was fixed on main.
 
 | Report | Fault | Whose | Proof | Fix |
 |---|---|---|---|---|
-| 18 Dec 14:52 (twice), at a save | A Portuguese game lost most nations of our tables, so the Gold Cup had 6 teams of 12, and its quarter-finals took clubs from behind the short tables | ours | reproduced with the report's log lines | yes, two commits |
+| 18 Dec 14:52 (twice), at a save | A Portuguese game lost most nations of our tables, so the Gold Cup had 6 teams of 12, and its quarter-finals took clubs from behind the short tables | ours | reproduced with the report's log lines | yes, three commits |
 | 17 Dec 17:16, at a save, the same device | the same trap in the same function | ours | same address and language; its short log does not name the cup | the same |
 | 20 Dec 02:59, competition screen | The table screen reads the rounds of a group that its class does not know | ours | reproduced at Série C's group 13 | yes |
 | 15 Dec 00:01, competition screen | very likely the same as the line above | ours | the same call stack; the offset in that build not checked | the same |
@@ -38,14 +38,52 @@ game in another language, its row of `eng.lng`. That file is copied and fitted a
 so the rows are those of the game that runs. An English game never opens it: its decisions are the same as before.
 A saved game is helped from its next draw on; a draw already made stays.
 
+**With changing rules off** this changes one thing. A new game in one of the nine other languages now finds the hosts of its
+Gold Cup rows (`gold_host_rows`), where it found none before. Saved games keep the rows they have.
+
+**The names and a load (C228).** The load looks nations up itself, so the names kept from the game before it are now
+forgotten when a load starts, and again when it ends. Test: `season_lng_load` (ctest), fails without the first.
+
+**The European World Cup qualifying (C227).** `europe_group_size` counted the pool again at each question. A Portuguese game
+that the old build drew with Russia in it holds one nation more than the new count. A group's size is now that of its own
+teams once it is drawn (+0x3e, with the flag +0x45 set at 0x91a743), and before the draw it comes from the pool that the
+draw deals (+0xf2, saved with the game).
+After the draw the size serves the screens only: the table screen (0x492380), the Schedule tab (0x48d5c4), and the look-up of
+a start date (0x48f38a), which asks for group A, always one of 4. Before the draw it is more: with the new count, a
+save from between the pool and the draw would have left one nation in no group.
+Run: a Portuguese game of 2024 drawn by the old build (51 nations), saved, then loaded. The table screen got 6 rounds for
+group J, a group of 5, with the count, and 10 with the fix. Test: `season_wcq26_groups` (ctest), fails without the fix.
+
 **Fix 2.** Short groups can still come from a database that lacks a nation. `knockout16` and `knockout12` now leave a place
 empty when the group has no such row (rule L28). `knockout12` also went to the original's draw 0x5e18a0 for a group of one,
 and that reads row 2 of every group unchecked (0x5e1944, 0x5e1ad4).
 
 **Tests.** `tests/seasons/gold_cup_language_run.py`: old build 6 teams in Portuguese, new build 12 in both languages, and
 the save works. One old-build run also stopped at a bad address with the browser's limits on (`RECOMP_GUARD=1`), after the
-report's own log lines. `season_copa_knockout` (ctest): fails without fix 2. With fix 1 switched off, a game with the 6
-teams drew its quarter-finals with empty places, played on to August 2003 and saved.
+report's own log lines. `season_copa_knockout` (ctest): fails without fix 2.
+
+**Fix 3: a cup with an empty place.** Fix 2 alone ended the crash, but not the trouble. Runs of the 6-team cup of 2003 (fix 1
+switched off, a temporary log of the ties at each human turn, not in the code) show what an empty place did with fix 2 alone:
+
+- **Fixtures: none.** An entry with no club moves the whole round on by a day (0x51c4e9, 0x51c9ab). On day 192 the
+  quarter-finals stood on day 201, on day 202 on day 202, and so on to the end of the run on day 36 of 2004. None of the four was
+  drawn or played, also not the two that had both teams, and the cup never ended.
+- **Prize money: none, for any team.** The pay for a round (0x522240) was never reached. With fix 3 it is reached six
+  times, for the winners of the two quarter-finals, the two semi-finals, the final and the third-place match. This cup's own
+  prize fund (+0x28) is 0, in a full cup too.
+
+So `season_intl_copa.c` now does three things, before the cup starts:
+
+- A place that a short group leaves open goes to the best team left over (points, goal difference, goals, per match). A cup
+  of 8 teams or more has no empty place.
+- With fewer than 8 teams, the empty entry counts as out and leaves its tie. The other team is through with no match (L28).
+- No tie is left with two empty places.
+
+The same run with fix 3: two quarter-finals played and two teams through, then both semi-finals, the final and the
+third-place match; places 1 to 4 are given and the cup ends by day 208 of 2003; the game went on for 560 days and saved. A full
+cup (English) has no empty place, so nothing of this runs there. `season_copa_knockout` (ctest) fails without fix 3.
+
+A live save cannot hold such a stopped cup: before fix 2 the short groups gave a wrong club, not an empty place.
 
 ## 2. The table of a group that the season code added
 
