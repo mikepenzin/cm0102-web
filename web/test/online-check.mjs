@@ -711,6 +711,7 @@ try {
     const PC_EARLY = { 'online-pc-address': LATER };
     let armFor = 600;                                  // the arming's seconds the stand-in relay answers
     let armDelay = 0;                                  // ms before the stand-in relay answers an arming
+    let pcLater = false;                               // TAKESPCN: the host ticks Friends on the PC game may join later
     const lobby = (arms) => async (r) => {
       const u = new URL(r.request().url());
       const body = (status, b) => r.fulfill({ status, contentType: 'application/json', headers: { 'x-bosman-api': '1', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-Bosman-Api' }, body: JSON.stringify(b) });
@@ -720,6 +721,8 @@ try {
       // P0 · B's states: a game with no password, one whose address is busy with too many tries, one that takes no PC game.
       if (u.pathname === '/v1/games/NQPASSWD') return body(200, { game: { code: 'NQPASSWD', name: 'Open', password: false, pcAddress: true } });
       if (u.pathname === '/v1/games/MANYTRYS') return body(200, { game: { code: 'MANYTRYS', name: 'Busy', password: false, pcAddress: true } });
+      if (u.pathname === '/v1/games/TAKESPCN') return body(200, { game: { code: 'TAKESPCN', name: 'Later', password: false, pcAddress: pcLater } });
+      if (u.pathname === '/v1/games/TAKESPCN/pc') { arms.push('TAKESPCN'); return pcLater ? body(200, { address: '203.0.113.7', armSeconds: armFor }) : body(403, { error: 'plain_not_allowed', message: 'No' }); }
       if (u.pathname === '/v1/games/BRQWSERS') return body(200, { game: { code: 'BRQWSERS', name: 'Browsers', password: false } });
       if (u.pathname === '/v1/games/NQPASSWD/pc') { arms.push('NQPASSWD'); if (armDelay) await new Promise((ok) => setTimeout(ok, armDelay)); return body(200, { address: '203.0.113.7', armSeconds: armFor }); }
       if (u.pathname === '/v1/games/MANYTRYS/pc') {
@@ -948,6 +951,20 @@ try {
       const tabReady = await p.locator('#online-join-body').innerText();
       check('B, Join a game: step 3 says Ready for one PC attempt and what to type', /Ready for one PC attempt/.test(tabReady) && /type 203\.0\.113\.7 and click Join/.test(tabReady), tabReady.slice(0, 400));
       if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-join-tab-ready.png') });
+      // The owner's find of 21 December 2026: a first try while the host had not ticked Friends on the PC game may join
+      // was kept, so a second click after the host ticked it did nothing. A retry looks the game up again, no reload.
+      pcLater = false;
+      await p.fill('#online-code', 'TAKESPCN');
+      await p.click('#online-join-pc-go');
+      await p.waitForSelector('#online-join-pc-error', { timeout: 5000 }).catch(() => {});
+      const off = await p.locator('#online-join-body').innerText();
+      pcLater = true;                                  // the host ticks it now
+      const url = p.url(), armsBefore = arms.filter((a) => a === 'TAKESPCN').length;
+      await p.click('#online-join-pc-go');
+      await p.waitForFunction(() => /Ready for one PC attempt/.test(document.getElementById('online-join-body')?.innerText ?? ''), null, { timeout: 5000 }).catch(() => {});
+      const on = await p.locator('#online-join-body').innerText();
+      check('B, Join a game: the host ticks Friends on the PC game may join after a first try; the next click arms, with no reload',
+        /Ask your friend to tick/.test(off) && /Ready for one PC attempt/.test(on) && arms.filter((a) => a === 'TAKESPCN').length === armsBefore + 1 && p.url() === url, on.slice(0, 300));
       await ctx.close();
     }
   }

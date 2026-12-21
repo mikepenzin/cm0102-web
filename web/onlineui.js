@@ -681,8 +681,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (!pcInfo || !CODE_RE.test(code)) return;
     if (pcJoin.code !== code) pcSwitch(code);
     if (pcJoin.state === 'busy' || pcJoin.coolUntil > Date.now()) return;      // one request at a time; the cooldown
-    if (pcJoin.game === undefined || (pcJoin.game === null && pcJoin.error)) {
+    if (!pcJoin.game?.pcAddress) {
       // The Join a game tab's code: whether its game takes the PC game by address, and has a password (the card has it).
+      // Asked again on each click while the last answer said no (no game, or no PC game by address): the host may have
+      // ticked Friends on the PC game may join since (the owner's find of 21 December 2026: a second click did nothing).
       const n = ++pcJoin.attempt;
       pcJoin.state = 'busy', pcJoin.error = '', pcJoin.over = false;
       pcRedraw();
