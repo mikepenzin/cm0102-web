@@ -26,6 +26,8 @@
 #include "rules.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define PLAYER_SLOT 0xb77c7au        /* s16: the player slot that has the turn */
 #define PLAYER_MANAGER 0xb74c26u     /* per player slot, 0x300 bytes apart: the slot's human manager, 0 when none */
@@ -84,4 +86,25 @@ RT_WRAP(007f7920, get_compare_player)
         return;
     }
     o_007f7920();
+}
+
+/* The compare dialog's build 0x88c460 (opened with no players by the left bar's item 0x434 at 0x76340b and by the
+ * profile's Action at 0x888fee) reads the slot's manager [+0x39] and [+0x24] before it tests it for 0
+ * (0x88c496..0x88c4a3), and passes the first to the picture 0x41c250 and the name 0x53b640. With no manager these are
+ * guest 0x39 and 0x24, in the low page of the thread block (RT_FS_BASE 0), where the game uses only fs:[0] and the
+ * runtime offsets 0, 4, 8 and 0x18 (main.c). RECOMP_TEST_LOW_PAGE=1 (a test switch, tests/smoke/guest_profile_run.py
+ * --junk-low-page) puts other bytes there for that case, as a stray write could. */
+#define LOW_FROM 0x24u
+#define LOW_SIZE 0x19u               /* 0x24..0x3c: the two dwords at 0x24 and 0x39 */
+
+void o_0088c460(void);
+
+RT_WRAP(0088c460, compare_dialog_build)
+{
+    static int junk = -1;
+    if (junk < 0) junk = getenv("RECOMP_TEST_LOW_PAGE") && !strcmp(getenv("RECOMP_TEST_LOW_PAGE"), "1");
+    if (junk && net_session_hosting() &&
+        !rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u))
+        memset(g_mem + LOW_FROM, 0x5a, LOW_SIZE);
+    o_0088c460();
 }

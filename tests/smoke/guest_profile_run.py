@@ -3,11 +3,14 @@
 
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
-        [--no-masking]
+        [--no-masking] [--junk-low-page]
 
 --no-masking makes the host's game with the rule option "No attribute masking" on (settings.txt): every manager sees
 every attribute, and so does a guest with no manager. Check 3 then asks for no hidden attribute, and check 5 for the
 same profile with and without the manager.
+--junk-low-page gives the host RECOMP_TEST_LOW_PAGE=1: the bytes the compare dialog reads for a slot with no manager
+(guest 0x24..0x3c, see guest_profile.c) hold other values, as a stray write could leave them, and the checks must pass.
+The host also gets RECOMP_GUARD=1 (rt.c), so a read past the browser build's memory stops it, as it would the page.
 
 A LAN run of four games on this computer, with Online play off (no lobby), built on tests/smoke/dropin_run.py.
 Three cases (the owner's acceptance of 20 December 2026, review C216): a manager who dropped and reconnects (join2,
@@ -167,12 +170,15 @@ def main(argv):
         print(__doc__)
         return 2
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
-    shots, slow, no_masking = None, 1.0, False
+    shots, slow, no_masking, junk = None, 1.0, False, False
     rest = args[2:]
     while rest:
         k = rest.pop(0)
         if k == "--no-masking":
             no_masking = True
+            continue
+        if k == "--junk-low-page":
+            junk = True
             continue
         v = rest.pop(0) if rest else None
         if k == "--shots" and v:
@@ -197,7 +203,9 @@ def main(argv):
 
         def start(name, steps):
             settings = ["no_attribute_masking = on"] if no_masking and name == "host" else []
-            p, e = nr.start(program, game, work, name, dr.scaled(steps, slow), shots, 1, {}, online=False,
+            # RECOMP_GUARD=1: the host faults where the browser build's memory ends, as the browser would
+            env = {"RECOMP_TEST_LOW_PAGE": "1", "RECOMP_GUARD": "1"} if junk and name == "host" else {}
+            p, e = nr.start(program, game, work, name, dr.scaled(steps, slow), shots, 1, env, online=False,
                             settings=settings)
             procs.append((name, p, e))
             return p
