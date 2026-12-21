@@ -35,8 +35,9 @@ on Manager Status before its password), a new guest with no manager (join3), and
            - Action, Compare Players, Compare two chosen players: the profile's action 0x888260 asks the getter
              (0x888f20, 0x888f2f), finds no players and opens the compare dialog (0x888fee to 0x88c440). The dialog's
              build 0x88c460 reads the slot's manager [+0x39], [+0x24] (0x88c496..0x88c4a3) before any test of it:
-             with no manager that is guest memory 0x24..0x3c, which no game writes (Windows maps nothing below
-             0x10000), so both are 0 and the build draws no picture. It then asks the getter again (0x88c520,
+             with no manager that is guest memory 0x24..0x3c, in the guest's thread block (RT_FS_BASE 0), and the
+             wrap of 0x88c460 (guest_profile.c) gives the build zeros there, so it draws no picture
+             (--junk-low-page). It then asks the getter again (0x88c520,
              0x88c52f) and shows the original's "Can not compare players". Okay closes it.
            It waits while join3 plays, then goes back to Manager Status, clicks its old manager's row, types the
            password, opens the same player (the manager's own view at once) and compares from the Action again. It

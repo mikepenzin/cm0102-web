@@ -20,8 +20,9 @@
  * 0x87065e (in 0x870650) is not reached with 0: its only caller 0x7633f2 runs only when both players are set
  * (0x7633e1, 0x7633e5). The compare dialog 0x88c460, which both 0 results open (menu item 0x434 at 0x76340b, the
  * profile's Action at 0x888fee), reads the slot's manager [+0x39] and [+0x24] before it tests it (0x88c496..0x88c4a3):
- * with no manager that is guest memory 0x24..0x3c, which nothing writes (Windows maps nothing below 0x10000), so both
- * are 0 and the dialog draws no picture (tests/smoke/guest_profile_run.py, check 6). */
+ * with no manager that is guest memory 0x24..0x3c, in the guest's thread block (RT_FS_BASE 0), of which the runtime
+ * writes only offsets 0, 4, 8 and 0x18. The wrap of 0x88c460 below gives the build zeros there, so it draws no
+ * picture (tests/smoke/guest_profile_run.py, check 6, and --junk-low-page). */
 #include "win.h"
 #include "rules.h"
 
