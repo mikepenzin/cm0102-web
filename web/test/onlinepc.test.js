@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 import { createOnline } from '../online.mjs';
 import { signPass, signPcPass, createOnlinePass, verifyPcPass } from '../onlinepass.mjs';
 import { ARM_FAILS_PER_ADDRESS, ARM_SECONDS, ARM_SECONDS_MAX, ARM_SECONDS_MIN, ARMS_PER_ADDRESS, armSecondsOf, CONNS_PER_ADDRESS, FrameReader, HELLO_MAX, MAX_ADDRESSES,
-  createPcBridge, ipv4Of, parseProxyV1 } from '../onlinepc.mjs';
+  createPcBridge, FIRST_SCREEN_MS, FirstScreen, firstScreenMsOf, ipv4Of, parseProxyV1 } from '../onlinepc.mjs';
 
 const VECTORS = JSON.parse(readFileSync(new URL('../../tests/online/vectors/game-packets.json', import.meta.url), 'utf8'));
 const hex = (s) => Buffer.from(s, 'hex');
@@ -577,10 +577,10 @@ test('stage log: an armed connection\'s stages, silent or with a join block, and
     await until(() => c.closed, 'no host');
     await until(() => pcLines(lines).filter((l) => l.includes('closed')).length === 3, 'its line');
     const conn = pcLines(lines).filter((l) => l.includes('closed'));
-    assert.match(conn[0], /^online pc: connection proxy ok, arming ok, first silent, upgrade ok, closed by the game after \d+ ms$/);
-    assert.match(conn[1], /^online pc: connection proxy ok, arming ok, first hello, upgrade ok, closed by the game after \d+ ms$/);
+    assert.match(conn[0], /^online pc: connection proxy ok, arming ok, first silent, upgrade ok, screen none, stage relay, closed by the game after \d+ ms$/);
+    assert.match(conn[1], /^online pc: connection proxy ok, arming ok, first hello, upgrade ok, screen none, stage relay, closed by the game after \d+ ms$/);
     // Since the host wait (finding 1): its host stayed away for the whole wait.
-    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_away, closed after \d+ ms$/);
+    assert.match(conn[2], /^online pc: connection proxy ok, arming ok, first silent, upgrade host_away, screen none, stage reserved, closed after \d+ ms$/);
     clean(lines, g);
   } finally { s.stop(); }
 });
@@ -617,6 +617,129 @@ test('stage log: a connection the host wait ends says host_gone', async () => {
     await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false }, { Authorization: `Bearer ${g.hostToken}` });
     await until(() => pc.closed, 'turned off: closed');
     await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
-    assert.match(pcLines(lines).find((l) => l.includes('closed')), /upgrade host_gone, closed after \d+ ms$/);
+    assert.match(pcLines(lines).find((l) => l.includes('closed')), /upgrade host_gone, screen none, stage reserved, closed after \d+ ms$/);
   } finally { s.stop(); }
+});
+
+// --- The first screen (P0 · B of the owner's external plan of 20 December 2026, observation mode only) ---
+// A first screen is a complete reset packet (opcode 0, Display::process_command_packet) followed by a complete draw
+// packet (opcode 3), as tests/online/pc_live.mjs on codex/pc-join-coverage reads it. The bridge watches the host's
+// stream to the game with a few bytes of state, never changes it, and never closes a connection for it.
+const RESET = pkt(Buffer.from([0, 1, 2, 3])), DRAW = pkt(Buffer.concat([Buffer.from([3]), Buffer.alloc(40, 7)])), OTHER = pkt(Buffer.from([5, 9]));
+
+test('first screen: a reset then a draw, combined in one chunk or split byte by byte', () => {
+  const w = new FirstScreen();
+  assert.equal(w.push(Buffer.concat([OTHER, RESET, OTHER, DRAW])), true, 'combined');
+  assert.equal(w.done, true);
+  assert.equal(w.push(DRAW), false, 'once only');
+  const s = new FirstScreen(), all = Buffer.concat([RESET, DRAW]);
+  for (let i = 0; i < all.length; i++) assert.equal(s.push(all.subarray(i, i + 1)), i === all.length - 1, `byte ${i}`);
+});
+
+test('first screen: a draw with no reset before it is not one; a partial draw is not one', () => {
+  const w = new FirstScreen();
+  assert.equal(w.push(DRAW), false, 'draw without reset');
+  assert.equal(w.push(RESET), false);
+  assert.equal(w.push(DRAW.subarray(0, DRAW.length - 1)), false, 'the draw\'s last byte is missing');
+  assert.equal(w.stage, 'reset');
+  assert.equal(w.push(DRAW.subarray(DRAW.length - 1)), true, 'now whole');
+  const p = new FirstScreen();
+  assert.equal(p.push(RESET.subarray(0, 3)), false, 'a partial length');
+  assert.equal(p.push(Buffer.concat([RESET.subarray(3), DRAW])), true);
+});
+
+test('first screen: bounded memory, and a malformed length only stops the watch', () => {
+  const w = new FirstScreen();
+  const big = pkt(Buffer.concat([Buffer.from([0]), Buffer.alloc(49000)]));
+  for (let i = 0; i < big.length; i += 1000) { w.push(big.subarray(i, i + 1000)); assert.ok(w.held <= 4, 'holds at most a length'); }
+  assert.equal(w.stage, 'reset');
+  const bad = new FirstScreen();
+  assert.equal(bad.push(Buffer.from([0, 0, 0, 0, 3])), false);
+  assert.equal(bad.unreadable, true);
+  assert.equal(bad.push(Buffer.concat([RESET, DRAW])), false, 'no longer read');
+});
+
+test('first screen: a healthy join logs the time to it and its stage; the game gets every byte unchanged', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t), limits: { helloWaitMs: 20, firstScreenMs: 300 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    const pc = await s.game();
+    await until(() => h.texts.length === 1, 'joined');
+    const screen = Buffer.concat([RESET, OTHER, DRAW]);
+    // Split across relay messages, the cuts inside the lengths and the bodies.
+    for (const [a, b] of [[0, 2], [2, 7], [7, 20], [20, screen.length]]) { h.ws.send(Buffer.concat([Buffer.from([0]), screen.subarray(a, b)])); await sleep(5); }
+    await until(() => pc.got.length === screen.length, 'the screen');
+    assert.deepEqual(pc.got, screen, 'not one byte changed');
+    await sleep(400);
+    assert.equal(pc.closed, false);
+    assert.deepEqual(pcLines(lines).filter((l) => /not sent within/.test(l)), [], 'no deadline line');
+    pc.s.destroy();
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    assert.match(pcLines(lines).find((l) => l.includes('closed')),
+      /^online pc: connection proxy off, arming ok, first silent, upgrade ok, screen sent after \d+ ms, stage first_screen_sent, closed by the game after \d+ ms$/);
+    clean(lines, g);
+  } finally { s.stop(); }
+});
+
+test('first screen: past the deadline it is logged, the connection stays, and a late screen is still counted', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t), limits: { helloWaitMs: 20, firstScreenMs: 150 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    const pc = await s.game();
+    await until(() => h.texts.length === 1, 'joined');
+    h.ws.send(Buffer.concat([Buffer.from([0]), DRAW]));         // a draw with no reset: not a first screen
+    await until(() => pcLines(lines).some((l) => /not sent within/.test(l)), 'the deadline line');
+    assert.deepEqual(pcLines(lines).filter((l) => /not sent within/.test(l)), ['online pc: first screen not sent within 150 ms, stage relay (observed only)']);
+    assert.equal(pc.closed, false, 'observation only: never closed for it');
+    h.ws.send(Buffer.concat([Buffer.from([0]), RESET, DRAW]));  // a late frame
+    await until(() => pc.got.length === DRAW.length * 2 + RESET.length, 'it still reaches the game');
+    pc.s.write(pkt('CLICK 1'));
+    await until(() => h.bytes.length > 0, 'and the game still reaches the host');
+    pc.s.destroy();
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    assert.match(pcLines(lines).find((l) => l.includes('closed')), /upgrade ok, screen sent after (\d+) ms, stage first_screen_sent, closed by the game/);
+    assert.ok(Number(/screen sent after (\d+) ms/.exec(pcLines(lines).find((l) => l.includes('closed')))[1]) >= 150, 'the late time');
+    assert.equal(pcLines(lines).filter((l) => /not sent within/.test(l)).length, 1, 'one deadline line');
+    clean(lines, g);
+  } finally { s.stop(); }
+});
+
+test('first screen: the timer is cancelled by a close or a refusal, and frames after the close change nothing', async () => {
+  const lines = [];
+  const s = await start({ log: (t) => lines.push(t), limits: { helloWaitMs: 20, firstScreenMs: 200 } });
+  try {
+    const g = await s.register({ plainPc: true, pcAddress: true });
+    const h = await s.host(g.code, g.hostToken);
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    const a = await s.game();
+    await until(() => h.texts.length === 1, 'joined');
+    a.s.destroy();                                               // the game quits before any screen
+    await until(() => pcLines(lines).some((l) => l.includes('closed')), 'its line');
+    h.ws.send(Buffer.concat([Buffer.from([0]), RESET, DRAW]));  // late frames for a channel that is gone
+    await s.call('POST', `/v1/games/${g.code}/pc`, {});
+    h.ws.terminate();                                            // the next one is refused at once: PC friends turned off
+    await sleep(50);
+    await s.call('POST', `/v1/games/${g.code}/heartbeat`, { pcAddress: false }, { Authorization: `Bearer ${g.hostToken}` });
+    const b = await s.game();
+    await until(() => b.closed, 'refused');
+    await sleep(350);
+    const conn = pcLines(lines).filter((l) => l.includes('closed'));
+    assert.equal(conn.length, 2);
+    assert.match(conn[0], /upgrade ok, screen none, stage relay, closed by the game after \d+ ms$/);
+    assert.match(conn[1], /upgrade host_gone, screen none, stage reserved, closed after \d+ ms$/);
+    assert.deepEqual(pcLines(lines).filter((l) => /not sent within/.test(l)), [], 'cancelled: no deadline line');
+  } finally { s.stop(); }
+});
+
+test('first screen: CM_ONLINE_PC_FIRST_SCREEN_SECONDS, whole seconds from 5 to 120, 15 by default', () => {
+  assert.equal(FIRST_SCREEN_MS, 15000);
+  for (const [v, want] of [[undefined, 15000], ['', 15000], ['30', 30000], ['1', 5000], ['999', 120000], ['15s', 15000], [20, 20000]]) {
+    assert.equal(firstScreenMsOf(v), want, String(v));
+  }
 });
