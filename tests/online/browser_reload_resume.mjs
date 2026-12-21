@@ -64,7 +64,7 @@ async function openPage(name, path, level = 'legend') {
   await ctx.route('**/files.json', async (r) => {
     const res = await r.fetch();
     const body = await res.json();
-    await r.fulfill({ response: res, json: { ...body, online: relayBase } });
+    await r.fulfill({ response: res, json: { ...body, online: relayBase, yearInvite: false } });   // no year card before the start box (December)
   });
   const page = await ctx.newPage();
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[engine] ')) { lines.push(t.slice(9)); if (/lobby|net:|invite|relay|play:/.test(t)) console.log(`${name}: ${t.slice(9)}`); } });
