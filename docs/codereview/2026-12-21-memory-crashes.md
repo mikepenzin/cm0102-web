@@ -61,6 +61,25 @@ Checks run here (cmake + ninja, the original exe as input):
   not from the pool. Or count the pool as the draw did for a campaign drawn before this build. Test: a non-English game
   drawn with Russia in the pool and loaded with the new lookup keeps sizes 4/5 per group as drawn.
 
+### Fix agent answer (carried over by the reviewer from claude/memory-crashes 5c85f9c2)
+Fixed, as suggested: a drawn group gives its own team count (+0x3e, when +0x45 is set). Two things beyond the finding:
+- **Display only?** After the draw, yes: the table screen 0x492380, the Schedule tab 0x48d5c4, and the start-date look-up 0x48f38a,
+  which asks for group A only (always one of 4). Before the draw, no: a save from between the pool (0x9194cf) and the
+  draw (0x91a5db) holds the old pool, and the new count would have left one nation in no group. So before the draw the
+  size comes from the pool that the save holds (+0xf2).
+- **Run.** A Portuguese game of 2024 drawn by the old build with 51 nations, saved and loaded, every group table opened: with
+  the count, group J (5 teams) got 6 rounds; with the fix, 10.
+
+Test first: `season_wcq26_groups` (ctest) failed on both cases (a group of 5 answered 4; 54 places for 55 nations), and passes now.
+
+### Reviewer verdict (2026-12-21 23:43 UTC): Fixed
+Checked a292abad, with 5c85f9c2 as the head.
+- season_wcq26_groups (ctest): ok. With a35fecd1's season_wcq26.c it gives 5 FAIL lines.
+- A drawn group (F_STARTED +0x45 set) answers its own team count (+0x3e) when that is 4 or 5. Before the draw, the size
+  comes from the pool size +0xf2, which the save holds: written at 0x91b109 and read at 0x91ad13 (4 bytes, fwrite 0x945ce6
+  and fread 0x945bfe in the original). An older save that holds 0 falls back to europe_nations.
+- The author's further case is right: a save made between the pool and the draw needs the saved pool, not a new count.
+
 ## C228: the English names are forgotten after a load, not before, so a load can use the previous game's names
 - Commit: b0fbb79c (season_comps.c:844, season_lng_forget after o_00528540).
 - Where: database_load wrap, season_comps.c:838..849; season_gold_cup.c:714..728 (gold_make with loading set calls
@@ -76,3 +95,68 @@ Checks run here (cmake + ninja, the original exe as input):
 - Severity: P3.
 - Suggested fix: call season_lng_forget() before o_00528540() as well (keep the call after it). Test: the unit level,
   fill the cache, call forget at the start of the load path, and the next lookup reads the file again.
+
+### Fix agent answer (carried over by the reviewer from claude/memory-crashes 5c85f9c2)
+Fixed: `season_lng_forget()` also runs before `o_00528540()`. Test first: `season_lng_load` (ctest) runs the wrap of the load; it
+failed with "a load reads the English names of the game before it", and passes now.
+
+On question 5 (the empty place), which you left to my run: **the run shows that my earlier fix was not enough.** With one team
+missing, the original moves all four quarter-finals on by a day, every day. No fixture, no prize money, and the cup never
+ended (followed to February 2004). My earlier "played on and saved" was true of the game, not of the cup. Fixed in its own
+commit in `season_intl_copa.c`: the best team left over takes an open place; with fewer than 8 teams the other team is through
+with no match (L28). Test first: `season_copa_knockout`. The details are in docs/research/2026-12-21-memory-crashes.md, section
+1, "Fix 3". It is new code since your review, so please read it.
+
+### Reviewer verdict (2026-12-21 23:43 UTC): Fixed
+Checked b6b463a9: season_lng_forget() now runs before o_00528540() as well as after it (season_comps.c).
+- season_lng_load (ctest): ok. With a35fecd1's season_comps.c it gives 1 FAIL line.
+
+# Review of b8bee2e5 (a cup with a missing team), claude/memory-crashes at 5c85f9c2 (2026-12-21 23:43 UTC)
+
+Full review (game code). No findings.
+
+Run here:
+- season_copa_knockout (ctest): ok. With a35fecd1's season_intl_copa.c it gives 28 FAIL lines.
+- season_wcq26_groups and season_lng_load: ok (see the verdicts above).
+- Not run here (the author's): the game runs, same-save, lng_fit_run, test_crashguards, start.sav.
+
+Read in the original:
+- Cup start 0x51c800: it draws a round only when the round's tie +0x34 is 0 (0x51c859..0x51c86c).
+- The draw 0x51c410: it returns at once when +0x34 is set (0x51c44c..0x51c451). So the draw that leave_out_empty makes is
+  not dealt again by CUP_START.
+- The empty-entry test at 0x51c8a8..0x51c8be: an entry of -1 is passed over, and one with no club moves the date on
+  (0x51c9ab). This is what the author's run showed.
+
+The orchestrator's points:
+- **It runs only when a place is empty.**
+  - fill_places touches only club[k] == 0.
+  - leave_out_empty returns before the draw when no entry has a 0 club.
+  - So a cup whose groups are full is set up exactly as before (no extra draw, no extra random numbers).
+- **No team twice, no team meets itself.**
+  - fill_places leaves out any club already in another place.
+  - A tie with two empty sides takes side 1 of a tie that has both sides, never itself, and stops after one move.
+  - A walkover writes the team only into its own next-round slot: the first side when +8 is set, as process_fixture
+    0x51b414..0x51b472 does.
+  - The test covers 2 empty places, 4 teams (4 empty places, all in different ties) and a group of one.
+- **The same on every run.**
+  - fill_places has no randomness: points, goal difference and goals per match, with the first row kept on a tie.
+  - The only random step is the original's own cup draw, called once and in the same place as CUP_START would call it,
+    and only in the broken case.
+  - For online play, this is the same engine call on the same state, and the author's same-save against main passes.
+  - I did not run an online game.
+- **A walkover's money, history and news.**
+  - The team through has no match, so no pay for that round and no result line. Pay 0x522240 is reached for the matches
+    played (author's run: 6 times), and places 1 to 4 are given.
+  - The Gold Cup's own fund +0x28 is 0, in a full cup too.
+  - The team through gets no "won the quarter-final" news. That is acceptable for a cup that cannot be full.
+- **The semi-final after it.** The next round's slots start at -1 (map_fixture_tree, as the test models), and each is filled
+  by a walkover or by a match winner. The author's run played both semi-finals, the final and the third-place match.
+- **A save already stuck.**
+  - No live save can hold one. Main put a wrong club (bytes behind the table), not an empty place, into the
+    quarter-finals, and the next save stopped. Only a build with d33689d0 and without b8bee2e5 made the stopped state, and it
+    was never deployed.
+  - A live save from before the quarter-finals (short groups still playing) builds its knockout with this code at the end
+    of the groups, so it recovers.
+  - Nothing on load repairs a stopped cup, and nothing needs to.
+- **What can a player no longer see or do?** Nothing. A short cup now plays to its end, where before it stopped or crashed.
+  The bracket of a cup with an empty place is drawn at random by the original's draw, as the class did before slice 28c.
