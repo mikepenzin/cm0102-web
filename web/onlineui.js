@@ -777,6 +777,15 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   const notACode = (c) => c.length > 0 && !CODE_RE.test(c) && (c.length >= 8 || /[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/.test(c));
   let typedCode = CODE_RE.test(joinCode) ? joinCode : '';
   const codeError = () => t('That is not a game code: 8 letters and digits, as in the invite.');
+  // Enter in the code field joins as Join does, only once the field holds a code (the owner, 21 December 2026: the gate
+  // holds for Enter too; a half-typed code and Enter does nothing). keyboard.js stops a page field's keys at the window
+  // before the field's own listener, so the key comes here (onPageKey), as the tabs' Left and Right do.
+  onPageKey?.((e) => {
+    if (e.key !== 'Enter' || e.target?.id !== 'online-code') return;
+    e.preventDefault();
+    const c = codeOf(e.target.value);
+    if (CODE_RE.test(c)) joinCodeNow(c);
+  });
   function drawJoin() {
     if (!joinBody) return;
     const code = CODE_RE.test(typedCode) ? typedCode : '';
@@ -802,7 +811,6 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       joinCodeNow(c);
     };
     $('online-join').addEventListener('click', go);
-    $('online-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     $('online-code').addEventListener('input', () => {
       const before = CODE_RE.test(typedCode) ? typedCode : '';
       typedCode = codeOf($('online-code').value);

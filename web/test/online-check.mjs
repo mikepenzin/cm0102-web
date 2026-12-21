@@ -135,6 +135,13 @@ try {
     await p.waitForTimeout(1500);
     check('a running game: Join asks first (what is not saved is lost)', /not saved|last save/i.test(asked), asked);
     check('a running game: No keeps the page and its game', p.url() === before && await p.evaluate(() => Boolean(window.__fake)));
+    // Enter in the field with a valid code joins as Join does (asked first while a game runs).
+    let askedEnter = '';
+    p.once('dialog', (d) => { askedEnter = d.message(); d.dismiss(); });
+    await p.focus('#online-code');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(800);
+    check('a valid code: Enter in the field joins as Join does (asked first while a game runs)', /not saved|last save/i.test(askedEnter) && p.url() === before, askedEnter);
     await ctx.close();
   }
   // An invite is used once (invitenote.js; the owner, 17 December 2026: an old ?join= came back on every load of an app
@@ -950,8 +957,12 @@ try {
       check('Join a game, no code: Join and Join from the PC game off, "Type your friend\'s code first", no red line', empty.join === true && empty.pc === true && empty.need && !empty.error, JSON.stringify(empty));
       check('Join a game: the placeholder reads as an example, not a typed code', /^e\.g\. K7M2Q9RT$/.test(empty.placeholder ?? ''), empty.placeholder);
       await p.fill('#online-code', 'K7M2');
+      const urlBefore = p.url();
+      await p.focus('#online-code');
+      await p.keyboard.press('Enter');                   // the owner, 21 December 2026: Enter keeps the gate too
+      await p.waitForTimeout(300);
       const partial = await gate();
-      check('Join a game, half a code: still off, no red line yet', partial.join === true && partial.pc === true && !partial.error, JSON.stringify(partial));
+      check('Join a game, half a code and Enter: still off, no red line, nothing happens', partial.join === true && partial.pc === true && !partial.error && p.url() === urlBefore, JSON.stringify(partial));
       await p.fill('#online-code', 'not-a-code');
       const junk = await gate();
       check('Join a game, something that is not a code: off, with the red line', junk.join === true && junk.pc === true && junk.error, JSON.stringify(junk));
