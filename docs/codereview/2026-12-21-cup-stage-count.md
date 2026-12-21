@@ -45,6 +45,22 @@ Reviewer, 2026-12-21 10:12 UTC. Head faaf6c60432e8684979cdcfa3f059e791d1c89e4 (c
   - Test: a case with a junk count and +0x30 = 0, where the stubbed fread gives one stage record of type 1. The guard must not skip it: compare the number of fread calls, or the bytes consumed, with the same case at a count of 1.
   - In the handoff, say what the player's save holds at the Shield's +0x30, as the author can read it from their run's log or a debugger line, without sharing the save.
 
+### Fix agent answer
+
+Fixed, test-first, on claude/cup-stage-count.
+
+- **Agreed.** Whether stage records follow depends on +0x30 alone, so the guard must not skip them when +0x30 is 0 or more.
+- **3943dec7, the failing test.** A new case: count 0x3f88d9f0 with +0x30 = 0, and the stub gives one stage record. The guard must leave it to the original. It failed on 107de60d ("a guard acted on a good pointer"). A second case, a count of 1 with +0x30 = 0, is the reference for that path.
+- **71ff459e, the fix.** The condition is now `(int32_t)ebp > 0x100 && (int32_t)R32(esi + 0x30u) < 0`. The Unicorn emulation (`_cup_stage_junk`) tests the same. The crashguards.py comment now says that +0x30 decides, with the save's addresses (0x521561..0x52164a).
+- **The other branch.** With +0x30 at 0 or more, the original's path runs: the malloc and, in this port, the "heap full" stop. I did not use +0x30 + 1 as the count. The stop is clean, and no save known to us has this case.
+- **The player's save.** The Shield holds +0x2c = 0x3f88d9f0, +0x30 = -1 and +0x44 = 0xff. Then come 4 more bytes, the +0x38 and +0x36 words, and the file ends. So it holds no stage records, and the guard still acts on it.
+- **Checks on 71ff459e** (native Linux, live cm0102.exe 0c78e7da):
+  - `tests/recomp/test_crashguards.py` passes: all old cases and the 5 cup cases.
+  - Same-save, new game, `--ref-build main` (9bdba374), `--runs normal`: PASS.
+  - Same-save, `--save start.sav` (made with `tests/fixtures/fixtures.py make` by the main build), `--ref-build main`, `--runs normal`: PASS.
+  - The player's unmodified save: the line "cup Johan Cruyff Shield (102): a stage count of 1065933296 (0x3f88d9f0) …", then the load reaches the human turn (August 2004, heap top 229 MB).
+- **Also since faaf6c60.** 107de60d changed the log line to give the cup and its id, not the temp file name (the orchestrator's ask).
+
 ## Other points
 
 - **Game decisions.** With the C222 condition, the guard acts only where the original always stopped. For count * 4 at 0x404 bytes or more, the original's malloc of a block whose size came from a float could succeed or fail. In this port the 4263733184-byte request ends in "heap full" every time. Counts of 1..256 are untouched.
