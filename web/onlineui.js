@@ -197,14 +197,40 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // A numbered step (docs/superpowers/specs/2026-12-20-online-tabs-design.md, the owner's of 20 December 2026): Host a
   // game, Join a game and the friend's invite card. done: a check mark in place of its number; off: dimmed until the
   // step is reached (its controls still work: nothing a player could do before is held back).
-  const stepHtml = (id, n, title, body, { done = false, off = false } = {}) => `<li class="online-step${done ? ' done' : ''}${off ? ' off' : ''}" id="${id}">
-    <h4><span class="online-step-n" aria-hidden="true">${done ? '✓' : n}</span><span>${esc(title)}</span></h4>${body}</li>`;
+  // Its state shows (the owner's "step should be visibly detectable", 21 December 2026): 'current' (the step to do now:
+  // accent border, a filled number), 'done' (a check mark, calmer) or 'wait' (dimmed, with a line saying what it waits
+  // for). Only the step's look is dimmed: its controls work in every state (List my game in Open games and the rest
+  // may be set before the game is online). setStep changes a step drawn already, so a state follows at once.
+  const STEP_CLASS = { current: 'current', done: 'done', wait: 'off' };
+  const stepHtml = (id, n, title, body, { state = 'current', wait = '', waitId = '' } = {}) => `<li class="online-step ${STEP_CLASS[state]}" id="${id}" data-state="${state}" data-n="${n}">
+    <h4><span class="online-step-n" aria-hidden="true">${state === 'done' ? '✓' : n}</span><span>${esc(title)}</span></h4>
+    <p class="small online-step-wait"${waitId ? ` id="${waitId}"` : ''}${state === 'wait' && wait ? '' : ' hidden'}>${esc(wait)}</p>${body}</li>`;
+  function setStep(li, state, wait = '') {
+    if (!li) return;
+    li.classList.remove('current', 'done', 'off');
+    li.classList.add(STEP_CLASS[state]);
+    li.dataset.state = state;
+    li.querySelector('.online-step-n').textContent = state === 'done' ? '✓' : li.dataset.n;
+    const w = li.querySelector('.online-step-wait');
+    if (w) { w.hidden = !(state === 'wait' && wait); w.textContent = wait; }
+  }
   // A sentence with the address the PC game types, the address drawn large (one text, one placeholder).
   const withAddress = (text, address) => esc(text).replace(esc(address), `<span class="online-address" data-raw>${esc(address)}</span>`);
 
   // Host a game, in three steps: 1 start a network game (ticked once it is online), 2 invite your friends, 3 how your
   // friends join (in a browser; on the PC game by address, or with CM01/02.app Link). Every line of the former Host and
   // join tab is in a step; the Kick line under them.
+  // The invite counts as sent once Copy link, Copy code or Share was used for this hosting (online.js session): step 2
+  // is done then, and step 3 (how your friends join) is the current one.
+  let inviteSent = null;
+  function hostSteps(info = online.hostInfo()) {
+    const live = !info.offline && info.state === 2 && Boolean(info.code);
+    const sent = live && inviteSent === info.session;
+    const one = t('Waits for step 1: your game online.');
+    return [[live ? 'done' : 'current'], live ? [sent ? 'done' : 'current'] : ['wait', one],
+      live ? (sent ? ['current'] : ['wait', t('Waits for step 2: your invite sent (Copy or Share).')]) : ['wait', one]];
+  }
+  function applyHostSteps() { hostSteps().forEach(([st, w], i) => setStep($(`online-host-step-${i + 1}`), st, w)); }
   function hostHtml() {
     const a = access();
     if (a === 'phone-locked') return phoneLocked();
@@ -214,6 +240,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     const phoneLines = (phoneHost?.lines() ?? []).map((l, i) => `<p class="small${i === 0 ? ' online-phone-note' : ''}">${i === 0 ? `<b>${esc(l)}</b>` : esc(l)}</p>`).join('');
     const info = online.hostInfo();
     const live = !info.offline && info.state === 2 && Boolean(info.code);
+    const steps = hostSteps(info);
     let status = '';
     if (info.offline) status = `<p class="small bad">${esc(offlineText())}</p>`;
     else if (live) status = `<p class="small"><b>${esc(t('Your game is online.'))}</b></p>`;
@@ -241,9 +268,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     const phoneIntro = phone ? `<p class="small">${esc(t('Hosting from a phone is an experiment. Your friends play while this page stays open on your phone.'))}</p>` : '';
     return `<h3>${esc(t('Host a game'))}${early}${experimental}</h3>${phoneIntro}
       <ol class="online-steps" id="online-host-steps">
-        ${stepHtml('online-host-step-1', 1, t('Start a network game'), one, { done: live })}
-        ${stepHtml('online-host-step-2', 2, t('Invite your friends'), two, { off: !live })}
-        ${stepHtml('online-host-step-3', 3, t('How your friends join'), three, { off: !live })}
+        ${stepHtml('online-host-step-1', 1, t('Start a network game'), one, { state: steps[0][0] })}
+        ${stepHtml('online-host-step-2', 2, t('Invite your friends'), two, { state: steps[1][0], wait: steps[1][1] })}
+        ${stepHtml('online-host-step-3', 3, t('How your friends join'), three, { state: steps[2][0], wait: steps[2][1] })}
       </ol>
       ${live ? `<p class="small">${esc(t('To remove a player from your game: Bosman Edition Options, Network tab, Kick.'))}</p>` : ''}`;
   }
@@ -579,9 +606,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (!panel) return;
     panel.innerHTML = hostHtml();
     // C176: each button reads the live code when pressed; a window left open (focus inside, so not drawn again) may show an older one.
-    $('online-host-copy')?.addEventListener('click', () => { const i = hosted(); if (i) copyLink(inviteUrl(i.code), $('online-host-link'), $('online-host-copy')); });
-    $('online-host-copy-code')?.addEventListener('click', () => { const i = hosted(); if (i) copyCode(i.code, $('online-host-code'), $('online-host-copy-code')); });
-    $('online-host-share')?.addEventListener('click', () => { const i = hosted(); if (i) shareLink(i.code, inviteUrl(i.code), $('online-host-link')); });
+    const sent = (i) => { inviteSent = i.session; applyHostSteps(); };
+    $('online-host-copy')?.addEventListener('click', () => { const i = hosted(); if (i) { copyLink(inviteUrl(i.code), $('online-host-link'), $('online-host-copy')); sent(i); } });
+    $('online-host-copy-code')?.addEventListener('click', () => { const i = hosted(); if (i) { copyCode(i.code, $('online-host-code'), $('online-host-copy-code')); sent(i); } });
+    $('online-host-share')?.addEventListener('click', () => { const i = hosted(); if (i) { shareLink(i.code, inviteUrl(i.code), $('online-host-link')); sent(i); } });
     $('online-plain')?.addEventListener('change', (e) => {
       plainPc = e.target.checked;
       try { storage?.setItem(PLAIN_STORE, plainPc ? '1' : '0'); } catch { /* no storage */ }
@@ -642,10 +670,17 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     plain_not_allowed: t('This game does not take friends on the PC game now. Ask your friend to tick Friends on the PC game may join.'),
     host_gone: t('This game does not take friends on the PC game now. Ask your friend to tick Friends on the PC game may join.'),
   })[e] ?? (e === 'network' ? t('Online games are not available now, try again later.') : t('This game does not take friends on the PC game now.'));
+  // Join a game's and the card's step states: 1 done once there is a code; 2 current then (done while an arming is asked
+  // for or holds); 3 waits for Join from the PC game, current once it was clicked (its state line, a refusal included).
+  function joinSteps(code) {
+    const v = pcView(code), started = Boolean(code) && (v.state === 'busy' || v.state === 'armed' || Boolean(v.error) || v.over);
+    return [[code ? 'done' : 'current'], code ? [v.state === 'busy' || v.state === 'armed' ? 'done' : 'current'] : ['wait', t('Waits for step 1: your friend\'s code.')],
+      started ? ['current'] : ['wait', t('Waits for step 2: Join from the PC game.')]];
+  }
   // Step 2's PC box: the button (and the game password where the game has one).
   function pcChoiceHtml(p, code) {
     const v = pcView(code);
-    const off = v.state === 'busy' || v.coolUntil > Date.now();
+    const off = !CODE_RE.test(code) || v.state === 'busy' || v.coolUntil > Date.now();   // no code yet: off (the owner, 21 December 2026)
     const pw = v.game?.password && (v.state === 'password' || (v.state === 'busy' && !v.address));
     return `<div class="online-box" id="${p}-box"><b>${esc(t('On the PC game, on this PC'))}</b>
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
@@ -669,7 +704,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       <p class="small">${esc(t('No connection from the PC game in time? Use this page and the game on the same PC and internet connection, and click Join from the PC game just before you join.'))}</p>`
           : `<p class="small online-step-hint">${esc(t('Click Join from the PC game first. Then, within {n} minutes, in the PC game: Network Game, Join Network Game, type the address shown here and click Join.', { n }))}</p>`}
       ${link && linkHref ? `<p class="small"><a id="${p}-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link for Windows'))}</a></p>` : ''}`;
-    return stepHtml(`${p}-step-3`, 3, t('In the PC game, within {n} minutes', { n }), body, { off: !armed && !v.error && !v.over && v.state !== 'busy' });
+    const [st, w] = joinSteps(code)[2];
+    return stepHtml(`${p}-step-3`, 3, t('In the PC game, within {n} minutes', { n }), body, { state: st, wait: w });
   }
   // Draws the PC parts again where they show: the card (unless the friend closed it: C207) and the Join a game tab.
   function pcRedraw() {
@@ -732,26 +768,35 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // browser (Join) or on the PC game on this PC (Join from the PC game, where the relay names a PC address); 3 in the PC
   // game, within the arming's minutes.
   const joinBody = $('online-join-body');
-  let typedCode = '';
+  // The field's code: spaces anywhere and small letters are taken as the code (a code read out or pasted in two halves).
+  // From an invite link (?join=) the field starts with its code. Join and Join from the PC game stay off until the field
+  // holds a code, with a muted line saying why; the red line only for something typed that cannot be a code (a sign
+  // that is not in a code, or 8 characters or more that are not one), never for an empty or half-typed field (the
+  // owner's iPhone test of 21 December 2026: both buttons looked active and the red line showed under the placeholder).
+  const codeOf = (v) => String(v ?? '').replace(/\s+/g, '').toUpperCase();
+  const notACode = (c) => c.length > 0 && !CODE_RE.test(c) && (c.length >= 8 || /[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/.test(c));
+  let typedCode = CODE_RE.test(joinCode) ? joinCode : '';
+  const codeError = () => t('That is not a game code: 8 letters and digits, as in the invite.');
   function drawJoin() {
     if (!joinBody) return;
     const code = CODE_RE.test(typedCode) ? typedCode : '';
+    const bad = notACode(typedCode);
+    const steps = joinSteps(code);
     joinBody.innerHTML = `<h3>${esc(t('Join a game'))}</h3>
       <p class="small">${esc(t('Free, no account needed. Type the code from your friend\'s invite.'))}</p>
       <ol class="online-steps" id="online-join-pc">
         ${stepHtml('online-join-step-1', 1, t('Type your friend\'s code'), `<p class="small online-step-hint">${esc(t('Or open the link your friend sent you.'))}</p>
-          <p class="row"><input id="online-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="K7M2Q9RT" value="${esc(typedCode)}" data-raw></p>
-          <p class="small bad" id="online-join-error" hidden></p>`, { done: Boolean(code) })}
+          <p class="row"><input id="online-code" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t('e.g. {code}', { code: 'K7M2Q9RT' }))}" value="${esc(typedCode)}" data-raw></p>
+          <p class="small bad" id="online-join-error"${bad ? '' : ' hidden'}>${bad ? esc(codeError()) : ''}</p>`, { state: steps[0][0] })}
         ${stepHtml('online-join-step-2', 2, t('Choose where you play'), `<div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
-          <p class="row"><button type="button" class="primary" id="online-join">${esc(t('Join'))}</button></p></div>
-          <div id="online-join-pc-slot">${joinPcBoxHtml(code)}</div>`, { off: !code })}
+          <p class="row"><button type="button" class="primary" id="online-join"${code ? '' : ' disabled'}>${esc(t('Join'))}</button></p></div>
+          <div id="online-join-pc-slot">${joinPcBoxHtml(code)}</div>`, { state: steps[1][0], wait: steps[1][1], waitId: 'online-join-need-code' })}
         <div id="online-join-step-3-slot">${pcInfo ? pcStepThreeHtml('online-join-pc', code, { link: true }) : ''}</div>
       </ol>`;
     const go = () => {
-      const c = String($('online-code').value).trim().toUpperCase();
+      const c = codeOf($('online-code').value);
       if (!CODE_RE.test(c)) {
-        $('online-join-error').hidden = false;
-        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        if (c) { $('online-join-error').hidden = false; $('online-join-error').textContent = codeError(); }
         return;
       }
       joinCodeNow(c);
@@ -760,12 +805,13 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     $('online-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     $('online-code').addEventListener('input', () => {
       const before = CODE_RE.test(typedCode) ? typedCode : '';
-      typedCode = String($('online-code').value).trim().toUpperCase();
+      typedCode = codeOf($('online-code').value);
       const now = CODE_RE.test(typedCode) ? typedCode : '';
-      $('online-join-step-1').classList.toggle('done', Boolean(now));
-      $('online-join-step-1').querySelector('.online-step-n').textContent = now ? '✓' : '1';
-      $('online-join-step-2').classList.toggle('off', !now);
-      $('online-join-error').hidden = true;
+      $('online-join').disabled = !now;
+      applyJoinSteps();
+      const bad = notACode(typedCode);
+      $('online-join-error').hidden = !bad;
+      $('online-join-error').textContent = bad ? codeError() : '';
       if (now !== before) drawJoinPc();
     });
     wireJoinPc();
@@ -777,6 +823,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
       <a id="online-join-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link'))}</a></p></div>` : '';
   }
+  function applyJoinSteps() {
+    const code = CODE_RE.test(typedCode) ? typedCode : '';
+    joinSteps(code).slice(0, 2).forEach(([st, w], i) => setStep($(`online-join-step-${i + 1}`), st, w));
+  }
   function drawJoinPc() {
     if (!$('online-join-pc-slot')) return;
     const code = CODE_RE.test(typedCode) ? typedCode : '';
@@ -784,14 +834,14 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     $('online-join-pc-slot').innerHTML = joinPcBoxHtml(code);
     $('online-join-step-3-slot').innerHTML = pcInfo ? pcStepThreeHtml('online-join-pc', code, { link: true }) : '';
     if (pw && $('online-join-pc-password')) $('online-join-pc-password').value = pw;
+    applyJoinSteps();
     wireJoinPc();
   }
   function wireJoinPc() {
     const goPc = () => {
-      const c = String($('online-code')?.value ?? '').trim().toUpperCase();
+      const c = codeOf($('online-code')?.value);
       if (!CODE_RE.test(c)) {
-        $('online-join-error').hidden = false;
-        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        if (c) { $('online-join-error').hidden = false; $('online-join-error').textContent = codeError(); }
         $('online-code').focus();
         return;
       }
@@ -825,10 +875,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     card.innerHTML = `<button type="button" class="x" id="online-invite-close" aria-label="${esc(t('Close'))}">×</button>
       <p><b>${esc(t('You are joining a friend\'s online game ({code}).', { code: joinCode }))}</b></p>
       ${byAddress ? `<ol class="online-steps" id="${p}">
-        ${stepHtml('online-invite-step-1', 1, t('Type your friend\'s code'), `<p class="small">${esc(t('Code: {code}', { code: joinCode }))}</p>`, { done: true })}
+        ${stepHtml('online-invite-step-1', 1, t('Type your friend\'s code'), `<p class="small">${esc(t('Code: {code}', { code: joinCode }))}</p>`, { state: 'done' })}
         ${stepHtml('online-invite-step-2', 2, t('Choose where you play'), `${cardArmedOnce ? '' : `<div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
           <p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p></div>`}
-          ${pcChoiceHtml(p, joinCode)}`)}
+          ${pcChoiceHtml(p, joinCode)}`, { state: joinSteps(joinCode)[1][0] })}
         ${pcStepThreeHtml(p, joinCode)}
       </ol>` : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
       ${linkHref ? `<p class="small">${esc(byAddress ? t('Or get CM01/02.app Link for Windows:') : t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}

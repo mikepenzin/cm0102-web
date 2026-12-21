@@ -1842,4 +1842,9 @@ export default {
   "Or open the link your friend sent you.": "Oppure apri il link che ti ha mandato il tuo amico.",
   "Choose where you play": "Scegli dove giochi",
   "Here, in this browser": "Qui, in questo browser",
+  "e.g. {code}": "es. {code}",
+  "Waits for step 1: your game online.": "In attesa del passo 1: la tua partita online.",
+  "Waits for step 2: your invite sent (Copy or Share).": "In attesa del passo 2: il tuo invito inviato (Copia o Condividi).",
+  "Waits for step 1: your friend's code.": "In attesa del passo 1: il codice del tuo amico.",
+  "Waits for step 2: Join from the PC game.": "In attesa del passo 2: Entra dal gioco per PC.",
 };

@@ -1842,4 +1842,9 @@ export default {
   "Or open the link your friend sent you.": "Eller åpne lenken vennen din sendte deg.",
   "Choose where you play": "Velg hvor du spiller",
   "Here, in this browser": "Her, i denne nettleseren",
+  "e.g. {code}": "f.eks. {code}",
+  "Waits for step 1: your game online.": "Venter på steg 1: spillet ditt på nett.",
+  "Waits for step 2: your invite sent (Copy or Share).": "Venter på steg 2: invitasjonen din sendt (Kopier eller Del).",
+  "Waits for step 1: your friend's code.": "Venter på steg 1: koden til vennen din.",
+  "Waits for step 2: Join from the PC game.": "Venter på steg 2: Bli med fra PC-spillet.",
 };

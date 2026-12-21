@@ -2362,7 +2362,17 @@ them and sends clicks. In the browser the network under it is new:
   locked line, or the Link route); the Kick line under them. A step not reached yet is dimmed; its controls still work.
   Join a game: 1 Type your friend's code, 2 Choose where you play (Here, in this browser: Join; On the PC game, on this
   PC: Join from the PC game, with the game password where the game has one), 3 In the PC game, within the arming's
-  minutes. The invite card of a link (`?join=`) uses Join a game's steps and words. Settings has no Online tab any more
+  minutes. Join and Join from the PC game stay off until the field holds a code (spaces and small letters are taken),
+  with "Waits for step 1: your friend's code." by them; the field starts with the code of an invite link; the red "That is
+  not a game code" line shows only for something typed that cannot be one, never for an empty or half-typed field, and
+  the placeholder reads "e.g. K7M2Q9RT" (the owner's iPhone test of 21 December 2026). The invite card of a link
+  (`?join=`) uses Join a game's steps and words. Each step shows its state, live (the owner's "step should be visibly
+  detectable", 21 December 2026; `data-state` on each step): current (accent border, a filled number), done (a check
+  mark, calmer) or waiting (dimmed, dashed, with a line saying what it waits for: "Waits for step 1: your game online",
+  "Waits for step 2: your invite sent (Copy or Share)", "Waits for step 1: your friend's code", "Waits for step 2: Join
+  from the PC game"). Host a game: step 2 is current once the game is online and done once Copy link, Copy code or
+  Share was used; step 3 current then. Only a step's look is dimmed: List my game in Open games, the players, the
+  nickname and Friends on the PC game may join can be set before the game is online, as before. Settings has no Online tab any more
   (the owner, 16 December 2026: the Online button is the one place). What's new's Show me for `online-play` opens Host
   a game. The window opens on Open games, on Host a game while hosting, or on Host a game for a player for whom Open
   games is locked.

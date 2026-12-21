@@ -1842,4 +1842,9 @@ export default {
   "Or open the link your friend sent you.": "Of open de link die je vriend je stuurde.",
   "Choose where you play": "Kies waar je speelt",
   "Here, in this browser": "Hier, in deze browser",
+  "e.g. {code}": "bijv. {code}",
+  "Waits for step 1: your game online.": "Wacht op stap 1: je spel online.",
+  "Waits for step 2: your invite sent (Copy or Share).": "Wacht op stap 2: je uitnodiging verstuurd (Kopiëren of Delen).",
+  "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
+  "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
 };
