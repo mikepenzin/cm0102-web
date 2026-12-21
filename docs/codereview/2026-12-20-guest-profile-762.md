@@ -110,6 +110,72 @@ test is c99f5e2a.
   - `dropin_run.py`: PASS. Its Mac-only `sips` PNG step was stubbed.
   - Not run: prematch.sav and `--match`, because prematch.sav isn't in this container.
 
+### Reviewer verdict (2026-12-21 00:43 UTC): Fixed
+
+Checked claude/guest-profile-762 c99f5e2ad1c778061cecb9c50fcc8565c7ec8305 (c4ea0ba1 test, ec82c5b6 fix, c99f5e2a the
+rule-option test, after b8468e1f). I read the diff and the original code; I didn't run anything here (see the end).
+
+- **The original.**
+  - 0x543440 (0x543440..0x5434cf): it checks the attribute is in 1..0x1f (0x54345c/0x543461; outside that range,
+    the error box at 0x5434d0) and reads masking [0x9cc270]. With no fog map for the viewer (0x5afde0, 0x543485), it
+    returns the true value via 0x543540. Otherwise it asks 0x543280 (0x5434a1) and returns 0xf9 for a hidden one
+    (0x5434c6).
+  - The wrap in uncap.c uses the same 1..0x1f range, so the error box stays the original's.
+- **1. Single player and slots with a manager are unchanged.**
+  - guest_knows_nothing() returns 0 first on `!net_session_hosting()`, then on a manager on the slot, before any other
+    read. Both wraps then call the original as before.
+  - no_masking.c only reorders its tests: with the rule on, it still returns 1 before anything else.
+  - picker.c gives the old answer, `!viewer` → 1, whenever guest_knows_nothing() is 0.
+  - The added cost on these hot paths is one call and two reads.
+  - Who calls the wrapped functions:
+    - 0x543280 has 8 calls: 0x45c74c (club_screen_draw_squad_tab 0x456900), 0x48667a/0x4866a8 (the squad sort's
+      qsort comparator 0x486620), 0x5434a1 (0x543440), 0x808054 (search filters 0x808000), 0x80e091/0x81a279/0x81a2b1
+      (search screens).
+    - 0x543440 has 9, all in the staff screens (0x87746f..0x879afc in 0x870700, and 0x87a754).
+    - All of these are screens, so returning 0 or 0xf9 for any viewer while the turn's slot has no manager can't
+      change the game's results. That the wrap ignores the viewer only makes "never another manager's knowledge"
+      stricter.
+- **2. The rule and the option.**
+  - With "No attribute masking" on, no_masking.c returns 1, and guest_knows_nothing() is 0, so uncap.c and picker.c
+    run the original: the guest, like every manager, sees every attribute.
+  - With the game's masking off, or no fog table, guest_knows_nothing() is 0 and the original shows everything, as
+    0x5432af and 0x543470 do for every manager.
+  - With masking on and the rule off, the guest sees level 0: "-" everywhere, and the public fields as before.
+  - Taking or resuming a manager makes the slot's manager non-zero, so the next screen goes back to the original at
+    once.
+- **3. The compare dialog's read of [0+0x39] and [0+0x24] in the browser build.**
+  - In the browser build a guest address is the wasm memory address: host/web.c says so in its header comment, and
+    `rt_web_memory` returns 0 (web.c:97..125).
+  - The low page is the guest's own TEB: `RT_FS_BASE 0u` (rt.h:28), in both builds. So the comment in
+    guest_profile.c, "Windows maps nothing below 0x10000", is wrong for this runtime, though its conclusion holds:
+    - main.c:183..186 writes only TEB offsets 0, 4, 8 and 0x18. No other runtime code writes a constant address below
+      0x10000.
+    - The game itself uses fs: only at fs:[0] (5006 uses in the disassembly; the other "fs:" lines are data read as
+      code).
+    - The browser build's own data, C stack and malloc heap start at GLOBAL_BASE 0x01000000 (web/web.cmake:25/40,
+      checked at start by rt_web_memory).
+    - web.cmake sets no ASSERTIONS/STACK_OVERFLOW_CHECK. Even with them, Emscripten's stack cookie at address 0 would
+      lie in bytes 0..3, not 0x24..0x3c.
+    - wasm memory starts zero-filled.
+  - So 0x24..0x27 and 0x39..0x3c read 0 in the browser, as natively, and the dialog draws no picture. No finding.
+  - The one way it could differ, in both builds alike: a guest write through a null pointer at offset 0x24..0x3f
+    earlier in the run. On Windows that would have crashed the original first.
+  - The comment would be better saying that the low page is the guest TEB, of which the runtime writes only
+    0, 4, 8 and 0x18.
+- **The owner's acceptance points**, as the code reads:
+  - public fields shown;
+  - "-" per the masking settings;
+  - no manager's knowledge, the host's included;
+  - both compare routes lead to the same dialog (0x76340b, 0x888fee → 0x88c440);
+  - visibility back at once with a manager;
+  - no host box from the profile (the 762 wrap) or Compare (the dialog's reads are 0; 0x87065e and 0x888f56 are not
+    reached with 0, see above).
+  - The three cases (a new guest, a disconnected manager, a returning manager) are in guest_profile_run.py, per the
+    answer.
+- **Not run here.** guest_profile_run.py and dropin_run.py don't run in this container: the host never reaches
+  Manager Status, as found in the first review. The smoke runs (main FAIL 15, 82c8cbe FAIL 1, the fix PASS,
+  `--no-masking` PASS) and same-save start.sav and new game (`--ref-build` main, PASS) are the author's.
+
 ## Notes (not findings of this change)
 
 - **The compare dialog with no manager (pre-existing, for the author's open point 2).** 0x88c460 reads
