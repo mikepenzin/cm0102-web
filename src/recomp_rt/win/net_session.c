@@ -142,8 +142,10 @@ void net_web_online_saved(int saved, const char *online, const char *career);
 /* A browser host's save at the screen loop's poll, for the page (the online save, and the save on leaving the page): its
  * number, kind and time in one line of the engine log, and what the original's two callers of save_game_data do when it
  * ends (docs/investigations/online-save-screen-stall.md; read from cm0102.exe 3.9.68 on 21 December 2026):
- * - Saved: ScreenManager::redraw_screen 0x802d00, thiscall (all channels, remote only) on 0xb74450 with (1, 0), as the
- *   Auto Save (0x7617e4..0x7617ec) and Save Game (0x76286e..0x762877) do. The save sends its progress box to every
+ * - Saved: ScreenManager::redraw_screen 0x802d00, thiscall on 0xb74450 with (1, 0): every active channel, the host's own
+ *   included (its loop 0x802dcb..0x802e9b sends the packet to a remote channel, 0x802e1d, and plays it here for a local
+ *   one, 0x802e05, as the second argument is 0). The Auto Save (0x7617e4..0x7617ec) and Save Game (0x76286e..0x762877)
+ *   do the same. The save sends its progress box to every
  *   channel (0x802f80 with channel -1, 0x82e73f and 36 more; its loop 0x80323c..0x803308): the host's screen and each
  *   other human manager's. The box (0x5e76f0) darkens the whole screen once (0x55f2c0) and draws "Saving game data"
  *   straight onto it, no widget of the screen, and its packet (opcode 7, 0x567013) clears the Display's flag +0x12f551,
