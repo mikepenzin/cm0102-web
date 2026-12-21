@@ -945,6 +945,14 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     }
     return copyLink(url, field);
   }
+  // C224: where the browser cannot copy (or refuses to), Copy only selects the link or the code, and the host copies it
+  // by hand: a copy whose selection is inside the hosting's link or code counts as the invite sent, for that hosting.
+  document.addEventListener('copy', () => {
+    const i = hosted(), sel = getSelection?.();
+    if (!i || !sel || sel.isCollapsed || !String(sel).trim()) return;
+    const inside = (node) => ['online-host-link', 'online-host-code'].some((id) => $(id)?.contains(node));
+    if (inside(sel.anchorNode) && inside(sel.focusNode) && inviteSent !== i.session) { inviteSent = i.session; applyHostSteps(); }
+  });
   function syncHostCard() {
     const info = hosted();
     onlineBtn?.classList.toggle('hosting', Boolean(info));

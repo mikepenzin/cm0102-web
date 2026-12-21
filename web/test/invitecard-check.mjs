@@ -147,6 +147,24 @@ try {
   await host.p.evaluate(() => window.__shareDone());
   await host.p.waitForTimeout(400);
   check('Host a game: a share that ends after the host started another hosting does not mark the new one', await step2() === 'current', await step2());
+  // C224: where the browser cannot copy, Copy selects the text and the host copies it by hand: that copy counts; a copy
+  // of anything else in the window does not.
+  await host.p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) }));
+  const handCopy = (id) => host.p.evaluate((i) => {
+    const el = document.getElementById(i), r = document.createRange();
+    r.selectNodeContents(el); getSelection().removeAllRanges(); getSelection().addRange(r);
+    el.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true }));
+  }, id);
+  await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(300);
+  const beforeHand = await step2();
+  await handCopy('online-host-step-1');
+  await host.p.waitForTimeout(300);
+  check('C224: a copy of anything else in the window does not count', beforeHand === 'current' && await step2() === 'current', `${beforeHand} -> ${await step2()}`);
+  await handCopy('online-host-link');
+  await host.p.waitForTimeout(300);
+  check('C224: a refused copy selects the link; the host\'s own copy of it marks step 2 done', await step2() === 'done', await step2());
+  await host.p.evaluate(() => { delete navigator.clipboard.writeText; const o = window.Module.cmOnline; o.hostInfo = () => ({ ...window.__realHostInfo2(), session: window.__realHostInfo2().session + 2000 }); });
   await setShare(host.p, 'ok');
   await host.p.click('#online-host-share');
   await host.p.waitForTimeout(400);
