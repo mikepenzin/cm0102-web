@@ -2553,7 +2553,12 @@ them and sends clicks. In the browser the network under it is new:
   pagehide ends the game at once (C145). With it, while the game is open online: every 5 minutes (the first ask at
   once) the page asks the game for the online save, which the engine writes at the next human turn as
   `<career> (online).sav` beside the career's own save and never over it (`win/net_session.c` `save_online`; Save Game's
-  name and Exit Game's "Save Game Before Exit" are kept as they were). At pagehide (a reload or a closed tab: the
+  name and Exit Game's "Save Game Before Exit" are kept as they were). After a save the engine draws the screen of the host
+  and of every friend again, as the original does after its own saves: its box "Saving game data" otherwise stays until
+  the next screen, and a friend's game takes no click under it (docs/investigations/online-save-screen-stall.md). Each
+  save writes one line in the engine log (its number, result, time and how many friends' channels) and two in the page's
+  (the time from the ask, and until the browser's storage has it); a save that failed is told to the page as failed.
+  `tests/online/browser_online_save.mjs` checks it with the real engine. At pagehide (a reload or a closed tab: the
   browser does not say which) the page keeps a note (`cm0102-online-resume`) and closes the relay socket with 4005
   and no DELETE; the relay holds the game 5 minutes (`RELOAD_HOLD_SECONDS`), also with no friend, and friends get
   `{"t":"away"}` then `{"t":"reload"}` ("The host's page reloaded or closed"). The next page offers "Resume your

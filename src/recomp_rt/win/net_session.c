@@ -139,6 +139,73 @@ void net_web_saved(int saved);
 int net_web_online_save_asked(void);
 void net_web_online_saved(int saved, const char *online, const char *career);
 
+/* A browser host's save at the screen loop's poll, for the page (the online save, and the save on leaving the page): its
+ * number, kind and time in one line of the engine log, and what the original's two callers of save_game_data do when it
+ * ends (docs/investigations/online-save-screen-stall.md; read from cm0102.exe 3.9.68 on 21 December 2026):
+ * - Saved: ScreenManager::redraw_screen 0x802d00, thiscall (all channels, remote only) on 0xb74450 with (1, 0), as the
+ *   Auto Save (0x7617e4..0x7617ec) and Save Game (0x76286e..0x762877) do. The save sends its progress box to every
+ *   channel (0x802f80 with channel -1, 0x82e73f and 36 more; its loop 0x80323c..0x803308): the host's screen and each
+ *   other human manager's. The box (0x5e76f0) darkens the whole screen once (0x55f2c0) and draws "Saving game data"
+ *   straight onto it, no widget of the screen, and its packet (opcode 7, 0x567013) clears the Display's flag +0x12f551,
+ *   without which a joiner's loop polls no input (0x7fdef1). Only a new screen or the redraw's packet (opcode 9,
+ *   0x567439) draws the screen again and sets the flag: with neither, the box stays, however long the players wait.
+ * - Not saved (0): the flags of a file that could not be opened (0xdd7134, set at 0x82f6cd) or written (0xdd7138, at
+ *   0x82f6ec) are read and cleared, as at 0x76180a..0x761848: left set, a later save would show the wrong box. The page
+ *   hears of the failure in place of the original's box, and the screen is drawn again too.
+ * 1 when save_game_data returned 1, else 0. */
+#define SCREEN_MANAGER 0xb74450u
+#define REDRAW_SCREEN 0x00802d00u
+#define SAVE_NOT_OPENED 0xdd7134u
+#define SAVE_NOT_WRITTEN 0xdd7138u
+#define SLOW_SAVE_MS 10000u         /* the line says so: a big career takes a few seconds */
+static uint64_t save_over_at;       /* the end of the last save, until the host's next poll */
+
+static int web_save(uint32_t path, const char *kind)
+{
+    static unsigned number;
+    uint64_t start = hn_ms();
+    fprintf(stderr, "recomp: net: %s: saving %s\n", kind, (const char *)g_mem + path);
+    uint32_t args[2] = {path, SAVE_FLAGS};
+    uint32_t r = rt_callback(SAVE_GAME, 2, args);
+    if (rt_unwinding) return 0;
+    uint64_t saved_at = hn_ms();
+    const char *why = "";
+    if (r != 1) {
+        why = rd32(g_mem, SAVE_NOT_OPENED) ? ", the file could not be opened" :
+              rd32(g_mem, SAVE_NOT_WRITTEN) ? ", the file could not be written" : ", no reason given";
+        wr32(g_mem, SAVE_NOT_OPENED, 0);
+        wr32(g_mem, SAVE_NOT_WRITTEN, 0);
+    }
+    int channel = (int16_t)rd16(g_mem, 0xb77c7au), others = 0;       /* CURRENT_CHANNEL below; channel 0 is the host */
+    for (uint32_t ch = 1; ch < 16; ch++) others += (int16_t)rd16(g_mem, 0xb77c5au + ch * 2) > 0;
+    Cpu saved = cpu;
+    cpu.ecx = SCREEN_MANAGER;
+    uint32_t redraw[2] = {1, 0};
+    rt_callback(REDRAW_SCREEN, 2, redraw);
+    if (rt_unwinding) return 0;
+    cpu = saved;
+    save_over_at = hn_ms();
+    fprintf(stderr, "recomp: net: %s ended (result %u%s): save %u, %llu ms%s, screens drawn again in %llu ms, channel %d, "
+            "%d other channels\n", kind, r, why, ++number, (unsigned long long)(saved_at - start),
+            saved_at - start >= SLOW_SAVE_MS ? " (slow)" : "", (unsigned long long)(save_over_at - saved_at), channel, others);
+    return r == 1;
+}
+
+/* The host's first poll after a save: its input is read again. A line only when that took a second or more. */
+static void web_save_over(void)
+{
+    uint64_t ms = save_over_at ? hn_ms() - save_over_at : 0;
+    save_over_at = 0;
+    if (ms >= 1000) fprintf(stderr, "recomp: net: the host's input came back %llu ms after the save\n", (unsigned long long)ms);
+}
+
+/* The save on leaving the page: the career's own file, as the host's quit saves it. */
+static int save_left_page(void)
+{
+    uint32_t path = save_path();
+    return path && web_save(path, "the host's save on leaving the page");
+}
+
 /* The online save of a browser host (features.js online-reload-pause; docs/specs/2026-12-16-online-reload-pause.md):
  * the same save as the host's quit (save_game_data 0x82e430, the Auto Save's flags 0x16, the path of _makepath 0x945b13
  * with the save folder of the game options + 0xf), under the name "<game> (online)" (leave_save.c online_save_names),
@@ -165,19 +232,18 @@ static void save_online(void)
     g_mem[out + 0x1ff] = 0;
     ExitAsk ask;
     exit_ask_keep(g_mem, &ask);
-    fprintf(stderr, "recomp: net: the host's online save: saving %s\n", (const char *)g_mem + out);
-    uint32_t args[2] = {out, SAVE_FLAGS};
-    uint32_t r = rt_callback(SAVE_GAME, 2, args);
+    int saved = web_save(out, "the host's online save");
+    if (rt_unwinding) return;
     exit_ask_put(g_mem, &ask);
     if (strcmp((const char *)g_mem + options + 0x113, game)) memcpy(g_mem + options + 0x113, game, strlen(game) + 1);
-    fprintf(stderr, "recomp: net: the host's online save ended (result %u)\n", r);
-    net_web_online_saved(1, online, career);
+    net_web_online_saved(saved, online, career);
 }
 #endif
 
 int net_session_screen_idle(void)
 {
 #ifdef __EMSCRIPTEN__
+    web_save_over();
     /* A host in a browser that left the page (switched apps on a phone, docs/research/2026-12-14-browser-online-play.md,
      * section 10): the same save as a host's quit, at the same poll, and the game goes on. Single-player never gets
      * here with an ask: the page asks only while this game hosts, and leave_save_may() checks it again. Only inside the
@@ -190,7 +256,7 @@ int net_session_screen_idle(void)
      * call 0x82e430` at 0x7617d5..0x7617d8, cdecl (`add esp, 0x1c` at 0x7617dd pops both calls' arguments). */
     if (!quit_asked && net_web_save_asked())
         net_web_saved(leave_save_may(net_session_hosting(), turns, season_game_on() && !rt_unwinding, in_turn) &&
-                      save_now("left the page"));
+                      save_left_page());
     /* The online save (above): its ask is taken only where the game may save, so it waits for the human turn. */
     if (!quit_asked && leave_save_may(net_session_hosting(), turns, season_game_on() && !rt_unwinding, in_turn) &&
         net_web_online_save_asked())
