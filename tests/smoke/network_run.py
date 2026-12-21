@@ -319,7 +319,8 @@ def check_address(check, watch):
     check(not lost, lost or f"the test address {watch.address} stayed for the whole run")
 
 
-def start(program, game, work, name, steps, shots, slow=1, env_extra=None, online=True, args=()):
+def start(program, game, work, name, steps, shots, slow=1, env_extra=None, online=True, args=(), settings=()):
+    """settings: more lines of the game's settings.txt (guest_profile_run.py --no-masking)."""
     user = os.path.join(work, name)
     os.makedirs(user)
     display = DISPLAYS["host" if name == "host" or name.endswith("-host") else "join"]   # errors_run.py: "lost-host"
@@ -327,6 +328,8 @@ def start(program, game, work, name, steps, shots, slow=1, env_extra=None, onlin
         f.write(f"display = {display}\n")
         if not online:
             f.write("online_play = off\n")
+        for line in settings:
+            f.write(line + "\n")
     steps = smoke_run.scaled_steps(display, shots, steps)
     if slow != 1:   # --slow: every step time and wait limit (120 s by default) times this factor
         steps = [f"{s} {int(120000 * slow)}" if s.startswith("wait") else

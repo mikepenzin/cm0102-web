@@ -3,6 +3,11 @@
 
 Usage:
     python3 tests/smoke/guest_profile_run.py <cm0102_recomp> <game folder> [--shots <folder>] [--slow k]
+        [--no-masking]
+
+--no-masking makes the host's game with the rule option "No attribute masking" on (settings.txt): every manager sees
+every attribute, and so does a guest with no manager. Check 3 then asks for no hidden attribute, and check 5 for the
+same profile with and without the manager.
 
 A LAN run of four games on this computer, with Online play off (no lobby), built on tests/smoke/dropin_run.py.
 Three cases (the owner's acceptance of 20 December 2026, review C216): a manager who dropped and reconnects (join2,
@@ -162,10 +167,14 @@ def main(argv):
         print(__doc__)
         return 2
     program, game = os.path.abspath(args[0]), os.path.abspath(args[1])
-    shots, slow = None, 1.0
+    shots, slow, no_masking = None, 1.0, False
     rest = args[2:]
     while rest:
-        k, v = rest.pop(0), (rest.pop(0) if rest else None)
+        k = rest.pop(0)
+        if k == "--no-masking":
+            no_masking = True
+            continue
+        v = rest.pop(0) if rest else None
         if k == "--shots" and v:
             shots = os.path.abspath(v)
         elif k == "--slow" and v:
@@ -187,7 +196,9 @@ def main(argv):
         os.makedirs(shots, exist_ok=True)
 
         def start(name, steps):
-            p, e = nr.start(program, game, work, name, dr.scaled(steps, slow), shots, 1, {}, online=False)
+            settings = ["no_attribute_masking = on"] if no_masking and name == "host" else []
+            p, e = nr.start(program, game, work, name, dr.scaled(steps, slow), shots, 1, {}, online=False,
+                            settings=settings)
             procs.append((name, p, e))
             return p
 
@@ -239,7 +250,11 @@ def main(argv):
         check(first > 0.3, f"2 join2 sees the profile, not \"Contacting Server...\" ({first:.0%} of the screen changed)")
         hidden = sorted({l.split("channel ")[1].split()[0] for l in after.splitlines()
                          if "guest profile: channel" in l and "knows nothing of player" in l})
-        check(len(hidden) >= 2, f"3 the profile of join2 and of join3, each with no manager, hides every attribute "
+        if no_masking:
+            check(not hidden, f"3 with No attribute masking on, a guest with no manager sees every attribute, as every "
+                              f"manager does: no hidden profile (channels {hidden})")
+        else:
+            check(len(hidden) >= 2, f"3 the profile of join2 and of join3, each with no manager, hides every attribute "
                                 f"(\"-\"), as for a manager who knows nothing: channels {hidden}")
         same = shown("join2-3-profile", "join3-3-profile")
         check(os.path.exists(os.path.join(shots, "join3-3-profile.bmp")) and same == 0.0,
@@ -249,7 +264,13 @@ def main(argv):
         check(back > 0.003 and again > 0.3,
               f"5 join2 takes its manager back and the profile opens again ({back:.1%}, {again:.0%} changed)")
         own = shown("join2-3-profile", "join2-7-profile")
-        check(own > 0.003, f"5 with the manager the profile shows the manager's view of the player at once, not the "
+        if no_masking:   # the left bar differs (Chat comes with the manager): the screen right of it
+            a, b = (os.path.join(shots, f"join2-{x}-profile.bmp") for x in (3, 7))
+            same_view = smoke_run.differing_share(a, b, box=(95, 0, 800, 600)) if os.path.exists(b) else 1.0
+            check(same_view == 0.0, f"5 with No attribute masking on, the profile with the manager is the one without, "
+                                    f"right of the left bar ({same_view:.1%} differs)")
+        else:
+            check(own > 0.003, f"5 with the manager the profile shows the manager's view of the player at once, not the "
                            f"one without a manager ({own:.1%} differs)")
         j3 = shown("join3-1-status", "join3-2-club")
         check(j3 > 0.3, f"4 join3 reaches the club screen from Manager Status meanwhile ({j3:.0%} changed)")
