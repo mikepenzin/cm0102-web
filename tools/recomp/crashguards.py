@@ -86,9 +86,12 @@ GUARDS = {
     # 0x520c71), mallocs count * 4 bytes for it (0x520c82..0x520c8a) and reads that many stages. An iPad save of
     # 21 December 2026 held 0x3f88d9f0 (the float 1.0691509) as the Johan Cruyff Shield's count: the malloc asked for
     # 4263733184 bytes and the game stopped with "heap full" at each load, on every build. The healthy saves hold 0
-    # there, the count of a cup with stages is a few, and the file holds no stages after a junk count. Patch: a count
-    # above 256 is written back as 0 and the load goes on where a count of 0 goes (0x520c7c to 0x520d3f). The log
-    # names the cup's file (its name, read at 0x51fce5, at +0x53).
-    0x520C82: ("lea ecx, [ebp*4]", "(int32_t)ebp > 0x100",
+    # there, and the count of a cup with stages is a few. Whether stage records follow in the file depends on the last
+    # stage index +0x30 alone (read at 0x520c56): the save writes one record for each of 0..+0x30 whatever +0x2c holds
+    # (0x521561..0x52164a), and the load reads them only through the stage array (0x520d3f, 0x520d54). Patch: a count
+    # above 256 with +0x30 below 0 (no records; the Shield's was -1) is written back as 0 and the load goes on where a
+    # count of 0 goes (0x520c7c to 0x520d3f). With +0x30 at 0 or more the original runs: skipping the records would
+    # read the rest of the cup out of step (review C222). The log names the cup and its id (rt_cup_stage_count).
+    0x520C82: ("lea ecx, [ebp*4]", "(int32_t)ebp > 0x100 && (int32_t)R32(esi + 0x30u) < 0",
                "rt_cup_stage_count(esi, ebp); W32(esi + 0x2cu, 0); goto L_520d3f;"),
 }

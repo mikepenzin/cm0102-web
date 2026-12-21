@@ -111,10 +111,11 @@ EMULATE = {
 
 
 def _cup_stage_junk(uc):
-    """The stage count bound at 0x520c82: a count above 0x100 (ebp) is written back as 0 and the load goes on at
-    0x520d3f, where a count of 0 goes (0x520c7c)."""
+    """The stage count bound at 0x520c82: a count above 0x100 (ebp) on a cup whose last stage index +0x30 is below 0
+    is written back as 0 and the load goes on at 0x520d3f, where a count of 0 goes (0x520c7c)."""
     ebp = uc.reg_read(UC_X86_REG_EBP)
-    if ebp <= 0x100:
+    last = struct.unpack("<i", bytes(uc.mem_read(uc.reg_read(UC_X86_REG_ESI) + 0x30, 4)))[0]
+    if ebp <= 0x100 or last >= 0:
         return False
     uc.mem_write(uc.reg_read(UC_X86_REG_ESI) + 0x2C, struct.pack("<I", 0))
     uc.reg_write(UC_X86_REG_EIP, 0x520D3F)
