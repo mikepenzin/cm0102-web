@@ -1355,10 +1355,10 @@ test('G11 row assertions: report filters, delivery, per-report Chrome match, sel
   assert.deepEqual(await keys({ game: '0.8.1' }), [key(1)]);
   // C064 Chrome crashes: the site-wide aggregate and the per-report match by browser and time.
   const shown = await f.call('investigate', { state: 'open' });
-  assert.deepEqual([shown.items[0].chrome, shown.items[0].chromeVisibility, shown.crashes.count], ['oom', 'visible', 2]);
+  assert.deepEqual([shown.items[0].untrusted.chrome, shown.items[0].untrusted.chromeVisibility, shown.crashes.count], ['oom', 'visible', 2]);
   // C066 full report, C069 answer delivery, C122 answer availability and seen.
   const [r1, r2, r3] = [await f.call('report', { key: key(1) }), await f.call('report', { key: key(2) }), await f.call('report', { key: key(3) })];
-  assert.deepEqual([r2.untrusted.message, r2.untrusted.browser, r2.engine, r2.channel, r2.game, r2.attachment, r2.untrusted.log], ['m', 'Firefox 130', 'asyncify', 'live', null, null, ['line']]);
+  assert.deepEqual([r2.untrusted.message, r2.untrusted.browser, r2.untrusted.engine, r2.channel, r2.game, r2.attachment, r2.untrusted.log], ['m', 'Firefox 130', 'asyncify', 'live', null, null, ['line']]);
   assert.deepEqual([r1.delivery, r2.delivery, r3.delivery], ['seen', 'available', 'unknown']);
   assert.deepEqual([r1.answer.text, r2.answer.text, r3.answer], ['hi', 'yo', null]);
   // C075 selected and C076 shown: the chosen keys, and the keys of a shown page, reach the change as they are.
@@ -1803,4 +1803,105 @@ test('C226 consent warns about links from others; each client has a scope ceilin
   assert.equal(await check(), 405);
   f.opts.clients.local.scopes = ['admin:read'];
   assert.equal(await check(), 401);
+});
+test('C225 every string a report or beat sender sets stays under untrusted in all 14 read tools', async (t) => {
+  const { fakeS3 } = await import('./fakes.mjs');
+  const { createS3 } = await import('../s3.mjs');
+  const { createApp } = await import('../server.mjs');
+  const { createStats, statsStore } = await import('../stats.mjs');
+  const M = 'ZQXMARK';
+  const bucket = await fakeS3();
+  t.after(() => bucket.close());
+  const s3 = createS3({ endpoint: bucket.endpoint, bucket: bucket.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  const stats = createStats({ store: statsStore(s3) });
+  const admin = { sub: '11', email: 'admin@example.org', name: 'Admin' },
+    player = { sub: '21', email: 'p@example.org', name: M + ' name' };
+  const f = await tools(t, null, 'admin:read', {
+    build: async (opts) => {
+      const cloud = {
+        ...opts.cloud,
+        userOf: (r) => (r.headers.cookie === 'admin' ? admin : r.headers.cookie === 'player' ? player : null),
+        liveUserOf: async (r) => cloud.userOf(r),
+        adminIdentity: async () => admin,
+        statsOf: async () => 'on',
+        accounts: async () => [admin, player],
+        planOfSub: async () => ({ level: 'free' }),
+      };
+      const app = createApp({
+        adminMcp: { clients: opts.clients, store: s3 },
+        admins: [admin.email],
+        cloud,
+        stats,
+        gameDir: '/tmp',
+        buildDir: '/tmp',
+        publicUrl: opts.origin,
+        onlineRunning: async () => ({ status: 200, body: { running: 1 } }),
+        log: () => {},
+      });
+      return (req, res) => app.emit('request', req, res);
+    },
+  });
+  const origin = new URL(f.resource).origin;
+  const post = (path, body, cookie = 'player') =>
+    fetch(origin + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cm': '1', origin, cookie, 'user-agent': M + ' agent' },
+      body: JSON.stringify(body),
+    });
+  const anon = '12345678-1234-4234-8234-123456789abc';
+  // Every field a sender writes: a sent report, its save, a page report of an account and of a browser, a beat.
+  const sent = await (
+    await post('/api/report/send', { message: M + ' message', note: M + ' note', engine: M + 'e', where: M + ' where', log: [M + ' log'] })
+  ).json();
+  assert.ok(sent.key, JSON.stringify(sent));
+  assert.equal((await post('/api/report/save', { key: sent.key, token: sent.token, name: M + ' save.sav', size: 10, rawSize: 20 })).status, 200);
+  for (const [cookie, extra] of [['player', { play: M + '.sav' }], ['', { anon }]])
+    assert.equal(
+      (await post('/api/report', { message: M + ' m2', engine: M + 'e2', where: M + ' w2', log: [M + ' l2'], ...extra }, cookie)).status,
+      201,
+    );
+  for (const [cookie, extra] of [['player', {}], ['', { anon }]])
+    await post('/api/stats/beat', { seconds: 60, session: M + 's', engine: M + 'e3', lang: M.slice(0, 6) + 'l', src: { ref: M + '.example', utm: M }, ...extra }, cookie);
+  const keys = (await f.call('investigate', {})).items.map((r) => r.key);
+  assert.equal(keys.length, 3);
+  const leaks = (v, path = '') =>
+    Array.isArray(v)
+      ? v.flatMap((x, i) => leaks(x, path + '[' + i + ']'))
+      : v && typeof v === 'object'
+        ? Object.entries(v).flatMap(([k, x]) =>
+            k === 'untrusted' ? [] : [...(k.includes(M.slice(0, 6)) ? [path + '.' + k + ' (key)'] : []), ...leaks(x, path + '.' + k)],
+          )
+        : typeof v === 'string' && v.includes(M.slice(0, 6))
+          ? [path]
+          : [];
+  const calls = [
+    ['overview', { days: 7 }],
+    ['insights', { days: 7 }],
+    ['people', { showLinked: true }],
+    ['members', {}],
+    ['backups', { sub: '21' }],
+    ['investigate', {}],
+    ['investigate', { search: 'log' }],
+    ...keys.map((key) => ['report', { key }]),
+    ['attachment', { key: sent.key, kind: 'submitted' }],
+    ['databases', {}],
+    ['backgrounds', {}],
+    ['early', {}],
+    ['draw', {}],
+    ['online', {}],
+    ['panel_image', { id: 'a'.repeat(16) }],
+  ];
+  const seen = new Set();
+  for (const [name, args] of calls) {
+    seen.add(name);
+    const r = await f.client.callTool({ name, arguments: args });
+    for (const c of r.content) {
+      if (c.type !== 'text' || c.text.startsWith('Fields under')) continue;
+      const data = JSON.parse(c.text);
+      assert.deepEqual(leaks(data), [], name + ' ' + JSON.stringify(args));
+    }
+  }
+  assert.equal(seen.size, 14);
+  // The marker did reach the answers (under untrusted), so the check above is not empty.
+  assert.match(JSON.stringify(await f.call('report', { key: sent.key })), new RegExp(M + ' where'));
 });

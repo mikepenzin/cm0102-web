@@ -50,9 +50,46 @@ const UNTRUSTED_KEYS = {
   insights: { keys: ['name'], under: 'sources' },
   draw: ['name', 'shown'],
 };
+// A report object (it has a reports/ key) is treated the other way round: only the fields this server sets stay where
+// they are; every other string, a field added later included, goes under "untrusted" (review C225, re-review).
+const REPORT_OWN = new Set([
+  'key', 'at', 'id', 'account', 'email', 'sent', 'state', 'channel', 'game', 'aliveAt',
+  'delivery', 'submittedAttachment', 'logAvailable', 'status', 'size', 'rawSize', 'done',
+]);
+function markReport(value) {
+  if (Array.isArray(value)) return value.map(markReport);
+  if (!value || typeof value !== 'object') return value;
+  const out = {},
+    moved = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (k === 'answer') out[k] = v;                       // the admin's own answer
+    else if (REPORT_OWN.has(k) && typeof v !== 'object') out[k] = v;
+    else if (typeof v === 'string' || (Array.isArray(v) && v.some((x) => typeof x === 'string'))) moved[k] = v;
+    else out[k] = markReport(v);
+  }
+  if (Object.keys(moved).length) out.untrusted = moved;
+  return out;
+}
+// A person (an account or a browser of the statistics) likewise: its beats send the engine, language, session and
+// source, and an account's name is its own; only these strings of ours stay.
+const PERSON_OWN = new Set(['id', 'kind', 'email', 'account', 'level']);
+function markPerson(value, keys) {
+  const out = {},
+    moved = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (k === 'src' || (typeof v === 'string' && !PERSON_OWN.has(k))) moved[k] = v;
+    else if (Array.isArray(v) && v.some((x) => typeof x === 'string')) moved[k] = v;
+    else out[k] = markUntrusted(v, keys);
+  }
+  if (Object.keys(moved).length) out.untrusted = moved;
+  return out;
+}
 export function markUntrusted(value, keys) {
   if (Array.isArray(value)) return value.map((v) => markUntrusted(v, keys));
   if (!value || typeof value !== 'object') return value;
+  if (typeof value.key === 'string' && value.key.startsWith('reports/')) return markReport(value);
+  if (typeof value.id === 'string' && /^[ga]:/.test(value.id) && ('kind' in value || 'last' in value))
+    return markPerson(value, keys);
   const out = {},
     moved = {};
   for (const [k, v] of Object.entries(value)) {
