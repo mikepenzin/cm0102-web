@@ -88,7 +88,9 @@ Words in **bold** are the captions (the first line big, the second small under i
 - Hosting: Club Legends now, members (Squad Player and higher) later; joining is free (`features.js` `online-play`;
   `hostAccess`). Open games and My games are Club Legends' first too (`online-open-games`, `online-my-games`), as is "Friends on the
   PC game: no download" (`online-pc-address`). The page shows an Early access badge on each. The films are recorded as a Club
-  Legend (the made-up host) and a free player (the friends), and say nothing about who may host: the description does.
+  Legend (the made-up host) and free players (the friends: the browser and PC chapters). Only the friend's My games part (chapter 5's
+  end) is the same browser profile loaded again as the Club Legend, because My games is Club Legends' first until 30 December 2026
+  (cut from the film: only the My games window is shown). The films say nothing about who may host: the description does.
 - The invite link holds `?join=<code>`; a code is 8 letters and digits (`CODE_RE`).
 - Everything is recorded on a local copy of the site with a local lobby and relay (`video-site.mjs`): the codes and the games are
   made up, no real account, e-mail or save is in the picture. The host is "host@example.com" in the mirror only (never shown).

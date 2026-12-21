@@ -1408,7 +1408,7 @@ async function overviewVideo(site, queue) {
   // ---- chapter 3: a friend joins in the browser (and My games, as a friend) ----
   let friend;
   await h.offscreen(async () => {
-    const v = await recorder('ov-join', { base: site.base, role: 'host', mirror: true });   // My games is Club Legends' first (features.js): the made-up friend has it too
+    const v = await recorder('ov-join', { base: site.base, role: 'friend', mirror: true });   // a free player, as the captions say (C223)
     const q = v.p;
     await v.offscreen(() => v.open());
     v.mark('j1');
@@ -1441,6 +1441,9 @@ async function overviewVideo(site, queue) {
     if (site.managers() < 1) throw new Error('the friend did not join');
     await v.pointGame([640, 400]);
     await v.say('The game joins by itself', 'you are in your friend\'s game: its screens are yours', 4000);
+    // My games is Club Legends' first until 30 December 2026 (features.js): the page is loaded again as the made-up Club Legend
+    // (the same browser profile, so its joined game is there), cut from the film, for the last chapter.
+    await v.offscreen(async () => { await q.context().addCookies([{ name: 'video-role', value: 'host', url: site.base }]); await v.open(); });
     v.mark('j2');
     await v.click('#online-open');
     await v.click('#online-tab-mine');
