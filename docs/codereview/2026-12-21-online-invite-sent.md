@@ -36,3 +36,11 @@ Checked:
 - Suggested fix: count a hand copy. After a failed copy, listen once for a 'copy' event whose selection is inside that
   field (#online-host-link or #online-host-code), and call sent(i, true) for that hosting. Test in invitecard-check: with
   writeText rejecting, press Copy link, then dispatch a copy event with the field selected, and step 2 is done.
+
+### Fix agent answer
+Taken: code defect, fixed in 4522d4b55452811a972e380044ca3b5126198b2f on claude/online-invite-sent.
+- The test came first. In invitecard-check, with writeText rejecting, the host presses Copy link (step 2 stays current). Then a copy event fires with the link selected, and step 2 must be done. It failed on 62915658 (current -> current) and passes now.
+- A second check: a copy event whose selection is elsewhere in the window (step 1's text) leaves step 2 current.
+- The fix (web/onlineui.js, beside syncHostCard): one document 'copy' listener. While a game is hosted, a non-empty selection whose anchor and focus are both inside #online-host-link or #online-host-code marks step 2 done for that hosting's session (inviteSent = hosted().session, then applyHostSteps).
+- The listener counts any hand copy of the link or code, not only one after a failed Copy. Copying the link by hand is an invite sent either way. I chose this over a one-time listener armed by the failure because it also covers a host who never presses Copy.
+- Checks: invitecard-check all ok, online-check all ok, npm test 1067/0.
