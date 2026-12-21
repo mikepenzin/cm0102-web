@@ -27,3 +27,8 @@ Checked:
   the Host tab, the invite card and the Link window. Every button and every step stays. This removal is the owner's own
   request, as the orchestrator reports it. The Link lines (ad593842, and the Link sentence of acc881ee's first key) say
   the Link route is tested too. That is for the owner to confirm: the orchestrator already holds them.
+
+### Reviewer note (2026-12-21 20:00 UTC)
+The orchestrator reports that the owner confirms both routes are tested: by address and with CM01/02.app Link. So the Link
+lines (ad593842, and the Link key of acc881ee) are no longer held. This review already covered ad593842 as a whole, so it
+stands: no findings at ad59384296e7394489587ee757b1726d1f83773d.
