@@ -1443,7 +1443,13 @@ async function overviewVideo(site, queue) {
     await v.say('The game joins by itself', 'you are in your friend\'s game: its screens are yours', 4000);
     // My games is Club Legends' first until 30 December 2026 (features.js): the page is loaded again as the made-up Club Legend
     // (the same browser profile, so its joined game is there), cut from the film, for the last chapter.
-    await v.offscreen(async () => { await q.context().addCookies([{ name: 'video-role', value: 'host', url: site.base }]); await v.open(); });
+    await v.offscreen(async () => { await q.context().addCookies([{ name: 'video-role', value: 'host', url: site.base }]);
+      await q.goto(site.base);
+      await q.getByText('Got it', { exact: true }).click({ timeout: 15000 }).catch(() => {});      // a Club Legend's What's new
+      await q.waitForSelector('#online-open', { timeout: 120000 });      // the game files are in this browser: the game starts by itself
+      await v.pause(3000);
+      await clearNotices(q);
+    });
     v.mark('j2');
     await v.click('#online-open');
     await v.click('#online-tab-mine');

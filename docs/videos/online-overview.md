@@ -9,9 +9,9 @@ brackets says where.
 
 | File | What | Length (draft) |
 |---|---|---|
-| `online-overview.mp4` | the overview, five chapters | 3:25 |
+| `online-overview.mp4` | the overview, five chapters | 3:27 |
 | `online-host.mp4` | clip: host a game (chapter 2) | 1:13 |
-| `online-join.mp4` | clip: join from the browser (chapter 3) | 0:41 |
+| `online-join.mp4` | clip: join from the browser (chapter 3) | 0:42 |
 | `online-join-pc.mp4` | clip: join from the PC game (chapter 4) | 0:47 |
 | `*-9x16.mp4` | the three clips for a phone (1080x1920) | as the clips |
 
