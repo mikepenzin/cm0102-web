@@ -1842,4 +1842,6 @@ export default {
   "Or open the link your friend sent you.": "Eller åbn linket, din ven har sendt dig.",
   "Choose where you play": "Vælg, hvor du spiller",
   "Here, in this browser": "Her, i denne browser",
+  "e.g. {code}": "f.eks. {code}",
+  "Type your friend's code first.": "Skriv først din vens kode.",
 };

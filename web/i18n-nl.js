@@ -1842,4 +1842,6 @@ export default {
   "Or open the link your friend sent you.": "Of open de link die je vriend je stuurde.",
   "Choose where you play": "Kies waar je speelt",
   "Here, in this browser": "Hier, in deze browser",
+  "e.g. {code}": "bijv. {code}",
+  "Type your friend's code first.": "Typ eerst de code van je vriend.",
 };

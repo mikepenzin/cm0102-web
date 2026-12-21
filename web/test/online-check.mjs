@@ -920,6 +920,28 @@ try {
       await p.evaluate(() => document.getElementById('online-invite').hidden = true);
       await p.click('#online-open');
       await p.click('#online-tab-join');
+      // The owner's iPhone test of 21 December 2026: Join and Join from the PC game looked active with no code, and the
+      // red line showed under the placeholder. Both are off until a code is typed (or came with the invite link), with a
+      // muted line saying why; the red line only for something typed that is not a code.
+      const gate = async () => p.evaluate(() => ({ join: document.getElementById('online-join')?.disabled, pc: document.getElementById('online-join-pc-go')?.disabled,
+        need: !document.getElementById('online-join-need-code')?.hidden, error: !document.getElementById('online-join-error')?.hidden,
+        value: document.getElementById('online-code')?.value, placeholder: document.getElementById('online-code')?.placeholder }));
+      const fromLink = await gate();
+      check('Join a game, opened from an invite link: its code is in the field, both buttons on', fromLink.value === 'NQPASSWD' && fromLink.join === false && fromLink.pc === false && !fromLink.need, JSON.stringify(fromLink));
+      await p.fill('#online-code', '');
+      const empty = await gate();
+      check('Join a game, no code: Join and Join from the PC game off, "Type your friend\'s code first", no red line', empty.join === true && empty.pc === true && empty.need && !empty.error, JSON.stringify(empty));
+      check('Join a game: the placeholder reads as an example, not a typed code', /^e\.g\. K7M2Q9RT$/.test(empty.placeholder ?? ''), empty.placeholder);
+      await p.fill('#online-code', 'K7M2');
+      const partial = await gate();
+      check('Join a game, half a code: still off, no red line yet', partial.join === true && partial.pc === true && !partial.error, JSON.stringify(partial));
+      await p.fill('#online-code', 'not-a-code');
+      const junk = await gate();
+      check('Join a game, something that is not a code: off, with the red line', junk.join === true && junk.pc === true && junk.error, JSON.stringify(junk));
+      await p.fill('#online-code', ' k7m2 q9rt ');
+      const valid = await gate();
+      check('Join a game, a code typed in small letters with spaces: both buttons on at once, no line', valid.join === false && valid.pc === false && !valid.need && !valid.error, JSON.stringify(valid));
+      if (SHOTS) { await p.setViewportSize({ width: 390, height: 844 }); await p.fill('#online-code', ''); await p.waitForTimeout(400); await p.screenshot({ path: resolve(SHOTS, 'online-join-no-code-phone.png') }); await p.setViewportSize({ width: 1200, height: 820 }); }
       await p.fill('#online-code', 'BRQWSERS');
       await p.click('#online-join-pc-go');
       await p.waitForSelector('#online-join-pc-error', { timeout: 5000 }).catch(() => {});

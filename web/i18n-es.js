@@ -1842,4 +1842,6 @@ export default {
   "Or open the link your friend sent you.": "O abre el enlace que te envió tu amigo.",
   "Choose where you play": "Elige dónde juegas",
   "Here, in this browser": "Aquí, en este navegador",
+  "e.g. {code}": "p. ej. {code}",
+  "Type your friend's code first.": "Escribe primero el código de tu amigo.",
 };

@@ -645,7 +645,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // Step 2's PC box: the button (and the game password where the game has one).
   function pcChoiceHtml(p, code) {
     const v = pcView(code);
-    const off = v.state === 'busy' || v.coolUntil > Date.now();
+    const off = !CODE_RE.test(code) || v.state === 'busy' || v.coolUntil > Date.now();   // no code yet: off (the owner, 21 December 2026)
     const pw = v.game?.password && (v.state === 'password' || (v.state === 'busy' && !v.address));
     return `<div class="online-box" id="${p}-box"><b>${esc(t('On the PC game, on this PC'))}</b>
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
@@ -732,26 +732,35 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // browser (Join) or on the PC game on this PC (Join from the PC game, where the relay names a PC address); 3 in the PC
   // game, within the arming's minutes.
   const joinBody = $('online-join-body');
-  let typedCode = '';
+  // The field's code: spaces anywhere and small letters are taken as the code (a code read out or pasted in two halves).
+  // From an invite link (?join=) the field starts with its code. Join and Join from the PC game stay off until the field
+  // holds a code, with a muted line saying why; the red line only for something typed that cannot be a code (a sign
+  // that is not in a code, or 8 characters or more that are not one), never for an empty or half-typed field (the
+  // owner's iPhone test of 21 December 2026: both buttons looked active and the red line showed under the placeholder).
+  const codeOf = (v) => String(v ?? '').replace(/\s+/g, '').toUpperCase();
+  const notACode = (c) => c.length > 0 && !CODE_RE.test(c) && (c.length >= 8 || /[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/.test(c));
+  let typedCode = CODE_RE.test(joinCode) ? joinCode : '';
+  const codeError = () => t('That is not a game code: 8 letters and digits, as in the invite.');
   function drawJoin() {
     if (!joinBody) return;
     const code = CODE_RE.test(typedCode) ? typedCode : '';
+    const bad = notACode(typedCode);
     joinBody.innerHTML = `<h3>${esc(t('Join a game'))}</h3>
       <p class="small">${esc(t('Free, no account needed. Type the code from your friend\'s invite.'))}</p>
       <ol class="online-steps" id="online-join-pc">
         ${stepHtml('online-join-step-1', 1, t('Type your friend\'s code'), `<p class="small online-step-hint">${esc(t('Or open the link your friend sent you.'))}</p>
-          <p class="row"><input id="online-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="K7M2Q9RT" value="${esc(typedCode)}" data-raw></p>
-          <p class="small bad" id="online-join-error" hidden></p>`, { done: Boolean(code) })}
-        ${stepHtml('online-join-step-2', 2, t('Choose where you play'), `<div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
-          <p class="row"><button type="button" class="primary" id="online-join">${esc(t('Join'))}</button></p></div>
+          <p class="row"><input id="online-code" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t('e.g. {code}', { code: 'K7M2Q9RT' }))}" value="${esc(typedCode)}" data-raw></p>
+          <p class="small bad" id="online-join-error"${bad ? '' : ' hidden'}>${bad ? esc(codeError()) : ''}</p>`, { done: Boolean(code) })}
+        ${stepHtml('online-join-step-2', 2, t('Choose where you play'), `<p class="small online-step-hint" id="online-join-need-code"${code ? ' hidden' : ''}>${esc(t('Type your friend\'s code first.'))}</p>
+          <div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
+          <p class="row"><button type="button" class="primary" id="online-join"${code ? '' : ' disabled'}>${esc(t('Join'))}</button></p></div>
           <div id="online-join-pc-slot">${joinPcBoxHtml(code)}</div>`, { off: !code })}
         <div id="online-join-step-3-slot">${pcInfo ? pcStepThreeHtml('online-join-pc', code, { link: true }) : ''}</div>
       </ol>`;
     const go = () => {
-      const c = String($('online-code').value).trim().toUpperCase();
+      const c = codeOf($('online-code').value);
       if (!CODE_RE.test(c)) {
-        $('online-join-error').hidden = false;
-        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        if (c) { $('online-join-error').hidden = false; $('online-join-error').textContent = codeError(); }
         return;
       }
       joinCodeNow(c);
@@ -760,12 +769,16 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     $('online-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     $('online-code').addEventListener('input', () => {
       const before = CODE_RE.test(typedCode) ? typedCode : '';
-      typedCode = String($('online-code').value).trim().toUpperCase();
+      typedCode = codeOf($('online-code').value);
       const now = CODE_RE.test(typedCode) ? typedCode : '';
       $('online-join-step-1').classList.toggle('done', Boolean(now));
       $('online-join-step-1').querySelector('.online-step-n').textContent = now ? '✓' : '1';
       $('online-join-step-2').classList.toggle('off', !now);
-      $('online-join-error').hidden = true;
+      $('online-join').disabled = !now;
+      $('online-join-need-code').hidden = Boolean(now);
+      const bad = notACode(typedCode);
+      $('online-join-error').hidden = !bad;
+      $('online-join-error').textContent = bad ? codeError() : '';
       if (now !== before) drawJoinPc();
     });
     wireJoinPc();
@@ -788,10 +801,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   function wireJoinPc() {
     const goPc = () => {
-      const c = String($('online-code')?.value ?? '').trim().toUpperCase();
+      const c = codeOf($('online-code')?.value);
       if (!CODE_RE.test(c)) {
-        $('online-join-error').hidden = false;
-        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        if (c) { $('online-join-error').hidden = false; $('online-join-error').textContent = codeError(); }
         $('online-code').focus();
         return;
       }

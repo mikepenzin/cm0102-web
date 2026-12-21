@@ -2362,7 +2362,11 @@ them and sends clicks. In the browser the network under it is new:
   locked line, or the Link route); the Kick line under them. A step not reached yet is dimmed; its controls still work.
   Join a game: 1 Type your friend's code, 2 Choose where you play (Here, in this browser: Join; On the PC game, on this
   PC: Join from the PC game, with the game password where the game has one), 3 In the PC game, within the arming's
-  minutes. The invite card of a link (`?join=`) uses Join a game's steps and words. Settings has no Online tab any more
+  minutes. Join and Join from the PC game stay off until the field holds a code (spaces and small letters are taken),
+  with "Type your friend's code first." by them; the field starts with the code of an invite link; the red "That is
+  not a game code" line shows only for something typed that cannot be one, never for an empty or half-typed field, and
+  the placeholder reads "e.g. K7M2Q9RT" (the owner's iPhone test of 21 December 2026). The invite card of a link
+  (`?join=`) uses Join a game's steps and words. Settings has no Online tab any more
   (the owner, 16 December 2026: the Online button is the one place). What's new's Show me for `online-play` opens Host
   a game. The window opens on Open games, on Host a game while hosting, or on Host a game for a player for whom Open
   games is locked.
