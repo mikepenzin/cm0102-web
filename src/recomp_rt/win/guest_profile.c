@@ -92,8 +92,12 @@ RT_WRAP(007f7920, get_compare_player)
  * profile's Action at 0x888fee) reads the slot's manager [+0x39] and [+0x24] before it tests it for 0
  * (0x88c496..0x88c4a3), and passes the first to the picture 0x41c250 and the name 0x53b640. With no manager these are
  * guest 0x39 and 0x24, in the low page of the thread block (RT_FS_BASE 0), where the game uses only fs:[0] and the
- * runtime offsets 0, 4, 8 and 0x18 (main.c). RECOMP_TEST_LOW_PAGE=1 (a test switch, tests/smoke/guest_profile_run.py
- * --junk-low-page) puts other bytes there for that case, as a stray write could. */
+ * runtime offsets 0, 4, 8 and 0x18 (main.c), so they are 0 unless a stray write lands there; in the browser build a
+ * guest address is a memory address (host/web.c), and a staff record read from other bytes there can lie past the
+ * page's memory. So for a hosted slot with no manager the wrap gives the build zeros there and puts the bytes back
+ * after it: the build reads no manager's club or staff, draws no picture and goes on as the original's does with 0.
+ * RECOMP_TEST_LOW_PAGE=1 (a test switch, tests/smoke/guest_profile_run.py --junk-low-page) puts other bytes there
+ * first for that case, as a stray write could. */
 #define LOW_FROM 0x24u
 #define LOW_SIZE 0x19u               /* 0x24..0x3c: the two dwords at 0x24 and 0x39 */
 
@@ -103,8 +107,15 @@ RT_WRAP(0088c460, compare_dialog_build)
 {
     static int junk = -1;
     if (junk < 0) junk = getenv("RECOMP_TEST_LOW_PAGE") && !strcmp(getenv("RECOMP_TEST_LOW_PAGE"), "1");
-    if (junk && net_session_hosting() &&
-        !rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u))
-        memset(g_mem + LOW_FROM, 0x5a, LOW_SIZE);
+    if (!net_session_hosting() ||
+        rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u)) {
+        o_0088c460();
+        return;
+    }
+    if (junk) memset(g_mem + LOW_FROM, 0x5a, LOW_SIZE);
+    uint8_t kept[LOW_SIZE];
+    memcpy(kept, g_mem + LOW_FROM, LOW_SIZE);
+    memset(g_mem + LOW_FROM, 0, LOW_SIZE);
     o_0088c460();
+    memcpy(g_mem + LOW_FROM, kept, LOW_SIZE);
 }
