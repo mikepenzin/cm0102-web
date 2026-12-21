@@ -1442,6 +1442,10 @@ test('G11 row assertions: library metadata and changes, background set changes, 
   assert.deepEqual(last(), ['library/' + id, 'PATCH', { early: '2027-02-01' }]);
   await apply(f, 'opening', { kind: 'feature', key: 'x', day: null });
   assert.deepEqual(last(), ['early', 'PUT', { key: 'x', day: null }]);
+  // Open now on a database writes today's UTC date, as the panel's Open now does (admin.html setDay), so it stays in
+  // the Early tab's "Open to everyone" list.
+  await apply(f, 'opening', { kind: 'database', key: id, day: null });
+  assert.deepEqual(last(), ['library/' + id, 'PATCH', { early: new Date(f.opts.now()).toISOString().slice(0, 10) }]);
 });
 test('G11 row assertions: draw eligibility, history, prize use, paying winners and the default UTC opening', async (t) => {
   const fixed = Date.parse('2026-03-30T23:59:00Z'),

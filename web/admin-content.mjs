@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { todayUTC } from './early.mjs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { randomBytes } from 'node:crypto';
 import { MAX_LIBRARY_ZIP, entryFields, FIRST_SEASON, LAST_SEASON, CARDS_AT_ONCE } from './library.mjs';
@@ -45,7 +46,7 @@ const day = z.iso.date().nullable(),
 function restrict(a, allowed) {
   requireValue(Object.keys(a).every((k) => k === 'action' || allowed.includes(k)));
 }
-export function contentActions(api, upload, progress) {
+export function contentActions(api, upload, progress, now = Date.now) {
   const db = async (id) =>
     requireValue(
       (await api('library')).entries.find((e) => e.id === id),
@@ -211,7 +212,7 @@ export function contentActions(api, upload, progress) {
       },
     },
     opening: {
-      effect: 'Set a UTC opening day. Null opens access immediately. Permanent Club Legend restrictions cannot change.',
+      effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change.',
       schema: { kind: z.enum(['feature', 'database']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
       async current(a) {
         if (a.kind === 'database') return db(id.parse(a.key));
@@ -220,9 +221,11 @@ export function contentActions(api, upload, progress) {
           403,
         );
       },
+      // Null is the panel's Open now: today's UTC day for a database (admin.html setDay), null for a feature (the
+      // server writes today). Both open now and stay listed as opened.
       apply: (a) =>
         a.kind === 'database'
-          ? api('library/' + a.key, 'PATCH', { early: a.day })
+          ? api('library/' + a.key, 'PATCH', { early: a.day ?? todayUTC(now()) })
           : api('early', 'PUT', { key: a.key, day: a.day }),
     },
   };
