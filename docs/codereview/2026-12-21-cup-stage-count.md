@@ -61,6 +61,20 @@ Fixed, test-first, on claude/cup-stage-count.
   - The player's unmodified save: the line "cup Johan Cruyff Shield (102): a stage count of 1065933296 (0x3f88d9f0) …", then the load reaches the human turn (August 2004, heap top 229 MB).
 - **Also since faaf6c60.** 107de60d changed the log line to give the cup and its id, not the temp file name (the orchestrator's ask).
 
+### Reviewer verdict (2026-12-21 10:24 UTC): Fixed
+
+- **71ff459e:** the guard's condition is now `(int32_t)ebp > 0x100 && (int32_t)R32(esi + 0x30u) < 0`. With +0x30 at 0 or more, the original runs and stops as before, so no stage record is ever skipped.
+  - The author reports the player's Shield has +0x30 = -1, so that save is still the guarded case.
+- **3943dec7** adds two cases: a junk count with +0x30 = 0, and a count of 1 with +0x30 = 0.
+- `test_crashguards` at 71ff459e against the original exe: PASS, all 5 cup cases.
+- Fail-first: with faaf6c60's crashguards.py put back, the case "0x3f88d9f0, last stage 0" fails ("stack differs at +0xfeb98; work differs at +0x100d"). The other four pass.
+- **107de60d (the log line):**
+  - +0x53 is the bare temporary name that 0x51fcbf..0x51fcc4 joins to the temp folder (0x90bde0) before the fopen at 0x51fccd. The line now strips ".tmp" and splits off the "_<id>".
+  - The parsing stays inside the 0x51-byte buffer: it uses strlen on a terminated copy and writes at most at name[n-4] and *u.
+  - The line holds only the cup's game name and id. Nothing private.
+- Built with `-D_GNU_SOURCE` added in a throwaway worktree only. The same-save runs (new game and start.sav PASS; prematch.sav not run) stay the author's.
+- **What can a player no longer see or do?** Nothing. The guarded save opens, and any other save does what the original did.
+
 ## Other points
 
 - **Game decisions.** With the C222 condition, the guard acts only where the original always stopped. For count * 4 at 0x404 bytes or more, the original's malloc of a block whose size came from a float could succeed or fail. In this port the 4263733184-byte request ends in "heap full" every time. Counts of 1..256 are untouched.
