@@ -13,6 +13,8 @@ const escape = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0
 const scopes = ['admin:read', 'admin:write'];
 // How long the outcome of an approved or cancelled operation stays readable by its admin and grant family.
 export const RECEIPT_TTL = 86400000;
+// The longest a preview can be approved.
+const PREVIEW_TTL = 300000;
 function requireThat(ok, status = 400) {
   if (!ok) throw Object.assign(new Error('rejected'), { status });
 }
@@ -97,6 +99,26 @@ export function createAdminMcp({
     return v;
   }
   const claim = async (id) => requireThat(await store.put(key('spent', id), Buffer.from('1'), { ifAbsent: true }), 409);
+  // Two previews made from the same observed state of one target, approved at once on different instances, both pass
+  // the stale check. The first approval takes the state (action + current) for PREVIEW_TTL, the longest any such
+  // preview lives, or until the operation ends, so the other is refused. After that, a preview of a state that has
+  // changed fails the stale check; a state seen again later takes the next free link of the chain.
+  async function lockTarget(name, current) {
+    if (current === null || current === undefined) return async () => {};
+    const target = hash(name + '\n' + JSON.stringify(current));
+    for (let i = 0; i < 1000; i++) {
+      const k = key('target', target + '/' + i),
+        b = await store.getBuffer(k);
+      if (b) {
+        requireThat(!(JSON.parse(b).exp > now()), 409);
+        continue;
+      }
+      requireThat(await store.put(k, Buffer.from(JSON.stringify({ exp: now() + PREVIEW_TTL })), { ifAbsent: true }), 409);
+      // Released when the operation ends (its link is ours alone); a machine lost mid-operation leaves it to expire.
+      return () => store.put(k, Buffer.from(JSON.stringify({ exp: 0 }))).catch(() => {});
+    }
+    requireThat(false, 409);
+  }
   async function identity(u) {
     requireThat(u?.sub && admins.has(String(u.email).toLowerCase()), 403);
     const a = await cloud.adminIdentity(u.sub);
@@ -206,15 +228,20 @@ export function createAdminMcp({
         requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
         await valid(v.grant);
         requireThat(now() < v.exp && now() < v.grant.exp, 403);
-        await claim(id);
+        const release = await lockTarget(v.name, current);
+        await claim(id).catch(async (e) => {
+          await release();
+          throw e;
+        });
         await receipt();
         await record('executing');
         try {
           await valid(v.grant);
-          const result = await action.apply(v.args);
+          const result = await action.apply(v.args).finally(release);
           await record('completed', result);
           return html('<h1>Completed</h1><pre>' + escape(JSON.stringify(sanitize(result), null, 2)) + '</pre>');
         } catch (e) {
+          await release();
           // Keep what the action reached (per-item stages, ids, cleanup) instead of a bare status.
           await record('verify_before_retry', e.progress ? { status: e.status || 503, ...e.progress } : { status: e.status || 503 });
           throw e;
@@ -382,7 +409,7 @@ export function createAdminMcp({
               async (args) => {
                 requireThat(JSON.stringify(sanitize(args)) === JSON.stringify(args));
                 const current = await action.current(args);
-                const ttl = Math.min(300000, grant.exp - now());
+                const ttl = Math.min(PREVIEW_TTL, grant.exp - now());
                 requireThat(ttl > 0, 403);
                 const preview = {
                   action: name,
