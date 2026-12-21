@@ -78,10 +78,23 @@ test('a real child process that exits early (exit 3) fails; one that reads every
 
 test('C210: an encoder that stops reading while finish() waits still fails on the cap, it does not hang', { timeout: 5000 }, async () => {
   const w = new Writable({ highWaterMark: 2000, write() { /* never calls back: ffmpeg is alive but reads nothing */ } });
-  const fast = () => Date.now() * 10;                          // the clock runs 10x, so the 30-frame cap is passed in ~100 ms
+  let ahead = 0;
+  const fast = () => Date.now() * 10 + ahead;                  // the clock runs 10x, so the 30-frame cap is passed in ~100 ms
   const fw = createFrameWriter({ stream: w, now: fast, maxLagFrames: 30 });
   fw.setFrame(FRAME);
   await sleep(10); fw.tick();                                  // a few frames due: two are written, the queue is full
   assert.ok(!fw.error && fw.written < 5);
+  ahead = 300;                                                 // 9 more frames are due, under the cap: finish() has to wait
   await assert.rejects(fw.finish(), /cannot keep up/);   // finish() waits for a drain that never comes
 });
+
+// Caught up with the clock, finish() closes the encoder's input and waits for it: that wait has a limit too (an encoder that
+// stops reading then, or never exits, used to hang the stop for good; with no live ffmpeg it was a cancelled test).
+for (const [what, done] of [['never takes its last frames', null], ['never exits', new Promise(() => {})]]) {
+  test(`C210: caught up, an encoder that ${what} fails the closing, it does not hang`, { timeout: 5000 }, async () => {
+    const w = new Writable({ highWaterMark: 2000, write(c, e, cb) { if (done) cb(); } });
+    const c = clock(), fw = createFrameWriter({ stream: w, done, now: c.now, closeMs: 100 });
+    fw.setFrame(FRAME); c.t = 70; fw.tick();                   // 2 frames due, 2 written
+    await assert.rejects(fw.finish(), /did not finish within/);
+  });
+}
