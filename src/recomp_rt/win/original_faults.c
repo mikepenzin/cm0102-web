@@ -859,17 +859,26 @@ void rt_crash_site(uint32_t site)
             (int16_t)rd16(g_mem, 0xae2c92u));
 }
 
-/* The stage count bound at 0x520c82 (tools/recomp/crashguards.py): the cup's file name is at +0x53 (0x50 bytes, read
- * at 0x51fce5). A line each time: a save holds a few cups at most, and each load reads each once. */
+/* The stage count bound at 0x520c82 (tools/recomp/crashguards.py). The cup's temporary file name, "<cup>_<id>.tmp", is
+ * at +0x53 (0x50 bytes, read at 0x51fce5); the line gives the cup and its id ("Johan Cruyff Shield (102)"), not a file
+ * name. A line each time: a save holds a few such cups at most, and each load reads each once. */
 void rt_cup_stage_count(uint32_t cup, uint32_t count)
 {
     char name[0x51] = "";
+    const char *id = "";
     if (rt_readable(cup + 0x53u) && rt_readable(cup + 0x53u + 0x4fu)) {
         memcpy(name, g_mem + cup + 0x53u, 0x50);
         name[0x50] = 0;
+        size_t n = strlen(name);
+        if (n > 4 && !strcmp(name + n - 4, ".tmp")) name[n -= 4] = 0;
+        char *u = strrchr(name, '_');
+        if (u && u[1] && strspn(u + 1, "0123456789") == strlen(u + 1)) {
+            *u = 0;
+            id = u + 1;
+        }
     }
-    fprintf(stderr, "recomp: cup %s: a stage count of %u (%#x) with no stages in the save, read as 0 (0x520c82)\n",
-            name[0] ? name : "?", count, count);
+    fprintf(stderr, "recomp: cup %s%s%s%s: a stage count of %u (%#x) with no stages in the save, read as 0 (0x520c82)\n",
+            name[0] ? name : "?", *id ? " (" : "", id, *id ? ")" : "", count, count);
 }
 
 /* A call to an address that is not a recompiled function stops the game (rt_call). The commonest is the League's
