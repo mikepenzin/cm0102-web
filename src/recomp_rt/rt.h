@@ -443,6 +443,7 @@ uint32_t rt_callup_mark_all(void);
 uint32_t rt_callup_count_last(uint32_t club);
 uint32_t rt_squad_kept(uint32_t nt, uint32_t side, uint32_t record, uint32_t fixture);
 uint32_t rt_squad_kept_at(uint32_t nt, uint32_t side, uint32_t record, uint32_t fixture, uint32_t window);
+uint32_t rt_stage_schedule(uint32_t comp, uint32_t stage, uint32_t rounds, uint32_t count_at);  /* stage_schedule.c */
 void rt_link_marks(uint32_t nt, uint32_t fixture, uint32_t on);
 /* Open item 187 (win/original_faults.c, tools/recomp/original_faults.py at 0x4cc03d): the move of a one-contract
  * player to the linked side sets his contract's placement bit and the move back clears it, as the other moves do.

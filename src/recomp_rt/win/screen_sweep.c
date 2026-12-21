@@ -23,6 +23,10 @@
  * builds, so a run can tell that each screen was drawn. A box of the game while a screen is up is logged after
  * that screen's line (waits.c).
  *
+ * RECOMP_SCREEN_SWEEP=stages opens at the first human turn the table of every group of every competition in place of
+ * the views (a stage of [+0xc] of type 2; slot 2 of the screen is the stage, 0x490790), then ends the game
+ * (tests/seasons/group_tables_run.py).
+ *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws). */
 #include "win.h"
@@ -143,8 +147,42 @@ static void start_pass(int season)
             (season + 1) % 100, count, n);
 }
 
+static void sweep_stages(void)
+{
+    static int done;
+    const char *v = getenv("RECOMP_SCREEN_SWEEP");
+    if (done++ || !v || strcmp(v, "stages")) return;
+    uint32_t all[MAX_OBJECTS];
+    int n = season_change_comps(all, MAX_OBJECTS), tables = 0;
+    for (int i = 0; i < n; i++) {
+        if (!openable(all[i]) || !strcmp(season_change_file(all[i]), "record_utils") || placeholder(all[i])) continue;
+        uint32_t rec = rd32(g_mem, all[i] + 4), array = rd32(g_mem, all[i] + 0xcu);
+        int stages = readable(array) ? (int32_t)rd32(g_mem, all[i] + 0x2cu) : 0;
+        for (int k = 0; k < stages; k++) {
+            uint32_t st = rd32(g_mem, array + 4u * (uint32_t)k), a[4] = {rec, 0xfffffffeu, 0xfffffffeu, 0};
+            if (!readable(st) || g_mem[st + 0x43u] != 2) continue;
+            fprintf(stderr, "recomp: screen sweep: %s (%.51s) stage %d of %d, %d clubs\n", season_change_file(all[i]),
+                    win_str(rec + 4), k, stages, (int16_t)rd16(g_mem, st + 0x3eu));
+            call(OPEN_COMP, 4, a);
+            if (rt_unwinding) return;
+            uint32_t s[3] = {2, (uint32_t)k, 0};
+            call_this(SET_SLOT, SCREENS, 3, s);
+            if (rt_unwinding) return;
+            /* The free stack gets 0xee: a value that the build reads and nobody wrote is then no lucky one. */
+            memset(g_mem + cpu.esp - 0x8000u, 0xee, 0x8000u);
+            screen_sweep_build_now();
+            if (rt_unwinding) return;
+            tables++;
+        }
+    }
+    fprintf(stderr, "recomp: screen sweep: %d group tables drawn\n", tables);
+    if (rt_on_fatal) rt_on_fatal();
+    exit(0);
+}
+
 void screen_sweep_turn(void)
 {
+    sweep_stages();
     if (!sweep_on()) return;
     int y = 0, m = 0, d = 0;
     if (!win_game_date(&y, &m, &d)) return;
