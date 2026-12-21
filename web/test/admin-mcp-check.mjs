@@ -104,7 +104,7 @@ try {
     const call = async (name, args = {}) => {
       const reply = await client.callTool({ name, arguments: args });
       assert.ok(!reply.isError, reply.content[0].text);
-      return JSON.parse(reply.content[0].text);
+      return JSON.parse(reply.content.at(-1).text);
     };
     const args = { id: 'g:1000001', level: 'squad' };
     for (const approve of [false, true]) {

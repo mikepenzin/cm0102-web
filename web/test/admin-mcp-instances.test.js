@@ -70,7 +70,7 @@ async function cluster(t) {
     t.after(() => c.close());
     const call = async (name, args = {}) => {
       const r = await c.callTool({ name, arguments: args });
-      return r.isError ? { error: JSON.parse(r.content[0].text).status } : JSON.parse(r.content[0].text);
+      return r.isError ? { error: JSON.parse(r.content.at(-1).text).status } : JSON.parse(r.content.at(-1).text);
     };
     return { c, call };
   }
