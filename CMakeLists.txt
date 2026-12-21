@@ -810,6 +810,14 @@ if(NOT WIN32)
         src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
     target_include_directories(season_nat_qual_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_nat_qual COMMAND season_nat_qual_test)
+    # The quarter-finals of a Gold Cup with short groups hold no bytes from behind a table (docs/research/
+    # 2026-12-21-memory-crashes.md).
+    add_executable(season_copa_knockout_test tests/recomp/heap_top_stub.c tests/seasons/test_season_copa_knockout.c
+        src/recomp_rt/win/season_intl_copa.c src/recomp_rt/win/season_nat_qual_rules.c
+        src/recomp_rt/win/season_club_chain.c src/recomp_rt/win/season_club_chain_rows.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
+    target_include_directories(season_copa_knockout_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_copa_knockout COMMAND season_copa_knockout_test)
     # The club cup editions after the rules table (0.6.2 slice 9a): every year to 2301, the Club World Cup every 4.
     add_executable(season_club_editions_test tests/seasons/test_season_club_editions.c
         src/recomp_rt/win/season_club_editions.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c

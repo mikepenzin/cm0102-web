@@ -798,6 +798,13 @@ static void knockout_stage(uint32_t self, uint32_t ko, const uint32_t club[8])
     if (logging()) fprintf(stderr, "recomp: season intl: goldcup %d quarter-finals\n", year_of(self));
 }
 
+/* The club of a place of a group (row 0 the winner), 0 when the group holds no such row: a group can be teams short (L28),
+ * and what lies behind its table is no club. A Cup_Stage keeps a 0 as an empty place, also in a save (0x52408f). */
+static uint32_t place_club(uint32_t stage, int row)
+{
+    return readable(stage) && row < (int16_t)rd16(g_mem, stage + 0x3eu) ? table_club(stage, row) : 0;
+}
+
 static void knockout16(int e, uint32_t self)
 {
     /* e < 0: the two zones of the Copa of 2020 (slice 29). */
@@ -806,14 +813,16 @@ static void knockout16(int e, uint32_t self)
     for (int i = 1; i < groups; i++) g[i] = readable(stages) ? rd32(g_mem, stages + 4u * (uint32_t)(i - 1)) : 0;
     for (int k = 0; k < 8; k++) {
         const char *b = e >= 0 ? bracket_of(e, self, k) : zone_bracket[k];
-        club[k] = table_club(g[b[1] - 'A'], b[0] - '1');
+        club[k] = place_club(g[b[1] - 'A'], b[0] - '1');
     }
     knockout_stage(self, (uint32_t)(e >= 0 ? KO : ZONE_KO), club);
 }
 
 /* 0.7.4 slice 28c (C33): the quarter-finals of a Gold Cup of three groups in the bracket of its edition, in place of the
  * class's draw by chance (0x4afb40 at 0x5e1b94). The two best thirds by points, goal difference and goals, per match, as a
- * group can be a team short (L28); level: the first group (the pages name no case). Returns 0 when a place has no team. */
+ * group can be a team short (L28); level: the first group (the pages name no case). A place that no team holds stays empty, as in knockout16: the class's draw
+ * 0x5e18a0 reads the second row of every group (0x5e1944, 0x5e1ad4) with no look at the size. Returns 0 with no table or
+ * no bracket for the year. */
 static int knockout12(uint32_t self)
 {
     uint32_t stages = rd32(g_mem, self + 0xcu), g[3] = {self, 0, 0}, club[8];
@@ -821,7 +830,7 @@ static int knockout12(uint32_t self)
     for (int i = 0; i < 2 && readable(stages); i++) g[i + 1] = rd32(g_mem, stages + 4u * (uint32_t)i);
     for (int i = 0; i < 3; i++) {
         uint32_t table = readable(g[i]) ? rd32(g_mem, g[i] + TABLE) : 0;
-        if (!readable(table) || (int16_t)rd16(g_mem, g[i] + 0x3eu) < 2) return 0;
+        if (!readable(table)) return 0;
         score[i] = (int16_t)rd16(g_mem, g[i] + 0x3eu) < 3 ? -1e9 : season_chain_row_score(g[i], table + 2u * ROW_SIZE);
     }
     int worst = 0;
@@ -829,11 +838,7 @@ static int knockout12(uint32_t self)
         if (score[i] <= score[worst]) worst = i;
     char thirds[2] = {(char)(worst == 0 ? 'B' : 'A'), (char)(worst == 2 ? 'B' : 'C')}, place[8][3];
     if (!season_gold_bracket12(year_of(self), thirds, place)) return 0;
-    for (int k = 0; k < 8; k++) {
-        int row = place[k][0] - '1', group = place[k][1] - 'A';
-        club[k] = row < (int16_t)rd16(g_mem, g[group] + 0x3eu) ? table_club(g[group], row) : 0;
-        if (!readable(club[k])) return 0;
-    }
+    for (int k = 0; k < 8; k++) club[k] = place_club(g[place[k][1] - 'A'], place[k][0] - '1');
     knockout_stage(self, 2u, club);
     return 1;
 }
