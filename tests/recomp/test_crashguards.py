@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "recomp"))
 sys.setrecursionlimit(50000)
 
 from unicorn import UC_HOOK_CODE  # noqa: E402
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_EDX,  # noqa: E402
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_EDX,  # noqa: E402
                                UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 from analysis import Analyzer  # noqa: E402
@@ -51,6 +51,7 @@ FUNCTIONS = {
     0x4AEAF0: [0x4AEB0F], 0x4B07B0: [0x4B07BA], 0x48CE10: [0x48CE46], 0x84AEB0: [0x84AEBB],
     0x85D8A0: [0x85D8B8], 0x8E7B50: [0x8E7BEF], 0x8E8800: [0x8E8827], 0x85A470: [0x85A556],
     0x86CD70: [0x86D609], 0x8C9390: [0x8C94CA], 0x8C39F0: [0x8C3CAD, 0x8C3E16], 0x409C20: [0x409E25],
+    0x51FC00: [0x520C82],
 }
 
 
@@ -105,7 +106,19 @@ EMULATE = {
     0x8C3CAD: _if_zero(UC_X86_REG_EAX, 0x8C3CB1),
     0x8C3E16: _if_zero(UC_X86_REG_EAX, 0x8C3E1A),
     0x409E25: lambda uc: _arg_stage_not_zone(uc),
+    0x520C82: lambda uc: _cup_stage_junk(uc),
 }
+
+
+def _cup_stage_junk(uc):
+    """The stage count bound at 0x520c82: a count above 0x100 (ebp) is written back as 0 and the load goes on at
+    0x520d3f, where a count of 0 goes (0x520c7c)."""
+    ebp = uc.reg_read(UC_X86_REG_EBP)
+    if ebp <= 0x100:
+        return False
+    uc.mem_write(uc.reg_read(UC_X86_REG_ESI) + 0x2C, struct.pack("<I", 0))
+    uc.reg_write(UC_X86_REG_EIP, 0x520D3F)
+    return True
 
 
 def _arg_stage_not_zone(uc):
@@ -421,6 +434,31 @@ def arg_averages(stages, last_club, second_club=None):
     return Case(name, 0x409C20, null, ecx=this, args=[0], mem=m)
 
 
+def cup_stage_count(count):
+    """Cup::load_from_disk 0x51fc00 (thiscall, by_comp_id 0, ret 4) with the stubs: fopen 0x945b00 gives a FILE,
+    every fread 0x945bfe answers 1 and fills nothing, so the cup keeps the fields set here. An error path of the
+    function calls exit 0x945934, whose stub returns and leaves its argument on the stack, so the case takes none:
+    one round (+0x3c) and one team (+0x3e), each read in full, and malloc 0x944e46 gives a block for the rounds
+    (0x520814), the teams (0x520955), the round lists (0x520aad), round 0's list (0x520adb, room 0 from the round's
+    +0x1a) and, for a good count, the stages (0x520c8a). The stage array (+0xc) is 0 and the stage count (+0x2c) is
+    count. The vtable's +0x20 (0x51fdae, one argument) is the stub of 0x4ab890, which pops 4. A count of 0x3f88d9f0
+    is the Johan Cruyff Shield's of the iPad save of 21 December 2026: the guard at 0x520c82 reads it as 0 instead of
+    asking malloc for count * 4 bytes."""
+    m = Mem()
+    cup, vt, name = m.new(0x100), m.new(0x40), m.new(0x20)
+    m.u32(vt + 0x20, 0x4AB890)
+    m.u32(cup, vt)
+    m.u32(cup + 4, name)
+    m.write(name + 4, b"Shield\0")
+    m.u16(cup + 0x3C, 1)
+    m.u16(cup + 0x3E, 1)
+    m.u32(cup + 0x2C, count)
+    blocks = [m.new(0x68), m.new(8), m.new(8), m.new(0x10), m.new(4 * 8)]
+    junk = count > 0x100
+    return Case(f"cup stage count {count:#x}" + (" (junk)" if junk else ""), 0x51FC00, junk, ecx=cup, args=[0], mem=m,
+                queues={0x945B00: [WORK + 0x100], 0x945BFE: [1] * 200, 0x944E46: blocks})
+
+
 def cases():
     out = [news(True), news(False)]
     out += [worldcup(w) for w in range(4)]
@@ -431,6 +469,7 @@ def cases():
     out += [staff_records_squad(True), staff_records_squad(False)]
     out += [row_counter(1, True), row_counter(1, False), row_counter(2, True), row_counter(2, False)]
     out += [arg_averages(5, 12), arg_averages(3, 12), arg_averages(5, 10, second_club=99)]
+    out += [cup_stage_count(0x3F88D9F0), cup_stage_count(0), cup_stage_count(3)]
     return out
 
 
