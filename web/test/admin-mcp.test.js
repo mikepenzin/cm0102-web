@@ -1019,3 +1019,76 @@ test('G07 interrupted picture batches and ZIP staging leave an accurate receipt 
   );
   assert.equal(entries.length, 0);
 });
+test('G10 disabling the endpoint leaves REST and support-token answers unchanged; audit lines are redacted', async (t) => {
+  const { createApp } = await import('../server.mjs'),
+    { createStats } = await import('../stats.mjs');
+  const support = 's'.repeat(24),
+    user = { sub: '11', email: 'admin@example.org' };
+  const cloud = {
+    userOf: (r) => (r.headers.cookie === 'admin' ? user : null),
+    liveUserOf: async (r) => cloud.userOf(r),
+    adminIdentity: async () => user,
+    accounts: async () => [user],
+    planOfSub: async () => ({ level: 'free' }),
+  };
+  const lines = [];
+  const serve = async (on) => {
+    const stats = createStats();
+    await stats.send({ message: 'boom', log: ['x'] }, { sub: '11' });
+    const app = createApp({
+      adminMcp: on ? { clients: { local: ['http://localhost/cb'] }, store: { getBuffer: async () => null, put: async () => 'ok' } } : null,
+      admins: [user.email],
+      cloud,
+      stats,
+      supportToken: support,
+      gameDir: '/tmp',
+      buildDir: '/tmp',
+      publicUrl: 'http://127.0.0.1:1',
+      log: (l) => lines.push(l),
+    });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    t.after(() => app.close());
+    const base = 'http://127.0.0.1:' + app.address().port;
+    // The canonical host, as the proxy sends it (fetch cannot set Host).
+    const get = (path, headers = {}) =>
+      new Promise((ok, no) =>
+        http
+          .get(base + path, { headers: { host: '127.0.0.1:1', ...headers } }, (r) => {
+            let body = '';
+            r.on('data', (c) => (body += c)).on('end', () =>
+              ok({ status: r.statusCode, body: path.includes('errors') ? JSON.parse(body).reports?.map((x) => x.message) ?? null : null }),
+            );
+          })
+          .on('error', no),
+      );
+    return {
+      errors: await get('/api/admin/errors', { authorization: 'Bearer ' + support }),
+      errorsNoToken: await get('/api/admin/errors'),
+      mcp: (await get('/mcp/admin')).status,
+      meta: (await get('/.well-known/oauth-authorization-server')).status,
+    };
+  };
+  const off = await serve(false),
+    on = await serve(true);
+  assert.deepEqual(off.errors, on.errors);
+  assert.equal(off.errors.status, 200);
+  assert.deepEqual(off.errors.body, ['boom']);
+  assert.deepEqual(off.errorsNoToken, on.errorsNoToken);
+  assert.equal(off.mcp, 404);
+  assert.equal(off.meta, 404);
+  assert.equal(on.mcp, 401);
+  assert.equal(on.meta, 200);
+  // Audit lines of tool calls and approvals: hashed actor and target, no email, sub, token or argument text.
+  const audit = [];
+  const f = await tools(t, async (p, m) => (m ? { ok: 1 } : { people: [{ id: 'g:11', plan: { level: 'free' } }] }), write, {
+    log: (l) => audit.push(l),
+  });
+  const p = await f.call('gift', { id: 'g:11', level: 'legend' });
+  assert.equal((await (await confirm(f, p))()).status, 200);
+  assert.ok(audit.length >= 2);
+  for (const l of audit) {
+    for (const secret of ['admin@example.org', '"11"', 'g:11', 'legend', f.tok.access_token, f.tok.refresh_token, p.id])
+      assert.ok(!l.includes(secret), l);
+    assert.ok(/"actor":"[\w-]{43}"/.test(l), l);
+  }
+});
