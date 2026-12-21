@@ -11,6 +11,8 @@ const hash = (s) => createHash('sha256').update(s).digest('base64url');
 const random = () => randomBytes(32).toString('base64url');
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const scopes = ['admin:read', 'admin:write'];
+// How long the outcome of an approved or cancelled operation stays readable by its admin and grant family.
+export const RECEIPT_TTL = 86400000;
 function requireThat(ok, status = 400) {
   if (!ok) throw Object.assign(new Error('rejected'), { status });
 }
@@ -185,8 +187,16 @@ export function createAdminMcp({
           log(JSON.stringify({ ...audit, status, at: now() }));
           await store.put(key('result', id), Buffer.from(JSON.stringify({ status, result: sanitize(result ?? null) })));
         };
+        // Bound to the admin and grant family; expires on its own clock, not the preview's.
+        const receipt = () =>
+          store.put(
+            key('receipt', id),
+            Buffer.from(JSON.stringify({ sub: v.grant.sub, family: v.grant.family, exp: now() + RECEIPT_TTL })),
+            { ifAbsent: true },
+          );
         if (form.decision === 'cancel') {
           await claim(id);
+          await receipt();
           await record('cancelled');
           return html('Cancelled.');
         }
@@ -197,6 +207,7 @@ export function createAdminMcp({
         await valid(v.grant);
         requireThat(now() < v.exp && now() < v.grant.exp, 403);
         await claim(id);
+        await receipt();
         await record('executing');
         try {
           await valid(v.grant);
@@ -387,13 +398,20 @@ export function createAdminMcp({
           }
           register(
             'operation',
-            'Read the outcome of your approved operation within five minutes.',
-            { id: z.string().length(43) },
+            'Read the outcome of your operation: pending while the preview lasts, then for one day after approval or cancellation.',
+            { id: z.string().regex(/^[\w-]{43}$/) },
             async ({ id }) => {
+              const r = await store.getBuffer(key('receipt', id));
+              if (r) {
+                const v = JSON.parse(r);
+                requireThat(v.exp > now(), 404);
+                requireThat(v.sub === grant.sub && v.family === grant.family, 403);
+                const b = await store.getBuffer(key('result', id));
+                return b ? JSON.parse(b) : { status: 'unknown' };
+              }
               const v = await get('preview', id);
-              requireThat(v.grant.family === grant.family, 403);
-              const b = await store.getBuffer(key('result', id));
-              return b ? JSON.parse(b) : { status: (await store.getBuffer(key('spent', id))) ? 'unknown' : 'pending' };
+              requireThat(v.grant.sub === grant.sub && v.grant.family === grant.family, 403);
+              return { status: (await store.getBuffer(key('spent', id))) ? 'unknown' : 'pending' };
             },
           );
         }

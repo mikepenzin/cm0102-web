@@ -844,3 +844,78 @@ test('G05 investigate: search every retained candidate, then page; counts and gr
   assert.ok(empty.isError);
   assert.equal((await f.call('investigate', { from: at(18), to: at(19) })).total, 1);
 });
+test('G06 operation: a receipt outlives the preview for its own admin and grant family only', async (t) => {
+  let release, writes = 0;
+  const gate = new Promise((r) => (release = r));
+  const api = async (path, m) => {
+    if (m !== 'POST') return { people: [{ id: 'g:11', plan: { level: 'free' } }] };
+    await gate;
+    return { n: ++writes };
+  };
+  const f = await tools(t, api, write);
+  t.after(() => release());
+  const outcome = async (client, id) => {
+    const r = await client.callTool({ name: 'operation', arguments: { id } });
+    return r.isError ? { error: JSON.parse(r.content[0].text).status } : JSON.parse(r.content[0].text);
+  };
+  const p = await f.call('gift', { id: 'g:11', level: 'legend' });
+  // A pending preview is readable as pending before approval.
+  assert.equal((await outcome(f.client, p.id)).status, 'pending');
+  const go = await confirm(f, p);
+  f.advance(290000);
+  const done = go();
+  // The approved job is slow; the preview expires while it runs.
+  await new Promise((r) => setTimeout(r, 50));
+  f.advance(20000);
+  assert.equal((await outcome(f.client, p.id)).status, 'executing');
+  release();
+  assert.equal((await done).status, 200);
+  assert.equal(writes, 1);
+  // After the access token expires, a refreshed token of the same family still reads the receipt.
+  f.advance(600000);
+  const refreshed = await (
+    await f.exchange({ grant_type: 'refresh_token', client_id: 'local', resource: f.resource, refresh_token: f.tok.refresh_token })
+  ).json();
+  const again = await f.connect(refreshed.access_token);
+  assert.equal((await outcome(again, p.id)).status, 'completed');
+  // Another grant of the same admin and another admin account cannot read it.
+  const other = await f.connect((await f.login(write)).access_token);
+  assert.equal((await outcome(other, p.id)).error, 403);
+  const own = f.opts.cloud.userOf;
+  f.opts.cloud.userOf = (r) => own(r) && { ...f.user, sub: '12' };
+  const stranger = await f.connect((await f.login(write)).access_token);
+  assert.equal((await outcome(stranger, p.id)).error, 403);
+  f.opts.cloud.userOf = own;
+  // An expired preview never executes.
+  const late = JSON.parse(
+    (await again.callTool({ name: 'gift', arguments: { id: 'g:11', level: 'squad' } })).content[0].text,
+  );
+  const lateGo = await confirm(f, late);
+  f.advance(301000);
+  release();
+  assert.equal((await lateGo()).status, 400);
+  assert.equal(writes, 1);
+  // The receipt ends after its documented lifetime; revocation ends it at once.
+  const fresh = await (
+    await f.exchange({ grant_type: 'refresh_token', client_id: 'local', resource: f.resource, refresh_token: refreshed.refresh_token })
+  ).json();
+  const third = await f.connect(fresh.access_token);
+  assert.equal((await outcome(third, p.id)).status, 'completed');
+  await f.post('/oauth/revoke', { client_id: 'local', token: fresh.refresh_token });
+  await assert.rejects(third.callTool({ name: 'operation', arguments: { id: p.id } }), /invalid_token/);
+});
+test('G06 operation: the receipt expires after its lifetime', async (t) => {
+  const api = async (path, m) => (m === 'POST' ? { n: 1 } : { people: [{ id: 'g:11', plan: { level: 'free' } }] });
+  const f = await tools(t, api, write);
+  const p = await f.call('gift', { id: 'g:11', level: 'legend' });
+  assert.equal((await (await confirm(f, p))()).status, 200);
+  let tok = f.tok;
+  for (let left = 86400000 + 1000; left > 0; left -= 590000) {
+    f.advance(Math.min(590000, left));
+    tok = await (
+      await f.exchange({ grant_type: 'refresh_token', client_id: 'local', resource: f.resource, refresh_token: tok.refresh_token })
+    ).json();
+  }
+  const c = await f.connect(tok.access_token);
+  assert.equal((await c.callTool({ name: 'operation', arguments: { id: p.id } })).isError, true);
+});
