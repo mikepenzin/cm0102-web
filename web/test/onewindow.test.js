@@ -1,5 +1,5 @@
 // The owner, 16 December 2026: "invite and online are separate buttons, it should be one window". The host's invite
-// lives in the Online window (Host and join); the bar has no Invite button and the page has no floating host card.
+// lives in the Online window (Host a game); the bar has no Invite button and the page has no floating host card.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ test('the bar has no Invite button and the page no floating host card', () => {
   assert.ok(!ui.includes('online-invite-open') && !ui.includes('online-host-card') && !ui.includes('drawHostCard'));
 });
 
-test('Host and join holds the code with its copy icon, the link, Copy link and Share', () => {
+test('Host a game holds the code with its copy icon, the link, Copy link and Share', () => {
   for (const id of ['online-host-code', 'online-host-copy-code', 'online-host-link', 'online-host-copy', 'online-host-share']) {
     assert.ok(ui.includes(`'${id}'`) || ui.includes(`id="${id}"`), id);
   }

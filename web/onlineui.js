@@ -1,5 +1,5 @@
 // Online play's page (docs/specs/2026-12-14-browser-online-play-spec.md, slice 3): the Online panel, the bar's Online
-// button (the owner, 16 December 2026: players could not find others to play with). Two tabs:
+// button (the owner, 16 December 2026: players could not find others to play with). Four tabs:
 // - Open games (features.js online-open-games, Club Legends first): the games hosts have listed, each a button that
 //   joins it the way a code does (?join=<code>). A host lists its game on the other tab ("List my game in Open games",
 //   on by default but for a career with other human managers; a limit of players, 2 by default; an optional nickname,
@@ -8,7 +8,11 @@
 // - My games (features.js online-my-games, Club Legends first; docs/specs/2026-12-16-online-my-games.md): the careers
 //   this browser hosted (code, link, Copy, Share, Host again) and the games it joined (Join again, whether the host is
 //   online now), each with Remove. A career keeps its code, so friends open the same link next time.
-// - Host and join: what was Settings, Online (below). Settings has no Online tab any more: the bar's Online button is the one place.
+// - Host a game and Join a game (docs/superpowers/specs/2026-12-20-online-tabs-design.md, the owner's of 20 December
+//   2026): what was the Host and join tab (before that Settings, Online), split in two, each in numbered steps. Host a
+//   game: 1 start a network game, 2 invite your friends, 3 how your friends join (the PC game by address among them).
+//   Join a game: 1 the code, 2 this browser or the PC game on this PC, 3 in the PC game. The invite card of a link uses
+//   Join a game's steps and words. Settings has no Online tab: the bar's Online button is the one place.
 //
 // Host a game (features.js online-play, Club Legends first): the host starts a network game in the game itself (Network
 // Play, Start Network Game); this tab shows its invite link and code while the game is open online. Hosting is for
@@ -55,6 +59,9 @@ const LEVELS = ['free', 'supporter', 'squad', 'legend'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PLAIN_STORE = 'cm0102-online-plain-pc';
 const RJ_HOST_AWAY = 6, RJ_FULL = 5;                 // online.js RJ.HOST_AWAY, RJ.FULL (win/relay.h)
+// The arming's length when the relay does not say (onlinepc.mjs ARM_SECONDS).
+const ARM_SECONDS_DEFAULT = 600;
+const armSecs = (s) => (Number(s) > 0 ? Number(s) : ARM_SECONDS_DEFAULT);
 
 // What Share sends: the link with a short note for a friend who has the game on their Home Screen (a link opens in the
 // browser and never in that app, and its saves are not there). The link is in the text, not beside it: a share sheet
@@ -98,7 +105,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   toast = () => {}, storage = browserStorage(), phone = null, wakeLock = globalThis.navigator?.wakeLock, log = () => {}, onSaved = () => {},
   fetchFn = (...a) => globalThis.fetch(...a), onPageKey = null }) {
   const $ = (id) => document.getElementById(id);
-  const panel = $('settings-online-body');           // the Host and join tab of the Online panel
+  const panel = $('settings-online-body');           // the Host a game tab of the Online panel
   const dialog = $('online'), gamesBody = $('online-games-body');
   const me = () => account.me;
   const access = () => hostAccess(me(), KEY, phone);
@@ -117,6 +124,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     linkHref = href;
     if (!href) return;
     draw();
+    drawJoinPc();
     const card = $('online-invite');
     if (card && !card.hidden) inviteCard({ again: true });
   });
@@ -128,6 +136,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (!pcInfo) return;
     apply();
     draw();
+    drawJoinPc();
     const card = $('online-invite');
     if (card && !card.hidden) inviteCard({ again: true });
   }, () => {});
@@ -185,6 +194,17 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
         : t('The game saves itself every 5 minutes, beside your own save, which it never changes.'))}</p>`;
   }
 
+  // A numbered step (docs/superpowers/specs/2026-12-20-online-tabs-design.md, the owner's of 20 December 2026): Host a
+  // game, Join a game and the friend's invite card. done: a check mark in place of its number; off: dimmed until the
+  // step is reached (its controls still work: nothing a player could do before is held back).
+  const stepHtml = (id, n, title, body, { done = false, off = false } = {}) => `<li class="online-step${done ? ' done' : ''}${off ? ' off' : ''}" id="${id}">
+    <h4><span class="online-step-n" aria-hidden="true">${done ? '✓' : n}</span><span>${esc(title)}</span></h4>${body}</li>`;
+  // A sentence with the address the PC game types, the address drawn large (one text, one placeholder).
+  const withAddress = (text, address) => esc(text).replace(esc(address), `<span class="online-address" data-raw>${esc(address)}</span>`);
+
+  // Host a game, in three steps: 1 start a network game (ticked once it is online), 2 invite your friends, 3 how your
+  // friends join (in a browser; on the PC game by address, or with CM01/02.app Link). Every line of the former Host and
+  // join tab is in a step; the Kick line under them.
   function hostHtml() {
     const a = access();
     if (a === 'phone-locked') return phoneLocked();
@@ -193,54 +213,70 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     const experimental = phone ? ` <span class="early-badge online-experimental">${esc(t('Experimental'))}</span>` : '';
     const phoneLines = (phoneHost?.lines() ?? []).map((l, i) => `<p class="small${i === 0 ? ' online-phone-note' : ''}">${i === 0 ? `<b>${esc(l)}</b>` : esc(l)}</p>`).join('');
     const info = online.hostInfo();
-    let status;
+    const live = !info.offline && info.state === 2 && Boolean(info.code);
+    let status = '';
     if (info.offline) status = `<p class="small bad">${esc(offlineText())}</p>`;
-    else if (info.state === 2 && info.code) {
-      status = `<p class="small"><b>${esc(t('Your game is online. Invite a friend'))}</b></p>
-        <p class="row small"><span id="online-host-code">${esc(t('Code: {code}', { code: info.code }))}</span> ${copyIconButton('online-host-copy-code', t('Copy code'))}</p>
+    else if (live) status = `<p class="small"><b>${esc(t('Your game is online.'))}</b></p>`;
+    else if (info.state === 1) status = `<p class="small">${esc(t('Opening your game online…'))}</p>`;
+    else if (info.state === 3 || info.state === 4 || info.state === 5) status = `<p class="small bad">${esc(outcomeText(info))}</p>`;
+    const one = `${live ? '' : `<p class="small online-step-hint">${esc(t('In the game: on the start screen, click Network Play, then Start Network Game for a new career or Restore Network Game for a saved one.'))}</p>`}
+      <p class="small">${esc(t('A game password is set in the game: Bosman Edition Options, Network tab.'))}</p>
+      ${live ? '' : `<p class="small">${esc(t('A career you opened with Restore Saved Game is not hosted. To host it: Game Options, Save Game; then Game Options, Restart Game; then, on the start screen, Network Play, Restore Network Game.'))}</p>`}
+      ${status}`;
+    const invite = live ? `<p class="row small"><span id="online-host-code">${esc(t('Code: {code}', { code: info.code }))}</span> ${copyIconButton('online-host-copy-code', t('Copy code'))}</p>
         <p class="row"><span id="online-host-link" class="link-text" data-raw>${esc(inviteUrl(info.code))}</span>
         ${copyIconButton('online-host-copy', t('Copy link'))}
-        <button type="button" class="primary" id="online-host-share">${esc(t('Share'))}</button></p>
-        <p class="small">${esc(t('Friends open the link and join free.'))}</p>${listHtml()}
-        ${reloadHtml(info)}${phoneLines}
-        <p class="small">${esc(t('To remove a player from your game: Bosman Edition Options, Network tab, Kick.'))}</p>
-        ${info.relayDown ? `<p class="small bad" id="online-relay-down">${esc(relayDownText())}</p>` : ''}`;
-    } else if (info.state === 1) status = `<p class="small">${esc(t('Opening your game online…'))}</p>`;
-    else if (info.state === 3 || info.state === 4 || info.state === 5) status = `<p class="small bad">${esc(outcomeText(info))}</p>`;
-    else {
-      status = `<p class="small">${esc(t('To host: on the start screen, click Network Play, then Start Network Game for a new career or Restore Network Game for a saved one. Your invite link shows here.'))}</p>
-        <p class="small">${esc(t('A career you opened with Restore Saved Game is not hosted. To host it: Game Options, Save Game; then Game Options, Restart Game; then, on the start screen, Network Play, Restore Network Game.'))}</p>`;
-    }
+        <button type="button" class="primary" id="online-host-share">${esc(t('Share'))}</button></p>`
+      : `<p class="small online-step-hint">${esc(t('Your invite link and code show here once your game is online.'))}</p>`;
     const plain = plainAllowed()
       ? `<p class="row"><label class="check"><input type="checkbox" id="online-plain"${plainPc ? ' checked' : ''}> <span>${esc(t('Friends on the PC game may join'))}</span></label>
           ${earlyState(me(), PLAIN_KEY) === 'early' ? badgeHtml() : ''}</p>
          <div id="online-pc-extra">${pcExtraHtml()}</div>
          ${linkHref ? `<p class="small"><a id="online-link-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link for Windows'))}</a></p>` : ''}`
       : '';
+    const two = `${invite}${listHtml()}${plain}${live ? `${reloadHtml(info)}${phoneLines}` : ''}
+      ${live && info.relayDown ? `<p class="small bad" id="online-relay-down">${esc(relayDownText())}</p>` : ''}`;
+    const three = `<div class="online-box"><b>${esc(t('In a browser'))}</b><p class="small">${esc(t('Friends open the link and join free.'))}</p></div>
+      <div id="online-pc-box">${pcBoxHtml()}</div>`;
     const phoneIntro = phone ? `<p class="small">${esc(t('Hosting from a phone is an experiment. Your friends play while this page stays open on your phone.'))}</p>` : '';
-    return `<h3>${esc(t('Host a game'))}${early}${experimental}</h3>${phoneIntro}${status}
-      <p class="small">${esc(t('A game password is set in the game: Bosman Edition Options, Network tab.'))}</p>${info.state === 2 && info.code ? '' : listHtml()}${plain}`;
+    return `<h3>${esc(t('Host a game'))}${early}${experimental}</h3>${phoneIntro}
+      <ol class="online-steps" id="online-host-steps">
+        ${stepHtml('online-host-step-1', 1, t('Start a network game'), one, { done: live })}
+        ${stepHtml('online-host-step-2', 2, t('Invite your friends'), two, { off: !live })}
+        ${stepHtml('online-host-step-3', 3, t('How your friends join'), three, { off: !live })}
+      </ol>
+      ${live ? `<p class="small">${esc(t('To remove a player from your game: Bosman Edition Options, Network tab, Kick.'))}</p>` : ''}`;
   }
 
-  // The lines under "Friends on the PC game may join": drawn again alone when the box changes (the rest of the panel,
-  // the nickname and the Open games options included, stays as it is).
+  // The line under "Friends on the PC game may join": drawn again alone when the box changes (the rest of the panel,
+  // the nickname and the Open games options included, stays as it is), with step 3's PC box.
   function pcExtraHtml() {
     return `<p class="small">${esc(pcInfo && pcState() !== 'locked' && plainPc ? t('For friends who play the standard PC game (3.9.68). Untested with real 3.9.68.')
-      : t('For friends who play the standard PC game (3.9.68). They need CM01/02.app Link for Windows. Untested with real 3.9.68.'))}</p>
-         ${pcHostHtml()}`;
+      : t('For friends who play the standard PC game (3.9.68). They need CM01/02.app Link for Windows. Untested with real 3.9.68.'))}</p>`;
   }
 
-  // What a PC friend does with no download (online-pc-address): the address, then the code. Its locked line where it is
-  // not open to this host yet; nothing where the relay names no address.
-  function pcHostHtml() {
-    if (!pcInfo) return '';
-    const st = pcState();
-    if (st === 'locked') return lockedHtml(me()?.early?.features?.[PC_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null });
+  // Step 3's PC box: what a PC friend does with no download (online-pc-address) while "Friends on the PC game may join"
+  // is ticked: open the link on that PC and click Join from the PC game; within the arming's minutes, Network Game, Join
+  // Network Game; type the address (large) and Join. Its locked line where it is not open to this host yet (ticked or
+  // not, as before); the Link route where the relay names no address.
+  function pcBoxHtml() {
+    if (!plainAllowed()) return '';
+    const st = pcInfo ? pcState() : null;
+    const title = `<b>${esc(t('On the PC game (3.9.68, Windows)'))}</b>`;
+    const viaLink = `<p class="small">${esc(t('They join with CM01/02.app Link for Windows: the download is in step 2.'))}</p>`;
+    if (st === 'locked') return `<div class="online-box">${title}${lockedHtml(me()?.early?.features?.[PC_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}${plainPc ? viaLink : ''}</div>`;
     if (!plainPc) return '';
-    const code = online.hostInfo().code;
-    return `<p class="small" id="online-pc-line">${esc(code
-      ? t('No download for them: on that PC, they open your link (or type your code {code} in Online, Join a friend\'s game) and click Join from the PC game, then type {address} in Join Network Game.', { code, address: pcInfo.address })
-      : t('No download for them: on that PC, they open your link (or type your code in Online, Join a friend\'s game) and click Join from the PC game, then type {address} in Join Network Game.', { address: pcInfo.address }))}${st === 'early' ? ` ${badgeHtml()}` : ''}</p>`;
+    if (!pcInfo) return `<div class="online-box">${title}${viaLink}</div>`;
+    const code = online.hostInfo().code, n = Math.max(2, Math.floor(armSecs(pcInfo.armSeconds) / 60));
+    return `<div class="online-box"><b>${esc(t('On the PC game (3.9.68, Windows), no download'))}</b>
+      <div id="online-pc-line"><ol class="small">
+        <li>${esc(code ? t('On that PC, they open your link (or type your code {code} in Online, Join a game) and click Join from the PC game.', { code })
+          : t('On that PC, they open your link (or type your code in Online, Join a game) and click Join from the PC game.'))}</li>
+        <li>${esc(t('Within {n} minutes, in the PC game: Network Game, then Join Network Game.', { n }))}</li>
+        <li>${withAddress(t('They type {address} in Join Network Game and click Join.', { address: pcInfo.address }), pcInfo.address)}</li>
+      </ol>${st === 'early' ? ` ${badgeHtml()}` : ''}</div>
+      <p class="small">${esc(t('Each click lets in one try, only from that PC\'s internet connection: no VPN, phone or other network in between.'))}</p>
+      <p class="small">${esc(t('Not working? They click Join from the PC game again, or use CM01/02.app Link for Windows: the download is in step 2.'))}</p></div>`;
   }
 
   // Open games, the host's half (the owner, 16 December 2026): "List my game in Open games", on by default (a career
@@ -331,7 +367,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     gamesBody.innerHTML = `${head}<p class="small">${esc(t('Games other players have listed. Tap one to join it: joining is free.'))}</p>
       ${list}
       <p class="row"><button type="button" id="online-games-refresh">${esc(t('Refresh'))}</button></p>
-      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host and join.'))}</p>`;
+      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game.'))}</p>`;
     $('online-games-refresh').onclick = () => loadGames();
     for (const b of gamesBody.querySelectorAll('.online-game')) b.onclick = () => joinCodeNow(b.dataset.code, { open: true });
   }
@@ -475,7 +511,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     mineBody.innerHTML = `${head}<p class="small">${esc(t('The online games you hosted and joined in this browser. A career keeps its code: host it again, and your friends open the same link and type their manager passwords.'))}</p>
       <h4>${esc(t('Games you host'))}</h4>
       ${mine.hosted.length ? `<div class="mine-list" id="mine-hosted">${mine.hosted.map(hostedRow).join('')}</div>`
-        : `<p class="small" id="mine-hosted-empty">${esc(t('None yet. Host a game on Host and join, and it shows here.'))}</p>`}
+        : `<p class="small" id="mine-hosted-empty">${esc(t('None yet. Host a game, and it shows here.'))}</p>`}
       <h4>${esc(t('Games you joined'))}</h4>
       ${mine.joined.length ? `<div class="mine-list" id="mine-joined">${mine.joined.map(joinedRow).join('')}</div>
         <p class="row"><button type="button" id="mine-refresh">${esc(t('Refresh'))}</button></p>`
@@ -503,7 +539,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     drawMine();
   }
 
-  // The panel's tabs; it opens on Open games, or on Host and join for a player for whom Open games is locked.
+  // The panel's tabs (Open games, My games, Host a game, Join a game); it opens on Open games, on Host a game while
+  // hosting, or on Host a game for a player for whom Open games is locked (as before the steps).
   const tabs = dialog ? [...dialog.querySelectorAll('.tabs [data-tab]')] : [];
   function showTab(name) {
     for (const b of tabs) {
@@ -512,7 +549,10 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       b.tabIndex = on ? 0 : -1;
       $(b.getAttribute('aria-controls')).hidden = !on;
     }
-    if (name === 'games') { drawGames(); gamesTick(); } else { clearTimeout(gamesTimer); if (name === 'mine') { drawMine(); askOnline(); } else draw(); }
+    if (name === 'games') { drawGames(); gamesTick(); } else {
+      clearTimeout(gamesTimer);
+      if (name === 'mine') { drawMine(); askOnline(); } else if (name === 'join') drawJoin(); else draw();
+    }
   }
   for (const b of tabs) b.onclick = () => showTab(b.dataset.tab);
   // Left and Right between the tabs, from a tab or the dialog itself (keyboard.js hands an open dialog's keys to onPageKey).
@@ -535,17 +575,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   if ($('online-close')) $('online-close').onclick = () => dialog.close();
   if ($('online-open')) { $('online-open').hidden = false; $('online-open').onclick = () => openPanel(hosted() ? 'play' : null); }
 
-  function joinHtml() {
-    return `<h3>${esc(t('Join a friend\'s game'))}</h3>
-      <p class="small">${esc(t('Free, no account needed. Type the code from your friend\'s invite.'))}</p>
-      <p class="row"><input id="online-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="K7M2Q9RT" data-raw>
-      <button type="button" id="online-join">${esc(t('Join'))}</button></p>
-      <p class="small bad" id="online-join-error" hidden></p>`;
-  }
-
   function draw() {
     if (!panel) return;
-    panel.innerHTML = `${hostHtml()}${joinHtml()}`;
+    panel.innerHTML = hostHtml();
     // C176: each button reads the live code when pressed; a window left open (focus inside, so not drawn again) may show an older one.
     $('online-host-copy')?.addEventListener('click', () => { const i = hosted(); if (i) copyLink(inviteUrl(i.code), $('online-host-link'), $('online-host-copy')); });
     $('online-host-copy-code')?.addEventListener('click', () => { const i = hosted(); if (i) copyCode(i.code, $('online-host-code'), $('online-host-copy-code')); });
@@ -556,22 +588,13 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       apply();
       const extra = $('online-pc-extra');
       if (extra) extra.innerHTML = pcExtraHtml();
+      const box = $('online-pc-box');
+      if (box) box.innerHTML = pcBoxHtml();
     });
-    const go = () => {
-      const code = String($('online-code').value).trim().toUpperCase();
-      if (!CODE_RE.test(code)) {
-        $('online-join-error').hidden = false;
-        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
-        return;
-      }
-      joinCodeNow(code);
-    };
     $('online-list')?.addEventListener('change', (e) => setListed(e.target.checked));
     $('online-nick')?.addEventListener('change', () => setListed(null));
     $('online-max')?.addEventListener('change', () => setListed(null));
     $('online-list-retry')?.addEventListener('click', () => { online.setListing({ on: false }); showListState(); });
-    $('online-join')?.addEventListener('click', go);
-    $('online-code')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   }
 
   // Join a game by its code (Join, or a game of Open games): the page loads again with the invite.
@@ -583,95 +606,239 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     restartTo(`/?join=${code}${open ? '&via=open' : ''}`);
   }
 
-  // The invite card of a friend's link: how a friend on the standard PC game joins.
-  // again: drawn anew (a change of language, the download found): its timer goes on as it was.
-  // The PC game by address (online-pc-address), first: the invited game's view says whether its host offers it; state:
-  // 'ask' (the button), 'password' (the game has one), 'busy', 'armed' (what to type), with error: why the arming failed.
+  // Joining from the PC game by address (online-pc-address), on the friend's side: the Join a game tab's steps 2 and 3
+  // and the invite card of a link use the same state and words. One state for one code at a time (pcJoin.code): another
+  // code starts afresh, and an answer for an earlier attempt or another code is dropped (attempt), so a late reply cannot
+  // change a newer attempt (the owner's external plan of 20 December 2026, P0 · B). The local states it shows:
+  // 'ask' (the button), 'password' (the game has one), 'busy' (Requesting a place), 'armed' (Ready for one PC attempt,
+  // what to type), over (Reservation expired), or error: the refusal, with what the friend does about it.
   // An arming lets one connection in, for its armSeconds (onlinepc.mjs): the armed card keeps the button, which arms again
-  // with the same password, and once the time is over the card says so (over) and asks again (the player report of 19
-  // December 2026: a retry needed the link opened again, as the card stayed armed for good).
-  const pcJoin = { game: undefined, state: 'ask', error: '', address: '', password: '', over: false, timer: null, armedOnce: false, armSeconds: undefined };
+  // with the same password (one click, one request: the button is off while it waits), and once the time is over the card
+  // says so and asks again (the player report of 19 December 2026). pc_too_many keeps the button off for the relay's
+  // Retry-After. Never an arming the player did not click for, and never two at once.
+  const pcGames = new Map();                          // code -> the game's public view (pcAddress, password), or null
+  const pcJoin = { code: CODE_RE.test(joinCode) ? joinCode : '', game: undefined, state: 'ask', error: '', address: '', password: '', over: false,
+    timer: null, armSeconds: undefined, attempt: 0, coolUntil: 0, coolTimer: null, retryAfter: 0 };
+  let cardArmedOnce = false;                          // the invite's game was armed: this page no longer joins it
+  function pcSwitch(code) {
+    clearTimeout(pcJoin.timer); clearTimeout(pcJoin.coolTimer);
+    Object.assign(pcJoin, { code, game: pcGames.has(code) ? pcGames.get(code) : undefined, state: 'ask', error: '', address: '', password: '', over: false,
+      timer: null, armSeconds: undefined, attempt: pcJoin.attempt + 1, coolUntil: 0, coolTimer: null, retryAfter: 0 });
+  }
+  const pcView = (code) => (pcJoin.code === code ? pcJoin : { state: 'ask', error: '', address: '', over: false, coolUntil: 0, game: pcGames.get(code) });
   // The arming's length, as the relay says it (armSeconds of /v1/pc and of the arming: the relay's
   // CM_ONLINE_PC_ARM_SECONDS, 120 to 1800, 600 by default): the card's timer and its texts follow it. The relay holds it
   // to 2 minutes at least, so the texts' "{n} minutes" is always a plural.
-  const ARM_SECONDS_DEFAULT = 600;
-  const armSecs = (s) => (Number(s) > 0 ? Number(s) : ARM_SECONDS_DEFAULT);
   const pcMinutes = () => Math.max(2, Math.floor(armSecs(pcJoin.armSeconds ?? pcInfo?.armSeconds) / 60));   // whole minutes, never more than it is
-  const pcErrorText = (e) => ({
+  // A refusal and the guest's way out (the plan's table): wait for the host, ask the host, wait out a cooldown, IPv4.
+  const pcErrorText = (e, v = pcJoin) => ({
     wrong_password: t('Wrong password'), too_many_attempts: t('Too many wrong passwords, try again in a minute'),
     pc_ipv6: t('This connection reaches us by IPv6 only, and the PC game needs IPv4. Use CM01/02.app Link below.'),
     pc_busy: t('Someone at this internet address is joining from the PC game now. Try again in {n} minutes.', { n: pcMinutes() }),
-    pc_too_many: t('Too many tries from this internet address. Try again in 10 minutes.'),
+    pc_too_many: t('Too many tries from this internet address. Try again in {n} minutes.', { n: Math.max(2, Math.ceil((v.retryAfter || 600) / 60)) }),
     host_not_connected: t('The host is not connected now. Try again when they are back.'),
+    host_away: t('The host is not connected now. Try again when they are back.'),
+    unknown_game: t('There is no open game with this code. Check the code, or ask your friend to open the game again.'),
+    plain_not_allowed: t('This game does not take friends on the PC game now. Ask your friend to tick Friends on the PC game may join.'),
+    host_gone: t('This game does not take friends on the PC game now. Ask your friend to tick Friends on the PC game may join.'),
   })[e] ?? (e === 'network' ? t('Online games are not available now, try again later.') : t('This game does not take friends on the PC game now.'));
-  function pcCardHtml() {
-    if (!pcInfo || !pcJoin.game?.pcAddress) return '';
-    const again = (busy) => `<p class="row"><button type="button" class="primary" id="online-invite-pc-go"${busy ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>`;
-    if (pcJoin.state === 'armed' || (pcJoin.state === 'busy' && pcJoin.address)) {
-      return `<div id="online-invite-pc"><p class="small"><b>${esc(t('Now, within {n} minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: pcJoin.address, n: pcMinutes() }))}</b></p>
-      <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within {n} minutes.', { n: pcMinutes() }))}</p>
-      <p class="small" id="online-invite-pc-once">${esc(t('Each click lets in one try, and only from this internet connection: join on this PC, with no VPN, phone or other network in between.'))}</p>
-      ${again(pcJoin.state === 'busy')}</div>`;
-    }
-    const pw = pcJoin.game.password && pcJoin.state !== 'ask';
-    return `<div id="online-invite-pc">${pcJoin.over ? `<p class="small" id="online-invite-pc-over">${esc(t('Not joined yet? The {n} minutes are over: click Join from the PC game again.', { n: pcMinutes() }))}</p>` : ''}
+  // Step 2's PC box: the button (and the game password where the game has one).
+  function pcChoiceHtml(p, code) {
+    const v = pcView(code);
+    const off = v.state === 'busy' || v.coolUntil > Date.now();
+    const pw = v.game?.password && (v.state === 'password' || (v.state === 'busy' && !v.address));
+    return `<div class="online-box" id="${p}-box"><b>${esc(t('On the PC game, on this PC'))}</b>
       <p class="small">${esc(t('Playing the standard PC game (3.9.68) on this PC? No download needed:'))}</p>
-      ${pw ? `<p class="row"><input type="password" id="online-invite-pc-password" maxlength="64" autocomplete="off" placeholder="${esc(t('Game password'))}"></p>` : ''}
-      <p class="row"><button type="button" class="primary" id="online-invite-pc-go"${pcJoin.state === 'busy' ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p>
-      ${pcJoin.error ? `<p class="small bad" id="online-invite-pc-error">${esc(pcErrorText(pcJoin.error))}</p>` : ''}</div>`;
+      ${pw ? `<p class="row"><input type="password" id="${p}-password" maxlength="64" autocomplete="off" placeholder="${esc(t('Game password'))}"></p>` : ''}
+      <p class="row"><button type="button" class="primary" id="${p}-go"${off ? ' disabled' : ''}>${esc(t('Join from the PC game'))}</button></p></div>`;
   }
-  async function pcGo() {
-    if (pcJoin.state === 'busy') return;
+  // Step 3: in the PC game, within the arming's minutes; its state line (Requesting a place, Ready for one PC attempt,
+  // Reservation expired, a refusal). Dimmed until the click.
+  function pcStepThreeHtml(p, code, { link = false } = {}) {
+    const v = pcView(code), n = pcMinutes();
+    const armed = v.state === 'armed' || (v.state === 'busy' && v.address);
+    const state = v.state === 'busy' ? `<p class="small" id="${p}-state"><b>${esc(t('Requesting a place for your PC…'))}</b></p>`
+      : v.state === 'armed' ? `<p class="small" id="${p}-state"><b>${esc(t('Ready for one PC attempt'))}</b></p>`
+        : v.over ? `<p class="small" id="${p}-state"><b>${esc(t('Reservation expired'))}</b></p>` : '';
+    const body = `${state}
+      ${v.error ? `<p class="small bad" id="${p}-error">${esc(pcErrorText(v.error, v))}</p>` : ''}
+      ${armed ? `<p class="small"><b>${withAddress(t('Now, within {n} minutes: start CM 01/02 on this PC in a window, click Network Game, then Join Network Game, type {address} and click Join.', { address: v.address, n }), v.address)}</b></p>
+      <p class="small">${esc(t('Not connected? Click Join from the PC game again, then join within {n} minutes.', { n }))}</p>
+      <p class="small" id="${p}-once">${esc(t('Each click lets in one try, and only from this internet connection: join on this PC, with no VPN, phone or other network in between.'))}</p>`
+        : v.over ? `<p class="small" id="${p}-over">${esc(t('Not joined yet? The {n} minutes are over: click Join from the PC game again.', { n }))}</p>
+      <p class="small">${esc(t('No connection from the PC game in time? Use this page and the game on the same PC and internet connection, and click Join from the PC game just before you join.'))}</p>`
+          : `<p class="small online-step-hint">${esc(t('Click Join from the PC game first. Then, within {n} minutes, in the PC game: Network Game, Join Network Game, type the address shown here and click Join.', { n }))}</p>`}
+      ${link && linkHref ? `<p class="small"><a id="${p}-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link for Windows'))}</a></p>` : ''}`;
+    return stepHtml(`${p}-step-3`, 3, t('In the PC game, within {n} minutes', { n }), body, { off: !armed && !v.error && !v.over && v.state !== 'busy' });
+  }
+  // Draws the PC parts again where they show: the card (unless the friend closed it: C207) and the Join a game tab.
+  function pcRedraw() {
+    const card = $('online-invite');
+    if (card && !card.hidden && pcJoin.code === joinCode) inviteCard({ again: true });
+    if (dialog?.open && !$('online-join-panel')?.hidden) drawJoinPc();
+  }
+  async function pcGo(p, code) {
+    if (!pcInfo || !CODE_RE.test(code)) return;
+    if (pcJoin.code !== code) pcSwitch(code);
+    if (pcJoin.state === 'busy' || pcJoin.coolUntil > Date.now()) return;      // one request at a time; the cooldown
+    if (!pcJoin.game?.pcAddress) {
+      // The Join a game tab's code: whether its game takes the PC game by address, and has a password (the card has it).
+      // Asked again on each click while the last answer said no (no game, or no PC game by address): the host may have
+      // ticked Friends on the PC game may join since (the owner's find of 21 December 2026: a second click did nothing).
+      const n = ++pcJoin.attempt;
+      pcJoin.state = 'busy', pcJoin.error = '', pcJoin.over = false;
+      pcRedraw();
+      const g = await Promise.resolve(online.pcGame?.(code)).catch(() => null);
+      if (n !== pcJoin.attempt || pcJoin.code !== code) return;
+      pcJoin.game = g ?? null, pcJoin.state = 'ask';
+      pcGames.set(code, pcJoin.game);
+      if (!g?.pcAddress) { pcJoin.error = g ? 'plain_not_allowed' : 'unknown_game'; pcRedraw(); return; }
+    }
+    if (!pcJoin.game?.pcAddress) return;
     const armedNow = pcJoin.state === 'armed';
-    if (!armedNow && pcJoin.game.password && pcJoin.state === 'ask') { pcJoin.state = 'password'; inviteCard({ again: true }); $('online-invite-pc-password')?.focus(); return; }
-    const password = armedNow ? pcJoin.password : $('online-invite-pc-password')?.value ?? '';
+    if (!armedNow && pcJoin.game.password && pcJoin.state === 'ask') { pcJoin.state = 'password'; pcRedraw(); $(`${p}-password`)?.focus(); return; }
+    const password = armedNow ? pcJoin.password : $(`${p}-password`)?.value ?? '';
     clearTimeout(pcJoin.timer);
     pcJoin.state = 'busy', pcJoin.error = '', pcJoin.over = false;
     if (!armedNow) pcJoin.address = '';
-    inviteCard({ again: true });
-    const r = await online.armPc(pcInfo, joinCode, password);
+    const n = ++pcJoin.attempt;
+    pcRedraw();
+    const r = await online.armPc(pcInfo, code, password);
+    if (n !== pcJoin.attempt || pcJoin.code !== code) return;   // a newer attempt, or another code: this answer is stale
     if (r.ok) {
-      pcJoin.state = 'armed', pcJoin.address = r.address, pcJoin.password = password, pcJoin.armedOnce = true;
-      online.dropInvite?.();                          // the friend plays on the PC game: this page does not join too
+      pcJoin.state = 'armed', pcJoin.address = r.address, pcJoin.password = password;
+      if (code === joinCode) { cardArmedOnce = true; online.dropInvite?.(); }   // the friend plays on the PC game: this page does not join too
       log('page: online: armed for the PC game');
       const secs = armSecs(r.armSeconds ?? pcInfo?.armSeconds);
       pcJoin.armSeconds = secs;
-      pcJoin.timer = setTimeout(() => {               // the arming is over: ask again
-        if (pcJoin.state !== 'armed') return;
+      pcJoin.timer = setTimeout(() => {               // the arming is over: Reservation expired, ask again
+        if (n !== pcJoin.attempt || pcJoin.state !== 'armed') return;
         pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.over = true, pcJoin.address = '';
-        if ($('online-invite')?.hidden !== false) return;   // closed by the friend: it stays closed (C207)
-        inviteCard({ again: true });
-        if (pcJoin.game.password) { const f = $('online-invite-pc-password'); if (f) f.value = pcJoin.password; }
+        pcRedraw();                                   // a card closed by the friend stays closed (C207)
+        if (pcJoin.game.password) for (const f of [$('online-invite-pc-password'), $('online-join-pc-password')]) if (f) f.value = pcJoin.password;
       }, secs * 1000);
     } else {
       pcJoin.state = pcJoin.game.password ? 'password' : 'ask', pcJoin.error = r.error, pcJoin.address = '';
+      if (r.error === 'pc_too_many') {
+        pcJoin.retryAfter = r.retryAfter || 600, pcJoin.coolUntil = Date.now() + pcJoin.retryAfter * 1000;
+        pcJoin.coolTimer = setTimeout(() => { if (pcJoin.code === code) pcRedraw(); }, pcJoin.retryAfter * 1000 + 50);
+      }
     }
-    if ($('online-invite')?.hidden !== false) return;   // closed while it waited: it stays closed (as C207)
-    inviteCard({ again: true });
-    if (pcJoin.state === 'password' && pcJoin.password) { const f = $('online-invite-pc-password'); if (f && !f.value) f.value = pcJoin.password; }
+    pcRedraw();                                       // closed while it waited: it stays closed (as C207)
+    if (pcJoin.state === 'password' && pcJoin.password) { const f = $(`${p}-password`); if (f && !f.value) f.value = pcJoin.password; }
   }
 
+  // Join a game (the friend's tab; free, no account): 1 type your friend's code; 2 choose where you play, here in this
+  // browser (Join) or on the PC game on this PC (Join from the PC game, where the relay names a PC address); 3 in the PC
+  // game, within the arming's minutes.
+  const joinBody = $('online-join-body');
+  let typedCode = '';
+  function drawJoin() {
+    if (!joinBody) return;
+    const code = CODE_RE.test(typedCode) ? typedCode : '';
+    joinBody.innerHTML = `<h3>${esc(t('Join a game'))}</h3>
+      <p class="small">${esc(t('Free, no account needed. Type the code from your friend\'s invite.'))}</p>
+      <ol class="online-steps" id="online-join-pc">
+        ${stepHtml('online-join-step-1', 1, t('Type your friend\'s code'), `<p class="small online-step-hint">${esc(t('Or open the link your friend sent you.'))}</p>
+          <p class="row"><input id="online-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="K7M2Q9RT" value="${esc(typedCode)}" data-raw></p>
+          <p class="small bad" id="online-join-error" hidden></p>`, { done: Boolean(code) })}
+        ${stepHtml('online-join-step-2', 2, t('Choose where you play'), `<div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
+          <p class="row"><button type="button" class="primary" id="online-join">${esc(t('Join'))}</button></p></div>
+          <div id="online-join-pc-slot">${joinPcBoxHtml(code)}</div>`, { off: !code })}
+        <div id="online-join-step-3-slot">${pcInfo ? pcStepThreeHtml('online-join-pc', code, { link: true }) : ''}</div>
+      </ol>`;
+    const go = () => {
+      const c = String($('online-code').value).trim().toUpperCase();
+      if (!CODE_RE.test(c)) {
+        $('online-join-error').hidden = false;
+        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        return;
+      }
+      joinCodeNow(c);
+    };
+    $('online-join').addEventListener('click', go);
+    $('online-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    $('online-code').addEventListener('input', () => {
+      const before = CODE_RE.test(typedCode) ? typedCode : '';
+      typedCode = String($('online-code').value).trim().toUpperCase();
+      const now = CODE_RE.test(typedCode) ? typedCode : '';
+      $('online-join-step-1').classList.toggle('done', Boolean(now));
+      $('online-join-step-1').querySelector('.online-step-n').textContent = now ? '✓' : '1';
+      $('online-join-step-2').classList.toggle('off', !now);
+      $('online-join-error').hidden = true;
+      if (now !== before) drawJoinPc();
+    });
+    wireJoinPc();
+  }
+  // Step 2's PC box in the tab: the arming where the relay names a PC address, else CM01/02.app Link.
+  function joinPcBoxHtml(code) {
+    if (pcInfo) return pcChoiceHtml('online-join-pc', code);
+    return linkHref ? `<div class="online-box"><b>${esc(t('On the PC game, on this PC'))}</b>
+      <p class="small">${esc(t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
+      <a id="online-join-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link'))}</a></p></div>` : '';
+  }
+  function drawJoinPc() {
+    if (!$('online-join-pc-slot')) return;
+    const code = CODE_RE.test(typedCode) ? typedCode : '';
+    const field = $('online-join-pc-password'), pw = field?.value ?? '';
+    $('online-join-pc-slot').innerHTML = joinPcBoxHtml(code);
+    $('online-join-step-3-slot').innerHTML = pcInfo ? pcStepThreeHtml('online-join-pc', code, { link: true }) : '';
+    if (pw && $('online-join-pc-password')) $('online-join-pc-password').value = pw;
+    wireJoinPc();
+  }
+  function wireJoinPc() {
+    const goPc = () => {
+      const c = String($('online-code')?.value ?? '').trim().toUpperCase();
+      if (!CODE_RE.test(c)) {
+        $('online-join-error').hidden = false;
+        $('online-join-error').textContent = t('That is not a game code: 8 letters and digits, as in the invite.');
+        $('online-code').focus();
+        return;
+      }
+      pcGo('online-join-pc', c);
+    };
+    $('online-join-pc-go')?.addEventListener('click', goPc);
+    $('online-join-pc-password')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') goPc(); });
+  }
+
+  // The invite card of a friend's link (?join=): where the invited game's host offers the PC game by address, the same
+  // three steps and words as Join a game: step 1 done (the link); step 2, this browser (the game goes to it by itself)
+  // or the PC game on this PC; step 3, in the PC game. Otherwise the one line it always had (this browser is the only
+  // way there): the card stays short, so on a phone it does not cover the start box's button. CM01/02.app Link under.
+  // again: drawn anew (a change of language, the download found, a new state): its timer goes on as it was.
   function inviteCard({ again = false } = {}) {
     const card = $('online-invite');
     if (card && !CODE_RE.test(joinCode) && CODE_RE.test(backTo?.code ?? '')) { backCard(card); return; }
     if (!card || !CODE_RE.test(joinCode)) return;
-    if (pcInfo && pcJoin.game === undefined) {
-      pcJoin.game = null;
-      Promise.resolve(online.pcGame?.(joinCode)).then((g) => { pcJoin.game = g ?? null; if (g?.pcAddress && !card.hidden) inviteCard({ again: true }); }, () => {});
+    if (pcInfo && !inviteCard.asked) {
+      inviteCard.asked = true;
+      Promise.resolve(online.pcGame?.(joinCode)).then((g) => {
+        pcGames.set(joinCode, g ?? null);
+        if (pcJoin.code === joinCode && !pcJoin.error && pcJoin.state === 'ask') pcJoin.game = g ?? null;
+        if (g?.pcAddress && !card.hidden) inviteCard({ again: true });
+      }, () => {});
     }
-    const pc = pcCardHtml();
+    const byAddress = Boolean(pcInfo && pcGames.get(joinCode)?.pcAddress);
+    const p = 'online-invite-pc';
+    const pw = $(`${p}-password`)?.value ?? '';
     card.hidden = false;
     card.innerHTML = `<button type="button" class="x" id="online-invite-close" aria-label="${esc(t('Close'))}">×</button>
       <p><b>${esc(t('You are joining a friend\'s online game ({code}).', { code: joinCode }))}</b></p>
-      ${pcJoin.armedOnce ? '' : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
-      ${pc}
-      ${linkHref ? `<p class="small">${esc(pc ? t('Or get CM01/02.app Link for Windows:') : t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
+      ${byAddress ? `<ol class="online-steps" id="${p}">
+        ${stepHtml('online-invite-step-1', 1, t('Type your friend\'s code'), `<p class="small">${esc(t('Code: {code}', { code: joinCode }))}</p>`, { done: true })}
+        ${stepHtml('online-invite-step-2', 2, t('Choose where you play'), `${cardArmedOnce ? '' : `<div class="online-box"><b>${esc(t('Here, in this browser'))}</b>
+          <p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p></div>`}
+          ${pcChoiceHtml(p, joinCode)}`)}
+        ${pcStepThreeHtml(p, joinCode)}
+      </ol>` : `<p class="small">${esc(t('The game goes to it by itself once it has started here.'))}</p>`}
+      ${linkHref ? `<p class="small">${esc(byAddress ? t('Or get CM01/02.app Link for Windows:') : t('Playing the standard PC game (3.9.68) instead? Get CM01/02.app Link for Windows:'))}
         <a id="online-invite-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link'))}</a></p>
       <p class="small">${esc(t('Windows may say "Windows protected your PC": click More info, then Run anyway.'))}</p>` : ''}
-      ${pc || linkHref ? `<p class="small">${esc(t('Untested with real 3.9.68.'))}</p>` : ''}`;
+      ${byAddress || linkHref ? `<p class="small">${esc(t('Untested with real 3.9.68.'))}</p>` : ''}`;
+    if (pw && $(`${p}-password`)) $(`${p}-password`).value = pw;
     $('online-invite-close').onclick = () => { card.hidden = true; };
-    $('online-invite-pc-go')?.addEventListener('click', () => { clearTimeout(inviteCard.timer); pcGo(); });
-    $('online-invite-pc-password')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') pcGo(); });
+    $(`${p}-go`)?.addEventListener('click', () => { clearTimeout(inviteCard.timer); pcGo(p, joinCode); });
+    $(`${p}-password`)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') pcGo(p, joinCode); });
     // A friend reading it or using it keeps it.
     card.onpointerenter = () => clearTimeout(inviteCard.timer);
     card.onfocusin = () => clearTimeout(inviteCard.timer);
@@ -682,7 +849,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
 
   // The host's invite (the owner, 15 December 2026: the link was only in Settings, Online; 16 December: Invite and Online
-  // are one region, so one window). The code and the link, with Copy and Share, are on Online, Host and join. The bar's
+  // are one region, so one window). The code and the link, with Copy and Share, are on Online, Host a game. The bar's
   // Online button opens that tab while the game is online, and wears a dot; the window also opens there once for each
   // hosted game (online.js session), not again at a reconnect or a resume, and not over another open dialog.
   const onlineBtn = $('online-open');
@@ -837,10 +1004,11 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       else if (outcome) toast(outcomeText(info), { kind: 'bad', ms: 9000 });
     }
   }, 1000);
-  account.onAccountChange?.(() => { apply(); online.hostRetry?.(); draw(); drawTip(); drawGames(); drawMine(); if (gamesState() === 'locked' && online.listingInfo?.().on) online.setListing({ on: false }); });
+  account.onAccountChange?.(() => { apply(); online.hostRetry?.(); draw(); drawJoin(); drawTip(); drawGames(); drawMine(); if (gamesState() === 'locked' && online.listingInfo?.().on) online.setListing({ on: false }); });
   // A change of language draws the cards again only when they are open: a closed one stays closed.
-  onLanguage(() => { draw(); drawTip(); drawGames(); drawMine(); if ($('online-invite') && !$('online-invite').hidden) inviteCard({ again: true }); });
+  onLanguage(() => { draw(); drawJoin(); drawTip(); drawGames(); drawMine(); if ($('online-invite') && !$('online-invite').hidden) inviteCard({ again: true }); });
   draw();
+  drawJoin();
   drawTip();
   inviteCard();
   return { draw, hostAccess: access, phoneHost, reloadPause, open: openPanel };

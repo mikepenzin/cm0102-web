@@ -48,7 +48,7 @@ import { createHash, randomBytes, timingSafeEqual, pbkdf2Sync } from 'node:crypt
 import { WebSocketServer } from 'ws';
 import { keyed, runningToken, verifyPass, verifyListPass, verifyPcPass } from './onlinepass.mjs';
 import { nameAllowed } from './onlinefilter.mjs';
-import { armSecondsOf, createPcBridge, ipv4Of } from './onlinepc.mjs';
+import { armSecondsOf, createPcBridge, firstScreenMsOf, ipv4Of } from './onlinepc.mjs';
 
 export const API = 1;
 export const HEARTBEAT_SECONDS = 30;
@@ -235,7 +235,8 @@ const hashPassword = (pw, salt) => pbkdf2Sync(pw, salt, 20000, 32, 'sha256');
 // Origin). now(): the clock (tests). trustProxy: read Fly-Client-IP (on Fly; off in tests, which use the socket).
 // pc: joining from the PC game by address (onlinepc.mjs), or null: { address: this app's IPv4 that the game types, arm:
 // the IPv4-only https address of this app for the arming, proxyProto: the TCP port's PROXY line (Fly), armSeconds: an
-// arming's length (CM_ONLINE_PC_ARM_SECONDS; onlinepc.mjs ARM_SECONDS when not given) }.
+// arming's length (CM_ONLINE_PC_ARM_SECONDS; onlinepc.mjs ARM_SECONDS when not given), firstScreenSeconds: the first
+// screen's deadline, logged only (CM_ONLINE_PC_FIRST_SCREEN_SECONDS; onlinepc.mjs FIRST_SCREEN_MS when not given) }.
 export function createOnline({ secret, origins = ['https://cm0102.app'], now = () => Date.now(), log = (t) => console.log(t), trustProxy = true, pc = null } = {}) {
   if (!secret) throw new Error('online: CM_ONLINE_SECRET is not set');
   const salt = randomBytes(32);                       // for the address hashes; never stored
@@ -421,7 +422,7 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
       return () => (!g || games.get(code) !== g || g.password !== pw || !pcOffered(g) ? 'gone' : g.host && !g.awayUntil ? 'ready' : 'away');
     },
     relayUrl: () => `ws://127.0.0.1:${server.address().port}`, now, proxyProto: Boolean(pc.proxyProto), log, armSeconds: armSecondsOf(pc.armSeconds),
-    ...(pc.limits ?? {}) }) : null;
+    firstScreenMs: firstScreenMsOf(pc.firstScreenSeconds), ...(pc.limits ?? {}) }) : null;
   function checkTicket(g, ticket) {
     const p = String(ticket ?? '').split('.');
     if (p.length !== 4 || !/^\d{1,16}$/.test(p[0]) || !/^[mpo]$/.test(p[2])) return null;
@@ -807,8 +808,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // app's dedicated IPv4 named. CM_PC_ARM_URL: an https address of this app with only an A record.
   const pcAddress = ipv4Of(process.env.CM_PC_ADDRESS), pcArm = process.env.CM_PC_ARM_URL ?? '';
   // CM_ONLINE_PC_ARM_SECONDS: an arming's length (onlinepc.mjs armSecondsOf: 120 to 1800, 600 when unset or not a number).
+  // CM_ONLINE_PC_FIRST_SCREEN_SECONDS: the first screen's deadline, logged only (onlinepc.mjs firstScreenMsOf: 5 to 120, 15).
   const pc = pcAddress && /^https:\/\/[a-z0-9.-]+$/.test(pcArm) ? { address: pcAddress, arm: pcArm, proxyProto: process.env.CM_PC_PROXY_PROTO !== '0',
-    armSeconds: process.env.CM_ONLINE_PC_ARM_SECONDS } : null;
+    armSeconds: process.env.CM_ONLINE_PC_ARM_SECONDS, firstScreenSeconds: process.env.CM_ONLINE_PC_FIRST_SCREEN_SECONDS } : null;
   const online = createOnline({ secret: process.env.CM_ONLINE_SECRET, origins, pc });
   const port = Number(process.env.PORT ?? 8080);
   online.server.listen(port, '0.0.0.0', () => console.log(`online play: lobby and relay on port ${port}, for ${origins.join(', ')}`));

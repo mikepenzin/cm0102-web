@@ -159,6 +159,8 @@ async function walk(kind, options) {
   await shot('online-games');
   await tap('#online-tab-play');
   await shot('online-play');
+  await tap('#online-tab-join');
+  await shot('online-join');
   await tap('#online-close');
   await tap('#account-open');
   await p.waitForSelector('#account[open]');

@@ -12,7 +12,7 @@ play's relay". This skill is the map, the order of a deploy and the traps.
 
 | Piece | Where | Does |
 |---|---|---|
-| The page | `web/online.js` (`Module.cmOnline`), `web/onlineui.js` (the bar's Online window: Open games, Host and join with the host's invite: code, link, Copy, Share; the Online button shows a dot while hosting), `web/phonehost.js` | the lobby's calls, heartbeat, relay WebSockets, resume; the engine only pulls from it |
+| The page | `web/online.js` (`Module.cmOnline`), `web/onlineui.js` (the bar's Online window: Open games, My games, Host a game in steps with the host's invite: code, link, Copy, Share, and Join a game in steps; the Online button shows a dot while hosting), `web/phonehost.js` | the lobby's calls, heartbeat, relay WebSockets, resume; the engine only pulls from it |
 | The site server | `web/server.mjs`, `web/onlinepass.mjs` (`POST /api/online/host-pass`, list pass `l1.…`), `CM_ONLINE_URL` shown as `online` in `files.json` | who may host or list; without `CM_ONLINE_URL` online play is off |
 | Lobby and relay | `web/online.mjs`, Fly app `cm0102-online` (`web/deploy/online/`) | game codes, Open games list, the relay between host and managers; one machine, games live in memory |
 | CM01/02.app Link | `desktop/` (`link-v<version>` releases, `web/linkdownload.mjs`) | a friend on the standard PC game 3.9.68 joins through the same API |
