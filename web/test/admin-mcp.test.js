@@ -1554,3 +1554,70 @@ test('C219 a save downloaded through the MCP writes the panel report-save log li
   assert.equal(saves[1], `admin: report-save ${reportKey}: Club.sav (before, saved 2026-01-14T10:00:00.000Z) to an admin through the MCP ${saves[1].split(' ').at(-1)}`);
   for (const l of saves) assert.ok(!l.includes('admin@example.org') && !l.includes(' 11 '), l);
 });
+test('review note 3: a malformed CM_ADMIN_MCP_CLIENTS disables the endpoint with a logged error, the site still starts', async () => {
+  const { adminMcpConfig } = await import('../server.mjs');
+  const store = {},
+    lines = [];
+  const log = (l) => lines.push(l);
+  assert.equal(adminMcpConfig(undefined, store, log), null);
+  assert.equal(adminMcpConfig('{"local":["http://localhost/cb"]}', null, log), null);
+  assert.deepEqual(adminMcpConfig('{"local":["http://localhost/cb"]}', store, log), {
+    store,
+    clients: { local: ['http://localhost/cb'] },
+  });
+  assert.equal(lines.length, 0);
+  for (const bad of ['{bad', '[]', '"x"', '{"local":"http://localhost/cb"}', '{"local":[1]}', 'null']) {
+    assert.equal(adminMcpConfig(bad, store, log), null, bad);
+    assert.match(lines.at(-1), /^admin MCP: CM_ADMIN_MCP_CLIENTS /);
+    assert.ok(!lines.at(-1).includes('localhost'), 'the value is not logged');
+  }
+});
+test('review note 3: a client list that parses but breaks the rules answers 503, logged once', async (t) => {
+  const { createApp } = await import('../server.mjs'),
+    { createStats } = await import('../stats.mjs');
+  const lines = [];
+  const app = createApp({
+    adminMcp: { clients: { local: ['https://*.example.org/cb'] }, store: { getBuffer: async () => null, put: async () => 'ok' } },
+    admins: ['admin@example.org'],
+    cloud: { userOf: () => null },
+    stats: createStats(),
+    gameDir: '/tmp',
+    buildDir: '/tmp',
+    publicUrl: 'http://127.0.0.1:1',
+    log: (l) => lines.push(l),
+  });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  t.after(() => app.close());
+  const get = (path) =>
+    new Promise((ok) => http.get('http://127.0.0.1:' + app.address().port + path, { headers: { host: '127.0.0.1:1' } }, (r) => (r.resume(), ok(r.statusCode))));
+  assert.equal(await get('/mcp/admin'), 503);
+  assert.equal(await get('/.well-known/oauth-authorization-server'), 503);
+  assert.equal(lines.filter((l) => l.startsWith('admin MCP: not started')).length, 1);
+  assert.equal(await get('/version.json').then((s) => s !== 503), true);
+});
+test('review note 1: a restored data set keeps its zip type; saves, pictures and lists keep theirs', async () => {
+  const { createCloud } = await import('../cloud.mjs');
+  const types = {};
+  const at = '2026-01-10T00-00-00-000Z',
+    prefix = `backup/11/${at}/`;
+  const files = ['saves/11/a.sav', 'sets/11/QQ.zip', 'backgrounds/users/11/p.jpg'];
+  const cloud = createCloud({
+    clientId: 'x',
+    clientSecret: 'x',
+    sessionSecret: 's'.repeat(40),
+    log: () => {},
+    s3: {
+      head: async () => ({ metadata: {} }),
+      list: async () => files.map((k) => ({ key: prefix + k })),
+      getBuffer: async () => Buffer.from('x'),
+      put: async (k, b, o) => ((types[k] = o.type), 'etag'),
+      delete: async () => {},
+    },
+  });
+  assert.deepEqual(await cloud.restoreBackup('11', at), { restored: 3, skipped: 0 });
+  assert.deepEqual(types, {
+    'saves/11/a.sav': 'application/gzip',
+    'sets/11/QQ.zip': 'application/zip',
+    'backgrounds/users/11/p.jpg': 'image/jpeg',
+  });
+});

@@ -1518,7 +1518,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const source = await s3.head(o.key);
       const bytes = source && await s3.getBuffer(o.key);
       if (!bytes || !(await s3.put(key, bytes, { ifAbsent: true, metadata: source.metadata,
-        type: key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.json') ? 'application/json' : 'application/gzip' }))) {
+        type: key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.json') ? 'application/json' : key.endsWith('.zip') ? 'application/zip' : 'application/gzip' }))) {
         skipped++;
         continue;
       }

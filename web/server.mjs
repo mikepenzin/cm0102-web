@@ -648,6 +648,19 @@ export function hopFromEnv(env) {
   return fly && fly !== own ? `${fly}/hop` : null;
 }
 
+// The Admin MCP's settings from CM_ADMIN_MCP_CLIENTS (docs/admin-mcp.md), or null: off. A value that is not a JSON map
+// of client ids to lists of redirect addresses turns the endpoint off with one logged line (not the value), and the
+// rest of the site starts as usual. admin-mcp.mjs checks the addresses themselves.
+export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
+  if (!value || !store) return null;
+  let clients;
+  try { clients = JSON.parse(value); } catch { clients = undefined; }
+  const ok = clients && typeof clients === 'object' && !Array.isArray(clients)
+    && Object.values(clients).every((r) => Array.isArray(r) && r.every((u) => typeof u === 'string'));
+  if (!ok) { log('admin MCP: CM_ADMIN_MCP_CLIENTS is not a JSON map of client ids to redirect lists: the endpoint is off'); return null; }
+  return { store, clients };
+}
+
 export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
@@ -665,7 +678,10 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
   function loadAdmin() {
     return Promise.all([import('./admin-mcp.mjs'), import('./admin-tools.mjs')]).then(([{createAdminMcp}, {panelApi}]) =>
       createAdminMcp({ ...adminMcp, origin: canonical, cloud, admins: adminSet, log, now, onlineRunning,
-        api: panelApi(statsRoute, { stats, cloud, admins: adminSet, library, backgrounds, early, draw, log, onlineRunning }) }));
+        api: panelApi(statsRoute, { stats, cloud, admins: adminSet, library, backgrounds, early, draw, log, onlineRunning }) }))
+      // A client list that parses but breaks the rules (admin-mcp.mjs: https or loopback, no wildcard): the endpoint
+      // answers 503, logged once here; the rest of the site is not affected.
+      .catch((e) => { log(`admin MCP: not started (${e.message}): check CM_ADMIN_MCP_CLIENTS and CM_PUBLIC_URL`); throw e; });
   }
   return http.createServer((req, res) => {
     try {
@@ -1201,8 +1217,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     setInterval(purge, 3600000).unref?.();
   }
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ adminMcp: store && process.env.CM_ADMIN_MCP_CLIENTS
-    ? { store, clients: JSON.parse(process.env.CM_ADMIN_MCP_CLIENTS) } : null, asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const server = createApp({ adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
     onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
       ? () => askRunning({ secret: process.env.CM_ONLINE_SECRET, onlineUrl: process.env.CM_ONLINE_URL }) : null,
