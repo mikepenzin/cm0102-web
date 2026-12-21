@@ -107,7 +107,7 @@ export function createPhoneHost({ online, kind, wakeLock = globalThis.navigator?
     onVisibility,
     saved(ok) {
       state.saved = ok;
-      log(`page: online: the host's save on leaving the page ${ok ? 'ended' : 'could not run: the game was not on a screen'}`);
+      log(`page: online: the host's save on leaving the page ${ok ? 'ended' : 'failed or could not run (the game was not on a screen)'}`);
     },
     // The lines of the Online tab while this phone hosts.
     lines() {
