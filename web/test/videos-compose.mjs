@@ -21,17 +21,18 @@ export const CLI_VERSION = '0.9.70';
 // each scene's root zoomed by K, so the capture (2560x1600, make-videos.mjs) sits 1:1 in device pixels. CM_VIDEO_4K=0 makes 1080p.
 export const K = process.env.CM_VIDEO_4K === '0' ? 1 : 2;
 const LW = 1920, LH = 1080, W = LW * K, H = LH * K, VW = 1280, VH = 800;
+export const CAPTURE = { w: VW, h: VH };
 const FRAME = { left: (LW - VW) / 2, top: 60 };
 const INTRO = 3.8, SLOGAN = 3.6, OUTRO = 3.6, ENTER = 0.45;
 // The slogan of every film, on a card just before the end logo (the owner, 19 December 2026). CM_VIDEO_SLOGAN names another.
 export const SLOGAN_TEXT = process.env.CM_VIDEO_SLOGAN || 'The legendary game. Right in your browser.';
 // The site's own logo (web/icon.svg), drawn inline on the title card and the end card.
-const LOGO = `<svg id="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="190" height="190"><defs><clipPath id="lg"><rect width="512" height="512" rx="104"/></clipPath></defs><g clip-path="url(#lg)"><rect width="512" height="512" fill="#0f6b3c"/><g fill="#128046"><rect x="0" y="0" width="64" height="512"/><rect x="128" y="0" width="64" height="512"/><rect x="256" y="0" width="64" height="512"/><rect x="384" y="0" width="64" height="512"/></g><g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"><path d="M256 84v344"/><circle cx="256" cy="256" r="92"/></g><circle cx="256" cy="256" r="16" fill="#ffffff"/></g></svg>`;
+export const LOGO = `<svg id="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="190" height="190"><defs><clipPath id="lg"><rect width="512" height="512" rx="104"/></clipPath></defs><g clip-path="url(#lg)"><rect width="512" height="512" fill="#0f6b3c"/><g fill="#128046"><rect x="0" y="0" width="64" height="512"/><rect x="128" y="0" width="64" height="512"/><rect x="256" y="0" width="64" height="512"/><rect x="384" y="0" width="64" height="512"/></g><g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"><path d="M256 84v344"/><circle cx="256" cy="256" r="92"/></g><circle cx="256" cy="256" r="16" fill="#ffffff"/></g></svg>`;
 export const MUSIC_VOLUME = 0.6, MUSIC_FADE_IN = 0.5, MUSIC_FADE_OUT = 4;
-const COLORS = { ground: '#0b0d10', panel: '#151a20', line: '#29313b', text: '#e8ebef', muted: '#97a2af', accent: '#35b673' };
+export const COLORS = { ground: '#0b0d10', panel: '#151a20', line: '#29313b', text: '#e8ebef', muted: '#97a2af', accent: '#35b673' };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const r2 = (n) => Math.round(n * 1000) / 1000;
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const r2 = (n) => Math.round(n * 1000) / 1000;
 
 // The zoom onto a step's target: a small one only (a button, a field); a wide one (a list) stays whole.
 export function focusOf(box) {

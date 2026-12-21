@@ -5,8 +5,6 @@ join a network game hosted in the browser on cm0102.app (`GLOSSARY.md`, "CM01/02
 `docs/specs/2026-12-14-browser-online-play-spec.md`, slice 6; `docs/research/2026-12-14-browser-online-play.md`,
 section 9). Windows first; Linux and Mac are slices 7 and 8.
 
-**Not yet tried with a real 3.9.68 game.** The window says so until a real player has played through it.
-
 Where the relay names its PC address, a friend can also join with no download at all (`online-pc-address`,
 `docs/specs/2026-12-17-online-pc-by-address.md`): the relay app does on the server what this app does on the PC. Link
 stays the fallback (a friend whose connection reaches us by IPv6 only, or a host without it).

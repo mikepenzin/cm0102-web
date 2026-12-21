@@ -374,12 +374,14 @@ static void staff_name(uint32_t staff, char *out, size_t size)
  * the comparison: the value that the player's screens show (0x5431e0, 1 to 20), or 0 when the game hides
  * it from the viewer's manager. The game's test 0x543280 reads the masking flag [0x9cc270] itself, and
  * answers "shown" at once when the flag is 0, when there is no unknown-player table [0xae2a60], or when the
- * viewer does not hide the player. The viewer 0 hides nothing. 0x543440, the profile's getter, calls the
+ * viewer does not hide the player. The viewer 0 hides nothing (but see guest_knows_nothing). 0x543440, the profile's getter, calls the
  * same 0x543280 and then 0x543540, which 0x5431e0 also reaches, so this gives the profile's numbers. */
 int picker_attribute_known(uint32_t viewer, uint32_t staff, uint32_t k)
 {
     uint32_t q[3] = {viewer, staff, k};
-    return !viewer || (call_cdecl(KNOWN, 3, q) & 0xff);
+    if (!viewer && !guest_knows_nothing()) return 1;   /* viewer 0 knows all, but a hosted guest with no manager
+                                                          * nothing (guest_profile.c): the test gives 0 then */
+    return call_cdecl(KNOWN, 3, q) & 0xff;
 }
 
 int picker_shown_attribute(uint32_t viewer, uint32_t staff, uint32_t k)

@@ -17,7 +17,8 @@ Left out: the guard at 0x5f74ac (issue 132 found no path to it; original_faults.
 patch that changes a rule.
 
 Issue 132 (0.8.0) added the stage bound of the Argentine average points at 0x409e25. It is not a NULL test: it
-stops a loop before it reads an object of the wrong type (see the entry).
+stops a loop before it reads an object of the wrong type (see the entry). The stage count bound of a cup's load at
+0x520c82 (21 December 2026) is not one either: it reads a junk count from a save as 0 (see the entry).
 """
 
 # address: (instruction text, NULL test, C code when the test is true)
@@ -80,4 +81,17 @@ GUARDS = {
                "(int32_t)(int16_t)eax < (int32_t)ecx && "
                "R32(R32(R32(esi + 0xcu) + 4u * (uint32_t)(int32_t)(int16_t)eax)) != 0x96d0f0u",
                "rt_crash_site(0x409e25u); goto L_409e30;"),
+
+    # Cup::load_from_disk 0x51fc00 reads the stage count +0x2c (0x520c48) and, when the cup has no stage array (+0xc,
+    # 0x520c71), mallocs count * 4 bytes for it (0x520c82..0x520c8a) and reads that many stages. An iPad save of
+    # 21 December 2026 held 0x3f88d9f0 (the float 1.0691509) as the Johan Cruyff Shield's count: the malloc asked for
+    # 4263733184 bytes and the game stopped with "heap full" at each load, on every build. The healthy saves hold 0
+    # there, and the count of a cup with stages is a few. Whether stage records follow in the file depends on the last
+    # stage index +0x30 alone (read at 0x520c56): the save writes one record for each of 0..+0x30 whatever +0x2c holds
+    # (0x521561..0x52164a), and the load reads them only through the stage array (0x520d3f, 0x520d54). Patch: a count
+    # above 256 with +0x30 below 0 (no records; the Shield's was -1) is written back as 0 and the load goes on where a
+    # count of 0 goes (0x520c7c to 0x520d3f). With +0x30 at 0 or more the original runs: skipping the records would
+    # read the rest of the cup out of step (review C222). The log names the cup and its id (rt_cup_stage_count).
+    0x520C82: ("lea ecx, [ebp*4]", "(int32_t)ebp > 0x100 && (int32_t)R32(esi + 0x30u) < 0",
+               "rt_cup_stage_count(esi, ebp); W32(esi + 0x2cu, 0); goto L_520d3f;"),
 }

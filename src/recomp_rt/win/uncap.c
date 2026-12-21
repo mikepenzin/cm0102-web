@@ -42,6 +42,14 @@ static void without_cap(void (*original)(void))
 /* staff_get_player_attribute_for_viewer 0x543440, cdecl (viewer, staff, attribute). */
 RT_WRAP(00543440, uncap_viewer)
 {
+    uint32_t staff = rt_arg(1);
+    int8_t attribute = (int8_t)rt_arg(2);
+    if (staff && attribute >= 1 && attribute <= 0x1f && guest_knows_nothing()) {
+        /* a hosted guest with no manager: "-", as for a manager who knows nothing (guest_profile.c, 0x5434c6) */
+        if (rd32(g_mem, cpu.esp) == rt_site_profile_attr_viewer) guest_profile_hidden(staff);
+        rt_ret_cdecl(0xf9);
+        return;
+    }
     if (wanted(rt_site_profile_attr_viewer)) without_cap(o_00543440);
     else o_00543440();
 }

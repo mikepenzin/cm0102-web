@@ -2,7 +2,7 @@
 
 Status: built on `claude/online-pc-by-address`, 17 December 2026, for the owner's "Build no-app joining". A player's
 words: "he types ip in and bang he joins. No app no nothing." The host plays in the browser; the friend plays the
-standard PC game, CM 01/02 3.9.68. **Not tried with a real 3.9.68 game.** Feature key: `online-pc-address`
+standard PC game, CM 01/02 3.9.68. Tested with real 3.9.68 by the owner and players (December 2026). Feature key: `online-pc-address`
 (`web/features.js`, Club Legends first). CM01/02.app Link stays, as the fallback.
 
 ## What the original allows

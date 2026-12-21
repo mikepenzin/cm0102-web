@@ -77,6 +77,53 @@ export const HELLO_WAIT_MS = 500;
 export const HOST_WAIT_MS = 2000;
 export const HOST_POLL_MS = 100;
 
+// The first screen (P0 · B of the owner's external plan of 20 December 2026; docs/research/external/2026-12-20-pc-join on
+// claude/pc-join-external-review): how long after the arming's use the host's first whole screen went to the game. A
+// first screen is a complete reset packet (opcode 0) followed by a complete draw packet (opcode 3), the first body byte
+// of a packet being its command (Display::process_command_packet; docs/research/2026-10-27-network-code-reading.md,
+// section 3; tests/online/pc_live.mjs of codex/pc-join-coverage reads it the same way). Observation only: past
+// FIRST_SCREEN_MS the bridge writes one line and the connection goes on; nothing is closed or changed for it. The relay
+// only knows it sent the screen ("first screen sent"); whether the game drew it, only the game knows.
+// CM_ONLINE_PC_FIRST_SCREEN_SECONDS (on cm0102-online) changes the deadline: whole seconds, 5 to 120, 15 by default.
+export const FIRST_SCREEN_MS = 15000;
+export function firstScreenMsOf(v) {
+  const s = String(v ?? '').trim();
+  if (!/^\d{1,9}$/.test(s)) return FIRST_SCREEN_MS;
+  return Math.min(120, Math.max(5, Number(s))) * 1000;
+}
+// Reads the host's stream to the game in the original's framing with a few bytes of state (a length being read, the
+// bytes left of the packet, its command): never a packet's body. push() is true once, when the first screen is whole.
+// stage: 'relay' (nothing yet), 'reset' (a whole reset went), 'first_screen_sent'. A malformed length stops the reading
+// (unreadable); the bridge's own framing of the game's side is not this one's business.
+export class FirstScreen {
+  constructor() { this.len = Buffer.alloc(4); this.got = 0; this.left = 0; this.op = -1; this.stage = 'relay'; this.done = false; this.unreadable = false; }
+  get held() { return this.got; }
+  push(chunk) {
+    if (this.done || this.unreadable) return false;
+    let i = 0;
+    while (i < chunk.length) {
+      if (this.left === 0) {                          // a length
+        const n = Math.min(4 - this.got, chunk.length - i);
+        chunk.copy(this.len, this.got, i, i + n);
+        this.got += n, i += n;
+        if (this.got < 4) break;
+        this.got = 0;
+        const size = this.len.readInt32LE(0);
+        if (size <= 0 || size >= MAX_PACKET) { this.unreadable = true; return false; }
+        this.left = size, this.op = -1;
+        continue;
+      }
+      if (this.op < 0) this.op = chunk[i];
+      const n = Math.min(this.left, chunk.length - i);
+      this.left -= n, i += n;
+      if (this.left > 0) break;
+      if (this.op === 0) this.stage = 'reset';
+      else if (this.op === 3 && this.stage === 'reset') { this.stage = 'first_screen_sent'; this.done = true; return true; }
+    }
+    return false;
+  }
+}
+
 // The address as the PC game connects from it: an IPv4 address in dotted text, or null (IPv6 cannot be the game's).
 export function ipv4Of(address) {
   const a = String(address ?? '').replace(/^::ffff:/i, '');
@@ -121,7 +168,7 @@ export class FrameReader {
 // hostOf(code): at the arming's use, a function that says whether that game's host may take the connection now:
 // 'ready', 'away' (its relay socket is not there now) or 'gone' (the game closed, or no longer takes this connection).
 export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready', now = () => Date.now(), proxyProto = false, log = () => {},
-  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS }) {
+  idleMs = IDLE_MS, proxyMs = PROXY_MS, maxConns = MAX_CONNS, connRate = CONN_RATE_PER_ADDRESS, helloWaitMs = HELLO_WAIT_MS, armSeconds = ARM_SECONDS, firstScreenMs = FIRST_SCREEN_MS }) {
   // The stage log (20 December 2026: a player's "Unable to connect" could not be placed): one line for each armed
   // connection when it ends, its stages and outcome only; the others (no arming, a bad or missing PROXY line, past the
   // limits: mostly scans of port 6667) are counted and written as one line a minute. Never an address, code or ticket.
@@ -189,6 +236,9 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
     if (open >= maxConns) { strangers.limits++; sock.destroy(); return; }
     open++;
     let address = null, counted = null, ws = null, ended = false, idle = null, code = null, first = null, helloTimer = null, host = null;
+    // The first screen: watched from the arming's use (tArm) to the host's first whole screen (screenMs), or the end.
+    const screen = new FirstScreen();
+    let tArm = 0, screenMs = null, screenTimer = null;
     const t0 = now(), st = { proxy: proxyProto ? 'none' : 'off', first: 'none', upgrade: 'none' };
     let armed = false, stranger = null;
     const reader = new FrameReader();
@@ -197,7 +247,8 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
     const end = (by) => {
       if (ended) return;
       ended = true;
-      if (armed) log(`online pc: connection proxy ${st.proxy}, arming ok, first ${st.first}, upgrade ${st.upgrade}, closed${typeof by === 'string' ? ` by ${by}` : ''} after ${Math.max(0, now() - t0)} ms`);
+      clearTimeout(screenTimer);
+      if (armed) log(`online pc: connection proxy ${st.proxy}, arming ok, first ${st.first}, upgrade ${st.upgrade}, ${screenMs === null ? 'screen none' : `screen sent after ${screenMs} ms`}, stage ${stage()}, closed${typeof by === 'string' ? ` by ${by}` : ''} after ${Math.max(0, now() - t0)} ms`);
       else if (stranger) strangers[stranger]++;
       open--;
       if (counted) counted.open--;
@@ -207,6 +258,8 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
       sock.destroy();
       if (ws) { try { ws.readyState === WebSocket.CONNECTING ? ws.terminate() : ws.close(1000); } catch { /* closed */ } }
     };
+    // The last stage the connection reached: reserved (the arming used), relay (a manager of the game), reset, first_screen_sent.
+    const stage = () => (st.upgrade === 'ok' ? screen.stage : 'reserved');
     const touch = () => { clearTimeout(idle); idle = setTimeout(() => end('idle'), idleMs); };
     const proxyTimer = proxyProto ? setTimeout(() => { stranger = 'badProxy'; end(); }, proxyMs) : null;
     touch();
@@ -229,6 +282,11 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
       code = takeArm(address);                        // no arming: closed at once (C128)
       if (!code) { stranger = 'noArming'; return end(); }
       stranger = null, armed = true;
+      tArm = now();
+      screenTimer = setTimeout(() => {
+        if (ended || screenMs !== null) return;
+        log(`online pc: first screen not sent within ${firstScreenMs} ms, stage ${stage()} (observed only)`);
+      }, firstScreenMs);
       host = hostOf(code);
       first = Buffer.alloc(0);                         // a join block, or the standard game (HELLO_TAG)
       helloTimer = setTimeout(() => { helloTimer = setTimeout(end, proxyMs); if (!first.length) { st.first = 'silent'; openRelay(Buffer.alloc(0)); } }, helloWaitMs);
@@ -288,6 +346,7 @@ export function createPcBridge({ ticket, relayUrl, hostOf = () => () => 'ready',
         touch();
         if (sock.writableLength > TO_GAME_QUEUE) return end();
         sock.write(data);
+        if (screen.push(data)) { screenMs = Math.max(0, now() - tArm); clearTimeout(screenTimer); }
       });
       ws.on('close', () => end('the relay'));
       ws.on('error', () => end());

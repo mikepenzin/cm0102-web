@@ -187,7 +187,9 @@ The host lets such a connection in without the `BOSMAN HELLO` join check (`check
 plain join, for a game whose host turned on plain joins, makes such a channel. The password was checked by the lobby
 before the ticket. So nothing is let in by address.
 
-Rough edges that stay (untested with real 3.9.68 until a real player tries it):
+Tested with real 3.9.68 by the owner and players (December 2026).
+
+Rough edges that stay:
 
 - The click fixes live in a Bosman joiner's runtime (reading note sections 11 and 15). The standard game lacks them, so
   through the relay's delay a Next after typing a name may need a second click.

@@ -101,7 +101,7 @@ static uint32_t attribute_colour(const char *s)
 /* The attribute colour of a value 1 to 20, or 0 for any other value, in the scheme of the option
  * attribute_colours (attr_scheme.h; 0 with Off). Bosman has the four bands above. The Best XI tab uses it too. With
  * the browser page's attribute_scheme = red the Bosman bands turn round, as players asked: 16 to 20 red, 11 to 15
- * amber, 6 to 10 light green, 1 to 5 bright green (Classic already goes from dark red for 20 to grey for 1). The
+ * amber, 6 to 10 light green, 1 to 5 bright green (Classic already goes from red for 20 to pale beige for 1). The
  * scheme is read at each label, so a change shows on the next screen that is built. */
 uint32_t columns_attribute_colour(int v)
 {

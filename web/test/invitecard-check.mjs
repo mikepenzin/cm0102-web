@@ -104,17 +104,78 @@ try {
   check('before the game is online: the Online window is closed, its button has no dot', !(await dlgOpen(host.p)) && !(await host.p.evaluate(() => document.getElementById('online-open').classList.contains('hosting'))));
   const code = await hostOnline(host.p);
   const link = `${site.BASE}/?join=${code}`;
-  await until(() => dlgOpen(host.p), 5000, 'the Online window opens on Host and join once the game is online');
+  await until(() => dlgOpen(host.p), 5000, 'the Online window opens on Host a game once the game is online');
   const text = await host.p.locator('#settings-online-body').innerText();
-  check('Host and join: "Your game is online. Invite a friend", the code and the link', /Your game is online\. Invite a friend/.test(text)
+  check('Host a game: step 1 ticked, "Your game is online"; step 2 the code and the link', /Your game is online\./.test(text)
+    && await host.p.locator('#online-host-step-1.done').count() === 1 && await host.p.locator('#online-host-step-2 #online-host-link').count() === 1
     && text.includes(`Code: ${code}`) && (await host.p.locator('#online-host-link').innerText()).trim() === link, text.slice(0, 160));
-  check('Host and join has Copy link and Share', await visible(host.p, '#online-host-copy') && await visible(host.p, '#online-host-share'));
-  check('Host and join has Copy code, next to the code', await visible(host.p, '#online-host-copy-code'));
+  check('Host a game has Copy link and Share', await visible(host.p, '#online-host-copy') && await visible(host.p, '#online-host-share'));
+  check('Host a game has Copy code, next to the code', await visible(host.p, '#online-host-copy-code'));
   check('the bar\'s Online button wears the dot while the game is online', await host.p.evaluate(() => document.getElementById('online-open').classList.contains('hosting')
     && getComputedStyle(document.querySelector('#online-open .dot')).display !== 'none'));
   check('a laptop: no browser tip', !(await visible(host.p, '#browser-tip')));
+  // The owner's "step should be visibly detectable" (21 December 2026): each step says its state, live.
+  const hostSteps = (p) => p.evaluate(() => [1, 2, 3].map((n) => { const li = document.getElementById(`online-host-step-${n}`);
+    const w = li?.querySelector('.online-step-wait'); return `${li?.dataset.state}${w && !w.hidden ? `:${w.textContent.trim()}` : ''}`; }));
+  const online1 = await hostSteps(host.p);
+  check('Host a game, online: step 1 done, step 2 current, step 3 waits for the invite', online1[0] === 'done' && online1[1] === 'current'
+    && /^wait:Waits for step 2/.test(online1[2]), online1.join(' | '));
+  if (SHOTS) { await host.p.setViewportSize({ width: 390, height: 844 }); await host.p.waitForTimeout(300); await shot(host.p, 'steps-host-online-phone'); await host.p.setViewportSize({ width: 1280, height: 860 }); }
+  // Step 2 is done only once the invite really went (the owner, 21 December 2026): a failed copy, a share sheet the
+  // host closed, or a share that ends after the host started another hosting leave it current.
+  const step2 = async () => (await hostSteps(host.p))[1];
+  await host.p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) }));
+  await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a copy that failed leaves step 2 current, with no check mark on the icon', await step2() === 'current' && await iconIs(host.p, '#online-host-copy', 'Copy link'), await step2());
+  await host.p.click('#online-host-copy-code');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a code copy that failed leaves step 2 current', await step2() === 'current', await step2());
+  await host.p.evaluate(() => { delete navigator.clipboard.writeText; });
+  const setShare = (p, mode) => p.evaluate((m) => {
+    const fn = m === 'none' ? undefined : m === 'abort' ? async () => { throw new DOMException('closed', 'AbortError'); }
+      : m === 'later' ? () => new Promise((ok) => { window.__shareDone = ok; }) : async () => {};
+    Object.defineProperty(Navigator.prototype, 'share', { configurable: true, get: () => fn });
+  }, mode);
+  await setShare(host.p, 'abort');
+  await host.p.click('#online-host-share');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share sheet the host closed leaves step 2 current', await step2() === 'current', await step2());
+  await setShare(host.p, 'later');
+  await host.p.click('#online-host-share');
+  await host.p.evaluate(() => { const o = window.Module.cmOnline, real = o.hostInfo.bind(o); window.__realHostInfo2 = real; o.hostInfo = () => ({ ...real(), session: real().session + 1000 }); });
+  await host.p.evaluate(() => window.__shareDone());
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share that ends after the host started another hosting does not mark the new one', await step2() === 'current', await step2());
+  // C224: where the browser cannot copy, Copy selects the text and the host copies it by hand: that copy counts; a copy
+  // of anything else in the window does not.
+  await host.p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) }));
+  const handCopy = (id) => host.p.evaluate((i) => {
+    const el = document.getElementById(i), r = document.createRange();
+    r.selectNodeContents(el); getSelection().removeAllRanges(); getSelection().addRange(r);
+    el.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true }));
+  }, id);
+  await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(300);
+  const beforeHand = await step2();
+  await handCopy('online-host-step-1');
+  await host.p.waitForTimeout(300);
+  check('C224: a copy of anything else in the window does not count', beforeHand === 'current' && await step2() === 'current', `${beforeHand} -> ${await step2()}`);
+  await handCopy('online-host-link');
+  await host.p.waitForTimeout(300);
+  check('C224: a refused copy selects the link; the host\'s own copy of it marks step 2 done', await step2() === 'done', await step2());
+  await host.p.evaluate(() => { delete navigator.clipboard.writeText; const o = window.Module.cmOnline; o.hostInfo = () => ({ ...window.__realHostInfo2(), session: window.__realHostInfo2().session + 2000 }); });
+  await setShare(host.p, 'ok');
+  await host.p.click('#online-host-share');
+  await host.p.waitForTimeout(400);
+  check('Host a game: a share that went marks step 2 done (that hosting)', await step2() === 'done', await step2());
+  await host.p.evaluate(() => { window.Module.cmOnline.hostInfo = window.__realHostInfo2; });
+  await setShare(host.p, 'none');
   await host.p.evaluate(() => navigator.clipboard.writeText(''));
   await host.p.click('#online-host-copy');
+  await host.p.waitForTimeout(400);
+  const online2 = await hostSteps(host.p);
+  check('Host a game: once the invite is copied, step 2 done and step 3 current, with no reopen', online2.join() === 'done,done,current', online2.join(' | '));
   // C162: the card says it at once on its own button (the toasts show one at a time, behind the open game's toast).
   check('C162: Copy link turns into a check mark on the icon at once', await until(() => iconIs(host.p, '#online-host-copy', 'check'), 1000, 'the icon is a check mark'));
   await host.p.waitForTimeout(2500);
@@ -142,7 +203,7 @@ try {
   await host.p.waitForTimeout(2500);
   check('closed, it stays closed (the next checks of the page)', !(await host.p.evaluate(() => document.getElementById('online').open)));
   await host.p.click('#online-open');
-  check('while hosting, the Online button opens Host and join (one click to the invite), not Open games', await dlgOpen(host.p)
+  check('while hosting, the Online button opens Host a game (one click to the invite), not Open games', await dlgOpen(host.p)
     && (await host.p.locator('#online-host-link').innerText()).trim() === link);
   await host.p.click('#online-tab-games');
   check('Open games is one tab away', await visible(host.p, '#online-games-panel'));
@@ -162,13 +223,13 @@ try {
   await host.p.waitForTimeout(2500);
   check('after a reconnect and resume, the window does not open again, and the dot stays', await host.p.evaluate(() => !document.getElementById('online').open && document.getElementById('online-open').classList.contains('hosting')));
 
-  // Online, Host and join: Copy link and Share (the one place now).
+  // Online, Host a game: Copy link and Share (the one place now).
   await host.p.click('#online-open');
   await host.p.waitForTimeout(300);
   await host.p.click('#online-host-copy');
-  check('Host and join: its Copy link icon turns into a check mark', await until(() => iconIs(host.p, '#online-host-copy', 'check'), 1000, 'the icon is a check mark'));
+  check('Host a game: its Copy link icon turns into a check mark', await until(() => iconIs(host.p, '#online-host-copy', 'check'), 1000, 'the icon is a check mark'));
   const tab = await host.p.locator('#settings-online-body').innerText();
-  check('Host and join has the invite text', /Friends open the link and join free\./.test(tab), tab.slice(0, 200));
+  check('Host a game has the invite text', /Friends open the link and join free\./.test(tab), tab.slice(0, 200));
   await host.p.evaluate(() => navigator.clipboard.writeText(''));
   await host.p.click('#online-host-share');
   await until(async () => (await host.p.evaluate(() => navigator.clipboard.readText())) === link, 3000, 'Share with no share sheet copies');
@@ -227,7 +288,7 @@ try {
   const cbox = await phone.p.locator('#online-open').boundingBox(), vw = phone.p.viewportSize().width;
   check('on the iPhone the Online button is on the screen, with its dot', cbox && cbox.x >= 0 && cbox.x + cbox.width <= vw, JSON.stringify(cbox));
   await shot(phone.p, 'online-button-hosting-iphone-15');
-  // Online, Host and join on the phone: its Share hands the sheet the same link.
+  // Online, Host a game on the phone: its Share hands the sheet the same link.
   await phone.p.click('#online-open');
   await phone.p.waitForTimeout(300);
   const wbox = await phone.p.locator('#online').boundingBox();

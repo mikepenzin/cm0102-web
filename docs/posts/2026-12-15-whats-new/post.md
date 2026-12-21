@@ -82,8 +82,8 @@ Sources (for the team, not for the post):
   Play button is on the start screen (network-code-reading.md line 277: 0x81bab0 pushes 0x81edd0).
 - Phone host: web/README.md "Hosting from a phone" (untested on real phones; emulated iPhone and Android in
   test/phonehost-check.mjs); features.js `online-phone-host`.
-- CM01/02.app Link: GitHub release link-v0.1.0 (published 2026-12-15, CM0102.app.Link_0.1.0_x64-setup.exe, unsigned,
-  "Not yet tried with a real 3.9.68 game"); desktop/README.md. No link in the post: `releases/latest` may point to
+- CM01/02.app Link: GitHub release link-v0.1.0 (published 2026-12-15, CM0102.app.Link_0.1.0_x64-setup.exe, unsigned);
+  desktop/README.md. No link in the post: `releases/latest` may point to
   another release, so add the right release page by hand if wanted.
 - Squad size limit: docs/specs/2026-12-14-squad-size-limit.md; web/README.md (Patches, group Transfers); the button text
   from src/recomp_rt/win/squad_size.c line 785.

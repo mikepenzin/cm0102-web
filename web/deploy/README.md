@@ -553,6 +553,10 @@ web/deploy/online/deploy.sh --wait secrets set CM_ONLINE_PC_ARM_SECONDS=300   # 
 curl https://online.cm0102.app/v1/pc                 # ..."armSeconds":300}
 ```
 
+The first screen's deadline, `CM_ONLINE_PC_FIRST_SCREEN_SECONDS` (whole seconds, 5 to 120; unset or not a number: 15),
+is observed only: past it the relay writes `online pc: first screen not sent within N ms, stage …` and the connection
+goes on (web/README.md, "A stalled PC join"). Setting it restarts the relay's machine too: through the guard, as above.
+
 `CM_PC_PROXY_PROTO=0` turns the PROXY line off (only for a test without Fly's proxy: on Fly every connection would
 then seem to come from the proxy). `CM_PC_PORT` changes the inside port (default 6667; `fly.toml`'s `internal_port`
 must match). To turn the feature off: `fly secrets unset -a cm0102-online CM_PC_ADDRESS CM_PC_ARM_URL` (the page then

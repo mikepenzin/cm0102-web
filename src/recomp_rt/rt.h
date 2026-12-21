@@ -450,6 +450,9 @@ void rt_link_marks(uint32_t nt, uint32_t fixture, uint32_t on);
 /* Issue 132 (win/original_faults.c): a crash site of the original was reached. One stderr line per site and run,
  * "recomp: crash site <addr> reached", so that the run set's logs show whether a site can happen in the port. */
 void rt_crash_site(uint32_t site);
+/* The stage count bound of Cup::load_from_disk at 0x520c82 (tools/recomp/crashguards.py): a junk count read as 0,
+ * with a log line that names the cup's file (win/original_faults.c). */
+void rt_cup_stage_count(uint32_t cup, uint32_t count);
 /* Referee ranges outside the officials table (win/referees.c, tools/recomp/referees.py at 0x79ca23):
  * rt_referee_out tests the range of choose_match_official 0x79c7b0, rt_referee_count gives the rows it may take,
  * rt_referee_ranges_repair gives a nation with a continent and no range of its own the range of its continent. */

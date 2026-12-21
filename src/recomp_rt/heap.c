@@ -358,9 +358,21 @@ static uint32_t list_alloc(uint32_t size, uint32_t want)
         uint32_t most = carve_room;
         for (uint32_t i = 0; i < large_count; i++)
             if (large[i].room > most) most = large[i].room;
-        fprintf(stderr, "recomp: heap full: a block of %u bytes (caller %#x), the largest free span %u bytes, %u spans, "
-                "free below the top %u MB, top %u MB\n", size, cpu.esp ? rd32(g_mem, cpu.esp) : 0, most, large_count,
-                rt_heap_free_bytes() >> 20, (heap_top - RT_HEAP_BASE) >> 20);
+        char neg[40] = "";
+        if (size >= 0x80000000u) snprintf(neg, sizeof neg, " (%d as an int)", (int32_t)size);
+        fprintf(stderr, "recomp: heap full: a block of %u bytes%s (caller %#x), the largest free span %u bytes, %u spans, "
+                "free below the top %u MB, top %u MB\n", size, neg, cpu.esp ? rd32(g_mem, cpu.esp) : 0, most,
+                large_count, rt_heap_free_bytes() >> 20, (heap_top - RT_HEAP_BASE) >> 20);
+        /* The caller above is the CRT malloc (0x944ef6 in the iPad reports of 21 December 2026, a block of -31234112
+         * bytes as an int at a top of 164 MB): the game code that asked for the size is further up. As for a bad
+         * free (list_free, below): the words of the stack that look like return addresses of the game's code. */
+        fprintf(stderr, "recomp: heap full: stack:");
+        for (uint32_t k = 0, n = 0; k < 4096 && n < 32; k++) {
+            if (!rt_readable(cpu.esp + 4 * k)) break;
+            uint32_t v = rd32(g_mem, cpu.esp + 4 * k);
+            if (v >= 0x401000u && v < 0x960000u) fprintf(stderr, " %#x@esp+%#x", v, 4 * k), n++;
+        }
+        fprintf(stderr, "\n");
         rt_fatal("heap full");
     }
     h_set(a, size, room, MAGIC_USED);

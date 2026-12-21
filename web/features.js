@@ -112,7 +112,7 @@ export const FEATURES = [
   { key: 'online-play', name: 'Online play: host a game',
     title: 'Online play', where: 'online',
     line: "Host a network game in your browser and invite friends: they join free." },   // the Online panel, Host and join: the invite link, and the game's Start Network Game (onlineui.js; hosting stays for members after the early days)
-  { key: 'online-plain-pc', name: 'Online play: friends on the PC game' },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link; untested with real 3.9.68)
+  { key: 'online-plain-pc', name: 'Online play: friends on the PC game' },   // the Online panel, Host and join: "Friends on the PC game may join" (CM01/02.app Link)
   { key: 'online-phone-host', name: 'Online play: host from a phone (experimental)' },   // Online, Host and join on an iPhone, iPad or Android: Host a game, marked Experimental; the screen kept on and the save on leaving the page (phonehost.js)
   { key: 'online-reload-pause', name: 'Online play: a host\'s reload is a pause' },   // Online, Host and join: the line about a reload while the game is open; the online save every 5 minutes, the relay's 5-minute hold, the Resume your online game box, the friends' join again (reloadpause.js; docs/specs/2026-12-16-online-reload-pause.md)
   { key: 'online-open-games', name: 'Online play: Open games',
@@ -121,6 +121,6 @@ export const FEATURES = [
   { key: 'online-my-games', name: 'Online play: My games',
     title: 'My games', where: 'online-mine',
     line: 'The online games you hosted and joined, to play them again with the same code.' },   // the Online panel, My games: this browser's hosted careers (code, link, Share, Host again) and joined games (Join again, whether the host is online), Remove (onlineui.js drawMine; online.js myGames)
-  { key: 'online-pc-address', name: 'Online play: PC friends join by address, no download' },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs; untested with real 3.9.68)
+  { key: 'online-pc-address', name: 'Online play: PC friends join by address, no download' },   // Online, Host and join, under "Friends on the PC game may join": what the PC friend types (the address, the code); the friend's invite card: Join from the PC game, first, Link after it (onlineui.js pcHostHtml, pcCardHtml; onlinepc.mjs)
   { key: 'preview', name: 'Preview of the next update', legends: true },   // Settings, Account: Open the preview (preview.js); the preview site itself (preview.mjs)
 ];

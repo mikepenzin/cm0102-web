@@ -146,7 +146,6 @@ jobs:
           releaseName: CM01/02.app Link __VERSION__
           releaseBody: |
             CM01/02.app Link lets a friend who plays the standard CM 01/02 3.9.68 game join a game hosted on cm0102.app.
-            Not yet tried with a real 3.9.68 game.
 
             Download the file that ends in `-setup.exe` and open it. It installs for you only and needs no administrator.
 

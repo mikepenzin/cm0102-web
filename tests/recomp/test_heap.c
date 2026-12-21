@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 Cpu cpu;
 uint8_t *g_mem;
@@ -134,6 +135,40 @@ int main(void)
         CHECK(0, "no stop in a full arena");
     } else {
         CHECK(!strcmp(fatal_text, "heap full"), "the stop says %s", fatal_text);
+    }
+    /* 7. A block that no arena can hold (the iPad reports of 21 December 2026: 4263733184 bytes, -31234112 as an int,
+     *    at a heap top of 164 MB, "caller 0x944ef6", which is the CRT malloc itself): the stop's line names the game
+     *    code above the CRT, the return addresses on the stack with their offsets, and says the size is negative as
+     *    an int. The stack here is a kept block: the CRT's return 0x944ef6, a word that is no code, a game caller. */
+    {
+        uint32_t stack = addr[0];
+        wr32(g_mem, stack, 0x944ef6u);
+        wr32(g_mem, stack + 4, 0x12345u);
+        wr32(g_mem, stack + 8, 0x82ad11u);
+        wr32(g_mem, stack + 12, 0);
+        cpu.esp = stack;
+        char path[] = "/tmp/heap_test_XXXXXX";
+        int fd = mkstemp(path);
+        fflush(stderr);
+        int saved = dup(2);
+        dup2(fd, 2);
+        if (!setjmp(fatal_jump)) {
+            rt_alloc(4263733184u);
+            CHECK(0, "no stop for a block of 4263733184 bytes");
+        }
+        fflush(stderr);
+        dup2(saved, 2);
+        close(saved);
+        char line[2048] = {0};
+        lseek(fd, 0, SEEK_SET);
+        ssize_t got = read(fd, line, sizeof line - 1);
+        close(fd);
+        unlink(path);
+        line[got > 0 ? got : 0] = 0;
+        CHECK(!strcmp(fatal_text, "heap full"), "the stop says %s", fatal_text);
+        CHECK(strstr(line, "a block of 4263733184 bytes (-31234112 as an int)") != NULL, "no negative size in: %s", line);
+        CHECK(strstr(line, "stack: 0x944ef6@esp+0 0x82ad11@esp+0x8") != NULL, "no game callers in: %s", line);
+        cpu.esp = 0;
     }
     if (failures) return 1;
     printf("heap: all checks pass\n");

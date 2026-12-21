@@ -10,7 +10,7 @@
 | Attribute getter / visibility | 0x5431e0 / 0x543280 | Value 1 to 20 and the test for what the viewer's screens show. | Not changed. picker.c uses both (best XI rule, Q111). |
 
 ## Attribute colours (109)
-Option attribute_colours is a choice: off, bosman (default), classic. An old `on` reads as bosman, an old `off` as off. The file line stays as written until the player changes the row. Classic: 20 dark red, then red, orange, yellow, green, blue grey, to grey for 1 (attr_scheme.h, one colour per value). Bosman is the four bands of 0.2.0.
+Option attribute_colours is a choice: off, bosman (default), classic. An old `on` reads as bosman, an old `off` as off. The file line stays as written until the player changes the row. Classic: 20 red, then orange, yellow, to pale beige for 1 (attr_scheme.h). Since 21 December 2026 these are the colours of the PC game's "coloured attributes" patch (nckstwrt/CM0102Patcher); before, our own table had green for 9 to 12 and blue grey for 5 to 8. Bosman is the four bands of 0.2.0.
 
 ## Star players (123)
 Option star_players, on by default, row on the Squads tab. The three best players are the three highest ratings of picker_depth (one row for each slot of the manager's current tactic). Rating: best value over the slots from the attributes the viewer sees. Injured players count. The star is drawn on the draw surface after the name widget draws. No game record and no text changes. The ranking calls the picker, which skips the daily update (picker.c). Tie: lower staff address.
