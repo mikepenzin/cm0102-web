@@ -12,6 +12,12 @@ the design; web/i18n.js the code; web/i18n-<code>.js the tables. The English tex
 
 - In page code: `t('Saved {name}', { name })`; a count: `tn(n, { one: '{n} save', other: '{n} saves' })`; in
   web/index.html: `data-t` (an element's text), `data-t-html` (a sentence with a link or bold), `data-t-attr="title,aria-label"`.
+- In an Angular screen (web/app/src): `{{ t('Save') }}` and `{{ tn(n, { one: '{n} season', other: '{n} seasons' }) }}`, with
+  `t` and `tn` from `texts.ts` (never from `/i18n.js`: an open screen would keep its old language); an attribute is a binding,
+  `[title]="t('…')"`. The text is a plain quoted string in the call and holds the character itself, no HTML entity (`&amp;`). With
+  an apostrophe use double quotes. A value made from `t()` in code is a `computed()` or a function, never a constant.
+  `i18n.test.js` fails on English in a template, a toast or a question that goes through neither. It does not see a
+  text that comes from a variable. A new screen is opened in the sweep, `i18n-check.mjs`, too.
 - One sentence is one text with `{placeholders}`, never English pieces joined together.
 - Text drawn by code is drawn again when the language changes: register with `onLanguage(...)` (look at a neighbour).
 - The modules the server imports too (zip.js, savedit.js, dataset.js, saves.js, upload.js) never import i18n.js:

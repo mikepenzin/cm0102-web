@@ -12,12 +12,12 @@ const LIT = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\`((?:[^\`\\$]|\\
 const unescape = (s) => s.replace(/\\(.)/g, '$1');
 const litOf = (m, i) => unescape(m[i] ?? m[i + 1] ?? m[i + 2]);
 
-// The English of t('…') and of tn's one-form, and of key: '…', in a script's text.
-export function stringsOf(js) {
+// The English of t('…') and of tn's one-form, and of key: '…' (keys: false leaves these out), in a script's text.
+export function stringsOf(js, { keys = true } = {}) {
   const out = new Set();
   for (const m of js.matchAll(new RegExp(String.raw`\bt\(\s*(?:${LIT})`, 'g'))) out.add(litOf(m, 1));
   for (const m of js.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*\{\s*one:\s*(?:${LIT})`, 'g'))) out.add(litOf(m, 1));
-  for (const m of js.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})`, 'g'))) out.add(litOf(m, 1));
+  if (keys) for (const m of js.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})`, 'g'))) out.add(litOf(m, 1));
   return out;
 }
 
@@ -25,6 +25,47 @@ export function stringsOf(js) {
 export function pluralsOf(js) {
   const out = new Map();
   for (const m of js.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*\{\s*one:\s*(?:${LIT})\s*,\s*other:\s*(?:${LIT})`, 'g'))) out.set(litOf(m, 1), litOf(m, 4));
+  return out;
+}
+
+// The sources of the Angular screens, [{ name: 'app/src/…', text }]: scripts and templates, without the component tests
+// and the sample screen of the checks, and without the lines that are comments (they hold examples).
+export function appSources(web = WEB) {
+  const src = join(web, 'app/src');
+  if (!existsSync(src)) return [];
+  return readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).sort()
+    .filter((f) => /\.(ts|html)$/.test(f) && !f.endsWith('.spec.ts') && !f.startsWith('sample/'))
+    .map((f) => ({ name: `app/src/${f}`, text: readFileSync(join(src, f), 'utf8').replace(/^\s*\/\/.*$/gm, '') }));
+}
+
+// The English a player would read in an Angular source that goes through neither t nor tn: words between tags, in the
+// attributes that are read (READ, and Material's label), and string literals in {{ }} or in a binding of such an
+// attribute; in a script also a toast's text and a question's words (web/app/src/ask.ts). It looks at the writing only:
+// a text made elsewhere in code and shown by a variable is not found.
+const READ = String.raw`(?:aria-label|title|placeholder|alt|label)`;
+export function bareEnglish(text, name) {
+  const out = [], word = (s) => /\p{L}/u.test(s);
+  const literals = (code) => {
+    const rest = code.replace(new RegExp(String.raw`\btn?\((?:${LIT}|[^()'"\`]|\((?:${LIT}|[^()'"\`])*\))*\)`, 'g'), '');
+    // A literal handed to a function or compared with something is no text; the rest is what is shown.
+    for (const m of rest.matchAll(new RegExp(String.raw`(?:^|[?:|&+]\s*|\(\s*(?=[^)]*\?))\s*(?:${LIT})`, 'g'))) if (word(litOf(m, 1))) out.push(litOf(m, 1));
+  };
+  const template = (html) => {
+    const left = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\{([\s\S]*?)\}\}/g, (_, code) => { literals(code.trim()); return ''; });
+    // The blocks (@if (…) {, @for (…) {, } @else {, @let …;): their brackets can hold a < or a >, so before the tags.
+    const plain = left.replace(/@let\s[^;]*;/g, '').replace(/@\w+(?:\s+if)?\s*(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\s*\{/g, '');
+    for (const m of plain.matchAll(/<(?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/g)) {
+      if (!m[0].startsWith('<')) { const words = m[0].replace(/[{}]/g, ' ').replace(/&#?\w+;/g, ' ').trim(); if (word(words)) out.push(norm(words)); continue; }
+      for (const a of m[0].matchAll(new RegExp(String.raw`\s(\[(?:attr\.)?${READ}\]|${READ})=(?:"([^"]*)"|'([^']*)')`, 'g'))) {
+        const v = a[2] ?? a[3];
+        if (a[1].startsWith('[')) literals(v.trim()); else if (word(v)) out.push(v);
+      }
+    }
+  };
+  if (name.endsWith('.html')) { template(text); return out; }
+  for (const m of text.matchAll(new RegExp(String.raw`\btemplate:\s*(?:${LIT})`, 'g'))) template(litOf(m, 1));
+  const code = text.replace(new RegExp(String.raw`\btemplate:\s*(?:${LIT})`, 'g'), '');
+  for (const m of code.matchAll(/(?:\btoast\(|\b(?:title|text|yes|no):)\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) if (word(m[1] ?? m[2] ?? m[3])) out.push(m[1] ?? m[2] ?? m[3]);
   return out;
 }
 
@@ -37,6 +78,7 @@ export function pagePlurals(web = WEB) {
     // The shared modules' counts: { key: '…', other: '…', n } (saves.js, textOf).
     for (const m of js.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})\s*,\s*other:\s*(?:${LIT})`, 'g'))) out.set(litOf(m, 1), litOf(m, 4));
   }
+  for (const { text } of appSources(web)) for (const [one, other] of pluralsOf(text)) out.set(one, other);
   return out;
 }
 
@@ -80,6 +122,7 @@ export function pageStrings(web = WEB) {
       : SHARED.has(f) ? new Set([...text.matchAll(new RegExp(String.raw`\bkey:\s*(?:${LIT})`, 'g'))].map((m) => litOf(m, 1))) : stringsOf(text);
     for (const s of found) add(s, f);
   }
+  for (const { name, text } of appSources(web)) for (const s of stringsOf(text, { keys: false })) add(s, name);
   const html = join(web, 'index.html');
   if (existsSync(html)) for (const s of htmlStrings(readFileSync(html, 'utf8'))) add(s, 'index.html');
   return all;

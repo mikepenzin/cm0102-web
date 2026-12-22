@@ -1570,7 +1570,8 @@ Angular is fetched before the game runs.
    a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
    changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
 4. **Texts**: `t` and `tn` from `texts.ts`, never from `/i18n.js`, or an open screen keeps its old language. A value made
-   from `t()` in code is a `computed()`.
+   from `t()` in code is a `computed()`. They join the page's English in the ten tables (below, "Languages"), and English
+   written straight into a template fails `test/i18n.test.js`.
 5. **Account and early access**: `inject(Account)` (`page.ts`) has `me()` and `access(key)`, drawn again when they
    change; `<cm-badge feature="…" />` and `<cm-locked feature="…" />` (`early.ts`) are the badge and the locked line.
 6. **A question**: `injectAsk()` (`ask.ts`). A short message: `page.toast`.
