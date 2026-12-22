@@ -1528,7 +1528,7 @@ Angular is fetched before the game runs.
   stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
 - **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
   `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
-  same source gives the same bytes. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  same source gives the same bytes. `--check` builds into `web/app/dist-check` with two sample screens for the browser checks
   (`src/extra.check.ts`), which is never on a site.
 - **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
 - **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
@@ -1586,6 +1586,22 @@ Angular is fetched before the game runs.
 7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
 8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
    looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
+### The budget
+
+A screen that misses it is not merged: first its Material parts give way to the page's own, then its rare parts are loaded
+when they are needed. Only the owner raises a limit.
+
+| | Limit | Held by |
+|---|---|---|
+| Files of `/app/` fetched before the engine runs, or run before a screen is opened | 0 | `test/app-check.mjs` (CI) |
+| A screen's first opening, all it fetches | 125 kB of brotli | `test/app-size.mjs` (CI) |
+| What the screens share, from the second screen on | 95 kB | the same |
+| A screen's own files, from the second screen on | 25 kB, and what the plain code it replaces weighed (`REPLACED` there) | the same |
+| Elements left after ten openings | 20 | `test/app-check.mjs` (CI) |
+| The first opening, the processor slowed four times | 600 ms | the author, with `test/app-measure.mjs` |
+| Opening again, slowed so | 200 ms | the same |
+| The longest stop of the page at the first opening, slowed so | 400 ms | the same |
 
 ## Settings
 

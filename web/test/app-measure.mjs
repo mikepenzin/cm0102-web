@@ -1,0 +1,86 @@
+// How long an Angular screen takes to open, against the budget (docs/superpowers/specs/2026-12-22-angular-foundation-design.md,
+// "The budget"), beside today's Settings in the same run. Not in CI: machines differ too much. The author of a screen runs
+// it on a machine that does nothing else, and gives both numbers in the handoff.
+//
+// Chromium at phone size, the processor slowed four times, the stand-in engine; the medians of fresh visits. That is a
+// stand-in for a mid-range phone, not one. Times are from the click to the frame that shows the screen; the longest stop is
+// the longest the page's thread, which the game and its sound share, was held meanwhile.
+//   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile]
+//   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
+import { createRequire } from 'node:module';
+import { closeSite, front, seen, toGame } from './app-site.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const arg = (name, otherwise) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise);
+const VISITS = arg('visits', 5), SLOW = arg('slow', 4), MOBILE = process.argv.includes('--mobile');
+const LIMITS = { first: 600, again: 200, stop: 400 };
+// The screen measured: its button, its dialog, and what is there once it is drawn.
+const SCREEN = { open: '#sample-open', dialog: '#sample', ready: '#sample .cm-app td[data-raw]' };
+const SETTINGS = { open: '#settings-open', dialog: '#account', ready: '#account[open] #settings-tabs' };
+
+// In the page: opens it, waits for the frame that shows it, closes it. { ms, stop }.
+const openOnce = ({ open, dialog, ready }) => new Promise((done) => {
+  let stop = 0, last = performance.now();
+  const beat = new MessageChannel();                   // a message comes round as soon as the thread is free
+  let going = true;
+  beat.port1.onmessage = () => { const t = performance.now(); stop = Math.max(stop, t - last); last = t; if (going) beat.port2.postMessage(0); };
+  beat.port2.postMessage(0);
+  const from = performance.now();
+  document.querySelector(open).click();
+  const look = () => {
+    if (!document.querySelector(ready)) { requestAnimationFrame(look); return; }
+    // The next frame's start, and then the thread free again: the frame with the screen has been drawn.
+    requestAnimationFrame(() => setTimeout(() => {
+      const ms = performance.now() - from;
+      going = false;
+      setTimeout(() => { document.querySelector(dialog).close(); setTimeout(() => done({ ms, stop }), 300); }, 50);
+    }));
+  };
+  look();
+});
+
+const browser = await chromium.launch();
+async function visit({ mobile = false } = {}) {
+  const { BASE } = await front();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(seen);
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await toGame(p);
+  await p.waitForTimeout(1500);
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+  if (mobile) {
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 });
+  }
+  const settings = await p.evaluate(openOnce, SETTINGS), first = await p.evaluate(openOnce, SCREEN), again = await p.evaluate(openOnce, SCREEN);
+  await ctx.close();
+  return { settings, first, again };
+}
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const line = (what, xs, limit) => {
+  const m = median(xs), good = limit === undefined || m <= limit;
+  console.log(`${limit === undefined ? '    ' : good ? 'ok  ' : 'FAIL'} ${what}: ${Math.round(m)} ms (${Math.round(Math.min(...xs))} to ${Math.round(Math.max(...xs))})${limit === undefined ? '' : `, limit ${limit}`}`);
+  return good;
+};
+let ok = true;
+try {
+  const runs = [];
+  for (let i = 0; i < VISITS; i++) runs.push(await visit());
+  console.log(`${VISITS} visits, the processor slowed ${SLOW} times`);
+  line('today\'s Settings, first opening', runs.map((r) => r.settings.ms));
+  ok = line('the Angular screen, first opening', runs.map((r) => r.first.ms), LIMITS.first) && ok;
+  ok = line('opening it again', runs.map((r) => r.again.ms), LIMITS.again) && ok;
+  ok = line('the longest stop of the page at the first opening', runs.map((r) => r.first.stop), LIMITS.stop) && ok;
+  if (MOBILE) {
+    const slow = [];
+    for (let i = 0; i < Math.min(VISITS, 3); i++) slow.push((await visit({ mobile: true })).first.ms);
+    line('the first opening on slow mobile data', slow);
+  }
+} finally {
+  await browser.close();
+  await closeSite();
+}
+console.log(ok ? 'app measure: within the budget' : 'app measure: OVER the budget');
+process.exit(ok ? 0 : 1);

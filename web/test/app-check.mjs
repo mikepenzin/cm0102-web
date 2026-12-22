@@ -7,79 +7,27 @@
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
 // NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, dataSaving>]
 import { createRequire } from 'node:module';
-import { createServer, request } from 'node:http';
 import { mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { startDemoSite } from './demo-site.mjs';
+import { join, resolve } from 'node:path';
+import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
 import { appIn } from '../server.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
-const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
-if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
 const args = process.argv.slice(2), only = args.find((a) => a.startsWith('--only='))?.slice(7), folder = args.find((a) => !a.startsWith('--'));
 const SHOTS = folder ? resolve(folder) : null;
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail !== '' ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, `app-${name}.png`) }); } };
 
-// The page with two dialogs for the sample, put into index.html on its way to the browser, before loader.js runs: they
-// are wired like real ones, and the page needs nothing for the checks. One of them has the screen in a tab of its own.
-const dialog = (id) => `
-  <dialog id="${id}" aria-labelledby="${id}-title">
-    <h2 id="${id}-title">Sample ${id}</h2>
-    <div class="dlg-body" id="${id}-body" data-app></div>
-    <div class="row dlg-foot"><span class="spacer"></span><button id="${id}-close" onclick="this.closest('dialog').close()">Close</button></div>
-  </dialog>`;
-const withDialogs = (html) => html
-  .replace('<dialog id="help"', `${dialog('sample')}${dialog('sample2')}\n  <dialog id="help"`)
-  .replace('<button id="help-open"', '<button id="sample-open" data-app-open="sample">Sample</button><button id="help-open"');
-
-const site = await startDemoSite({ appDir, features: [{ key: 'own-club', name: 'Create your own club', title: 'Create your own club', where: 'squad-hub', line: 'x' }] });
-// An address of the site for one part of the check, with what goes wrong there: gone (addresses that give 404, as a file
-// of the release before after a deploy), release (what /version.json says), down (no connection).
-async function front() {
-  const at = { gone: null, release: null, down: false, asked: [] };
-  const server = createServer((req, res) => {
-    const path = req.url.split('?')[0];
-    if (at.down) { res.destroy(); return; }
-    if (path.startsWith('/app/')) at.asked.push([path, Date.now()]);
-    if (at.gone?.test(path)) { res.writeHead(404, { 'cache-control': 'no-cache' }); res.end('not found'); return; }
-    if (at.release && path === '/version.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ release: at.release })); return; }
-    const up = request(site.BASE + req.url, { method: req.method, headers: { ...req.headers, 'accept-encoding': 'identity' } }, (r) => {
-      if (path !== '/') { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
-      const parts = [];
-      r.on('data', (d) => parts.push(d)).on('end', () => {
-        const headers = { ...r.headers };
-        delete headers['content-length'];
-        delete headers.etag;
-        res.writeHead(r.statusCode, headers);
-        res.end(withDialogs(Buffer.concat(parts).toString()));
-      });
-    });
-    up.on('error', () => res.destroy());
-    req.pipe(up);
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  fronts.push(server);
-  return Object.assign(at, { BASE: `http://127.0.0.1:${server.address().port}` });
-}
-const fronts = [], namesOf = (asked) => asked.map(([f]) => f).join(' ');
-
 const browser = await chromium.launch();
-const seen = () => { try { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v); } catch { /* none */ } };
+const namesOf = (asked) => asked.map(([f]) => f).join(' ');
 const keysOf = (p) => p.evaluate(() => window.__sdlKeys);
 const focused = (p) => p.evaluate(() => { const e = document.activeElement; return e?.id ? `#${e.id}` : e?.className || e?.tagName; });
 const isOpen = (p, id = 'sample') => p.locator(`#${id}[open]`).count().then((n) => n === 1);
 const rowsIn = (p, id = 'sample') => p.locator(`#${id} td[data-raw]`).count();
 const closed = (p, id = 'sample') => p.waitForFunction((d) => !document.getElementById(d).open && !document.querySelector(`#${d} .cm-app`), id, { timeout: 5000 });
 const drawn = (p, id = 'sample') => p.waitForSelector(`#${id} .cm-app td[data-raw]`, { timeout: 10000 });
-const toGame = async (p) => {
-  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
-  if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
-  await p.waitForFunction(() => window.__fake && !document.querySelector('.box')?.offsetParent, null, { timeout: 30000 });
-};
 const styleOf = (p, q, props) => p.evaluate(([s, names]) => { const c = getComputedStyle(document.querySelector(s)); return names.map((n) => c.getPropertyValue(n)).join(' | '); }, [q, props]);
 
 // ---- A screen beside a running game, and its look. ----
@@ -216,6 +164,16 @@ async function theScreen() {
   await drawn(p);
   await p.waitForTimeout(300);
   check('closed and opened again at once: one screen', await p.locator('#sample .cm-app').count() === 1 && await isOpen(p));
+  await p.evaluate(() => document.getElementById('sample2-open').click());
+  await drawn(p, 'sample2');
+  await closed(p);
+  await p.locator('#sample2-more').click();
+  await p.locator('.cm-app #sample2-ask').click();
+  check('another screen over it: the first one goes, and the second has its menus and questions', await p.waitForSelector('#sample2 .cm-app #cm-ask-title').then(() => true, () => false));
+  await p.locator('#cm-ask-no').click();
+  await p.evaluate(() => document.getElementById('sample-open').click());
+  await drawn(p);
+  await closed(p, 'sample2');
   await p.locator('.sample-more').first().click();
   await p.waitForSelector('.cm-app .sample-ask');
   await p.locator('.sample-ask').click();
@@ -243,7 +201,7 @@ async function theScreen() {
   for (let i = 0; i < 9; i++) await cycle();
   await p.keyboard.press('Escape'); await closed(p);
   check('ten openings leave no more elements than one (20 allowed)', await nodes() - one <= 20, `${one} -> ${await nodes()}`);
-  check('all of it with one fetch of each file', new Set(asked.map(([f]) => f)).size === asked.length && asked.length === 3, asked.length);
+  check('all of it with one fetch of each file', new Set(asked.map(([f]) => f)).size === asked.length && asked.length === 4, asked.length);
   check('no error on the page', errors.length === 0, errors.join(' | '));
   await ctx.close();
 
@@ -377,8 +335,7 @@ try {
   await Promise.all([theScreen, onAPhone, failures, kept, dataSaving].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
-  for (const f of fronts) f.close();
-  await site.close();
+  await closeSite();
 }
 console.log(ok ? 'app check: all ok' : 'app check: FAILED');
 process.exit(ok ? 0 : 1);

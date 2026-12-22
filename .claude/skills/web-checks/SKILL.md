@@ -38,7 +38,8 @@ lines and the last line ("… check: all ok").
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
 
 The Angular screens' component tests: `npx ng test` in `web/app` (after a build, which installs). Tests of the build's output:
-`node web/test/app-build.mjs --again`.
+`node web/test/app-build.mjs --again`; their size against the budget: `node web/test/app-size.mjs`. For a new or changed screen also
+`NODE_PATH=$(npm root -g) node web/test/app-measure.mjs` with nothing else running: give its times and Settings' in the handoff.
 
 Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
 
