@@ -99,6 +99,7 @@
 #include "net_core.h"
 #include "net_errors.h"
 #include "rules.h"
+#include "substitutes_rule.h"
 #include "season.h"
 #include "../host.h"
 
@@ -812,12 +813,26 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
 {
     rule_word(r, n, out, room);
     if (r->id == RULE_SQUAD_LIMIT && n == 0) snprintf(out, (size_t)room, "50");   /* off: the original's 50 */
+    if (r->id == RULE_SUBSTITUTES && n > 0 && n <= SUBS_LIBERTADORES) {          /* the bench + the substitutes used */
+        static const char *const counts[] = {"7", "9+5", "No Eng", "Eng", "Bra", "Ita", "Fra", "Lib"};
+        snprintf(out, (size_t)room, "%s", counts[n - 1]);
+        return;
+    }
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
     if (strchr(out, '.')) {
         char number[16];
         snprintf(number, sizeof number, "%.15s", out);
         snprintf(out, (size_t)room, "x %s", number);
     }
+}
+
+/* The label of a row. The cell of a value holds 7 letters, so the label says what the short words of Substitutes mean. */
+static const char *rule_label(const RuleRow *r, int word)
+{
+    static const char *const subs[] = {"Substitutes: 7 named", "Substitutes: 9 named, 5 used", "Substitutes: 9 and 5, not in England",
+        "Substitutes: 9 and 5 in England", "Substitutes: 9 named in Brazil", "Substitutes: 9 and 5 in Italy",
+        "Substitutes: 9 and 5, French finals", "Substitutes: 9, Copa Libertadores"};
+    return r->id == RULE_SUBSTITUTES && word > 0 && word <= SUBS_LIBERTADORES ? subs[word - 1] : r->label;
 }
 
 /* The Rules tab (see the head of this file). */
@@ -856,7 +871,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             if (now_open && rule_game_can_turn(r, !gw)) line_button_id(a, 1, line, green, s, RULE_GAME_ID, i, !gw);
             else line_label(a, 1, line, 1, 0, 0xc, 2, grey, s);
         }
-        line_label(a, 0, line, 1, 0, 1, 2, ink, r->label);
+        line_label(a, 0, line, 1, 0, 1, 2, ink, rule_label(r, word));
         if (words == 2) {
             for (int v = 0; v < 2; v++) {               /* On, then Off, as the other tabs */
                 int w = !v;

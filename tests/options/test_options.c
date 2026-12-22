@@ -151,6 +151,10 @@ int main(void)
     /* The squad size limit (rule option, squad_size.c): off is the original's 50. */
     CHECK(strstr(get(), "\nsquad_size_limit = off\n") != NULL);
     CHECK(strstr(get(), "squad_size_limit = off|60|75 (Squad size limit of your club)") != NULL);
+    /* Substitutes (rule option, season_kind_subs.c): off is each competition's own count. */
+    CHECK(strstr(get(), "\nsubstitutes = off\n") != NULL);
+    CHECK(strstr(get(), "substitutes = off|7|9_5|9_5_not_england|england|brazil|italy|french_finals|libertadores "
+                        "(Substitutes)") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);

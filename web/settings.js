@@ -87,6 +87,12 @@ const GROUPS = () => [
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),
       [['off', '50'], ['60', '60'], ['75', '75']], 'squad-size-limit'],
   ]],
+  // Rule options (src/recomp_rt/win/rules_list.h): a new game takes them and keeps them.
+  [t('Rules of a new game'), [
+    // The bench and the substitutes used, over the counts of the competition; it only adds (src/recomp_rt/win/substitutes_rule.c).
+    ['substitutes', t('Substitutes'), t('The bench and the substitutes used; a new game takes it and keeps it'),
+      [['off', t('Off')], ['7', t('7 on the bench')], ['9_5', t('9 on the bench, 5 used')], ['9_5_not_england', t('9 and 5, not in England')], ['england', t('9 and 5 in England')], ['brazil', t('9 on the bench in Brazil')], ['italy', t('9 and 5 in Italy')], ['french_finals', t('9 and 5 in the French finals')], ['libertadores', t('9 in the Copa Libertadores')]], 'substitutes'],
+  ]],
 ];
 
 // module(): the engine's Module; running(): the game runs (its options are read from settings.txt by then); log.

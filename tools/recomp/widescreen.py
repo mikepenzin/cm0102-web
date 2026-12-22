@@ -246,6 +246,11 @@ from squad_size import INSNS as SQUAD_SIZE_INSNS, PATCHES as SQUAD_SIZE_PATCHES 
 assert not set(SQUAD_SIZE_INSNS) & (set(INSNS) | set(PATCHES)) and not set(SQUAD_SIZE_PATCHES) & (set(PATCHES) | set(INSNS))
 INSNS.update(SQUAD_SIZE_INSNS)
 PATCHES.update(SQUAD_SIZE_PATCHES)
+# The rule option substitutes: the two classes that pack the counts of a fixture themselves (substitutes.py).
+from substitutes import INSNS as SUBSTITUTE_INSNS  # noqa: E402
+
+assert not set(SUBSTITUTE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SUBSTITUTE_INSNS)
 # The OFC Champions League at a load after Australia's move to Asia (oceania_entry.py).
 from oceania_entry import INSNS as OCEANIA_INSNS  # noqa: E402
 

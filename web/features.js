@@ -87,6 +87,9 @@ export const FEATURES = [
   { key: 'squad-size-limit', name: 'Option: squad size limit',
     title: 'Squad size limit', where: 'patches',
     line: 'Up to 60 or 75 players in your club\'s squad, chosen for each new game. 50 by default.' },
+  { key: 'substitutes', name: 'Option: substitutes',
+    title: 'Substitutes', where: 'patches',
+    line: 'More substitutes on the bench and in play, in every competition or only in some, chosen for each new game. Off by default.' },
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.
