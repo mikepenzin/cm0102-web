@@ -21,7 +21,8 @@
 //              out: [name, fee, to] } }
 //     RES = { g, rec: [w, d, l, gf, ga], won: [[comp, name]], lost: [[comp, name]], big, bad: [us, them, opponent, comp
 //             name, 1 at home] }  g: the game's date at the read, year * 1000 + day
-//   n      { season key: { t, at, p: [at], alt: [{ t, at }] } } the player's notes, apart from the facts
+//   n      { season key: { t, at, p: ['<at>.<8 hex of its text>'], alt: [{ t, at }] } } the player's notes, apart from
+//          the facts; p: the notes this one replaced, each known by its time and its text (two clocks can agree by chance)
 //   tips   { season key: { at, r } } where a save ended: its file time, and its entry of that season's res
 import { createSha256 } from './sha256.js';
 
@@ -36,6 +37,9 @@ const ID = /^[0-9a-f]{24}$/, HEX8 = /^[0-9a-f]{8}$/, KEY = /^\d{4}\.[0-9a-f]{8}$
 
 export const validId = (id) => typeof id === 'string' && ID.test(id);
 export const isRemoved = (rec) => rec.gone > rec.life;
+// A record of a newer page: it can be shown (cleanCareer, careerView) and is never changed here. Cut to the fields this
+// page knows and still called new, it would be taken for a whole one. What changes a record gives this one back as it is.
+export const isNewer = (rec) => rec.v > VERSION;
 
 // ---- Recognising a career ----
 
@@ -108,17 +112,19 @@ function cleanSeason(key, s) {
   if (!KEY.test(key) || !obj(s)) return null;
   const club = pair(s.club), comp = pair(s.comp);
   if (!club || !comp || !Array.isArray(s.fin) || !DAY.test(s.d)) return null;
-  const res = Object.fromEntries(Object.entries(obj(s.res) ? s.res : {}).filter(([k]) => HEX8.test(k)).map(([k, r]) => [k, cleanResult(r)]).filter(([, r]) => r));
+  const res = Object.fromEntries(Object.entries(obj(s.res) ? s.res : {}).filter(([k]) => HEX8.test(k)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, r]) => [k, cleanResult(r)]).filter(([, r]) => r));
   const known = Object.keys(res).length > 0;
   return given({ y: Number(key.slice(0, 4)), up: KEY.test(s.up) ? s.up : undefined, club, comp, pos: int(s.pos, 1, 999),
     fin: [int(s.fin[0], 0, 9999), int(s.fin[1], 0, 366)], d: s.d, lg: Array.isArray(s.lg) ? [0, 1, 2, 3, 4, 5, 6].map((i) => int(s.lg[i], -999, 9999)) : undefined,
-    champ: s.champ === 1 ? 1 : undefined, now: known || s.none === 1 ? undefined : cleanResult(s.now), res: known ? res : undefined, pr: HEX8.test(s.pr) ? s.pr : undefined,
+    champ: s.champ === 1 ? 1 : undefined, now: known ? undefined : cleanResult(s.now), res: known ? res : undefined, pr: HEX8.test(s.pr) ? s.pr : undefined,
     none: !known && s.none === 1 ? 1 : undefined, ppl: cleanPeople(s.ppl) });
 }
+const REPLACED_NOTE = /^\d{1,15}\.[0-9a-f]{8}$/;
+const noteId = (n) => `${n.at}.${sha(n.t).slice(0, 8)}`, timeOf = (nid) => Number(nid.split('.')[0]);
 function cleanNoteRecord(n) {
   if (!obj(n) || typeof n.t !== 'string') return null;
-  const p = [...new Set(list(n.p).filter(Number.isFinite).map(time))].sort((a, b) => b - a).slice(0, REPLACED);
-  const alt = list(n.alt).filter(obj).map((x) => ({ t: cleanNote(x.t), at: time(x.at) })).filter((x) => x.t && !p.includes(x.at));
+  const p = [...new Set(list(n.p).filter((x) => REPLACED_NOTE.test(x)))].sort((a, b) => timeOf(b) - timeOf(a) || (a < b ? -1 : 1)).slice(0, REPLACED);
+  const alt = list(n.alt).filter(obj).map((x) => ({ t: cleanNote(x.t), at: time(x.at) })).filter((x) => x.t && !p.includes(noteId(x)));
   return given({ t: cleanNote(n.t), at: time(n.at), p, alt: alt.length ? alt.slice(0, OTHERS) : undefined });
 }
 
@@ -166,17 +172,17 @@ function mergeSeasons(a, b) {
   const res = mergeResults(a.res, b.res), first = pick(a, b, (x) => [x.d, ...plain([x.club, x.comp])]);
   const none = !res && (a.none || b.none) ? 1 : undefined;
   return given({ y: a.y, up: pick(a.up, b.up, plain), club: first.club, comp: first.comp, pos: a.pos, fin: a.fin, d: first.d, lg: pick(a.lg, b.lg, plain),
-    champ: a.champ || b.champ ? 1 : undefined, now: res || none ? undefined : laterResult(a.now, b.now), res, pr: pick(a.pr, b.pr, plain), none, ppl: betterPeople(a.ppl, b.ppl) });
+    champ: a.champ || b.champ ? 1 : undefined, now: res ? undefined : laterResult(a.now, b.now), res, pr: pick(a.pr, b.pr, plain), none, ppl: betterPeople(a.ppl, b.ppl) });
 }
 // Two notes of a season: one that the other replaced goes; else the later one, and the other's text is offered beside it.
 function mergeNotes(a, b) {
   if (!a || !b) return a ?? b;
   const p = new Set([...a.p, ...b.p]), texts = new Map();
-  const all = [a, b, ...(a.alt ?? []), ...(b.alt ?? [])].filter((x) => !p.has(x.at)).sort((x, y) => y.at - x.at || (x.t > y.t ? -1 : 1));
+  const all = [a, b, ...(a.alt ?? []), ...(b.alt ?? [])].filter((x) => !p.has(noteId(x))).sort((x, y) => y.at - x.at || (x.t > y.t ? -1 : 1));
   if (!all.length) return cleanNoteRecord({ ...pick(a, b, (x) => [-x.at, x.t]), p: [...p], alt: [] });
   for (const x of all) {
     if (x === all[0]) texts.set(x.t, x);
-    else if (!x.t || texts.has(x.t)) { if (x.at !== (texts.get(x.t) ?? all[0]).at) p.add(x.at); }   // empty, or the same words: nothing to offer
+    else if (!x.t || texts.has(x.t)) { if (noteId(x) !== noteId(texts.get(x.t) ?? all[0])) p.add(noteId(x)); }   // empty, or the same words: nothing to offer
     else texts.set(x.t, x);
   }
   const [main, ...alt] = texts.values();
@@ -185,8 +191,10 @@ function mergeNotes(a, b) {
 const mergeMaps = (a, b, fn) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].sort().map((k) => [k, a[k] && b[k] ? fn(a[k], b[k]) : a[k] ?? b[k]]));
 
 // Two copies of one career (two devices, or this browser and the account) as one, the same in either order. Both cleaned.
+// A record of a newer page is refused ({ newer: true }): keep it as it came.
 export function mergeCareers(a, b) {
   if (a.id !== b.id) throw new Error('two careers');
+  if (isNewer(a) || isNewer(b)) throw Object.assign(new Error('a career of a newer page'), { newer: true });
   const life = Math.max(a.life, b.life), gone = Math.max(a.gone, b.gone), v = Math.max(a.v, b.v), base = { v, id: a.id, place: a.place, life, gone };
   if (gone > life) return cleanCareer({ ...base, keys: [a, b].flatMap((x) => x.keys ?? Object.keys(x.s)) });
   // A copy whose life is older than the removal was removed with it: its seasons and notes don't come back. Two that
@@ -205,7 +213,7 @@ export function mergeCareers(a, b) {
 // rec, added (seasons), full }: full when the career would pass its limit, and rec is then as it was. A removed career
 // stays as it is.
 export function addLook(rec, looked, { at, day }) {
-  if (rec && isRemoved(rec)) return { rec, added: 0 };
+  if (rec && (isRemoved(rec) || isNewer(rec))) return { rec, added: 0 };
   const stop = looked.seasons.findIndex((s) => !s.whole && !s.over), seasons = stop < 0 ? looked.seasons : looked.seasons.slice(0, stop);
   if (!seasons.length) return { rec, added: 0 };
   const out = structuredClone(rec) ?? { v: VERSION, id: careerId(looked.place, seasons[0].mark), place: looked.place, life: 0, gone: 0, name: '', seen: 0, s: {}, n: {}, tips: {} };
@@ -234,7 +242,7 @@ export function addLook(rec, looked, { at, day }) {
 }
 // The career with the players of one of its seasons (savepieces.js), the better of two reads kept.
 export function addPeople(rec, key, ppl) {
-  const s = isRemoved(rec) ? null : rec.s[key], p = cleanPeople(ppl);
+  const s = isRemoved(rec) || isNewer(rec) ? null : rec.s[key], p = cleanPeople(ppl);
   if (!s || !p) return { rec };
   const next = { ...rec, s: { ...rec.s, [key]: { ...s, ppl: betterPeople(s.ppl, p) } } };
   return bytesOf(next) > MAX_CAREER ? { rec, full: true } : { rec: next };
@@ -243,25 +251,26 @@ export function addPeople(rec, key, ppl) {
 // ---- The player's own changes ----
 
 // A time later than every one the note has seen (a clock that is behind must not make a new text older than the old).
-const noteTime = (n, now) => Math.max(now, 1 + Math.max(0, ...(n ? [n.at, ...n.p, ...(n.alt ?? []).map((x) => x.at)] : [])));
+const noteTime = (n, now) => Math.max(now, 1 + Math.max(0, ...(n ? [n.at, ...n.p.map(timeOf), ...(n.alt ?? []).map((x) => x.at)] : [])));
 const withNote = (rec, key, n) => ({ ...rec, n: { ...rec.n, [key]: cleanNoteRecord(n) } });
 // The career with a note on a season; an empty text deletes it (on every device: what is left holds no words).
 export function setNote(rec, key, text, now) {
-  if (isRemoved(rec) || !rec.s[key]) return rec;
+  if (isRemoved(rec) || isNewer(rec) || !rec.s[key]) return rec;
   const was = rec.n[key], t = cleanNote(text);
   if (t === (was?.t ?? '') && (t || !was?.alt)) return rec;
   const alt = was?.alt ?? [];                                  // a deletion is of every text of the season, also those offered
-  return withNote(rec, key, { t, at: noteTime(was, now), p: was ? [was.at, ...(t ? [] : alt.map((x) => x.at)), ...was.p] : [], alt: t ? alt : [] });
+  return withNote(rec, key, { t, at: noteTime(was, now), p: was ? [noteId(was), ...(t ? [] : alt.map(noteId)), ...was.p] : [], alt: t ? alt : [] });
 }
-// Settles a note written on another device: at names it; use: take its text in place of the one shown, else drop it.
-export function settleNote(rec, key, { at, use }, now) {
-  const was = isRemoved(rec) ? null : rec.n[key], other = was?.alt?.find((x) => x.at === at);
+// Settles a note written on another device: id names it (careerView); use: take its text in place of the one shown, else
+// drop it.
+export function settleNote(rec, key, { id, use }, now) {
+  const was = isRemoved(rec) || isNewer(rec) ? null : rec.n[key], other = was?.alt?.find((x) => noteId(x) === id);
   if (!other) return rec;
-  return withNote(rec, key, { t: use ? other.t : was.t, at: noteTime(was, now), p: [was.at, at, ...was.p], alt: was.alt });
+  return withNote(rec, key, { t: use ? other.t : was.t, at: noteTime(was, now), p: [noteId(was), id, ...was.p], alt: was.alt });
 }
-export const removeCareer = (rec, now) => cleanCareer({ ...rec, gone: Math.max(now, rec.life + 1) });
+export const removeCareer = (rec, now) => (isNewer(rec) ? rec : cleanCareer({ ...rec, gone: Math.max(now, rec.life + 1) }));
 // A removed career alive again, empty: a look at its save fills it.
-export const bringBack = (rec, now) => (isRemoved(rec) ? { v: rec.v, id: rec.id, place: rec.place, life: Math.max(now, rec.gone + 1), gone: rec.gone, name: '', seen: 0, s: {}, n: {}, tips: {} } : rec);
+export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: rec.v, id: rec.id, place: rec.place, life: Math.max(now, rec.gone + 1), gone: rec.gone, name: '', seen: 0, s: {}, n: {}, tips: {} } : rec);
 
 // ---- What the screens show ----
 
@@ -272,7 +281,8 @@ function pathTo(rec, tip) {
   return out.reverse();
 }
 // The versions of a career, the one shown first: [{ tip, at, path }]. A season that no other follows ends one. at: the
-// newest file time among the seasons of that version alone. chosen: the tip the player chose on this device.
+// newest file time among the seasons of that version alone. chosen: the tip the player chose on this device; played on, it
+// is a season of the version still chosen.
 export function versionsOf(rec, chosen = null) {
   if (isRemoved(rec)) return [];
   const followed = new Set(Object.values(rec.s).map((s) => s.up));
@@ -280,17 +290,19 @@ export function versionsOf(rec, chosen = null) {
   const uses = new Map();
   for (const v of all) for (const k of v.path) uses.set(k, (uses.get(k) ?? 0) + 1);
   for (const v of all) v.at = Math.max(0, ...v.path.filter((k) => uses.get(k) === 1).map((k) => rec.tips[k]?.at ?? 0));
-  return all.sort((a, b) => (b.tip === chosen) - (a.tip === chosen) || b.at - a.at || -earlier(rec.s[a.tip], a.tip, rec.s[b.tip], b.tip));
+  return all.sort((a, b) => b.path.includes(chosen) - a.path.includes(chosen) || b.at - a.at || -earlier(rec.s[a.tip], a.tip, rec.s[b.tip], b.tip));
 }
-// The results of a season on a path: { res, over } (next: the season after it), { none } or { unread }.
+// The results of a season on a path (next: the season after it): { res, over, again }, { none } or { unread }. again: they
+// may not be this version's last word and are to be read again: read before the season was over, or a save written since,
+// or a season after it, has not said which ending it follows (an iPhone's look does not read the matches).
 function resultsOn(rec, key, next) {
   const s = rec.s[key], all = Object.keys(s.res ?? {}), want = next ? rec.s[next].pr : rec.tips[key]?.r;
   if (all.length) {
     const k = want ?? (all.length === 1 ? all[0] : null);
-    return s.res[k] ? { res: s.res[k], over: true } : { unread: true };        // two endings, and it is not known which one
+    return s.res[k] ? { res: s.res[k], over: true, again: !want } : { unread: true };        // two endings, and it is not known which one
   }
-  if (s.none) return { none: true };
-  return s.now ? { res: s.now, over: false } : { unread: true };
+  if (s.now) return { res: s.now, over: false, again: !s.none };
+  return s.none ? { none: true } : { unread: true };
 }
 
 const comp = ([id, n]) => ({ id, name: n });
@@ -344,8 +356,8 @@ export function careerView(rec, chosen = null) {
     const milestones = [], before = { trophies: totals.titles + totals.cups, wins: totals.wins };
     if (title && !totals.titles) milestones.push({ kind: 'title' });
     totals.titles += title;
-    if (!r.res) sure = false;
-    else {
+    if (!r.res || (r.over && r.again)) sure = false;
+    if (r.res) {
       const [w, d, l, gf, ga] = r.res.rec;
       if (sure && cups && !totals.cups) milestones.push({ kind: 'cup' });
       totals.known++; totals.cups += cups;
@@ -354,6 +366,7 @@ export function careerView(rec, chosen = null) {
         for (const n of crossed(TROPHIES, before.trophies, totals.titles + totals.cups)) milestones.push({ kind: 'trophies', n });
         for (const n of crossed(WINS, before.wins, totals.wins)) milestones.push({ kind: 'wins', n });
       }
+      if (!r.over) sure = false;                               // more may have come after it was read
     }
     const same = prev && prev.club[0] === s.club[0], years = !same || s.y > prev.y + 1 ? 1 : inRow + (s.y > prev.y);
     for (const n of crossed(YEARS, years > inRow ? inRow : years, years)) milestones.push({ kind: 'years', n, club: s.club[1] });
@@ -375,17 +388,19 @@ export function careerView(rec, chosen = null) {
         }
       }
     }
-    if (!s.ppl?.done || r.unread) wants.push({ key, year: s.y, people: !s.ppl?.done, results: Boolean(r.unread), read: s.ppl?.g ?? 0 });
+    const results = Boolean(r.unread || r.again);
+    if (!s.ppl?.done || results) wants.push({ key, year: s.y, people: !s.ppl?.done, results, read: s.ppl?.g ?? 0 });
     const note = rec.n[key];
     strip.push({ year: s.y, pos: s.pos, champions: title, moved: Boolean(prev) && !same });
     seasons.push({ key, year: s.y, label: seasonName(s.y), club: comp(s.club), comp: comp(s.comp), pos: s.pos,
       champions: title,
       league: s.lg ? { p: s.lg[0], w: s.lg[1], d: s.lg[2], l: s.lg[3], gf: s.lg[4], ga: s.lg[5], pts: s.lg[6] } : null,
       results: r.res ? { value: { w: r.res.rec[0], d: r.res.rec[1], l: r.res.rec[2], gf: r.res.rec[3], ga: r.res.rec[4], over: r.over,
-        cups: cupsWon.map(comp), lost: r.res.lost.map(comp), biggestWin: match(r.res.big), worstDefeat: match(r.res.bad) } } : r,
-      ...people, milestones, note: note && (note.t || note.alt) ? { text: note.t, at: note.at, others: (note.alt ?? []).map((x) => ({ text: x.t, at: x.at })) } : null });
+        cups: cupsWon.map(comp), lost: r.res.lost.map(comp), biggestWin: match(r.res.big), worstDefeat: match(r.res.bad) }, ...(r.again ? { again: true } : {}) } : r,
+      ...people, milestones, note: note && (note.t || note.alt) ? { text: note.t, at: note.at, others: (note.alt ?? []).map((x) => ({ id: noteId(x), text: x.t, at: x.at })) } : null });
     prev = s;
   });
+  totals.sure = sure;                                          // the results of every season are known, to its last day
   const all = [...players.values()].map((p) => ({ name: p.name, club: [...p.at].sort((a, b) => b[1] - a[1])[0][0], games: p.games, goals: p.goals,
     rating: rate(p.points, p.games), exact: p.points / p.games }));
   const ranked = (by, of = all) => [...of].sort((a, b) => b[by] - a[by] || b.games - a.games || (a.name < b.name ? -1 : 1)).slice(0, HALL).map(({ exact, ...p }) => p);
@@ -393,5 +408,7 @@ export function careerView(rec, chosen = null) {
   return { id: rec.id, name: rec.name, seen: rec.seen, newer: rec.v > VERSION, tip: shown?.tip ?? null, clubs: clubsOf(rec, path), strip,
     seasons: seasons.reverse(), totals,
     hall: { games: ranked('games'), goals, rating: ranked('exact', all.filter((p) => p.games >= HALL_GAMES)), incomplete, unread },
-    best: goals.length && !unread.length && goals[0].goals > lost ? { name: goals[0].name, goals: goals[0].goals } : null, wants };
+    // Certain only when nobody can have more: neither a player gone from the save, nor the second with goals of a season
+    // that lost him.
+    best: goals.length && !unread.length && goals[0].goals > (goals[1]?.goals ?? 0) + lost ? { name: goals[0].name, goals: goals[0].goals } : null, wants };
 }

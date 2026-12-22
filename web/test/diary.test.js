@@ -178,6 +178,7 @@ test('diary: three devices at random: they agree in the end, whatever the order,
   const paths = [three, [three[0], three[1], season(2003, { seed: 9 })], [three[0], season(2002, { seed: 5 })], [{ ...three[0], res: results(7) }, season(2002, { seed: 6 })]];
   for (let run = 0; run < 150; run++) {
     let clock = 1;
+    const off = [0, 40, -25], gone = new Set(), text = (n) => cleanNote(n.t);      // each device's clock is its own
     const dev = [0, 1, 2].map(() => see(null, three.slice(0, 1), clock));
     for (let step = 0; step < 14; step++) {
       const d = rnd(3), key = Object.keys(dev[d].s)[rnd(Object.keys(dev[d].s).length)];
@@ -185,17 +186,16 @@ test('diary: three devices at random: they agree in the end, whatever the order,
       const what = rnd(5);
       if (what === 0) { const p = paths[rnd(4)]; dev[d] = see(dev[d], p.slice(0, 1 + rnd(p.length)), clock); }
       else if (what === 1) dev[d] = addPeople(dev[d], key, people([[1, 'A', 10, rnd(9), 70, 0]], { g: rnd(3), done: rnd(2) })).rec;
-      else if (what === 2) dev[d] = setNote(dev[d], key, `${run}/${step}`, at(clock));
+      else if (what === 2) { if (dev[d].n[key]) gone.add(`${key} ${text(dev[d].n[key])}`); dev[d] = setNote(dev[d], key, `${run}/${step}`, at(clock + off[d])); }
       else if (what === 3) dev[d] = both(dev[d], dev[rnd(3)]);
       else assert.deepEqual(mergeCareers(dev[d], dev[d]), dev[d]);
     }
     let [a, b, c] = dev;
-    const replaced = new Set(dev.flatMap((x) => Object.entries(x.n).flatMap(([key, n]) => n.p.map((t) => `${key} ${t}`))));
     a = both(a, b); c = both(c, b); b = both(a, c); a = both(a, b); c = both(c, b);
     assert.deepEqual(a, b); assert.deepEqual(c, b);
     roundTrip(b);
     const kept = new Set(Object.entries(b.n).flatMap(([key, n]) => [n.t, ...(n.alt ?? []).map((x) => x.t)].map((t) => `${key} ${t}`)));
-    for (const x of dev) for (const [key, n] of Object.entries(x.n)) if (!replaced.has(`${key} ${n.at}`)) assert.ok(kept.has(`${key} ${n.t}`), `the words of ${key} are there`);
+    for (const x of dev) for (const [key, n] of Object.entries(x.n)) if (!gone.has(`${key} ${n.t}`)) assert.ok(kept.has(`${key} ${n.t}`), `the words of ${key} are there`);
   }
 });
 
@@ -221,11 +221,12 @@ test('diary: a note edited twice on one device is simply newer; two written apar
   const phone = setNote(base, key, 'from the phone', at(8)), m = both(twice, phone);
   const note = careerView(m).seasons[2].note;
   assert.equal(note.text, 'from the phone');
-  assert.deepEqual(note.others, [{ text: 'third', at: at(7) }]);
-  const use = settleNote(m, key, { at: at(7), use: true }, at(9));
+  assert.deepEqual(note.others.map((x) => [x.text, x.at]), [['third', at(7)]]);
+  const other = note.others[0].id;
+  const use = settleNote(m, key, { id: other, use: true }, at(9));
   assert.equal(careerView(use).seasons[2].note.text, 'third');
   assert.deepEqual(careerView(use).seasons[2].note.others, []);
-  const drop = settleNote(m, key, { at: at(7), use: false }, at(9));
+  const drop = settleNote(m, key, { id: other, use: false }, at(9));
   assert.equal(careerView(drop).seasons[2].note.text, 'from the phone');
   for (const old of [m, twice, phone, base]) {
     assert.deepEqual(careerView(both(drop, old)).seasons[2].note, careerView(drop).seasons[2].note, 'a settled one never comes back');
@@ -236,7 +237,8 @@ test('diary: a note edited twice on one device is simply newer; two written apar
 test('diary: a note deleted on one device and written on the other: the words are offered, never lost', () => {
   const key = k(three[0]), base = setNote(see(null, three), key, 'first', at(5));
   const wrote = setNote(base, key, 'second', at(6)), deleted = setNote(base, key, '', at(7));
-  assert.deepEqual(careerView(both(wrote, deleted)).seasons[2].note, { text: '', at: at(7), others: [{ text: 'second', at: at(6) }] });
+  const offered = careerView(both(wrote, deleted)).seasons[2].note;
+  assert.deepEqual([offered.text, offered.at, offered.others.map((x) => [x.text, x.at])], ['', at(7), [['second', at(6)]]]);
   const later = setNote(base, key, 'third', at(9));
   assert.deepEqual(careerView(both(later, deleted)).seasons[2].note, { text: 'third', at: at(9), others: [] });
 });
@@ -402,4 +404,77 @@ test('diary: two leagues in one season at one club: the players counted once, an
   assert.equal(v.hall.goals[0].goals, 40);
   assert.equal(v.seasons[0].topScorer.unsure, 'goals');
   assert.equal(v.best, null);
+});
+
+// ---- The review of S1 (docs/codereview/2026-12-22-diary-record.md) ----
+
+test('diary: C246: a record of a newer page is never changed here, and never cut and kept as whole', () => {
+  const key = k(three[0]), rec = { ...see(null, three), v: 2, mood: 'glad' }, before = JSON.stringify(rec);
+  for (const [what, out] of [['a look', see(rec, [...three, season(2004)], 9)], ['players', addPeople(rec, key, people([[1, 'A', 1, 1, 7, 0]])).rec], ['a note', setNote(rec, key, 'x', at(9))],
+    ['a settled note', settleNote(rec, key, { id: 'x', use: true }, at(9))], ['a removal', removeCareer(rec, at(9))]]) assert.equal(out, rec, what);
+  const gone = { v: 2, id: rec.id, place: 0, life: 0, gone: 5, keys: [key], why: 'x' };
+  assert.equal(bringBack(gone, at(9)), gone);
+  for (const [a, b] of [[rec, see(null, three)], [see(null, three), rec], [rec, rec]]) assert.throws(() => mergeCareers(a, b), (e) => e.newer === true);
+  assert.equal(JSON.stringify(rec), before);
+  assert.equal(careerView(cleanCareer(rec)).newer, true, 'it can be shown');
+});
+
+test('diary: C247: a clock that is ahead does not make another device\'s words vanish', () => {
+  const key = k(three[0]), base = setNote(see(null, three), key, 'first', at(3600));
+  const phone = setNote(base, key, 'PHONE WORDS', at(10)), laptop = setNote(setNote(base, key, 'laptop', at(3600)), key, 'laptop, better', at(3600));
+  const note = careerView(both(phone, laptop)).seasons[2].note;
+  assert.equal(note.text, 'laptop, better');
+  assert.deepEqual(note.others.map((x) => x.text), ['PHONE WORDS']);
+  // The same moment on both: the player's own edit leaves the offered words.
+  const m = both(setNote(base, key, 'one', at(5000)), setNote(base, key, 'two', at(5000))), edited = setNote(m, key, 'two, better', at(5001));
+  assert.deepEqual(careerView(edited).seasons[2].note.others.map((x) => x.text), ['one']);
+});
+
+test('diary: C249: the career\'s best scorer only when no known player either could have more', () => {
+  const list = [season(2001, { gf: 58 }), season(2002, { gf: 33, seed: 1 })], ek = (g) => [1, 'Mats Ekberg', 30, g, 220, 0], of = (second) => {
+    let rec = addPeople(see(null, list), k(list[0]), people([ek(20), [2, 'Paul Renshaw', 30, second, 220, 0]])).rec;
+    rec = addPeople(rec, k(list[1]), people([ek(20)])).rec;
+    return careerView(rec).best;
+  };
+  assert.equal(of(38), null, 'Renshaw retired: 13 goals of the next season may be his');
+  list[0] = season(2001, { gf: 25 });
+  assert.deepEqual(of(5), { name: 'Mats Ekberg', goals: 40 });
+});
+
+test('diary: C250: results that may not be the last are said to be so, asked for, and nothing after them is certain', () => {
+  // 1. Read by hand between the league's end and the cup final; the next look, a season later, reads no matches there.
+  const early = { ...three[0], over: false, res: results(20) }, light = (s) => ({ ...s, res: undefined, over: true });
+  let rec = see(null, [early], 1);
+  assert.equal(careerView(rec).seasons[0].results.again, true);
+  rec = see(rec, [light(three[0]), light(three[1])], 2);
+  const after = see(rec, [light(three[0]), { ...three[1], res: results(20, { won: [FA] }) }], 3), v = careerView(after);
+  assert.equal(v.wants.find((w) => w.year === 2001).results, true);
+  assert.equal(v.seasons[1].results.value.over, false);
+  assert.equal(v.totals.sure, false);
+  assert.deepEqual(v.seasons[0].milestones, [], 'the first cup may have been the one before');
+  // 2. The final lost, read and kept; gone back, played again, saved: the light look does not know this save's ending.
+  const lost = { ...three[0], res: results(20, { lost: [FA] }) };
+  let two = see(null, [lost], 1);
+  assert.equal(careerView(two).totals.sure, true);
+  assert.equal(careerView(two).seasons[0].results.again, undefined);
+  two = see(two, [light(three[0])], 2);
+  const w = careerView(two);
+  assert.equal(w.seasons[0].results.again, true);
+  assert.equal(w.wants[0].results, true);
+  assert.equal(w.totals.sure, false);
+  two = see(two, [{ ...three[0], res: results(21, { won: [FA] }) }], 2);
+  assert.equal(careerView(two).totals.cups, 1);
+  assert.equal(careerView(two).totals.sure, true);
+});
+
+test('diary: results read early stay when the matches have left the save; a chosen version played on stays chosen', () => {
+  const early = { ...three[0], over: false, res: results(12) }, gone = { ...three[0], res: null, none: 1 };
+  const m = both(see(null, [early], 1), see(null, [gone, three[1]], 2)), v = careerView(m);
+  assert.equal(v.seasons[1].results.value.w, 12);
+  assert.equal(v.wants.find((x) => x.year === 2001).results, false, 'there is nothing more to read');
+  assert.equal(v.totals.sure, false);
+  const other = [three[0], three[1], season(2003, { seed: 9 })], on = [...other, season(2004, { seed: 9 })];
+  let rec = see(see(null, three, 9), other, 3);
+  rec = see(rec, on, 4);
+  assert.equal(versionsOf(rec, k(other[2]))[0].tip, k(on[3]));
 });
