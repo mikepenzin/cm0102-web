@@ -252,7 +252,7 @@ def with_set_keep(env):
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
                  "squad_size_limit,contract_back,quick_result_button,"
-                 "substitutes")
+                 "substitutes,european_squad_30")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),

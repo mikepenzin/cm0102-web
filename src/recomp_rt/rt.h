@@ -938,6 +938,8 @@ uint32_t rt_marking_byte(uint32_t sum);
 /* The rule option "Substitutes" (win/season_kind_subs.c, tools/recomp/substitutes.py): the word +0x4d of a fixture
  * that UsaMls and WcSouthAmericanLeague pack themselves. */
 uint32_t rt_subs_option(uint32_t comp, uint32_t word);
+/* The rule option "30 players for European cups" (win/european_squad.c), tools/recomp/squad_rules.py. */
+uint32_t rt_euro_squad(void);
 /* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,
  * tools/recomp/fitness_keepers.py): 1 when the option is on. */
 uint32_t rt_fitness_fix(void);

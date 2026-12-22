@@ -1858,4 +1858,7 @@ export default {
   "9 and 5 in the French finals": "9 och 5 i de franska finalerna",
   "9 in the Copa Libertadores": "9 i Copa Libertadores",
   "More substitutes on the bench and in play, in every competition or only in some, chosen for each new game. Off by default.": "Fler avbytare på bänken och i spel, i alla tävlingar eller bara i vissa, valt för varje nytt spel. Av som standard.",
+  "30 players for European cups": "30 spelare till Europacuperna",
+  "Off: 25, as the original; a new game takes it and keeps it": "Av: 25, som originalet; ett nytt spel tar det och behåller det",
+  "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Registrera 30 spelare till Europacuperna i stället för 25, för din klubb och datorns; väljs för varje nytt spel. Av som standard.",
 };

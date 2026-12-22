@@ -251,6 +251,11 @@ from substitutes import INSNS as SUBSTITUTE_INSNS  # noqa: E402
 
 assert not set(SUBSTITUTE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(SUBSTITUTE_INSNS)
+# The rule options "30 players for European cups" and "Bigger national squads" (squad_rules.py).
+from squad_rules import INSNS as SQUAD_RULE_INSNS  # noqa: E402
+
+assert not set(SQUAD_RULE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SQUAD_RULE_INSNS)
 # The OFC Champions League at a load after Australia's move to Asia (oceania_entry.py).
 from oceania_entry import INSNS as OCEANIA_INSNS  # noqa: E402
 
