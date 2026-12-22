@@ -107,6 +107,9 @@ const GROUPS = () => [
     // No nation's rules stop the end of a loan (src/recomp_rt/win/loans_end.c).
     ['loans_end_any_time', t('Loans can be ended at any time'), t('Off: France, Germany and three more have rules; a new game takes it and keeps it'),
       null, 'loans-end'],
+    // The tactics screen without With Ball, Without Ball, Load and the presets (tools/recomp/restricted_tactics.py).
+    ['restricted_tactics', t('Restricted tactics'), t('No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it'),
+      null, 'restricted-tactics'],
   ]],
 ];
 

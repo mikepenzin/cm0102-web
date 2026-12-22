@@ -1880,4 +1880,7 @@ export default {
   "Loans can be ended at any time": "Uitleen altijd te beëindigen",
   "Off: France, Germany and three more have rules; a new game takes it and keeps it": "Uit: Frankrijk, Duitsland en drie andere hebben regels; een nieuw spel neemt het over en houdt het",
   "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Stuur een huurling op elk moment terug of haal hem terug, ook in Frankrijk, Ierland, Finland, Duitsland en Italië; te kiezen bij elk nieuw spel. Standaard uit.",
+  "Restricted tactics": "Beperkte tactieken",
+  "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Geen posities met en zonder bal, geen geladen tactieken; een nieuw spel neemt het over en houdt het",
+  "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Een moeilijker spel: geen posities met en zonder bal en geen tactieken laden; te kiezen bij elk nieuw spel. Standaard uit.",
 };

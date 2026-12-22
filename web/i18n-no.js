@@ -1880,4 +1880,7 @@ export default {
   "Loans can be ended at any time": "Lån kan avsluttes når som helst",
   "Off: France, Germany and three more have rules; a new game takes it and keeps it": "Av: Frankrike, Tyskland og tre til har regler; et nytt spill tar det og beholder det",
   "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Send en lånespiller tilbake eller kall ham hjem når som helst, også i Frankrike, Irland, Finland, Tyskland og Italia; velges for hvert nytt spill. Av som standard.",
+  "Restricted tactics": "Begrensede taktikker",
+  "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Ingen posisjoner med og uten ball, ingen hentede taktikker; et nytt spill tar det og beholder det",
+  "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Et vanskeligere spill: ingen posisjoner med og uten ball og ingen henting av taktikker; velges for hvert nytt spill. Av som standard.",
 };

@@ -256,6 +256,11 @@ from squad_rules import INSNS as SQUAD_RULE_INSNS  # noqa: E402
 
 assert not set(SQUAD_RULE_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(SQUAD_RULE_INSNS)
+# The rule option "Restricted tactics" (restricted_tactics.py).
+from restricted_tactics import INSNS as RESTRICTED_INSNS  # noqa: E402
+
+assert not set(RESTRICTED_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(RESTRICTED_INSNS)
 # The OFC Champions League at a load after Australia's move to Asia (oceania_entry.py).
 from oceania_entry import INSNS as OCEANIA_INSNS  # noqa: E402
 

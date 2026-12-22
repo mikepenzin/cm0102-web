@@ -1880,4 +1880,7 @@ export default {
   "Loans can be ended at any time": "I prestiti finiscono quando vuoi",
   "Off: France, Germany and three more have rules; a new game takes it and keeps it": "No: Francia, Germania e altri tre hanno regole; una nuova partita la prende e la mantiene",
   "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Rimanda o richiama un giocatore in prestito in ogni momento anche in Francia, Irlanda, Finlandia, Germania e Italia; si sceglie a ogni nuova partita. Disattivato di base.",
+  "Restricted tactics": "Tattiche limitate",
+  "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Senza posizioni con e senza palla né tattiche caricate; una nuova partita la prende e la mantiene",
+  "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Una partita più difficile: senza posizioni con e senza palla e senza caricare tattiche; si sceglie a ogni nuova partita. Disattivato di base.",
 };
