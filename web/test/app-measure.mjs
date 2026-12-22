@@ -8,7 +8,11 @@
 //   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/app-measure.mjs [--visits=5] [--slow=4] [--mobile]
 //   --mobile: over slow mobile data as well (1.6 Mbit/s, 150 ms), for the first opening
 import { createRequire } from 'node:module';
-import { closeSite, front, seen, toGame } from './app-site.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
+import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
+import { appIn } from '../server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (name, otherwise) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise);
@@ -39,10 +43,14 @@ const openOnce = ({ open, dialog, ready }) => new Promise((done) => {
   look();
 });
 
+const packed = new Map(appIn(appDir).files.map((f) => [`/app/${f}`, brotliCompressSync(readFileSync(join(appDir, f)))]));     // quality 11, as the site's
 const browser = await chromium.launch();
 async function visit({ mobile = false } = {}) {
-  const { BASE } = await front();
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const at = await front(), { BASE } = at;
+  at.packed = packed;
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    // The service worker fetches the screens' files outside the page, where the slow connection below would not reach them.
+    serviceWorkers: mobile ? 'block' : 'allow' });
   await ctx.addInitScript(seen);
   const p = await ctx.newPage();
   await p.goto(BASE);
@@ -55,8 +63,9 @@ async function visit({ mobile = false } = {}) {
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 });
   }
   const settings = await p.evaluate(openOnce, SETTINGS), first = await p.evaluate(openOnce, SCREEN), again = await p.evaluate(openOnce, SCREEN);
+  const kB = at.asked.reduce((n, [f]) => n + packed.get(f).length, 0) / 1000;
   await ctx.close();
-  return { settings, first, again };
+  return { settings, first, again, kB };
 }
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const line = (what, xs, limit) => {
@@ -75,8 +84,9 @@ try {
   ok = line('the longest stop of the page at the first opening', runs.map((r) => r.first.stop), LIMITS.stop) && ok;
   if (MOBILE) {
     const slow = [];
-    for (let i = 0; i < Math.min(VISITS, 3); i++) slow.push((await visit({ mobile: true })).first.ms);
-    line('the first opening on slow mobile data', slow);
+    let kB = 0;
+    for (let i = 0; i < Math.min(VISITS, 3); i++) { const v = await visit({ mobile: true }); slow.push(v.first.ms); kB = v.kB; }
+    line(`the first opening on slow mobile data, ${Math.round(kB)} kB`, slow);
   }
 } finally {
   await browser.close();
