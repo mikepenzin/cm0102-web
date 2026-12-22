@@ -16,3 +16,27 @@ file is read, over what Node held before: a real peak is higher. Names were not 
     node size.mjs 30                                  # the size of a record
 
 `pieces.mjs` is the prototype of the piece reader. It is not product code: no checks for a damaged save.
+
+## The finished reader (web/savepieces.js)
+
+    node --expose-gc reader.mjs <save> [seasons at a time]   # time and peak memory of each read
+    node real.mjs <save> [<save> ...]                        # real saves of one career: marks, facts against career.js, gaps
+
+The same stand-in saves, names read too, the same machine; the memory is over what Node held before.
+
+| | 10 seasons, 448 MB | 30 seasons, 510 MB |
+|---|---|---|
+| Finishes, tables and league titles (an iPhone's look) | 0.4 s, 4 MB | 0.8 s, 4 MB |
+| The same with results and cups (a computer's look) | 0.7 s, 11 MB | 1.7 s, 5 MB |
+| Players, 3 seasons at a time | 1.1 to 1.3 s each, 4 to 31 MB | 4 s each, 43 to 47 MB |
+| Players, 10 seasons at a time | 1 pass | 3.4 s each, 30 to 50 MB |
+| Players, all 30 at once | | 5.3 s, 33 MB |
+
+In Chromium's worker on the 448 MB save: the look 0.9 s, the players of 10 seasons 1.6 s, the page never still for more
+than 9 ms. Not measured: an iPhone, with the game running.
+
+**Real saves**, made here by the native engine from the clean game files (Arsenal, England only, the manager on
+holiday; the saves are not kept): 2002, 36 MB; 2003, 46 MB; a second 2003 played on from the 2002 save with another
+seed, and that one five months later, 52 MB. Every fact equals `career.js`; the marks are the same in every save that has
+the season, and the second 2003 differs. Three weeks after the season's end the players' records of the last days are not
+all there yet (54 of 58 goals, complete five months later): that is why a season is read again until 90 days have passed.
