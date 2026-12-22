@@ -34,6 +34,7 @@ import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
+import { careersCount, careersExport, careersPrefix } from './careerfiles.mjs';
 import { inWindow, pretendDay, pretendTime } from './christmas.js';
 import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
@@ -765,7 +766,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // The files an account without Cloud Saves still has in the cloud, for Account (download them before they go): the
-  // number of its saves, tactics and data sets, and the day they go (cloudend.mjs's record once told, or a prize's two
+  // number of its saves, tactics, data sets and careers of the diary (only when it has any), and the day they go (cloudend.mjs's record once told, or a prize's two
   // weeks), or null when there are none.
   const keptCache = new Map();
   async function tacticsCount(sub) {
@@ -777,8 +778,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (c && Date.now() - c.at < 60000) return c.kept;
     const count = (await s3.list(`saves/${sub}/`)).filter((o) => o.key.endsWith('.gz')).length;
     const sets = (await s3.list(`sets/${sub}/`)).filter((o) => o.key.endsWith('.zip')).length, tactics = await tacticsCount(sub);
+    const careers = await careersCount(s3, sub).catch(() => 0), any = count || sets || tactics || careers;
     let until = null, xmasEnd = false;
-    if (count || sets || tactics) {
+    if (any) {
       const read = async (k) => { const b = await s3.getBuffer(k).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
       const rec = await read(`cloudend/${sub}.json`), prize = await read(`prizes/${sub}.json`);
       until = (rec?.told && !rec.deleted ? rec.deleteAfter : null) ?? (prize?.reminded && prize.deleteAfter && !prize.deleted ? prize.deleteAfter : null);
@@ -786,7 +788,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const xmas = await read(christmasKey(sub));
       if (holdsChristmas(xmas)) { xmasEnd = true; until ??= xmas.reminded && xmas.deleteAfter ? lastDay(xmas.deleteAfter) : null; }
     }
-    const kept = count || sets || tactics ? { count, tactics, sets, until, ...(xmasEnd ? { christmas: true } : {}) } : null;
+    const kept = any ? { count, tactics, sets, ...(careers ? { careers } : {}), until, ...(xmasEnd ? { christmas: true } : {}) } : null;
     keptCache.set(sub, { kept, at: Date.now() });
     return kept;
   }
@@ -1458,29 +1460,29 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
-  // An account's files in the cloud: its saves (and their notes), data sets, tactics, background pictures (backgrounds.mjs) and unfinished
+  // An account's files in the cloud: its saves (and their notes), data sets, careers (careerfiles.mjs), tactics, background pictures (backgrounds.mjs) and unfinished
   // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   // A 30-day backup of every deletion of an account's cloud files (the owner, 13 December 2026): the files are copied on the
   // store (the bytes do not come here) to backup/<id>/<deleted at>/<their own keys>, then deleted. Nothing of the page, the sync
   // or the account's API lists backup/. purgeBackups (hourly, server.mjs) removes a backup 30 days after it was made; an admin
   // lists and restores them (backupsOf, restoreBackup; the admin page). The account's own deletion (backup: false) is immediate.
   const BACKUP_DAYS = 30;
+  // Where they are: every object under these, and the records of one object each. A new kind of file goes here first.
+  const filePrefixes = (sub) => [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`, careersPrefix(sub)];
+  const fileRecords = (sub) => [tacticsKey(sub), ledgerKey(sub)];
   const bkStamp = (t) => new Date(t).toISOString().replace(/[:.]/g, '-');
   const bkTime = (stamp) => Date.parse(stamp.replace(/^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, '$1:$2:$3.$4Z'));
   async function dropCloudFiles(sub, { backup = true } = {}) {
     if (backup) {
       const keep = [];
-      for (const p of [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`]) for (const o of await s3.list(p)) keep.push(o.key);
-      for (const k of [tacticsKey(sub), ledgerKey(sub)]) if (await s3.head(k).catch(() => null)) keep.push(k);
+      for (const p of filePrefixes(sub)) for (const o of await s3.list(p)) keep.push(o.key);
+      for (const k of fileRecords(sub)) if (await s3.head(k).catch(() => null)) keep.push(k);
       const stamp = bkStamp(Date.now());
       for (const k of keep) await s3.copy(k, `backup/${sub}/${stamp}/${k}`);     // all copied before any is deleted
       for (const k of keep) await s3.delete(k);
     } else {
-      for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
-      for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
-      for (const o of await s3.list(`backgrounds/users/${sub}/`)) await s3.delete(o.key);
-      await s3.delete(tacticsKey(sub));
-      await s3.delete(ledgerKey(sub));
+      for (const p of filePrefixes(sub)) for (const o of await s3.list(p)) await s3.delete(o.key);
+      for (const k of fileRecords(sub)) await s3.delete(k);
     }
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);      // temporary uploads: no backup
     for (const o of await s3.list(`unsent/${sub}/`)) await s3.delete(o.key);
@@ -1513,8 +1515,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // Only the backup's own kinds of this account, all checked before anything is copied.
     const keys = objs.map((o) => o.key.slice(prefix.length));
     for (const key of keys) {
-      const allowed = [tacticsKey(sub), ledgerKey(sub)].includes(key)
-        || [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`].some(prefix => key.startsWith(prefix));
+      const allowed = fileRecords(sub).includes(key) || filePrefixes(sub).some((p) => key.startsWith(p));
       if (!allowed || key.split('/').some(part => part === '..' || part === '.')) throw new Error('unexpected backup target');
     }
     for (const [i, o] of objs.entries()) {
@@ -1693,6 +1694,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       return yearLedger(req, res, user, method);
+    }
+    // The careers of the diary in one file (careerfiles.mjs), the only call this site takes for them: the diary's own come with it.
+    if (path === '/api/careers' && exportOnly) {
+      if (!user) { send(res, 401, { error: 'not signed in' }); return; }
+      send(res, 200, await careersExport(s3, user.sub));
+      return;
     }
     if (path === '/api/datasets' || path.startsWith('/api/datasets/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }

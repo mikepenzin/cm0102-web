@@ -1846,4 +1846,11 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "In attesa del passo 2: il tuo invito inviato (Copia o Condividi).",
   "Waits for step 1: your friend's code.": "In attesa del passo 1: il codice del tuo amico.",
   "Waits for step 2: Join from the PC game.": "In attesa del passo 2: Entra dal gioco per PC.",
+  "The careers of your diary download in one file.": "Le carriere del tuo diario si scaricano in un unico file.",
+  "The careers in the cloud did not load.": "Le carriere nel cloud non si sono caricate.",
+  "{n} career of your diary is still in the cloud: download it to keep it.": {"one":"{n} carriera del tuo diario è ancora nel cloud: scaricala per tenerla.","many":"{n} carriere del tuo diario sono ancora nel cloud: scaricale per tenerle.","other":"{n} carriere del tuo diario sono ancora nel cloud: scaricale per tenerle."},
+  "{n} career, as one file": {"one":"{n} carriera, in un unico file","many":"{n} carriere, in un unico file","other":"{n} carriere, in un unico file"},
+  "The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.": "Anche le carriere del tuo diario restano nel cloud fino ad allora: Account le scarica in un unico file. Quelle nei tuoi browser restano come sono.",
+  "The careers of your diary download from Account in one file. The ones in your browsers stay as they are.": "Le carriere del tuo diario si scaricano da Account in un unico file. Quelle nei tuoi browser restano come sono.",
+  "{n} career of your diary": {"one":"{n} carriera del tuo diario","many":"{n} carriere del tuo diario","other":"{n} carriere del tuo diario"},
 };
