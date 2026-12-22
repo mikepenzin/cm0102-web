@@ -14,19 +14,21 @@ function comps() {
 }
 
 // Staff history: two league finishes of the manager (kind 10), May 2002 (season 2001, 1st) and May 2003 (2002, 3rd).
-function staffHistory() {
-  const b = Buffer.alloc(3 * 0x39);
-  [[139, 2002, 1], [140, 2003, 3]].forEach(([day, year, pos], k) => {
+// finishes: others in their place, [[day, year, pos, club, comp]].
+export const FINISHES = [[139, 2002, 1, JUVE, LEAGUE], [140, 2003, 3, JUVE, LEAGUE]];
+function staffHistory(finishes) {
+  const b = Buffer.alloc(finishes.length * 0x39);
+  finishes.forEach(([day, year, pos, club = JUVE, comp = LEAGUE], k) => {
     const o = k * 0x39;
-    b.writeInt16LE(day, o); b.writeInt16LE(year, o + 2); b.writeInt32LE(JUVE, o + 8); b[o + 0x0c] = 10;
-    b.writeInt32LE(LEAGUE, o + 0x0d); b.writeInt32LE(pos, o + 0x15); b.writeInt32LE(k + 1 < 2 ? (k + 1) * 0x39 : -1, o + 0x35);
+    b.writeInt16LE(day, o); b.writeInt16LE(year, o + 2); b.writeInt32LE(club, o + 8); b[o + 0x0c] = 10;
+    b.writeInt32LE(comp, o + 0x0d); b.writeInt32LE(pos, o + 0x15); b.writeInt32LE(k + 1 < finishes.length ? (k + 1) * 0x39 : -1, o + 0x35);
   });
-  return b.subarray(0, 2 * 0x39);
+  return b;
 }
 
-function staffRecords(staffCount, nonPlayers) {
+function staffRecords(staffCount, nonPlayers, finishes) {
   const at = (nonPlayers + 16) * 0xd2, b = Buffer.alloc(at + staffCount * 8 + 2 * 8 + 4, 0xff);
-  b.writeInt32LE(0, at + MANAGER * 8); b.writeInt32LE(0x39, at + MANAGER * 8 + 4);
+  b.writeInt32LE(0, at + MANAGER * 8); b.writeInt32LE((finishes.length - 1) * 0x39, at + MANAGER * 8 + 4);
   return b;
 }
 
@@ -45,10 +47,12 @@ function clubHistory() {
   return { idx, nodes };
 }
 
-// The league won in 2002 (May 2002: season 2001); the cup final lost in 2003 (May 2003: season 2002).
-function compHistory() {
-  const b = Buffer.alloc(2 * 0x1a);
-  [[LEAGUE, 2002, JUVE, OTHER], [CUP, 2003, RIVAL, JUVE]].forEach(([comp, year, first, second], k) => {
+// The league won in 2002 (May 2002: season 2001); the cup final lost in 2003 (May 2003: season 2002). winners: others in
+// their place, [[comp, year, winner, runner-up]].
+const WINNERS = [[LEAGUE, 2002, JUVE, OTHER], [CUP, 2003, RIVAL, JUVE]];
+function compHistory(winners) {
+  const b = Buffer.alloc(winners.length * 0x1a);
+  winners.forEach(([comp, year, first, second], k) => {
     const o = k * 0x1a;
     b.writeInt32LE(k, o); b.writeInt32LE(comp, o + 4); b.writeUInt16LE(year, o + 8); b.writeInt32LE(first, o + 0x0a); b.writeInt32LE(second, o + 0x0e);
   });
@@ -66,13 +70,11 @@ const fixtureFile = (list) => {
 };
 
 // Three calendar years of fixtures, as one merged part (save_parts.c): b"BEPARTS1", the count, then name and bytes.
-function fixtures() {
-  const files = [
-    ['fixtures_2001.tmp', fixtureFile([[LEAGUE, JUVE, OTHER, 4, 0, 2001, 250], [LEAGUE, RIVAL, JUVE, 2, 1, 2001, 300],
-      [RESERVES, JUVE, OTHER, 9, 0, 2001, 260], [LEAGUE, JUVE, RIVAL, -1, -1, 2001, 360]])],
-    ['fixtures_2002.tmp', fixtureFile([[LEAGUE, JUVE, OTHER, 1, 1, 2002, 130]])],
-    ['fixtures_2003.tmp', fixtureFile([[LEAGUE, OTHER, JUVE, 0, 3, 2003, 100], [CUP, RIVAL, JUVE, 2, 1, 2003, 135]])],
-  ];
+// games: others in their place, [[comp, home, away, home goals, away goals, year, day]].
+const GAMES = [[LEAGUE, JUVE, OTHER, 4, 0, 2001, 250], [LEAGUE, RIVAL, JUVE, 2, 1, 2001, 300], [RESERVES, JUVE, OTHER, 9, 0, 2001, 260],
+  [LEAGUE, JUVE, RIVAL, -1, -1, 2001, 360], [LEAGUE, JUVE, OTHER, 1, 1, 2002, 130], [LEAGUE, OTHER, JUVE, 0, 3, 2003, 100], [CUP, RIVAL, JUVE, 2, 1, 2003, 135]];
+function fixtures(games) {
+  const files = [...new Set(games.map((g) => g[5]))].sort().map((y) => [`fixtures_${y}.tmp`, fixtureFile(games.filter((g) => g[5] === y))]);
   const head = Buffer.alloc(12); head.write('BEPARTS1', 0, 'latin1'); head.writeUInt32LE(files.length, 8);
   return Buffer.concat([head, ...files.flatMap(([n, b]) => {
     const h = Buffer.alloc(8 + n.length); h.writeUInt32LE(n.length, 0); h.write(n, 4, 'latin1'); h.writeUInt32LE(b.length, 4 + n.length);
@@ -106,10 +108,10 @@ function playerStats() {
 }
 
 // The save's bytes; withCareer false: a save without the career's members.
-export async function careerSave({ withCareer = true } = {}) {
+export async function careerSave({ withCareer = true, finishes = FINISHES, winners = WINNERS, games = GAMES } = {}) {
   const ch = clubHistory(), stats = playerStats();
-  const extra = withCareer ? [['club_comp.dat', comps()], ['staff history.tmp', staffHistory()], ['staff records.dat', staffRecords(5, 1)],
-    ['club history.dat', ch.idx], ['club league history.tmp', ch.nodes], ['club_comp_history.dat', compHistory()],
-    ['fixtures_#.tmp.parts', fixtures()], ['player stats.dat', stats.ps], ['player stats history.tmp', stats.hist]] : [];
+  const extra = withCareer ? [['club_comp.dat', comps()], ['staff history.tmp', staffHistory(finishes)], ['staff records.dat', staffRecords(5, 1, finishes)],
+    ['club history.dat', ch.idx], ['club league history.tmp', ch.nodes], ['club_comp_history.dat', compHistory(winners)],
+    ['fixtures_#.tmp.parts', fixtures(games)], ['player stats.dat', stats.ps], ['player stats history.tmp', stats.hist]] : [];
   return fakeSaveGame(undefined, { managers: [{ first: 'Anna', second: 'Testa', club: JUVE }], extra });
 }

@@ -1109,6 +1109,12 @@ running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
+**Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
+editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
+the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that
+year against the row's other finalist; of several, one whose last match the row's winner did not lose, the earliest; with
+none against the finalist, the year's only run, else the last. So a cup stays in its season however late the save is read.
+
 **Share** goes as a song does from Spotify: the text with a link, and the app it goes to (WhatsApp, X, Discord,
 iMessage, Reddit) shows the picture as the link's preview (`shares.mjs`). The page sends the picture (JPEG) with its
 title and text once for a season and a language (`POST /api/shares`); the link `/s/<id>` is a small page with the

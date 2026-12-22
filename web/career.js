@@ -10,8 +10,8 @@
 // - the final table: every club's row of `club league history.tmp` (Club_History::record_comp_season 0x442e80) of that
 //   league and season, through the index of `club history.dat`;
 // - the results: the fixtures (`fixtures_<year>.tmp`: +0x43 and +0x44 the goals, -1 not played);
-// - trophies and finals lost: `club_comp_history.dat`, each row put in the season of the edition that ended in its
-//   year (trophies below: a league title in May and a Club World Cup in December fall in different seasons);
+// - trophies and finals lost: `club_comp_history.dat`, each row put in the season of the edition it names (trophies
+//   below: a league title in May and a Club World Cup in December fall in different seasons);
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
 // - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
 import { SaveGame } from './savedit.js';
@@ -109,6 +109,7 @@ export class Career {
       return day >= 0 && day < 366 && year > 1900 ? { year, day } : null;
     })();
     this._fixtures = null;
+    this._runs = new Map();
     this._stats = null;
   }
 
@@ -148,7 +149,7 @@ export class Career {
           const day = dv.getInt16(o, true), year = dv.getInt16(o + 2, true), club = dv.getInt32(o + 8, true), comp = dv.getInt32(o + 0x0d, true);
           // Written when the league ends: May 2007 is season 2006, a calendar-year league's November 2007 is 2007.
           out.push({ year: seasonOf(year, day), club, clubName: this.clubName(club), comp,
-            compName: this.compName(comp), pos: dv.getInt32(o + 0x15, true), ...windowOf(year, day) });
+            compName: this.compName(comp), pos: dv.getInt32(o + 0x15, true), endYear: year, ...windowOf(year, day) });
         }
         if (o === last) break;
         o = dv.getInt32(o + 0x35, true);
@@ -210,33 +211,49 @@ export class Career {
     return rows.sort((a, b) => a.pos - b.pos);
   }
 
-  // The club's trophies and finals lost in a season (its window): [{ comp, compName, won }], the won first. A row of
-  // the history names a calendar year; the club's matches of that competition are cut into runs at breaks of more than
-  // BREAK days, and the row is the run that ended in its year (a league title in May, a Club World Cup in December, a
-  // Community Shield in August): the season is the one whose window holds that run's last match.
+  // The club's matches of a competition, cut into runs at breaks of more than BREAK days, by date: [[match]].
+  runs(club, comp) {
+    const key = `${club}/${comp}`;
+    if (this._runs.has(key)) return this._runs.get(key);
+    const list = [];
+    for (const g of this.fixtures().filter((m) => m.comp === comp && (m.home === club || m.away === club)).sort((a, b) => a.ord - b.ord)) {
+      const last = list.at(-1);
+      if (last && g.ord - last.at(-1).ord <= BREAK) last.push(g); else list.push([g]);
+    }
+    this._runs.set(key, list);
+    return list;
+  }
+
+  // The run of matches that a row of the history (its year, the club's other finalist, whether the club won) ends, or
+  // undefined. Two editions can end for a club in one year (a cup won in March, out of the next one in November), so of
+  // the runs that ended in the year (review C230): those whose last match was against the other finalist; of these, those
+  // whose last match the row's winner did not lose (none: a final of two matches; all stay); the earliest. With none
+  // against the finalist (a competition without a final): the year's only run; of several, the last (not known which).
+  finalRun(club, comp, year, other, won) {
+    const ended = this.runs(club, comp).filter((r) => r.at(-1).year === year);
+    const finals = ended.filter((r) => r.at(-1).home === other || r.at(-1).away === other);
+    const fits = finals.filter((r) => { const g = r.at(-1), ahead = (g.home === club ? 1 : -1) * (g.hg - g.ag); return won ? ahead >= 0 : ahead <= 0; });
+    return fits[0] ?? finals[0] ?? ended.at(-1);
+  }
+
+  // The club's trophies and finals lost in a season (one of seasons()): [{ comp, compName, won }], the won first. A row
+  // of the history names a calendar year: the season's own league is the row of the year it finished in; of any other
+  // competition, and of a league with two titles a year (Argentina and Mexico: two rows of one year, history_check.py
+  // SEVERAL_TITLES), the row is the season's when its run (finalRun) ended in the season's window.
   trophies(club, season) {
     const b = this.game.file.read('club_comp_history.dat'), dv = dvOf(b), out = [];
-    const fx = this.fixtures();
-    const runs = new Map();
-    const runsOf = (comp) => {
-      if (runs.has(comp)) return runs.get(comp);
-      const games = fx.filter((m) => m.comp === comp && (m.home === club || m.away === club)).sort((a, b2) => a.ord - b2.ord);
-      const list = [];
-      for (const g of games) {
-        const last = list.at(-1);
-        if (last && g.ord - last.at(-1).ord <= BREAK) last.push(g); else list.push([g]);
-      }
-      runs.set(comp, list);
-      return list;
-    };
+    let titles = 0;
+    for (let o = 0; o + HIST <= b.length; o += HIST) titles += dv.getInt32(o + 4, true) === season.comp && dv.getUint16(o + 8, true) === season.endYear;
     for (let o = 0; o + HIST <= b.length; o += HIST) {
       const comp = dv.getInt32(o + 4, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true);
       if (first !== club && second !== club) continue;
-      const rowYear = dv.getUint16(o + 8, true);
-      const run = runsOf(comp).filter((r) => r.at(-1).year === rowYear).at(-1);
-      const end = run?.at(-1);
-      if (!end || end.at < season.from || end.at >= season.to) continue;
-      if (!out.some((t) => t.comp === comp)) out.push({ comp, compName: this.compName(comp), won: first === club });
+      const year = dv.getUint16(o + 8, true), won = first === club;
+      if (comp === season.comp && club === season.club && titles < 2) { if (year !== season.endYear) continue; }
+      else {
+        const end = this.finalRun(club, comp, year, won ? second : first, won)?.at(-1);
+        if (!end || end.at < season.from || end.at >= season.to) continue;
+      }
+      if (!out.some((t) => t.comp === comp)) out.push({ comp, compName: this.compName(comp), won });
     }
     return out.sort((a, b2) => b2.won - a.won);
   }

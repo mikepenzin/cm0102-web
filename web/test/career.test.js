@@ -64,6 +64,64 @@ test('career: a season the save does not hold is refused with a key', async () =
   assert.throws(() => c.review(MANAGER, 1999), (e) => e.key === 'no finished season {season} in this saved game');
 });
 
+// Which season a trophy belongs to (review C230): a row of the history names a calendar year, and two editions of a
+// competition can end for a club in one year.
+const finishes = (n) => [[139, 2002, 1, JUVE, LEAGUE], [140, 2003, 3, JUVE, LEAGUE], [141, 2004, 2, JUVE, LEAGUE], [140, 2005, 2, JUVE, LEAGUE]].slice(0, n);
+async function trophiesOf(opts) {
+  const c = await career(opts);
+  return Object.fromEntries(c.seasons(MANAGER).filter((s) => !s.running).map((s) => [s.year, c.trophies(s.club, s).map((x) => `${x.compName} ${x.won ? 'won' : 'lost'}`)]));
+}
+
+test('career: a cup won in March stays in its season when the club leaves the next edition in November of that year (C230)', async () => {
+  const winners = [[CUP, 2003, JUVE, RIVAL]];
+  const games = [[CUP, JUVE, OTHER, 2, 0, 2003, 20], [CUP, RIVAL, JUVE, 0, 1, 2003, 60]], next = [[CUP, OTHER, JUVE, 2, 1, 2003, 310]];
+  assert.deepEqual(await trophiesOf({ finishes: finishes(2), winners, games }), { 2002: ['Coppa Italia won'], 2001: [] }, 'read in the summer of 2003');
+  for (const n of [3, 4]) {
+    const got = await trophiesOf({ finishes: finishes(n), winners, games: [...games, ...next] });
+    assert.deepEqual([got[2002], got[2003]], [['Coppa Italia won'], []], `read ${n - 2} season(s) later`);
+  }
+});
+
+test('career: a league title stays in its season with a winter break of more than 60 days; two in a row are two (C230)', async () => {
+  // The autumn of 2002 and 2003 are runs of their own, ended in the years of the titles of 2002 and 2003.
+  const winners = [[LEAGUE, 2002, JUVE, RIVAL], [LEAGUE, 2003, JUVE, OTHER]];
+  const games = [[LEAGUE, JUVE, OTHER, 1, 0, 2002, 130], [LEAGUE, JUVE, OTHER, 1, 0, 2002, 300], [LEAGUE, JUVE, RIVAL, 1, 0, 2003, 40], [LEAGUE, JUVE, RIVAL, 2, 0, 2003, 135],
+    [LEAGUE, JUVE, OTHER, 1, 2, 2003, 310], [LEAGUE, JUVE, RIVAL, 1, 2, 2004, 130]];
+  for (const n of [3, 4]) {
+    const got = await trophiesOf({ finishes: finishes(n), winners, games });
+    assert.deepEqual([got[2001], got[2002], got[2003]], [['Serie A won'], ['Serie A won'], []], `${n} finished seasons`);
+  }
+});
+
+test('career: the last match against the other finalist in both editions of a year: the one the row can be (C230)', async () => {
+  // Out to the same club in November: the row says won, and that match was lost.
+  const won = await trophiesOf({ finishes: finishes(3), winners: [[CUP, 2003, JUVE, RIVAL]], games: [[CUP, RIVAL, JUVE, 0, 1, 2003, 60], [CUP, RIVAL, JUVE, 3, 1, 2003, 310]] });
+  assert.deepEqual([won[2002], won[2003]], [['Coppa Italia won'], []]);
+  // A final of two matches won although the second was lost, and out to the same club in November: still the first.
+  const legs = await trophiesOf({ finishes: finishes(3), winners: [[CUP, 2003, JUVE, RIVAL]],
+    games: [[CUP, JUVE, RIVAL, 3, 0, 2003, 53], [CUP, RIVAL, JUVE, 1, 0, 2003, 60], [CUP, RIVAL, JUVE, 3, 1, 2003, 310]] });
+  assert.deepEqual([legs[2002], legs[2003]], [['Coppa Italia won'], []]);
+});
+
+test('career: a trophy whose last match was against another club: its only run of the year; of several, the last, as before (C230)', async () => {
+  const one = await trophiesOf({ finishes: finishes(3), winners: [[CUP, 2003, JUVE, RIVAL]], games: [[CUP, JUVE, OTHER, 1, 0, 2003, 60]] });
+  assert.deepEqual([one[2002], one[2003]], [['Coppa Italia won'], []], 'a competition without a final');
+  const two = await trophiesOf({ finishes: finishes(3), winners: [[CUP, 2003, JUVE, RIVAL]], games: [[CUP, JUVE, OTHER, 1, 0, 2003, 60], [CUP, JUVE, OTHER, 0, 1, 2003, 310]] });
+  assert.deepEqual([two[2002], two[2003]], [[], ['Coppa Italia won']], 'not known which: still shown, where it was');
+});
+
+test('career: a league with two titles a year (Argentina, Mexico): one title is not shown in two seasons (C230)', async () => {
+  // The title of June 2003 and the one of December 2003, both rows of 2003; the manager finished both leagues.
+  const got = await trophiesOf({ finishes: [[165, 2003, 4, JUVE, LEAGUE], [345, 2003, 1, JUVE, LEAGUE]], winners: [[LEAGUE, 2003, OTHER, RIVAL], [LEAGUE, 2003, JUVE, RIVAL]],
+    games: [[LEAGUE, JUVE, OTHER, 0, 1, 2003, 160], [LEAGUE, JUVE, OTHER, 1, 0, 2003, 340]] });
+  assert.deepEqual([got[2002], got[2003]], [[], ['Serie A won']]);
+});
+
+test('career: a title whose matches are no longer in the save is still the season\'s (C230)', async () => {
+  const got = await trophiesOf({ finishes: finishes(3), winners: [[LEAGUE, 2002, JUVE, RIVAL]], games: [[LEAGUE, JUVE, OTHER, 1, 0, 2004, 130]] });
+  assert.deepEqual([got[2001], got[2002], got[2003]], [['Serie A won'], [], []]);
+});
+
 test('career: a save without the career parts is refused, not misread', async () => {
   await assert.rejects(async () => career({ withCareer: false }), (e) => e.key === 'the saved game has no {name}');
 });
