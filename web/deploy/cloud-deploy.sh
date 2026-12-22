@@ -273,6 +273,7 @@ git worktree add -q --detach "$wt" "$head"
 cd "$wt"
 echo "commit $(git log --oneline -1)"
 node web/deploy/stage.mjs --game "$dl/game" --build "$build" --asyncify "$asyncify"
+rm -rf web/app/node_modules web/app/.angular      # 300 MB that built the Angular screens; the stage has them now
 cd web/deploy/stage
 if [[ $preview -eq 1 ]]; then
   sed -i "s/^app = .*/app = \"$app\"/" fly.toml          # the repository's settings, under the preview's name

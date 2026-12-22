@@ -3,7 +3,7 @@
 // the Dockerfile and fly.toml. `fly deploy` in that folder puts it on Fly.io.
 //
 //   node web/deploy/stage.mjs --game ~/cm0102-game [--build build-web] [--asyncify build-web-asyncify] [--out web/deploy/stage]
-//     [--jspi-only] [--no-deps]
+//     [--jspi-only] [--no-deps] [--no-app]
 //
 // --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari before 27, every iPad and iPhone
 // browser before iPadOS and iOS 27: web/README.md, "Other browsers"). The stage stops when it holds no engine: a deploy
@@ -21,6 +21,11 @@
 // failed at npm ci). npm ci checks every package against the lock's integrity hashes; --os=linux --cpu=x64 takes the
 // image's builds (node:22-slim on Fly: linux x64 glibc), whatever the host (a Mac too); the musl build, which npm
 // takes as well, is dropped. Installed again only when the lock changes (deps/.lock-sha256).
+//
+// The Angular screens (web/app, web/README.md "Angular screens") are built here too, on the host, for the same reason: the
+// command line runs web/build-app.mjs first (npm ci in web/app when its lock changed, then ng build), and web/app/dist goes
+// beside the page. It stops when they are not built, as without the Asyncify engine: players would lose those screens.
+// --no-app stages without them on purpose. The exported stage() builds nothing.
 import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
   statSync, utimesSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -29,7 +34,8 @@ import { dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { constants, createBrotliCompress } from 'node:zlib';
-import { PAGE_FILES, SERVER_FILES, findGameDirs, inventory, verify } from '../server.mjs';
+import { buildApp } from '../build-app.mjs';
+import { APP_LICENCES, PAGE_FILES, SERVER_FILES, appIn, findGameDirs, inventory, verify } from '../server.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -57,10 +63,11 @@ export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) 
 
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
-    manifest: join(ROOT, 'tools/clean_files/manifest.tsv') };
+    manifest: join(ROOT, 'tools/clean_files/manifest.tsv'), app: join(ROOT, 'web/app/dist') };
   for (let i = 0; i < argv.length; i += 2) {
     if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
     if (argv[i] === '--no-deps') { out.deps = false; i--; continue; }
+    if (argv[i] === '--no-app') { out.app = null; i--; continue; }
     const key = argv[i].replace(/^--/, '');
     if (!['game', 'build', 'asyncify', 'out', 'manifest'].includes(key) || argv[i + 1] === undefined) throw new Error(`unknown argument ${argv[i]}`);
     out[key] = resolve(argv[i + 1]);
@@ -71,10 +78,10 @@ function args(argv) {
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
-async function brotli(file) {
+async function brotli(file, quality = 5) {
   const br = `${file}.br`;
   await pipeline(createReadStream(file), createBrotliCompress({ params: {
-    [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: statSync(file).size } }), createWriteStream(br));
+    [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: statSync(file).size } }), createWriteStream(br));
   const size = statSync(file).size, packed = statSync(br).size;
   if (packed > size * KEEP_BR) { rmSync(br); return size; }
   return packed;
@@ -124,6 +131,8 @@ export async function stage(opts) {
     throw new Error(`no Asyncify engine in ${opts.asyncify}: Safari and every iPad and iPhone browser before iPadOS and iOS 27 `
       + 'could not play. Build it (web/README.md, "Other browsers"), or stage with --jspi-only to leave those players out on purpose.');
   }
+  const app = appIn(opts.app ?? null);
+  if (opts.app && !app.main) throw new Error(`no built screens in ${opts.app}: build them (node web/build-app.mjs), or stage with --no-app to leave them out on purpose`);
   const bad = await verify(inv, opts.manifest);
   if (bad.length) throw new Error(`${bad.length} files are not the clean files, first: ${bad.slice(0, 5).join(', ')}`);
 
@@ -135,6 +144,13 @@ export async function stage(opts) {
     if (serve) served.push(to);
   };
   for (const name of [...SERVER_FILES, ...PAGE_FILES]) put(join(ROOT, 'web', name), join(opts.out, 'web', name), false);
+  // The Angular screens' scripts and licences, each packed as small as it goes: they are small, and the pack is made once.
+  const packed = new Set();
+  for (const name of [...app.files, ...(app.main && existsSync(join(opts.app, APP_LICENCES)) ? [APP_LICENCES] : [])]) {
+    const to = join(opts.out, 'web/app/dist', name);
+    put(join(opts.app, name), to, false);
+    packed.add(to);
+  }
   put(opts.manifest, join(opts.out, 'tools/clean_files/manifest.tsv'), false);
   for (const f of inv.files) {
     const to = f.path.startsWith('Seasons/') ? join(opts.out, 'build-web/seasons', f.path.slice(8)) : join(opts.out, 'game', f.path);
@@ -164,10 +180,11 @@ export async function stage(opts) {
   // A brotli copy for each new or changed file; an unchanged file keeps the copy it has (or has none, when it did
   // not compress).
   let raw = 0, sent = 0, compressed = 0;
-  for (const file of served) {
+  for (const file of [...served, ...packed]) {
     const br = `${file}.br`;
-    if (changed.has(file) || !existsSync(file)) { rmSync(br, { force: true }); await brotli(file); compressed++; }
+    if (changed.has(file) || !existsSync(file)) { rmSync(br, { force: true }); await brotli(file, packed.has(file) ? 11 : 5); compressed++; }
     if (existsSync(br)) want.add(br);
+    if (packed.has(file)) continue;                    // not of a first visit's download, which these numbers are
     raw += statSync(file).size;
     sent += existsSync(br) ? statSync(br).size : statSync(file).size;
   }
@@ -185,18 +202,20 @@ export async function stage(opts) {
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');
   return { game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
-    asyncify: Boolean(second), deps };
+    asyncify: Boolean(second), deps, app: app.files.length };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const opts = args(process.argv.slice(2));
+    if (opts.app) buildApp();
     console.log(`staging ${opts.game} and ${opts.build} into ${opts.out}…`);
     const r = await stage(opts);
     console.log(`${r.files} files, ${mb(r.raw)}; a first visit downloads ${mb(r.sent)} (brotli)`);
     console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} compressed, ${r.removed} removed`);
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
+    console.log(r.app ? `the Angular screens: ${r.app} files` : 'without the Angular screens (--no-app)');
     console.log(r.deps.skipped ? 'no dependencies (--no-deps): the server runs without the year card\'s link preview'
       : r.deps.installed ? 'dependencies installed (npm ci, linux x64) into deps/node_modules' : 'dependencies as last time (the lock is unchanged)');
     console.log(r.keptToml ? 'kept the fly.toml of the stage folder' : 'new fly.toml: run fly launch once (web/deploy/README.md)');

@@ -112,6 +112,40 @@ test('the staged server runs as the Dockerfile starts it, and sends brotli', asy
   }
 });
 
+// The Angular screens (web/build-app.mjs builds them into web/app/dist; the stage's command line calls it): the scripts and
+// the licences go beside the page, packed as small as they go; the build's own statistics do not.
+test('the built screens are staged beside the page, and only what the server serves of them', async () => {
+  const app = join(tmp, 'app-dist'), o = opts.out;
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, 'main-ABCD1234.js'), 'export const openScreen = () => {}; '.repeat(200));
+  writeFileSync(join(app, 'diary-EFGH5678.js'), 'export const Diary = class {}; '.repeat(200));
+  writeFileSync(join(app, '3rdpartylicenses.txt'), 'MIT '.repeat(500));
+  writeFileSync(join(app, 'browser-stats.json'), '{}');
+  const r = await stage({ ...opts, app });
+  assert.equal(r.app, 2);
+  for (const f of ['main-ABCD1234.js', 'main-ABCD1234.js.br', 'diary-EFGH5678.js', '3rdpartylicenses.txt']) assert.ok(existsSync(join(o, 'web/app/dist', f)), f);
+  assert.equal(existsSync(join(o, 'web/app/dist/browser-stats.json')), false);
+  assert.equal(brotliDecompressSync(readFileSync(join(o, 'web/app/dist/main-ABCD1234.js.br'))).toString(), readFileSync(join(app, 'main-ABCD1234.js'), 'utf8'));
+  assert.equal((await stage({ ...opts, app })).compressed, 0, 'again: nothing packed again');   // changed: server.test.js, beside this one, touches a page file's time
+  // Another build: the old names leave the folder, with their packed copies.
+  rmSync(join(app, 'diary-EFGH5678.js'));
+  writeFileSync(join(app, 'diary-IJKL9012.js'), 'export const Diary = class { }; '.repeat(200));
+  await stage({ ...opts, app });
+  assert.deepEqual(['diary-EFGH5678.js', 'diary-EFGH5678.js.br', 'diary-IJKL9012.js', 'diary-IJKL9012.js.br'].map((f) => existsSync(join(o, 'web/app/dist', f))), [false, false, true, true]);
+  // The staged server hands them out.
+  const { inventory } = await import(join(o, 'web/server.mjs'));
+  assert.equal(inventory({ gameDir: join(o, 'game'), buildDir: join(o, 'build-web'), appDir: join(o, 'web/app/dist') }).app.main, 'main-ABCD1234.js');
+});
+
+test('a folder without a built entry is refused; without the screens at all (--no-app) the stage goes on', async () => {
+  const app = join(tmp, 'app-empty');
+  mkdirSync(app, { recursive: true });
+  await assert.rejects(stage({ ...opts, app }), /no built screens in .*build-app\.mjs.*--no-app/s);
+  const r = await stage({ ...opts, app: null });
+  assert.equal(r.app, 0);
+  assert.equal(existsSync(join(opts.out, 'web/app/dist/main-ABCD1234.js')), false, 'and an earlier stage\'s are gone');
+});
+
 test('the Asyncify build is staged beside the JSPI one, and a JSPI build in its place is refused', async () => {
   const asyncify = join(tmp, 'build-web-asyncify');
   mkdirSync(asyncify, { recursive: true });

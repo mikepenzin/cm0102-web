@@ -83,7 +83,7 @@ function manifest(path) {
 
 // The files the page loads, the ones missing or of the wrong size, and the engine's files: engine and suspend of the
 // main build, engines of every build there is (the main one first).
-export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv') }) {
+export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv'), appDir = null }) {
   const files = [], missing = [];
   for (const m of manifest(manifestPath)) {
     const disk = join(gameDir, m.path);
@@ -103,7 +103,7 @@ export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath 
   const main = engineIn(buildDir, '/engine/');
   const engines = [main, engineIn(asyncifyDir, '/engine/asyncify/')].filter((e) => e.js && e.wasm);
   // game: the release of the engines (preview.mjs), kept with each cloud save.
-  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT) };
+  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT), app: appIn(appDir) };
 }
 
 // The engine of a build folder: its two files, how it suspends (CM0102_WEB_SUSPEND in CMakeCache.txt: jspi or
@@ -121,9 +121,24 @@ function engineIn(dir, base) {
   return e;
 }
 
+// The built Angular screens (web/build-app.mjs; web/README.md, "Angular screens"): the scripts of the folder and its entry,
+// main-<hash>.js. A name carries a hash of the contents, so a file under one name never changes. main is null when the
+// folder is not there: the screens are not built. ng build --watch leaves old files: the newest entry counts.
+const APP_DIR = join(HERE, 'app/dist');
+export const APP_LICENCES = '3rdpartylicenses.txt';
+export function appIn(dir) {
+  let names = [];
+  try { if (dir) names = readdirSync(dir).filter((n) => /^[\w-]+\.js$/.test(n)).sort(); } catch { /* not built */ }
+  const time = (n) => statSync(join(dir, n)).mtimeMs;
+  const mains = names.filter((n) => /^main-[\w-]+\.js$/.test(n));
+  const main = mains.length > 1 ? mains.reduce((a, b) => (time(b) > time(a) ? b : a)) : mains[0] ?? null;
+  return { dir, main, files: main ? names : [] };
+}
+
 // immutable: the request named the file's current version, so the browser may keep it for good.
 // The release this server serves (/version.json, release.js): the page files and the engines, by name, size and time,
-// so a deploy that changes neither keeps it and one that changes either gives a new one. Every machine of a deploy runs
+// so a deploy that changes neither keeps it and one that changes either gives a new one; and the Angular screens' files, by
+// name alone (it holds a hash of the contents). Every machine of a deploy runs
 // the same image, so they agree.
 function releaseOf(inv) {
   const h = createHash('sha256');
@@ -131,6 +146,7 @@ function releaseOf(inv) {
     try { const st = statSync(join(HERE, f)); h.update(`${f}:${st.size}:${Math.floor(st.mtimeMs)}\n`); } catch { h.update(`${f}:none\n`); }
   }
   for (const e of inv.engines) h.update(`${e.base}:${e.version}\n`);
+  for (const f of inv.app.files) h.update(`app/${f}\n`);
   return h.digest('hex').slice(0, 12);
 }
 
@@ -664,13 +680,13 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
 }
 
 export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
+  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR }) {   // appDir: the built Angular screens
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
   const wwwHost = (() => { try { const h = new URL(canonical).host; return h && !h.startsWith('www.') ? `www.${h}` : null; } catch { return null; } })();
   const oldHosts = new Set((moveInfo?.from ?? []).map((o) => { try { return new URL(o).host; } catch { return null; } }).filter(Boolean));
-  let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });
+  let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });
   let released = { at: 0, release: null };              // /version.json's answer and when it was worked out
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const token = adminToken && adminToken.length >= 16 ? adminToken : null;
@@ -846,7 +862,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         // Every open page asks every 10 minutes and when it comes back into view: the answer is kept 10 s, not worked
         // out (every game file looked at) for each.
         if (Date.now() - released.at >= releaseCacheMs) {
-          inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });
+          inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });
           released = { at: Date.now(), release: releaseOf(inv), play: playVersionOf(inv) };
         }
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -854,7 +870,7 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         return;
       }
       if (path === '/files.json') {
-        inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath });   // a rebuild or new files count without a restart
+        inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });   // a rebuild or new files count without a restart
         const body = JSON.stringify({
           files: inv.files.map(({ path: p, size, v: version }) => ({ path: p, size, v: version })),
           totalBytes: inv.files.reduce((a, f) => a + f.size, 0),
@@ -866,6 +882,8 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
           engines: inv.engines.map((e) => ({ base: e.base, suspend: e.suspend, version: e.version, bytes: e.wasm.size })),
           asyncifyReads: ASYNCIFY_READS.includes(asyncifyReads) ? asyncifyReads : 'webkit',   // CM_ASYNCIFY_READS
           shell: SHELL,
+          app: inv.app.main ? `/app/${inv.app.main}` : null,               // the Angular screens' entry (null: not built)
+          appFiles: inv.app.files.map((f) => `/app/${f}`),                 // all their files; not in shell, which is copied before the game runs
           coffee: coffeeUrl(site.coffee),
           youtube: youtubeUrl(site.youtube),                                // the video guides (CM_YOUTUBE_URL)
           maker: site.seller ? String(site.seller).slice(0, 80) : null,
@@ -882,6 +900,15 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
         });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(body);
+        return;
+      }
+      if (path.startsWith('/app/')) {                                      // the Angular screens: only names of the built folder
+        const name = path.slice(5), app = appIn(appDir);
+        if (app.files.includes(name)) { sendFile(req, res, join(appDir, name), TYPES['.js'], true); return; }
+        if (name === APP_LICENCES && app.main && existsSync(join(appDir, name))) { sendFile(req, res, join(appDir, name), TYPES['.txt']); return; }
+        // An old tab after a deploy, or a server without a build. Never kept: the next build may bring the name.
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-cache' });
+        res.end('not found');
         return;
       }
       const asked = /^(\/engine\/(?:asyncify\/)?)cm0102_recomp\.(js|wasm)$/.exec(path);

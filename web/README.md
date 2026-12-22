@@ -1518,6 +1518,29 @@ One system for every part of the page (`index.html`, its `:root`), from the UI s
   zooms the game's picture only (Pinch to zoom, "On an iPad or another touch device"). Every field is 16px,
   so no browser zooms into one either.
 
+## Angular screens
+
+New screens of the page are written in Angular with some parts of Angular Material (the owner, 22 December 2026; the design:
+`docs/superpowers/specs/2026-12-22-angular-foundation-design.md`). The rest of the page stays as it is, and nothing of
+Angular is fetched before the game runs.
+
+- **`web/app/`** is the Angular workspace, with its own `package.json` and exact versions. Its `.npmrc` is needed: npm 10
+  stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
+- **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
+  `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
+  same source gives the same bytes. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  (`src/extra.check.ts`), which is never on a site.
+- **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
+- **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
+  component tests: `npx ng test` in `web/app` (`*.spec.ts` beside the code).
+- **The server** serves the scripts of `web/app/dist` at `/app/`, kept for good by the browser, because each name holds a
+  hash of the contents; `/app/3rdpartylicenses.txt` has the licences. files.json names the entry (`app`) and all files
+  (`appFiles`). They are not in `shell`, which is copied before the game runs. A build with other files is another release
+  (`release`); online games stay joinable (`play`).
+- **A screen uses the page's own modules**, so there is one language and one account: `import { language } from '/i18n.js'`.
+  The build leaves that import alone. A module may be imported when loader.js loads it already, directly or through
+  another, and `externalDependencies` in `web/app/angular.json` lists it. `test/app.test.js` checks both.
+
 ## Settings
 
 One screen for the account and the options (`settings.js`; design: docs/superpowers/specs/2026-12-01-settings-screen-design.md).
@@ -2741,6 +2764,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   them, never past the password), host away and resume (a phone host that switched apps: the friends stay, nothing is
   lost or doubled, and they go after 10 minutes), and the word lists the same as the PC lobby's
   (`server/src/filter.ts`).
+- `node web/test/app-build.mjs [--again]`: the built Angular screens, both builds (above, "Angular screens"): no module of the
+  page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at

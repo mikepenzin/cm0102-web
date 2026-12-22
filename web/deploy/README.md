@@ -105,6 +105,13 @@ or later (for `--os` and `--cpu`) and the npm registry, and installs again only 
 earlier stage (modules and stamp) and leaves the empty folder. npm skips an optional package whose integrity is bad
 silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches it.
 
+**The Angular screens** (`web/app`; `web/README.md`, "Angular screens") are built by the stage too, on the machine that
+stages: `stage.mjs` runs `web/build-app.mjs` first (`npm ci` in `web/app` when its lock changed, then the build), and the
+scripts go into `stage/web/app/dist`, in the image's last layer. It needs Node.js 22.22.3 or later in 22, 24.15 or later in
+24, or 26 and later, and stops with a message on another one. `node -v` tells which one a Mac has. Without the built screens
+the stage stops; `--no-app` stages without them on purpose. `cloud-deploy.sh` removes the packages after the stage (about
+300 MB).
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
