@@ -1972,7 +1972,9 @@ files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if 
 must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
-tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
+tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note;
+Cloud Saves again after a deletion removes it too, so when they end once more the account is told and gets its two weeks
+again (review C236). A draw winner's
 prize has its own two weeks (`prizes/<id>.json` `deleteAfter`), which need its reminder accepted (a prize that ends with
 no reminder sent goes to this rule instead). So do the cloud saves of the Christmas week ("Christmas 2026" below). Until the files go, the account can list and download its own saves left
 in the cloud, read only (`GET /api/saves`, a save, `?direct=get`; no upload, deletion or sync): Account shows how many
