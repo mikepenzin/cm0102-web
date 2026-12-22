@@ -11,7 +11,7 @@ export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'con
   'full_player_search', 'faster_days', 'save_backups', 'changing_rules', 'squad_numbers_99', 'uncapped_attributes',
   'school_wonderkids', 'any_club_finances', 'manager_attributes', 'hidden_attributes',
   'all_jobs_together', 'chairman_attributes', 'board_allows_any_fee', 'contract_back', 'squad_size_limit', 'history_appearances', 'pause_minor_injury',
-  'quick_result_button', 'substitutes', 'european_squad_30', 'bigger_national_squads'];
+  'quick_result_button', 'substitutes', 'european_squad_30', 'bigger_national_squads', 'basque_clubs_any_player'];
 const VALUE = /^[a-z0-9_.]{1,20}$/;
 
 // Only kept options, with values of the engine's words (on, off, …); anything else is dropped.

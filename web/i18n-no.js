@@ -1864,4 +1864,7 @@ export default {
   "30 players, 26 at a finals; a new game takes it and keeps it": "30 spillere, 26 i et sluttspill; et nytt spill tar det og beholder det",
   "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Registrer 30 spillere til Europacupene i stedet for 25, for klubben din og datamaskinens; velges for hvert nytt spill. Av som standard.",
   "National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.": "Landslagstropper på 30 spillere, 26 i et sluttspill og for B-landslaget, i stedet for 26, 23 og 24; velges for hvert nytt spill. Av som standard.",
+  "Basque clubs sign any player": "Baskiske klubber henter alle spillere",
+  "Not only Basque players; a new game takes it and keeps it": "Ikke bare baskiske spillere; et nytt spill tar det og beholder det",
+  "Athletic Bilbao and the other Basque clubs can sign any player, chosen for each new game. Off by default.": "Athletic Bilbao og de andre baskiske klubbene kan hente alle spillere; velges for hvert nytt spill. Av som standard.",
 };

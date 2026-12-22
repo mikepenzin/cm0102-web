@@ -98,6 +98,9 @@ const GROUPS = () => [
     // The most players of a national squad: 30, and 26 at a finals or for the B squad (src/recomp_rt/win/national_squads.c).
     ['bigger_national_squads', t('Bigger national squads'), t('30 players, 26 at a finals; a new game takes it and keeps it'),
       null, 'national-squads'],
+    // Without the original's test at a bid of a Basque club (src/recomp_rt/win/basque_clubs.c).
+    ['basque_clubs_any_player', t('Basque clubs sign any player'), t('Not only Basque players; a new game takes it and keeps it'),
+      null, 'basque-any-player'],
   ]],
 ];
 

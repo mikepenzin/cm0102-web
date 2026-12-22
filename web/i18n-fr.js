@@ -1864,4 +1864,7 @@ export default {
   "30 players, 26 at a finals; a new game takes it and keeps it": "30 joueurs, 26 en phase finale ; une nouvelle partie la prend et la garde",
   "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Inscris 30 joueurs pour les coupes d'Europe au lieu de 25, pour ton club et ceux de l'ordinateur ; à choisir pour chaque nouvelle partie. Désactivé par défaut.",
   "National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.": "Sélections de 30 joueurs, 26 en phase finale et pour l'équipe B, au lieu de 26, 23 et 24 ; à choisir pour chaque nouvelle partie. Désactivé par défaut.",
+  "Basque clubs sign any player": "Les clubs basques recrutent tout joueur",
+  "Not only Basque players; a new game takes it and keeps it": "Pas seulement des joueurs basques ; une nouvelle partie la prend et la garde",
+  "Athletic Bilbao and the other Basque clubs can sign any player, chosen for each new game. Off by default.": "L'Athletic Bilbao et les autres clubs basques peuvent recruter tout joueur ; à choisir pour chaque nouvelle partie. Désactivé par défaut.",
 };
