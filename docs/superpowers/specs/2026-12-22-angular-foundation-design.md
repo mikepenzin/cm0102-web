@@ -1,6 +1,7 @@
 # Design: Angular screens in the page, one at a time
 
-Status: a proposal for the owner, 22 December 2026. Nothing of it is built. The numbers come from a throwaway screen made
+Status: decided on 22 December 2026, as the orchestrator passed it on: build the foundation and the Career diary, then decide on the numbers; a yearly Angular update is accepted; Angular's
+files may be fetched in the background, but not with data saving on and never while a game loads or saves (point 4). Nothing is built yet. The numbers come from a throwaway screen made
 outside the repository. Angular, Angular Material and the CDK **22.3.4**, Angular CLI and build **22.3.2**; facts about
 them are from their documentation and source of that version.
 
@@ -27,7 +28,7 @@ screen written our present way was 1.3 kB instead of 106 kB and opened almost fi
 the first opening the game and its sound can stop for about a quarter of a second on such a phone. What we get in return is code that is
 easier to look after as the site grows. That gain cannot be measured before a real screen exists.
 
-**So the proposal is:** build the foundation and the Career diary, then stop and decide with the diary's real numbers.
+**So the plan is:** build the foundation and the Career diary, then stop and decide with the diary's real numbers.
 Going back at that point costs one screen.
 
 **What it costs from then on.** Angular brings out a big version every year and looks after each one for two years, so we
@@ -123,7 +124,22 @@ well. Our buttons, tables and fields then look right by themselves, because the 
 </dialog>
 ```
 
-A screen can also be one tab of a dialog that is otherwise plain: then the tab's panel carries `data-app`.
+**A screen as a tab of a plain dialog.** The Career diary is this case: the tab Careers in Saved games (`2026-12-22-career-diary-design.md`, on `claude/career-diary-design`). The tab's panel carries `data-app`; the dialog stays as it is.
+Its design asks for `mountCareers(host, {…}) -> { show(), hide(), destroy(), canLeave() }`. That fits like this:
+
+| The diary's interface | Here |
+|---|---|
+| `show()` | `open('careers', $('saves'), panel)`, from `showSavesTab`; the dialog is open already, and `openModal` then does nothing |
+| `hide()`, `destroy()` | `leave()`: ends the opening without closing the dialog. `showSavesTab` calls it for every other tab. Showing it again draws it afresh |
+| `canLeave()` | `openScreen` gives back `{ close, canLeave }`; `canLeave` asks the screen's own `canLeave()` if it has one, else says yes. The page asks before Close and before another tab |
+| `{ diary, access, openReview, share, … }` | `page.careers`, typed in page.ts; `t`, `tn` and the language come from texts.ts |
+
+`leave()` and `canLeave()` are small additions to the sketch below and were not tried.
+
+**Escape cannot always be held back.** In Chromium, a dialog whose `cancel` event is refused closes all the same at the third Escape in a row (tried; the browser's documentation says so too). So `canLeave` is a courtesy, never the
+protection of what was typed: a draft is stored as it is typed.
+
+**The class `tabs` is taken** in Saved games: `savesTabKeys` (loader.js) answers arrows for anything in `#saves .tabs`. An Angular screen there must not use that class.
 
 A bar button or any other control opens a screen by `data-app-open="diary"` (the dialog's id is the screen's name), which `appscreens.js` listens for on the
 document. A screen that needs data for the opening is opened from code with `open()`.
@@ -302,7 +318,7 @@ export interface Page {
 export const PAGE = new InjectionToken<Page>('page');
 ```
 
-Each screen adds what it needs as a named part (`page.diary`, `page.saves`), typed there. The object is made once, so
+Each screen adds what it needs as a named part (`page.careers`, `page.saves`), typed there. The object is made once, so
 anything that changes is a function. What belongs to one opening ("which save") goes in `data`, which a screen that needs it declares as
 `data = input.required<…>()`.
 
@@ -358,8 +374,14 @@ web/build-app.mjs                         npm ci when the lock changed, then ng 
 - **Offline:** the page's own files are copied by `keepCopy` (loader.js), and that also runs at the start box, before the game (loader.js:2986). So the app's files are copied
   apart: `keepCopyNow` fetches `appFiles` into the same release's cache as its last step, after the pointer has moved, and only when called with `withEngine` (15 s after the engine started, in a quiet
   moment) and never at the start box. A failure there is logged and leaves the copy as it is. From then on Angular screens open without a connection.
-  *My call:* the owner said Angular loads only when a screen is opened. This fetches the files (about 100 kB) in the background without running them. Without it, a screen the player had never opened would
-  not open offline, and once Saved games moves, that would take away something players have today.
+  This fetches the files (about 100 kB) without running them. Without it, a screen the player had never opened would not open offline, and once Saved games moves, that would take away something players have today.
+
+  **The two limits set with the decision:**
+  - *Never while a game loads or saves.* Before each file (they are fetched one by one) it waits, a second at a time, until none of these holds: `storing` or `syncing` (loader.js), `crumbs.saving()`,
+    or a save being loaded. The last is `loadingSave` inside `createCrumbTracker` (breadcrumb.js:181), which F4 has to hand out as well. A file already on its way when a load starts is let finish.
+  - *Not with data saving on:* when `navigator.connection?.saveData` is true, nothing is fetched in the background. The screen still loads when the player opens it.
+    **Only Chrome, Edge and their relatives tell the page.** Safari (every iPhone and iPad) and Firefox do not (MDN's compatibility data). There the page cannot know, and *my call* is to fetch: it is about 100 kB,
+    after a start that downloads the whole game.
 - **`sw.js`:** a file under `/app/` comes from any kept release first, then the network. That is safe because the name says the contents:
 
 ```js
@@ -374,7 +396,7 @@ if (/^\/app\/[\w.-]+\.js$/.test(url.pathname)) {
 | Case | The line (working text; ten languages) |
 |---|---|
 | The server has another release | "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first." The button (`#update`) is shown |
-| No answer, or the same release | "This screen did not load. Check the connection, close it and open it again." |
+| No answer, or the same release | "This page could not be loaded. Try again." with a button that opens it again (the Career diary's wording) |
 | The browser cannot read the code (a `SyntaxError`) | "This screen needs a newer browser. The game works as before." |
 
   `#update` does nothing before the engine runs today: its click is set in the set-up after the start (loader.js:2335). F4 gives it a plain reload from the page's own start, which that set-up then replaces, so the line is also
@@ -459,7 +481,7 @@ what the player typed (tried: German with a half-filled form).
   - focus on opening; arrows; Escape one step at a time; focus back; no key to the game;
   - close and open again quickly; the language changed while open; ten openings leave the same number of elements (within 20);
   - a 404 for the main file and for a screen's file: the right line, and opening again works;
-  - offline from the kept copy.
+  - offline from the kept copy; no background fetch with data saving on, nor while a save is loaded or written.
 - The site of the checks (`demo-site.mjs`) uses the built app. A check that needs it and finds none stops with "build it: node web/build-app.mjs".
 - **CI** (`.github/workflows/web.yml`): a job "Angular" runs install, component tests, build, the size test and the tests of the output (`web/test/app-build.mjs`: no page module bundled, no request to Google). `npm test` never needs a build. Each browser group whose checks open an
   Angular screen builds the app itself, rather than waiting for that job. **Estimate**, from the times measured here: about 1 minute for the new job and 20 to 40 s more per
@@ -566,7 +588,7 @@ those browsers.
 | **F1. Build and serve** | The workspace, with the sample screen in the `check` build only; build-app.mjs; `/app/`, `app` and `shell` in files.json, `releaseOf`; staging; the CI job; the import test (`app.test.js`, reads the source) and the output tests (`app-build.mjs`, need a build) | new `web/app/**`, `web/build-app.mjs`, `web/test/app.test.js`, `web/test/app-build.mjs`; `web/server.mjs`, `web/deploy/stage.mjs`, `web/test/stage.test.js`, `web/test/demo-site.mjs`, `.gitignore`, `.github/workflows/web.yml`, `web/README.md`, `web/deploy/README.md` |
 | **F2. A screen in the page** | appscreens.js, the keys, overlays, the `Page` object, the theme, texts.ts, `cm-locked`, the question component; app-check without its failure and offline parts | new `web/appscreens.js` (also in `PAGE_FILES`), `web/test/app-check.mjs`; `web/keyboard.js`, `web/loader.js`, `web/index.html`, `web/app/src/*`, `web/test/focus-check.mjs` |
 | **F3. Languages** | The wider search, the "no bare English" test | `web/test/i18n-strings.mjs`, `web/test/i18n.test.js`, `.claude/skills/web-languages/SKILL.md` |
-| **F4. Old tabs and offline** | sw.js, the copy of `appFiles`, `#update` before the engine, the three lines and their translations, their checks; a failed import in Safari's engine | `web/sw.js`, `web/loader.js`, `web/appscreens.js`, `web/i18n-*.js`, `web/test/app-check.mjs` |
+| **F4. Old tabs and offline** | sw.js, the copy of `appFiles`, `#update` before the engine, the three lines and their translations, their checks; a failed import in Safari's engine | `web/sw.js`, `web/loader.js`, `web/breadcrumb.js`, `web/appscreens.js`, `web/i18n-*.js`, `web/test/app-check.mjs` |
 | **F5. Budget** | the size test, app-measure.mjs, the skill's list of checks | new `web/test/app-size.mjs`, `web/test/app-measure.mjs`; `.github/workflows/web.yml`, `.claude/skills/web-checks/SKILL.md` |
 
 F1, then F2, then F3, F4 and F5 in any order. Each is a reviewed branch. Players notice none of them: the build they get has no screen yet. Until F4, `onFail` only writes to the log. Because F2 changes who gets the keys, it runs page-check, focus-check, editor-check and online-check as well.
@@ -575,9 +597,9 @@ F1, then F2, then F3, F4 and F5 in any order. Each is a reviewed branch. Players
 their `data-app-open` buttons to index.html on its way to the browser, before loader.js runs, so they are wired like real ones and the page needs no hook for tests. The sample's folder, `web/app/src/sample/`, is left out of the
 language search. Until the diary's first slice there is no screen to measure in the real build, so the size test measures `dist-check/`. With that slice the sample goes, and app-check and the size test move to the diary.
 
-**What the diary's builder needs first:** F1, F2 and F3. They then add a line in `SCREENS`, a folder `web/app/src/diary/`, a dialog in index.html, `page.diary`, the key in `features.js`, and the texts in ten languages.
-F4 before the diary goes to the preview; F5 before the owner's decision. Where the diary lives (its own window, or inside one that exists) is the diary's design to settle, with "one area, one button, one window" (CLAUDE.md); both work here. What the diary keeps on the server, if anything, and any Material part
-beyond tabs, menu and question, is also for its design. No diary design was in the repository when this was written, so the plan for this document ends at "foundation ready".
+**What the diary's builder needs first:** F1, F2 and F3. They then add a line in `SCREENS`, a folder `web/app/src/careers/`, a tab and its panel in index.html, `page.careers`, the key in `features.js`, and the texts in ten languages.
+F4 before the diary goes to the preview; F5 before the owner's decision. The diary is the tab Careers in Saved games; its own slices
+S4 (screens) and S6 (joined up) are where this happens, and `page.careers` carries its interface.
 
 ## My calls, for the owner or the orchestrator to check
 
@@ -589,12 +611,10 @@ beyond tabs, menu and question, is also for its design. No diary design was in t
 6. The budget's numbers.
 7. The licences are served as a file and not linked from Help.
 8. The built files are not committed to git.
-9. Angular's files are fetched in the background once the game has run for a while, without being run, so its screens work offline (point 4).
+9. On an iPhone, an iPad or Firefox, which don't tell the page about data saving, Angular's files are fetched in the background all the same (point 4).
 10. Opening a second Angular screen closes the first.
 
 ## Open
 
 - **How many players use a browser older than about November 2023?** The admin statistics hold it (browser and main version per counted player). It blocks moving existing screens, not the foundation or the diary.
 - **The iPhone test** on the preview, with the diary.
-- **Is a yearly Angular update acceptable** as a lasting cost?
-- **The owner's other Angular project** was not looked at: this session was not given access to it. Whether its habits (folders, state, tests) should be followed here is worth ten minutes before F1.
