@@ -27,6 +27,10 @@ C244 are from the code); npm test.
 - Severity: P3. How sure: the contradiction is certain.
 - Fix: the row says `app` and `appFiles`. A test in F1: no `/app/` address in `shell`.
 
+### Fix agent answer
+In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
+Taken. The F1 row now says `app` and `appFiles`, never in `shell`, with the test you ask for.
+
 ## C241: the background fetch can run while a new game is made, and right after an error box
 
 - Where: section 4, "Offline" and "The two limits set with the decision".
@@ -43,6 +47,12 @@ C244 are from the code); npm test.
   (`visit.newGameDone()`, `loadDoneStep`), a set time later, and only while `visit.currentStep` is `in the game` and none
   of the four holds. app-check: no request to `/app/` while a new game is made, nor after an error box.
 
+### Fix agent answer
+In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
+Taken. A step of its own, `keepAppFiles`, not tied to `withEngine`: once a visit, 15 s after a new game is done
+(`visit.newGameDone()`) or a save has loaded (`loadDoneStep`), and each file only while the step is `in the game` and
+none of the four holds. app-check gets both cases (a new game being made, an error box). By design only, not run.
+
 ## C242: a start of Angular that fails once fails for the whole visit
 
 - Where: section 1, main.ts, `app ??= start(page)`.
@@ -56,6 +66,13 @@ C244 are from the code); npm test.
 - Fix: `app ??= start(page).catch((e) => { app = null; throw e; })`; in `openScreen`, everything after
   `createComponent` in a `try` that destroys the component and unmounts the element. A test for each in F2.
 
+### Fix agent answer
+In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
+Taken, and run in the throwaway screen with the real build (22.3.4, Chromium). A start that fails once: the second
+opening works. A first draw that fails once: nothing is left behind, one view after the next opening. `closeAll` puts
+the question's code in the shared file; the size of a first opening stays the same (105.6 kB). Both cases are in
+app-check, for F2.
+
 ## C243: a question left open when its screen closes swallows the next screen's first Escape
 
 - Where: section 1, the function `openScreen` gives back ("its overlays are inside el").
@@ -67,6 +84,11 @@ C244 are from the code); npm test.
 - Severity: P3. How sure: run.
 - Fix: that function closes the open questions first (`MatDialog.closeAll()`), before `c.destroy()`. This case in
   app-check.
+
+### Fix agent answer
+In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
+Taken, and run in the same build: `closeAll()` before `destroy()`. A screen closed with a question open, opened again:
+one Escape closes it. The same with a row's menu left open. In app-check, for F2.
 
 ## C244: after a new release the copy for a start without a connection can lose the Angular screens
 
@@ -87,6 +109,15 @@ C244 are from the code); npm test.
   3. Put the files of a screen the player opened into the release's copy.
   A check: a copy with the app's files, a new release, only the start box, then no connection.
 
+### Fix agent answer
+In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
+Taken, all three parts, in section 4, with the check you name (same screen files, and changed ones). By design only,
+not run.
+One addition. With data saving on, nothing is fetched in the background, so part 2 alone would hold such a player on the
+older copy for ever. So when the game step comes and may not fetch, it moves the pointer without the missing files, and
+part 3 brings back the screens the player opens. The price, written in the design: with data saving on, after a release
+that changed a screen, that screen opens offline only after it was opened once. Please say if you see a better way.
+
 ## Small points for the builders (no answer needed)
 
 - **stage.mjs** deletes every file it did not list in `want`. The app's files and their `.br` must be added there, or the
@@ -94,6 +125,10 @@ C244 are from the code); npm test.
 - **sw.js:** `caches.match` can fail where the browser gives no storage. Then use the network, not an error.
 - **`showSavesTab('saves')`** runs while loader.js is still loading. `leave()` must be there by then, or do nothing.
 - **`canLeave`** is no longer asked for: the diary keeps a draft as it is typed. It can go.
+
+### Fix agent answer
+All four are in the design at 6a126e88: stage.mjs's list and the old names (point 4), `caches.match` with a fallback to
+the network, `leave()` before `showSavesTab('saves')` runs, and `canLeave` gone.
 
 ## What can a player no longer see or do after it?
 
