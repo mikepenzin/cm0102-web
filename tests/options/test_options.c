@@ -96,6 +96,8 @@ static void check_defaults(void)
     /* Player History's appearances: the original's starts (subs) by default. */
     CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
     CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
+    /* The screen patches of 22 December 2026: off, the original's screens. */
+    CHECK(options_bool(OPT_COMPARE_WITHOUT_ASKING) == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -176,6 +178,8 @@ int main(void)
     CHECK(strstr(get(), "Offer Contract lets you choose another one at once") != NULL);
     CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
     CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
+    CHECK(strstr(get(), "\ncompare_without_asking = off\n") != NULL);
+    CHECK(strstr(get(), "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);

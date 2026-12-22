@@ -276,6 +276,7 @@ static const Row rows[] = {
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
     {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History appearances", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
+    {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Compare without asking", "Compare Players in the\nAction menu"},
     {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
     {TRANSFERS_TAB, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
 #else
@@ -287,6 +288,7 @@ static const Row rows[] = {
     {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History apps", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
     {4, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
+    {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Quick compare", "Compare Players in the\nAction menu asks nothing"},
 #endif
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */

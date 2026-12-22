@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Venter på steg 2: invitasjonen din sendt (Kopier eller Del).",
   "Waits for step 1: your friend's code.": "Venter på steg 1: koden til vennen din.",
   "Waits for step 2: Join from the PC game.": "Venter på steg 2: Bli med fra PC-spillet.",
+  "Compare without asking": "Sammenlign uten å spørre",
+  "Compare Players sets a player at once, without the question. Off by default.": "Compare Players velger en spiller med en gang, uten å spørre. Av som standard.",
+  "Compare Players in a player's Action menu sets him at once": "Compare Players i en spillers Action-meny velger ham med en gang",
 };

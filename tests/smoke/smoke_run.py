@@ -251,7 +251,7 @@ def with_set_keep(env):
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
-                 "squad_size_limit,contract_back,quick_result_button")
+                 "squad_size_limit,contract_back,quick_result_button,compare_without_asking")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -266,6 +266,7 @@ SAME_SAVE_RUNS = [
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
+             "compare_without_asking": "off",
              "quick_result_button": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
@@ -325,6 +326,10 @@ SAME_SAVE_RUNS = [
     ("history-apps-total", {"faster_days": "off", "history_appearances": "total"}),
     ("history-apps-league", {"faster_days": "off", "history_appearances": "league"}),
     ("history-apps-split", {"faster_days": "off", "history_appearances": "split"}),
+    # The screen patches of 22 December 2026 (docs/research/2026-12-22-patch-screens-1.md): screens and items that these
+    # runs never open (tests/smoke/patch_options_run.py opens them).
+    ("compare-on", {"faster_days": "off", "compare_without_asking": "on"}),
+    ("compare-off", {"faster_days": "off", "compare_without_asking": "off"}),
     # The Quick Result button (quick_result.c, docs/specs/2026-12-18-quick-result-option.md): it is created on the match
     # screen only, which these runs never open; the match check plays a match with Kick Off with it there and not.
     ("quick-result-on", {"faster_days": "off", "quick_result_button": "on"}),
@@ -536,6 +541,8 @@ MATCH_RUNS = [
     ("history-apps-total", {"history_appearances": "total"}),
     ("history-apps-league", {"history_appearances": "league"}),
     ("history-apps-split", {"history_appearances": "split"}),
+    ("compare-on", {"compare_without_asking": "on"}),
+    ("compare-off", {"compare_without_asking": "off"}),
     ("quick-result-on", {"quick_result_button": "on"}),
     ("quick-result-off", {"quick_result_button": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),

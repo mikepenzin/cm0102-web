@@ -76,6 +76,7 @@ const GROUPS = () => [
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
     ['history_appearances', t('History appearances'), t('Player History: 10 (10), 20, or league only'),
       [['split', t('Starts (subs)')], ['total', t('Total')], ['league', t('League only')]], 'history-appearances'],
+    ['compare_without_asking', t('Compare without asking'), t("Compare Players in a player's Action menu sets him at once"), null, 'compare-without-asking'],
   ]],
   [t('Transfers'), [
     ['board_allows_any_fee', t('Board allows any fee'), t('Deals go through; board confidence still drops'), null, 'board-allows-any-fee'],

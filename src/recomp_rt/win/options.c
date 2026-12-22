@@ -156,6 +156,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each build of the match screen (quick_result.c): off, the screen is the original's, without the button. */
     [OPT_QUICK_RESULT_BUTTON] = {"quick_result_button", KIND_SWITCH, "on", NULL,
         "quick_result_button = off takes the Quick Result button off the match screen, so it cannot be pressed by accident; the match is played with Kick Off, as in the original. on shows it before kick off (Bosman Edition 0.8.0). It applies when the match screen is built next. The game itself plays the same."},
+    /* Read at each choice of Compare Players in a profile's Action menu (compare_ask.c). */
+    [OPT_COMPARE_WITHOUT_ASKING] = {"compare_without_asking", KIND_SWITCH, "off", NULL,
+        "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once when you choose it under Compare Players in his Action menu. off asks first, as the original. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Aguarda o passo 2: seu convite enviado (Copiar ou Compartilhar).",
   "Waits for step 1: your friend's code.": "Aguarda o passo 1: o código do seu amigo.",
   "Waits for step 2: Join from the PC game.": "Aguarda o passo 2: Entrar pelo jogo de PC.",
+  "Compare without asking": "Comparar sem perguntar",
+  "Compare Players sets a player at once, without the question. Off by default.": "Compare Players escolhe o jogador na hora, sem perguntar. Desligado por padrão.",
+  "Compare Players in a player's Action menu sets him at once": "Compare Players, no menu Action de um jogador, escolhe-o na hora",
 };

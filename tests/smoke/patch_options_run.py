@@ -34,6 +34,10 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
   the other value.
 - history-days, history-total-days: Kanu's History tab with no holiday (database seasons: no substitute appearances),
   split against league and total: the same screen, two game days, the same save.
+- compare: Kanu's profile, Action, Compare Players, Set as 1st; the same for Owen as 2nd; Compare two chosen players
+  (src/recomp_rt/win/compare_ask.c). Off, each asks first (the click on Yes is in both runs; on, it falls on the
+  profile's grey Next); on, the profile stays as it was. The comparison at the end is the same picture.
+  days, the same save (compare: the menu is opened and closed, nobody is chosen; amounts: the two screens without a list
 prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manager Test Smoke at Alavés):
 - finances: Find, Club, "Real", the first club (Acireale, not Alavés), General Info, the View menu. The menu is taller
   with the option on (Finances, Income, Expenditure under General Info and Stats; src/recomp_rt/win/club_finances.c);
@@ -56,6 +60,11 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "..", "fixtures", "fixtures.py")
+def days_from(t):
+    """Continue Game four times, for steps that take longer than DAYS leaves them."""
+    return [f"{t + 10000 * i} click 45 120" for i in range(4)]
+
+
 DAYS = ["30000 click 45 120", "40000 click 45 120", "50000 click 45 120", "60000 click 45 120"]
 FIND_CLUB = ["1000 click 45 300", "2500 click 122 311", "5000 type Real", "7000 press return", "10000 click 180 208",
              "13000 click 720 97", "15000 click 172 135"]
@@ -83,6 +92,27 @@ KANU_HISTORY = ["1000 click 45 300", "2500 click 140 352", "6000 type Kanu", "80
                 "14000 click 720 97"]
 # The History tab: the Apps cell of the career list's first row (2001/02), and the whole screen.
 APPS_CELL = (388, 203, 446, 222)
+# start.sav: a player's profile through Find; row is the place of the name in the list (Michael Owen: the fifth).
+def find_player(name, row, t=0):
+    return [f"{t + 1000} click 45 300", f"{t + 2500} click 140 352", f"{t + 6000} type {name}", f"{t + 8000} press return",
+            f"{t + 11500} click 180 {row}"]
+
+
+KANU, OWEN = find_player("Kanu", 208), find_player("Owen", 294)
+# Compare Players in his Action menu opens its own list to the left: Set as 1st, Set as 2nd, Compare two chosen players.
+COMPARE = KANU + ["14000 dump {d}/profile.bmp", "14500 click 722 14", "15500 move 695 267", "16500 click 525 269",
+                  "18500 dump {d}/first.bmp", "19000 click 705 573"] + find_player("Owen", 294, 20000) + \
+    ["34000 click 722 14", "35000 move 700 183", "36000 click 525 206", "38000 click 705 573", "40000 click 722 14",
+     "41000 move 700 183", "42000 click 525 227", "44500 dump {d}/compare.bmp", "45000 quit"]
+AMOUNTS = OWEN + ["14000 click 722 14", "15500 click 700 59", "18000 click 519 220", "19500 dump {d}/bid.bmp",
+                  "20000 press escape", "21000 click 360 573"] + find_player("Kanu", 208, 22000) + \
+    ["36000 click 722 14", "37500 click 700 59", "40000 click 632 200", "41500 dump {d}/price.bmp", "42000 click 690 471",
+     "43500 dump {d}/chosen.bmp", "44000 quit"]
+# The profile; Arsenal's squad and its training, and the player search, each in its View menu's Attributes.
+ATTRIBUTES = KANU + ["14000 dump {d}/profile.bmp", "14500 click 45 165", "16000 click 152 156", "19000 click 172 135",
+                     "20500 click 163 263", "22500 dump {d}/squad.bmp", "23000 click 307 527", "25500 click 297 135",
+                     "27000 click 290 179", "29000 dump {d}/training.bmp", "29500 click 360 573", "31500 click 45 165",
+                     "33000 click 166 302", "36000 click 297 135", "37500 click 292 242", "39500 dump {d}/search.bmp"]
 # name: (option, steps, game days or None[, save[, (value off, value on)]])
 CASES = {
     "finances": ("any_club_finances", FIND_CLUB + ["17000 dump {d}/menu.bmp", "17500 click 160 200", "19500 dump {d}/view.bmp",
@@ -112,6 +142,9 @@ CASES = {
                      "start.sav", ("split", "league")),
     "history-total-days": ("history_appearances", KANU_HISTORY + ["16500 dump {d}/history.bmp", "17500 click 360 573"] + DAYS,
                            2, "start.sav", ("split", "total")),
+    "compare": ("compare_without_asking", COMPARE, None, "start.sav"),
+    "compare-days": ("compare_without_asking", KANU + ["14500 click 722 14", "15500 move 695 267", "17500 press escape",
+                                                       "18500 click 360 573"] + DAYS, 2, "start.sav"),
 }
 
 
@@ -125,7 +158,7 @@ def run(program, game, work, extra, case, on):
     out = os.path.join(work, f"{case}-{'on' if on else 'off'}")
     path = os.path.join(work, f"{case}.steps")
     with open(path, "w") as f:
-        f.write("\n".join(steps + DAYS) + "\n")
+        f.write("\n".join(steps) + "\n")
     r = subprocess.run([sys.executable, FIXTURES, "play", program, game, save, path, out, *extra,
                         "--set", f"{option}={values[1] if on else values[0]}", *(["--days", str(days)] if days else [])],
                        env=dict(os.environ, RECOMP_COLOUR_LOG="1"), capture_output=True, text=True)
@@ -142,6 +175,10 @@ def blank(img, box):
     out = img.copy()
     out.paste((0, 0, 0), box)
     return out
+
+
+def right_of_side_bar(img):
+    return img.crop((100, 0, 800, 600)).tobytes()
 
 
 def green_rows(img, box):
@@ -230,6 +267,13 @@ def main(argv):
             others = lambda im: blank(im, APPS_CELL).crop((100, 0, 800, 600)).tobytes()
             checks.append((f"{c}: Kanu's 2001/02 appearances differ from split ({want}), and nothing else of the screen does",
                            h_off.crop(APPS_CELL).tobytes() != h_on.crop(APPS_CELL).tobytes() and others(h_off) == others(h_on), ""))
+        if "compare" in cases:
+            pic = {(x, n): right_of_side_bar(bmp(os.path.join(work, f"compare-{x}", f"{n}.bmp")))
+                   for x in ("off", "on") for n in ("profile", "first", "compare")}
+            checks.append(("compare: off, Set as 1st asks first (another screen); on, the profile stays",
+                           pic["off", "first"] != pic["off", "profile"] and pic["on", "first"] == pic["on", "profile"], ""))
+            checks.append(("compare: Compare two chosen players shows the same two players on and off",
+                           pic["off", "compare"] == pic["on", "compare"] != pic["on", "profile"], ""))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil
