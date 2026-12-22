@@ -12,7 +12,7 @@
 import { openSeasons } from './career.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careerKey, careersOfYear, cleanLedger, dayOf, emptyLedger, fill as fillFacts, mergeLedgers, record, sameLedger, seasonKey, unseen } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -34,15 +34,15 @@ export function accountGate({ current, apply }) {
   };
 }
 
-// The careers of a light Career (career.js openSeasons): [{ id, manager, first, seasons }], as careersOf (yearcard.js)
-// keys them.
+// The careers of a light Career (career.js openSeasons): [{ id, manager, first, mark, pos, seasons }], as careersOf
+// (yearcard.js) keys them.
 function careersIn(career) {
   const out = [];
   for (const m of career.managers()) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const first = seasons.at(-1);
-    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, seasons });
+    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos, seasons });
   }
   return out;
 }
@@ -61,27 +61,30 @@ function careersIn(career) {
 // means (x-cm-account), so a switch in another tab, whose cookie this tab's requests carry at once, is refused (403).
 // giveWay(): lets the page draw and answer between two parts of a long fill (fillFrom).
 export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
-  openLight = openSeasons, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
+  openLight = (blob) => openSeasons(blob, { marks: true }), fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
   saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), giveWay = () => new Promise((r) => { setTimeout(r); }) } = {}) {
-  // What is kept here, per account: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
+  // What is kept here, per account: { ledger, looked: { save name: "size:mtime" }, marks: { saves, cloud } } (looked and
+  // marks: this device's, never sent). marks: whether this browser has, since the careers have marks (yearledger.js),
+  // looked at every save once and merged once with the cloud: until then each save is read again, and a career told
+  // apart from another takes the days it had in that one's entry (takeOldDays).
   const keyOf = (id) => (id ? `${LEDGER_KEY}:${id}` : LEDGER_KEY);
   const read = (key) => {
     try {
       const x = JSON.parse(storage?.getItem(key) ?? 'null');
-      if (x) return { key, ledger: cleanLedger(x.ledger), looked: x.looked && typeof x.looked === 'object' ? x.looked : {} };
+      if (x) return { key, ledger: cleanLedger(x.ledger), looked: x.marks?.saves && x.looked && typeof x.looked === 'object' ? x.looked : {}, marks: { saves: x.marks?.saves === true, cloud: x.marks?.cloud === true } };
     } catch { /* none, or not a ledger: from today */ }
-    return { key, ledger: emptyLedger(), looked: {} };
+    return { key, ledger: emptyLedger(), looked: {}, marks: { saves: false, cloud: false } };
   };
   account = account || null;
   let kept = read(keyOf(account)), epoch = 0, chain = Promise.resolve(), cloudOn = false, cloudBehind = false, timer = null;
-  const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked })); } catch { /* not kept: this tab only */ } };
+  const keep = (k = kept) => { try { storage?.setItem(k.key, JSON.stringify({ ledger: k.ledger, looked: k.looked, marks: k.marks })); } catch { /* not kept: this tab only */ } };
 
   // One look at the saves. Returns the number of seasons recorded.
   async function look() {
     const fs = typeof FS === 'function' ? FS() : FS;
     if (!fs) return 0;
     const k = kept, day = dayOf(now());        // the account's record when the look began: it writes only there
-    let added = 0;
+    let added = 0, all = true;
     const names = new Set();
     for (const f of listSaves(fs).saves) {
       names.add(f.name);
@@ -89,17 +92,20 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
       if (k.looked[f.name] === sig) continue;
       let blob;
       try { blob = await readBlob(fs, `${dir}/${f.name}`); }
-      catch (err) { log(`page: year ledger: ${f.name} not read: ${err?.message}`); continue; }   // tried again next time
+      catch (err) { log(`page: year ledger: ${f.name} not read: ${err?.message}`); all = false; continue; }   // tried again next time
       try {
         const careers = careersIn(await openLight(blob));
         const { finished, runs } = unseen(k.ledger, careers);
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
         added += record(k.ledger, { seasons, runs }, day);
+        if (claim(k.ledger, careers)) cloudBehind = true;
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
       k.looked[f.name] = sig;
     }
     for (const n of Object.keys(k.looked)) if (!names.has(n)) delete k.looked[n];
+    if (!k.marks.saves) takeOldDays(k.ledger);
+    if (all) k.marks.saves = true;
     keep(k);
     if (added) log(`page: year ledger: ${added} season(s) recorded`);
     return added;
@@ -121,8 +127,9 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
       if (there.account !== id) { log('page: year ledger: the cloud answered for another account: nothing merged'); return; }
       let theirs;
       try { theirs = cleanLedger(there.ledger ?? emptyLedger()); } catch { theirs = emptyLedger(); }
-      const merged = mergeLedgers(theirs, k.ledger);
-      if (!sameLedger(merged, k.ledger)) { k.ledger = merged; keep(k); }
+      const merged = mergeLedgers(theirs, k.ledger), first = !k.marks.cloud;
+      if (first) { takeOldDays(merged); k.marks.cloud = true; }
+      if (first || !sameLedger(merged, k.ledger)) { k.ledger = merged; keep(k); }
       if (!sameLedger(merged, theirs)) {
         const put = await fetch('/api/yearledger', { method: 'PUT', body: JSON.stringify({ ledger: merged }), signal: AbortSignal.timeout(TIMEOUT_MS),
           headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-base-etag': there.etag ?? 'none', 'x-cm-account': id } });
@@ -182,7 +189,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = k.ledger.careers[careerKey(c.manager, c.first)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
+        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
         .map((x) => ({ c, x })));
       let n = 0;
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
@@ -190,7 +197,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         if (gone()) break;
         let r = null;
         try { r = career.review(c.id, x.year, x.club); } catch { /* no facts: it stays light */ }
-        if (r) n += fillFacts(k.ledger, [{ manager: c.manager, first: c.first, seasons: [r] }], dayOf(now()));
+        if (r) n += fillFacts(k.ledger, [{ ...c, seasons: [r] }], dayOf(now()));
         await giveWay();
       }
       return n;

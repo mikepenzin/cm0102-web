@@ -3,6 +3,7 @@
 // are in that doc; this save holds every case in a few records. Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { openSeasons } from '../career.js';
 import { CUP, FINISHES, JUVE, LEAGUE, MANAGER, OTHER, RIVAL, careerSave } from './career-fake.mjs';
 import { Career, partsOf, seasonOf, seasonText } from '../career.js';
 import { SaveGame } from '../savedit.js';
@@ -82,6 +83,18 @@ test('career: the players of several seasons read in one go are the same as seas
   all.game.file.read = (n) => { if (/^player stats/.test(n)) throw new Error('read again'); return read.call(all.game.file, n); };
   for (const [club, year] of list) assert.deepEqual(all.people(club, year), one.people(club, year), `${club} ${year}`);
   assert.ok(all.people(JUVE, 2001).players.length === 2 && gave >= 1, `gave way ${gave} times`);
+});
+
+test('career: the mark tells two careers of one manager name and first club apart, and stays the same later on', async () => {
+  const mark = async (opts, light = false) => { const c = light ? await openSeasons(new Blob([await careerSave(opts)]), { marks: true }) : await career(opts); return c.mark(MANAGER); };
+  const mine = await mark();
+  assert.match(mine, /^[0-9a-f]{8}$/);
+  assert.equal(await mark({}, true), mine, 'the light read gives the same');
+  assert.equal(await mark({ finishes: finishes(4) }), mine, 'two seasons later too');
+  assert.notEqual(await mark({ gf: 71 }), mine, 'another first season: another career');
+  assert.equal(await mark({ finishes: [] }), null, 'no finished season: none');
+  assert.equal(await mark({ finishes: [[140, 2005, 1, JUVE, LEAGUE]] }), null, 'the first season not in the final tables: none');
+  assert.equal((await openSeasons(new Blob([await careerSave()]))).mark(MANAGER), null, 'read without the tables: none');
 });
 
 test('career: a season the save does not hold is refused with a key', async () => {

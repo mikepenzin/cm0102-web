@@ -9,6 +9,11 @@
 // count a career in two saves once; s: the finished seasons, d the day first seen finished; r: the running seasons,
 // with the day first seen running.
 //
+// Two careers can have one manager name and one first club. career.js mark() tells them apart (8 hex digits, from the
+// first finished season and its row in the final table): the career that has the key says so in m, and another one gets
+// the key "<key>~<its mark>". A page or a server from before the marks (22 December 2026) keeps such a key as a career of
+// its own and drops m, which the next look puts back. A career with no mark (no finished season yet) goes by the key alone.
+//
 // The facts of a season are kept, not read again from the saves at story time: a finished season never changes, but
 // the save that holds it can go (deleted, written over with an older copy, a career started again in the same file,
 // a cloud save replaced), and the story in December should still tell a season finished in March. They are only what
@@ -29,6 +34,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);     // the UTC day of a time
 export const emptyLedger = () => ({ v: LEDGER_VERSION, careers: {} });
 export const careerKey = (manager, first) => `${manager}|${first}`;
+const MARK = /^[0-9a-f]{8}$/, SPLIT = /~([0-9a-f]{8})$/;
+export const baseOf = (k) => k.replace(SPLIT, '');
 export const seasonKey = (year, clubName) => `${year}/${clubName}`;
 
 const str = (x) => (typeof x === 'string' ? x.slice(0, NAME) : '');
@@ -56,6 +63,39 @@ export function factsOf(r) {
   };
 }
 
+// The key of a career ({ manager, first, mark, pos: its first season's place, 0 not known }) in a ledger. An entry kept
+// before the marks is the career's, unless its first season ended in another place.
+export function keyIn(ledger, { manager, first, mark = null, pos = 0 }) {
+  const base = careerKey(manager, first);
+  if (!mark) return base;
+  const split = `${base}~${mark}`, c = ledger.careers[base];
+  if (ledger.careers[split]) return split;
+  if (!c || c.m === mark) return base;
+  const was = c.s[first]?.f.pos;
+  return c.m || (was && pos && was !== pos) ? split : base;
+}
+
+// The careers' marks put on the entries that have none yet. Returns the number put.
+export function claim(ledger, careers) {
+  let n = 0;
+  for (const c of careers) {
+    const k = keyIn(ledger, c), e = ledger.careers[k];
+    if (c.mark && e && !e.m && !SPLIT.test(k)) { e.m = c.mark; n++; }
+  }
+  return n;
+}
+
+// For a ledger from before the marks, once: a career that was mixed into another's entry takes the earlier day which that
+// entry has for the same season, so that a season seen in an earlier year never counts in this one.
+export function takeOldDays(ledger) {
+  for (const [k, c] of Object.entries(ledger.careers)) {
+    const from = SPLIT.test(k) ? ledger.careers[baseOf(k)] : null;
+    if (!from) continue;
+    for (const [sk, e] of Object.entries(c.s)) if (from.s[sk]?.d < e.d) c.s[sk] = { ...e, d: from.s[sk].d };
+    for (const [sk, d] of Object.entries(c.r)) if (from.r[sk] < d) c.r[sk] = from.r[sk];
+  }
+}
+
 // A ledger as the page and the cloud keep it: anything else dropped (a wrong field, a bad day, a key too long), and
 // within the limits (the careers and seasons seen first kept). Throws only for what is not a ledger at all.
 export function cleanLedger(x) {
@@ -73,7 +113,7 @@ export function cleanLedger(x) {
       seasons++;
     }
     for (const [sk, d] of Object.entries(obj(c.r) ? c.r : {})) if (sk.length <= 100 && DAY.test(d) && Object.keys(r).length < 100) r[sk] = d;
-    if (Object.keys(s).length || Object.keys(r).length) out.careers[k] = { s, r };
+    if (Object.keys(s).length || Object.keys(r).length) out.careers[k] = { s, r, ...(MARK.test(c.m) ? { m: c.m } : {}) };
   }
   return out;
 }
@@ -83,12 +123,20 @@ function firstDay(c) {
 }
 
 // Two ledgers (two devices, or this browser's and the cloud's) as one: per season the earliest day wins, with its facts
-// (on the same day, a's).
+// (on the same day, a's). Where the two gave one key to two careers (two marks), the lower mark keeps it and the other
+// career goes to its own key with all it has.
 export function mergeLedgers(a, b) {
-  const out = emptyLedger();
+  const out = emptyLedger(), has = (k) => Boolean(a?.careers?.[k] || b?.careers?.[k]);
+  const keyFor = (k, m) => {
+    if (!m) return k;
+    if (has(`${k}~${m}`)) return `${k}~${m}`;
+    const other = [a, b].map((l) => l?.careers?.[k]?.m).find((x) => x && x !== m);
+    return other && other < m && !has(`${k}~${other}`) ? `${k}~${m}` : k;
+  };
   for (const l of [a, b]) {
-    for (const [k, c] of Object.entries(l?.careers ?? {})) {
-      const o = out.careers[k] ??= { s: {}, r: {} };
+    for (const [was, c] of Object.entries(l?.careers ?? {})) {
+      const k = keyFor(was, c.m), o = out.careers[k] ??= { s: {}, r: {} };
+      if (c.m && k === was) o.m = c.m;
       for (const [sk, e] of Object.entries(c.s ?? {})) {
         const was = o.s[sk];
         if (!was) { o.s[sk] = e; continue; }
@@ -104,12 +152,12 @@ export function mergeLedgers(a, b) {
 export const sameLedger = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const sorted = (x) => (obj(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : Array.isArray(x) ? x.map(sorted) : x);
 
-// The seasons of one save that the ledger has not seen yet: careers [{ manager, first, seasons: [{ year, clubName,
-// running }] }] (career.js seasons, newest first). { finished: [{ career, key, manager id, year }], runs: [...] }.
+// The seasons of one save that the ledger has not seen yet: careers [{ manager, first, mark, pos, seasons: [{ year,
+// clubName, running }] }] (career.js seasons, newest first). { finished: [{ career, key, manager id, year }], runs: [...] }.
 export function unseen(ledger, careers) {
   const finished = [], runs = [];
   for (const c of careers) {
-    const k = careerKey(c.manager, c.first), known = ledger.careers[k];
+    const k = keyIn(ledger, c), known = ledger.careers[k];
     for (const s of c.seasons) {
       const sk = seasonKey(s.year, s.clubName);
       if (s.running) { if (!known?.r?.[sk]) runs.push({ career: k, key: sk }); }
@@ -141,7 +189,7 @@ export function record(ledger, { seasons = [], runs = [] }, day) {
 export function fill(ledger, careers, day) {
   let changed = 0;
   for (const c of careers) {
-    const k = careerKey(c.manager, c.first);
+    const k = keyIn(ledger, { pos: c.seasons.at(-1)?.pos, ...c });
     for (const r of c.seasons) {
       if (r.running) continue;
       const sk = seasonKey(r.year, r.clubName), e = ledger.careers[k]?.s?.[sk];
@@ -150,23 +198,31 @@ export function fill(ledger, careers, day) {
       else changed += record(ledger, { seasons: [{ career: k, key: sk, facts: r }] }, day);
     }
   }
-  return changed;
+  return changed + claim(ledger, careers.map((c) => ({ pos: c.seasons.at(-1)?.pos, ...c })));
 }
 
 // Whether a day belongs to a year's story: the first year (the ledger's start) takes every day up to its end, as
 // "before"; a later year only its own days.
 const inYear = (d, year) => (year <= FIRST_YEAR ? d.slice(0, 4) <= String(year) : d.slice(0, 4) === String(year));
 
-// The careers of a year, in the shape yearSummary (yearcard.js) reads: [{ manager, first, seasons }]: the seasons first
+// Whether two entries of one season key are one season: the same place, and the same league and record where both have them
+// (a light read has neither).
+const sameSeason = (x, y) => x.pos === y.pos && (!x.compName || !y.compName || x.compName === y.compName)
+  && (!x.record || !y.record || Object.keys(x.record).every((k) => x.record[k] === y.record[k]));
+
+// The careers of a year, in the shape yearSummary (yearcard.js) reads: [{ manager, first, mark, seasons }] (mark: the
+// ledger's own key, so no two are taken for one): the seasons first
 // seen finished in that year (their facts), and as running those first seen running in it and not finished in it.
 export function careersOfYear(ledger, year) {
   const out = [];
   for (const [k, c] of Object.entries(ledger.careers)) {
-    const finished = Object.entries(c.s).filter(([, e]) => inYear(e.d, year));
+    // What an entry from before the marks still holds of a career that has its own entry now counts there, once.
+    const own = SPLIT.test(k) ? [] : Object.keys(ledger.careers).filter((x) => x !== k && baseOf(x) === k).map((x) => ledger.careers[x]);
+    const at = k.indexOf('|'), first = baseOf(k).slice(at + 1);
+    const finished = Object.entries(c.s).filter(([sk, e]) => inYear(e.d, year) && (sk === first || !own.some((o) => o.s[sk] && sameSeason(o.s[sk].f, e.f))));
     const running = Object.entries(c.r).filter(([sk, d]) => inYear(d, year) && !finished.some(([fk]) => fk === sk));
     if (!finished.length && !running.length) continue;
-    const at = k.indexOf('|');
-    out.push({ manager: k.slice(0, at), first: k.slice(at + 1), seasons: [
+    out.push({ manager: k.slice(0, at), first, mark: k, seasons: [
       ...running.map(([sk]) => ({ running: true, year: Number(sk.slice(0, sk.indexOf('/'))), clubName: sk.slice(sk.indexOf('/') + 1) })),
       ...finished.map(([, e]) => (e.p === 1 ? { ...e.f, partial: true } : e.f)).sort((a, b) => b.year - a.year)] });
   }

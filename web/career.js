@@ -67,6 +67,7 @@ export function partsOf(file, prefix) {
 
 // What seasons() reads, and what a review needs besides.
 const SEASON_MEMBERS = ['general.dat', 'nonplayer.dat', 'staff records.dat', 'staff history.tmp'];
+const LEAGUE_ROWS = ['club history.dat', 'club league history.tmp'];
 const NEEDED = ['staff records.dat', 'staff history.tmp', 'club history.dat', 'club league history.tmp', 'club_comp_history.dat',
   'player stats.dat', 'player stats history.tmp', 'nonplayer.dat'];
 
@@ -76,10 +77,11 @@ export async function hasSeasonReview(blob) {
   try { return (await openSeasons(blob)).hasReview(); } catch { return false; }
 }
 // A save's managers and their seasons only (light: managers() and seasons(), no review): the year ledger (yearbook.js)
-// reads this to see whether a save has a season it has not seen, before it opens the whole career.
-export async function openSeasons(blob) {
+// reads this to see whether a save has a season it has not seen, before it opens the whole career. marks: the clubs'
+// league rows too, which mark() needs.
+export async function openSeasons(blob, { marks = false } = {}) {
   const game = await SaveGame.open(blob);
-  await game.file.load(SEASON_MEMBERS.filter((n) => game.file.has(n)));
+  await game.file.load([...SEASON_MEMBERS, ...(marks ? LEAGUE_ROWS : [])].filter((n) => game.file.has(n)));
   return new Career(game, { light: true });
 }
 
@@ -197,23 +199,41 @@ export class Career {
     return Boolean(n) && !/reserve|friendl/i.test(n);
   }
 
+  // A short mark of the career: its first finished season (year, club, league, place) and the club's own row of that final
+  // table. It never changes, a copy or a later save of the career has the same, and another career with the same manager
+  // name and first club has another. null: no finished season, or its row is not in the save (or was not read).
+  mark(manager) {
+    const s = this.seasons(manager).filter((x) => !x.running).at(-1), f = this.game.file;
+    if (!s || LEAGUE_ROWS.some((n) => !f.ready(n))) return null;
+    const row = this.leagueRow(s.club, s.comp, s.year);
+    if (!row) return null;
+    let h = 0x811c9dc5;                                     // FNV-1a, 32 bits
+    for (const ch of [s.year, s.club, s.comp, s.pos, row.p, row.w, row.d, row.l, row.gf, row.ga, row.pts].join()) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  }
+
+  // A club's row in the final table of a league season, or null.
+  leagueRow(club, comp, year) {
+    const f = this.game.file, idx = f.read('club history.dat'), hist = f.read('club league history.tmp');
+    const iv = dvOf(idx), hv = dvOf(hist);
+    if (4 + club * 16 + 8 > idx.length) return null;
+    let o = iv.getInt32(4 + club * 16, true);
+    const last = iv.getInt32(8 + club * 16, true);
+    for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
+      if (hv.getInt32(o, true) === comp && hv.getInt16(o + 4, true) === year) {
+        return { pos: hv.getInt8(o + 6) + 1, club, clubName: this.clubName(club), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
+          l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) };
+      }
+      if (o === last) break;
+      o = hv.getInt32(o + 0x15, true);
+    }
+    return null;
+  }
+
   // The final table of a league season, by position: [{ pos, club, clubName, p, w, d, l, gf, ga, pts }].
   table(comp, year) {
-    const f = this.game.file, idx = f.read('club history.dat'), hist = f.read('club league history.tmp');
-    const iv = dvOf(idx), hv = dvOf(hist), clubs = iv.getInt32(0, true), rows = [];
-    for (let c = 0; c < clubs && 4 + c * 16 + 8 <= idx.length; c++) {
-      let o = iv.getInt32(4 + c * 16, true);
-      const last = iv.getInt32(8 + c * 16, true);
-      for (let guard = 0; o >= 0 && o + LEAGUE_NODE <= hist.length && guard < 1000; guard++) {
-        if (hv.getInt32(o, true) === comp && hv.getInt16(o + 4, true) === year) {
-          rows.push({ pos: hv.getInt8(o + 6) + 1, club: c, clubName: this.clubName(c), p: hist[o + 0x0b], w: hist[o + 0x0c], d: hist[o + 0x0d],
-            l: hist[o + 0x0e], gf: hv.getInt16(o + 0x0f, true), ga: hv.getInt16(o + 0x11, true), pts: hv.getInt16(o + 0x13, true) });
-          break;
-        }
-        if (o === last) break;
-        o = hv.getInt32(o + 0x15, true);
-      }
-    }
+    const idx = this.game.file.read('club history.dat'), clubs = dvOf(idx).getInt32(0, true), rows = [];
+    for (let c = 0; c < clubs && 4 + c * 16 + 8 <= idx.length; c++) { const row = this.leagueRow(c, comp, year); if (row) rows.push(row); }
     return rows.sort((a, b) => a.pos - b.pos);
   }
 

@@ -2670,6 +2670,15 @@ every season of the saves: a season finished in 2026 and one in 2024 look the sa
 a small ledger, so that next December's story counts only what a player achieved that year. No feature of its own: it
 shows nothing and takes nothing (no `features.js` key; the story that reads it will be one).
 
+- **Two careers of one name:** the key is the manager and the first season's year and club, which two careers can share.
+  `Career.mark` (8 hex digits, from the first finished season and its row in the final table) tells them apart: the career
+  that has the key carries it in `m`, another gets the key `<key>~<mark>`. A page or a server from before the marks (22
+  December 2026) keeps both and drops `m`, which the next look puts back. A ledger from before: the entry stays whole with
+  the career whose first season ended in the place kept there (with the same place, the first read); the other career gets
+  its own entry with the days its seasons had (`takeOldDays`, at this browser's first look and first merge with the
+  cloud), and a season both entries hold counts once (`careersOfYear`). A career with no finished season has no mark and
+  goes by the key. The light read takes the clubs' league rows for it (`club history.dat`, `club league history.tmp`).
+  A first season played again from an older save is another career, as in the Career diary.
 - **What it holds:** per career (manager and its first season's year and club: `yearSummary`'s key, so a copy of a
   career in another save counts once), each finished season (`<year>/<club>`) with the UTC day the page first saw it
   finished and its facts (club, league and place, trophies, record, biggest win and worst defeat, top scorer, player of
