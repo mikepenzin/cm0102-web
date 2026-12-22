@@ -70,6 +70,40 @@ test('a failed read writes nothing, and the feature counts as open', async () =>
   assert.equal(puts, 0);
 });
 
+// The preview and the main site share one store (review C232): the days of a new feature run on the main site.
+const memStore = (days) => {
+  const m = new Map(days ? [['early/features.json', Buffer.from(JSON.stringify(days))]] : []);
+  return { puts: 0, days: () => JSON.parse(m.get('early/features.json')?.toString() ?? 'null'), getBuffer: async (k) => m.get(k) ?? null, async put(k, b) { this.puts++; m.set(k, b); } };
+};
+test('the preview shows a new feature as early without starting its days; the main site starts them when it has it', async () => {
+  const store = memStore(), features = [{ key: 'diary', name: 'Diary' }];
+  const preview = createEarly({ s3: store, features, starts: false, now: () => Date.parse('2026-12-25T10:00:00Z') });
+  assert.deepEqual(await preview.early(), { diary: '2027-01-08' }, 'early, with the day it would have from today');
+  assert.deepEqual(await preview.opened(), {});
+  assert.deepEqual(await preview.waiting(), ['diary']);
+  assert.equal(store.puts, 0, 'nothing written');
+  const later = createEarly({ s3: store, features, starts: false, now: () => Date.parse('2027-01-20T10:00:00Z') });
+  assert.deepEqual(await later.early(), { diary: '2027-02-03' }, 'weeks on the preview only: still early');
+  const main = createEarly({ s3: store, features, now: () => Date.parse('2027-01-20T12:00:00Z') });
+  assert.deepEqual(await main.early(), { diary: '2027-02-03' });
+  assert.deepEqual(store.days(), { diary: '2027-02-03' }, 'the main site starts the 14 days');
+  assert.deepEqual(await main.waiting(), []);
+  const after = createEarly({ s3: store, features, starts: false, now: () => Date.parse('2027-01-25T12:00:00Z') });
+  assert.deepEqual(await after.early(), { diary: '2027-02-03' }, 'the preview then has the main site\'s day');
+  assert.deepEqual(await after.waiting(), []);
+});
+
+test('the preview leaves the days already running as they are, and an admin\'s change there writes that feature\'s day only', async () => {
+  const store = memStore({ old: '2026-12-30', gone: '2026-12-01' });
+  const features = [{ key: 'old', name: 'Old' }, { key: 'gone', name: 'Gone' }, { key: 'diary', name: 'Diary' }, { key: 'other', name: 'Other' }];
+  const preview = createEarly({ s3: store, features, starts: false, now: () => Date.parse('2026-12-25T10:00:00Z') });
+  assert.deepEqual(await preview.early(), { old: '2026-12-30', diary: '2027-01-08', other: '2027-01-08' });
+  assert.equal(store.puts, 0);
+  assert.equal((await preview.set('diary', '2027-01-16')).diary, '2027-01-16');
+  assert.deepEqual(store.days(), { old: '2026-12-30', gone: '2026-12-01', diary: '2027-01-16' }, 'not the other new one');
+  assert.deepEqual(await preview.waiting(), ['other']);
+});
+
 test('/api/me says what is early, signed in or not; the admin routes change a day', async () => {
   const features = [{ key: 'scout2', name: 'Scout 2' }];
   const early = createEarly({ s3, features });
@@ -111,6 +145,17 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
     server.close();
     bare.close();
   }
+});
+
+test('the preview\'s admin page is told that a new feature\'s days have not started', async () => {
+  const early = createEarly({ s3: memStore({ old: '2099-01-01' }), features: [{ key: 'old', name: 'Old' }, { key: 'diary', name: 'Diary' }], starts: false });
+  const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), early, stats: createStats(), adminToken: ADMIN });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const got = await (await fetch(`http://127.0.0.1:${server.address().port}/api/admin/early`, { headers: { authorization: `Bearer ${ADMIN}` } })).json();
+    assert.deepEqual(got.features, [{ key: 'old', name: 'Old', day: '2099-01-01', early: true },
+      { key: 'diary', name: 'Diary', day: addDays(todayUTC(), 14), early: true, waiting: true }]);
+  } finally { server.close(); }
 });
 
 test('the page helper: open, early for a Club Legend, locked for everyone else', () => {
