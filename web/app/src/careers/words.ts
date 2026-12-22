@@ -78,7 +78,7 @@ export function facts(s: Season): string[] {
   const noResults = 'unread' in r, noPlayers = unread(s.topScorer);
   if ('value' in r) {
     const v = r.value, record = [tn(v.w, { one: '{n} won', other: '{n} won' }), tn(v.d, { one: '{n} drawn', other: '{n} drawn' }), tn(v.l, { one: '{n} lost', other: '{n} lost' })].join(', ');
-    out.push(r.again ? t('{record} (may have changed since)', { record }) : v.over ? record : t('{record} (read before the season was over)', { record }));
+    out.push(!v.over ? t('{record} (read before the season was over)', { record }) : r.again ? t('{record} (may have changed since)', { record }) : record);
   } else if ('none' in r) out.push(t('Results and cups are no longer in the save'));
   if (noResults && noPlayers) out.push(s.save ? t('Results and players not read yet') : t("The save went before the diary read this season's results and players."));
   else if (noResults) out.push(s.save ? t('Results not read yet') : t("The save went before the diary read this season's results."));
