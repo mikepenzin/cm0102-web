@@ -151,10 +151,10 @@ test('a fixed cause that comes back: one notice, of two servers, for a cause and
   const again = { ...crash('0051cb90', 1, B), release: '2'.repeat(12) };
   await c.report(again, null);
   assert.equal(n1.sent.length + n2.sent.length, 0, 'the server that took it has no webhook');
-  await Promise.all([a.report(again, null), b.report(again, null), a.flush(), b.flush()]);
+  await Promise.all([a.report(again, null), b.report(again, null), a.tick(), b.tick()]);
   assert.equal(n1.sent.length + n2.sent.length, 1, 'one');
   assert.match([...n1.sent, ...n2.sent][0], /a fixed error came back: Crash, unreachable, in 0x51cb90\. On the site, in version 222222222222\./);
-  for (let i = 0; i < 3; i++) { clock.h++; await a.report(again, null); await b.flush(); }
+  for (let i = 0; i < 3; i++) { clock.h++; await a.report(again, null); await b.tick(); }
   assert.equal(n1.sent.length + n2.sent.length, 1, 'more reports: no more notices');
   // Said to be fixed once more, and back in the same version: told already. In a later one: a new notice.
   const id = (await a.causes()).find((x) => x.kind === 'crash').id;
@@ -173,7 +173,7 @@ test('a fixed cause that comes back: one notice, of two servers, for a cause and
   assert.doesNotMatch(all.join(' '), /Mum|12345678|22345678/);
 });
 
-test('a report the other server took, one of before the causes: it opens the cause here at the next flush', async () => {
+test('a report the other server took, one of before the causes: it opens the cause here a little later', async () => {
   const store = versionedStore(), clock = { h: 0 }, n = notices(), { s } = site(store, clock, version(1, 0), { notifyBack: n });
   await s.noteVersion();
   await s.report(crash(), null);
@@ -185,7 +185,7 @@ test('a report the other server took, one of before the causes: it opens the cau
   d.reports.unshift({ at, id: `a:${B}`, message: body.message, engine: body.engine, browser: 'x', key });
   await store.put('stats/stats.json', Buffer.from(JSON.stringify(d)));
   clock.h = 3; await s.report(crash('00401000'), null); await s.flush();        // the merge brings it
-  clock.h = 4; await s.flush();
+  clock.h = 4; await s.tick();
   const c = (await s.causes()).find((x) => /51cb90/.test(x.label));
   assert.deepEqual([c.state, c.back, n.sent.length], ['open', true, 1]);
 });
@@ -202,17 +202,25 @@ test('the preview: its own version and the main site\'s, which may be of before 
   assert.deepEqual((await p.versionList()).map((v) => [v.release[0], v.runs]).sort(), [['1', ['live']], ['2', ['preview']]]);
   assert.equal(JSON.parse(store.m.get('reports/causes.json'))[id].history[0].fix.release, '1'.repeat(12));
   clock.h = 7; await p.setCause(id, 'fixed', 'x', 'preview');
-  clock.h = 8; main = version(2, 5); await p.flush();           // promoted
+  clock.h = 8; main = version(2, 5); await p.tick();            // promoted
   clock.h = 9;
   assert.deepEqual((await p.versionList())[0].runs, ['live', 'preview']);
   const live = site(store, clock, version(2, 5)).s;
   await live.report({ ...crash('0051cb90', 5, B), release: '2'.repeat(12) }, null);
   assert.equal((await live.causes())[0].back, true, 'the fix is live now');
   // The main site does not answer: the rest goes on.
-  const q = site(versionedStore(), clock, version(2, 5), { tag: { channel: 'preview' }, mainVersion: async () => { throw new Error('504'); } }).s;
+  const down = versionedStore(), q = site(down, clock, version(2, 5), { tag: { channel: 'preview' }, mainVersion: async () => { throw new Error('504'); } }).s;
   await q.report(crash(), null);
-  assert.equal(await q.flush(), true);
+  await q.tick();
+  assert.equal(JSON.parse(down.m.get('stats/stats.json')).reports.length, 1);
   assert.equal((await q.setCause((await q.causes())[0].id, 'fixed', 'x', 'live')).status, 400);
+});
+
+test('a server that stops writes its statistics and asks nobody', async () => {
+  const store = versionedStore(), { s } = site(store, { h: 0 }, version(2, 0), { tag: { channel: 'preview' }, mainVersion: () => new Promise(() => {}) });
+  await s.report(crash(), null);
+  await s.stop();
+  assert.equal(JSON.parse(store.m.get('stats/stats.json')).reports.length, 1);
 });
 
 test('20 sent reports a person a day: an account, a browser, and without an id an address, kept in memory only', async () => {

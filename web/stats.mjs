@@ -998,9 +998,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 
   async function flush() {
     await noteVersion();
-    await noteMain();
     await pruneReports(now());
-    await reopenOthers().catch((e) => log(`stats: the causes were not looked at: ${e.message}`));
     if (!dirty || !store) return false;
     const t = now();
     rollDay(t);
@@ -1093,10 +1091,16 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     };
   }
 
+  // Every flushMs. What asks another site or tells the developer is not in flush: a server that stops only writes.
+  async function tick() {
+    await noteMain();
+    await flush();
+    await reopenOthers().catch((e) => log(`stats: the causes were not looked at: ${e.message}`));
+  }
   function start() {
     if (!store || timer) return;
     noteVersion().then(() => noteMain());
-    timer = setInterval(() => { flush(); }, flushMs);
+    timer = setInterval(() => { tick().catch((e) => log(`stats: ${e.message}`)); }, flushMs);
     timer.unref?.();
   }
   // The statistics first: Fly gives a machine that stops a few seconds. Then the notices still waiting for a save, for
@@ -1108,7 +1112,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 
