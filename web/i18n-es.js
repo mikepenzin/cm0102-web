@@ -1849,4 +1849,7 @@ export default {
   "Positions in tactics": "Posiciones en la táctica",
   "Each player's position in every view of the tactics screen. Off by default.": "La posición de cada jugador en todas las vistas de la pantalla de táctica. Desactivado por defecto.",
   "In every view of the tactics screen; when it opens next": "En todas las vistas de la pantalla de táctica; la próxima vez que se abra",
+  "Scores in the middle": "Marcador en el centro",
+  "The two scores of a match side by side, between the names of the teams. Off by default.": "Los goles de los dos equipos juntos, entre sus nombres. Desactivado por defecto.",
+  "When a match screen opens next": "La próxima vez que se abra una pantalla de partido",
 };

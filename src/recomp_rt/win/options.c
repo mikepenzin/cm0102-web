@@ -159,6 +159,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each build of the tactics screen (columns.c). */
     [OPT_TACTICS_POSITIONS] = {"tactics_positions", KIND_SWITCH, "off", NULL,
         "tactics_positions = on shows each player's position(s) on the tactics screen in every entry of its View menu (Goals, Form, Average Rating, Passing, Tackling and the rest), between his name and the value; off shows them in Position(s), and where match_columns shows them. The game itself plays the same."},
+    /* Read at each build of the match screen and of a past match's screen (scoreboard.c). */
+    [OPT_MIDDLE_SCORES] = {"middle_scores", KIND_SWITCH, "off", NULL,
+        "middle_scores = on puts the two scores at the top of the match screens side by side in the middle, between the names of the teams; off keeps each score at the right end of its team's name, as the original. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

@@ -1849,4 +1849,7 @@ export default {
   "Positions in tactics": "Posities bij de tactiek",
   "Each player's position in every view of the tactics screen. Off by default.": "De positie van elke speler in elke weergave van het tactiekscherm. Standaard uit.",
   "In every view of the tactics screen; when it opens next": "In elke weergave van het tactiekscherm; als het weer opent",
+  "Scores in the middle": "Stand in het midden",
+  "The two scores of a match side by side, between the names of the teams. Off by default.": "De doelpunten van beide teams naast elkaar, tussen hun namen. Standaard uit.",
+  "When a match screen opens next": "Als er weer een wedstrijdscherm opent",
 };

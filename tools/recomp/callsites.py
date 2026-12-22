@@ -41,6 +41,22 @@ CALL_SITES = {
     "tactics_status": (0x89E01A, 0x8AADB0),
     # Match columns (#23): the Player Ratings area of the match screen 0x722ed0, 16 columns.
     "ratings_area": (0x722FA3, 0x55FBA0),
+    # Scores in the middle (scoreboard.c): the boxes of the teams' names and scores, the links over the names and the
+    # aggregate score, in the match screen build 0x718e90 and the past match's 0x71b630.
+    "score_home_name": (0x7190DF, 0x803FD0),
+    "score_home_link": (0x719106, 0x804030),
+    "score_home": (0x719170, 0x803FD0),
+    "score_away_name": (0x71921E, 0x803FD0),
+    "score_away_link": (0x719248, 0x804030),
+    "score_away": (0x7192B4, 0x803FD0),
+    "score_aggregate": (0x719329, 0x803FD0),
+    "past_home_name": (0x71B969, 0x803FD0),
+    "past_home_link": (0x71B98E, 0x804030),
+    "past_home": (0x71B9F9, 0x803FD0),
+    "past_away_name": (0x71BA5C, 0x803FD0),
+    "past_away_link": (0x71BA84, 0x804030),
+    "past_away": (0x71BAF1, 0x803FD0),
+    "past_aggregate": (0x71BB3C, 0x803FD0),
     # Data set choice (#39): the menu builder call of the Setup Game build 0x81bab0, with 9 items.
     "setup_menu": (0x81BCC5, 0x5ED300),
     # Setup Game menu B (0.6.0, Max's play test): the sub-heading "Setup Game" of the build 0x81bab0. The

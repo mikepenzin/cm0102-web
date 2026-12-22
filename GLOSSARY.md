@@ -490,6 +490,10 @@ _Avoid_: re-offer, renegotiate, contract edit
 Option `tactics_positions`: the tactics screen shows each player's positions in every entry of its View menu, between his name and the value. Without it they are in Position(s), and where `match_columns` shows them. Off by default. The row is "Tactics view" in the desktop's Options box.
 _Avoid_: tactics view positions, position column
 
+**Scores in the middle**:
+Option `middle_scores`: the two scores at the top of the match screens stand side by side between the names of the teams, instead of each at the right end of its team's name. Off by default. The row is "Middle scores" in the desktop's Options box.
+_Avoid_: scoreboard style, scoreboard look
+
 **Hidden value**:
 A player value in the data that no screen of the original shows, such as current ability or potential ability. No feature shows it or feeds it into a shown number.
 _Avoid_: secret attribute, intrinsic (for the whole set)

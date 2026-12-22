@@ -1849,4 +1849,7 @@ export default {
   "Positions in tactics": "Positioner på taktikskærmen",
   "Each player's position in every view of the tactics screen. Off by default.": "Hver spillers position i alle visninger af taktikskærmen. Slået fra som standard.",
   "In every view of the tactics screen; when it opens next": "I alle visninger af taktikskærmen; næste gang den åbnes",
+  "Scores in the middle": "Resultatet i midten",
+  "The two scores of a match side by side, between the names of the teams. Off by default.": "Kampens to måltal side om side, mellem holdenes navne. Slået fra som standard.",
+  "When a match screen opens next": "Næste gang en kampskærm åbnes",
 };

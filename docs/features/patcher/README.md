@@ -36,7 +36,7 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 | [no-comparison-question](no-comparison-question/README.md) | no "are you sure" when a player is set as the first or second player of a comparison |
 | [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m |
 | [future-line-transparent](future-line-transparent/README.md) | a player's Future section: a line naming another person no longer sits on a dark block |
-| [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen |
+| [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen (done: option `middle_scores`) |
 | [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 |
 | [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) |
 | [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer |

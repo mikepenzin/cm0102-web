@@ -251,7 +251,7 @@ def with_set_keep(env):
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
-                 "squad_size_limit,contract_back,quick_result_button,tactics_positions")
+                 "squad_size_limit,contract_back,quick_result_button,tactics_positions,middle_scores")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -266,7 +266,7 @@ SAME_SAVE_RUNS = [
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
-             "quick_result_button": "off", "tactics_positions": "off"}),
+             "quick_result_button": "off", "tactics_positions": "off", "middle_scores": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -331,6 +331,8 @@ SAME_SAVE_RUNS = [
     ("quick-result-off", {"faster_days": "off", "quick_result_button": "off"}),
     ("tactics-positions-on", {"faster_days": "off", "tactics_positions": "on"}),
     ("tactics-positions-off", {"faster_days": "off", "tactics_positions": "off"}),
+    ("middle-scores-on", {"faster_days": "off", "middle_scores": "on"}),
+    ("middle-scores-off", {"faster_days": "off", "middle_scores": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -542,6 +544,8 @@ MATCH_RUNS = [
     ("quick-result-off", {"quick_result_button": "off"}),
     ("tactics-positions-on", {"tactics_positions": "on"}),
     ("tactics-positions-off", {"tactics_positions": "off"}),
+    ("middle-scores-on", {"middle_scores": "on"}),
+    ("middle-scores-off", {"middle_scores": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),
