@@ -975,6 +975,10 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
   only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
   (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
+  Only the main site does (review C232): the preview shares the store, so there a new key shows as early, with the day it
+  would have from today, and nothing is written (`createEarly({ starts: false })`); its 14 days start when the main site
+  first runs a build with it. The preview's admin page says so beside it (`waiting`); a day set there is written, for both
+  sites. Days already in the store are the same on both.
 - The admin page's **Early access** tab lists the features and the databases still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
