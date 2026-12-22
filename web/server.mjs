@@ -408,7 +408,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
     }
     const body = await readJson(req, 1024);
-    const r = await draw.admin(String(body.action ?? ''), body.month ?? null);
+    const r = await draw.admin(String(body.action ?? ''), body.month ?? null, body.sub ?? null);
     json(res, r.status ?? 200, r);
     return;
   }

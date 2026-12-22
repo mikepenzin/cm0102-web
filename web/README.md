@@ -1948,6 +1948,9 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
   the admin's Draw tab shows them with the winner's level now (paying or not).
 - **A test email.** `fly ssh console -C "node web/mailtest.mjs you@example.com [lang] [reminder]"` sends the winner's
   email (or the reminder) as a draw would, "[Test]" in its subject, by Resend with the app's key.
+- **An entry whose account is deleted** (one deleted on the preview before 22 December 2026 stayed) is marked "account
+  deleted" in the admin's Draw tab, with a count and Remove (`remove-entry`: the server looks the account up again and
+  removes only the entry of one that is gone). When the accounts cannot be read, none is marked, and the tab says so.
 - **The admin's Draw tab.** On / Paused, Skip a month, Draw now (a finished month from the first one on), past draws,
   the entries (email, news, joined), new accounts a month. Routes: `/api/draw` (the banner's state),
   `/api/draw/join`, `/api/draw/leave`, `/api/draw/use`, `/api/admin/draw`.

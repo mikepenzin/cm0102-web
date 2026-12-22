@@ -1577,6 +1577,7 @@ function renderDraw() {
     <td data-label="Drawn" class="small muted" title="${esc(x.hash ?? '')}">${esc((x.at ?? '').slice(0, 16).replace('T', ' '))} · ${esc(x.by ?? '')}</td></tr>`;
   const months = Object.entries(d.newAccounts ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 12);
   const winners = d.draws.filter((x) => x.winner), paying = winners.filter((x) => x.plan?.paidLevel).length;
+  const gone = d.entries.filter((e) => e.gone).length;
   $('view-draw').innerHTML = `<div class="panel"><h2>The monthly draw ${d.paused ? '<span class="warn">Paused</span>' : '<span class="good">On</span>'}</h2>
     <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, among everyone in it. Next: the ${esc(drawName(due))}, on ${esc(d.drawOn)}.
       Emails ${d.mailOn ? 'by Resend' : '<span class="warn">off (RESEND_API_KEY)</span>'}. <a href="/draw-rules" target="_blank">The rules</a></p>
@@ -1589,9 +1590,21 @@ function renderDraw() {
       <p class="small muted" style="margin:0 0 10px">${winners.length ? `${num(paying)} of ${num(winners.length)} winners pay now.` : 'No winner yet.'} Use: the winner's prize month, counted by the server.</p>
       ${d.draws.length ? `<table class="stack"><thead><tr><th>Month</th><th>Winner</th><th class="num">Entries</th><th>Prize</th><th>Use</th><th>Now</th><th>Drawn</th></tr></thead><tbody>${d.draws.map(drawRow).join('')}</tbody></table>` : '<p class="empty">No draw yet.</p>'}</div>
     <div class="panel"><h2>In the draw <span class="count">${d.entries.length}</span></h2>
+      ${gone ? `<p class="small" style="margin:0 0 10px"><span class="warn">${gone === 1 ? '1 entry of a deleted account' : `${num(gone)} entries of deleted accounts`}</span>: never drawn and sent no email, but the email address and the name are still kept. Remove deletes them.</p>`
+        : d.accountsRead === false && d.entries.length ? '<p class="small muted" style="margin:0 0 10px">The accounts could not be read now, so an entry of a deleted account is not marked.</p>' : ''}
       ${d.entries.length ? `<table class="stack"><thead><tr><th>Player</th><th>News</th><th>Joined</th></tr></thead><tbody>${d.entries.map((e) => `<tr>
-        <td>${esc(e.email ?? '')}<div class="sub small muted">${esc(e.shown)}</div></td>        <td data-label="News">${e.news ? 'yes' : 'no'}</td><td data-label="Joined">${esc((e.joined ?? '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No one has joined yet.</p>'}</div>
+        <td>${esc(e.email ?? '')}<div class="sub small muted">${esc(e.shown)}</div>${e.gone ? `<div class="sub small"><span class="warn">account deleted</span> <button class="small" data-draw-remove="${esc(e.sub)}">Remove</button></div>` : ''}</td>        <td data-label="News">${e.news ? 'yes' : 'no'}</td><td data-label="Joined">${esc((e.joined ?? '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No one has joined yet.</p>'}</div>
     <div class="panel"><h2>New accounts a month</h2>${months.length ? `<table class="stack"><tbody>${months.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="num">${num(n)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">–</p>'}</div>`;
+  $('view-draw').querySelectorAll('[data-draw-remove]').forEach((b) => {
+    b.onclick = async () => {
+      const sub = b.dataset.drawRemove, e = d.entries.find((x) => x.sub === sub);
+      if (!confirm(`Remove the entry of ${e?.email || e?.shown || 'this player'}? The account is deleted. The email address and the name go from the draw for good.`)) return;
+      b.disabled = true;
+      const r = await fetch('/api/admin/draw', { method: 'POST', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ action: 'remove-entry', sub }) }).catch(() => null);
+      if (!r?.ok) alert(`Not removed: ${(await r?.json().catch(() => null))?.error ?? (r ? `HTTP ${r.status}` : 'the server did not answer')}`);
+      await loadDraw();
+    };
+  });
   $('view-draw').querySelectorAll('[data-draw-act]').forEach((b) => {
     b.onclick = async () => {
       const action = b.dataset.drawAct, month = b.dataset.month ?? null;
