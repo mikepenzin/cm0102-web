@@ -984,6 +984,7 @@ try {
     await p.click('#account-open');
     await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
     const text = await p.textContent('#account-body');
+    check('no careers in the cloud: Account has no word of them', !/career|diary/i.test(await p.textContent('#account-body .kept')));
     check('only tactics and a data set: Account names them (no "0 saves"), a Download each, and Download all',
       /2 tactics are still in the cloud/.test(text) && /1 data set is still in the cloud/.test(text) && !/\b0 saves?\b/.test(text)
       && await p.locator('#account-body [data-kept-save]').count() === 2 && await p.locator('#account-kept-all').count() === 1, text.slice(0, 500));
@@ -1004,6 +1005,33 @@ try {
       (await fetch('/api/datasets/My%202002?file=1', { method: 'DELETE', headers: { 'x-cm': '1' } })).status]);
     check('read only: no sync, no write, no removal of tactics or data sets', st.join() === '403,403,403,403', st.join());
     check('and they are all still in the cloud', Boolean(await s3.head('tactics/7400002.json')) && Boolean(await s3.head(`sets/7400002/${Buffer.from('My 2002').toString('base64url')}.zip`)));
+    await fctx.close();
+  }
+
+  // ---- A former member with careers of the Career diary left in the cloud (careerfiles.mjs): counted, one download; none, no word ----
+  {
+    const fctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await fctx.newPage();
+    p.on('pageerror', (e) => errors.push(`former careers: ${e.message}`));
+    google.user = { sub: '7400004', email: 'former-careers@example.com', email_verified: true, name: 'Former Careers' };
+    const rec = (n, more) => ({ v: 1, id: String(n).padStart(24, '0'), place: 0, life: 0, name: `Manager ${n}`, s: {}, ...more });
+    for (const r of [rec(1), rec(2), rec(3, { gone: 5, name: undefined, s: undefined, keys: [] })]) await s3.put(`careers/7400004/${r.id}.json`, Buffer.from(JSON.stringify(r)), { type: 'application/json' });
+    await s3.put('cloudend/7400004.json', Buffer.from(JSON.stringify({ seen: '2026-12-29T00:00:00Z', told: '2026-12-29T01:00:00Z', deleteAfter: '2027-01-12T01:00:00.000Z' })), { type: 'application/json' });
+    await p.goto(BASE);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-signin');
+    await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+    await p.waitForSelector('#go');
+    await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
+    const text = await p.textContent('#account-body');
+    check('only careers: Account counts them (not the removed one) with their day, and one Download', /2 careers of your diary are still in the cloud/.test(text)
+      && /can be deleted from/.test(text) && !/\b0 /.test(text) && await p.locator('#account-body [data-kept-save]').count() === 1, text.slice(0, 500));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }).catch(() => null), p.locator('#account-body [data-kept-save]').first().click({ timeout: 5000 }).catch(() => {})]);
+    const got = dl && JSON.parse(readFileSync(await dl.path(), 'utf8'));
+    check('the careers download as one file, as they are kept', dl?.suggestedFilename() === 'Careers.json' && got.careers.map((c) => c.name).join() === 'Manager 1,Manager 2', JSON.stringify(got));
     await fctx.close();
   }
 

@@ -1846,4 +1846,11 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Väntar på steg 2: din inbjudan skickad (Kopiera eller Dela).",
   "Waits for step 1: your friend's code.": "Väntar på steg 1: din väns kod.",
   "Waits for step 2: Join from the PC game.": "Väntar på steg 2: Var med från PC-spelet.",
+  "The careers of your diary download in one file.": "Karriärerna i din dagbok laddas ner som en fil.",
+  "The careers in the cloud did not load.": "Karriärerna i molnet laddades inte.",
+  "{n} career of your diary is still in the cloud: download it to keep it.": {"one":"{n} karriär i din dagbok finns kvar i molnet: ladda ner den för att behålla den.","other":"{n} karriärer i din dagbok finns kvar i molnet: ladda ner dem för att behålla dem."},
+  "{n} career, as one file": {"one":"{n} karriär, som en fil","other":"{n} karriärer, som en fil"},
+  "The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.": "Karriärerna i din dagbok finns också i molnet till dess: Konto laddar ner dem som en fil. De i dina webbläsare finns kvar som de är.",
+  "The careers of your diary download from Account in one file. The ones in your browsers stay as they are.": "Karriärerna i din dagbok laddas ner från Konto som en fil. De i dina webbläsare finns kvar som de är.",
+  "{n} career of your diary": {"one":"{n} karriär i din dagbok","other":"{n} karriärer i din dagbok"},
 };
