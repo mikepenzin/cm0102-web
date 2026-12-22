@@ -47,7 +47,11 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
   let app = null;                                      // the loading of the app: once, and again after a failure
   let now = null;                                      // the opening on screen: { dialog, host, off, ended, fail }
   // Each opening takes away only its own: a dialog's close event comes late, when it may be open again.
-  const end = (it) => { it.ended = true; it.off?.(); if (now === it) now = null; };
+  const end = (it) => {
+    it.ended = true;
+    if (now === it) now = null;
+    try { it.off?.(); } catch (err) { page.log(`page: an Angular screen broke as it closed: ${err?.message ?? err}`); }
+  };
 
   for (const dialog of new Set([...doc.querySelectorAll('dialog [data-app]')].map((h) => h.closest('dialog')))) {
     dialog.addEventListener('close', () => { if (!dialog.open && now?.dialog === dialog) end(now); });
@@ -95,8 +99,9 @@ export function mountAppScreens({ info, page, onFail, onNewer = () => {}, doc = 
     host.setAttribute('aria-busy', 'true');
     try {
       const { openScreen } = await ready(name);
-      const off = await openScreen(name, host, page, data);
-      if (it.ended) off(); else it.off = off;
+      const off = await openScreen(name, host, page, data, () => it.ended);
+      it.off = off;
+      if (it.ended) end(it);
     } catch (err) {
       if (!it.ended) await failed(it, err);
     }

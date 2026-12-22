@@ -38,6 +38,35 @@ export function appSources(web = WEB) {
     .map((f) => ({ name: `app/src/${f}`, text: readFileSync(join(src, f), 'utf8').replace(/^\s*\/\/.*$/gm, '') }));
 }
 
+// The end of the expression that starts at i: the first comma or closing bracket outside its own brackets and strings.
+function endOf(code, i) {
+  const open = new RegExp(String.raw`(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\`(?:[^\`\\]|\\.)*\`)|[([{]|[)\]},;]`, 'g');
+  open.lastIndex = i;
+  for (let depth = 0, m; (m = open.exec(code));) {
+    if (/^[([{]/.test(m[0])) depth++;
+    else if (/^[)\]}]/.test(m[0])) { if (!depth--) return m.index; }
+    else if (/^[,;]/.test(m[0]) && !depth) return m.index;
+  }
+  return code.length;
+}
+
+// The calls of t and tn in an Angular source whose English stringsOf and pluralsOf do not read, so that no table would
+// have it: a choice, a joined text or a variable in t(), a count with a comma or the forms the other way round in tn();
+// and t or tn under another name, which nothing here would find. ['line: the call'].
+export function missedCalls(text) {
+  const out = [], line = (i) => text.slice(0, i).split('\n').length;
+  const read = { t: new RegExp(String.raw`t\(\s*(?:${LIT})\s*[,)]`, 'y'), tn: new RegExp(String.raw`tn\([^,]+,\s*\{\s*one:\s*(?:${LIT})\s*,\s*other:\s*(?:${LIT})\s*,?\s*\}`, 'y') };
+  for (const m of text.matchAll(/(?<![\w$])(tn?)\(/g)) {
+    read[m[1]].lastIndex = m.index;
+    if (read[m[1]].test(text)) continue;
+    let end = m.index + m[0].length;
+    while (text[end = endOf(text, end)] === ',') end++;
+    out.push(`${line(m.index)}: ${norm(text.slice(m.index, end + 1))}`);
+  }
+  for (const m of text.matchAll(/(?<![\w$.])(?:tn?\s+as\s+\w+|(?!(?:t|tn)\b)\w+\s*=\s*tn?(?=\s*[;,\n]))/g)) out.push(`${line(m.index)}: ${norm(m[0])}`);
+  return out;
+}
+
 // The English a player would read in an Angular source that goes through neither t nor tn: words between tags, in the
 // attributes that are read (READ, and Material's label), and string literals in {{ }} or in a binding of such an
 // attribute; in a script also a toast's text and a question's words (web/app/src/ask.ts). It looks at the writing only:
@@ -45,10 +74,13 @@ export function appSources(web = WEB) {
 const READ = String.raw`(?:aria-label|title|placeholder|alt|label)`;
 export function bareEnglish(text, name) {
   const out = [], word = (s) => /\p{L}/u.test(s);
+  // A text with ${…} counts for the words around them.
+  const words = (s) => word(s.replace(/\$\{[^}]*\}/g, ''));
+  const ANY = LIT.replace('\\\\$', '\\\\');
   const literals = (code) => {
     const rest = code.replace(new RegExp(String.raw`\btn?\((?:${LIT}|[^()'"\`]|\((?:${LIT}|[^()'"\`])*\))*\)`, 'g'), '');
     // A literal handed to a function or compared with something is no text; the rest is what is shown.
-    for (const m of rest.matchAll(new RegExp(String.raw`(?:^|[?:|&+]\s*|\(\s*(?=[^)]*\?))\s*(?:${LIT})`, 'g'))) if (word(litOf(m, 1))) out.push(litOf(m, 1));
+    for (const m of rest.matchAll(new RegExp(String.raw`(?:^|[?:|&+]\s*|\(\s*(?=[^)]*\?))\s*(?:${ANY})`, 'g'))) if (words(litOf(m, 1))) out.push(litOf(m, 1));
   };
   const template = (html) => {
     const left = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\{([\s\S]*?)\}\}/g, (_, code) => { literals(code.trim()); return ''; });
@@ -65,7 +97,7 @@ export function bareEnglish(text, name) {
   if (name.endsWith('.html')) { template(text); return out; }
   for (const m of text.matchAll(new RegExp(String.raw`\btemplate:\s*(?:${LIT})`, 'g'))) template(litOf(m, 1));
   const code = text.replace(new RegExp(String.raw`\btemplate:\s*(?:${LIT})`, 'g'), '');
-  for (const m of code.matchAll(/(?:\btoast\(|\b(?:title|text|yes|no):)\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) if (word(m[1] ?? m[2] ?? m[3])) out.push(m[1] ?? m[2] ?? m[3]);
+  for (const m of code.matchAll(/\btoast\(|\b(?:title|text|yes|no):/g)) literals(code.slice(m.index + m[0].length, endOf(code, m.index + m[0].length)).trim());
   return out;
 }
 

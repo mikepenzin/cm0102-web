@@ -23,6 +23,7 @@
             "sourceMap": false,
             "optimization": true,
             "inlineStyleLanguage": "scss",
+            "define": { "CM_BUILD": "'dev'" },
             "externalDependencies": ["/i18n.js"]
           },
           "configurations": {

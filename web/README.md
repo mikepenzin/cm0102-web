@@ -975,6 +975,10 @@ out) and Become a Club Legend (the membership page); a Club Legend sees an **Ear
   (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
   only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
   (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
+  Only the main site does (review C232): the preview shares the store, so there a new key shows as early, with the day it
+  would have from today, and nothing is written (`createEarly({ starts: false })`); its 14 days start when the main site
+  first runs a build with it. The preview's admin page says so beside it (`waiting`); a day set there is written, for both
+  sites. Days already in the store are the same on both.
 - The admin page's **Early access** tab lists the features and the databases still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
@@ -1528,7 +1532,8 @@ Angular is fetched before the game runs.
   stops without it. There is no `zone.js`: it would wrap every timer and promise of the page, the engine's too.
 - **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
   `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
-  same source gives the same bytes. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
+  same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
+  build gives it another name. `--check` builds into `web/app/dist-check` with a sample screen for the browser checks
   (`src/extra.check.ts`), which is never on a site.
 - **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
 - **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
