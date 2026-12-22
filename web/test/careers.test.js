@@ -13,7 +13,11 @@ import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { careerView, cleanCareer, MAX_ACCOUNT, removeCareer, sameCareer, setNote } from '../diary.js';
 import { fakeGoogle, fakeS3 } from './fakes.mjs';
-import { careerOf } from './diary-fake.mjs';
+import { careerOf, look, season } from './diary-fake.mjs';
+import { createDiary } from '../diarybook.js';
+import { createDiaryStore } from '../diarystore.js';
+import { fakeIdb } from './idb-fake.mjs';
+import { memFS } from './memfs.mjs';
 
 let tmp, s3fake, google, s3;
 const sites = {}, servers = [], logs = [];
@@ -187,4 +191,42 @@ test('a career in the account shows the same as before it went there; the logs h
   await b.put(rec, 'none');
   assert.deepEqual(careerView(cleanCareer((await json(await b.get(`/api/careers/${rec.id}`))).career)), careerView(rec));
   assert.ok(!logs.some((l) => l.includes(rec.name) || l.includes(rec.id)));
+});
+
+// The page's own side (diarybook.js) against this server, nothing in between but the cookie.
+const pageOf = async (b, { idb = fakeIdb(), seasons = null } = {}) => {
+  const FS = memFS();
+  if (seasons) FS.writeFile('/user/a.sav', 'save');
+  const diary = createDiary({ FS, dir: '/user', log: (t) => logs.push(t), store: createDiaryStore({ idb }), wait: async () => {}, setTimer: () => 0, clearTimer: () => {},
+    storedBlob: async () => 'blob', readBlob: async () => 'blob', openReader: () => ({ look: async () => ({ g: 2010200, odd: [], places: [look(seasons)] }), end() {} }),
+    fetch: async (path, { method = 'GET', headers = {}, body } = {}) => (method === 'GET' ? b.get(path, headers) : b.send(method, path, body, { 'x-cm': '', ...headers })) });
+  await diary.setAccount(b.me.id, { cloud: b.me.cloud, since: b.me.since });
+  await diary.refresh();
+  return { diary, idb, b };
+};
+
+test('the page and the server together: two devices, a note on each, a removal, an account made anew, the switch off', async () => {
+  const seasons = [season(2001), season(2002, { seed: 1 })], one = await pageOf(await legend('520'), { seasons }), two = await pageOf(await legend('520'));
+  assert.deepEqual([one.diary.status().cloud, two.diary.status().cloud], ['on', 'on']);
+  const { id } = two.diary.list()[0], keys = two.diary.career(id).seasons.map((s) => s.key);
+  await one.diary.setNote(id, keys[0], 'from one'); await two.diary.setNote(id, keys[1], 'from two');
+  for (let i = 0; i < 3; i++) { await one.diary.sync(); await two.diary.sync(); }
+  for (const { diary } of [one, two]) assert.deepEqual(diary.career(id).seasons.map((s) => s.note?.text), ['from one', 'from two']);
+  const etag = async () => (await s3.list(`careers/520/`))[0].etag, was = await etag();
+  await one.diary.sync(); await two.diary.sync();
+  assert.equal(await etag(), was, 'nothing new: nothing written');
+  // Deleted, and made again by the same person: the page that knew the old one starts afresh.
+  const old = one.b.me.since;
+  assert.equal((await one.b.send('DELETE', '/api/account')).status, 204);
+  const again = await legend('520');
+  assert.notEqual(again.me.since, old);
+  const back = await pageOf(again, { idb: two.idb });
+  assert.deepEqual([back.diary.list(), (await s3.list('careers/520/')).length], [[], 0]);
+  // Removed on one device: a tombstone in the account, gone on the other.
+  const a = await pageOf(again, { seasons }), z = await pageOf(await legend('520'));
+  assert.equal(z.diary.list().length, 1);
+  await a.diary.remove(id); await a.diary.sync(); await z.diary.sync();
+  assert.deepEqual([z.diary.list(), (await s3.getBuffer(`careers/520/${id}.json`)).toString().includes('Hartley')], [[], false]);
+  const off = await pageOf(await legend('521', 'off'), { seasons });
+  assert.deepEqual([off.diary.status().cloud, off.diary.list().length, (await s3.list('careers/521/')).length], ['unavailable', 1, 0]);
 });
