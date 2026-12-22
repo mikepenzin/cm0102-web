@@ -60,13 +60,14 @@ The comparison (both the original's place and Team views) is our own screen (com
   path jumps to 0x40285b, and a failed allocation, 0x40282b). A game that takes one of them runs the patch's star code in
   the middle. It also changes one format of the profile only, so whether another screen's cell is wide enough was never
   looked at. Ours has no code in the game's image.
-- **The same game.** The first version wrote "***" into the label. The save after two days was then another one, and with
-  other digits too, but not with another colour. The text engine loads the picture of a character into the game's heap
-  when a screen first draws it (allocations from 0x5b1c57 and 0x5b1eee, called from 0x5e5b62: they were the only ones that
-  differed in a log of the heap), and the game's results depend on the layout of its heap
-  (docs/research/2026-10-15-attribute-groups.md). So the label keeps its number, the original draws it, and the runtime
-  puts back the pixels under it and paints the stars (attr_display.c). The original patch must change the game's results in
-  the same way.
+- **The same game.** The first version wrote "***" into the label. The save after two days then differed, and with
+  other digits too, but not with another colour. It differed in `fifa_rankings.dat`, `national_teams.dat` and
+  `transfer.dat` only: three of the five parts that depend on where the game's memory blocks sit (`LAYOUT_PARTS`,
+  smoke_run.py; docs/research/2026-10-15-attribute-groups.md), so no decision of the game was seen to change. The cause is
+  the text engine, which loads the picture of a character into the game's heap when a screen first draws it (allocations
+  from 0x5b1c57 and 0x5b1eee, called from 0x5e5b62: the only ones that differed in a log of the heap). The label now keeps
+  its number, the original draws it, and the runtime puts back the pixels under it and paints the stars
+  (attr_display.c), so the saves are equal in every byte.
 - **Stars.** 1 to 4 one star, 5 to 8 two, 9 to 12 three, 13 to 16 four, 17 and up five (`attr_stars`; values above 20
   too). The colour is the one of the highest value with as many stars, so it tells no more than the stars. The comparison's
   colours, polygon and table use the same rounded value.

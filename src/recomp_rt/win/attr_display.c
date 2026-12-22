@@ -2,8 +2,9 @@
  * docs/research/2026-12-22-patch-screens-1.md).
  *
  * Same game (Q152): the label keeps its number. The text engine loads the picture of a character into the game's heap when
- * a screen first draws it (0x5b1c57, 0x5b1eee, from 0x5e5b62), and the game's results depend on the layout of its heap: a
- * label with the text "***" gave another save after two days, and so did one with other digits. So the original draws its
+ * a screen first draws it (0x5b1c57, 0x5b1eee, from 0x5e5b62), and some bytes of a save depend on the layout of its heap: a
+ * label with the text "***" gave a save after two days that differed in three of the LAYOUT_PARTS (smoke_run.py), and so
+ * did one with other digits. So the original draws its
  * number as always, the runtime puts back the pixels that were there before, and then paints the stars, on the game's draw
  * surface, as star_players.c does. A mark is the display, the widget number and the widget's text; the display reset
  * 0x55f7c0 (names.c) forgets the marks of that display. */
