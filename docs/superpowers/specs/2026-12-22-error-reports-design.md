@@ -54,7 +54,7 @@ Today's code, read for this: `web/stats.mjs` (report, send, states, answers, err
 admin asks for the list: from its message, or, when the address is in the log only, from its file, at most 24 files a
 request; the result is kept in the entry. Nothing is read at a start, and 200 entries are done after a few looks.
 
-**Counts.** `stats.json` gets `causes: { id: { days, kind, label } }`, merged between machines as the day counts are,
+**Counts.** `stats.json` gets `causes: { id: { days } }` (kind and label come from the reports), merged between machines as the day counts are,
 so a count is right beyond the 200 listed. Days older than 90 go; at most 500 causes.
 
 ## 3. States, fixes and coming back
@@ -73,7 +73,8 @@ the time it was first seen, live and on the preview apart (their order differs).
 - *Has it* and newer than the decision: the cause opens again (`auto`, in the history, with the version). Reports
   covered before keep their state.
 - *Lacks it* (an old tab): takes the state Fixed. Nothing opens.
-- *Can't be told*, or fixed with no version: stays Fixed, marked "reported again", and the list shows it near the top.
+- *Can't be told*, or fixed with no version: stays Fixed, marked "reported again", and the admin page shows it
+  under Open too, so that it is seen.
 - No fix, No need to fix, Feature request, Ask Claude: a new report takes the cause's state.
 
 Every file is written with If-Match (`web/sharedfile.mjs`, the way the answers have today, for all four files): a
