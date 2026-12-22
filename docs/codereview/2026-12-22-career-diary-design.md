@@ -64,6 +64,9 @@ The year ledger's look moves to the new reader in S3, as you ask; S3 checks that
 The scripts are in docs/research/2026-12-22-career-diary-measure/. The stand-in saves are not (up to 510 MB): gen.mjs
 makes them. Its README says what the numbers leave out. Tests in S3.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The code is checked with S3.
+
 ## C230: a trophy moves to the next season when that season's edition ended in the same year; the diary then keeps it twice
 
 - Where: web/career.js:220-251 (`trophies`, on main today) and lines 158-165 of the design ("One exception makes
@@ -102,6 +105,11 @@ One change beyond your fix: a key of `res` is now a hash of the club's matches i
 out from them. So a trophy placed wrongly can no longer make a false second entry. A trophy that still can't be placed is
 left out and logged, and S2 counts them on a real save.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The fault is on main until S2, whose review closes it. Hashing the matches, not the trophies, is better than what I
+proposed. One gap in the rule: if point 3 leaves no run (a two-legged final whose winner lost the second match, twice in
+one year), go on with the runs of point 2.
+
 ## C231: opening a career reads all its players beside the running game, up to 181 MB, and on an iPhone nothing asks first
 
 - Where: lines 276 and 290-292.
@@ -120,6 +128,9 @@ Taken, both ways. On an iPhone or iPad with the game running, results and player
 your game first" (mockup iphone15/ask.png). Everywhere, three seasons at a time, each part kept before the next. A save of
 the game ends the read. S2 measures it on a phone; how much less three at a time holds is not measured yet, and the
 design says so.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design. "Before Play, by itself" on an iPhone: the read must end when Play is pressed.
 
 ## C232: the Club Legends' 14 days start on the preview, not on the live site
 
@@ -140,6 +151,10 @@ In the design at 07265f31 (claude/career-diary-design). No product code yet, so 
 Taken. The orchestrator has given the server's part to the deletion session. The design (section 9) now says that the 14
 days run from the live deploy, and has a step for the release: read the day of `career-diary` on the admin page after the
 deploy, and set live day + 14 if it is not that. This does not claim that the server's part is done.
+
+### Reviewer verdict (22 December 2026): Accepted
+The design now has the right rule and a step to check it by hand. The fault is in the server until the deletion session's
+branch is in; I check it there. That must be before the preview gets the key.
 
 ## C233: a note written while its career goes up to the cloud can stay on one device, or be overwritten there
 
@@ -163,6 +178,11 @@ Taken. Section 1, "One way to change a career": read, merge and write in one Ind
 across a wait. `dirty` is replaced by a counter `rev`, and `sent`, the `rev` that went up. A career with an `etag` here and
 none in the cloud goes up as new. The three tests are in S3.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design. One condition for S3: a sync raises `rev` only when the merged career differs from the cloud's. If every sync
+raises it, and two devices write the seasons in another order, each device sends the career again after the other, without
+end. `cleanCareer` should write its keys in a fixed order.
+
 ## C234: a second removal does nothing when the two devices' clocks differ
 
 - Where: lines 134, 187 and 364 (removed while `gone > life`; `life` is "now, and later than `gone`").
@@ -176,6 +196,9 @@ none in the cloud goes up as new. The three tests are in S3.
 In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
 Taken. `gone = max(now, life + 1)`, `life = max(now, gone + 1)`, and a note's `at` is at least 1 above the one it replaces.
 Test in S1, with clocks an hour apart.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design.
 
 ## C235: a career brought back on one device loses the seasons only another device has
 
@@ -194,6 +217,9 @@ In the design at 07265f31 (claude/career-diary-design). No product code yet, so 
 Taken. When a sync raises a career's `life`, the device drops the `looked` marks of the saves that hold it. For the note
 written on B after it was brought back there too, the merge rule changed: only a copy whose `life` is below the merged `gone`
 is dropped. Two copies both brought back after the removal are joined, so that note stays. Test in S3 with two devices.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The changed merge rule keeps a removed copy out: a device that never heard of the removal has a `life` below `gone`.
 
 ## C236: after a second end of Cloud Saves nothing is ever deleted; and removed careers alone need a deletion too
 
@@ -214,6 +240,9 @@ In the design at 07265f31 (claude/career-diary-design). No product code yet, so 
 Taken, both in S0: the `cloudend` record goes whenever the account has Cloud Saves again, `deleted` or not; tombstones alone
 are deleted at the second look, without an email. Both tests are in S0's row.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The fault is on main until S0, whose review closes it.
+
 ## C237: a career that goes up while the account is deleted stays in the store
 
 - Where: section 1's PUT and section 6, "Deleting the account".
@@ -229,6 +258,9 @@ In the design at 07265f31 (claude/career-diary-design). No product code yet, so 
 Taken, with one step more. `hasAccount` after the write is not enough by itself: `deleteAccount` (cloud.mjs) drops the cloud
 files before it deletes the account's record, so a write between the two still finds an account. So `deletionSteps` also
 empties `careers/<sub>/` once more after the record is gone (S0), and the PUT checks after its write (S3). Tests in both.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design. Right about `deleteAccount`: the second emptying is needed.
 
 ## C238: the privacy text promises more than the design does
 
@@ -257,6 +289,9 @@ up. A browser that never signs in again keeps its copy until its data is cleared
 The text also says that clearing the site's data removes the saved games too. The owner sees the words again before the
 live site.
 
+### Reviewer verdict (22 December 2026): Fixed
+The six points of the text are right now. The new `since` has a fault of its own: C245.
+
 ## C239: a season whose table has a gap is never kept, and the career never listed
 
 - Where: lines 167-169 ("When a season is first stored").
@@ -273,6 +308,25 @@ live site.
 In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
 Taken as you put it: the look waits for a whole table only until the season is settled, then stores it with the table as it
 is, and logs it. S2 runs the rule over every league of a real save.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design.
+
+## C245: `since` is asked for only with Cloud Saves, so notes of a new account can be cleared later
+
+Found in the answer to C238 (22 December 2026, the design at 7c0426ea).
+
+- Where: section 1, "An account made anew", and the routes: `GET /api/careers` needs Cloud Saves (403 else).
+- What goes wrong: a player deletes the account and makes it again without Cloud Saves. Another browser still has the old
+  account's diary under the same id. It cannot ask for `since`, so it shows the old careers as the new account's. The
+  player goes on there and writes notes. Months later they get Cloud Saves. Now `since` differs, and the browser clears the
+  whole diary of the account, with the notes of those months. They were never uploaded, so they are gone.
+- Also: "the day the account was made" must be the whole time in `created`, not the date. An account deleted and made again
+  on one day would otherwise look the same, and the deleted careers would go up again.
+- Severity: P3 (rare, but the player's own words are lost). It can happen once the feature is open to everyone.
+- How sure: from the design and cloud.mjs (`created`, line 668; `/api/me`, line 833), not run.
+- Fix: `/api/me` gives `since` to every signed-in account, and the page compares it before it shows or changes the
+  account's diary. A diary cleared this way also loses its `looked` marks, so the saves are read again. Test in S3.
 
 ## Small points for the builders (no answer needed)
 
@@ -312,3 +366,12 @@ the shared limit of links (above).
 - `history_trim.c` cuts the club records and the fixtures, never the staff history or the club league history, so the
   marks of old seasons stay readable, as the design says.
 - The route's gates, the guest and account kept apart, the epochs and the `x-cm-account` header follow the ledger's.
+
+## Second look, 22 December 2026: 7c0426ea
+
+Read: 2672bde3 to 7c0426ea, the design's changes only, not the measuring scripts or the pictures. Nothing was run. C229
+to C239 are settled as far as a design can settle them; C230, C232 and C236 stay faults in the code until their slices
+are in. New: C245. The draft of a note is sound: it never leaves the browser, and it goes with the career and the account.
+
+One thing the orchestrator named is not in the branch: shared careers with a limit of their own. Section 7 still says
+"30 a day, 100 kept, together with Season review's".
