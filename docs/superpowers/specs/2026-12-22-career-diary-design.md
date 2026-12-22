@@ -227,6 +227,8 @@ its own (a server rolled back). This is what keeps a preview's records safe from
   careers: [{ id, tip }] } }` and the version the player chose for a career (this device's own, never sent). Not
   localStorage: it is about 5 MB for the whole page and the ledger is in it. `backgrounds.js` already uses IndexedDB in
   the page. If it cannot be opened, the diary works for the visit and the tab says it is not kept.
+- Store `drafts`, key `<account id or 'guest'>/<career id>/<season key>`: the notes being written (section 5), this
+  device's own, never sent.
 - **One way to change a career** (C233). A look, the players' read, a sync and a note all change the same record. Each
   reads the stored record, merges its change into it and writes it back in **one IndexedDB transaction**, never from a
   copy it held across a wait, and adds 1 to `rev`. A PUT remembers the `rev` it sent; when it succeeds, only `etag` and
@@ -397,8 +399,24 @@ counted here." for each season with *missing* above 3, and "2006/07: players not
   control characters removed. Works for seasons whose save is gone.
 - Shown as text only (Angular's own escaping; never as HTML), marked `data-raw` so it is never translated. Not in logs,
   reports or usage counts.
-- An open edit is not lost to a redraw or a sync; leaving with unsaved text asks first ("Keep writing" / "Leave without
-  saving").
+- **A note being written is a draft, kept as it is typed.** Closing asks nothing: a question can't protect it, because
+  Chromium closes a dialog at the third Escape in a row whatever the page answers (the Angular foundation's design).
+  - Each change goes to the store `drafts` in this browser: `{ t, at, base }`, `base` being the `at` of the note it
+    began from (0: none). One write at a time, the newest text next; nothing waits for a pause in typing.
+  - **It is never uploaded.** It is not in the career's record, so not in a sync, the export from Account, a picture, a
+    report or a log.
+  - **It becomes the note only at Save note.** One IndexedDB transaction writes the note and removes the draft, and the
+    note goes up with the next sync. If the write fails, the draft stays and the screen says so.
+  - **Offered again:** when the career is opened, a season with a draft shows the note's box open with the draft in it
+    and "Not saved yet. Kept in this browser." The page doesn't scroll to it or give it the focus.
+  - **Discard** (Cancel while nothing has changed) removes the draft. A draft that is the same as the note, or empty
+    with no note, is removed by itself.
+  - If the note has changed since (`base` is no longer its `at`: another device), the note is shown above the box. Save
+    note replaces it, as the player saw both.
+  - Two tabs of the page on one season: the last typed wins.
+  - A draft goes with its career when that is removed, here or by a sync, and with the account's diary (Delete account,
+    or `since`). At a change of account it stays under the account it was written in.
+  - If IndexedDB can't be opened, the draft lasts for the visit only, and the line says "Not saved yet." alone.
 - `t` text, `at` when saved (now, and at least 1 above the `at` it replaces, so a slow clock can't undo it), `p` the
   `at`s of the notes it replaced (the newest 50). Two devices: if one's `at` is in the other's `p`, it is simply older
   and goes. Else the later `at` wins, and if the texts differ the other goes into `alt` and is offered: "You also wrote
@@ -463,6 +481,9 @@ with no season finished, a small space where the club changes. It has a text for
 phone it wraps.
 
 **Details the pictures don't show**
+- **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
+  `loader.js`). The Seasons / Hall of fame row has a class of its own (`cd-views` in the mockups) and its own arrow
+  keys.
 - **The top of a career is kept low,** for the phone. The Saved games title, its tabs and Close stay exactly as today.
   Below them only one line is fixed: the manager's name and "← Careers". Clubs, strip, totals and the Seasons / Hall of
   fame row scroll away with the seasons. On a phone the totals are two lines of text instead of large numbers. **Share**
@@ -540,7 +561,7 @@ Early access tab. It must be the live day + 14 (live on 2 January: 16 January 20
 | **S0. Deletion first, on the live site before the preview** | `web/cloud.mjs` (`dropCloudFiles`, its backup and restore lists), `web/cloudend.mjs` (`filesOf` counts the careers that are not tombstones), `web/christmas.mjs` (its own `filesOf`), `keptOf` in `cloud.mjs` (Account's list, with the export), `web/drawmail.js` (`cloudEndMail` names them), their texts in ten languages; `deletionSteps` in `web/server.mjs`: `careers/<sub>/` is emptied once more after the account's record is gone | Unit: account deleted, Cloud Saves ended, backup restored, each with careers; a Christmas account whose only file is a career gets the Christmas email; tombstones alone send no email and are deleted at the second look, as a year ledger alone; **a second end of Cloud Saves** (deleted, a member again, ended again) sends the email and deletes again: the `cloudend` record goes whenever the account has Cloud Saves, `deleted` or not (C236) | - |
 | **S1. The record** | `web/diary.js` (imports only `createSha256` of `sha256.js`, which is self-contained: marks, id, `cleanCareer`, `mergeCareers`, versions, totals, milestones, hall, the certain/not certain rules) | Unit: each row of section 2, merge in both orders and three devices, an offline device after a removal, a replayed cup final, notes (edited twice, deleted, settled), limits, a higher `v`; two devices with clocks an hour apart, removing and bringing back (C234); the same answer in either order also when `up`, `pr` or a note's `at` clash | - |
 | **S2. The reader** | `web/savepieces.js`, `web/diaryworker.js`, `web/test/career-fake.mjs` (more seasons); first `Career.trophies` in `web/career.js` (C230) | Unit: equal to `career.js` on the stand-in career for every season (but for two finishes in one season); a cut-off save fails cleanly; the two trophy cases of section 1; a table with a gap (C239). A real save by hand: the marks, trophies not placed, the table rule over every league, memory of each read, an iPhone. `review-check.mjs` | - |
-| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/lookqueue.js`, `web/yearbook.js` (the queue, the new reader), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits; a note during a PUT, a note during a look, a career gone from the cloud (C233); a save of the game during a look, a save not in the browser's storage, never two looks at once (C229); a career brought back on one device while the other has later seasons (C235); an account deleted during a PUT, and one made anew (C237, C238); the ledger records the same with both readers | S1; S2's interface |
+| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/lookqueue.js`, `web/yearbook.js` (the queue, the new reader), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits; a draft: kept without a pause, never in a PUT or the export, gone with Save note, Discard, a removal; a note during a PUT, a note during a look, a career gone from the cloud (C233); a save of the game during a look, a save not in the browser's storage, never two looks at once (C229); a career brought back on one device while the other has later seasons (C235); an account deleted during a PUT, and one made anew (C237, C238); the ledger records the same with both readers | S1; S2's interface |
 | **S4. The screens** | The Angular part, where that session puts it; styles from the page's tokens | Component checks as that session says; every state of section 7 at both sizes | S1; the Angular foundation |
 | **S5. Picture and share** | `web/sharing.js` (from `review.js`), `web/diarycard.js` (the picture), `web/shares.mjs` (`kind`) | `review-check.mjs` unchanged and green; unit for the texts; the picture at 1, 11, 32 and 61 seasons | S1 |
 | **S6. Joined up** | `web/index.html` (tab, panel), `web/loader.js`, `web/review.js` (`open` target), `web/saves.js` (the line at Delete), `web/features.js`, `PAGE_FILES` in `web/server.mjs`, ten languages, `web/README.md`, `GLOSSARY.md` (Career diary, Careers), `web/privacy.html`, `web/test/careers-check.mjs` in the CI matrix | Below | All |
@@ -550,33 +571,36 @@ tables are touched only in S6 (and the email's texts in S0).
 
 **`careers-check.mjs`, the check that shows the feature on screen:** a Club Legend sees the tab, the badge, a career,
 its season and the hall of fame; below Club Legend and signed out the locked line and **no request to `/api/careers`**;
-open to all: no badge. Then: a note survives a reload and shows `<b>` as text; a career stays when its save is deleted;
-removal survives a new look; Season review opens on the right season; both sizes without sideways scrolling. Also run:
-`page-check`, `review-check`, `userfiles-check`, `cloud-check`, `early-check`, `i18n-check`, `screens.mjs` for de, nl
-and fr, `npm test`. Seven tabs in one row must fit in ten languages, or wrap as they do now on a phone.
+open to all: no badge. Then: text typed in a note and not saved is there again after three Escapes and after a reload,
+and no request held it; a saved note survives a reload and shows `<b>` as text; the arrow keys in Seasons / Hall of fame
+don't change the Saved games tab; a career stays when its save is deleted; removal survives a new look; Season review
+opens on the right season; both sizes without sideways scrolling. Also run: `page-check`, `review-check`,
+`userfiles-check`, `cloud-check`, `early-check`, `i18n-check`, `screens.mjs` for de, nl and fr, `npm test`. Seven tabs
+in one row must fit in ten languages, or wrap as they do now on a phone.
 
 **The interface between the page and the Angular part** (S3 and S4 can be built apart against it):
 
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
-// -> { show(), hide(), destroy(), canLeave() }   canLeave: a promise of true or false; the page asks before Close, Escape or another tab
+// -> { show(), hide(), destroy() }   nothing is asked before closing: a note being written is already kept (section 5)
 // openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career), save(career), copy(career) }
 // diary (diarybook.js):
 diary.list()                       // [{ id, name, clubs, seasons, titles, cups, strip, save, needsPeople, versions }] at once, from what is kept
 diary.career(id, tip?)             // the version's seasons with facts as { value } or { unsure: 'goals', found, of } or { unread: true }; totals, milestones, hall
 diary.mustAsk()                    // true on an iPhone or iPad with the game running: show the button, don't call readPeople by itself
 diary.readPeople(id, tip, { onProgress, signal })   // three seasons at a time, each part kept
-diary.setNote(id, seasonKey, text); diary.dropAlt(id, seasonKey, { use })
+diary.setDraft(id, seasonKey, text) // at every change of the box; null: discarded. career() gives a season's draft as { t, stale }
+diary.setNote(id, seasonKey, text)  // a promise; removes the draft in the same transaction
+diary.dropAlt(id, seasonKey, { use })
 diary.remove(id); diary.removed()  // the removed careers a save here still has
 diary.bringBack(id)
 diary.status()                     // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: { done, of }, errors: [{ save, key, vars }] }
 diary.onChange(fn)                 // -> stop()
 ```
-If the account changes during an edit, the screen closes the career; the text stays as a draft in that account's
-IndexedDB and is there when the season is next opened. `access()` is the page's `featureAccess('career-diary')`. `diary`
-gives facts and keys, never finished sentences: the screen makes the texts with `t` and `tn`. The Angular files are
-loaded at the first `show()`; if they can't be loaded, the panel says "This page could not be loaded. Try again." with a
-button.
+If the account changes during an edit, the screen closes the career; the draft stays under that account. `access()` is
+the page's `featureAccess('career-diary')`. `diary` gives facts and keys, never finished sentences: the screen makes the
+texts with `t` and `tn`. The Angular files are loaded at the first `show()`; if they can't be loaded, the panel says
+"This page could not be loaded. Try again." with a button.
 
 **For the Angular session:** `web/test/i18n-strings.mjs` finds texts by scanning `web/*.js`. It must also see those in
 Angular's templates, or they'd stay English without a failing check.
@@ -594,7 +618,8 @@ A new part after "Your year card":
 > The diary is kept in your browser. It stays there when you sign out, also on a shared computer. Clearing the site's
 > data in the browser removes it, and the saved games in that browser too. If you have Cloud Saves, a copy is kept in
 > your account, in the same storage as your cloud saves, so your devices show the same diary. The diary is not public.
-> When you press Share, the picture and its text get a link, as with shared seasons. Your notes are never in it.
+> When you press Share, the picture and its text get a link, as with shared seasons. Your notes are never in it. A
+> note you have not saved yet is kept only in this browser.
 >
 > When you remove a career, its names, seasons and notes are deleted from this browser and from your account, and from
 > your other devices when they next connect. We keep only a code for the career and its seasons, without names, so
@@ -620,7 +645,8 @@ that were a choice, with the earlier ones:
 2. A replayed cup final is kept beside the first one (Settled). A signing in those same days is not.
 3. The version shown is the one whose save has the newest file time, or the player's choice on that device (section 2).
 4. Both of two leagues finished in one season are kept, unlike Season review (section 2).
-5. Two notes written apart are both kept until the player settles it (section 5).
+5. Two notes written apart are both kept until the player settles it (section 5). A note being written is a draft in
+   this browser until Save note; closing asks nothing.
 6. A removed career leaves codes without names, so that it stays removed (section 6).
 7. After Cloud Saves end, the careers can still be downloaded from Account (section 1).
 8. Facts the pictures don't show are kept for later (section 7).
