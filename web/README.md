@@ -2000,7 +2000,9 @@ The browser's own saves are never touched by any of it (`test/cloudsync.test.js`
 the live site deletes, counts, backs up and restores them before the preview writes the first one, as both share one store).
 A career is one object, `careers/<id>/<career id>.json`, its body the career's record itself (no wrapper, unlike the year
 ledger's). One taken out of the diary stays as a small record with `gone` above `life`: it goes with the account's other
-files, but is no file of the player's: it counts nowhere, and an account with nothing else gets no email. A record that
+files, but is no file of the player's: it counts nowhere, and an account with nothing else gets no email. Delete Account
+erases them at once and empties `careers/<id>/` once more after the account's record is gone (`deletionSteps`, server.mjs:
+one that went up meanwhile; review C237). A record that
 cannot be read as JSON counts as a career; a store that fails counts as nothing decided (tried the next hour). While the
 account has careers, the goodbye, the reminder of a draw prize and the Christmas email name them, and Account counts them
 (`user.kept.careers`) and downloads them as one file, `Careers.json` (`GET /api/careers?file=1`: the player's own export,

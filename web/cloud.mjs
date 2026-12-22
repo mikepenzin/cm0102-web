@@ -1493,6 +1493,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function eraseBackups(sub) {
     for (const o of await s3.list(`backup/${sub}/`)) await s3.delete(o.key);
   }
+  // The diary's careers once more, after the account's record is gone (a step of its deletion, server.mjs; review C237): one
+  // written while the account was being deleted would stay under an account that no sweep looks at.
+  async function eraseCareers(sub) {
+    for (const o of await s3.list(careersPrefix(sub))) await s3.delete(o.key);
+  }
   // The backups of an account, newest first: [{ at, files, bytes }] (at: the stamp of the move).
   async function backupsOf(sub) {
     const by = new Map();
@@ -1773,7 +1778,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
     deleteHonoursIfMatch,                          // tests
-    dropCloudFiles, backupsOf, restoreBackup, purgeBackups, eraseBackups, eraseDeleted,
+    dropCloudFiles, backupsOf, restoreBackup, purgeBackups, eraseBackups, eraseDeleted, eraseCareers,
     statsOf,
     memberships,
     async handle(req, res, url) {
