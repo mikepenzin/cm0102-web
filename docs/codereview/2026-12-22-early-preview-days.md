@@ -20,7 +20,7 @@ main's present early.mjs as the live site and this one as the promoted site, on 
 - **A promote of the preview's exact image.** The server decides by `CM_CHANNEL`, which is a secret of the preview's app, not in the
   Dockerfile or the image. The promote deploys the image with the main app's own settings, so it runs as the main site. Run: promoted 10
   days later, the feature gets 14 days from that day, written once; the preview then shows the same day.
-- **An admin on the preview** counts as a Club Legend (`paidOf`, cloud.mjs), so they have the feature. The admin page
+- **An admin on the preview** counts as a Club Legend (`planOf`, cloud.mjs:492), so they have the feature. The admin page
   says that its days have not started and leaves the box empty; Save with an empty box does nothing.
 - **A locked player on the preview** sees the locked line. The game doesn't start there for them, as before.
 
