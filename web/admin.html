@@ -1516,12 +1516,12 @@ function renderEarly() {
   const today = earlyData.today ?? todayUTC();
   // A feature for Club Legends for good (features.js legends: true, the preview): no day, listed apart.
   const forGood = earlyData.features.filter((f) => f.legends);
-  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day })),
+  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day, waiting: f.waiting })),
     ...(library ?? []).filter((e) => e.early).map((e) => ({ id: `db:${e.id}`, kind: 'Database', name: e.name, day: e.early }))];
   const still = rows.filter((x) => x.day && x.day > today), opened = rows.filter((x) => !(x.day && x.day > today));
   $('n-early').textContent = still.length || '';
   const row = (x, open) => `<tr data-early-row="${esc(x.id)}"${open ? ' class="opened"' : ''}><td><b style="font-weight:500">${esc(x.name)}</b></td><td data-label="Kind">${x.kind}</td>
-    <td data-label="${open ? 'Opened' : 'Club Legends only until'}">${open ? esc(x.day ?? '–') : `<input type="date" class="early-day" value="${esc(x.day)}" min="${esc(addDaysUTC(today, 1))}"> <button class="small" data-save-day>Save</button>`}</td>
+    <td data-label="${open ? 'Opened' : 'Club Legends only until'}">${open ? esc(x.day ?? '–') : `${x.waiting ? '<span class="small muted" data-waiting>Its 14 days start when the main site has it. </span>' : ''}<input type="date" class="early-day" value="${x.waiting ? '' : esc(x.day)}" min="${esc(addDaysUTC(today, 1))}"> <button class="small" data-save-day>Save</button>`}</td>
     <td>${open ? '' : '<button class="small primary" data-open-now>Open now</button>'}</td></tr>`;
   const table = (list, open) => `<table class="stack"${open ? ' data-open-list' : ''}><thead><tr><th>Name</th><th>Kind</th><th>${open ? 'Opened' : 'Club Legends only until'}</th><th></th></tr></thead><tbody>${list.map((x) => row(x, open)).join('')}</tbody></table>`;
   $('view-early').innerHTML = `<div class="panel"><h2>In early access <span class="count">${still.length}</span></h2>
