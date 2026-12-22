@@ -95,6 +95,9 @@ const GROUPS = () => [
     // A club registers 30 players for the three European club cups, not 25 (src/recomp_rt/win/european_squad.c).
     ['european_squad_30', t('30 players for European cups'), t('Off: 25, as the original; a new game takes it and keeps it'),
       null, 'european-squad-30'],
+    // The most players of a national squad: 30, and 26 at a finals or for the B squad (src/recomp_rt/win/national_squads.c).
+    ['bigger_national_squads', t('Bigger national squads'), t('30 players, 26 at a finals; a new game takes it and keeps it'),
+      null, 'national-squads'],
   ]],
 ];
 

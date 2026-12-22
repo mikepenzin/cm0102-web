@@ -1860,5 +1860,8 @@ export default {
   "More substitutes on the bench and in play, in every competition or only in some, chosen for each new game. Off by default.": "Mais substitutos no banco e em campo, em todas as competições ou só em algumas, escolhido para cada novo jogo. Desligado por padrão.",
   "30 players for European cups": "30 jogadores para as taças europeias",
   "Off: 25, as the original; a new game takes it and keeps it": "Desligado: 25, como o original; um novo jogo adota e mantém",
+  "Bigger national squads": "Seleções nacionais maiores",
+  "30 players, 26 at a finals; a new game takes it and keeps it": "30 jogadores, 26 numa fase final; um novo jogo adota e mantém",
   "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Inscreve 30 jogadores para as taças europeias em vez de 25, para o teu clube e os do computador; escolhe-se em cada novo jogo. Desligado por predefinição.",
+  "National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.": "Seleções de 30 jogadores, 26 numa fase final e na seleção B, em vez de 26, 23 e 24; escolhe-se em cada novo jogo. Desligado por predefinição.",
 };

@@ -1860,5 +1860,8 @@ export default {
   "More substitutes on the bench and in play, in every competition or only in some, chosen for each new game. Off by default.": "Fler avbytare på bänken och i spel, i alla tävlingar eller bara i vissa, valt för varje nytt spel. Av som standard.",
   "30 players for European cups": "30 spelare till Europacuperna",
   "Off: 25, as the original; a new game takes it and keeps it": "Av: 25, som originalet; ett nytt spel tar det och behåller det",
+  "Bigger national squads": "Större landslagstrupper",
+  "30 players, 26 at a finals; a new game takes it and keeps it": "30 spelare, 26 i ett slutspel; ett nytt spel tar det och behåller det",
   "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Registrera 30 spelare till Europacuperna i stället för 25, för din klubb och datorns; väljs för varje nytt spel. Av som standard.",
+  "National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.": "Landslagstrupper på 30 spelare, 26 i ett slutspel och för B-landslaget, i stället för 26, 23 och 24; väljs för varje nytt spel. Av som standard.",
 };

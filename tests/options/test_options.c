@@ -156,6 +156,7 @@ int main(void)
     CHECK(strstr(get(), "substitutes = off|7|9_5|9_5_not_england|england|brazil|italy|french_finals|libertadores "
                         "(Substitutes)") != NULL);
     CHECK(strstr(get(), "\neuropean_squad_30 = off\n") != NULL);
+    CHECK(strstr(get(), "\nbigger_national_squads = off\n") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);

@@ -41,6 +41,7 @@
     X(REAL_PLAYERS,         41, 2, "real_new_players",        "off|on", 1, "Real new players") \
     X(SQUAD_LIMIT,          42, 2, "squad_size_limit",        "off|60|75", 1, "Squad size limit of your club") \
     X(EUROPEAN_SQUAD_30,    43, 2, "european_squad_30",       "off|on", 1, "30 players for European cups") \
+    X(NATIONAL_SQUADS,      44, 2, "bigger_national_squads",  "off|on", 1, "Bigger national squads") \
     X(JOBS_ABROAD,          50, 3, "easier_jobs_abroad",      "off|on", 1, "Easier jobs abroad") \
     X(POTENTIAL_GROWS,      51, 3, "manager_potential_grows", "off|on", 1, "Manager potential grows") \
     X(MANAGE_ANY_TEAM,      52, 3, "manage_any_team",         "off|on", 1, "Manage any team") \

@@ -1860,5 +1860,8 @@ export default {
   "More substitutes on the bench and in play, in every competition or only in some, chosen for each new game. Off by default.": "Meer wisselspelers op de bank en in het spel, in elke competitie of alleen in sommige, gekozen voor elk nieuw spel. Standaard uit.",
   "30 players for European cups": "30 spelers voor de Europese bekers",
   "Off: 25, as the original; a new game takes it and keeps it": "Uit: 25, zoals het origineel; een nieuw spel neemt het over en houdt het",
+  "Bigger national squads": "Grotere nationale selecties",
+  "30 players, 26 at a finals; a new game takes it and keeps it": "30 spelers, 26 op een eindtoernooi; een nieuw spel neemt het over en houdt het",
   "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default.": "Schrijf 30 spelers in voor de Europese bekers in plaats van 25, voor jouw club en die van de computer; te kiezen bij elk nieuw spel. Standaard uit.",
+  "National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.": "Nationale selecties van 30 spelers, 26 op een eindtoernooi en voor het B-elftal, in plaats van 26, 23 en 24; te kiezen bij elk nieuw spel. Standaard uit.",
 };

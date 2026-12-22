@@ -93,6 +93,9 @@ export const FEATURES = [
   { key: 'european-squad-30', name: 'Option: 30 players for European cups',
     title: '30 players for European cups', where: 'patches',
     line: "Register 30 players for the European cups instead of 25, for your club and the computer's, chosen for each new game. Off by default." },
+  { key: 'national-squads', name: 'Option: bigger national squads',
+    title: 'Bigger national squads', where: 'patches',
+    line: 'National squads of 30 players, 26 at a finals and for the B squad, instead of 26, 23 and 24, chosen for each new game. Off by default.' },
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.
