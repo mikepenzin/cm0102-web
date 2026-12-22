@@ -1196,6 +1196,8 @@ export default {
   "{n} point": {"one":"{n} Punkt","other":"{n} Punkte"},
   "{name}, {n} goal": {"one":"{name}, {n} Tor","other":"{name}, {n} Tore"},
   "{n} league game": {"one":"{n} Ligaspiel","other":"{n} Ligaspiele"},
+  "Not certain: the players in the save have {found} league goals, the table has {total}.": "Nicht sicher: Die Spieler im Spielstand haben {found} Ligatore, die Tabelle hat {total}.",
+  "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Manche Spieler dieser Saison fehlen vielleicht im Spielstand (das Spiel entfernt Spieler nach dem Karriereende). Der Spieler der Saison, der teuerste Zugang und der teuerste Abgang sind deshalb nicht sicher.",
   "{n} point clear of {club}": {"one":"{n} Punkt vor {club}","other":"{n} Punkte vor {club}"},
   "{n} point behind {club}": {"one":"{n} Punkt hinter {club}","other":"{n} Punkte hinter {club}"},
   "More for {name}": "Mehr zu {name}",

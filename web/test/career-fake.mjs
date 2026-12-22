@@ -33,11 +33,12 @@ function staffRecords(staffCount, nonPlayers, finishes) {
 }
 
 // Juventus's league rows: 2001/02 1st, 2002/03 3rd.
-function clubHistory() {
+// gf: another number of league goals of 2001/02 in the table.
+function clubHistory(gf1) {
   const idx = Buffer.alloc(4 + 2 * 16, 0xff); idx.writeInt32LE(2, 0);
   idx.writeInt32LE(0, 4); idx.writeInt32LE(0x19, 8);
   const nodes = Buffer.alloc(2 * 0x19);
-  [[2001, 0, 34, 24, 6, 4, 70, 25, 78], [2002, 2, 34, 18, 8, 8, 55, 35, 62]].forEach(([y, pos, p, w, d, l, gf, ga, pts], k) => {
+  [[2001, 0, 34, 24, 6, 4, gf1, 25, 78], [2002, 2, 34, 18, 8, 8, 55, 35, 62]].forEach(([y, pos, p, w, d, l, gf, ga, pts], k) => {
     const o = k * 0x19;
     nodes.writeInt32LE(LEAGUE, o); nodes.writeInt16LE(y, o + 4); nodes.writeInt8(pos, o + 6);
     nodes[o + 0x0b] = p; nodes[o + 0x0c] = w; nodes[o + 0x0d] = d; nodes[o + 0x0e] = l;
@@ -108,8 +109,8 @@ function playerStats() {
 }
 
 // The save's bytes; withCareer false: a save without the career's members.
-export async function careerSave({ withCareer = true, finishes = FINISHES, winners = WINNERS, games = GAMES } = {}) {
-  const ch = clubHistory(), stats = playerStats();
+export async function careerSave({ withCareer = true, finishes = FINISHES, winners = WINNERS, games = GAMES, gf = 70 } = {}) {
+  const ch = clubHistory(gf), stats = playerStats();
   const extra = withCareer ? [['club_comp.dat', comps()], ['staff history.tmp', staffHistory(finishes)], ['staff records.dat', staffRecords(5, 1, finishes)],
     ['club history.dat', ch.idx], ['club league history.tmp', ch.nodes], ['club_comp_history.dat', compHistory(winners)],
     ['fixtures_#.tmp.parts', fixtures(games)], ['player stats.dat', stats.ps], ['player stats history.tmp', stats.hist]] : [];

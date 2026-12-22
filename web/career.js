@@ -40,6 +40,7 @@ const at = (year, day) => year * 1000 + day;            // a date as one number,
 // Allsvenskan in November) ends a season of that calendar year. { from, to }: from inclusive, to exclusive.
 const windowOf = (year, day) => (day < SEASON_DAY ? { from: at(year - 1, SEASON_DAY), to: at(year, SEASON_DAY) }
   : { from: at(year, 0), to: at(year + 1, 0) });
+const OWN_GOALS = 3;                     // league goals of a season that no player need have: the opponents' own goals
 const BREAK = 60;                        // days: a longer gap between a club's matches of a competition ends an edition
 export const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 
@@ -309,8 +310,22 @@ export class Career {
     return { players, signings: signings.sort((a, b) => b.fee - a.fee), sales: sales.sort((a, b) => b.fee - a.fee) };
   }
 
+  // Whether the facts about a season's players can be told for sure. The game removes a retired player from the save
+  // (process_retirements 0x7a59e0, docs/research/2026-11-26-condition-retirement-fields.md; his place goes to a new player,
+  // 0x7abac0) and his season with him, so an old season's squad can be incomplete. The table still has the club's league
+  // goals: missing is how many of them the players found do not have. null: all there (own goals aside). Else { found,
+  // total, scorer }: scorer true when a player who is gone could have scored as many as the top scorer. More goals found
+  // than the table has: other matches are among them, and nothing is certain.
+  unsureOf(players, row) {
+    if (!row) return null;
+    const found = players.reduce((n, p) => n + p.goals, 0), missing = row.gf - found;
+    if (missing >= 0 && missing <= OWN_GOALS) return null;
+    return { found, total: row.gf, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
+  }
+
   // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
-  // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none). club:
+  // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none),
+  // unsure (unsureOf). club:
   // which of two leagues finished that year (none: the first one finished).
   review(manager, year, club = null) {
     const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club)).at(-1);
@@ -330,7 +345,7 @@ export class Career {
     const ranked = players.filter((p) => p.apps >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.apps - a.apps);
     return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
       topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
-      signing: signings[0] ?? null, sale: sales[0] ?? null };
+      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, row) };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

@@ -59,6 +59,20 @@ test('career: the next season: the cup final lost, the sale, no player with ten 
   assert.equal(r.record.p, 2, '3-0 away in April 2003 and the cup final of May 2003');
 });
 
+test('career: the facts about players are certain only when the players found have the season\'s league goals', async () => {
+  // Del Piero has 20 of the goals; the table says how many the club scored. Retired players are gone from the save.
+  const unsure = async (gf) => (await career({ gf })).review(MANAGER, 2001).unsure;
+  assert.equal(await unsure(20), null, 'all found');
+  assert.equal(await unsure(23), null, 'three more: own goals');
+  assert.deepEqual(await unsure(24), { found: 20, total: 24, scorer: false }, 'more than own goals: a player is missing, but none of them can have more goals');
+  assert.deepEqual(await unsure(39), { found: 20, total: 39, scorer: false }, '19 missing: one player could have them all, still fewer than 20');
+  assert.deepEqual(await unsure(40), { found: 20, total: 40, scorer: true }, 'a player with 20 could be gone');
+  assert.deepEqual(await unsure(19), { found: 20, total: 19, scorer: true }, 'more goals than the table: other matches are among them');
+  const r = (await career({ gf: 70 })).review(MANAGER, 2001);
+  assert.deepEqual([r.topScorer.goals, r.unsure.scorer], [20, true], 'the name stays, marked');
+  assert.equal((await career({ finishes: [[140, 2005, 1, JUVE, LEAGUE]] })).review(MANAGER, 2004).unsure, null, 'no row in the table: nothing to compare');
+});
+
 test('career: a season the save does not hold is refused with a key', async () => {
   const c = await career();
   assert.throws(() => c.review(MANAGER, 1999), (e) => e.key === 'no finished season {season} in this saved game');

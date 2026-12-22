@@ -1196,6 +1196,8 @@ export default {
   "{n} point": {"one":"{n} poeng","other":"{n} poeng"},
   "{name}, {n} goal": {"one":"{name}, {n} mål","other":"{name}, {n} mål"},
   "{n} league game": {"one":"{n} seriekamp","other":"{n} seriekamper"},
+  "Not certain: the players in the save have {found} league goals, the table has {total}.": "Ikke sikkert: spillerne i det lagrede spillet har {found} seriemål, tabellen har {total}.",
+  "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Noen av sesongens spillere er kanskje ikke lenger i det lagrede spillet (spillet fjerner spillere som har lagt opp), så sesongens spiller og det største kjøpet og salget er ikke sikre.",
   "{n} point clear of {club}": {"one":"{n} poeng foran {club}","other":"{n} poeng foran {club}"},
   "{n} point behind {club}": {"one":"{n} poeng bak {club}","other":"{n} poeng bak {club}"},
   "More for {name}": "Mer for {name}",

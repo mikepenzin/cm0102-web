@@ -272,6 +272,21 @@ try {
     check('two leagues finished in one season: both listed, each opens its own review', list.filter((l) => l.startsWith('2001/02')).length === 2
       && heads[0].startsWith('Juventus') && !heads[1].startsWith('Juventus') && heads.every((h) => h.endsWith('2001/02')), `${list.join(' | ')} -> ${heads.join(', ')}`);
     await shot(p, 'two-leagues');
+    // Retired players are gone from the save: the made-up save has 20 of Juventus's 70 league goals of 2001/02.
+    const last = async (sel) => { const e = await p.$(sel); return e ? (await e.textContent()).replace(/\s+/g, ' ').trim() : null; };
+    await p.click('#review .rv-seasons li:nth-child(2) button');
+    const line = await last('#review [data-unsure]'), note = await last('#review [data-unsure-players]');
+    check('an old season with players gone: the top scorer stays, marked not certain with the goals found, and the facts about players too',
+      /Del Piero, 20 goals/.test(await p.textContent('#review-body')) && /Not certain: .* 20 league goals, the table has 70\./.test(line) && /are not certain\.$/.test(note), `${line} | ${note}`);
+    await shot(p, 'unsure');
+    await p.click('#review-close');
+    await p.evaluate((b) => window.Module.FS.writeFile('/user/All there 2002-06-30.sav', new Uint8Array(b)), Array.from(await careerSave({ gf: 21 })));
+    await p.click('#saves-open').catch(() => {});
+    await p.click('#saves-list tr:has-text("All there 2002-06-30.sav") button[data-review]');
+    await p.waitForSelector('#review[open] .rv-seasons li', { timeout: 15000 });
+    await p.click('#review .rv-seasons li:nth-child(2) button');
+    check('a season whose goals are all there: nothing about certain', /Del Piero, 20 goals/.test(await p.textContent('#review-body'))
+      && await last('#review [data-unsure]') === null && await last('#review [data-unsure-players]') === null);
     check('two leagues: no page errors', errors.length === 0, errors.join(' | '));
     await c.close();
   }

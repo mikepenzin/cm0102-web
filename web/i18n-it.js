@@ -1196,6 +1196,8 @@ export default {
   "{n} point": {"one":"{n} punto","many":"{n} punti","other":"{n} punti"},
   "{name}, {n} goal": {"one":"{name}, {n} gol","many":"{name}, {n} gol","other":"{name}, {n} gol"},
   "{n} league game": {"one":"{n} partita di campionato","many":"{n} partite di campionato","other":"{n} partite di campionato"},
+  "Not certain: the players in the save have {found} league goals, the table has {total}.": "Non è certo: i giocatori nella partita hanno {found} gol in campionato, la classifica ne ha {total}.",
+  "Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.": "Alcuni giocatori di questa stagione potrebbero non essere più nella partita (il gioco rimuove i ritirati), quindi il giocatore della stagione, l’acquisto e la cessione più costosi non sono certi.",
   "{n} point clear of {club}": {"one":"{n} punto di vantaggio sul {club}","many":"{n} punti di vantaggio sul {club}","other":"{n} punti di vantaggio sul {club}"},
   "{n} point behind {club}": {"one":"{n} punto dietro il {club}","many":"{n} punti dietro il {club}","other":"{n} punti dietro il {club}"},
   "More for {name}": "Altro per {name}",

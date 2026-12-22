@@ -205,7 +205,8 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const facts = [];
     if (r.topScorer) {
       facts.push(fact(t('Top scorer'), esc(tn(r.topScorer.goals, { one: '{name}, {n} goal', other: '{name}, {n} goals' }, { name: r.topScorer.name })),
-        esc([tn(r.topScorer.apps, { one: '{n} league game', other: '{n} league games' }), r.topScorer.mom ? t('Man of the match: {n}', { n: r.topScorer.mom }) : ''].filter(Boolean).join(' · '))));
+        esc([tn(r.topScorer.apps, { one: '{n} league game', other: '{n} league games' }), r.topScorer.mom ? t('Man of the match: {n}', { n: r.topScorer.mom }) : ''].filter(Boolean).join(' · '))
+          + (r.unsure?.scorer ? `<div data-unsure>${esc(t('Not certain: the players in the save have {found} league goals, the table has {total}.', r.unsure))}</div>` : '')));
     }
     if (r.playerOfSeason) {
       facts.push(fact(t('Player of the season'), esc(`${r.playerOfSeason.name}, ${ratingText(r.playerOfSeason.rating)}`),
@@ -229,6 +230,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     body.innerHTML = `<div class="rv-head"><div><div class="small">${esc(r.manager)}</div><div class="rv-big" data-raw>${esc(`${r.clubName} ${seasonText(r.year)}`)}</div></div>
       <button type="button" class="link" data-review-back="seasons">${esc(t('← Seasons'))}</button></div>
       ${chips ? `<div class="rv-trophies">${chips}</div>` : ''}${table}<div class="rv-facts">${facts.join('')}</div>
+      ${r.unsure && (r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-unsure-players>${esc(t('Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
   }
 
