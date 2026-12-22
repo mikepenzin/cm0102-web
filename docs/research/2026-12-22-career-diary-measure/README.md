@@ -21,6 +21,7 @@ file is read, over what Node held before: a real peak is higher. Names were not 
 
     node --expose-gc reader.mjs <save> [seasons at a time]   # time and peak memory of each read
     node real.mjs <save> [<save> ...]                        # real saves of one career: marks, facts against career.js, gaps
+    node every.mjs <save>                                    # every club as if a manager had it: tables, matches, titles
 
 The same stand-in saves, names read too, the same machine; the memory is over what Node held before.
 
@@ -40,3 +41,8 @@ holiday; the saves are not kept): 2002, 36 MB; 2003, 46 MB; a second 2003 played
 seed, and that one five months later, 52 MB. Every fact equals `career.js`; the marks are the same in every save that has
 the season, and the second 2003 differs. On 11 July the players' records of the season just ended are not all there yet
 (54 of 58 goals in one save; the same season reads as complete in the save of December): that is why a season is read again until 90 days have passed.
+
+**Six nations** (England, Argentina, Norway, Italy, Finland, Japan), 2001 to 2003, `every.mjs`: 658 seasons, every table
+whole, no trophy unplaced, 34 titles for 35 league tables (the first half of Argentina's second division has none), each at the
+right club. 88 seasons have more
+league matches than the table (play-offs), none has fewer. This save showed the two tables a season of Argentina.
