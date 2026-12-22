@@ -275,7 +275,8 @@ export const bringBack = (rec, now) => (isRemoved(rec) && !isNewer(rec) ? { v: r
 // ---- What the screens show ----
 
 const seasonName = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
-function pathTo(rec, tip) {
+// The seasons up to this one, the first of them first.
+export function pathTo(rec, tip) {
   const out = [];
   for (let k = tip; k && rec.s[k]; k = rec.s[k].up) out.push(k);
   return out.reverse();
