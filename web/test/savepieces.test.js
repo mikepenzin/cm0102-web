@@ -257,3 +257,64 @@ test('reader: ended while it reads: the worker is gone at once and the read says
   }
   await assert.rejects(readerOf(blobOf(new Uint8Array(10)), { makeWorker: () => fakeWorker() }).look(), (e) => e.key === 'it is too short to be a saved game');
 });
+
+// Argentina's league as the game keeps it (seen in a save of its own engine, 22 December 2026): two tables a season, August
+// to December and February to May; both are season 2001 in the clubs' rows, the first half's first; both titles are rows of
+// the year after. The history of the years before has two titles of one year too.
+const HALVES = 63;
+const halves = ({ pos, titles, managers = [[2001, 349], [2002, 131]], years = 1, club = LEEDS }) => {
+  const spec = { clubs: CLUBS, comps: [...COMPS, [HALVES, 'Argentine First Division']], tables: [], trophies: [[HALVES, 1999, YORK, BURY], [HALVES, 1999, BURY, YORK], [HALVES, 2001, LEEDS, BURY]], matches: [], players: [],
+    managers: [{ first: 'Tom', second: 'Hartley', club, finishes: managers.map(([y, d], i) => [y, d, club, HALVES, pos[i]]) }], date: [2001 + years, 200] };
+  pos.forEach((p, i) => {
+    const y = 2001 + (i >> 1), spring = i % 2, others = [2, 3, 4, 5];
+    for (const [k, c] of [...others.slice(0, p - 1), club, ...others.slice(p - 1)].entries()) spec.tables.push([y, HALVES, c, k + 1, 4, c === club ? 2 : 1, 1, 1, 5 + i, 4, c === club ? 7 : 4]);
+    for (let g = 0; g < 4; g++) spec.matches.push([HALVES, club, others[g], 1 + i, 0, y + spring, (spring ? 40 : 230) + g * 12]);
+  });
+  titles.forEach(([year, first, second]) => spec.trophies.push([HALVES, year, first, second]));
+  return spec;
+};
+test('a league of two tables a season: each half its own table, matches and title (Argentina)', async () => {
+  const of = async (spec) => (await read(await builtSave(spec))).look.places[0].seasons.map((s) => [s.fin.join('/'), s.pos, s.lg?.[4], s.whole, s.champ, s.res.rec, s.res.won.length]);
+  // Seventh in December, champions in May: the title is the May season's, though both are rows of 2002.
+  assert.deepEqual(await of(halves({ pos: [3, 1], titles: [[2002, YORK, BURY], [2002, LEEDS, YORK]] })), [['2001/349', 3, 5, true, false, [4, 0, 0, 4, 0], 0], ['2002/131', 1, 6, true, true, [4, 0, 0, 8, 0], 1]]);
+  assert.deepEqual((await of(halves({ pos: [1, 2], titles: [[2002, LEEDS, BURY], [2002, YORK, LEEDS]] }))).map((s) => s[4]), [true, false]);
+  assert.deepEqual((await of(halves({ pos: [1, 1], titles: [[2002, LEEDS, BURY], [2002, LEEDS, YORK]] }))).map((s) => s[4]), [true, true]);
+  // In January: one half so far. The title of 2001, before the game's first match, is not his.
+  assert.deepEqual((await of({ ...halves({ pos: [2], titles: [[2002, YORK, LEEDS]], managers: [[2001, 349]] }), date: [2002, 10] })).map((s) => [s[1], s[4]]), [[2, false]]);
+});
+test('a league of two tables a season: who came in January or in July has his own half only; the marks stay', async () => {
+  const spring = halves({ pos: [1, 2], titles: [[2002, LEEDS, BURY], [2002, YORK, LEEDS]] });
+  spring.managers[0].finishes = [[2002, 131, LEEDS, HALVES, 2]];
+  const [s] = (await read(await builtSave(spring))).look.places[0].seasons;
+  assert.deepEqual([s.lg[4], s.whole, s.champ, s.res.rec, s.res.won], [6, true, false, [4, 0, 0, 8, 0], []]);
+  const july = halves({ pos: [2, 3, 1, 4], years: 2, titles: [[2002, YORK, LEEDS], [2002, BURY, YORK], [2003, LEEDS, BURY], [2003, BURY, YORK]], managers: [[2001, 349], [2002, 131], [2002, 349], [2003, 131]] });
+  const all = (await read(await builtSave(july))).look.places[0].seasons;
+  assert.deepEqual(all.map((x) => [x.lg[4], x.champ, x.res.rec[0], x.res.rec[3]]), [[5, false, 4, 4], [6, false, 4, 8], [7, true, 4, 12], [8, false, 4, 16]]);
+  july.managers[0].finishes = july.managers[0].finishes.slice(2);
+  assert.deepEqual((await read(await builtSave(july))).look.places[0].seasons.map((x) => [x.mark, x.res.rec]), all.slice(2).map((x) => [x.mark, x.res.rec]));
+});
+
+test('a title in the autumn of the save\'s first season: the database\'s is not his, one of the calendar year is', async () => {
+  // Argentina's second division: first in December 2001; the title of 2001 is the season before the save's.
+  const second = { ...halves({ pos: [1], titles: [[2001, LEEDS, BETIS]], managers: [[2001, 349]] }), date: [2002, 95] };
+  second.trophies = second.trophies.filter((r) => r[1] !== 2001 || r[3] === BETIS);
+  const of = async (spec) => (await read(await builtSave(spec))).look.places[0].seasons.map((s) => [s.pos, s.champ, s.res.won.length]);
+  assert.deepEqual(await of(second), [[1, false, 0]]);
+  // Japan: the title is played off, so its two clubs need not be the table's first two; the league began in March.
+  const japan = structuredClone(second);
+  japan.matches.unshift([HALVES, LEEDS, YORK, 1, 0, 2001, 68]);
+  assert.deepEqual(await of(japan), [[1, true, 1]]);
+  // Norway: the table's first two are the title's. No match of it is needed.
+  const norway = structuredClone(second), two = norway.tables.find((r) => r[3] === 2)[2];
+  norway.trophies.push([HALVES, 2001, LEEDS, two]); norway.trophies = norway.trophies.filter((r) => r[3] !== BETIS);
+  assert.deepEqual(await of(norway), [[1, true, 1]]);
+});
+test('a half\'s players are the whole season\'s: not called complete before the summer', async () => {
+  const done = async (date, more) => { const r = await SaveReader.open(blobOf(await builtSave({ ...halves(more), date }))), { places } = await r.look(), ids = places[0].seasons.map((s) => ({ place: places[0].place, key: Object.keys({ [`${s.y}.${s.mark.slice(0, 8)}`]: 1 })[0] }));
+    return (await r.read(ids)).people.map((x) => x.ppl.done ?? 0); };
+  const first = { pos: [1], titles: [], managers: [[2001, 349]] };
+  assert.deepEqual(await done([2002, 95], first), [], 'April of the first season: not put away yet');
+  assert.deepEqual(await done([2002, 95 + 200], first), [1], 'a season that ended in the autumn: by the next one');
+  assert.deepEqual(await done([2002, 180], { pos: [1, 2], titles: [] }), []);
+  assert.deepEqual(await done([2002, 280], { pos: [1, 2], titles: [] }), [1, 1]);
+});

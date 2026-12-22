@@ -174,7 +174,7 @@ a cup can end for a club in one year: a final won in March, the next edition los
 takes the later one, which moves the cup to the wrong season. The rule, in `career.js` first (before S2) and the same in
 the new reader:
 1. **The league of the season itself:** the row belongs to the season whose finish has the same club, the same league
-   and the row's year.
+   and the row's year. (Two tables a season, and a title that may be the database's: "Changed while it was built", 11.)
 2. **Any other competition:** of the club's runs of matches that ended in the row's year, the one whose last match was
    against the row's other finalist.
 3. If more than one run fits, the last match must also fit the row (the winner did not lose it); if several still do,
@@ -736,12 +736,26 @@ Where the code, or a case the design had not thought of, asked for something els
 9. **Second in one's own league is no lost final,** though `club_comp_history.dat` has it as one: the place says it.
 10. **A trophy from before the game's first fixtures is no missing one.** A new game's database names the winners of
     2001; the manager wasn't there. Only a row of the manager's own time that can't be placed is counted and logged.
+11. **A league with two tables a season** (Argentina: August to December, February to May). Found in a real save: both
+    tables carry the season's first year in the clubs' rows, and both titles are rows of the year after. Read as one season,
+    the December finish got May's title, and May's finish got December's table. Now each half is a season of its own, with
+    its table, its matches and its title, as the original shows two finishes. Their players' records are the whole
+    season's, so the diary treats them as it does two leagues in one season (point 3): counted once, never shown as certain,
+    and not complete before the summer.
+12. **A title that may be the database's waits for a sign.** The database names a winner of 2001 for Argentina's second
+    division, from before the save's first match; the same club won the first half in December 2001 and would have been
+    champions for good (a title is never taken back by a merge). So in the save's first season an autumn title counts only when it
+    names the table's first two, or when the club played in that league before the summer (Japan plays its title off, and
+    the winner of 2001 was eighth in the table).
 
 **On real saves** (a disposable game played by the native engine, `real.mjs`): one career saved a year apart has the same
 mark for the same season; one branched off from the first save shares that season and differs from the next one on; the
 players' goals found are 61 of 62, 57 of 58 and 54 of 58; no trophy was left unplaced and no league table had a gap. Every
-fact is the one `career.js` gives. Numbers in `docs/research/2026-12-22-career-diary-measure/README.md`. Not seen in a real
-save yet: a change of club, two leagues in one season (both are in the unit tests), and an iPhone.
+fact is the one `career.js` gives. Numbers in `docs/research/2026-12-22-career-diary-measure/README.md`. A second game with
+six nations (England, Argentina, Norway, Italy, Finland, Japan), two seasons: every club read as if a manager had it, 658
+seasons (`every.mjs`). No table has a gap, no trophy is unplaced, every league's title is at the right club and season, and no club has
+fewer matches than its table says (88 have more: play-offs). Not seen in a real save yet: a change of club, two different
+leagues in one season (both are in the unit tests), and an iPhone.
 
 ### Left to the builder
 
@@ -759,5 +773,7 @@ splits inside a slice, names of functions not listed here.
 5. **Today's light read** takes about 156 MB on such a save after each save. S3 moves it to the new reader (section 3).
 6. **Season review leaves out the second league** when a manager finished two in one season (`Career.seasons`).
 7. **A trophy can be shown in the wrong season** (C230). Fixed in `career.js` at the start of S2.
+8. **Season review of an Argentine season** shows the December finish only, and counts the matches from January to December,
+   so from the second season on two different halves are added together (`Career.seasons` and `windowOf`).
 
 1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves.
