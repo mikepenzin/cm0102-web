@@ -76,7 +76,7 @@ export function hasFix(named, report, versions) {
 // Whether players on the site have the fix: a version with it was live. A fix with no version said counts as there.
 export function fixLive(fix, versions) {
   if (!fix) return true;
-  return (versions?.list ?? []).some((v) => v.live != null && (fix.next ? v.live > fix.at : v.release === fix.release)) || (!fix.next && fix.live != null);
+  return (versions?.list ?? []).some((v) => v.live != null && (fix.next ? v.live > fix.at : inFix(fix, v))) || (!fix.next && fix.live != null);
 }
 
 // The admin's last decision about a cause, and whether it opened again since.
