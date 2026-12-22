@@ -3,7 +3,7 @@
 // the Dockerfile and fly.toml. `fly deploy` in that folder puts it on Fly.io.
 //
 //   node web/deploy/stage.mjs --game ~/cm0102-game [--build build-web] [--asyncify build-web-asyncify] [--out web/deploy/stage]
-//     [--jspi-only] [--no-deps] [--no-app]
+//     [--jspi-only] [--no-deps] [--no-app | --live-app https://cm0102.app]
 //
 // --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari before 27, every iPad and iPhone
 // browser before iPadOS and iOS 27: web/README.md, "Other browsers"). The stage stops when it holds no engine: a deploy
@@ -25,11 +25,13 @@
 // The Angular screens (web/app, web/README.md "Angular screens") are built here too, on the host, for the same reason: the
 // command line runs web/build-app.mjs first (npm ci in web/app when its lock changed, then ng build), and web/app/dist goes
 // beside the page. It stops when they are not built, as without the Asyncify engine: players would lose those screens.
-// --no-app stages without them on purpose. The exported stage() builds nothing.
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
+// --no-app stages without them on purpose. --live-app builds nothing and takes the ones that site serves now, for a fix that
+// cannot wait for a broken build (--no-app of release.sh and cloud-deploy.sh). The exported stage() builds nothing.
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync,
   statSync, utimesSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +63,30 @@ export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) 
   return { installed: true };
 }
 
+// The Angular screens a site serves now, into the folder out: gives out back, or null when the site has none or does not
+// answer. Some of them missing stops the deploy: half a set would open nothing.
+export async function liveApp(site, out, { log = console.log } = {}) {
+  const without = (why) => { log(`!! ${why}: this deploy goes out WITHOUT the Angular screens. Players who open one read that it could not be loaded.`); return null; };
+  let info;
+  try {
+    const r = await fetch(`${site}/files.json`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`files.json gave ${r.status}`);
+    info = await r.json();
+  } catch (err) { return without(`${site} does not answer (${err.message})`); }
+  if (!info.app) return without(`${site} has no Angular screens`);
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  for (const url of [...info.appFiles, `/app/${APP_LICENCES}`]) {
+    const name = /^\/app\/([\w-]+\.(?:js|txt))$/.exec(url)?.[1];
+    if (!name) throw new Error(`${site}: ${url} is not a name of the Angular screens`);
+    const r = await fetch(site + url, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error(`${site}${url} gave ${r.status}: the live Angular screens did not come whole; try again`);
+    writeFileSync(join(out, name), Buffer.from(await r.arrayBuffer()));
+  }
+  log(`!! the Angular screens were NOT built: the ${info.appFiles.length} files ${site} serves now go out again`);
+  return out;
+}
+
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
     manifest: join(ROOT, 'tools/clean_files/manifest.tsv'), app: join(ROOT, 'web/app/dist') };
@@ -68,6 +94,7 @@ function args(argv) {
     if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
     if (argv[i] === '--no-deps') { out.deps = false; i--; continue; }
     if (argv[i] === '--no-app') { out.app = null; i--; continue; }
+    if (argv[i] === '--live-app' && /^https?:\/\//.test(argv[i + 1] ?? '')) { out.liveApp = argv[i + 1]; continue; }
     const key = argv[i].replace(/^--/, '');
     if (!['game', 'build', 'asyncify', 'out', 'manifest'].includes(key) || argv[i + 1] === undefined) throw new Error(`unknown argument ${argv[i]}`);
     out[key] = resolve(argv[i + 1]);
@@ -206,16 +233,18 @@ export async function stage(opts) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let took = null;                                     // the live site's screens, only as long as the stage copies them
   try {
     const opts = args(process.argv.slice(2));
-    if (opts.app) buildApp();
+    if (opts.liveApp) opts.app = await liveApp(opts.liveApp, took = mkdtempSync(join(tmpdir(), 'cm0102-live-app-')));
+    else if (opts.app) buildApp();
     console.log(`staging ${opts.game} and ${opts.build} into ${opts.out}…`);
     const r = await stage(opts);
     console.log(`${r.files} files, ${mb(r.raw)}; a first visit downloads ${mb(r.sent)} (brotli)`);
     console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} compressed, ${r.removed} removed`);
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
-    console.log(r.app ? `the Angular screens: ${r.app} files` : 'without the Angular screens (--no-app)');
+    console.log(r.app ? `the Angular screens: ${r.app} files` : 'WITHOUT the Angular screens');
     console.log(r.deps.skipped ? 'no dependencies (--no-deps): the server runs without the year card\'s link preview'
       : r.deps.installed ? 'dependencies installed (npm ci, linux x64) into deps/node_modules' : 'dependencies as last time (the lock is unchanged)');
     console.log(r.keptToml ? 'kept the fly.toml of the stage folder' : 'new fly.toml: run fly launch once (web/deploy/README.md)');
@@ -223,6 +252,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`next: cd ${r.out} && fly deploy`);
   } catch (err) {
     console.error(`stage: ${err.message}`);
-    process.exit(1);
-  }
+    process.exitCode = 1;
+  } finally { if (took) rmSync(took, { recursive: true, force: true }); }
 }

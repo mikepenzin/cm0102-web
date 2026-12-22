@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildApp } from '../build-app.mjs';
+import { buildApp, buildId } from '../build-app.mjs';
 import { APP_LICENCES, appIn } from '../server.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '../app');
@@ -19,6 +19,7 @@ for (const [name, args] of [['dist', ''], ['dist-check', ' --check']]) {
   const all = Object.values(text).join('\n');
   check(`${name}: every name holds a hash of its contents`, files.every((f) => /-[\w-]{8}\.js$/.test(f)), files.join(' '));
   check(`${name}: one entry, and it exports openScreen`, files.filter((f) => f.startsWith('main-')).length === 1 && /export\s*\{[^}]*\bopenScreen\b/.test(text[main]), main);
+  check(`${name}: the entry holds the build it comes from, so its name goes with it`, text[main].includes(buildId(APP)), buildId(APP));
   // One copy of the page's modules: the build must leave '/i18n.js' an import, and hold no part of web/*.js.
   const inputs = Object.keys(JSON.parse(readFileSync(join(dir, 'browser-stats.json'), 'utf8')).inputs);
   check(`${name}: no module of the page is in the build`, inputs.length > 5 && !inputs.some((i) => /^(\.\.\/)+[^/]+\.js$|^\/|(^|\/)web\/[^/]+\.js$/.test(i)), inputs.filter((i) => i.startsWith('..')).join(' '));

@@ -27,6 +27,9 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 
 - **Default: 14 days.** The server gives a key it sees for the first time today + 14 days (`EARLY_DAYS`, early.mjs) and
   writes it to `early/features.json`, so the clock starts when the first build with the key runs on the live site.
+  **The preview never starts it** (both sites share the store): there a new key is early, the day shown is only what it
+  would be from today, and the admin page says that its days start on the main site. A day saved on the preview's admin
+  page does count, on both sites: set it there only on purpose.
 - A day opens at **00:00 UTC**.
 - **Mike changes the day** on the admin page, Early access tab (a later or earlier day, or **Open now**). Never change
   `EARLY_DAYS` or write `early/features.json` by hand for one feature. If a spec names a different period, tell Mike to
