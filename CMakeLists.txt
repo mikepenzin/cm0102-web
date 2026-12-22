@@ -818,6 +818,11 @@ if(NOT WIN32)
         src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
     target_include_directories(season_copa_knockout_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_copa_knockout COMMAND season_copa_knockout_test)
+    # The rounds under a group table: none means no fixtures part.
+    add_executable(stage_schedule_test tests/recomp/heap_top_stub.c tests/seasons/test_stage_schedule.c
+        src/recomp_rt/win/stage_schedule.c)
+    target_include_directories(stage_schedule_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME stage_schedule COMMAND stage_schedule_test)
     # The groups of the European World Cup qualifying in a save of an older build (C227).
     add_executable(season_wcq26_groups_test tests/recomp/heap_top_stub.c tests/seasons/test_season_wcq26_groups.c
         tests/seasons/season_wcq26_stubs.c src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)

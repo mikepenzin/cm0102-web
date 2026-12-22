@@ -27,8 +27,11 @@
  * the views (a stage of [+0xc] of type 2; slot 2 of the screen is the stage, 0x490790), then ends the game
  * (tests/seasons/group_tables_run.py).
  *
+ * RECOMP_SCREEN_SWEEP=no-rounds does the same, and each group's own count of rounds (+0xa9) is 0 while its table is
+ * built: a group that its class does not know then has no rounds at all (stage_schedule.c).
+ *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
- * (issue 145: the pictures show the rows that the screen draws). */
+ * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
 #include "win.h"
 #include "season_change.h"
 
@@ -39,6 +42,7 @@
 #define OPEN_COMP 0x0048f4a0u       /* cdecl (record, int, int, keep) */
 #define OPEN_HISTORY 0x00498780u    /* cdecl (record, keep) */
 #define SCREENS 0x00b74450u         /* the screen stack */
+#define GET_SLOT 0x007ff010u        /* thiscall on SCREENS (slot): its value */
 #define SET_SLOT 0x007ff270u        /* thiscall on SCREENS (slot, value, copy) */
 #define COMP_OBJECTS 0x00adadfcu    /* the object of each competition record id */
 #define COMP_SLOTS 0x00adadf8u
@@ -151,7 +155,9 @@ static void sweep_stages(void)
 {
     static int done;
     const char *v = getenv("RECOMP_SCREEN_SWEEP");
-    if (done++ || !v || strcmp(v, "stages")) return;
+    if (done++ || !v || (strcmp(v, "stages") && strcmp(v, "no-rounds"))) return;
+    int no_rounds = !strcmp(v, "no-rounds");
+    const char *dump = getenv("RECOMP_SCREEN_SWEEP_DUMP");
     uint32_t all[MAX_OBJECTS];
     int n = season_change_comps(all, MAX_OBJECTS), tables = 0;
     for (int i = 0; i < n; i++) {
@@ -170,8 +176,21 @@ static void sweep_stages(void)
             if (rt_unwinding) return;
             /* The free stack gets 0xee: a value that the build reads and nobody wrote is then no lucky one. */
             memset(g_mem + cpu.esp - 0x8000u, 0xee, 0x8000u);
+            uint16_t own = rd16(g_mem, st + 0xa9u);
+            if (no_rounds) wr16(g_mem, st + 0xa9u, 0);
             screen_sweep_build_now();
             if (rt_unwinding) return;
+            wr16(g_mem, st + 0xa9u, own);
+            /* slot 5: the fixture list under the table (0x492457) */
+            uint32_t slot = 5, list = call_this(GET_SLOT, SCREENS, 1, &slot);
+            if (rt_unwinding) return;
+            fprintf(stderr, "recomp: screen sweep: table %d-%d built, %s\n", (int)rd32(g_mem, rec), k,
+                    list ? "with fixtures" : "no fixtures");
+            if (dump && *dump) {
+                char path[1024];
+                snprintf(path, sizeof path, "%s/table-%d-%d.bmp", dump, (int)rd32(g_mem, rec), k);
+                win_dump_screen(path);
+            }
             tables++;
         }
     }

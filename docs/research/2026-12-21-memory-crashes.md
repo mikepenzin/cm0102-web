@@ -102,11 +102,21 @@ Centro-Oeste, Copa do Nordeste and Primeira Liga, the Carioca and three other st
 Scottish League Cup, the Finnish Cup and the Polish League Cup.
 
 **Fix.** At 0x492383 (`tools/recomp/stage_schedule.py`) `rt_stage_schedule` gives the rounds that the group itself holds
-(+0xa9, +0xba, copied by its constructor at 0x68b26f). A class's own rounds are used as before. If a group had none of
-either, the log says "table screen: stage n of X has no rounds"; no run did.
+(+0xa9, +0xba, copied by its constructor at 0x68b26f). A class's own rounds are used as before.
+
+**No rounds at all (22 December 2026).** If a group has none of either, or the copy gets no memory, the screen shows the
+standings and leaves the fixtures out. The first version still went on to the reads that crash. Now `rt_stage_schedule` gives 0
+and the hook goes on at 0x492912, where the original itself goes for a table without fixtures (0x492352, more than 8 clubs).
+Nothing is allocated at that point, and the table's widget is still in esi, so the scroll place and slot 7 are the
+table's. Slot 5, the fixture list, stays empty, as for those tables; its readers test for that (0x496e51, 0x4985ef). A class's array with no rounds in it is freed, as the
+Schedule tab does (0x48d5e8, 0x48d9b4). The log says "table screen: stage n of X has no rounds". No run with the real data
+came here; the tests force it.
 
 **Test.** `tests/seasons/group_tables_run.py` opens the table of every group. The old build stops at Série C stage 11 (2001)
-and at the Carioca (2016); the new one draws all.
+and at the Carioca (2016); the new one draws all. `stage_schedule` (ctest) has the cases with no rounds, a leftover count
+and no memory. `tests/seasons/group_no_rounds_run.py` sets the own count of each group to 0 in a game of Brazil: the version before
+stopped at Série C stage 11, the new one draws its four added groups with the standings and no fixtures, and all other
+tables as before.
 
 **Left as it is.** The Schedule tab asks the same way (0x48d5c4) but skips a group with no rounds (0x48d5cd), so those groups
 are missing there. No crash.
