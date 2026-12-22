@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""The rule options of 22 December 2026 (docs/research/2026-12-22-patch-rules-*.md): each does what it says in a game
+that is played, the match engine on and the manager on holiday, and does nothing when it is off.
+
+Usage:
+    python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
+        [--jobs n] [--keep <folder>]
+
+Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, online, or all. Each check starts its games at the same time (--jobs, 3 by default) as
+new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
+the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
+A whole season: --days 360. A minute or two for 60 days, a few minutes for a season.
+"""
+import collections
+import concurrent.futures
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
+sys.path.insert(0, os.path.join(HERE, "..", "seasons"))
+import fixtures  # noqa: E402
+import rules_report_check as rrc  # noqa: E402
+import smoke_run  # noqa: E402
+
+BAD = ("recomp: message box from", "recomp: fatal", "check failed")
+
+
+class Game:
+    """One played game: log, code, the save's parts ({} with no save), faults (error boxes and the like)."""
+    def __init__(self, log, code, save):
+        self.log, self.code = log, code
+        self.parts = smoke_run.save_parts(save) if save else {}
+        self.faults = [x for x in log.splitlines() if any(b in x for b in BAD)]
+        if code or not save:
+            self.faults.append(f"code {code}, {'saved' if save else 'no saved game'}")
+
+
+def play(o, name, options, env=None, nations=("England",), save=None, days=None):
+    work = os.path.join(o["work"], name)
+    user = os.path.join(work, "user")
+    os.makedirs(user)
+    fixtures.write_settings(user, "classic", list(dict({"changing_rules": "off", "faster_days": "on", "sound": "off"},
+                                                       **options).items()))
+    if save:
+        shutil.copyfile(save, os.path.join(user, "old.sav"))
+        steps = fixtures.LOAD_STEPS + smoke_run.STEPS[smoke_run.STEPS.index("wait first-news") + 1:]
+    else:
+        steps = rrc.league_steps(list(nations), [])
+    steps = [s for s in steps if "dump" not in s and "quit" not in s] + ["7200000 quit"]
+    env = dict({"RECOMP_SAVE_AFTER_DAYS": str(days or o["days"]), "RECOMP_SCREEN_LOG": "1"}, **(env or {}))
+    r, took = fixtures.run(o["program"], o["game"], "classic", user, smoke_run.scaled_steps("classic", work, steps), env,
+                           7200)
+    with open(os.path.join(work, "stderr.txt"), "w") as f:
+        f.write(r.stderr)
+    path = os.path.join(user, smoke_run.SAVE_NAME)
+    print(f"     {name}: {took:.0f} s", flush=True)
+    return Game(r.stderr, r.returncode, path if os.path.exists(path) else None)
+
+
+def play_all(o, games):
+    """{name: Game} of {name: the arguments of play}, --jobs at a time."""
+    with concurrent.futures.ThreadPoolExecutor(o["jobs"]) as pool:
+        futures = {n: pool.submit(play, o, n, **kw) for n, kw in games.items()}
+        return {n: f.result() for n, f in futures.items()}
+
+
+def ends(games):
+    return [(f"{n}: the days run to the end with no error box", not g.faults, "; ".join(g.faults[:2]))
+            for n, g in games.items()]
+
+
+MATCH = re.compile(r"recomp: match subs: (\S+) round (-?\d+) allows (\d+) and (\d+): bench (\d+) (\d+), came on (\d+) (\d+), (\w+)")
+
+
+def match_counts(log):
+    """{class file: (matches, [allowed bench], [allowed used], the longest bench, the most who came on)}, of the matches
+    of the match engine (a quick one, for the leagues that are not loaded, brings nobody on)."""
+    rows = collections.defaultdict(list)
+    for m in MATCH.finditer(log):
+        if m.group(9) == "full":
+            rows[m.group(1)].append([int(x) for x in m.groups()[1:8]])
+    return {f: (len(r), sorted({x[1] for x in r}), sorted({x[2] for x in r}), max(max(x[3:5]) for x in r),
+                max(max(x[5:7]) for x in r)) for f, r in rows.items()}
+
+
+def substitutes(o):
+    env = {"RECOMP_MATCH_SUBS_LOG": "1"}
+    words = {"off": "off", "7": "7", "9_5": "9_5", "9_5_not_england": "9_5_not_england"}
+    games = {f"subs-{n}": dict(options={"substitutes": w}, env=env) for n, w in words.items()}
+    if o["save"]:
+        games["subs-old-save"] = dict(options={"substitutes": "9_5"}, env=env, save=o["save"])
+    g = play_all(o, games)
+    c = {n: match_counts(x.log) for n, x in g.items()}
+    for n, x in c.items():
+        print(f"     {n}: " + ", ".join(f"{f} {v}" for f, v in sorted(x.items())))
+    prm = {n: x.get("eng_prm") for n, x in c.items()}
+    every = {n: x.values() for n, x in c.items()}
+    checks = ends(g) + [
+        ("off: the Premier Division names 5 and uses 3 at most", bool(prm["subs-off"]) and
+         prm["subs-off"][1:3] == ([5], [3]) and prm["subs-off"][3] <= 5 and prm["subs-off"][4] <= 3, prm["subs-off"]),
+        ("off: the save has no rules part", "bosman_rules.dat" not in g["subs-off"].parts, ""),
+        ("7: a bench of 7 is named, 3 come on at most", bool(prm["subs-7"]) and prm["subs-7"][1:4] == ([7], [3], 7) and
+         prm["subs-7"][4] <= 3, prm["subs-7"]),
+        ("9_5: a bench of 9 is named and more than 3 come on, 5 at most", bool(prm["subs-9_5"]) and
+         prm["subs-9_5"][1:4] == ([9], [5], 9) and 3 < prm["subs-9_5"][4] <= 5, prm["subs-9_5"]),
+        ("9_5: every competition of those days has 9 and 5",
+         all(x[1] == [9] and min(x[2]) >= 5 for x in every["subs-9_5"]) and bool(every["subs-9_5"]), ""),
+        ("9_5: the save keeps the rule", "bosman_rules.dat" in g["subs-9_5"].parts, ""),
+        ("9_5_not_england: England keeps 5 and 3", bool(prm["subs-9_5_not_england"]) and
+         prm["subs-9_5_not_england"][1:3] == ([5], [3]), prm["subs-9_5_not_england"]),
+    ]
+    if o["save"]:
+        checks.append(("an old save keeps 5 and 3, whatever the option of a new game says",
+                       bool(prm["subs-old-save"]) and prm["subs-old-save"][1:3] == ([5], [3]), prm["subs-old-save"]))
+    return checks
+
+
+def squads(o):
+    """30 players for European cups (4 August and 1 September) and bigger national squads: at least 65 days."""
+    env = {"RECOMP_SQUAD_RULES_LOG": "1", "RECOMP_SQUAD_LOG": "1"}
+    on = {"european_squad_30": "on", "bigger_national_squads": "on"}
+    games = {"squads-off": dict(options={}, env=env, days=max(o["days"], 65)),
+             "squads-on": dict(options=on, env=env, days=max(o["days"], 65))}
+    g = play_all(o, games)
+    log = g["squads-on"].log
+    euro = [int(x) for x in re.findall(r"european squad: club \d+ stage 2: \d+ before, (\d+) registered", log)]
+    sizes = collections.Counter(int(x) for x in re.findall(r"squad log: .*: (\d+) picked;", log))
+    print(f"     registered at stage 2: {collections.Counter(euro)}; national squads picked: {sizes}")
+    return ends(g) + [
+        ("off: nothing is changed and the save has no rules part", "recomp: european squad" not in g["squads-off"].log and
+         "recomp: national squad:" not in g["squads-off"].log and "bosman_rules.dat" not in g["squads-off"].parts, ""),
+        # Many clubs of the cups are not loaded, or have fewer players than that: they register the ones they have.
+        ("on: computer's clubs with the players for it register 30, no club more", euro.count(30) >= 5 and
+         max(euro, default=0) == 30, f"{euro.count(30)} of {len(euro)} clubs"),
+        ("on: national squads of 30 are picked", sizes[30] > 0 and max(sizes, default=0) == 30, sum(sizes.values())),
+        ("on: the save keeps the rules", "bosman_rules.dat" in g["squads-on"].parts, ""),
+    ]
+
+
+def answers(log):
+    """What patch_rules_test.c asked at the new game: ((asked, refused) of the Basque club, {nation: 1 when a loan can
+    be ended})."""
+    b = re.search(r"patch rules test: basque club \d+ asked (\d+) refused (\d+)", log)
+    return ((int(b.group(1)), int(b.group(2))) if b else None,
+            {n: int(v) for n, v in re.findall(r"patch rules test: loan (\w+) answers (\d)", log)})
+
+
+LIFTED = re.compile(r"no foreign limits in a match of (.+)")
+
+
+def signings(o):
+    """Basque clubs sign any player, Loans can be ended at any time, No foreign limits in: the transfer manager's own
+    answers at the new game, and the matches of the days after it. In Spain, France, Italy and England."""
+    env = {"RECOMP_TEST_PATCH_RULES": "1", "RECOMP_PATCH_RULES_LOG": "1"}
+    nations = ("England", "France", "Italy", "Spain")
+    on = {"basque_clubs_any_player": "on", "loans_end_any_time": "on", "no_foreign_limits_in": "eu"}
+    g = play_all(o, {"signings-off": dict(options={}, env=env, nations=nations),
+                     "signings-on": dict(options=on, env=env, nations=nations),
+                     "signings-england": dict(options={"no_foreign_limits_in": "england"}, env=env, nations=nations)})
+    a = {n: answers(x.log) for n, x in g.items()}
+    lifted = {n: set(LIFTED.findall(x.log)) for n, x in g.items()}
+    print(f"     answers: {a}; matches without foreign limits: {lifted}")
+    off, new, one = (a[n] for n in ("signings-off", "signings-on", "signings-england"))
+    return ends(g) + [
+        ("off: a Basque club is refused players who are not Basque", bool(off[0]) and off[0][1] > 0, off[0]),
+        ("on: the Basque club is refused none for that", bool(new[0]) and new[0][0] > 0 and new[0][1] == 0, new[0]),
+        ("off: a loan cannot be ended in one nation or more", 0 in off[1].values(), off[1]),
+        ("on: a loan can be ended in all of them", len(new[1]) == len(off[1]) > 0 and set(new[1].values()) == {1}, new[1]),
+        ("off: every match keeps its foreign limits", not lifted["signings-off"], ""),
+        ("eu: more than one nation's matches have none", len(lifted["signings-on"]) > 1, lifted["signings-on"]),
+        ("england: England's matches alone have none", lifted["signings-england"] == {"England"},
+         lifted["signings-england"]),
+        ("england: the other two rules stay off", one == off, one),
+        ("off: the save has no rules part", "bosman_rules.dat" not in g["signings-off"].parts, ""),
+        ("on: the save keeps the rules", "bosman_rules.dat" in g["signings-on"].parts, "")]
+
+
+SIGN = re.compile(r"sign test (\w+) \d+ most: .* holds (\d+) foreign .*caps foreign (\d+) non-EU (\d+);.*can_sign_player 0x\w+ "
+                  r"answers (\d) code (0x\w+)")
+
+
+def nations(o):
+    """No foreign limits in Poland, Portugal, Turkey or the USA: the matches of that nation alone, and a signing by the
+    first division club with the most foreign players (RECOMP_TEST_SIGN), with changing rules on."""
+    names = {"poland": "Poland", "portugal": "Portugal", "turkey": "Turkey", "usa": "United States"}
+    env = {"RECOMP_PATCH_RULES_LOG": "1", "RECOMP_TEST_SIGN": "Poland,Portugal,Turkey"}
+    # The computer's leagues are loaded with England's; the USA's season runs in July, the others start in August.
+    play_in = ("England", "Poland", "Portugal", "Turkey", "United States")
+    g = play_all(o, {f"nations-{w}": dict(options={"no_foreign_limits_in": w, "changing_rules": "on"}, env=env,
+                                          nations=play_in, days=max(o["days"], 35)) for w in ("off", *names)})
+    lifted = {n: set(LIFTED.findall(x.log)) for n, x in g.items()}
+    signs = {n: {m.group(1): m.groups()[1:] for m in SIGN.finditer(x.log)} for n, x in g.items()}
+    print(f"     matches without limits: {lifted}; signing by the club with the most foreign players (it holds, its caps, "
+          f"the answer, the code): {signs}")
+    return ends(g) + [("off: every match keeps its limits", not lifted["nations-off"], "")] + [
+        (f"{w}: that nation's matches alone have no limits", len(lifted[f"nations-{w}"]) == 1, lifted[f"nations-{w}"])
+        for w in names] + [
+        (f"{names[w]}'s club over its cap may sign one more foreign player under {w} alone",
+         all(signs[n].get(names[w], [""] * 5)[3] == ("1" if n == f"nations-{w}" else "0") for n in signs),
+         {n: x.get(names[w]) for n, x in signs.items()}) for w in ("poland", "turkey")]
+
+
+def manager(o):
+    env = {"RECOMP_PATCH_RULES_LOG": "1"}
+    g = play_all(o, {"manager-off": dict(options={}, env=env), "manager-on": dict(options={"manager_potential_200": "on"},
+                                                                                 env=env)})
+    p = {n: re.findall(r"patch rules: manager potential (\d+)", x.log) for n, x in g.items()}
+    return ends(g) + [("off: the original's number", len(p["manager-off"]) == 1 and p["manager-off"] != ["200"], p),
+                      ("on: 200", p["manager-on"] == ["200"], p["manager-on"])]
+
+
+# Test Smoke at Arsenal: the menu, the squad, Tactics; then the screen's Tactics menu (Load, Load Preset).
+TACTICS = ["2500 click 45 165", "4000 click 150 156 | 199 203", "wait screen:0x454900", "1500 click 169 527",
+           "wait screen:0x899ea0", "2500 dump {d}/tactics.bmp",
+           "3000 click 172 90", "5000 dump {d}/menu.bmp", "6000 quit"]
+
+
+def tactics(o):
+    """Restricted tactics: the screen, off and on. The texts it draws: RECOMP_COLOUR_LOG=1."""
+    def one(value):
+        work = os.path.join(o["work"], f"tactics-{value}")
+        user = os.path.join(work, "user")
+        os.makedirs(user)
+        fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("sound", "off"), ("restricted_tactics", value)])
+        steps = rrc.league_steps(["England"], [])
+        steps = [x for x in steps[:steps.index("wait first-news") + 1] if "dump" not in x] + TACTICS
+        r, took = fixtures.run(o["program"], o["game"], "classic", user, smoke_run.scaled_steps("classic", work, steps),
+                               {"RECOMP_SCREEN_LOG": "1"}, 300)
+        with open(os.path.join(work, "stderr.txt"), "w") as f:
+            f.write(r.stderr)
+        return r.returncode, [open(p, "rb").read() if os.path.exists(p) else b""
+                              for p in (os.path.join(work, x) for x in ("tactics.bmp", "menu.bmp"))]
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        (c0, off), (c1, on) = pool.map(one, ("off", "on"))
+    changed = [sum(x != y for x, y in zip(a, b)) for a, b in zip(off, on)]
+    return [("the four screens are drawn", c0 == c1 == 0 and len({len(x) for x in off + on}) == 1 and len(off[0]) > 100000,
+             (c0, c1)),
+            ("restricted: With Ball and Without Ball are grey", changed[0] > 2000, changed[0]),
+            ("restricted: the Tactics menu is shorter", changed[1] > changed[0] + 2000, changed[1])]
+
+
+def marking(o):
+    env = {"RECOMP_PATCH_RULES_LOG": "1"}
+    g = play_all(o, {f"marking-{w}": dict(options={"marking_limit": w}, env=env) for w in ("off", "100", "75")})
+    rows = {n: [(int(a), int(b)) for a, b in re.findall(r"patch rules: marking (-?\d+) stored as (-?\d+)", x.log)]
+            for n, x in g.items()}
+    print("     " + "; ".join(f"{n}: {len(r)} over 75, the first {r[:4]}" for n, r in rows.items()))
+    return ends(g) + [
+        ("off: the original's byte", bool(rows["marking-off"]) and
+         all(b == (a & 255) - (256 if a & 128 else 0) for a, b in rows["marking-off"]), ""),
+        ("100: nothing over 100", bool(rows["marking-100"]) and all(b == min(a, 100) for a, b in rows["marking-100"]), ""),
+        ("75: nothing over 75", bool(rows["marking-75"]) and all(b == 75 for a, b in rows["marking-75"]), "")]
+
+
+ALL_ON = {"substitutes": "9_5", "european_squad_30": "on", "bigger_national_squads": "on", "basque_clubs_any_player": "on",
+          "no_foreign_limits_in": "eu", "loans_end_any_time": "on", "restricted_tactics": "on",
+          "manager_potential_200": "on", "marking_limit": "100"}
+
+
+def season(o):
+    """Every rule on, with changing rules off and on (--days 360: a whole season)."""
+    nations = ("England", "France", "Spain")
+    g = play_all(o, {f"season-changing-{w}": dict(options=dict(ALL_ON, changing_rules=w), nations=nations)
+                     for w in ("off", "on")})
+    return ends(g) + [("the saves keep the rules", all("bosman_rules.dat" in x.parts for x in g.values()), "")]
+
+
+def online(o):
+    """An online game: the host's rules hold for every manager, a joiner's own settings for none. The LAN run of
+    guest_profile_run.py (a host with Arsenal, a joiner who makes a manager with the second club), once with the rule at
+    the host and once at the joiners. Both managers' potential is in the host's log, where the game runs."""
+    import guest_profile_run
+    import network_run
+    original, found = network_run.start, {}
+    for who in ("host", "joiners"):
+        shots = os.path.join(o["work"], f"online-{who}")
+        os.makedirs(shots)
+
+        def start(program, game, work, name, *a, **kw):
+            mine = (name == "host") == (who == "host")
+            kw["settings"] = list(kw.get("settings") or ()) + ["manager_potential_200 = " + ("on" if mine else "off")]
+            a = list(a)
+            if len(a) > 3:
+                a[3] = dict(a[3] or {}, RECOMP_PATCH_RULES_LOG="1")
+            else:
+                kw["env_extra"] = dict(kw.get("env_extra") or {}, RECOMP_PATCH_RULES_LOG="1")
+            return original(program, game, work, name, *a, **kw)
+        network_run.start = start
+        try:
+            code = guest_profile_run.main(["", o["program"], o["game"], "--shots", shots])
+        finally:
+            network_run.start = original
+        with open(os.path.join(shots, "host-stderr.txt"), errors="replace") as f:
+            found[who] = (code, re.findall(r"patch rules: manager potential (\d+)", f.read()))
+    print(f"     potentials in the host's game: {found}")
+    host, joiners = found["host"], found["joiners"]
+    return [("the rule at the host: every manager has 200", len(host[1]) >= 2 and set(host[1]) == {"200"}, host),
+            ("the rule at the joiners alone: no manager has it", len(joiners[1]) >= 2 and "200" not in joiners[1], joiners),
+            ("both runs pass guest_profile_run.py", host[0] == joiners[0] == 0, "")]
+
+
+CHECKS = {"substitutes": substitutes, "squads": squads, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
+          "tactics": tactics, "season": season,
+          "online": online}
+
+
+def main(argv):
+    if len(argv) < 4 or (argv[3] != "all" and argv[3] not in CHECKS):
+        print(__doc__)
+        return 2
+    arg = lambda name, default: argv[argv.index(name) + 1] if name in argv else default  # noqa: E731
+    save = arg("--save", None)
+    keep = arg("--keep", None)
+    ok = True
+    with tempfile.TemporaryDirectory(prefix="cm0102-patch-rules-") as tmp:
+        o = dict(program=os.path.abspath(argv[1]), game=os.path.abspath(argv[2]), work=os.path.abspath(keep or tmp),
+                 days=int(arg("--days", 60)), save=os.path.abspath(save) if save else None, jobs=int(arg("--jobs", 3)))
+        for name in CHECKS if argv[3] == "all" else [argv[3]]:
+            for what, good, detail in CHECKS[name](o):
+                print(f"{'ok  ' if good else 'FAIL'} {what}{f': {detail}' if detail else ''}")
+                ok &= bool(good)
+    print("patch rules: all ok" if ok else "patch rules: FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

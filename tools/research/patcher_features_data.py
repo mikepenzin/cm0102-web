@@ -349,6 +349,8 @@ choice still changes it during the game.
 Changes how many substitutes sit on the bench and how many can come on, for every competition or for some.
 """,
          how="""
+**Built** (22 December 2026): rule option `substitutes`. [How it works](../../../research/2026-12-22-patch-rules-substitutes.md).
+
 The Bosman Edition already has this: the rules table's `bench` and `subs_used` columns, season by season. A
 "modern subs" choice would be a new-game setting that takes, from a season on, the bench and subs of today (9 and 5)
 for every competition, and it needs no patch: the rules table writes them.
@@ -370,6 +372,8 @@ for every competition, and it needs no patch: the rules table writes them.
 Removes or loosens the limits on foreign and non-EU players: in the match squad, when signing, and the work permit.
 """,
          how="""
+**Built** (22 December 2026): rule options `no_foreign_limits_in` (one nation, or the EU) and `basque_clubs_any_player`; everywhere: `no_foreign_limits`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 The match squad limit and the signing caps are rules of each nation (docs/research/2026-10-16-sweep-rulebooks.md:
 the restriction record byte +5, TRANSFER_RULES +0x13 and +0x14; src/recomp_rt/win/foreign.c). Where the game decides
 a work permit was not traced yet. A "no foreign limits" setting would be a new-game setting that writes those values.
@@ -390,6 +394,8 @@ months, loaned players registered in Europe, non-EU players on loan, and loaned 
 Saturn rule undone).
 """,
          how="""
+**Built** (22 December 2026): rule option `loans_end_any_time`. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 Loan rules are in each nation's TRANSFER_RULES (docs/research/2026-10-16-sweep-rulebooks.md). The Bosman Edition
 also has its own loan code (loan_release.c). A setting per rule, chosen at Start new game, or rules table columns.
 """,
@@ -427,6 +433,8 @@ More made-up young players at the start (pregens); a regen of high potential get
 regens get short (common) names; the regen fixes and Tapani's regen code; your own manager's potential set to 200.
 """,
          how="""
+**Built** (22 December 2026): `makeyourpotential200` as the rule option `manager_potential_200`. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 New-game settings (the pregen count is read at Start new game). The name fix for Brazil could be for everyone
 (long names cut on screens). `makeyourpotential200` is a cheat for the player's own manager: Max's call.
 """,
@@ -443,6 +451,8 @@ slack part (and keeps clubs outside the chosen leagues at normal fitness). The t
 about training a new position.
 """,
          how="""
+**Built** (22 December 2026): covered by `fitness_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 New-game settings, or fixes for everyone if Max finds the original wrong for the seasons the edition plays (e.g.
 leagues whose seasons run in another part of the year).
 """,
@@ -493,6 +503,8 @@ Creativity), marking and positioning not clamped (two clamps, 75 or 100), handli
 goalkeepers, keepers too strong; and a limit on which tactics the player may use.
 """,
          how="""
+**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 Every one changes matches. A fix of a real bug of the original could be for everyone, but it changes every result:
 Max's call for a release, with the match checks. Never a switch during a career.
 """,
@@ -525,6 +537,8 @@ A club with a B team loads 48 players from the database where a club with a rese
 it 50. European competitions allow 30 registered players; national squads get bigger.
 """,
          how="""
+**Built** (22 December 2026): rule options `european_squad_30` and `bigger_national_squads` (B teams of 50 players: `b_team_50`, there before). [How it works](../../../research/2026-12-22-patch-rules-squads.md).
+
 The 48 for B teams may be a bug worth fixing for everyone (it changes which players a new game loads). The others
 are rules of competitions: the rules table.
 """,
