@@ -130,13 +130,14 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
 
 ```js
 { v: 1, id, place,                      // id: section 2; place: 0-15, the human place in the save
-  life,                                 // 0, or the time it was last brought back (section 6)
+  life,                                 // 0, or gone + 1 of the removal it was last brought back from (section 6)
   gone,                                 // the time it was removed; removed while gone > life
   name, seen,                           // the manager's name (60 characters) as last seen, and when
   s: { '2001.9f3a2c1d': {               // <season>.<first 8 hex of its mark>
     y, up,                              // the season; the key of the season before it (null: the first)
     club: [id, name], comp: [id, name], pos,
     fin: [year, day],                   // the date of the league finish
+    lg: [p, w, d, l, gf, ga, pts],      // the club's row of the final table
     d,                                  // 'YYYY-MM-DD', the real day it was first seen finished
     now: RES,                           // read before the season was settled (below); dropped once res has one
     res: { 'a1b2c3d4': RES },           // settled: one entry, or more if the days after the league were replayed
@@ -147,8 +148,8 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
   } },
   n: { '2001.9f3a2c1d': { t, at, p: [at], alt: [{ t, at }] } },    // the notes (section 5), apart from the facts
   tips: { '2006.77aa01bc': { at, r } } }                           // where a save ended: its file time; its entry of res
-// RES = { g, rec: [w, d, l, gf, ga], lg: [p, w, d, l, gf, ga, pts], won: [[compId, name]], lost: [[compId, name]],
-//         big: [us, them, opponent, compName], bad: [the same] }     g: the game's date at the read, year * 1000 + day
+// RES = { g, rec: [w, d, l, gf, ga], won: [[compId, name]], lost: [[compId, name]],
+//         big: [us, them, opponent, compName, 1 at home], bad: [the same] }     g: the game's date, year * 1000 + day
 // A key of res: the first 8 hex of SHA-256 of rec, won's and lost's ids.
 ```
 
@@ -165,7 +166,8 @@ split this way: they are the ones of the save read last. A signing made in those
 the one case left.
 
 **When a season is first stored:** when the final table holds the manager's club at the place of the finish, and has
-every place from 1 to the last. Before that the look waits for the next save.
+every place from 1 to the last. Before that the look waits for the next save, at the latest until the season is over:
+from then on nothing writes to the table, and a league that never passes the test must not cost the player the season.
 
 **Size,** measured on made-up seasons of 25 players:
 
@@ -361,7 +363,7 @@ counted here." for each season with *missing* above 3, and "2006/07: players not
   this, on the page and on the server, also when a device that was offline has read more since.
 - **Stays:** the save, Season review, links and pictures already shared, the year ledger and the year story.
 - **Bringing it back:** when a save here holds a removed career, the list ends with the link "Bring back a career…",
-  which lists those saves. `life` is set (now, and later than `gone`) and the seasons are read again. An older copy on
+  which lists those saves. `life` is set (`gone` + 1) and the seasons are read again. An older copy on
   another device has a lower `life`, so its notes don't come back. The notes are gone for good; the question says so.
 
 **Deleting the account** erases `careers/<sub>/` at once with no backup, as the other files, and this browser's records
@@ -484,22 +486,57 @@ removal survives a new look; Season review opens on the right season; both sizes
 `page-check`, `review-check`, `userfiles-check`, `cloud-check`, `early-check`, `i18n-check`, `screens.mjs` for de, nl
 and fr, `npm test`. Seven tabs in one row must fit in ten languages, or wrap as they do now on a phone.
 
-**The interface between the page and the Angular part** (S3 and S4 can be built apart against it):
+**The interface between the page and the Angular part** (S3 and S4 can be built apart against it; settled 22 December
+2026, the shapes in full under "What the screens get"):
 
 ```js
 mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining, openReview, share, toast })
 // -> { show(), hide(), destroy(), canLeave() }   canLeave: a promise of true or false; the page asks before Close, Escape or another tab
 // openReview({ save, place, year }); share (S5): { draw(canvas, career), text(career), send(career), save(career), copy(career) }
-// diary (diarybook.js):
-diary.list()                       // [{ id, name, clubs, seasons, titles, cups, strip, save, needsPeople, versions }] at once, from what is kept
-diary.career(id, tip?)             // the version's seasons with facts as { value } or { unsure: 'goals', found, of } or { unread: true }; totals, milestones, hall
-diary.readPeople(id, tip, { onProgress, signal })
-diary.setNote(id, seasonKey, text); diary.dropAlt(id, seasonKey, { use })
-diary.remove(id); diary.removed()  // the removed careers a save here still has
-diary.bringBack(id)
-diary.status()                     // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: { done, of }, errors: [{ save, key, vars }] }
-diary.onChange(fn)                 // -> stop()
+// diary (diarybook.js). Everything that answers at once answers from what is kept; after await diary.ready.
+diary.list()                                  // [row], last played first
+diary.career(id, tip?)                        // the career, or null (removed, or another account's)
+diary.choose(id, tip)                         // the version to show, remembered on this device
+diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { key, vars }
+diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept
+diary.dropAlt(id, seasonKey, { at, use })     // at: which of note.others; use: take its text, else drop it
+diary.draft(id, seasonKey); diary.setDraft(id, seasonKey, text)   // an unsaved text (null: none), kept on this device
+diary.remove(id); diary.removed()             // [{ id, saves: [name] }] removed careers that a save here still has
+diary.bringBack(id)                           // a promise, resolved when its save has been read again
+diary.status()                                // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: null|{ done, of },
+                                              //   full: null|'career'|'careers'|'account', errors: [{ save, key, vars }] }
+diary.onChange(fn)                            // -> stop()
 ```
+
+**What the screens get**
+
+```js
+// a row of list()
+{ id, name, at, newer, clubs, strip, totals, versions, save, needsPeople }
+//   at: the file time of its newest save; newer: a record of a newer page ("Reload the page to change this career", no
+//   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once"
+// career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
+{ tip, versions: [{ tip, label, club, seasons, save, shown }], seasons, hall, best }
+clubs:  [{ id, name, from, to }]
+strip:  [{ year, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
+totals: { seasons, known, titles, cups, wins, draws, losses, gf, ga }      // known: seasons whose results are known
+seasons: [season | { gap: true, year, label }]                             // newest first
+season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
+  champions,                       // true, false, or null: first, and the trophies are not known
+  league: { p, w, d, l, gf, ga, pts } | null,
+  results: { value: { w, d, l, gf, ga, over, cups: [{ id, name }], lost: [{ id, name }], biggestWin, worstDefeat } }
+         | { none: true } | { unread: true },    // none: no longer in the save; over: false while the season's last days run
+  topScorer:      { value: { name, games, goals, rating, mom } } | { unsure: 'goals', found, of } | { unread: true } | null,
+  playerOfSeason: the same,        // of may be null: how many goals there were is not known either
+  signing: { value: { name, fee, from } } | …, sale: { value: { name, fee, to } } | …,     // null: there was none
+  milestones: [{ key: 'title' } | { key: 'cup' } | { key: 'trophies', n } | { key: 'wins', n } | { key: 'years', n, club }],
+  note: { text, at, others: [{ text, at }] } | null,       // text '' with others: deleted here, written elsewhere
+  save,                            // a save here that has this season, or null: then unread facts went with the save
+  review: { save, place, year } | null }                   // what openReview takes; null: no Season review button
+hall: { games, goals, rating: [{ name, club, games, goals, rating }], incomplete: [year], unread: [year] }
+best: { name, goals } | null       // the career's best scorer, null while not certain
+```
+
 If the account changes during an edit, the screen closes the career; the text stays as a draft in that account's
 IndexedDB and is there when the season is next opened. `access()` is the page's `featureAccess('career-diary')`. `diary`
 gives facts and keys, never finished sentences: the screen makes the texts with `t` and `tn`. The Angular files are
@@ -536,6 +573,20 @@ that were a choice, with the earlier ones:
 10. Locked players' careers are not recorded until the diary opens to them (section 9).
 11. One added line in the question at Delete (section 7).
 12. Without the Angular foundation the date moves; no plain screens first (section 8).
+
+### Changed while it was built (22 December 2026)
+
+Where the code, or a case the design had not thought of, asked for something else:
+
+1. **The club's table row (`lg`) is the season's, not the results'.** It is in the mark, so it can't change, and it is
+   there when the fixtures have gone: "38 of the 52 goals" can still be said for such a season.
+2. **`life` is `gone` + 1, not the time of the press.** Brought back on two devices, a career had two lives, and the merge
+   dropped the notes written since on one of them. Now it is one life, and both devices' notes stay.
+3. **A season is stored at the latest when it is over,** also when its table fails the test (section 1).
+4. **The last season of a changed save is always compared with what is kept.** The design read results only for a new or
+   unsettled season. A cup final played again and saved in July would then have shown the first final's result for a year.
+5. **Two leagues finished in one season at the same club** share the players' records: counted once in the hall of fame,
+   and the season's own player facts are "not certain".
 
 ### Left to the builder
 
