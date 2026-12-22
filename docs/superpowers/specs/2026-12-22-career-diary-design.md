@@ -261,6 +261,15 @@ its own (a server rolled back). This is what keeps a preview's records safe from
   `career-diary` is early. `<id>` must match `/^[0-9a-f]{24}$/`. There is no DELETE: a removal is a PUT of the tombstone
   (section 6). After a PUT is written the server checks `hasAccount`, as `shares.mjs` does, and deletes the object if
   the account is gone (C237).
+- **The switch** (the owner, 22 December 2026: everything stays on the preview until they say go, and the preview and the
+  live site share one store). The server answers these routes only with `CM_DIARY_SYNC=on`. Without it, each answers 404
+  `{ off: true }` and nothing is read or written. The page then asks once a visit, keeps the diary in this browser,
+  and says so (`status().cloud` is `'unavailable'`). At the first visit after it is on, everything kept goes up once.
+  Turned off again, what the account has stays there and here. The account's deletion works in either position.
+- **A 409 `changed`:** the page reads the account's copy, merges it and sends again. A sync raises `rev` only if the merged
+  career differs from the account's (file times alone don't count), so two devices don't answer each other for ever.
+- **An error or no connection:** `status().cloud` is `'behind'`. Nothing asks again by itself: the next look, note or
+  visit does.
 - Guest and account diaries are never merged, as the ledger's (the owner's ask of 10 December 2026: on a shared browser
   the first account to sign in may be someone else's). After signing in, the account's diary reads the saves in the
   browser, so only notes and careers without a save stay behind with the guest. **Second step, before the feature opens
@@ -345,9 +354,10 @@ these rules):
 A save not changed since its last read is skipped. For a changed one the look reads the finishes first, and goes on only
 if there is a new season or one not settled.
 
-**The year ledger's own look moves to the new reader in S3.** It is today's heavier one: about 156 MB on the 448 MB
+**The year ledger's own look moves to the new reader** in a small slice of its own after S2 and S3 (branch
+`claude/ledger-light-read`), so that it can be reviewed alone. It is today's heavier one: about 156 MB on the 448 MB
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
-must not change: S3 compares both readers on the same saves.
+must not change: that slice compares both readers on the same saves.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
 have no `ppl`, or were read unsettled, are read (C231):
@@ -606,16 +616,29 @@ diary.career(id, tip?)                        // the career, or null (removed, o
 diary.choose(id, tip)                         // the version to show, remembered on this device
 diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
                                               //   readPeople by itself
-diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { key, vars }
+diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { why } (below)
                                               //   results and players, ten seasons at a time, each part kept
 diary.setDraft(id, seasonKey, text)           // at every change of the box; null: discarded. career() has it as the season's draft
 diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept and the draft gone
 diary.dropAlt(id, seasonKey, { id, use })     // id: which of note.others; use: take its text, else drop it
 diary.remove(id); diary.removed()             // [{ id, saves: [name] }] removed careers that a save here still has
 diary.bringBack(id)                           // a promise, resolved when its save has been read again
-diary.status()                                // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: null|{ done, of },
-                                              //   full: null|'career'|'careers'|'account', errors: [{ save, key, vars }] }
+diary.status()                                // { kept: true|false, since, reading: null|{ done, of }, errors: [{ save, why }],
+                                              //   cloud: 'on' | 'behind' (since: when it last failed) | 'off' (signed out, or no
+                                              //     Cloud Saves) | 'unavailable' (the server's switch is off),
+                                              //   full: null|'career'|'careers'|'account' }
+// why, a code and never a text: 'saving' (the game is saving: again later), 'unreadable' (this save), 'newer' (a newer page
+// wrote this career: reload), 'gone' (the career or season is no longer here), 'notKept' (this browser did not write it;
+// a draft stays). i18n-strings.mjs reads every key: '…' in web/*.js as a text, so codes have another name.
 diary.onChange(fn)                            // -> stop()
+
+// The joining up (S6, loader.js):
+createDiary({ FS, dir, log, saving, phone, running, allowed, channel: new BroadcastChannel('cm0102-diary') })
+diary.setAccount(id|null, { cloud, since })   // once /api/me has answered, and at each change of account or level. Nothing is
+                                              //   shown, looked at or written before the first call
+diary.soon()                                  // at the start and after each save: a look 45 s later
+diary.refresh(); diary.sync()                 // a look now; the account's copy now
+diary.forget()                                // Delete account: this account's diary goes from this browser
 ```
 
 **What the screens get**
@@ -742,6 +765,16 @@ mark for the same season; one branched off from the first save shares that seaso
 players' goals found are 61 of 62, 57 of 58 and 54 of 58; no trophy was left unplaced and no league table had a gap. Every
 fact is the one `career.js` gives. Numbers in `docs/research/2026-12-22-career-diary-measure/README.md`. Not seen in a real
 save yet: a change of club, two leagues in one season (both are in the unit tests), and an iPhone.
+
+11. **Errors are codes,** `why`, not `{ key, vars }` (the interface above).
+12. **The switch `CM_DIARY_SYNC`,** off until the owner says so (section 1).
+13. **The first `since` a browser's diary sees is taken over,** not read as a difference: a diary kept before the page knew
+    of `since` is not cleared.
+14. **`diary.js` and `lookqueue.js` are in `PAGE_FILES` already:** the server imports the first, `yearbook.js` the second.
+    S6 adds `diarybook.js`, `diarystore.js`, `savepieces.js` and `diaryworker.js`.
+15. **A read of a save that gives no answer is ended after five minutes,** so the ledger's and the diary's next one can come.
+16. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
+    opens nothing to everyone.
 
 ### Left to the builder
 
