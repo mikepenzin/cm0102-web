@@ -1,6 +1,6 @@
 // The browser check of the tabs Training, Searches and Printouts of Saved games (userfiles.js; features.js 'user-files',
 // Club Legends first): the page with the stand-in engine and files in the user folder's training, search and print
-// folders. A Club Legend: the six tabs in order, Saves first; each tab's list, the badge, Upload (refusals with their
+// folders. A Club Legend: the seven tabs in order, Saves first; each tab's list, the badge, Upload (refusals with their
 // reason, a password noted), Download, Delete; Printouts without Upload; Download all with the three folders; Upload a
 // save's zip bringing training/ and search/ back. A player below Club Legend: the locked line, no list, nothing stored. Signed out:
 // the locked line with Sign in. The key's day passed: the tabs, no badge. A phone: every tab in view.
@@ -87,7 +87,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true });
     const { p, errors } = await pageWith(ctx, LEGEND);
-    check('Club Legend: six tabs in order, Saves first and open', JSON.stringify(await tabsOf(p)) === JSON.stringify(['saves', 'tactics', 'training', 'searches', 'printouts', 'sets'])
+    check('Club Legend: seven tabs in order, Saves first and open', JSON.stringify(await tabsOf(p)) === JSON.stringify(['saves', 'careers', 'tactics', 'training', 'searches', 'printouts', 'sets'])
       && await p.getAttribute('#saves', 'data-tab') === 'saves' && await p.isVisible('#saves-list'), JSON.stringify(await tabsOf(p)));
     await tab(p, 'training');
     check('Training: the list of the folder training, with the Early access badge (it is there)', /Pre-season/.test(await p.textContent('#uf-training .uf-list'))
@@ -147,7 +147,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const { p, errors } = await pageWith(ctx, FREE);
-    check('below Club Legend: Saves, Tactics and Databases as before, Saves open', (await tabsOf(p)).join() === 'saves,tactics,training,searches,printouts,sets'
+    check('below Club Legend: Saves, Careers, Tactics and Databases, Saves open', (await tabsOf(p)).join() === 'saves,careers,tactics,training,searches,printouts,sets'
       && await p.getAttribute('#saves', 'data-tab') === 'saves' && await p.isVisible('#saves-upload'));
     for (const t of ['training', 'searches', 'printouts']) {
       await tab(p, t);
@@ -200,7 +200,7 @@ try {
       return [...document.querySelectorAll('#saves .tabs [data-tab]')].filter((b) => b.offsetParent !== null)
         .every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1 && b.scrollWidth <= b.clientWidth + 1; });
     });
-    check(`phone (${code}): the six tabs in view, none cut`, fit && (await tabsOf(p)).length === 6);
+    check(`phone (${code}): the seven tabs in view, none cut`, fit && (await tabsOf(p)).length === 7);
     await shot(p, `phone-${code}`);
     await ctx.close();
   }

@@ -788,6 +788,24 @@ save yet: a change of club, two leagues in one season (both are in the unit test
 16. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
     opens nothing to everyone.
 
+**The screens (S4 and S6):**
+
+17. **No `mountCareers`.** The Angular foundation came with its own way in: the screen is `careers` of `web/app/src/screens.ts`,
+    opened in the tab's panel, and what it needs of the page is `page.careers` (`{ diary, share, openReview }`).
+18. **The menus are Material's, the question before removing is the frame's** (`ask.ts`), a small window with the mockup's words,
+    its button red. The career's two tabs are plain buttons with the page's look.
+19. **Milestones are fixed texts** ("First league title", "100th win", "Ten seasons in a row at {club}"): a number put into one
+    text can't be right in all ten languages.
+20. **"Read before the season was over" goes before "may have changed since"** when both are true: it says more.
+21. **"Top scorer: not certain" stands alone** when the club's goals are not known, or more were found than the table has.
+22. **The hall of fame tells "not read yet" from "the save went before the diary read the players".** The first can still come.
+23. **A note over 500 characters is never cut.** It says how many are too many, and Save note waits.
+24. **Stop asks again:** the seasons read so far stay, and "Read them" comes back.
+25. **Nobody known yet and no answer of the server:** the tab says that the careers show once the page knows whether the player is
+    signed in. Offline later, it is the diary of the last visit's player (`cm0102-diary-who`). A second, empty diary would
+    otherwise look like a loss.
+26. **Deleting a save** whose career the diary has says "Its career stays in Careers." in the question.
+
 ### Left to the builder
 
 The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file
