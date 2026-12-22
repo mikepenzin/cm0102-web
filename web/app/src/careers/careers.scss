@@ -1,0 +1,93 @@
+// The list and one career (careers.ts). The buttons, .row, .small and .link are the page's own (web/index.html).
+:host { display: block; }
+p { margin: 0 0 8px; }
+p:empty { margin: 0; }
+.gold { color: var(--warn); }
+.cd-warn { color: var(--warn); }
+.cd-box { background: var(--raised); border: 1px solid var(--line-hi); border-radius: var(--r); padding: 12px 14px; margin: 0 0 12px;
+  p:last-child { margin: 0; }
+}
+// A button on a raised box needs an edge of its own.
+.cd-box button:not(.primary, .link) { background: var(--panel); }
+
+// ---- The list ----
+.car { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 2px; border-top: 1px solid var(--line);
+  p { margin: 0; }
+}
+.car:first-of-type { border-top: 0; padding-top: 4px; }
+.who { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.45; text-transform: none; letter-spacing: normal; color: var(--text); overflow-wrap: anywhere; }
+.act { grid-row: 1 / span 3; grid-column: 2; flex-wrap: nowrap; }
+.clubs { color: var(--muted); overflow-wrap: anywhere; }
+.tot { font-variant-numeric: tabular-nums; }
+.where { overflow-wrap: anywhere; font-variant-numeric: normal; }
+.cd-none { margin: 22px 0 6px; font-size: 16px; font-weight: 650; }
+.cd-looking { margin-top: 12px; }
+.cd-back-again { margin-top: 14px; }
+.cd-gone { margin-bottom: 8px; .name { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; } }
+
+// ---- One career ----
+.back { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 32px; background: var(--panel);
+  .link { flex: none; }
+}
+.big { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 800; line-height: 1.45; letter-spacing: -.01em;
+  text-transform: none; color: var(--text); outline: none; }
+.nums { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 12px 0 14px;
+  > div { display: contents; }
+  span { color: var(--muted); font-size: 13px; }
+  b { display: block; font-size: 22px; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
+  .gold b { color: var(--warn); }
+}
+.version { margin: 10px 0; }
+.ver { height: auto; padding: 7px 12px 7px 32px; position: relative; overflow-wrap: anywhere;
+  b { font-weight: 400; }
+  &[aria-checked=true] b { font-weight: 600; }
+  .tick { position: absolute; left: 11px; color: var(--accent); }
+}
+.prog { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; margin: 10px 0;
+  i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transition: transform .3s var(--ease); }
+}
+.cd-views { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line);
+  [role=tab] { height: 36px; padding: 0 14px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
+  [role=tab][aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm) var(--r-sm) 0 0; }
+  .views { display: flex; gap: 4px; }
+  .acts { display: flex; gap: 6px; align-items: center; margin-left: auto; padding-bottom: 4px; }
+}
+.sea { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line);
+  p { margin: 0; overflow-wrap: anywhere; }
+}
+.seasons > :first-child { border-top: 0; }
+.year { margin: 0; font-size: inherit; font-weight: 650; line-height: inherit; text-transform: none; letter-spacing: normal; color: var(--text); font-variant-numeric: tabular-nums; }
+.fin { font-weight: 600; }
+.won { color: var(--warn); font-weight: 600; }
+.mile { color: var(--accent); }
+.facts { color: var(--muted); font-size: 13px; }
+.review { align-self: start; }
+.gap { margin: 0; padding: 10px 0; color: var(--muted); font-size: 13px; border-top: 1px dashed var(--line-hi); }
+.end { margin-top: 12px; overflow-wrap: anywhere; }
+
+// ---- The picture ----
+canvas { display: block; width: 100%; height: auto; border-radius: var(--r); border: 1px solid var(--line); }
+.share { margin: 12px 0; }
+.post { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+@media (hover: hover) and (pointer: fine) { .cd-views [role=tab]:hover { background: none; color: var(--text); } }
+@media (pointer: coarse) { .cd-views [role=tab] { height: 44px; } }
+@media (max-width: 560px) {
+  .car { padding: 10px 2px; }
+  .act { grid-row: 1; }
+  .car > .what, .car > .where { grid-column: 1 / -1; }
+  .big { font-size: 20px; line-height: 1.25; }
+  .nums { gap: 0 12px; margin: 4px 0;
+    > div { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 0 12px; }
+    span { display: inline-flex; gap: 4px; align-items: baseline; }
+    b { font-size: 14px; }
+  }
+  .cd-views { margin-bottom: 4px; [role=tab] { padding: 0 8px; } }
+  .sea { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0;
+    .year { grid-column: 1; }
+    .main { grid-column: 1 / -1; grid-row: 2; }
+    .review { grid-column: 2; grid-row: 1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .prog i { transition: none; } }

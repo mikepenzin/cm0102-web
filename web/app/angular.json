@@ -23,7 +23,7 @@
             "sourceMap": false,
             "optimization": true,
             "inlineStyleLanguage": "scss",
-            "externalDependencies": ["/i18n.js"]
+            "externalDependencies": ["/career.js", "/i18n.js", "/review.js"]
           },
           "configurations": {
             "check": {

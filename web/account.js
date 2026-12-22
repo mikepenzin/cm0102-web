@@ -744,7 +744,7 @@ const christmasDay = (until) => new Date(Date.parse(until) - 1).toLocaleDateStri
 
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
-export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
+export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDeleted = () => {} }) {
   const dialog = $('account'), body = $('account-body'), note = $('account-note'), button = $('account-open');
   let me = null, cloud = null;
   const listeners = new Set();
@@ -1024,6 +1024,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave }) {
     const r = await fetch('/api/account', { method: 'DELETE', headers: CHANGE }).catch(() => null);
     if (!r?.ok) { say((await r?.json().catch(() => null))?.error ?? t('The account was not deleted: try again.'), true); return; }
     cloud?.stop();
+    await Promise.resolve(onDeleted()).catch(() => {});             // what this browser keeps under the account (the Career diary)
     await refresh();
     say(t('Your account and its cloud saves are deleted. The saves in this browser stay.'));
     log('page: account deleted');

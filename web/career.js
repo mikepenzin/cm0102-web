@@ -133,6 +133,9 @@ export class Career {
     return out;
   }
 
+  // The manager in a place of the game (savepieces.js: 0 is the last staff row), as managers() names them: the staff row.
+  managerAt(place) { return this.game.staff.count - 1 - place; }
+
   // The manager's finished league seasons, newest first: [{ year, club, clubName, comp, compName, pos (from 1) }],
   // from his staff history's league finishes; then the running season (running: true) when he has a club now.
   seasons(manager) {

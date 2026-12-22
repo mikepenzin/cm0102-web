@@ -529,7 +529,7 @@ const DOWN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" s
 // signIn() }. An item of a save's ⋯ menu; while it is early and the player not a Club Legend, the locked line (early.js)
 // in its place. Returns redraw(): the list again (a change of account).
 export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () => null, openPromo = () => {}, edit = null, report = () => null, play = null,
-  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false }) {
+  review = null, pc = null, t = englishT, tn = englishTn, onLanguage = () => {}, userFiles = () => false, inDiary = () => false }) {
   const dialog = document.getElementById('saves'), list = document.getElementById('saves-list');
   const note = document.getElementById('saves-note'), input = document.getElementById('saves-file');
   const tx = (m) => textOf(m, t, tn);
@@ -755,7 +755,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
           : inCloud ? { key: 'Delete {name} here and in the cloud? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } }
             : n ? { key: 'Delete {name} with its older copies ({n})? This cannot be undone; Download keeps a copy first.', vars: { name: f.name, n } }
               : { key: 'Delete {name}? This cannot be undone; Download keeps a copy first.', vars: { name: f.name } };
-      if (!confirm(tx(ask))) return;
+      // inDiary(name): the Career diary has this save's career (diarybook.js), and keeps it.
+      if (!confirm(tx(ask) + (!backup && inDiary(f.name) ? `\n\n${t('Its career stays in Careers.')}` : ''))) return;
       try {
         if (inCloud) await cloud().remove(f.name, { deleted: true });   // a deletion on purpose: the other browsers tidy its copies
         FS.unlink(f.path);
