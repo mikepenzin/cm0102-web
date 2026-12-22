@@ -58,6 +58,9 @@ const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
 const dayText = (iso, lang) => new Date(iso).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+// An account's entry, with its email and name.
+export const entryKey = (sub) => `draw/entries/${sub}.json`;
+
 // s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
 // address the emails name; pick(n): a random index (crypto's, a test's).
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
@@ -74,7 +77,6 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     return out.filter(Boolean);
   };
   const settings = async () => ({ paused: false, skip: [], ...(await getJson('draw/state.json').catch(() => null)) });
-  const entryKey = (sub) => `draw/entries/${sub}.json`;
   let entriesCache = null;                                          // { at, list }: the banner's count, a minute old at most
   const entries = async (fresh = false) => {
     if (!fresh && entriesCache && now() - entriesCache.at < 60000) return entriesCache.list;

@@ -183,7 +183,7 @@ unsure.
   server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
   planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
 - **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
-- **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
+- **No scheduled work there** (an account's deletion is whole there all the same, the draw's and Christmas's files too: `web/README.md`, Accounts). With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
   move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
   release and since when); the main site reads it.
 

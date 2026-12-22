@@ -742,6 +742,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   restart then stops, so it never removes the new account's data. The account's own record is checked too: once
   `accounts/<id>.json` is there, no retry round starts, no record of what is left is written back (a round of the other
   machine that ends after the sign-in), and a start drops such a record unrun.
+  The preview makes no draw and no Christmas module, but its Delete account erases the entry and the Christmas record
+  too (`deletionSteps` with `s3`), and either server finishes a cleanup the other left. A step the server does not know
+  (a newer server's) stays in the note, and holds up a new sign-in there; so a step's name, once shipped, is not
+  dropped or renamed. Before 22 December 2026 a start skipped such a step and removed the note: the preview's for
+  `draw` and `christmas`, the main site's for `christmas`.
 
 **Gifts and another bucket.** Cloud Saves an admin gives are a file of their own (`grants/<id>.json`), which only Give
 and Take back write; the admin page and `/api/me` read the store, not the server's minute-long copy, so both machines
