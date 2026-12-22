@@ -342,21 +342,21 @@ export function careerView(rec, chosen = null) {
     // The titles and cups, and the milestones they and the matches make.
     const won = r.res?.won ?? [], title = Boolean(s.champ), cupsWon = won.filter(([id]) => !(title && id === s.comp[0])), cups = cupsWon.length;
     const milestones = [], before = { trophies: totals.titles + totals.cups, wins: totals.wins };
-    if (title && !totals.titles) milestones.push({ key: 'title' });
+    if (title && !totals.titles) milestones.push({ kind: 'title' });
     totals.titles += title;
     if (!r.res) sure = false;
     else {
       const [w, d, l, gf, ga] = r.res.rec;
-      if (sure && cups && !totals.cups) milestones.push({ key: 'cup' });
+      if (sure && cups && !totals.cups) milestones.push({ kind: 'cup' });
       totals.known++; totals.cups += cups;
       totals.wins += w; totals.draws += d; totals.losses += l; totals.gf += gf; totals.ga += ga;
       if (sure) {
-        for (const n of crossed(TROPHIES, before.trophies, totals.titles + totals.cups)) milestones.push({ key: 'trophies', n });
-        for (const n of crossed(WINS, before.wins, totals.wins)) milestones.push({ key: 'wins', n });
+        for (const n of crossed(TROPHIES, before.trophies, totals.titles + totals.cups)) milestones.push({ kind: 'trophies', n });
+        for (const n of crossed(WINS, before.wins, totals.wins)) milestones.push({ kind: 'wins', n });
       }
     }
     const same = prev && prev.club[0] === s.club[0], years = !same || s.y > prev.y + 1 ? 1 : inRow + (s.y > prev.y);
-    for (const n of crossed(YEARS, years > inRow ? inRow : years, years)) milestones.push({ key: 'years', n, club: s.club[1] });
+    for (const n of crossed(YEARS, years > inRow ? inRow : years, years)) milestones.push({ kind: 'years', n, club: s.club[1] });
     inRow = years;
     // The players. Two leagues finished in one season at one club share the players' records: counted once, never certain.
     const twice = path.some((k) => k !== key && rec.s[k].y === s.y && rec.s[k].club[0] === s.club[0]), who = `${s.club[0]}|${s.y}`;

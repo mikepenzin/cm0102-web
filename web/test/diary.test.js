@@ -143,10 +143,10 @@ test('diary: results unknown: no invented total, no milestone after them, first 
   assert.deepEqual(v.seasons[1].results, { none: true });
   assert.equal(v.totals.known, 2);
   assert.equal(v.totals.seasons, 3);
-  assert.deepEqual(v.seasons[0].milestones, [{ key: 'title' }], 'the 100th win and the first cup may have been in the season before');
+  assert.deepEqual(v.seasons[0].milestones, [{ kind: 'title' }], 'the 100th win and the first cup may have been in the season before');
   const known = careerView(see(null, [season(2001), { ...champ, champ: true }]));
   assert.equal(known.totals.titles, 1, 'the title needs no matches');
-  assert.deepEqual(known.seasons[0].milestones, [{ key: 'title' }]);
+  assert.deepEqual(known.seasons[0].milestones, [{ kind: 'title' }]);
 });
 
 // ---- Merging ----
@@ -371,13 +371,13 @@ test('diary: the milestones, each in its season', () => {
     season(2004), season(2005), season(2006, { club: BETIS, comp: LIGA })];
   const v = careerView(see(null, list)), of = (y) => v.seasons.find((s) => s.year === y).milestones;
   assert.deepEqual(of(2001), []);
-  assert.deepEqual(of(2002), [{ key: 'title' }]);
-  assert.deepEqual(of(2003), [{ key: 'cup' }, { key: 'wins', n: 100 }]);
-  assert.deepEqual(of(2005), [{ key: 'years', n: 5, club: 'Leeds United' }]);
+  assert.deepEqual(of(2002), [{ kind: 'title' }]);
+  assert.deepEqual(of(2003), [{ kind: 'cup' }, { kind: 'wins', n: 100 }]);
+  assert.deepEqual(of(2005), [{ kind: 'years', n: 5, club: 'Leeds United' }]);
   assert.deepEqual(of(2006), []);
   assert.deepEqual([v.totals.titles, v.totals.cups], [1, 2]);
   const gap = careerView(see(null, [2001, 2002, 2003, 2005, 2006].map((y) => season(y))));
-  assert.ok(gap.seasons.every((s) => !s.milestones?.some((m) => m.key === 'years')), 'a year out ends the row');
+  assert.ok(gap.seasons.every((s) => !s.milestones?.some((m) => m.kind === 'years')), 'a year out ends the row');
 });
 
 test('diary: the hall of fame: a player by number and name, thirty games for a rating, what is missing said', () => {

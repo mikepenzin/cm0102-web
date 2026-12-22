@@ -625,7 +625,7 @@ season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
   topScorer:      { value: { name, games, goals, rating, mom } } | { unsure: 'goals', found, of } | { unread: true } | null,
   playerOfSeason: the same,        // of may be null: how many goals there were is not known either
   signing: { value: { name, fee, from } } | …, sale: { value: { name, fee, to } } | …,     // null: there was none
-  milestones: [{ key: 'title' } | { key: 'cup' } | { key: 'trophies', n } | { key: 'wins', n } | { key: 'years', n, club }],
+  milestones: [{ kind: 'title' } | { kind: 'cup' } | { kind: 'trophies', n } | { kind: 'wins', n } | { kind: 'years', n, club }],
   note: { text, at, others: [{ text, at }] } | null,       // text '' with others: deleted here, written elsewhere
   draft: { t, stale } | null,      // a note being written; stale: the note has changed since it was begun
   save,                            // a save here that has this season, or null: then unread facts went with the save
