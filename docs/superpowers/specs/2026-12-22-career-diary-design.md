@@ -354,9 +354,9 @@ have no `ppl`, or were read unsettled, are read (C231):
 - **On a computer or an Android device:** by itself, with a bar and Stop.
 - **On an iPhone or iPad with the game running:** only by a button. "Read this career's results and players? Save your
   game first: it can need a lot of memory." **Read them** / **Not now** (`ask.png`). Before Play, by itself.
-- **Three seasons at a time,** newest first; each part is stored before the next is read, so a Stop, a save or a closed
-  tab loses nothing. The 181 MB above was all 30 seasons at once; three at a time may hold less. That was not measured:
-  S2 measures it, on a phone too.
+- **Ten seasons at a time,** newest first; each part is stored before the next is read, so a Stop, a save or a closed
+  tab loses nothing. Measured with the finished reader: three, ten or all thirty at once need the same memory (30 to
+  50 MB), and each part costs one pass over the players' records, so ten is three times as fast as three.
 - A save of the game ends this read as it ends a look; it goes on afterwards where it stopped.
 - On such a phone the same button also reads the results that rule 4 above left out.
 
@@ -607,7 +607,7 @@ diary.choose(id, tip)                         // the version to show, remembered
 diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
                                               //   readPeople by itself
 diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { key, vars }
-                                              //   results and players, three seasons at a time, each part kept
+                                              //   results and players, ten seasons at a time, each part kept
 diary.setDraft(id, seasonKey, text)           // at every change of the box; null: discarded. career() has it as the season's draft
 diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept and the draft gone
 diary.dropAlt(id, seasonKey, { id, use })     // id: which of note.others; use: take its text, else drop it
@@ -730,6 +730,18 @@ Where the code, or a case the design had not thought of, asked for something els
    doesn't read matches). `readPeople` then reads them again, `totals.sure` is false, and no win, cup or trophy milestone
    is given after such a season. Early results stay also when the matches have left the save since.
 6. **A chosen version that is played on stays chosen.**
+7. **The players are read ten seasons at a time, not three** (section 3): the memory does not depend on it.
+8. **A player's League records of a season at the club are added up.** A player who left on loan and came back has two;
+   `Career.people` lists that player twice.
+9. **Second in one's own league is no lost final,** though `club_comp_history.dat` has it as one: the place says it.
+10. **A trophy from before the game's first fixtures is no missing one.** A new game's database names the winners of
+    2001; the manager wasn't there. Only a row of the manager's own time that can't be placed is counted and logged.
+
+**On real saves** (a disposable game played by the native engine, `real.mjs`): one career saved a year apart has the same
+mark for the same season; one branched off from the first save shares that season and differs from the next one on; the
+players' goals found are 61 of 62, 57 of 58 and 54 of 58; no trophy was left unplaced and no league table had a gap. Every
+fact is the one `career.js` gives. Numbers in `docs/research/2026-12-22-career-diary-measure/README.md`. Not seen in a real
+save yet: a change of club, two leagues in one season (both are in the unit tests), and an iPhone.
 
 ### Left to the builder
 
