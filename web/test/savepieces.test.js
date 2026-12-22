@@ -293,6 +293,7 @@ test('the year ledger\'s look: what is no career is refused by both; a reader th
   let ended = false;
   await assert.rejects(openLight(blobOf(bytes), { makeWorker: () => ({ postMessage() {}, terminate() { ended = true; } }), limit: 20 }), (e) => e.broke === true);
   assert.ok(ended, 'no answer: its worker is ended');
+});
 
 // Argentina's league as the game keeps it (seen in a save of its own engine, 22 December 2026): two tables a season, August
 // to December and February to May; both are season 2001 in the clubs' rows, the first half's first; both titles are rows of

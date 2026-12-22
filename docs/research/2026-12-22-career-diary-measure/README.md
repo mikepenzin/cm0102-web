@@ -42,6 +42,11 @@ seed, and that one five months later, 52 MB. Every fact equals `career.js`; the 
 the season, and the second 2003 differs. On 11 July the players' records of the season just ended are not all there yet
 (54 of 58 goals in one save; the same season reads as complete in the save of December): that is why a season is read again until 90 days have passed.
 
+**Six nations** (England, Argentina, Norway, Italy, Finland, Japan), 2001 to 2003, `every.mjs`: 658 seasons, every table
+whole, no trophy unplaced, 34 titles for 35 league tables (the first half of Argentina's second division has none), each at the
+right club. 88 seasons have more
+league matches than the table (play-offs), none has fewer. This save showed the two tables a season of Argentina.
+
 ## The year ledger's look, before and after
 
 The managers and seasons of a save, by `career.js` `openSeasons` (before) and `savepieces.js` `openLight` (after), in Node, one
@@ -55,8 +60,3 @@ run each. The answers are the same, field by field.
 | Stand-in, 30 seasons, 510 MB | 0.59 s, 227 MB | 1.05 s, 3 MB |
 
 It takes longer on a large save, but in a worker: the page and the game keep moving.
-
-**Six nations** (England, Argentina, Norway, Italy, Finland, Japan), 2001 to 2003, `every.mjs`: 658 seasons, every table
-whole, no trophy unplaced, 34 titles for 35 league tables (the first half of Argentina's second division has none), each at the
-right club. 88 seasons have more
-league matches than the table (play-offs), none has fewer. This save showed the two tables a season of Argentina.
