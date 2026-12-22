@@ -249,7 +249,8 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app.
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app. `CM_REPORT_WEBHOOK` as on
+   the main app gives the notices of the preview's reports, and of a fixed error that came back, there too.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
    ```bash
@@ -375,7 +376,8 @@ off in Settings, Options, with no question (EU consent rules want the question);
 **A notice when a player sends a report.** Set a webhook and each report a player sends (Send to the developer) gives
 you a short message: the game's error, the browser, whether there is a note, the save's name and size, and a link to
 the admin page. The note, the log and the save stay on the server. It waits up to 90 seconds for the save, so one
-report is one message; at most 30 a day, then one that says more came.
+report is one message; at most 30 a day, then one that says more came. A fixed error that comes back in a version with
+the fix gives one too (once for an error and a version).
 
 ```bash
 fly secrets set CM_REPORT_WEBHOOK=<the webhook's URL>

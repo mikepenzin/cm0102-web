@@ -552,7 +552,7 @@ the message that closes the investigation, before the report's state is set (pri
 deleted afterwards") and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
-others it leaves alone), in `reports/states.json` with who set it and when and its last ten states (a change is refused, 503, when that file cannot be read, rather than
+others it leaves alone), in `reports/states.json` with who set it and when, and its last ten states in `reports/history.json` (a change is refused, 503, when that file cannot be read, rather than
 write over it; two machines at once lose none: `sharedfile.mjs`; a state goes with its report after 90 days); the Errors tab has a
 State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Feature request, Ask Claude, Any state), and the
 tab's count and the Overview count open reports only. Set it with
@@ -575,12 +575,29 @@ an admin asks for the list, from its message or its file (24 files a request at 
 
 *A state for a cause* goes to its reports and to those that come later; the newest decision wins, a report's own or its
 cause's. `PUT /api/admin/errors { cause, state, fixedIn?, key? }`, for the admin and the support token; in
-`reports/causes.json` with its last ten states. `fixedIn`, with fixed: `live` (what this server runs), `next`, or a release
-or engine version of `reports/versions.json`, where each server writes at its start what it runs and when it was first
-seen, live and on the preview apart. A later report from a version **with** the fix opens the cause again by itself ("Came
+`reports/causes.json` with its last ten states. `fixedIn`, with fixed: `live` or `preview` (what that site runs now), `next`
+(the next version of the live site), or a release or engine version of `reports/versions.json`. There each server writes at
+its start what it runs and when it was first seen, live and on the preview apart, and the preview also asks the main site
+(`files.json`, every half hour and before a fix is named), whose server may be of before that file. A fix that only the
+preview ran counts for the live site once that same build is live (a promote); in another live build of later it cannot be told. A later report from a version **with** the fix opens the cause again by itself ("Came
 back"); from one **without** it (an old tab) it is Fixed like the others; when it **cannot be told** (no version said, an
-engine that ran before and after the fix) it stays Fixed, marked "Reported again", and the cause still shows under Open. Automatic
-reports say their engine, not the page's release, so a fix in the page alone cannot be told from them.
+engine that ran before and after the fix) it stays Fixed, marked "Reported again", and the cause still shows under Open.
+Automatic reports say the page's release too (`release`; privacy.html says so), so a fix in the page alone can be told.
+
+*A notice of a cause that came back* goes to the webhook of the sent reports (`CM_REPORT_WEBHOOK`, `stats.mjs` `tellBack`):
+one for a cause and the version it came back in, whatever the number of reports and servers. The server that writes it down
+in the cause's record (`told`, with If-Match) sends it; one with no webhook leaves it to one that has it. It names the
+game's own faults by their label and any other as "an error of the page", so nothing a sender wrote leaves the site; 30 a
+day, counted apart from the reports'. One that does not arrive is not sent again: the admin page has the cause at the top.
+
+*Beside a server of before the causes* (the live site while the preview runs this): `states.json`, `answers.json` and the
+report files keep the form they had, so each reads what the other sets. A cause's state is written to its listed reports'
+lines too, so the older admin page shows it; a report of the cause that comes later is Open there. What the older server
+does not know is in files it never opens (`history.json`, `causes.json`, `versions.json`), since it writes a line of
+`states.json` whole. It writes that file without If-Match, so its write can put back what was there before: five seconds
+after a change the states are looked at once more and set again if so (`settle`). A report set back to Open there has no
+time of it (`noTime`). It keeps the last 200 reports of both kinds in the list, so while both run an older sent report can
+leave the list as it does today; its file, state and answer stay.
 
 *Counts* are by day in `stats.json` (90 days, 500 causes), so they hold more than the list: the last 200 automatic and the
 last 200 sent reports. One person's automatic reports past 20 a day (on a machine) are counted, not stored. Labels hold a
@@ -632,6 +649,11 @@ answers themselves stay in the list above, for every player. Automatic reports a
 `GET /api/report/mine` each time Help opens: signed in, the account's own by its session; signed out, this browser's by
 its random id (`?anon=`, sent only when the statistics are allowed). The server gives no key, cause or name, and until
 the day it answers only a Club Legend (403 with the day). Tests: `test/myreports.test.js`, `test/myreports-check.mjs`.
+
+**20 sent reports a person a day.** By the account, the browser's random id, or, without one, the address, kept in memory
+only (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
+player wrote is kept: it is in this browser (localStorage `cm0102-report-draft`, a month) after any report that was not sent,
+in the box again when it opens, and goes with the next one that is sent. Check: `test/reportlimit-check.mjs`.
 
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there
@@ -2839,6 +2861,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
 - `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
   Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
+- `NODE_PATH=$(npm root -g) node web/test/reportlimit-check.mjs [folder]`: the 21st sent report of a day: the message, and
+  what the player wrote there after a reload and sent the next day.
 - `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
   player (no panel, the cards one at a time, then the tour), a returning player (the panel before the start box, then
   the cards), a release seen, signed in (the account's seen state), a Club Legend's New for you and Show me, Help's

@@ -52,7 +52,7 @@ try {
   check('the level given', (await admin('cloud', 'POST', { id: `g:${player.sub}`, level: 'legend' })).ok);
   await again(p);
   await openHelp(p);
-  await p.waitForFunction(() => /Nothing sent yet/.test(document.getElementById('help-myreports').textContent));
+  await p.waitForFunction(() => /Nothing sent lately/.test(document.getElementById('help-myreports').textContent));
   check('a Club Legend: the section with the Early access badge, and that nothing was sent', await p.locator('#help-myreports .early-badge').count() === 1);
   await p.click('#help-close');
   const keys = [];
@@ -68,6 +68,7 @@ try {
   check('each report with its state', rows.length === 5 && [/unreachable.*Fixed in the next update$/, /Not to be fixed <img.*Closed, with an answer above$/, /An idea.*Noted as an idea$/, /A fixed one.*Fixed$/, /Received one.*Received$/]
     .every((re, i) => re.test(rows[i])), rows.join(' | '));
   check('the player\'s words are text, never HTML', await p.locator('#help-myreports img').count() === 0 && !await p.evaluate(() => window.__xss));
+  check('nobody else\'s words, no key and no cause in the answer', await p.evaluate(async () => { const r = await (await fetch('/api/report/mine', { headers: { 'x-cm': '1' } })).json(); return r.reports.length === 5 && r.reports.every((x) => Object.keys(x).every((k) => ['at', 'text', 'status', 'answered'].includes(k))); }));
   if (SHOTS) await p.locator('#help').screenshot({ path: join(SHOTS, 'myreports.png') });
   await p.click('#help-close');
   await again(p);
@@ -95,7 +96,7 @@ try {
   check('open: the browser\'s own report, no badge', /The guest wrote this.*Received/.test(await text(guest)) && !/A fixed one/.test(await text(guest)) && await guest.locator('#help-myreports .early-badge').count() === 0, await text(guest));
   const other = await visit(null);
   await openHelp(other);
-  await other.waitForFunction(() => /Nothing sent yet/.test(document.getElementById('help-myreports').textContent));
+  await other.waitForFunction(() => /Nothing sent lately/.test(document.getElementById('help-myreports').textContent));
   check('another browser sees none of it', await other.locator('#help-myreports li').count() === 0);
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();

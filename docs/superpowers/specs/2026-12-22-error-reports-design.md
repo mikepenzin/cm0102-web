@@ -18,8 +18,8 @@ Today's code, read for this: `web/stats.mjs` (report, send, states, answers, err
 | History of states | The last state, who and when | The same | **Go further**: the last ten, as the task asks |
 | Two servers, two admins | A database | Answers are safe (If-Match). States are not: two machines at one instant, the later write wins | **Fix**: states and causes are written as the answers are |
 | Sender's own reports | A list with a plain state and the answer | Only the answers, in Help | **Take**, second branch, Club Legends first (section 5) |
-| Notice to the owner | A message for each sent report, a daily limit | The same (`notify.mjs`, 30 a day) | **Have it**. A notice when a fixed cause comes back: the owner's question |
-| Limits | A day's total and a person's | Sent: 200 a day a machine, 40 saves. Automatic: 3 a visit, no limit on the server | **Adapt**: at most 20 automatic reports a person a day are stored, the rest only counted. A limit a person on sent reports: the owner's question |
+| Notice to the owner | A message for each sent report, a daily limit | The same (`notify.mjs`, 30 a day) | **Have it**. **Add**: a notice when a fixed cause comes back, one a cause and version |
+| Limits | A day's total and a person's | Sent: 200 a day a machine, 40 saves. Automatic: 3 a visit, no limit on the server | **Adapt**: at most 20 automatic reports a person a day are stored, the rest only counted. Sent: 20 a person a day, the text kept in the browser |
 | Duplicates on the page | The same message once a visit | Not dropped | **Leave**: here a stop ends the game, so a second one is a second stop |
 | List kept | All of 90 days | The last 200 of both kinds: automatic ones push out what people wrote | **Adapt**: the last 200 automatic and the last 200 sent |
 | Admin filters | State, kind, version, search | State, sent, search, person | **Adapt**: add cause kind, "came back" and engine |
@@ -60,13 +60,14 @@ so a count is right beyond the 200 listed. Days older than 90 go; at most 500 ca
 ## 3. States, fixes and coming back
 
 `reports/causes.json`: `{ id: { history: [{ state, at, by, fix?, auto? }] } }`, the last ten, the last one counts.
-`reports/states.json` stays, with `past` (the last ten) added to an entry. **The newest decision wins**: a report's own
+`reports/states.json` stays as it is; the last ten states of a report are in `reports/history.json`, which only the new
+server writes (a server of before writes a line of `states.json` whole and would drop them; it may run beside this one). **The newest decision wins**: a report's own
 state when it was set after the cause's, else the cause's, else Open. All states set until now stay valid as they are.
 
 `reports/versions.json`: what the server really ran. Each start adds its release, engine versions and game version with
 the time it was first seen, live and on the preview apart (their order differs). A `fix` names one of them:
 
-- `live`: in the version that runs now; `next`: in the first one after it; or a release or an engine version of the list.
+- `live` or `preview`: in the version that site runs now; `next`: in the next live one; or a release or an engine version of the list.
   Anything else is refused.
 - A report's version **has** the fix, **lacks** it, or **can't be told**. By the release when the report says it, else by
   its engine: an engine that ran before and after the fix can't be told. An engine built before the fixed one lacks it.
@@ -101,13 +102,10 @@ Signed in: the account's own, from the session. Signed out: the ones with that b
 statistics are allowed, as the answers do. No address takes a report's key or anyone's email. The server checks the early
 access day too.
 
-## 6. Needs the owner
+## 6. The owner's answers (22 December 2026)
 
-1. The five words players see for a state.
-2. The page's release in automatic reports (12 characters that name the site's version, nothing of the player). Without
-   it, a fix in the page, not the engine, cannot be recognised in automatic reports. The privacy page would say so.
-3. A limit of 20 sent reports a person a day (today only 200 a day in all).
-4. A notice to his webhook when a fixed cause comes back.
-
-Until answered: 1 is built with these words and waits on the second branch; 2, 3 and 4 are not built (the server
-already reads a release where a report has one).
+Yes to all four: the five words a player sees for a state; the page's release in automatic reports, with a line in the
+privacy page whose words he sees before the main site; 20 sent reports a person a day, with a clear message and nothing
+written lost; a notice to his webhook when a fixed cause comes back, one for a cause and release, nothing personal in it.
+Everything runs on the preview only until he says so, so it works beside the live site's older server on one store
+(web/README.md, "Causes of error reports").

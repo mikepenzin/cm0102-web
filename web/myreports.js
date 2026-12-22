@@ -37,7 +37,7 @@ export function mountMyReports({ box, badge, body, help, access, who = () => ({}
     if (failed) { body.replaceChildren(line(t('Your reports did not come: open Help again to try.'))); return; }
     if (!got) { body.replaceChildren(line(t('Loading…'))); return; }
     const rows = rowsOf(got);
-    if (!rows.length) { body.replaceChildren(line(t('Nothing sent yet, or it is more than 90 days old.'))); return; }
+    if (!rows.length) { body.replaceChildren(line(t('Nothing sent lately.'))); return; }
     const ul = document.createElement('ul');
     ul.append(...rows.map((r) => {
       const li = document.createElement('li'), part = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
