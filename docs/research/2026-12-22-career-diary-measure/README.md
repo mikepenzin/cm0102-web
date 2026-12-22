@@ -40,3 +40,17 @@ holiday; the saves are not kept): 2002, 36 MB; 2003, 46 MB; a second 2003 played
 seed, and that one five months later, 52 MB. Every fact equals `career.js`; the marks are the same in every save that has
 the season, and the second 2003 differs. On 11 July the players' records of the season just ended are not all there yet
 (54 of 58 goals in one save; the same season reads as complete in the save of December): that is why a season is read again until 90 days have passed.
+
+## The year ledger's look, before and after
+
+The managers and seasons of a save, by `career.js` `openSeasons` (before) and `savepieces.js` `openLight` (after), in Node, one
+run each. The answers are the same, field by field.
+
+| Save | Before | After |
+|---|---|---|
+| Real, 3 seasons, England, 53 MB | 0.22 s, 28 MB | 0.09 s, 8 MB |
+| Real, 1 season, six nations, 65 MB | 0.23 s, 41 MB | 0.14 s, 3 MB |
+| Stand-in, 10 seasons, 448 MB | 0.25 s, 108 MB | 0.42 s, 6 MB |
+| Stand-in, 30 seasons, 510 MB | 0.59 s, 227 MB | 1.05 s, 3 MB |
+
+It takes longer on a large save, but in a worker: the page and the game keep moving.

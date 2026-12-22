@@ -358,6 +358,9 @@ if there is a new season or one not settled.
 `claude/ledger-light-read`), so that it can be reviewed alone. It is today's heavier one: about 156 MB on the 448 MB
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
 must not change: that slice compares both readers on the same saves.
+Done: `openLight` of `savepieces.js`, in a worker, the same managers and seasons as `openSeasons` on every save tried, with 3 to
+8 MB where it was 27 to 227 MB. A reader that breaks off, or gives no answer in five minutes, says nothing of the save, so the
+next look tries it again. The Saved games row's own check (`hasSeasonReview`, once for each save's version) still reads the old way.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
 have no `ppl`, or were read unsettled, are read (C231):
