@@ -56,5 +56,6 @@
     X(KEEPERS,              62, 4, "goalkeeper_fix",          "off|on", 1, "Handling and reflexes less linked") \
     X(SUBSTITUTES,          63, 4, "substitutes", \
       "off|7|9_5|9_5_not_england|england|brazil|italy|french_finals|libertadores", 1, "Substitutes") \
+    X(MARKING_LIMIT,        64, 4, "marking_limit",           "off|100|75", 1, "Limit of marking and positioning") \
     X(INFLATION,            70, 5, "inflation",               "off|on", 1, "Inflation") \
     X(FIRST_SEASON_TICKETS, 71, 5, "first_season_tickets",    "off|on", 1, "First-season ticket money")

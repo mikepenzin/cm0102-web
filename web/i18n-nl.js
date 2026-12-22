@@ -1886,4 +1886,7 @@ export default {
   "Your manager's potential is 200": "Het potentieel van je manager is 200",
   "Off: a number up to 200 by chance; a new game takes it and keeps it": "Uit: een willekeurig getal tot 200; een nieuw spel neemt het over en houdt het",
   "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "Je manager begint met het hoogste potentieel, waar grote clubs op letten; te kiezen bij elk nieuw spel. Standaard uit.",
+  "Limit of marking and positioning": "Grens van dekking en positiespel",
+  "In the match engine; a new game takes it and keeps it": "In de wedstrijdmotor; een nieuw spel neemt het over en houdt het",
+  "Very high marking and positioning count as 100 or 75 in a match instead of turning into a low number, chosen for each new game. Off by default.": "Zeer hoge dekking en positiespel tellen in een wedstrijd als 100 of 75 in plaats van een laag getal te worden; te kiezen bij elk nieuw spel. Standaard uit.",
 };

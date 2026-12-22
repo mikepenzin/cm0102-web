@@ -111,6 +111,9 @@ export const FEATURES = [
   { key: 'manager-potential-200', name: "Option: your manager's potential is 200",
     title: "Your manager's potential is 200", where: 'patches',
     line: 'Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.' },
+  { key: 'marking-limit', name: 'Option: limit of marking and positioning',
+    title: 'Limit of marking and positioning', where: 'patches',
+    line: 'Very high marking and positioning count as 100 or 75 in a match instead of turning into a low number, chosen for each new game. Off by default.' },
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.

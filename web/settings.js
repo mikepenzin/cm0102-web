@@ -113,6 +113,9 @@ const GROUPS = () => [
     // The potential of a human manager at the first club (src/recomp_rt/win/manager_options.c).
     ['manager_potential_200', t("Your manager's potential is 200"), t('Off: a number up to 200 by chance; a new game takes it and keeps it'),
       null, 'manager-potential-200'],
+    // The most that marking and positioning count in the match engine (src/recomp_rt/win/creativity_marking.c).
+    ['marking_limit', t('Limit of marking and positioning'), t('In the match engine; a new game takes it and keeps it'),
+      [['off', t('Off')], ['100', '100'], ['75', '75']], 'marking-limit'],
   ]],
 ];
 

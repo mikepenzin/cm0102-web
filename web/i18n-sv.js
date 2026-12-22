@@ -1886,4 +1886,7 @@ export default {
   "Your manager's potential is 200": "Din tränares potential är 200",
   "Off: a number up to 200 by chance; a new game takes it and keeps it": "Av: ett slumptal upp till 200; ett nytt spel tar det och behåller det",
   "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "Din tränare börjar med den högsta potentialen, som storklubbarna tittar på; väljs för varje nytt spel. Av som standard.",
+  "Limit of marking and positioning": "Gräns för markering och placering",
+  "In the match engine; a new game takes it and keeps it": "I matchmotorn; ett nytt spel tar det och behåller det",
+  "Very high marking and positioning count as 100 or 75 in a match instead of turning into a low number, chosen for each new game. Off by default.": "Mycket hög markering och placering räknas som 100 eller 75 i en match i stället för att bli ett lågt tal; väljs för varje nytt spel. Av som standard.",
 };

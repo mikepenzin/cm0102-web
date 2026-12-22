@@ -1886,4 +1886,7 @@ export default {
   "Your manager's potential is 200": "O potencial do teu treinador é 200",
   "Off: a number up to 200 by chance; a new game takes it and keeps it": "Desligado: um número ao acaso até 200; um novo jogo adota e mantém",
   "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "O teu treinador começa com o potencial máximo, que os clubes grandes têm em conta; escolhe-se em cada novo jogo. Desligado por predefinição.",
+  "Limit of marking and positioning": "Limite de marcação e colocação",
+  "In the match engine; a new game takes it and keeps it": "No motor de jogo; um novo jogo adota e mantém",
+  "Very high marking and positioning count as 100 or 75 in a match instead of turning into a low number, chosen for each new game. Off by default.": "Marcação e colocação muito altas contam como 100 ou 75 no jogo em vez de virarem um número baixo; escolhe-se em cada novo jogo. Desligado por predefinição.",
 };
