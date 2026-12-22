@@ -4,12 +4,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
-import { stage, stageDeps } from '../deploy/stage.mjs';
+import { liveApp, stage, stageDeps } from '../deploy/stage.mjs';
 
 let tmp, opts;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -135,6 +135,42 @@ test('the built screens are staged beside the page, and only what the server ser
   // The staged server hands them out.
   const { inventory } = await import(join(o, 'web/server.mjs'));
   assert.equal(inventory({ gameDir: join(o, 'game'), buildDir: join(o, 'build-web'), appDir: join(o, 'web/app/dist') }).app.main, 'main-ABCD1234.js');
+});
+
+// --live-app: a deploy that does not build them (review C300) keeps the ones the live site has.
+test('the live site\'s screens, taken as they are: its files, none when it has none or does not answer, never half of them', async () => {
+  const live = join(tmp, 'live-dist'), took = join(tmp, 'took'), lines = [];
+  mkdirSync(live, { recursive: true });
+  writeFileSync(join(live, 'main-LIVE1234.js'), 'export const openScreen = 1;');
+  writeFileSync(join(live, 'diary-LIVE5678.js'), 'export {};');
+  writeFileSync(join(live, '3rdpartylicenses.txt'), 'MIT');
+  let gone = null, appDir = live;
+  const { createServer } = await import('node:http');
+  const files = { '/files.json': () => JSON.stringify({ app: appDir && '/app/main-LIVE1234.js', appFiles: appDir ? ['/app/diary-LIVE5678.js', '/app/main-LIVE1234.js'] : [] }) };
+  const server = createServer((q, res) => {
+    if (q.url === gone) { res.writeHead(404); res.end(); return; }
+    if (files[q.url]) { res.end(files[q.url]()); return; }
+    res.end(readFileSync(join(live, q.url.slice('/app/'.length))));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const site = `http://127.0.0.1:${server.address().port}`, take = () => liveApp(site, took, { log: (t) => lines.push(t) });
+  try {
+    assert.equal(await take(), took);
+    assert.deepEqual(readdirSync(took).sort(), ['3rdpartylicenses.txt', 'diary-LIVE5678.js', 'main-LIVE1234.js']);
+    const r = await stage({ ...opts, app: took });
+    assert.equal(r.app, 2);
+    gone = '/app/diary-LIVE5678.js';
+    await assert.rejects(take(), /diary-LIVE5678\.js.*404/s);
+    files['/files.json'] = () => JSON.stringify({ app: '/app/main-LIVE1234.js', appFiles: ['/app/../../x.js'] });
+    await assert.rejects(take(), /not a name/);
+    appDir = null; files['/files.json'] = () => JSON.stringify({ app: null, appFiles: [] });
+    lines.length = 0;
+    assert.equal(await take(), null);
+    assert.match(lines.join(), /WITHOUT the Angular screens/);
+  } finally { server.close(); server.closeAllConnections(); }
+  lines.length = 0;
+  assert.equal(await take(), null, 'the site is down: the fix goes out all the same');
+  assert.match(lines.join(), /does not answer.*WITHOUT the Angular screens/s);
 });
 
 test('a folder without a built entry is refused; without the screens at all (--no-app) the stage goes on', async () => {
