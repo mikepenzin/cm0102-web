@@ -378,7 +378,8 @@ buttons and font. In `laptop/` and `iphone15/`:
 | Picture | What it shows |
 |---|---|
 | `list.png` | The careers, last played first: manager, clubs with years, seasons, titles and cups, a strip of places, the save |
-| `career.png` | One career: totals, the picture button, seasons newest first, with milestones and notes |
+| `career.png` | One career: totals, Share, seasons newest first, with milestones and notes |
+| `career-scrolled.png` | The same after scrolling: only the name and "← Careers" stay |
 | `note.png` | Writing a note |
 | `hall.png` | The hall of fame |
 | `share.png` | The picture, Share, Save picture, Copy text, and the text that goes with it |
@@ -396,6 +397,11 @@ with no season finished, a small space where the club changes. It has a text for
 phone it wraps.
 
 **Details the pictures don't show**
+- **The top of a career is kept low,** for the phone. The Saved games title, its tabs and Close stay exactly as today.
+  Below them only one line is fixed: the manager's name and "← Careers". Clubs, strip, totals and the Seasons / Hall of
+  fame row scroll away with the seasons. On a phone the totals are two lines of text instead of large numbers. **Share**
+  (it opens the picture) and ⋯ sit in the Seasons / Hall of fame row; if a language needs more room they go to a line of
+  their own. The save's name and what the matches count stand after the last season.
 - Years of a club: from the first season's `y` to the year of the last season's finish (`fin`); a club managed twice is
   listed twice. More than three clubs: the last three and "and 2 more".
 - Season names as Season review writes them (`seasonText`): `2006/07`, also for a league played in one calendar year.
