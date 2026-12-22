@@ -187,4 +187,3 @@ Not reachable: Reddit (the fetch tool refuses reddit.com), the champman0102 foru
 
 - The corrections in section 4.1 to 4.4 (public text of two public videos).
 - Which of videos 3, 5, 6 may be scripted and recorded (heavy).
-- Whether the PC-route films may go public before the route has been tried with a real 3.9.68 game.

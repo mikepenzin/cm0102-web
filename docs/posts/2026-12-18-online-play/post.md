@@ -65,8 +65,8 @@ host gets a warning on *New version* before that happens.
 
 **🖥 Friends on the standard PC game**
 Friends who play the standard CM 01/02 (3.9.68) can join with a small Windows app, *CM01/02.app Link*. Tick *Friends on the PC
-game may join* in the Online window to allow it. Honest note: **it is new, and we haven't tried it with a real 3.9.68 game
-yet.** Windows may say "Windows protected your PC": click *More info*, then *Run anyway*. If you try it, tell us how it went!
+game may join* in the Online window to allow it. It is new: Windows may say "Windows protected your PC", so click *More info*,
+then *Run anyway*. If you try it, tell us how it went!
 
 **Who can do what, and when**
 - Joining: everyone, now, free.
