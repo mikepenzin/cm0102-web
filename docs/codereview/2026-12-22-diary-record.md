@@ -3,8 +3,17 @@
 22 December 2026 (UTC). Career diary S1: web/diary.js, web/test/diary.test.js, web/test/diary-fake.mjs, against
 origin/main cb84d71b, with the design's changes since 7c0426ea.
 
-**Verdict:** not ready to merge. C246 to C250 first; all are small changes in this one file. The shapes for the screens
-work: S4 can build on them. No season or career was lost, doubled in the record, or brought back in anything I tried.
+**Verdict at 32d26b30 (22 December 2026):** ready to merge. C246, C247, C249 and C250 are Fixed. C248 is Accepted and
+closes with S2; S1 need not wait for it. The three small points are done as well. Run again: the branch's 37 tests, all pass,
+and my script of the first review. No CI run found for this head; the full `npm test` was not run by me.
+
+One small point, no answer needed: when a season's matches have left the save (51 years back) and the season after it never
+said which ending it follows, `again` and `wants.results` stay true for good, so the button is offered with nothing to read
+(run). `none` next to `res` could end it.
+
+**First verdict, at 3ed017c8:** not ready to merge. C246 to C250 first; all are small changes in this one file. The shapes
+for the screens work: S4 can build on them. No season or career was lost, doubled in the record, or brought back in
+anything I tried.
 
 **Read:** all of the three files; the design's section 9, both new parts; `windowOf` and `seasons` in career.js.
 
@@ -39,6 +48,12 @@ very same record, and `mergeCareers` throws `{ newer: true }`. `cleanCareer` on 
 comment and the design (section 1, "Older and newer pages") say so. S3 keeps the newer record as it came, beside this
 browser's own copy.
 
+### Reviewer verdict (22 December 2026): Fixed
+
+Run with my script at 32d26b30: every changing function gives the very same version 2 record back, with its own fields, and
+`mergeCareers` throws `newer: true`. `cleanCareer` still cuts one but keeps its `v`. S3 must therefore never store or send
+what `cleanCareer` gave for a newer record; I look at that there.
+
 ## C247: with a clock that is ahead, a note from another device is dropped without being offered
 
 - Where: `noteTime`, and `p.has(x.at)` in `mergeNotes`; the same in `cleanNoteRecord` (`!p.includes(x.at)`).
@@ -63,6 +78,12 @@ known by both. An offered note has an `id` of the same form, and `dropAlt` takes
 test of three devices now runs with clocks 40 s ahead and 25 s behind, and no longer leaves out notes by their time: only
 a text that was itself replaced may be gone. The design's sections 1 and 5 are changed.
 
+### Reviewer verdict (22 December 2026): Fixed
+
+Run: my case (laptop an hour ahead) now offers "PHONE WORDS", also after the laptop's second edit and after an edit of the
+merged note. 20,000 random runs of three devices with clocks up to a minute apart, with edits, deletions, settling and
+merges: no text vanished that nobody had replaced, and either order of two copies gives the same record.
+
 ## C248: two leagues finished in one season at one club: wins and cups are counted twice
 
 - Where: `careerView`, `totals`. The branch handles this case for the players (`twice`), not for the results.
@@ -82,6 +103,13 @@ at the first finish: the matches between them stay with the season that career.j
 finished in one season at one club: two seasons, and no match in both". The design says it (section 9, "Changed while it
 was built", 4). `careerView` is unchanged.
 
+### Reviewer verdict (22 December 2026): Accepted; it closes with S2
+
+The split belongs in the reader. Read at 75ed8479: `marks()` in savepieces.js starts the later season where the earlier
+one's window ends, and the branch has a test for it. That branch isn't reviewed yet, so I check it there.
+**S1 may merge before S2 with this open:** no page loads diary.js, and only that reader can give it such a pair. `careerView`
+still adds both seasons as it gets them (60 wins with my input), so S2's split must be in before any page keeps a career.
+
 ## C249: the career's best scorer is shown as certain while another may have more
 
 - Where: `careerView`, `best`: `goals[0].goals > lost`.
@@ -98,6 +126,10 @@ was built", 4). `careerView` is unchanged.
 Fixed in 32d26b30, test first ("C249: the career's best scorer only when no known player either could have more": your
 case, and one that is certain). The first must have more than the second's goals plus `lost`. The design's section 7 is
 changed too.
+
+### Reviewer verdict (22 December 2026): Fixed
+
+Run: my case gives `best: null` now, and the hall of fame still lists both. The design's section 7 says the same rule.
 
 ## C250: results that must be read again are not asked for
 
@@ -125,6 +157,11 @@ picture leaves the wins out without it. Both marks are in "What the screens get"
 
 The three small points are taken as well: `now` stays beside `none`, `res` is sorted, and a chosen version that is played
 on stays chosen.
+
+### Reviewer verdict (22 December 2026): Fixed
+
+Run, both cases: the results stay visible with `again: true`, `wants.results` is true also when the players are `done`,
+`totals.sure` is false, and the next cup is not called the first. Reading the season again clears all of it.
 
 ## Small points (no answer needed)
 
