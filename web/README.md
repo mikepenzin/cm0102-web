@@ -2703,6 +2703,15 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   MB compressed in an England game by 2011, docs/research/2026-12-07-save-size.md). Not measured on a 448 MB save (none
   in this session); the whole open (`openCareer`: also the player stats history, 10.8 MB compressed by 2011, and the
   fixtures) happens only when the player asks.
+- **Facts read too early, or with a cup in the wrong season:** a season's whole facts are not the last word. A later whole
+  read of the same season (same league and place, a record with at least as much in every column) adds what is new: the
+  record, the trophies, a bigger win, defeat or fee; the players stay from the read that had them, and the day stays. A cup
+  kept in the wrong season (read before `Career.trophies` was corrected, review C230) moves when the career is surely the
+  same (its mark), every league match of the season is in the save (`review().full`), the records are equal, and the
+  season before or after at the same club gains the cup by it (or the next one along seasons in a row that had it), one
+  gain for one cup; else it stays. `v` on an entry: the cups moved away from it. `t` on an entry: 2, its trophies are placed by
+  that rule; 1, read since, but not surely. A page or server from before drops `t` and `v`; the merge with it settles. `fillFrom`
+  reads a kept season again only when it has no `t`, or the save now has more of its matches (`wantsRead`, `gamesOf`).
 - **When it looks** (`createYearLedger`): 20 seconds after the game starts (the saves are readable then), 30 seconds
   after the last save (`soon()`, from the saves' watcher in loader.js: a debounce, each save moves it, review C97), and
   when the year card opens. Every look first waits while the game writes a save (breadcrumb.js `crumbs.saving()`, the

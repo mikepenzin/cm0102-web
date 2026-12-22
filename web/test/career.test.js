@@ -97,6 +97,13 @@ test('career: the mark tells two careers of one manager name and first club apar
   assert.equal((await openSeasons(new Blob([await careerSave()]))).mark(MANAGER), null, 'read without the tables: none');
 });
 
+test('career: a review says whether every league match of the season is in the save, and the season\'s matches are counted without one', async () => {
+  const c = await career(), [y2002, y2001] = c.seasons(MANAGER).filter((s) => !s.running);
+  assert.deepEqual([c.review(MANAGER, 2001).full, c.gamesOf(y2001), c.gamesOf(y2002)], [false, c.review(MANAGER, 2001).games, c.review(MANAGER, 2002).games], '3 of 34 league matches');
+  const games = Array.from({ length: 34 }, (_, k) => [LEAGUE, k % 2 ? JUVE : OTHER, k % 2 ? OTHER : JUVE, 1, 0, 2001, 200 + k]);
+  assert.equal((await career({ games })).review(MANAGER, 2001).full, true);
+});
+
 test('career: a season the save does not hold is refused with a key', async () => {
   const c = await career();
   assert.throws(() => c.review(MANAGER, 1999), (e) => e.key === 'no finished season {season} in this saved game');

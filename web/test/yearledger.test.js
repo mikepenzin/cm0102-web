@@ -2,7 +2,7 @@
 // year's story counts only that year's seasons; kept in the browser and merged with the cloud's (the earliest day wins).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, MAX_SEASONS, mergeLedgers, record } from '../yearledger.js';
+import { careersOfYear, cleanLedger, dayOf, emptyLedger, factsOf, fill, MAX_SEASONS, mergeLedgers, record, sameLedger } from '../yearledger.js';
 import { accountGate, createYearLedger, LEDGER_KEY, summaryOf } from '../yearbook.js';
 import { yearSummary, careersOf } from '../yearcard.js';
 import * as old from './old/yearledger-2026-12-22.mjs';      // main's module of 22 December 2026, as older pages and the server run it
@@ -559,4 +559,118 @@ test('main\'s page and server read the new ledger: every season and day stays, a
   assert.deepEqual(sorted(back), sorted(l), 'the mark comes back from the browser');
   assert.ok(old.sameLedger(old.mergeLedgers(there, old.cleanLedger(l)), there), 'main\'s page has nothing to send');
 });
+
+// Facts kept too early (the same list, 2): Season review opened between the last league day and the cup final. And a cup
+// kept in the wrong season by the reading before C230. career.js review gives full: every league match of the season
+// is in the save.
+const rec = (p, w, d, l, gf, ga) => ({ p, w, d, l, gf, ga });
+const facts = (year, record, trophies, more = {}) => ({ year, clubName: 'Watford', compName: 'League', pos: 2, record, full: true,
+  trophies: trophies.map((x) => (typeof x === 'string' ? { compName: x, won: true } : x)), ...more });
+const oneCareer = (list, mark = markA) => [{ manager: 'Mike P', first: '2001/Watford', mark, seasons: [...list].sort((a, b) => b.year - a.year) }];
+const seasonsOf = (l) => l.careers['Mike P|2001/Watford'].s;
+const cups = (l) => Object.fromEntries(Object.entries(seasonsOf(l)).map(([k, e]) => [k.slice(0, 4), e.f.trophies.filter((x) => x.won).map((x) => x.compName).join()]));
+const keptBy = (module, list, day = '2026-12-10') => { const l = emptyLedger(); (module ?? { fill }).fill(l, oneCareer(list), day); return l; };
+
+test('a season kept before its cup final gets the final at the next whole read, and keeps its day and what it had', () => {
+  const l = keptBy(old, [facts(2001, rec(50, 30, 10, 10, 90, 40), ['League'], { topScorer: { name: 'Retired', goals: 30 }, playerOfSeason: { name: 'Gone', rating: 8.1 },
+    signing: { name: 'Dear', fee: 5e6, from: 'X' }, biggestWin: { us: 5, them: 0, opponent: 'A', compName: 'League' }, worstDefeat: null })]);
+  assert.ok(fill(l, oneCareer([facts(2001, rec(51, 31, 10, 10, 96, 40), ['FA Cup', 'League'], { topScorer: { name: 'Other', goals: 12 }, playerOfSeason: { name: 'Left', rating: 7.2 },
+    signing: { name: 'Cheap', fee: 1e6, from: 'Y' }, sale: { name: 'Sold', fee: 2e6, to: 'Z' }, biggestWin: { us: 6, them: 0, opponent: 'B', compName: 'FA Cup' }, worstDefeat: { us: 0, them: 1, opponent: 'C', compName: 'League' } })]), '2027-02-01') > 0);
+  const e = seasonsOf(l)['2001/Watford'];
+  assert.equal(e.d, '2026-12-10');
+  assert.deepEqual(e.f.trophies.map((x) => x.compName).sort(), ['FA Cup', 'League']);
+  assert.deepEqual([e.f.record.p, e.f.topScorer.name, e.f.playerOfSeason.name, e.f.signing.name, e.f.sale.name, e.f.biggestWin.us, e.f.worstDefeat.them], [51, 'Retired', 'Gone', 'Dear', 'Sold', 6, 1]);
+  assert.equal(fill(l, oneCareer([facts(2001, rec(51, 31, 10, 10, 96, 40), ['FA Cup', 'League'])]), '2027-02-02'), 0, 'read again: nothing changes');
+});
+
+test('another season than the one kept (another place, or fewer wins) never changes it', () => {
+  for (const other of [facts(2001, rec(51, 31, 10, 10, 96, 40), ['FA Cup'], { pos: 1 }), facts(2001, rec(51, 20, 10, 21, 96, 40), ['FA Cup']), facts(2001, rec(49, 30, 10, 9, 90, 40), ['FA Cup'])]) {
+    const l = keptBy(old, [facts(2001, rec(50, 30, 10, 10, 90, 40), ['League'])]);
+    fill(l, oneCareer([other]), '2027-02-01');
+    assert.deepEqual(cups(l), { 2001: 'League' });
+  }
+});
+
+const same = rec(50, 30, 10, 10, 90, 40);
+const wrong = () => [facts(2001, same, []), facts(2002, same, ['FA Cup'])], right = () => [facts(2001, same, ['FA Cup']), facts(2002, same, [])];
+
+test('a cup kept in the wrong season moves to its own at the next whole read; it is never lost', () => {
+  const l = keptBy(old, wrong());
+  assert.ok(fill(l, oneCareer(right()), '2027-02-01') > 0);
+  assert.deepEqual(cups(l), { 2001: 'FA Cup', 2002: '' });
+  // Not when: the season's matches are not all in the save; the career is not surely the same; another record.
+  for (const [why, read] of [['not full', oneCareer(right().map((r) => ({ ...r, full: false })))], ['no mark', oneCareer(right(), null)],
+    ['another record', oneCareer(right().map((r) => ({ ...r, record: rec(50, 29, 11, 10, 90, 40) })))]]) {
+    const k = keptBy(old, wrong());
+    fill(k, read, '2027-02-01');
+    assert.deepEqual(cups(k), { 2001: '', 2002: 'FA Cup' }, why);
+  }
+  // Only the wrong season read, its neighbour with no cup in the ledger: the cup stays until the neighbour has it.
+  const half = keptBy(old, wrong());
+  fill(half, oneCareer([facts(2002, same, []), { running: true, year: 2003, clubName: 'Watford' }]), '2027-02-01');
+  assert.deepEqual(cups(half), { 2001: '', 2002: 'FA Cup' });
+  fill(half, oneCareer(right()), '2027-02-02');
+  assert.deepEqual(cups(half), { 2001: 'FA Cup', 2002: '' });
+  // The neighbour's save read too little to be sure, but it has no season to give the cup to: both stay as they are.
+  const none = keptBy(old, [facts(2002, same, ['FA Cup'])]);
+  fill(none, oneCareer([facts(2002, same, [])]), '2027-02-01');
+  assert.equal(seasonsOf(none)['2002/Watford'].f.trophies.length, 1);
+});
+
+test('a cup leaves its season only for one that gains it: two cups never become one', () => {
+  const years = (...w) => [2001, 2002, 2003].map((y) => facts(y, same, w.includes(y) ? ['FA Cup'] : []));
+  const after = (kept, now, change = (x) => x) => { const l = keptBy(old, kept); fill(l, oneCareer(change(now)), '2027-02-01'); return Object.keys(cups(l)).filter((y) => cups(l)[y]).map(Number); };
+  assert.deepEqual(after(years(2002, 2003), years(2001, 2002)), [2001, 2002], 'two in a row, both a season late');
+  assert.deepEqual(after(years(2001, 2002), years(2001)), [2001, 2002], 'the season before had its own already');
+  assert.deepEqual(after(years(2001, 2003), years(2002)).length, 2, 'one season gains one: one of the two stays where it was');
+  assert.deepEqual(after(years(2002, 2003), years()), [2002, 2003], 'none gains: both stay');
+});
+
+test('read again: the same whole read of a season asks for nothing and changes nothing', () => {
+  for (const [r, mark] of [[right(), markA], [right().map((x) => ({ ...x, full: false })), markA], [right(), null]]) {
+    const l = keptBy(old, wrong());
+    fill(l, oneCareer(r, mark), '2027-02-01');
+    assert.equal(fill(l, oneCareer(r, mark), '2027-02-02'), 0);
+  }
+});
+
+test('the correction and main\'s page: whoever writes, the cup goes to its season once and stays there', () => {
+  const now = keptBy(old, wrong());
+  fill(now, oneCareer(right()), '2027-02-01');
+  // main's server cuts what is written with its own cleanLedger; both pages keep their ledger in their browser.
+  for (const server of [old.cleanLedger, cleanLedger]) for (const oldDay of ['2026-12-10', '2026-12-08', '2026-12-12']) {
+    let cloud = server(keptBy(old, wrong(), oldDay)), mine = cleanLedger(now), theirs = old.cleanLedger(keptBy(old, wrong(), oldDay)), writes = [];
+    for (let round = 0; round < 6; round++) {
+      mine = mergeLedgers(cleanLedger(cloud), mine);
+      if (!sameLedger(cleanLedger(server(mine)), cleanLedger(cloud))) { cloud = server(mine); writes.push('new'); }
+      theirs = old.mergeLedgers(old.cleanLedger(cloud), theirs);
+      if (!old.sameLedger(theirs, old.cleanLedger(cloud))) { cloud = server(theirs); writes.push('main'); }
+    }
+    assert.deepEqual([cups(mine), cups(cloud)], [{ 2001: 'FA Cup', 2002: '' }, { 2001: 'FA Cup', 2002: '' }], `${oldDay}: ${writes}`);
+    assert.ok(writes.length <= 3, `settles (${oldDay}): ${writes}`);
+  }
+});
+
+test('two devices, one read before the cup final: the merge has the whole season in either order, and settles', () => {
+  const early = keptBy(null, [facts(2001, rec(50, 30, 10, 10, 90, 40), ['League'])]), late = keptBy(null, [facts(2001, rec(51, 31, 10, 10, 92, 40), ['League', 'FA Cup'])], '2027-03-01');
+  for (const m of [mergeLedgers(early, late), mergeLedgers(late, early)]) {
+    assert.deepEqual([seasonsOf(m)['2001/Watford'].d, seasonsOf(m)['2001/Watford'].f.record.p, seasonsOf(m)['2001/Watford'].f.trophies.length], ['2026-12-10', 51, 2]);
+    for (const x of [early, late, m]) assert.deepEqual(sorted(mergeLedgers(m, x)), sorted(m));
+  }
+});
+
+test('a Season review reads again only the seasons that can gain by it', async () => {
+  const b = bench(), counts = b.counts;
+  const make = (list, games = {}) => { const c = careerOf('Mike P', list.map((r) => ({ year: r.year, clubName: r.clubName, pos: r.pos })), Object.fromEntries(list.map((r) => [r.year, r])), counts);
+    c.mark = () => markA; c.gamesOf = (s) => games[s.year] ?? 50; return c; };
+  b.storage.setItem(LEDGER_KEY, JSON.stringify({ ledger: keptBy(old, wrong()), looked: {} }));
+  const l = b.ledger();
+  await l.fillFrom(make(right().reverse()));
+  assert.deepEqual([cups(l.ledger), counts.reviews.length], [{ 2001: 'FA Cup', 2002: '' }, 2], 'kept by the page before: read once more');
+  await l.fillFrom(make(right().reverse()));
+  assert.equal(counts.reviews.length, 2, 'and not again');
+  await l.fillFrom(make([facts(2002, rec(51, 31, 10, 10, 92, 40), ['Super Cup']), facts(2001, same, ['FA Cup'])], { 2002: 51 }));
+  assert.deepEqual([cups(l.ledger), counts.reviews.length], [{ 2001: 'FA Cup', 2002: 'Super Cup' }, 3], 'one with more matches than it had');
+});
+
 const sorted = (x) => JSON.parse(JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => (p < q ? -1 : 1))) : v)));

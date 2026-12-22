@@ -378,9 +378,14 @@ export class Career {
     return { found, total: row.gf, scorer: missing < 0 || Math.max(0, ...players.map((p) => p.goals)) <= missing };
   }
 
+  // The club's matches in a season (one of seasons()), counted only.
+  gamesOf(s) {
+    return this.fixtures().reduce((n, m) => n + (m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)), 0);
+  }
+
   // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
   // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none),
-  // unsure (unsureOf). club:
+  // unsure (unsureOf), full: every league match of the season is in the save. club:
   // which of two leagues finished that year (none: the first one finished).
   review(manager, year, club = null) {
     const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club)).at(-1);
@@ -400,7 +405,8 @@ export class Career {
     const ranked = players.filter((p) => p.apps >= MIN_GAMES).sort((a, b) => b.rating - a.rating || b.apps - a.apps);
     return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
       topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
-      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, row) };
+      signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, row),
+      full: Boolean(row) && games.filter((g) => g.comp === s.comp).length >= row.p };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

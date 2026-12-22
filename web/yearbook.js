@@ -12,7 +12,7 @@
 import { openSeasons } from './career.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -189,18 +189,19 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
+        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName)]; return wantsRead(e, career.gamesOf?.(x)); })
         .map((x) => ({ c, x })));
-      let n = 0;
+      const read = [];
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
       for (const { c, x } of want) {
         if (gone()) break;
-        let r = null;
-        try { r = career.review(c.id, x.year, x.club); } catch { /* no facts: it stays light */ }
-        if (r) n += fillFacts(k.ledger, [{ ...c, seasons: [r] }], dayOf(now()));
+        try {
+          const r = career.review(c.id, x.year, x.club), was = read.find((y) => y.id === c.id);
+          if (was) was.seasons.push(r); else read.push({ ...c, seasons: [r] });
+        } catch { /* no facts: it stays light */ }
         await giveWay();
       }
-      return n;
+      return fillFacts(k.ledger, read, dayOf(now()));         // together: a cup can move from one season to another
     }),
     // The account signed in (its id, or null signed out), and whether it has Cloud Saves: another account than before
     // takes its own ledger and drops what was on its way; with Cloud Saves, the ledger syncs now.
