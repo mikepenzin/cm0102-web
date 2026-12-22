@@ -14,7 +14,7 @@
 // when the player sends one, goes beside it as <time>-<random>.sav.gz, straight from the page to the store with a link
 // this server signs (saveLink, saveDone), as the cloud saves do; when the store does not let the page in (its CORS rules),
 // the page sends it through this server (saveBody). Both go with the other report files after 90 days.
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { validSaveName } from './cloud.mjs';
 import { CAUSE_RULES, causeOf, publicLabel } from './causes.mjs';
 import { MAX_HISTORY, addVersion, causeRows, decisionOf, fixOf, hasFix, ownState, reportState } from './causestate.mjs';
@@ -236,7 +236,10 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   const today = () => { const d = day(now()); if (sentToday.day !== d) sentToday = { day: d, reports: 0, saves: 0, bytes: 0 }; return sentToday; };
   let base = clone(data);                    // the object as this machine last read or wrote it (mergeStats)
   const todayIds = new Set();
-  const sentBy1 = { day: '', by: new Map() };     // reports sent today, a person (send), on this machine
+  // Reports sent today, a person (send), on this machine. salt: a sender with no id is counted by a hash of the address
+  // under it, new each day; neither is written anywhere (privacy.html).
+  const sentBy1 = { day: '', by: new Map(), salt: null };
+  const sentDay = (t) => { if (sentBy1.day !== day(t)) { sentBy1.day = day(t); sentBy1.by.clear(); sentBy1.salt = randomBytes(32); } };
   const autoToday = { day: '', by: new Map() };   // automatic reports stored today, a person (report), on this machine
 
   const ready = (async () => {
@@ -408,7 +411,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   // A report the player sent (report.js): the message of the error box (or none, from Help), a note, the log of the
   // visit and what the page says of itself (where). It needs no consent of the statistics: the player sends it. With a
   // store, the answer has a token, which lets that page add a save.
-  // address: the sender's (yearlink.mjs addressKey), in memory only: it counts the reports of a browser that gives no id.
+  // address: the sender's (yearlink.mjs addressKey), to count the reports of a browser that gives no id (sentBy1); never kept.
   async function send(body, user, ua = '', address = '') {
     await ready;
     const anon = String(body?.anon ?? '');
@@ -416,8 +419,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     rollDay(t);
     const id = user ? `g:${user.sub}` : ANON.test(anon) ? `a:${anon}` : 'a:unknown';
     // SENT_A_PERSON_A_DAY: what the list has of this person today (the other machine's too), and what came here.
-    const who = id === 'a:unknown' ? (address ? `x:${address}` : null) : id;
-    if (sentBy1.day !== day(t)) { sentBy1.day = day(t); sentBy1.by.clear(); }
+    sentDay(t);
+    const who = id === 'a:unknown' ? (address ? `x:${createHmac('sha256', sentBy1.salt).update(address).digest('hex')}` : null) : id;
     const had = who ? Math.max(sentBy1.by.get(who) ?? 0, data.reports.filter((r) => r.sent && r.id === who && r.at.slice(0, 10) === day(t)).length) : 0;
     if (had >= SENT_A_PERSON_A_DAY) return { status: 429, limit: SENT_A_PERSON_A_DAY, error: `you have sent ${SENT_A_PERSON_A_DAY} reports today, the most for one day: send this one tomorrow` };
     if (today().reports >= SENT_REPORTS_A_DAY) return { status: 429, error: 'the server takes no more reports today: try again tomorrow' };
@@ -1093,6 +1096,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
 
   // Every flushMs. What asks another site or tells the developer is not in flush: a server that stops only writes.
   async function tick() {
+    sentDay(now());                          // yesterday's senders go when the day ends
     await noteMain();
     await flush();
     await reopenOthers().catch((e) => log(`stats: the causes were not looked at: ${e.message}`));
@@ -1112,7 +1116,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

@@ -400,3 +400,18 @@ test('the causes by route: the list, a state with a fix, for the admin and the s
     assert.equal((await ask('another-token-of-16-chars', '', { cause: causes[0].id, state: 'open' })).status, 403);
   } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('a sender with no id is counted without keeping the address, and only for the day', async () => {
+  let t = Date.parse('2026-12-22T10:00:00Z');
+  const store = versionedStore(), s = createStats({ store, now: () => t, log: () => {}, settleMs: 0 });
+  for (let i = 0; i < 20; i++) { t += 1000; assert.ok(!(await s.send({ note: 'n', log: [] }, null, '', '203.0.113.7')).error); }
+  assert.equal((await s.send({ note: 'n', log: [] }, null, '', '203.0.113.7')).limit, 20);
+  assert.ok(!(await s.send({ note: 'n', log: [] }, null, '', '203.0.113.8')).error, 'another address');
+  assert.equal(s.senders().length, 2);
+  await s.flush();
+  const kept = s.senders().join() + JSON.stringify(s.data) + [...store.m.values()].map(String).join();
+  assert.ok(!kept.includes('203.0.113'), 'in no file and not in memory');
+  for (const x of s.senders()) assert.ok(!JSON.stringify(s.data).includes(x.slice(2)));
+  t += 86400e3; await s.tick();
+  assert.deepEqual(s.senders(), [], 'gone when the day ends');
+});

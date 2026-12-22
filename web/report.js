@@ -151,6 +151,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
     openModal(dialog);
   }
 
+  draftKept();                               // one older than a month goes at the next visit
   // Written after a report that was not sent: kept too.
   note.oninput = () => { if (draftKept()) keepDraft(note.value); };
 

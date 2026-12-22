@@ -640,8 +640,8 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
-**20 sent reports a person a day.** By the account, the browser's random id, or, without one, the address, kept in memory
-only (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
+**20 sent reports a person a day.** By the account, the browser's random id, or, without one, a hash of the
+address under a random key of that day, in memory only and gone when the day ends (`stats.mjs` `send`; a day is UTC). The next one is refused (429 with `limit`), and the dialog says so and that what the
 player wrote is kept: it is in this browser (localStorage `cm0102-report-draft`, a month) after any report that was not sent,
 in the box again when it opens, and goes with the next one that is sent. Check: `test/reportlimit-check.mjs`.
 
