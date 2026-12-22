@@ -33,7 +33,7 @@ lines and the last line ("… check: all ok").
 | christmas-check.mjs | ~1 min | Christmas 2026 (christmas.js, christmas.mjs, the Christmas lines in account.js, Help's pretend switch) |
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |
 | invitecard-check.mjs | ~1 min | the host's invite card (onlineui.js: the card, Copy link, Share, Invite in the bar), on a laptop and an iPhone 15 |
-| app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js); build first: `node web/build-app.mjs --check` |
+| app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js), the screens' background copy (loader.js, sw.js); build first: `node web/build-app.mjs --check` |
 | i18n-check.mjs | ~1 min | any text a player reads (see the web-languages skill) |
 | screens.mjs `<folder> [code]` | ~2 min | the look: it lists a button whose text is off its middle and a row (flex or grid line) whose items are not level; with a language, a cut or off-window label |
 

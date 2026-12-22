@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Wartet auf Schritt 2: deine Einladung verschickt (Kopieren oder Teilen).",
   "Waits for step 1: your friend's code.": "Wartet auf Schritt 1: den Code deines Freundes.",
   "Waits for step 2: Join from the PC game.": "Wartet auf Schritt 2: Mit dem PC-Spiel beitreten.",
+  "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Es gibt eine neuere Version der Seite, und dieses Fenster braucht sie. Schließe es und drücke oben Neue Version: Deine Spielstände werden vorher gesichert.",
+  "This screen did not load. Check the connection, close it and open it again.": "Dieses Fenster wurde nicht geladen. Prüfe die Verbindung, schließe es und öffne es noch einmal.",
+  "This screen needs a newer browser. The game works as before.": "Dieses Fenster braucht einen neueren Browser. Das Spiel läuft wie bisher.",
 };

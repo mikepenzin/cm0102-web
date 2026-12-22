@@ -1543,7 +1543,15 @@ Angular is fetched before the game runs.
 - **How a screen lives in the page** (`appscreens.js`): in an element with `data-app` inside one of the page's own dialogs.
   The dialog stays the page's: its title, Close, Escape, no focus on opening, and the keys back to the game. The screen is
   made at each opening and taken away when the dialog closes. One Angular screen at a time: opening another closes the
-  first one's dialog. A failed load goes to the log, and the next opening tries again.
+  first one's dialog.
+- **A screen that does not come** leaves a line in its place, and the log says why: the server has another release (the
+  tab's own files are gone there; the bar gets New version, which works before the engine runs too), no connection, or a
+  browser that cannot read the code. The next opening tries again. The files come by `fetch` before `import()`, because
+  Safari never asks again for a script whose import failed.
+- **Without a connection:** 15 s after the engine started, once the copy for such a start is whole (above, "As an app"),
+  the page fetches `appFiles` into the same release's cache, without running them: only on a page that has an Angular
+  screen, not with data saving on, and not while the game works or a save is stored (asked before each file). The service
+  worker answers `/app/` from any kept release first, so an old tab still opens its screens after a deploy.
 - **Its keys** go to the screen's own elements and end at the document (keyboard.js `guardKeys`), so the arrows work on a
   row of tabs, Escape closes a menu before the screen, and none reaches the engine, which listens on the window.
 - **Its look** is the page's: `theme.scss` gives Material our colours, corners and sizes from the variables in index.html.
@@ -1564,8 +1572,8 @@ Angular is fetched before the game runs.
    A button opens it with `data-app-open="diary"`. From code: `appScreens.open('diary', { data })` in loader.js. In one
    tab of a plain dialog, `data-app` goes on the tab's panel: `open(name, { host, data })` when the tab is chosen and
    `close(host)` when the player goes to another tab.
-2. **The component** in `web/app/src/diary/`, and its line in `web/app/src/screens.ts`:
-   `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
+2. **The component** in `web/app/src/diary/diary.ts` (the file has the screen's name: appscreens.js finds the built file by
+   it), and its line in `web/app/src/screens.ts`: `diary: () => import('./diary/diary').then((m) => m.Diary)`. `web/app/src/sample/` has one of everything below.
 3. **What it gets of the page** is `inject(PAGE)` (`page.ts`: the log, a toast and so on). What it needs besides goes in as
    a part of its own, `page.diary`: typed in `page.ts`, filled in loader.js's `appPage`. The object is made once, so what
    changes is a function. What belongs to one opening ("which save") is `data`: `readonly data = input.required<…>()`.
@@ -2806,8 +2814,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   page and no sample screen inside, no request to Google, hashed names; `--again` builds twice and compares the bytes.
 - `NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder]`, after `node web/build-app.mjs --check`: the sample
   Angular screen in the page: nothing of Angular before a screen is opened, the focus, its keys and the game's, a menu and
-  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, and
-  a phone. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
+  a question, the language, the account and early access, its look beside the page's own, quick and repeated openings, a
+  phone, a file that does not come, an old tab after a deploy, and the background copy and a start without a connection.
+  `--only=<part>` runs one part. `test/appscreens.test.js` has the crossings of opening, loading and closing without a browser.
 - `NODE_PATH=$(npm root -g) node web/test/page-check.cjs`: the page at full size (placeholder files with the sizes of
   the manifest, 460 MB) and an Emscripten stand-in in place of the engine (`test/fake-emscripten.js`): the browser
   check, the engine a browser with and without JSPI gets, the load, a large game file the browser's cache refuses (at

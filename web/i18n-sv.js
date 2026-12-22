@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Väntar på steg 2: din inbjudan skickad (Kopiera eller Dela).",
   "Waits for step 1: your friend's code.": "Väntar på steg 1: din väns kod.",
   "Waits for step 2: Join from the PC game.": "Väntar på steg 2: Var med från PC-spelet.",
+  "The site has a newer version, and this screen needs it. Close this and press New version at the top: your saves are stored first.": "Det finns en nyare version av sidan, och den här skärmen behöver den. Stäng den och tryck på Ny version högst upp: dina sparfiler lagras först.",
+  "This screen did not load. Check the connection, close it and open it again.": "Den här skärmen laddades inte. Kontrollera anslutningen, stäng den och öppna den igen.",
+  "This screen needs a newer browser. The game works as before.": "Den här skärmen behöver en nyare webbläsare. Spelet fungerar som förut.",
 };

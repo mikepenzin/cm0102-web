@@ -725,9 +725,13 @@ const featureAccess = (key) => {
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 const appPage = { log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
-let appMainSet;                                       // files.json app, once start() has it: the screens of this tab's release
-const appMain = new Promise((r) => { appMainSet = r; });
-const appScreens = mountAppScreens({ main: () => appMain, page: appPage, onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`) });
+let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
+const appInfo = new Promise((r) => { appInfoSet = r; });
+const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
+  onNewer: () => { $('update').hidden = false; } });
+// New version before the engine runs (an Angular screen offers it there too): nothing to store, the page loads again. The
+// set-up after the start puts its own in this place.
+$('update').onclick = () => { leaving = true; location.reload(); };
 // Settings (settings.js): the gear opens it on Options; the Account button (account.js) on Account. The game's options
 // there are a feature in early access (features.js 'game-options').
 // The game's options the player chose (gameoptions.js): in the account when signed in, else in this browser.
@@ -1465,6 +1469,27 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox) {
     log(`page: kept for a start without a connection: release ${release}`);
   }
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
+  if (withEngine) await keepAppFiles(info);
+}
+// The files of the Angular screens beside the copy's, so that they open without a connection too (the owner, 22 December
+// 2026: in the background once a game has run a while, never on a connection with data saving on, never while the game
+// loads or saves). They are fetched and not run. The copy is whole without them, so a failure here changes nothing of it.
+const APP_QUIET_MS = 3000;                             // the game did no work this long (workAt; a JSPI engine says it)
+async function keepAppFiles(info) {
+  if (!info.appFiles?.length || !document.querySelector('dialog [data-app]')) return;     // no screen on this page: nothing to keep
+  const files = await openCache(`${SHELL}-r-${info.release}`);
+  let kept = 0;
+  for (const url of info.appFiles) {
+    if (await files?.match(url)) continue;
+    while (running && (storing || syncing || document.querySelector('[data-app][aria-busy]') || performance.now() - workAt < APP_QUIET_MS)) await new Promise((r) => setTimeout(r, 1000));
+    if (!running || !files) return;
+    if (navigator.connection?.saveData) { log('page: the Angular screens are not kept for a start without a connection: data saving is on'); return; }
+    const r = await fetch(url, { priority: 'low' }).catch(() => null);     // from the browser's own cache when a screen was opened already
+    if (!r?.ok) { log(`page: the Angular screens are not kept for a start without a connection: ${url} ${r ? `gave ${r.status}` : 'did not come'}`); return; }
+    await files.put(url, r);
+    kept++;
+  }
+  if (kept) log(`page: the Angular screens are kept for a start without a connection: ${kept} files`);
 }
 // Where this tab's page came from, as the service worker noted it: { note: { from: 'copy' | 'server', release }, current }.
 function whence() {
@@ -2845,7 +2870,7 @@ async function start() {
     const r = await fetch('/files.json');
     info = await r.json();
     tabGameSet(r.ok ? info?.game ?? null : null);
-    appMainSet(info?.app ?? null);
+    appInfoSet(r.ok ? info : null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
@@ -2854,7 +2879,7 @@ async function start() {
     // The Club Legends preview (preview.js): the game is for a Club Legend or an admin; the others get its box.
     if (r.status === 403 && info?.preview) { showPreviewGate(info); return; }
   }
-  catch (e) { tabGameSet(null); appMainSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
+  catch (e) { tabGameSet(null); appInfoSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   mountOnline(info);
   info.chosen = pickEngine(info);
