@@ -40,8 +40,8 @@ import { createNotifier } from './notify.mjs';
 import { createPreview, gameIn } from './preview.mjs';
 import { s3FromEnv } from './s3.mjs';
 import { moveDates, moveFromEnv, movePhase } from './move.js';
-import { createDraw } from './draw.mjs';
-import { createChristmas } from './christmas.mjs';
+import { createDraw, entryKey } from './draw.mjs';
+import { createChristmas, recordKey } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { createMailer } from './mail.mjs';
@@ -477,15 +477,19 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     // Early access (early.mjs): each feature's day; PUT { key, day: 'YYYY-MM-DD' | null } changes one, only from the
     // admin page (or a script with the token).
     if (!early) { req.resume(); json(res, 404, { error: 'early access needs the store (BUCKET_NAME and its key)' }); return; }
-    const list = (days) => early.features.map((f) => (f.legends ? { key: f.key, name: f.name, day: null, early: true, legends: true }
-      : { key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]) }));
-    if (req.method === 'GET') { json(res, 200, { features: list(await early.dates(true)), today: todayUTC() }); return; }
+    // waiting: a new feature on the preview, whose days start on the main site; its day is only what it would be from today.
+    const list = async (days) => {
+      const waiting = await early.waiting();
+      return early.features.map((f) => (f.legends ? { key: f.key, name: f.name, day: null, early: true, legends: true }
+        : { key: f.key, name: f.name, day: days[f.key] ?? null, early: isEarly(days[f.key]), ...(waiting.includes(f.key) ? { waiting: true } : {}) }));
+    };
+    if (req.method === 'GET') { json(res, 200, { features: await list(await early.dates(true)), today: todayUTC() }); return; }
     if (req.method !== 'PUT') { req.resume(); json(res, 405, { error: 'GET or PUT' }); return; }
     const from = req.headers.origin;
     if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
     const body = await readJson(req, 4 << 10);
     if (body.day !== null && !validDay(body.day)) { json(res, 400, { error: 'day: a day YYYY-MM-DD, or null to open it now' }); return; }
-    try { json(res, 200, { features: list(await early.set(String(body.key ?? ''), body.day)), today: todayUTC() }); }
+    try { json(res, 200, { features: await list(await early.set(String(body.key ?? ''), body.day)), today: todayUTC() }); }
     catch (err) { json(res, err.status ?? 500, { error: err.message }); }
     return;
   }
@@ -920,7 +924,8 @@ const recordOf = async (s3, sub) => {
   const b = await s3.getBuffer(`${FORGET}${sub}.json`);
   return b ? JSON.parse(b.toString()) : null;
 };
-export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID(), exists = null } = {}) {
+// others: the steps of a note that this server does not know (a newer server's): they stay in the note, for one that does.
+export async function forgetAccount(sub, steps, { s3 = null, log = (t) => console.log(t), waits = [5e3, 60e3, 10 * 60e3], gen = randomUUID(), exists = null, others = [] } = {}) {
   // The account made again (a sign-in finished the cleanup): this deletion's record goes, and nothing more runs.
   const madeAgain = async () => {
     if (!exists) return false;
@@ -938,7 +943,7 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
     if (!s3) return;
     try {
       if (await madeAgain()) return;
-      if (left.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: left, gen, at: new Date().toISOString() }), { type: 'application/json' });
+      if (left.length + others.length) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: [...left, ...others], gen, at: new Date().toISOString() }), { type: 'application/json' });
       else if ((await recordOf(s3, sub).catch(() => null))?.gen === gen) await s3.delete(`${FORGET}${sub}.json`);
     } catch (err) { log(`account deleted: the record of what is left for ${sub} not kept: ${err.message}`); }
   };
@@ -955,8 +960,8 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
   };
   pending.set(sub, { gen, busy: null });
   const failed = await round(Object.keys(steps));
-  if (failed.length) await keep(failed);
-  else if (pending.get(sub)?.gen === gen) pending.delete(sub);
+  if (failed.length || (others.length && await ours())) await keep(failed);
+  if (!failed.length && pending.get(sub)?.gen === gen) pending.delete(sub);
   const retried = (async () => {
     let left = failed;
     for (const ms of waits) {
@@ -976,7 +981,8 @@ export async function forgetAccount(sub, steps, { s3 = null, log = (t) => consol
 }
 
 // Before an account is made again (cloud.mjs beforeAccountCreated): the cleanup of its earlier deletion, if any is left,
-// is finished now, and every older retry stops. Throws when a step still fails (the sign-in fails, to be tried again).
+// is finished now, and every older retry stops. Throws when a step still fails, or is one this server does not know (the
+// sign-in fails, to be tried again; the main site and the preview share the notes). So a step's name, once shipped, stays.
 export async function finishPending(sub, steps, { s3 = null, log = (t) => console.log(t) } = {}) {
   const mine = pending.get(sub);
   pending.delete(sub);                                    // no older retry of this machine starts a round now
@@ -985,7 +991,7 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
   if (!record && !mine) return;
   const names = (record?.steps ?? Object.keys(steps)).filter((n) => steps[n]);
   const got = await Promise.allSettled(names.map((n) => Promise.resolve().then(() => steps[n](sub))));
-  const failed = names.filter((n, i) => got[i].status === 'rejected');
+  const failed = [...names.filter((n, i) => got[i].status === 'rejected'), ...(record?.steps ?? []).filter((n) => !steps[n])];
   if (failed.length) {
     if (s3) await s3.put(`${FORGET}${sub}.json`, JSON.stringify({ steps: failed, gen: randomUUID(), at: new Date().toISOString() }), { type: 'application/json' });
     throw new Error(`the ${failed.join(', ')} of the deleted account ${sub} not forgotten yet`);
@@ -994,17 +1000,21 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
   log(`account deleted: the cleanup of ${sub} finished before its new sign-in`);
 }
 
-// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
-// record's generation. Returns the forgetAccount results.
 // The steps of an account's deletion beyond the account itself: each module's forget(sub), and the account's 30-day backups of
 // earlier deletions (cloud.mjs eraseBackups; review C123), the markers of saves removed on purpose (eraseDeleted), and
 // the diary's careers that went up meanwhile (eraseCareers; review C237), so a cleanup left by a restart erases them too.
-export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null } = {}) => Object.fromEntries(
-  [['statistics', stats], ['shares', shares], ['draw', draw], ['christmas', christmas], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
+// The draw and Christmas run on the main site only, and are not made yet when a start takes up what is left: without the
+// module, its file of the account is erased in the store (s3) all the same.
+export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null, s3 = null } = {}) => Object.fromEntries(
+  [['statistics', stats], ['shares', shares], ['draw', draw ?? (s3 && { forget: (sub) => s3.delete(entryKey(sub)) })],
+    ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
     ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null],
     ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null]]
     .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
 
+// At the start: each deletion whose cleanup was left (forget/<sub>.json) runs again, its steps left only, under the
+// record's generation. The note goes once every step of it is done; the main site and the preview may both do it, at the
+// same moment too (each step erases what may be gone already). Returns the forgetAccount results.
 export async function forgetLeftovers(s3, steps, opts = {}) {
   const out = [];
   for (const { key } of await s3.list(FORGET)) {
@@ -1015,8 +1025,11 @@ export async function forgetLeftovers(s3, steps, opts = {}) {
     // The account made again since (a sign-in finished the cleanup, review C1): the record is stale, nothing runs.
     if (opts.exists && await opts.exists(sub).catch(() => false)) { await s3.delete(key); continue; }
     const todo = Object.fromEntries((record.steps ?? []).filter((n) => steps[n]).map((n) => [n, steps[n]]));
-    const r = await forgetAccount(sub, todo, { ...opts, s3, gen: record.gen ?? randomUUID() });
-    if (!r.failed.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
+    const others = (record.steps ?? []).filter((n) => !steps[n]);
+    if (others.length) (opts.log ?? ((t) => console.log(t)))(`account deleted: the ${others.join(', ')} of ${sub} left for a server that knows it`);
+    if (others.length && !Object.keys(todo).length) continue;
+    const r = await forgetAccount(sub, todo, { ...opts, s3, others, gen: record.gen ?? randomUUID() });
+    if (!r.failed.length && !others.length && (await recordOf(s3, sub).catch(() => null))?.gen === record.gen) await s3.delete(key);
     out.push(r);
   }
   return out;
@@ -1098,12 +1111,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
   const adminEmails = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
-  // Early access (early.mjs): the features' days in the bucket.
   const store = s3FromEnv(process.env);
-  const early = store ? createEarly({ s3: store, log: (t) => console.log(t) }) : null;
   // The Club Legends preview (preview.mjs): CM_CHANNEL=preview on its app. It runs no scheduled work of the site (the
   // draw, the end of Cloud Saves, the move), so nothing is sent twice; the main site offers it while it runs.
   const channel = process.env.CM_CHANNEL === 'preview' ? 'preview' : null;
+  // Early access (early.mjs): the features' days in the bucket. The main site starts a new feature's days, never the preview.
+  const early = store ? createEarly({ s3: store, starts: !channel, log: (t) => console.log(t) }) : null;
   const preview = createPreview({ s3: store, channel, url: process.env.CM_PUBLIC_URL ?? null, game: inv.game, log: (t) => console.log(t),
     audienceFor: process.env.CM_PREVIEW_FOR ?? null });           // cloud-deploy.sh --preview --legends / --admins
   console.log(channel ? `the preview: ${inv.game ?? 'no release known'}, for Club Legends and admins, or admins only (a beta: preview.mjs audience; CM_CHANNEL=preview)`
@@ -1120,7 +1133,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Whether an account is there (cloud.mjs keeps it as accounts/<id>.json): a deletion's cleanup stops once it is.
   const accountThere = async (sub) => Boolean(await store.getBuffer(`accounts/${sub}.json`));
   let christmas = null;                                    // christmas.mjs, made below
-  const forgetSteps = () => deletionSteps({ stats, shares, draw, christmas, cloud });
+  const forgetSteps = () => deletionSteps({ stats, shares, draw, christmas, cloud, s3: store });
   // The move to a new address (move.js): CM_MOVE_DATE (YYYY-MM-DD) starts it; the new address is CM_MOVE_TO, else
   // CM_PUBLIC_URL; the old ones CM_MOVE_OLD (comma separated), else the app's fly.dev address.
   const move = moveFromEnv(process.env, channel);
