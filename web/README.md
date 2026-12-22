@@ -623,6 +623,16 @@ HTML), and opening Help marks them seen (`POST /api/report/answers/seen`, the pa
 again. At most 20 answers an id, the newest; they go after 90 days with the reports, and an account's go when it is
 deleted. The log names the report, never the text or the player. Support for every player, not an early-access feature.
 
+**Your reports (`myreports.js`, `stats.mjs` `sentBy`; features.js `my-reports`, Club Legends first; 22 December 2026).**
+Help, under the answers, lists the reports this player sent with Send to the developer, the newest 50 of the last 90
+days: the day, the start of their own words (without a note, the error the box showed), and how each stands: *Received*
+(Open, Ask Claude), *Fixed*, *Fixed in the next update* (the version with the fix is not live yet, `causestate.mjs`
+`fixLive`), *Noted as an idea* (Feature request), *Closed* (No fix, No need to fix), and whether it has an answer. The
+answers themselves stay in the list above, for every player. Automatic reports are not listed. The page asks
+`GET /api/report/mine` each time Help opens: signed in, the account's own by its session; signed out, this browser's by
+its random id (`?anon=`, sent only when the statistics are allowed). The server gives no key, cause or name, and until
+the day it answers only a Club Legend (403 with the day). Tests: `test/myreports.test.js`, `test/myreports-check.mjs`.
+
 **A notice of each report (`notify.mjs`).** With `CM_REPORT_WEBHOOK` set (web/deploy/README.md), each sent report gives
 the developer one short message on a Discord, Slack or Telegram webhook: the game's error, the browser, whether there
 is a note, the save's name and size, and a link to the admin page (`CM_SITE_URL`, or the app's address on Fly; never the
@@ -1106,6 +1116,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
 | `online-plain-pc` | Online, Host a game: "Friends on the PC game may join", the same rules | CI | `test/online-check.mjs` ("a Club Legend: the option for friends on the PC game, no longer marked untested") |
@@ -2826,6 +2837,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   middle or the items of a row (a flex or grid line: a label and its box) are not level.
 - `NODE_PATH=$(npm root -g) node web/test/tour-check.mjs`: the first-visit tour on a laptop, a phone upright and
   sideways: its steps (no Membership step), the cards beside their buttons and over none, Escape.
+- `NODE_PATH=$(npm root -g) node web/test/myreports-check.mjs [folder]`: Your reports in Help: locked signed out and below
+  Club Legend, a Club Legend's list with each state, gone at sign-out, a browser's own once it is open to everyone.
 - `NODE_PATH=$(npm root -g) node web/test/whatsnew-check.mjs [folder]`: What's new and the order at the start: a new
   player (no panel, the cards one at a time, then the tour), a returning player (the panel before the start box, then
   the cards), a release seen, signed in (the account's seen state), a Club Legend's New for you and Show me, Help's

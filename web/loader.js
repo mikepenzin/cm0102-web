@@ -41,6 +41,7 @@ import { mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
+import { mountMyReports } from './myreports.js';
 import { mountReport, watchSaveInPlay } from './report.js';
 import { mountPlay } from './play.js';
 import { reloadForNewer, serverPlay, updateAsk, watchRelease } from './release.js';
@@ -1104,7 +1105,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
     const help = (id) => { openModal($('help')); $(id)?.scrollIntoView({ block: 'center' }); };
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), yearcard: openYearCard })[where]?.();
+      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => help('help-pinch'), 'my-reports': () => help('help-myreports'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
@@ -2894,6 +2895,9 @@ async function start() {
       who: () => stats?.who?.() ?? {}, signedIn: () => Boolean(account.me?.user), toast, log });
     // Another account (signed in, out, or another one): what was shown goes at once; the same account (its level,
     // Membership or statistics changed): asked again.
+    const mine = mountMyReports({ box: $('help-myreports'), badge: $('help-myreports-badge'), body: $('help-myreports-body'), help: $('help'),
+      access: () => featureAccess('my-reports'), who: () => stats?.who?.() ?? {}, account: () => account.me?.user?.email ?? null, signIn: () => { $('help').close(); account.open(); }, onAnswered: () => answers.refresh(), log });
+    account.onAccountChange(() => mine.accountChanged());
     let answersFor = account.me?.user?.email ?? null;
     answers.refresh();
     account.onAccountChange((me) => {

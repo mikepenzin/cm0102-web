@@ -38,6 +38,7 @@ export const MAX_STATES_AT_ONCE = 100;   // reports set to a state in one reques
 const KEEP_REPORTS = 200;           // reports listed in the object: the last automatic ones, and as many a player sent
 const AUTO_REPORTS_A_DAY = 20;      // automatic reports of one person stored a day, on this machine; more are only counted
 const FILES_FOR_CAUSES = 24;        // report files read for the causes of old entries, a request of the list
+const MAX_OWN = 50;                 // of their own reports a player sees in Help
 const KEEP_CAUSES = 500;            // causes counted in the object, the last seen
 const CAUSE_ID = /^[0-9a-f]{16}$/;
 const REPORT_DAYS = 90;             // report files older than this go (the privacy page says so)
@@ -831,6 +832,15 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     for (const id of new Set(ids)) if (id && Object.hasOwn(all, id)) for (const { key, text, at, seen } of all[id]) out.push({ key, text, at, seen });
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }
+  // The reports these ids sent themselves (Help, Your reports), the newest first: when, the start of the player's own text (the
+  // note, else the box's message), how it stands in a player's terms, and when it was answered. Nothing else of the report:
+  // no key, no cause, no one's name. An automatic report is not one they sent.
+  async function sentBy(ids) {
+    const own = new Set(ids.filter(Boolean));
+    const status = (r) => (r.state === 'fixed' ? (r.soon ? 'next' : 'fixed') : r.state === 'feature' ? 'idea' : r.state === 'nofix' || r.state === 'notneeded' ? 'closed' : 'received');
+    return (await errorsList()).filter((r) => r.sent && own.has(r.id)).slice(0, MAX_OWN)
+      .map((r) => ({ at: r.at, text: r.note || (r.message === NO_BOX ? '' : r.message), status: status(r), ...(r.answer ? { answered: r.answer.at } : {}) }));
+  }
   // The page showed these answers: seen, for its own ids only.
   async function markSeen(ids, keys) {
     const want = new Set(keys.map(String));
@@ -1000,7 +1010,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, markSeen, forget, flush, summary, start, stop, get data() { return data; },
+  return { ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, answers, setAnswer, answersOf, sentBy, markSeen, forget, flush, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 
