@@ -61,7 +61,7 @@ export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', '
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
+export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
@@ -563,7 +563,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
       // { keys: [...], state }: several at once (the page's selection; at most 100), { saved, failed }.
       const body = await readJson(req, 16 << 10);
       const by = user?.email ?? (support ? 'support token' : 'admin token');
-      const r = Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
+      // { cause, state, fixedIn?, key? }: a whole cause (stats.mjs setCause), and the version its fix is in.
+      const r = body?.cause !== undefined ? await stats.setCause(body.cause, body.state, by, body.fixedIn, body.key) : Array.isArray(body?.keys) ? await stats.setStates(body.keys, body?.state, by) : await stats.setState(body?.key, body?.state, by);
       json(res, r.error ? r.status ?? 400 : 200, r);
       return;
     }
@@ -574,7 +575,9 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (want !== null && !REPORT_STATES.includes(want)) { json(res, 400, { error: `a state: ${REPORT_STATES.join(', ')}` }); return; }
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
-    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit) });
+    // ?causes=1: also the causes of all listed reports and the versions a fix can name.
+    const more = url.searchParams.get('causes') === '1' ? { causes: await stats.causes(all), versions: await stats.versionList() } : {};
+    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit), ...more });
     return;
   }
   if (path === '/api/admin/report-answer') {
@@ -1093,6 +1096,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const notify = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '' });
   const siteUrl = process.env.CM_SITE_URL ?? process.env.CM_PUBLIC_URL ?? (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
   const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl,
+    version: { release: releaseOf(inv), game: inv.game, engines: Object.fromEntries(inv.engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) },
     tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
   stats?.start();
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
