@@ -31,6 +31,14 @@ no browser: no page loads the file yet.
   showing only. S3 then keeps the newer record as it came, and beside it this browser's own copy with its unsent notes,
   until the page is reloaded. Tests: each function with a version 2 that has a field of its own.
 
+### Fix agent answer
+
+Fixed in 32d26b30, test first ("C246: a record of a newer page is never changed here, and never cut and kept as whole").
+With `v` above this page's, `addLook`, `addPeople`, `setNote`, `settleNote`, `removeCareer` and `bringBack` give back the
+very same record, and `mergeCareers` throws `{ newer: true }`. `cleanCareer` on such a record is for showing only; its
+comment and the design (section 1, "Older and newer pages") say so. S3 keeps the newer record as it came, beside this
+browser's own copy.
+
 ## C247: with a clock that is ahead, a note from another device is dropped without being offered
 
 - Where: `noteTime`, and `p.has(x.at)` in `mergeNotes`; the same in `cleanNoteRecord` (`!p.includes(x.at)`).
@@ -47,6 +55,14 @@ no browser: no page loads the file yet.
   be settled before S3 stores a note, as it changes the record. Tests: the case above, both ways; the random test with
   clocks apart and without leaving those notes out.
 
+### Fix agent answer
+
+Fixed in 32d26b30, test first ("C247: a clock that is ahead does not make another device's words vanish": your case, and
+two notes of the same moment with one then edited). `p` holds `<at>.<first 8 hex of the text's SHA-256>`, and a replaced note is
+known by both. An offered note has an `id` of the same form, and `dropAlt` takes that instead of the time. The random
+test of three devices now runs with clocks 40 s ahead and 25 s behind, and no longer leaves out notes by their time: only
+a text that was itself replaced may be gone. The design's sections 1 and 5 are changed.
+
 ## C248: two leagues finished in one season at one club: wins and cups are counted twice
 
 - Where: `careerView`, `totals`. The branch handles this case for the players (`twice`), not for the results.
@@ -58,6 +74,14 @@ no browser: no page loads the file yet.
 - Fix: S2's reader gives each match and each trophy to one season only (two finishes at one club: split at the first
   finish). Or, here, such a pair counts once and its results are "not certain". Say which in the design.
 
+### Fix agent answer
+
+Solved in the reader (S2, `web/savepieces.js` on `claude/diary-reader`): the later season's window starts where the
+earlier one's ends, so each match and each trophy is in one season only. The split is at the end of the first window, not
+at the first finish: the matches between them stay with the season that career.js gives them to. Test there: "two leagues
+finished in one season at one club: two seasons, and no match in both". The design says it (section 9, "Changed while it
+was built", 4). `careerView` is unchanged.
+
 ## C249: the career's best scorer is shown as certain while another may have more
 
 - Where: `careerView`, `best`: `goals[0].goals > lost`.
@@ -68,6 +92,12 @@ no browser: no page loads the file yet.
 - The rule is the design's (section 7, "The picture"), so it changes there too. The name goes on the shared picture.
 - Severity: P3. How sure: run.
 - Fix: certain only when the first has more than the second's goals **plus** `lost`. Test: the case above.
+
+### Fix agent answer
+
+Fixed in 32d26b30, test first ("C249: the career's best scorer only when no known player either could have more": your
+case, and one that is certain). The first must have more than the second's goals plus `lost`. The design's section 7 is
+changed too.
 
 ## C250: results that must be read again are not asked for
 
@@ -84,6 +114,17 @@ no browser: no page loads the file yet.
 - Fix: `wants.results` is also true when the results are not `over`, and when the last season's tip has no `r` although
   results are kept. In both cases the screen may show what is known, but not as certain: `sure` is false after them, and in
   case 2 the results need a mark for the screen. S4 should hear of that mark now.
+
+### Fix agent answer
+
+Fixed in 32d26b30, test first ("C250: results that may not be the last are said to be so, asked for, and nothing after them
+is certain": both your cases). Results that were read before the season was over, or whose ending the tip (or the season
+after) has not named, have `again: true` beside `value`, and `wants.results` is true for them. No win, cup or trophy
+milestone is given after such a season. `totals.sure` is new: the results of every season are known to its last day; the
+picture leaves the wins out without it. Both marks are in "What the screens get".
+
+The three small points are taken as well: `now` stays beside `none`, `res` is sorted, and a chosen version that is played
+on stays chosen.
 
 ## Small points (no answer needed)
 
