@@ -99,6 +99,9 @@ export const FEATURES = [
   { key: 'basque-any-player', name: 'Option: Basque clubs sign any player',
     title: 'Basque clubs sign any player', where: 'patches',
     line: 'Athletic Bilbao and the other Basque clubs can sign any player, chosen for each new game. Off by default.' },
+  { key: 'foreign-limits-in', name: 'Option: no foreign limits in',
+    title: 'No foreign limits in', where: 'patches',
+    line: "Lift the foreign player limits in one country's leagues, or in the EU's, chosen for each new game. Off by default." },
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.

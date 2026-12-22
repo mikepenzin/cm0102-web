@@ -158,6 +158,7 @@ int main(void)
     CHECK(strstr(get(), "\neuropean_squad_30 = off\n") != NULL);
     CHECK(strstr(get(), "\nbigger_national_squads = off\n") != NULL);
     CHECK(strstr(get(), "\nbasque_clubs_any_player = off\n") != NULL);
+    CHECK(strstr(get(), "\nno_foreign_limits_in = off\n") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);

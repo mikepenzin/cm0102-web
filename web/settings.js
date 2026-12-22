@@ -101,6 +101,9 @@ const GROUPS = () => [
     // Without the original's test at a bid of a Basque club (src/recomp_rt/win/basque_clubs.c).
     ['basque_clubs_any_player', t('Basque clubs sign any player'), t('Not only Basque players; a new game takes it and keeps it'),
       null, 'basque-any-player'],
+    // The foreign limits of no country, of the EU, or of one country (src/recomp_rt/win/foreign_limits.c).
+    ['no_foreign_limits_in', t('No foreign limits in'), t('The leagues of one country, or of the EU; a new game takes it and keeps it'),
+      [['off', t('No country')], ['eu', t('The EU')], ['england', t('England')], ['poland', t('Poland')], ['portugal', t('Portugal')], ['turkey', t('Turkey')], ['usa', t('USA')]], 'foreign-limits-in'],
   ]],
 ];
 

@@ -818,6 +818,8 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
         snprintf(out, (size_t)room, "%s", counts[n - 1]);
         return;
     }
+    if (r->id == RULE_FOREIGN_LIMITS_LIFTED && (!strcmp(out, "eu") || !strcmp(out, "usa")))
+        for (char *c = out; *c; c++) *c = (char)(*c - 'a' + 'A');
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
     if (strchr(out, '.')) {
         char number[16];
