@@ -1,6 +1,7 @@
 # Career diary: the design
 
-22 December 2026. For the owner to approve; nothing is built. Branch `claude/career-diary-design`, docs only.
+22 December 2026. The owner said yes to it the same day (through the orchestrator): preview first, live from 2 January.
+Changed after the review (C229 to C239, `docs/codereview/2026-12-22-career-diary-design.md` on `claude/code-review`).
 Mockups: `docs/shots/career-diary/laptop/` and `iphone15/` (one picture a screen, made-up managers), and the shared
 picture in `picture.png` and `picture-long.png`.
 
@@ -15,10 +16,9 @@ most games, most goals, best rating. One picture tells the whole career, to save
 are never in the picture.
 
 **How it works.** A few seconds of quiet work after a save: the page notes how a finished season went (place, cups,
-results). It does that in small
-pieces. In a trial on made-up saves this used about a fifth of the memory of the check the page makes today; a real
-iPhone is still to be tried. The players'
-names take longer to read, so they are read when you open the career, once for each new season.
+results). It does that in small pieces. In a trial on made-up saves this used about a fifth of the memory of the check
+the page makes today; a real iPhone is still to be tried. The players' names take longer to read, so they are read when
+you open the career, once for each new season. On an iPhone or iPad with the game running, a button asks first.
 
 **It says when it doesn't know.** The game removes retired players from the save. If a season's top scorer can't be
 certain any more, the diary says so instead of naming the wrong player.
@@ -44,10 +44,9 @@ use what the diary has kept from its first day, so waiting loses nothing.
 4. **Each human manager of a save is a career.** In a game with a friend, the friend's career is listed too, and can be
    removed.
 5. **When Cloud Saves end,** the diary counts as the player's file: they get the email and two weeks, as for saves.
-6. **Christmas:** every signed-in player is a Club Legend from 24 December to 1 January. If the diary goes live for Club
-   Legends in that week, everyone signed in gets it, and most see it locked again on 2 January until its day. Their
-   careers are kept meanwhile. My advice: preview now, live from 2 January.
-7. **The privacy page** needs a new part. The proposed words are in "Privacy text" and need the owner's yes.
+6. **Christmas:** every signed-in player is a Club Legend from 24 December to 1 January. Decided: live from 2 January.
+7. **The privacy page** needs a new part. The words are in "Privacy text". The owner sees them again before the live
+   site.
 
 ## Why, goals, and what it is not
 
@@ -117,9 +116,10 @@ diary instead.
 | Milestones | Worked out from the kept seasons, never stored | On the screen |
 | Note | The player | - |
 
-**Champions** means place 1 in the league's own row, as Season review says it: the league itself is among the season's
-won trophies (`x.comp === r.comp` in `review.js`). When the trophies are not known, place 1 is shown as "1st" only.
-**Titles** counts those seasons, **cups** every other won trophy.
+**Champions** means that the league itself is among the season's won trophies, as Season review says it (`x.comp ===
+r.comp` in `review.js`). It comes from the row of the league in `club_comp_history.dat` (rule 1 of "Which season a
+trophy belongs to"), so it is known without the fixtures. Place 1 without that row is shown as "1st" only. **Titles**
+counts those seasons, **cups** every other won trophy.
 
 What the year ledger lacks for this: the club's and league's ids, a way to tell careers apart, squads, notes, and a way
 to complete a season. So the diary keeps its own record.
@@ -130,14 +130,15 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
 
 ```js
 { v: 1, id, place,                      // id: section 2; place: 0-15, the human place in the save
-  life,                                 // 0, or gone + 1 of the removal it was last brought back from (section 6)
-  gone,                                 // the time it was removed; removed while gone > life
+  life,                                 // 0, or the time it was last brought back (section 6)
+  gone,                                 // 0, or the time it was removed; removed while gone > life
   name, seen,                           // the manager's name (60 characters) as last seen, and when
   s: { '2001.9f3a2c1d': {               // <season>.<first 8 hex of its mark>
     y, up,                              // the season; the key of the season before it (null: the first)
     club: [id, name], comp: [id, name], pos,
     fin: [year, day],                   // the date of the league finish
     lg: [p, w, d, l, gf, ga, pts],      // the club's row of the final table
+    champ,                              // 1: champions, by rule 1 below (it needs no fixtures, so every look has it)
     d,                                  // 'YYYY-MM-DD', the real day it was first seen finished
     now: RES,                           // read before the season was settled (below); dropped once res has one
     res: { 'a1b2c3d4': RES },           // settled: one entry, or more if the days after the league were replayed
@@ -150,7 +151,8 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
   tips: { '2006.77aa01bc': { at, r } } }                           // where a save ended: its file time; its entry of res
 // RES = { g, rec: [w, d, l, gf, ga], won: [[compId, name]], lost: [[compId, name]],
 //         big: [us, them, opponent, compName, 1 at home], bad: [the same] }     g: the game's date, year * 1000 + day
-// A key of res: the first 8 hex of SHA-256 of rec, won's and lost's ids.
+// A key of res: the first 8 hex of SHA-256 of the club's played matches in the season's window, by date:
+// year,day,comp,home,away,hg,ag joined with |.
 ```
 
 **Settled.** A league can finish before the season does: the finish is written when the league ends, and a cup final or
@@ -159,15 +161,33 @@ the players' yearly records may come after it. So a season is complete only when
 settled, a season's results never change.
 
 One exception makes `res` a list: a player can go back to a save between the last league match and the cup final and
-play the final again. The league's mark is the same, the cup is not. So when a look finds a new season, it also reads
-the results of the season before it. If they differ from what is kept, both are kept, and `pr` says which one the new
-season follows. A version shows the entries on its own path (its tip: `tips[…].r`). Biggest signing and sale are not
-split this way: they are the ones of the save read last. A signing made in those few days and then played differently is
-the one case left.
+play the final again. The league's mark is the same, the matches are not. So when a look finds a new season, it also
+reads the results of the season before it. **What tells two results apart is the season's matches, never the trophies
+worked out from them:** a key of `res` is a hash of the club's played matches in the season's window. Same matches, same
+key, and the entry kept first stays. `pr` says which entry the new season follows. A version shows the entries on its
+own path (its tip: `tips[…].r`). Biggest signing and sale are not split this way: they are the ones of the save read
+last. A signing made in those few days and then played differently is the one case left.
 
-**When a season is first stored:** when the final table holds the manager's club at the place of the finish, and has
-every place from 1 to the last. Before that the look waits for the next save, at the latest until the season is over:
-from then on nothing writes to the table, and a league that never passes the test must not cost the player the season.
+**Which season a trophy belongs to** (C230). A row of `club_comp_history.dat` names a calendar year, and two editions of
+a cup can end for a club in one year: a final won in March, the next edition lost in November. `Career.trophies` on main
+takes the later one, which moves the cup to the wrong season. The rule, in `career.js` first (before S2) and the same in
+the new reader:
+1. **The league of the season itself:** the row belongs to the season whose finish has the same club, the same league
+   and the row's year.
+2. **Any other competition:** of the club's runs of matches that ended in the row's year, the one whose last match was
+   against the row's other finalist.
+3. If more than one run fits, the last match must also fit the row (the winner did not lose it); if several still do,
+   the earliest.
+4. If no run fits by its last match and only one ended in that year, that one (a competition without a final).
+5. Else it is not placed: `won` and `lost` leave it out and `log` names it. S2 counts these on a real save. If there are
+   any, that goes back to the orchestrator before the preview; the diary does not guess.
+
+Tests: a cup won in March and the next edition lost in November; two league titles in a row in a league with a winter
+break of more than 60 days. Each read one and two seasons later gives the same answer.
+
+**When a season is first stored:** at once when the final table holds the manager's club at the place of the finish and
+has every place from 1 to the last. If it doesn't, the look waits only until the season is settled, then stores it with
+the table as it is, and logs it. A gap at that point is there for good, so its mark is as steady as any (C239).
 
 **Size,** measured on made-up seasons of 25 players:
 
@@ -186,39 +206,53 @@ merging stays whole in this browser, and the tab says it is not in the account.
 ### Merging two devices
 
 `mergeCareers(a, b)` gives the same answer in either order:
-- `life`: the higher one's data only; the other copy is dropped whole. Same `life`: `gone` the later, and while `gone >
-  life` the result is the tombstone (section 6).
-- Seasons: every key of both. For one key: `res` the union; `now` the later `g`, dropped once `res` has an entry; `up`
-  and `pr` the one that is set; `d` the earlier day; `ppl` the one with more goals found, then `done`, then the later
-  `g`, then the smaller JSON text.
-- `name` from the newer `seen`; `tips` the newer `at` each.
+- `gone` and `life`: the later of each. While `gone > life` the result is the tombstone (section 6).
+- A copy whose own `life` is below the merged `gone` was removed: its seasons and notes are dropped whole. Copies that
+  were both brought back after the removal are joined like any others (C235).
+- Seasons: every key of both. For one key: `res` the union (the same key twice: the smaller JSON text); `now` the later
+  `g`, dropped once `res` has an entry; `up` and `pr` the one that is set, or the smaller text if they differ; `d` the
+  earlier day; `ppl` the one with more goals found, then `done`, then the later `g`, then the smaller JSON text.
+- `name` from the newer `seen` (the same time: the smaller text); `tips` the newer `at` each; a tombstone's `keys` the
+  union.
 - Notes: section 5.
 
 **Older and newer pages.** `v` rises only when a field's meaning changes or a new one must survive an older page. A page
 that meets a higher `v` shows what it knows, says "Reload the page to change this career", and never writes. The server
-gives any record back as it is stored, and refuses (409, `newer`) to put a lower `v` over a higher one. This is what
-keeps a preview's records safe from the live site.
+gives any record back as it is stored, and refuses (409, `newer`) to put a lower `v` over a higher one, or a `v` above
+its own (a server rolled back). This is what keeps a preview's records safe from the live site.
 
 ### Where it is kept
 
 - **This browser:** IndexedDB, database `cm0102-diary`, version 1, store `careers`, key `<account id or 'guest'>/<career
-  id>`, value `{ rec, etag, dirty }`; store `looked`, key `<account id or 'guest'>`, value `{ save name: { sig, careers:
-  [{ id, tip }] } }` and the version the player chose for a career (this device's own, never sent). Not localStorage: it
-  is about 5 MB for the whole page and the ledger is in it. `backgrounds.js` already uses IndexedDB in the page. If it
-  cannot be opened, the diary works for the visit and the tab says it is not kept.
+  id>`, value `{ rec, etag, rev, sent }`; store `looked`, key `<account id or 'guest'>`, value `{ save name: { sig,
+  careers: [{ id, tip }] } }` and the version the player chose for a career (this device's own, never sent). Not
+  localStorage: it is about 5 MB for the whole page and the ledger is in it. `backgrounds.js` already uses IndexedDB in
+  the page. If it cannot be opened, the diary works for the visit and the tab says it is not kept.
+- **One way to change a career** (C233). A look, the players' read, a sync and a note all change the same record. Each
+  reads the stored record, merges its change into it and writes it back in **one IndexedDB transaction**, never from a
+  copy it held across a wait, and adds 1 to `rev`. A PUT remembers the `rev` it sent; when it succeeds, only `etag` and
+  `sent` (that `rev`) are set. The career still has something to send while `rev` is above `sent`. So a note written
+  during a PUT goes up with the next one.
+- **Gone from the cloud:** a career that has an `etag` here but isn't in the cloud's list (Cloud Saves ended and came
+  back) goes up as new (`x-base-etag: none`).
+- **An account made anew:** `GET /api/careers` also answers `since`, the day the account was made (`created` of its
+  record). A browser keeps it with the account's diary. If it differs, the account was deleted and made again: the
+  browser clears its diary of that account before it sends anything, so deleted careers and notes never come back up
+  (C238).
 - **The cloud,** for an account with Cloud Saves: `careers/<sub>/<id>.json`, one object a career, so a note changes one
   small file. The routes:
 
 | Route | Answer |
 |---|---|
-| `GET /api/careers` | `{ account, careers: [{ id, etag, size }] }` |
+| `GET /api/careers` | `{ account, since, careers: [{ id, etag, size }] }` |
 | `GET /api/careers/<id>` | `{ account, etag, career }` |
 | `GET /api/careers?file=1` | All careers in one file, the player's own export from Account; also without Cloud Saves, as the other files (`exportOnly`) |
 | `PUT /api/careers/<id>`, headers `x-cm`, `x-cm-account`, `x-base-etag` (`none` for a new one) | `{ etag }`; 409 `changed` or `newer`; 413 at a limit; 400 for what is not a career |
 
   All need a signed-in account. All but the export need Cloud Saves (`hasCloud`, 403 else), and a Club Legend while
   `career-diary` is early. `<id>` must match `/^[0-9a-f]{24}$/`. There is no DELETE: a removal is a PUT of the tombstone
-  (section 6).
+  (section 6). After a PUT is written the server checks `hasAccount`, as `shares.mjs` does, and deletes the object if
+  the account is gone (C237).
 - Guest and account diaries are never merged, as the ledger's (the owner's ask of 10 December 2026: on a shared browser
   the first account to sign in may be someone else's). After signing in, the account's diary reads the saves in the
   browser, so only notes and careers without a save stay behind with the guest. **Second step, before the feature opens
@@ -285,19 +319,41 @@ part of the save is ever whole in memory, except the small index lists. It runs 
 (`web/diaryworker.js`), so the page and the game keep moving; one worker, ended after each read. Without a worker it
 runs in the page, giving way between pieces.
 
-**When the page reads by itself:** 45 s after the start and 45 s after a save (the ledger's looks come at 20 and 30 s),
-never while the game is saving, one save at a time with 5 s between them. A save not changed since its last read is
-skipped. For a changed one it reads the finishes first, and goes on only if there is a new season or one not settled.
+**When the page reads by itself** (C229; the reviewer confirmed that small pieces may be read beside the game under
+these rules):
+1. **The stored copy, never the engine's.** `storedFirst` (`saves.js`) runs before each read: a save still in the
+   engine's memory would otherwise be copied whole. On an iPhone or iPad, a save that is not in the browser's storage
+   after that is not read by itself; it waits for the next look.
+2. **A save of the game comes first.** No look starts while `crumbs.saving()`. While one runs, the page asks four times
+   a second, and ends the worker at once when a save begins. What was stored stays; the look starts again later.
+3. **One queue** for the year ledger's looks and the diary's (`web/lookqueue.js`, used by `yearbook.js` and
+   `diarybook.js`): never two at once, whatever the timers say. The diary's turn comes 45 s after the start and 45 s
+   after a save, 5 s between two saves.
+4. **An iPhone or iPad reads only the finishes, tables and league titles by itself.** Matches and cups are read with the
+   players, after the button below. Until then the career shows its seasons and titles, and no cups, wins, draws or
+   defeats. This changes only when a measurement on a real one is written down in `docs/research/`: a full-size save,
+   the game running, through the page's own `readBlob`, the memory of the whole tab. One constant in `diarybook.js`.
 
-**When the player opens a career:** the players of its seasons that have no `ppl`, or were read unsettled. Shown with a
-bar and Stop; seasons read before a Stop are kept. The seasons appear at once from what is kept.
+A save not changed since its last read is skipped. For a changed one the look reads the finishes first, and goes on only
+if there is a new season or one not settled.
 
-**On an iPhone,** S2 measures on a real one, with a full-size save beside the running game. If the automatic look takes
-more than 40 MB at its peak or the game stutters, iPhones and iPads read only the finishes and tables by themselves, and
-the results when the career is opened. This is one constant in `diarybook.js`.
+**The year ledger's own look moves to the new reader in S3.** It is today's heavier one: about 156 MB on the 448 MB
+save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
+must not change: S3 compares both readers on the same saves.
 
-**How this fits review C96** ("never a whole save beside the running game"). My reading: it is about memory, and this
-look uses about a fifth of what today's light look uses. The reviewer should confirm it.
+**When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
+have no `ppl`, or were read unsettled, are read (C231):
+- **On a computer or an Android device:** by itself, with a bar and Stop.
+- **On an iPhone or iPad with the game running:** only by a button. "Read this career's results and players? Save your
+  game first: it can need a lot of memory." **Read them** / **Not now** (`ask.png`). Before Play, by itself.
+- **Three seasons at a time,** newest first; each part is stored before the next is read, so a Stop, a save or a closed
+  tab loses nothing. The 181 MB above was all 30 seasons at once; three at a time may hold less. That was not measured:
+  S2 measures it, on a phone too.
+- A save of the game ends this read as it ends a look; it goes on afterwards where it stopped.
+- On such a phone the same button also reads the results that rule 4 above left out.
+
+**How this was measured:** the scripts are in `docs/research/2026-12-22-career-diary-measure/`. They read a file in
+Node, so they don't show the copy that rule 1 is about.
 
 ## 4. Honest gaps
 
@@ -305,19 +361,21 @@ look uses about a fifth of what today's light look uses. The reviewer should con
   the last save the diary read. The career then simply ends there; the strip and list show nothing invented.
 - **Facts not read yet:** "Open it once to keep its players too." on the list. If the save goes first: "The save went
   before the diary read this season's players."
-- **Results gone.** Fixtures of years 51 or more back leave the save (`history_trim.c`). Such a season shows its place
-  and "Results and cups are no longer in the save". Career totals then say "in the 42 seasons whose results are known".
+- **Results gone.** Fixtures of years 51 or more back leave the save (`history_trim.c`). Such a season shows its place,
+  the league title if it was won, and "Results and cups are no longer in the save". Career totals then say "in the 42
+  seasons whose results are known".
 - **Players gone.** At retirement the game empties a player's records (`PlayerStats::reset_player` 0x7c6650, called at
   0x7a59e0, and at 0x7abac0 for the new player in the place). So a season's squad can be incomplete. The test: *missing*
   = the club's league goals in the final table − the goals of the players found.
 
 | Fact | Shown when | Else |
 |---|---|---|
-| Top scorer | Their goals are more than *missing* | "Top scorer: not certain, 38 of the 52 league goals found in the save" |
-| Player of the season (at least 10 league games), biggest signing, biggest sale | *Missing* is 3 or less (own goals) | "not certain, some players of this season are no longer in the save" |
+| Top scorer | Their goals are more than *missing*, and *missing* is not below 0 | "Top scorer: not certain, 38 of the 52 league goals found in the save" |
+| Player of the season (at least 10 league games), biggest signing, biggest sale | *Missing* is 0 to 3 (own goals) | "not certain, some players of this season are no longer in the save" |
 
-  The 3 is my call. What stays undetected: a retired player without league goals. That can hide a goalkeeper from the
-  hall of fame, so the hall always says which seasons were incomplete, and Season review keeps its own behaviour.
+  The 3 is my call. *Missing* below 0 means other matches are among the League records: then nothing is certain. What
+  stays undetected: a retired player without league goals. That can hide a goalkeeper from the hall of fame, so the hall
+  always says which seasons were incomplete, and Season review keeps its own behaviour.
 - **No fact at all** (nobody was bought): the line is left out, as Season review does.
 - **Hidden values** are not read, kept or shown.
 
@@ -325,8 +383,8 @@ look uses about a fifth of what today's light look uses. The reviewer should con
 - First league title, first cup; 10th, 25th, 50th trophy.
 - 100th, 250th, 500th, 1,000th win.
 - 5, 10, 20 seasons in a row finished at one club.
-- A win or trophy milestone is shown only if every earlier season's results are known. Otherwise a wrong season could be
-  named. The first title and first cup follow the same rule.
+- A win, cup or trophy milestone is shown only if every earlier season's results are known. Otherwise a wrong season
+  could be named. The first title needs `champ` only.
 
 **Hall of fame.** League games at the club, in the seasons the manager finished there. Five names each: most games, most
 goals, best average rating (at least 30 league games; the average is all rating points divided by all games). Ties: more
@@ -342,13 +400,15 @@ counted here." for each season with *missing* above 3, and "2006/07: players not
   reports or usage counts.
 - An open edit is not lost to a redraw or a sync; leaving with unsaved text asks first ("Keep writing" / "Leave without
   saving").
-- `t` text, `at` when saved, `p` the `at`s of the notes it replaced (the newest 50). Two devices: if one's `at` is in
-  the other's `p`, it is simply older and goes. Else the later `at` wins, and if the texts differ the other goes into
-  `alt` and is offered: "You also wrote this on another device, a little earlier" with **Use this one** and **Delete
-  it**.
+- `t` text, `at` when saved (now, and at least 1 above the `at` it replaces, so a slow clock can't undo it), `p` the
+  `at`s of the notes it replaced (the newest 50). Two devices: if one's `at` is in the other's `p`, it is simply older
+  and goes. Else the later `at` wins, and if the texts differ the other goes into `alt` and is offered: "You also wrote
+  this on another device, a little earlier" with **Use this one** and **Delete it**.
 - Both buttons save the note anew, with the offered note's `at` in `p`. On a merge `p` is the union, and an `alt` whose
   `at` is in `p` is dropped, so a settled one never comes back. At most five are kept, each shown.
-- An empty text deletes the note everywhere: `{ t: '', at, p }` stays, without the old text.
+- An empty text deletes the note everywhere: `{ t: '', at, p }` stays, without the old text. It also settles every note
+  in `alt`: their `at`s go into `p`.
+- Two notes with the same `at`: the greater text wins, so both devices agree.
 - Stays in this browser, and in the account with Cloud Saves. Never in a picture, a link or a share's text in this
   version. "Put my note in the picture" can come later, off unless the player turns it on.
 - When a save branches, notes on shared seasons are shared.
@@ -361,16 +421,20 @@ counted here." for each season with *missing* above 3, and "2006/07: players not
   devices drop it at their next sync. What is left is `{ v, id, place, life, gone, keys }`: the bare season keys, no
   name and no text, so that a look knows the career and leaves it alone. `cleanCareer` reduces every removed career to
   this, on the page and on the server, also when a device that was offline has read more since.
+- `gone = max(now, life + 1)`: a removal always counts, also when the other device's clock is ahead (C234).
 - **Stays:** the save, Season review, links and pictures already shared, the year ledger and the year story.
 - **Bringing it back:** when a save here holds a removed career, the list ends with the link "Bring back a career…",
-  which lists those saves. `life` is set (`gone` + 1) and the seasons are read again. An older copy on
-  another device has a lower `life`, so its notes don't come back. The notes are gone for good; the question says so.
+  which lists those saves. `life = max(now, gone + 1)` and the seasons are read again. An older copy on another device
+  has a `life` below `gone`, so its notes don't come back. When a sync raises a career's `life`, that device drops the
+  `looked` marks of the saves that hold it, so its next look reads their seasons again, also those the first device
+  never had (C235). The notes are gone for good; the question says so.
 
 **Deleting the account** erases `careers/<sub>/` at once with no backup, as the other files, and this browser's records
 of that account. **When Cloud Saves end,** the cloud's careers wait two weeks after the email, then move to the 30-day
 backup with the saves; the browser's copy stays. The email offers the export from Account, as for the other files.
-**Signing out** leaves the account's diary in the browser under its id, shown only when that account signs in, as the
-year ledger.
+Another browser that was signed in keeps its copy until the site's data is cleared there, or until the same person makes
+an account again and signs in there (`since`, section 1). **Signing out** leaves the account's diary in the browser
+under its id, shown only when that account signs in, as the year ledger.
 
 ## 7. The screens
 
@@ -390,6 +454,7 @@ buttons and font. In `laptop/` and `iphone15/`:
 | `remove.png` | Removing a career |
 | `empty.png` | No career yet |
 | `loading.png` | Reading the players of a career for the first time |
+| `ask.png` (iPhone only) | The question before results and players are read beside the running game |
 | `error.png` | A save that can't be read, and an account that can't be reached; what is kept is still shown |
 | `signed-out.png` | Signed out, once the feature is open to everyone |
 | `locked-signed-in.png`, `locked-signed-out.png` | Not yet a Club Legend |
@@ -462,16 +527,21 @@ rules.
 ## 9. How it is built
 
 New key in `web/features.js`: `{ key: 'career-diary', name: 'Career diary', title: 'Careers', where: 'careers', line:
-'Every career you play here, kept also when its save is gone.' }`, Club Legends first, 14 days. **Locked** means locked:
-no look, no request, no record (my call). Nothing is lost by that: when it opens, every save still there is read back to
-its first season.
+'Every career you play here, kept also when its save is gone.' }`, Club Legends first, 14 days **from the live deploy**
+(C232). **Locked** means locked: no look, no request, no record (my call). Nothing is lost by that: when it opens, every
+save still there is read back to its first season.
+
+**The 14 days must not start on the preview** (C232). The first server that knows a new key writes its day into
+`early/features.json`, and the preview shares the store with the live site. The deletion session handles this on the
+server. A step of the live release in any case: after the deploy, read the day of `career-diary` on the admin page,
+Early access tab. It must be the live day + 14 (live on 2 January: 16 January 2027); set it there if it isn't.
 
 | Slice | Files | Its checks | After |
 |---|---|---|---|
-| **S0. Deletion first, on the live site before the preview** | `web/cloud.mjs` (`dropCloudFiles`, its backup and restore lists), `web/cloudend.mjs` (`filesOf` counts the careers that are not tombstones), `web/christmas.mjs` (its own `filesOf`), `keptOf` in `cloud.mjs` (Account's list, with the export), `web/drawmail.js` (`cloudEndMail` names them), their texts in ten languages | Unit: account deleted, Cloud Saves ended, backup restored, each with careers; a Christmas account whose only file is a career gets the Christmas email; tombstones alone send no email | - |
-| **S1. The record** | `web/diary.js` (imports only `createSha256` of `sha256.js`, which is self-contained: marks, id, `cleanCareer`, `mergeCareers`, versions, totals, milestones, hall, the certain/not certain rules) | Unit: each row of section 2, merge in both orders and three devices, an offline device after a removal, a replayed cup final, notes (edited twice, deleted, settled), limits, a higher `v` | - |
-| **S2. The reader** | `web/savepieces.js`, `web/diaryworker.js`, `web/test/career-fake.mjs` (more seasons) | Unit: equal to `career.js` on the stand-in career for every season (but for two finishes in one season); a cut-off save fails cleanly. A real save by hand: the marks, memory, an iPhone | - |
-| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits | S1; S2's interface |
+| **S0. Deletion first, on the live site before the preview** | `web/cloud.mjs` (`dropCloudFiles`, its backup and restore lists), `web/cloudend.mjs` (`filesOf` counts the careers that are not tombstones), `web/christmas.mjs` (its own `filesOf`), `keptOf` in `cloud.mjs` (Account's list, with the export), `web/drawmail.js` (`cloudEndMail` names them), their texts in ten languages; `deletionSteps` in `web/server.mjs`: `careers/<sub>/` is emptied once more after the account's record is gone | Unit: account deleted, Cloud Saves ended, backup restored, each with careers; a Christmas account whose only file is a career gets the Christmas email; tombstones alone send no email and are deleted at the second look, as a year ledger alone; **a second end of Cloud Saves** (deleted, a member again, ended again) sends the email and deletes again: the `cloudend` record goes whenever the account has Cloud Saves, `deleted` or not (C236) | - |
+| **S1. The record** | `web/diary.js` (imports only `createSha256` of `sha256.js`, which is self-contained: marks, id, `cleanCareer`, `mergeCareers`, versions, totals, milestones, hall, the certain/not certain rules) | Unit: each row of section 2, merge in both orders and three devices, an offline device after a removal, a replayed cup final, notes (edited twice, deleted, settled), limits, a higher `v`; two devices with clocks an hour apart, removing and bringing back (C234); the same answer in either order also when `up`, `pr` or a note's `at` clash | - |
+| **S2. The reader** | `web/savepieces.js`, `web/diaryworker.js`, `web/test/career-fake.mjs` (more seasons); first `Career.trophies` in `web/career.js` (C230) | Unit: equal to `career.js` on the stand-in career for every season (but for two finishes in one season); a cut-off save fails cleanly; the two trophy cases of section 1; a table with a gap (C239). A real save by hand: the marks, trophies not placed, the table rule over every league, memory of each read, an iPhone. `review-check.mjs` | - |
+| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/lookqueue.js`, `web/yearbook.js` (the queue, the new reader), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits; a note during a PUT, a note during a look, a career gone from the cloud (C233); a save of the game during a look, a save not in the browser's storage, never two looks at once (C229); a career brought back on one device while the other has later seasons (C235); an account deleted during a PUT, and one made anew (C237, C238); the ledger records the same with both readers | S1; S2's interface |
 | **S4. The screens** | The Angular part, where that session puts it; styles from the page's tokens | Component checks as that session says; every state of section 7 at both sizes | S1; the Angular foundation |
 | **S5. Picture and share** | `web/sharing.js` (from `review.js`), `web/diarycard.js` (the picture), `web/shares.mjs` (`kind`) | `review-check.mjs` unchanged and green; unit for the texts; the picture at 1, 11, 32 and 61 seasons | S1 |
 | **S6. Joined up** | `web/index.html` (tab, panel), `web/loader.js`, `web/review.js` (`open` target), `web/saves.js` (the line at Delete), `web/features.js`, `PAGE_FILES` in `web/server.mjs`, ten languages, `web/README.md`, `GLOSSARY.md` (Career diary, Careers), `web/privacy.html`, `web/test/careers-check.mjs` in the CI matrix | Below | All |
@@ -497,7 +567,10 @@ mountCareers(host, { diary, t, tn, language, onLanguage, access, signIn, joining
 diary.list()                                  // [row], last played first
 diary.career(id, tip?)                        // the career, or null (removed, or another account's)
 diary.choose(id, tip)                         // the version to show, remembered on this device
+diary.mustAsk()                               // true on an iPhone or iPad with the game running: show the button, don't call
+                                              //   readPeople by itself
 diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onProgress(0..1); throws { key, vars }
+                                              //   results and players, three seasons at a time, each part kept
 diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept
 diary.dropAlt(id, seasonKey, { at, use })     // at: which of note.others; use: take its text, else drop it
 diary.draft(id, seasonKey); diary.setDraft(id, seasonKey, text)   // an unsaved text (null: none), kept on this device
@@ -522,7 +595,7 @@ strip:  [{ year, pos, champions, moved } | { year, gap: true }]            // ol
 totals: { seasons, known, titles, cups, wins, draws, losses, gf, ga }      // known: seasons whose results are known
 seasons: [season | { gap: true, year, label }]                             // newest first
 season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
-  champions,                       // true, false, or null: first, and the trophies are not known
+  champions,                       // true or false (`champ`)
   league: { p, w, d, l, gf, ga, pts } | null,
   results: { value: { w, d, l, gf, ga, over, cups: [{ id, name }], lost: [{ id, name }], biggestWin, worstDefeat } }
          | { none: true } | { unread: true },    // none: no longer in the save; over: false while the season's last days run
@@ -546,15 +619,35 @@ button.
 **For the Angular session:** `web/test/i18n-strings.mjs` finds texts by scanning `web/*.js`. It must also see those in
 Angular's templates, or they'd stay English without a failing check.
 
-### Privacy text (needs the owner's yes)
+### Privacy text (the owner sees it again before the live site)
 
-> **Your career diary.** The Careers page keeps the seasons of your careers in the game (clubs, places, trophies,
-> players' names from the game) and the notes you write. They stay in your browser. If you have Cloud Saves, a copy is
-> kept in your account, so that your devices show the same. Only you can see it. A picture or a link is made only when
-> you ask for one, and your notes are not in it. Remove a career and its copy goes from your account. Delete your
-> account and all of it goes at once.
+A new part after "Your year card":
 
-And "career diary" is added to the lists in "Cloud saves" and "Deleting your data".
+> **Your careers**
+>
+> The Careers page in Saved games keeps a diary of the careers in your saved games: the manager's name, clubs,
+> seasons, results, trophies and players, and the notes you write. If other people play in the same saved game, their
+> careers are kept too, with the names they typed.
+>
+> The diary is kept in your browser. It stays there when you sign out, also on a shared computer. Clearing the site's
+> data in the browser removes it, and the saved games in that browser too. If you have Cloud Saves, a copy is kept in
+> your account, in the same storage as your cloud saves, so your devices show the same diary. The diary is not public.
+> When you press Share, the picture and its text get a link, as with shared seasons. Your notes are never in it.
+>
+> When you remove a career, its names, seasons and notes are deleted from this browser and from your account, and from
+> your other devices when they next connect. We keep only a code for the career and its seasons, without names, so
+> that it doesn't come back by itself. Links you shared stay until you delete your account.
+>
+> When Cloud Saves end, the copy in your account is deleted with your cloud saves, after the same two weeks, and may
+> stay in our backups for up to 30 days. The diary in your browser stays.
+
+In "Cloud saves", after "your cloud saves, data sets and tactics": "and career diary". In "Deleting your data": "Delete
+account removes your account, all of your cloud saves, **your career diary in the account** …" and, after "The saves in
+your browser stay until you clear the site's data in the browser": "**The career diary is removed from the browser you
+delete the account in. In other browsers it stays until you clear the site's data there.**" In "Shared seasons", "a
+season (Season review)" becomes "a season or a career".
+
+What makes these words true: section 6, `since` in section 1, S0's deletions. A check in S6 reads the page for them.
 
 ### My calls (Claude's, not the owner's; change any)
 
@@ -580,12 +673,9 @@ Where the code, or a case the design had not thought of, asked for something els
 
 1. **The club's table row (`lg`) is the season's, not the results'.** It is in the mark, so it can't change, and it is
    there when the fixtures have gone: "38 of the 52 goals" can still be said for such a season.
-2. **`life` is `gone` + 1, not the time of the press.** Brought back on two devices, a career had two lives, and the merge
-   dropped the notes written since on one of them. Now it is one life, and both devices' notes stay.
-3. **A season is stored at the latest when it is over,** also when its table fails the test (section 1).
-4. **The last season of a changed save is always compared with what is kept.** The design read results only for a new or
+2. **The last season of a changed save is always compared with what is kept.** The design read results only for a new or
    unsettled season. A cup final played again and saved in July would then have shown the first final's result for a year.
-5. **Two leagues finished in one season at the same club** share the players' records: counted once in the hall of fame,
+3. **Two leagues finished in one season at the same club** share the players' records: counted once in the hall of fame,
    and the season's own player facts are "not certain".
 
 ### Left to the builder
@@ -601,8 +691,8 @@ splits inside a slice, names of functions not listed here.
 3. **Season review of an old season can name the wrong top scorer,** because retired players are gone from the save.
 4. **Season review needs about 620 MB** for a 448 MB save, and then works out every season for the year ledger in one go
    (`fillFrom`): 39 s in the measurement, during which the page stands still.
-5. **Today's light read** takes about 156 MB on such a save after each save. The new reader could do it in about 30.
-
+5. **Today's light read** takes about 156 MB on such a save after each save. S3 moves it to the new reader (section 3).
 6. **Season review leaves out the second league** when a manager finished two in one season (`Career.seasons`).
+7. **A trophy can be shown in the wrong season** (C230). Fixed in `career.js` at the start of S2.
 
 1 to 3 and 6 are read from the code, 4 and 5 measured on stand-in saves.
