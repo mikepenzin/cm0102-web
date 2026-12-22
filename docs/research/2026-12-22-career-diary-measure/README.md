@@ -38,5 +38,5 @@ than 9 ms. Not measured: an iPhone, with the game running.
 **Real saves**, made here by the native engine from the clean game files (Arsenal, England only, the manager on
 holiday; the saves are not kept): 2002, 36 MB; 2003, 46 MB; a second 2003 played on from the 2002 save with another
 seed, and that one five months later, 52 MB. Every fact equals `career.js`; the marks are the same in every save that has
-the season, and the second 2003 differs. Three weeks after the season's end the players' records of the last days are not
-all there yet (54 of 58 goals, complete five months later): that is why a season is read again until 90 days have passed.
+the season, and the second 2003 differs. On 11 July the players' records of the season just ended are not all there yet
+(54 of 58 goals in one save; the same season reads as complete in the save of December): that is why a season is read again until 90 days have passed.
