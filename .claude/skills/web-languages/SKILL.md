@@ -18,6 +18,8 @@ the design; web/i18n.js the code; web/i18n-<code>.js the tables. The English tex
   an apostrophe use double quotes. A value made from `t()` in code is a `computed()` or a function, never a constant.
   `i18n.test.js` fails on English in a template, a toast or a question that goes through neither. It does not see a
   text that comes from a variable. A new screen is opened in the sweep, `i18n-check.mjs`, too.
+  `npm test` refuses a call whose English the tables would miss: write `on() ? t('Less') : t('More')`, not a choice, a joined
+  text or a variable inside `t()`; in `tn` a count without a comma, and `one` before `other`.
 - One sentence is one text with `{placeholders}`, never English pieces joined together.
 - Text drawn by code is drawn again when the language changes: register with `onLanguage(...)` (look at a neighbour).
 - The modules the server imports too (zip.js, savedit.js, dataset.js, saves.js, upload.js) never import i18n.js:

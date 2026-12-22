@@ -19,26 +19,27 @@ function dialogOf(id, hosts = 1) {
 
 // The page with those dialogs, and an app whose screens take as long to load as the test says.
 function pageWith(...dialogs) {
-  const clicks = [], failed = [], drawn = [], waits = [];
+  const clicks = [], failed = [], logged = [], drawn = [], waits = [];
   const doc = {
     querySelectorAll: () => dialogs.flatMap((d) => d.hosts),
     querySelector: (q) => dialogs.find((d) => q === `#${d.id} [data-app]`)?.hosts[0] ?? null,
     addEventListener: (type, fn) => { if (type === 'click') clicks.push(fn); },
   };
-  const app = { slow: false, fails: 0, async openScreen(name, host, page, data) {
+  const app = { slow: false, fails: 0, async openScreen(name, host, page, data, ended) {
     if (app.slow) await new Promise((r) => waits.push(r));
     if (app.fails-- > 0) throw new Error('broken');
+    if (ended()) { drawn.push(`not ${name}`); return () => {}; }
     const el = { name, data };
     host.children.push(el);
     drawn.push(name);
-    return () => { host.children.splice(host.children.indexOf(el), 1); };
+    return () => { host.children.splice(host.children.indexOf(el), 1); if (app.badEnd) throw new Error('the end broke'); };
   } };
   const loads = [];
-  const screens = mountAppScreens({ main: async () => '/app/main-X.js', page: { p: 1 }, doc, onFail: (err, host) => failed.push([err.message, host]),
+  const screens = mountAppScreens({ main: async () => '/app/main-X.js', page: { log: (t) => logged.push(t) }, doc, onFail: (err, host) => failed.push([err.message, host]),
     load: async (url) => { loads.push(url); if (app.noLoad-- > 0) throw new TypeError('404'); return app; } });
   app.noLoad = 0;
   const click = (name) => { const b = { dataset: { appOpen: name } }; clicks.forEach((f) => f({ target: { closest: () => b } })); };
-  return { ...screens, app, loads, failed, drawn, waits, click };
+  return { ...screens, app, loads, failed, logged, drawn, waits, click };
 }
 const shown = (d) => d.hosts.map((h) => h.children.map((c) => c.name).join());
 
@@ -95,6 +96,19 @@ test('closed while it loads: nothing is drawn in it afterwards', async () => {
   p.waits.forEach((go) => go());
   await opening;
   assert.deepEqual(shown(a), ['']);
+  assert.deepEqual(p.drawn, ['not a'], 'and it is told so before it is made');
+});
+
+test('a screen whose end throws does not stop the next one', async () => {
+  const a = dialogOf('a'), b = dialogOf('b'), p = pageWith(a, b);
+  p.app.badEnd = true;
+  await p.open('a');
+  await p.open('b');
+  await tick();
+  assert.deepEqual([a.open, b.open, shown(b)], [false, true, ['b']]);
+  assert.match(p.logged.join(), /the end broke/);
+  p.close(b.hosts[0]);
+  assert.deepEqual(shown(b), ['']);
 });
 
 test('another screen: the first one\'s dialog closes, and its late close event leaves the second alone', async () => {
