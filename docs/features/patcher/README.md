@@ -41,7 +41,7 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 | [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) |
 | [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer |
 | [position-in-tactics-view](position-in-tactics-view/README.md) | the tactics view shows each player's position |
-| [hidden-attributes-italian](hidden-attributes-italian/README.md) | the hidden attributes column with tighter spacing so its Italian names are not cut |
+| [hidden-attributes-italian](hidden-attributes-italian/README.md) | the hidden attributes column with tighter spacing so its Italian names are not cut (done: a fix of `hidden_attributes`, every language) |
 | [bigger-fonts](bigger-fonts/README.md) | every font of the game one size bigger |
 | [page-down-key](page-down-key/README.md) | a key patch; the patcher has no description of it |
 

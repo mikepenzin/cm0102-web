@@ -1,0 +1,71 @@
+# Patch list, screens, second part: positions in tactics, scores in the middle, the hidden attributes' names
+
+22 December 2026. From the list in docs/features/patcher/README.md (the owner: "Implement all patches features we have in
+list"). Nothing of the patcher is copied; its folders name the addresses it changes, and the code at each was read here in
+the clean 3.9.68.
+
+## Positions in tactics (`tactics_positions`, off by default)
+
+The tactics screen 0x899ea0 (`tactics_screen_build`) draws the player list of its View menu (node slot 10, kept at
+[esp+0x1b], 0x89a054) in an area of 9 columns: at 0x89c93c, or with a heading row at 0x89c894.
+
+- View 1, Position(s): the text of 0x53ee50 (call 0x89d02c) in column 6.
+- View 2, Condition, and in widescreen 6, Match Rating (in a match): `match_columns` adds the positions
+  (docs/research/2026-10-16-foreign-and-tactics-positions.md).
+- Views 3 to 5, Goals, Form and Average Rating: one label in column 6 (0x89d0b8..0x89d1ce), which takes the width of
+  columns 7 and 8 too (0x89c7fb).
+- Views 7 and up, the instructions (Passing to Marking): a heading (0x89c903) and buttons (0x8040a0, for example
+  0x89d279) in column 5, which takes the width of columns 6 to 8 (0x89c7d5).
+
+So the positions were missing in Goals, Form, Average Rating, the 13 instructions, and in classic mode in Match Rating.
+With the option on the runtime (columns.c, `tactics_other_view`) gives those lists 10 columns and puts the positions before
+the value, in the way and the colours of the Condition view. The list is 330 classic pixels wide: names keep 130 or more,
+the widest positions ("D/DM RC") 58. Every row is caught at its name (0x89e3eb, as foreign.c does), because the status
+call that the older columns use runs in views 2 and 6 only. Condition has the positions with `match_columns` off too.
+
+**The same game.** More labels on a screen move the game's memory blocks. After the same clicks and two days the saves with
+the option off and on differ in parts of `LAYOUT_PARTS` only (smoke_run.py), which is what `match_columns` does on this
+same screen (same_save_views.py tactics) and is accepted there; on and on again give the same save.
+
+## Scores in the middle (`middle_scores`, off by default)
+
+The original patch changes 79 bytes in the match screen 0x718e90 and in a past match's screen 0x71b630, among them the
+place of the four boxes at the top. **Its picture is on a forum that this session could not open (403), so its look has not
+been seen, and ours is our own**: the places it changes (the right end of the home name, the left end of the away name, the
+x of both scores) suggest the scores in the middle, which is what we built.
+
+Each screen makes its top of 0x803fd0 (box: x1, y1, x2, y2, style, colour, text flags, font, text colour, text) and
+0x804030 (the link over a name):
+
+| Box | Match | Past match | Original | With the option |
+|---|---|---|---|---|
+| home name | 0x7190df, link 0x719106 | 0x71b969, 0x71b98e | 100,10 to 444,70, left | 100,10 to 396,70, centred |
+| home score | 0x719170 | 0x71b9f9 | 399,15 to 439,65 | 398,10 to 444,70 |
+| away score | 0x7192b4 | 0x71baf1 | 745,15 to 785,65 | 446,10 to 492,70 |
+| away name | 0x71921e, link 0x719248 | 0x71ba5c, 0x71ba84 | 446,10 to 790,70, left | 494,10 to 790,70, centred |
+| aggregate | 0x719329 | 0x71bb3c | 451,55 to 740,65 | 499,55 to 785,65 |
+
+The names have as much room as beside the original's score boxes. The runtime (scoreboard.c) changes the places at these
+14 calls and nothing else, so the boxes keep their order, texts and fonts, and the save after a match is the same byte for
+byte. Colours are the original's.
+
+## The hidden attributes' names (a fix of our own option, no new option)
+
+The patcher has two forms of its hidden attributes column, one with tighter spacing for Italian. Our column's own names are
+English in every language, so they are never cut; but its fourth column took the room of the other three. The area's
+weights (0x87a536..0x87a54f, set by `rt_hidden_columns`) gave every name 3 parts and every value 2, and the text engine
+leaves out a word that does not fit. With `hidden_attributes` on in the browser, all nine languages other than English
+lost names (seen in classic mode): German had no "Beschleunigung", "Entscheidungen" or "Standardsituationen" at all, Italian no
+"Determinazione", French "Apport au" for "Apport au collectif"; and "Solo" for "Solo Destro" in Preferred Foot.
+
+A value is a number of two digits except in the 3rd column, so the names now get the room. English looks the same but for
+the places. Dutch "Uithoudingsvermogen" stays away, but the
+original does not draw it either, with three columns. `tests/smoke/hidden_names_run.py` looks for a value without a name.
+
+## Checks
+
+- `tests/smoke/tactics_positions_run.py` (start.sav): five views, off and on, and the saves.
+- `tests/smoke/middle_scores_run.py` (start.sav, to the match of 24.7.01 and through it): before kick off, full time and Last Match, off
+  and on, and the saves.
+- `tests/smoke/hidden_names_run.py` (start.sav): two profiles in ten languages.
+- `tests/options`, the on and off runs of `tests/smoke/smoke_run.py`, `web/test/settings-check.mjs`.
