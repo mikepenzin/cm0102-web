@@ -135,7 +135,9 @@ export class Career {
   }
 
   // The manager's finished league seasons, newest first: [{ year, club, clubName, comp, compName, pos (from 1) }],
-  // from his staff history's league finishes; then the running season (running: true) when he has a club now.
+  // from his staff history's league finishes; then the running season (running: true) when he has a club now. Two leagues
+  // finished in one season at two clubs (a November league, then one that ends in May) are two seasons of that year; for
+  // one club a season counts once, its first finish.
   seasons(manager) {
     const f = this.game.file, idx = f.read('staff records.dat'), hist = f.read('staff history.tmp');
     const np = Math.floor(f.read('nonplayer.dat').length / NONPLAYER);
@@ -155,7 +157,9 @@ export class Career {
         o = dv.getInt32(o + 0x35, true);
       }
     }
-    const seen = new Set(), finished = out.filter((x) => !seen.has(x.year) && seen.add(x.year)).sort((a, b) => b.year - a.year);
+    const seen = new Set(), once = (x) => `${x.year}/${x.club}`;
+    // Of one year the first finished comes last, so the last of the list stays the career's first season.
+    const finished = out.filter((x) => !seen.has(once(x)) && seen.add(once(x))).reverse().sort((a, b) => b.year - a.year);
     const now = this.managers().find((m) => m.id === manager);
     if (this.date && now?.club >= 0) {
       const y = seasonOf(this.date.year, this.date.day);
@@ -306,9 +310,10 @@ export class Career {
   }
 
   // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
-  // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none).
-  review(manager, year) {
-    const s = this.seasons(manager).find((x) => x.year === year && !x.running);
+  // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none). club:
+  // which of two leagues finished that year (none: the first one finished).
+  review(manager, year, club = null) {
+    const s = this.seasons(manager).filter((x) => x.year === year && !x.running && (club === null || x.club === club)).at(-1);
     if (!s) throw fail({ key: 'no finished season {season} in this saved game', vars: { season: seasonText(year) } });
     const table = this.table(s.comp, year), row = table.find((r) => r.club === s.club) ?? null;
     const games = this.fixtures().filter((m) => m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)).map((m) => {

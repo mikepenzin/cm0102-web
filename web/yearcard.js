@@ -608,7 +608,7 @@ export function careersOf(career) {
     if (!seasons.length) continue;
     const reviewed = seasons.map((s) => {
       if (s.running) return { running: true, year: s.year, clubName: s.clubName };
-      try { return career.review(m.id, s.year); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
+      try { return career.review(m.id, s.year, s.club); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
     });
     const first = seasons.at(-1);
     out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, seasons: reviewed });

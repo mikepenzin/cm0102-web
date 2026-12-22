@@ -1109,6 +1109,10 @@ running one. **Make a picture to share** draws a PNG of 1200 x 675 in the page's
 and the season's shout (Champions!, Runners-up!, the trophies), with a few lines of text under it (Save picture, Copy
 text). Read only: the save never changes.
 
+Two leagues finished in one season at two clubs (one that ends in November, then one that ends in May) are two seasons of
+that year, each with its own Review, in the list, the year card and the year ledger. For one club a season counts once,
+its first finish. The career's first season (the ledger's and the year card's key) stays the one finished first.
+
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that

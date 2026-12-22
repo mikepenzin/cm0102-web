@@ -178,7 +178,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     fillFrom: (career) => change(() => {
       const want = careersIn(career).map((c) => ({ manager: c.manager, first: c.first, seasons: c.seasons.filter((x) => !x.running)
         .filter((x) => { const e = kept.ledger.careers[careerKey(c.manager, c.first)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
-        .map((x) => { try { return career.review(c.id, x.year); } catch { return null; } }).filter(Boolean) }));
+        .map((x) => { try { return career.review(c.id, x.year, x.club); } catch { return null; } }).filter(Boolean) }));
       return fillFacts(kept.ledger, want, dayOf(now()));
     }),
     // The account signed in (its id, or null signed out), and whether it has Cloud Saves: another account than before

@@ -3,7 +3,7 @@
 // are in that doc; this save holds every case in a few records. Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUP, JUVE, LEAGUE, MANAGER, OTHER, RIVAL, careerSave } from './career-fake.mjs';
+import { CUP, FINISHES, JUVE, LEAGUE, MANAGER, OTHER, RIVAL, careerSave } from './career-fake.mjs';
 import { Career, partsOf, seasonOf, seasonText } from '../career.js';
 import { SaveGame } from '../savedit.js';
 
@@ -62,6 +62,26 @@ test('career: the next season: the cup final lost, the sale, no player with ten 
 test('career: a season the save does not hold is refused with a key', async () => {
   const c = await career();
   assert.throws(() => c.review(MANAGER, 1999), (e) => e.key === 'no finished season {season} in this saved game');
+});
+
+test('career: two leagues finished in one season at two clubs: both are there, each with its own review', async () => {
+  // November 2002 at club 5 (a calendar-year league), then hired by Juventus, whose league ends in May 2003: both are
+  // season 2002, as the game counts it.
+  const c = await career({ finishes: [FINISHES[0], [310, 2002, 2, OTHER, CUP], FINISHES[1]] });
+  const seasons = c.seasons(MANAGER);
+  assert.deepEqual(seasons.map((s) => [s.year, s.club, s.pos]), [[2002, JUVE, 3], [2002, OTHER, 2], [2001, JUVE, 1]]);
+  assert.deepEqual([c.review(MANAGER, 2002, JUVE), c.review(MANAGER, 2002, OTHER)].map((r) => [r.club, r.pos, r.record.p]), [[JUVE, 3, 2], [OTHER, 2, 1]]);
+  assert.equal(c.review(MANAGER, 2002).club, OTHER, 'no club named: the first one finished, as before');
+});
+
+test('career: a league the save lists twice for one club and season is one season, the first', async () => {
+  const c = await career({ finishes: [...FINISHES, [150, 2003, 5, JUVE, CUP]] });
+  assert.deepEqual(c.seasons(MANAGER).map((s) => [s.year, s.pos]), [[2002, 3], [2001, 1]]);
+});
+
+test('career: the first season (the career\'s key) stays the first one finished when that season has two', async () => {
+  const c = await career({ finishes: [[310, 2001, 4, OTHER, CUP], FINISHES[0]] });
+  assert.equal(c.seasons(MANAGER).at(-1).club, OTHER);
 });
 
 // Which season a trophy belongs to (review C230): a row of the history names a calendar year, and two editions of a

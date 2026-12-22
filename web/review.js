@@ -184,7 +184,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
       if (s.running) return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what">${raw(s.clubName)} · ${esc(t('Running season'))}</span><span></span></li>`;
       const won = career.trophies(s.club, s).filter((x) => x.won);
       return `<li><span class="rv-year">${seasonText(s.year)}</span><span class="rv-what${won.length ? ' gold' : ''}">${raw(s.clubName)} · ${esc(finishText(s))}${won.length ? ` · ${raw(won.map((x) => x.compName).join(', '))}` : ''}</span>
-        <button type="button" data-review-year="${s.year}">${esc(t('Review'))}</button></li>`;
+        <button type="button" data-review-year="${s.year}" data-review-club="${s.club}">${esc(t('Review'))}</button></li>`;
     }).join('')}</ul>`;
     const sel = $('review-manager');
     if (sel) sel.onchange = () => { manager = Number(sel.value); draw(); };
@@ -260,7 +260,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   // used (the next press of Share there takes it). Without one (signed out, or the server did not take it), a phone shares the
   // picture file with the text, and a computer saves the picture and copies the text.
   const links = new Map();
-  const linkKey = () => `${file}|${version}|${manager}|${review.year}|${language()}`;
+  const linkKey = () => `${file}|${version}|${manager}|${review.year}|${review.club}|${language()}`;
   function shareLink() {
     const key = linkKey();
     if (!links.has(key)) {
@@ -338,7 +338,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const y = e.target.closest('[data-review-year]');
     if (y && !busy) {
       busy = true;
-      try { review = { ...career.review(manager, Number(y.dataset.reviewYear)), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
+      try { review = { ...career.review(manager, Number(y.dataset.reviewYear), Number(y.dataset.reviewClub)), manager: career.managers().find((m) => m.id === manager)?.name ?? '' }; view = 'review'; draw(); body.scrollTop = 0; }
       catch (err) { log(`page: season review of ${file}: ${err.message}`); toast(t('This season cannot be reviewed: {why}', { why: t(err.key ?? err.message, err.vars) })); }
       busy = false;
       return;
