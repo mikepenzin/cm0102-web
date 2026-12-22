@@ -15,9 +15,9 @@ button,.btn { font:inherit; color:var(--text); background:var(--raised); border:
 button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:650; }
 button.link { background:none; border:0; padding:0 4px; height:auto; min-height:24px; color:var(--muted); text-decoration:underline; text-underline-offset:2px; }
 button.danger { color:var(--bad); } button.dots { width:var(--bh); padding:0; justify-content:center; }
-.tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin:0 0 12px; }
-.tabs button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; height:36px; padding:0 14px; color:var(--muted); }
-.tabs button.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+:is(.tabs,.cd-views) { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin:0 0 12px; }
+:is(.tabs,.cd-views) button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; height:36px; padding:0 14px; color:var(--muted); }
+:is(.tabs,.cd-views) button.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
 .badge { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; background:color-mix(in srgb,var(--accent) 22%,transparent); color:var(--accent); }
 .foot { display:flex; justify-content:flex-end; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
 .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -29,7 +29,7 @@ button.danger { color:var(--bad); } button.dots { width:var(--bh); padding:0; ju
 .where { font-size:13px; color:var(--muted); }
 .back { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; gap:12px; align-items:center; min-height:34px; margin-top:-4px; background:var(--panel); } .back .big { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .nums .brk { display:none; } .back + .small { margin-top:2px; position:relative; }
 .acts { margin-left:auto; display:flex; gap:6px; align-items:center; padding-bottom:4px; }
-.tabs .acts button { height:var(--bh); border:1px solid var(--line); border-radius:var(--r); background:var(--raised); color:var(--text); padding:0 12px; } .tabs .acts .primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); } .tabs .acts .dots { padding:0; }
+.cd-views .acts button { height:var(--bh); border:1px solid var(--line); border-radius:var(--r); background:var(--raised); color:var(--text); padding:0 12px; } .cd-views .acts .primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); } .cd-views .acts .dots { padding:0; }
 .strip { display:flex; flex-wrap:wrap; gap:3px; margin:4px 0 2px; }
 .strip b { min-width:24px; height:24px; padding:0 4px; border-radius:4px; background:var(--raised); display:grid; place-items:center; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text); }
 .strip b.t { background:var(--warn); color:#1a1300; } .strip b.n { background:none; border:1px dashed var(--line-hi); color:var(--muted); }
@@ -56,9 +56,9 @@ textarea { width:100%; font:16px/1.4 inherit; font-family:inherit; font-size:16p
 img.pic { width:100%; border-radius:var(--r); display:block; border:1px solid var(--line); }
 @media (max-width:560px) {
   :root { --bh:38px; } #bar { height:50px; }
-  .tabs button { height:44px; padding:0 8px; } .dlg { padding:18px 16px; }
+  :is(.tabs,.cd-views) button { height:44px; padding:0 8px; } .dlg { padding:18px 16px; }
   .car { padding:10px 2px; } .car .act { grid-row:1; } .car>div:nth-child(n+3) { grid-column:1 / -1; }
   .sea { grid-template-columns:minmax(0,1fr) auto; } .sea .y { grid-column:1; } .sea .m { grid-column:1 / -1; grid-row:2; } .sea .act { grid-column:2; grid-row:1; }
   .hall { grid-template-columns:1fr; } .hall h3 { margin-top:14px; } .nums { gap:0 12px; margin:4px 0 4px; } .nums div { display:inline-flex; gap:4px; align-items:baseline; font-size:13px; } .nums b { font-size:14px; } .nums .brk { display:block; flex-basis:100%; height:0; }
-  .body .big { font-size:20px; line-height:1.25; } .body .tabs { margin-bottom:4px; } .sea { padding:8px 0; }
+  .body .big { font-size:20px; line-height:1.25; } .body .cd-views { margin-bottom:4px; } .sea { padding:8px 0; }
 }

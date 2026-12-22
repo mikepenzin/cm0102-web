@@ -1,6 +1,6 @@
 // Made-up careers for the diary's tests: seasons as a look at a save finds them (savepieces.js readSave), each with a
 // final table of its own. No save is read.
-import { seasonMark } from '../diary.js';
+import { resultKey, seasonMark } from '../diary.js';
 
 export const LEEDS = [3747, 'Leeds United'], BETIS = [1200, 'Real Betis'], PREM = [7, 'English Premier Division'], LIGA = [40, 'Spanish First Division'];
 export const FA = [351, 'English FA Cup'], LC = [352, 'English League Cup'];
@@ -16,6 +16,9 @@ export function season(y, { club = LEEDS, comp = PREM, pos = 5, seed = 0, fin = 
     : { pos: i + 1, club: 5000 + i, p: 38, w: (seed * 7 + i) % 38, d: 1, l: 2, gf: 30 + seed, ga: 31, pts: 90 - i }));
   return { y, fin, club, comp, pos, lg: row, mark: seasonMark({ fin, club: club[0], comp: comp[0], pos, table }), res, over, whole };
 }
-export const look = (seasons, { place = 0, name = 'Tom Hartley' } = {}) => ({ place, name, g: 2010200, seasons });
+// What the reader works out from the matches: which results they are (other results, other matches), and the champions.
+const read = (s) => ({ rk: s.res ? resultKey([[s.y, ...s.res.rec, ...s.res.won.map(([id]) => id), 0, ...s.res.lost.map(([id]) => id)]]) : undefined,
+  champ: s.pos === 1 && Boolean(s.res?.won.some(([id]) => id === s.comp[0])), ...s });
+export const look = (seasons, { place = 0, name = 'Tom Hartley' } = {}) => ({ place, name, g: 2010200, seasons: seasons.map(read) });
 // The players of a season: [index, name, games, goals, rating points, man of the match].
 export const people = (p, more = {}) => ({ g: 2010200, done: 1, p, ...more });

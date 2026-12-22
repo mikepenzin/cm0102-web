@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addLook, addPeople, bringBack, bytesOf, careerView, cleanCareer, cleanNote, findCareer, isRemoved, keyOf, MAX_CAREER, mergeCareers,
-  removeCareer, sameCareer, sameFacts, seasonMark, setNote, settleNote, versionsOf } from '../diary.js';
+  removeCareer, resultKey, sameCareer, sameFacts, seasonMark, setNote, settleNote, versionsOf } from '../diary.js';
 import { BETIS, FA, LC, LEEDS, LIGA, PREM, look, people, results, season } from './diary-fake.mjs';
 
 const at = (n) => 1.8e12 + n * 1000, day = '2026-12-22';
@@ -127,14 +127,26 @@ test('diary: the cup final played again: each version shows its own', () => {
   roundTrip(rec);
 });
 
+test('diary: two endings are told apart by the matches, and the league title comes later if its row does', () => {
+  const m = [[2001, 230, 7, 1, 2, 3, 0], [2002, 130, 351, 2, 1, 1, 1]];
+  assert.match(resultKey(m), /^[0-9a-f]{8}$/);
+  assert.notEqual(resultKey(m), resultKey([m[0], [...m[1].slice(0, 6), 0]]));
+  const s = season(2001, { pos: 1, over: false }), rec = see(null, [{ ...s, champ: false }]);
+  assert.equal(careerView(see(rec, [{ ...s, champ: true }], 2)).totals.titles, 1);
+  assert.equal(careerView(both(rec, see(rec, [{ ...s, champ: true }], 2))).totals.titles, 1);
+});
+
 test('diary: results unknown: no invented total, no milestone after them, first place is not a title', () => {
   const champ = { ...season(2002, { pos: 1, seed: 1, res: null }), none: 1 };
   const v = careerView(see(null, [season(2001, { res: results(90) }), champ, season(2003, { seed: 2, pos: 1, res: results(30, { won: [PREM, FA] }) })]));
-  assert.equal(v.seasons[1].champions, null);
+  assert.equal(v.seasons[1].champions, false, 'first, and no title without the trophy');
   assert.deepEqual(v.seasons[1].results, { none: true });
   assert.equal(v.totals.known, 2);
   assert.equal(v.totals.seasons, 3);
-  assert.deepEqual(v.seasons[0].milestones, [], 'the 100th win or the first title may have been in the season before');
+  assert.deepEqual(v.seasons[0].milestones, [{ key: 'title' }], 'the 100th win and the first cup may have been in the season before');
+  const known = careerView(see(null, [season(2001), { ...champ, champ: true }]));
+  assert.equal(known.totals.titles, 1, 'the title needs no matches');
+  assert.deepEqual(known.seasons[0].milestones, [{ key: 'title' }]);
 });
 
 // ---- Merging ----
@@ -234,6 +246,23 @@ test('diary: a clock that is behind does not make a new note older than the one 
   assert.equal(both(a, b).n[key].t, 'second');
 });
 
+test('diary: deleting a note deletes the other device\'s words offered beside it too, everywhere', () => {
+  const key = k(three[0]), base = see(null, three), a = setNote(base, key, 'laptop', at(5)), b = setNote(base, key, 'phone', at(6)), m = both(a, b);
+  assert.equal(careerView(m).seasons[2].note.others.length, 1);
+  const gone = setNote(m, key, '', at(7));
+  assert.ok(!/laptop|phone/.test(JSON.stringify(gone)));
+  for (const old of [a, b, m]) assert.equal(careerView(both(gone, old)).seasons[2].note, null);
+  // Deleted on one device while words written elsewhere are offered: pressing delete once more takes those too.
+  const d = setNote(both(setNote(a, key, '', at(8)), b), key, '', at(9));
+  assert.ok(!/laptop|phone/.test(JSON.stringify(d)));
+});
+
+test('diary: two notes of the very same moment: both devices show the same one, and offer the other', () => {
+  const key = k(three[0]), base = see(null, three), m = both(setNote(base, key, 'a', at(5)), setNote(base, key, 'b', at(5)));
+  assert.equal(careerView(m).seasons[2].note.text, 'b');
+  assert.deepEqual(careerView(m).seasons[2].note.others.map((x) => x.text), ['a']);
+});
+
 // ---- Removal ----
 
 test('diary: a removed career is codes alone, and stays removed when a device that was away has read more', () => {
@@ -252,7 +281,7 @@ test('diary: a removed career is codes alone, and stays removed when a device th
 
 test('diary: brought back: the seasons read again, the old notes stay gone', () => {
   const key = k(three[0]), a = setNote(see(null, three), key, 'mine', at(5)), gone = removeCareer(a, at(6));
-  const back = see(bringBack(gone), three, 7);
+  const back = see(bringBack(gone, at(7)), three, 7);
   assert.equal(back.id, a.id);
   assert.equal(careerView(back).totals.seasons, 3);
   assert.deepEqual(both(back, a), back, 'the copy of a device that was away does not bring its notes');
@@ -263,8 +292,26 @@ test('diary: brought back: the seasons read again, the old notes stay gone', () 
 
 test('diary: brought back on two devices: the notes written since on both stay', () => {
   const gone = removeCareer(see(null, three), at(6));
-  const a = setNote(see(bringBack(gone), three, 7), k(three[0]), 'laptop', at(8)), b = setNote(see(bringBack(gone), three, 9), k(three[1]), 'phone', at(10));
+  const a = setNote(see(bringBack(gone, at(7)), three, 7), k(three[0]), 'laptop', at(8)), b = setNote(see(bringBack(gone, at(9)), three, 9), k(three[1]), 'phone', at(10));
+  const third = both(both(a, gone), b);
+  assert.deepEqual(third, both(a, b), 'a third device that knew only of the removal');
   assert.deepEqual(careerView(both(a, b)).seasons.map((s) => s.note?.text), [undefined, 'phone', 'laptop']);
+});
+
+test('diary: clocks an hour apart: a removal counts, and so does bringing it back', () => {
+  const HOUR = 3600, key = k(three[0]);
+  // Brought back on a device an hour ahead, then removed on one whose clock is right.
+  const ahead = setNote(see(bringBack(removeCareer(see(null, three), at(0)), at(HOUR)), three, 1), key, 'mine', at(HOUR + 1));
+  const gone = removeCareer(ahead, at(60));
+  assert.ok(isRemoved(gone));
+  assert.ok(isRemoved(both(gone, ahead)));
+  // Removed an hour ahead, brought back on the device whose clock is right.
+  const late = removeCareer(see(null, three), at(HOUR)), back = see(bringBack(late, at(60)), three, 61);
+  assert.ok(!isRemoved(back));
+  assert.deepEqual(both(back, late), back);
+  // A device that was away: what it had of the old life stays gone.
+  const away = setNote(see(null, three), key, 'old', at(2 * HOUR));
+  assert.equal(both(back, away).n[key], undefined);
 });
 
 // ---- Limits and versions ----
@@ -315,6 +362,8 @@ test('diary: top scorer, player of the season and signing, each only while it is
   assert.deepEqual(some.playerOfSeason, { unsure: 'goals', found: 31, of: 60 });
   assert.deepEqual(some.sale, { unsure: 'goals', found: 31, of: 60 });
   assert.deepEqual(with_([[1, 'Mats Ekberg', 30, 30, 225, 9]]).topScorer, { unsure: 'goals', found: 30, of: 60 }, 'as many could be another\'s');
+  const over = with_([[1, 'Mats Ekberg', 30, 61, 225, 9]]);
+  assert.deepEqual([over.topScorer, over.playerOfSeason], Array(2).fill({ unsure: 'goals', found: 61, of: 60 }), 'more than the league saw: other matches are among them');
 });
 
 test('diary: the milestones, each in its season', () => {
