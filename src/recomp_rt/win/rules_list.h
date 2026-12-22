@@ -30,6 +30,7 @@
     X(MORE_LOANS,           22, 1, "more_loans",              "off|2|3|4|5|6|7|8|9", 2, "More loans per club") \
     X(NO_LOAN_4_MONTHS,     23, 1, "no_loan_4_month_limit",   "off|on", 1, "No 4-month limit for loans") \
     X(LOANS_IN_EUROPE,      25, 1, "loans_in_europe",         "off|on", 1, "Loan players in European cups") \
+    X(LOANS_END_ANY_TIME,   26, 1, "loans_end_any_time",      "off|on", 1, "Loans can be ended at any time") \
     X(LOAD_ALL_PLAYERS,     30, 2, "load_all_players",        "off|on", 1, "Load every player") \
     X(REGEN_FIXES,          31, 2, "regen_fixes",             "off|on", 1, "Regen fixes") \
     X(NO_MASKING,           32, 2, "no_attribute_masking",    "off|on", 1, "No attribute masking") \

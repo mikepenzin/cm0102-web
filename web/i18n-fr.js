@@ -1877,4 +1877,7 @@ export default {
   "Portugal": "Portugal",
   "Turkey": "Turquie",
   "USA": "États-Unis",
+  "Loans can be ended at any time": "Fin de prêt possible à tout moment",
+  "Off: France, Germany and three more have rules; a new game takes it and keeps it": "Désactivé : la France, l'Allemagne et trois autres ont des règles ; une nouvelle partie la prend et la garde",
+  "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Renvoie ou rappelle un joueur prêté à tout moment aussi en France, Irlande, Finlande, Allemagne et Italie ; à choisir pour chaque nouvelle partie. Désactivé par défaut.",
 };

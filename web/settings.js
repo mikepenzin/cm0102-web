@@ -104,6 +104,9 @@ const GROUPS = () => [
     // The foreign limits of no country, of the EU, or of one country (src/recomp_rt/win/foreign_limits.c).
     ['no_foreign_limits_in', t('No foreign limits in'), t('The leagues of one country, or of the EU; a new game takes it and keeps it'),
       [['off', t('No country')], ['eu', t('The EU')], ['england', t('England')], ['poland', t('Poland')], ['portugal', t('Portugal')], ['turkey', t('Turkey')], ['usa', t('USA')]], 'foreign-limits-in'],
+    // No nation's rules stop the end of a loan (src/recomp_rt/win/loans_end.c).
+    ['loans_end_any_time', t('Loans can be ended at any time'), t('Off: France, Germany and three more have rules; a new game takes it and keeps it'),
+      null, 'loans-end'],
   ]],
 ];
 

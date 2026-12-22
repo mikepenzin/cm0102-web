@@ -1877,4 +1877,7 @@ export default {
   "Portugal": "Portugal",
   "Turkey": "Tyrkiet",
   "USA": "USA",
+  "Loans can be ended at any time": "Lejemål kan afsluttes når som helst",
+  "Off: France, Germany and three more have rules; a new game takes it and keeps it": "Fra: Frankrig, Tyskland og tre andre har regler; et nyt spil tager det og beholder det",
+  "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Send en lejet spiller tilbage eller kald ham hjem når som helst, også i Frankrig, Irland, Finland, Tyskland og Italien; vælges for hvert nyt spil. Slået fra som standard.",
 };

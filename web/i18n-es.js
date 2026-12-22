@@ -1877,4 +1877,7 @@ export default {
   "Portugal": "Portugal",
   "Turkey": "Turquía",
   "USA": "EE. UU.",
+  "Loans can be ended at any time": "Las cesiones se pueden terminar siempre",
+  "Off: France, Germany and three more have rules; a new game takes it and keeps it": "No: Francia, Alemania y tres países más tienen normas; una partida nueva lo toma y lo conserva",
+  "Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.": "Devuelve o recupera a un cedido en cualquier momento también en Francia, Irlanda, Finlandia, Alemania e Italia; se elige en cada partida nueva. Desactivado por defecto.",
 };

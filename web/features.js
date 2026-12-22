@@ -102,6 +102,9 @@ export const FEATURES = [
   { key: 'foreign-limits-in', name: 'Option: no foreign limits in',
     title: 'No foreign limits in', where: 'patches',
     line: "Lift the foreign player limits in one country's leagues, or in the EU's, chosen for each new game. Off by default." },
+  { key: 'loans-end', name: 'Option: loans can be ended at any time',
+    title: 'Loans can be ended at any time', where: 'patches',
+    line: 'Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.' },
   // The rules of the game in play: six rule options can change for a loaded game in the game's Options box, Rules tab
   // (options_screen.c, rules.c rule_game_changeable); the page opens them in the engine (rt_web_rules_this_game) and
   // shows the row in Settings, Options (settings.js RULES_THIS_GAME). The owner's decision of 14 December 2026.
