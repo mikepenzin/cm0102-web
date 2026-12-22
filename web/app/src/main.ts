@@ -1,8 +1,11 @@
 // The entry of the page's Angular screens (web/README.md, "Angular screens"). web/appscreens.js imports it when the first
-// screen is opened, never before. It exports one function; the build keeps its name because it is the entry's.
+// screen is opened, never before. The build keeps the names of its exports because it is the entry.
 import { type ApplicationRef, createComponent } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { SCREENS } from './screens';
+
+declare const CM_BUILD: string;
+export const build = CM_BUILD;                         // what built this file: its name must change with it (web/build-app.mjs)
 
 let app: Promise<ApplicationRef> | null = null;        // one application, made at the first opening and kept
 

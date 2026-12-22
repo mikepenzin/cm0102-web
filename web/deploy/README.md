@@ -109,8 +109,12 @@ silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches
 stages: `stage.mjs` runs `web/build-app.mjs` first (`npm ci` in `web/app` when its lock changed, then the build), and the
 scripts go into `stage/web/app/dist`, in the image's last layer. It needs Node.js 22.22.3 or later in 22, 24.15 or later in
 24, or 26 and later, and stops with a message on another one. `node -v` tells which one a Mac has. Without the built screens
-the stage stops; `--no-app` stages without them on purpose. `cloud-deploy.sh` removes the packages after the stage (about
-300 MB).
+the stage stops. `cloud-deploy.sh` removes the packages after the stage (about 380 MB).
+
+**A fix that cannot wait while that build is broken:** `cloud-deploy.sh --no-app` or `release.sh --no-app`. Nothing of Angular
+is built; the screens the main site serves now go out again, as they are (`stage.mjs --live-app`). If it has none, or does not
+answer, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
+loaded. Repair the build and deploy again without the option.
 
 ## From a cloud session
 

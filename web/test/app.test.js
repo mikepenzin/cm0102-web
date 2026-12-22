@@ -85,10 +85,11 @@ test('the Node.js Angular takes', () => {
 
 // A stand-in of npm and ng: npm makes node_modules, ng writes a build. Each notes its call.
 function standIn() {
-  const dir = mkdtempSync(join(tmpdir(), 'cm0102-build-app-')), calls = [];
+  const dir = mkdtempSync(join(tmpdir(), 'cm0102-build-app-')), calls = [], envs = [];
   writeFileSync(join(dir, 'package-lock.json'), '{"v":1}');
-  const run = (cmd, args) => {
-    calls.push([cmd, ...args].join(' '));
+  writeFileSync(join(dir, 'angular.json'), '{}');
+  const run = (cmd, args, env) => {
+    calls.push([cmd, ...args].join(' ')); envs.push(env);
     if (args.includes('ci')) mkdirSync(join(dir, 'node_modules'), { recursive: true });
     else {
       const out = join(dir, args.includes('check') ? 'dist-check' : 'dist');
@@ -96,7 +97,7 @@ function standIn() {
       writeFileSync(join(out, 'main-ABCD1234.js'), 'x');
     }
   };
-  return { dir, calls, run };
+  return { dir, calls, envs, run };
 }
 
 test('build-app installs only when the lock changed, runs no package script, and builds what was asked', () => {
@@ -105,10 +106,10 @@ test('build-app installs only when the lock changed, runs no package script, and
     buildApp({ dir, run, log: () => {} });
     assert.equal(calls.length, 2);
     assert.match(calls[0], /^npm ci .*--ignore-scripts/);
-    assert.match(calls[1], /ng(\.js)? build$/);
+    assert.match(calls[1], /ng(\.js)? build --define \S+$/);
     buildApp({ dir, run, log: () => {}, check: true });
     assert.equal(calls.length, 3, 'the same lock: nothing installed');
-    assert.match(calls[2], /build --configuration check$/);
+    assert.match(calls[2], /build --define \S+ --configuration check$/);
     writeFileSync(join(dir, 'package-lock.json'), '{"v":2}');
     buildApp({ dir, run, log: () => {} });
     assert.equal(calls.length, 5, 'another lock: installed again');
@@ -118,13 +119,35 @@ test('build-app installs only when the lock changed, runs no package script, and
 test('build-app says what is wrong: the Node.js, an install that broke off, a build without its entry', () => {
   const { dir, calls, run } = standIn();
   try {
-    assert.throws(() => buildApp({ dir, run, log: () => {}, node: '22.4.0' }), /Node\.js 22\.4\.0.*22\.22\.3/s);
+    assert.throws(() => buildApp({ dir, run, log: () => {}, node: '22.4.0' }), /Node\.js 22\.4\.0.*22\.22\.3.*--no-app/s);
     assert.equal(calls.length, 0);
     assert.throws(() => buildApp({ dir, log: () => {}, run: () => { throw new Error('npm: no connection'); } }), /no connection/);
     buildApp({ dir, run, log: () => {} });
     assert.match(calls[0], / ci /, 'a broken install is not taken for one');
     assert.throws(() => buildApp({ dir, log: () => {}, run: () => rmSync(join(dir, 'dist'), { recursive: true, force: true }) }), /no main-\*\.js/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Angular's build joins small files in a last step, after it named the entry (review C301): what decides that step must be
+// in the entry's text, or one name could stand for two files that browsers keep for a year.
+test('the build itself is in the entry, so another build gives it another name; the machine\'s own settings do not count', () => {
+  const { dir, calls, envs, run } = standIn(), was = process.env.NG_BUILD_OPTIMIZE_CHUNKS;
+  process.env.NG_BUILD_OPTIMIZE_CHUNKS = '0';
+  const built = () => { buildApp({ dir, run, log: () => {} }); return /--define (CM_BUILD='[0-9a-f]{12}')/.exec(calls.at(-1))?.[1]; };
+  try {
+    const one = built();
+    assert.ok(one, calls.at(-1));
+    assert.equal(built(), one, 'the same build, the same text');
+    writeFileSync(join(dir, 'package-lock.json'), '{"v":2}');
+    const two = built();
+    assert.notEqual(two, one, 'another Angular');
+    writeFileSync(join(dir, 'angular.json'), '{"optimization":false}');
+    assert.notEqual(built(), two, 'other settings');
+    for (const env of envs) assert.deepEqual(Object.keys(env).filter((k) => /^NG_/.test(k)), ['NG_CLI_ANALYTICS']);
+  } finally {
+    if (was === undefined) delete process.env.NG_BUILD_OPTIMIZE_CHUNKS; else process.env.NG_BUILD_OPTIMIZE_CHUNKS = was;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // ---- The server ----
