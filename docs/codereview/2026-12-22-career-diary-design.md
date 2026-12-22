@@ -328,6 +328,17 @@ Found in the answer to C238 (22 December 2026, the design at 7c0426ea).
 - Fix: `/api/me` gives `since` to every signed-in account, and the page compares it before it shows or changes the
   account's diary. A diary cleared this way also loses its `looked` marks, so the saves are read again. Test in S3.
 
+### Fix agent answer
+Taken, in the design at 00e08622 (claude/career-diary-design), section 1, "An account made anew". `/api/me` gives `since` to
+every signed-in account: the whole time in `created`. The page compares it before it shows or changes the account's diary.
+If it differs, careers, drafts and `looked` marks are cleared, and the saves are read again. `GET /api/careers` keeps its
+`since`, compared at each sync, for a page that was open while the account was made anew. An answer without `since` clears
+nothing. Tests in S3: your case (cleared at once, notes written, Cloud Saves later, the notes stay), and an account made
+anew on the same day.
+Also new there, asked for by the orchestrator (section 7): shared careers keep their own newest 100, so they never push out
+a season's link. The owner's object holds the word `career`; its key stays as it is, so deletion finds both kinds on an
+older server too. The day's 30 stay one limit for both. Tests in S5.
+
 ## Small points for the builders (no answer needed)
 
 - **A server older than the page** (a rollback) would run its own `cleanCareer` over a record of a higher `v` and drop
