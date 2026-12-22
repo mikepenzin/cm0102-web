@@ -353,7 +353,7 @@ export class SaveReader {
       const fits = finals.length > 1 ? finals.filter((m) => { const d = m.home === club ? m.hg - m.ag : m.ag - m.hg; return won ? d >= 0 : d <= 0; }) : finals;
       const end = fits[0] ?? finals[0] ?? (ends.length === 1 ? ends[0] : null);
       if (end) out.push({ comp: r.comp, won, at: end.at });
-      else if (r.year >= this.since && years.has(r.year)) this.odd.push({ comp: this.comps.get(r.comp), year: r.year, won, ends: ends.length });
+      else if ((r.year > this.since || (r.year === this.since && ends.length)) && years.has(r.year)) this.odd.push({ comp: this.comps.get(r.comp), year: r.year, won, ends: ends.length });
     }
     return out;
   }
