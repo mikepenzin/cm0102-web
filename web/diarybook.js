@@ -61,6 +61,8 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
   let cloudOn = false, cloud = 'off', since = null, stuck = null, tooBig = false, reading = null, errors = [], timer = null, sendTimer = null;
   let known = () => {}, loaded = new Promise((r) => { known = r; }), looking = Promise.resolve(), syncing = null, syncAgain = false;
   const ears = new Set(), views = new WeakMap(), tried = new Set(), reads = new Map(), notWritten = new Map();
+  let run = null;                                                // the looks under way: { done, of }
+  const missed = new Map();                                      // a save whose look failed for now: it counts as looked at until it changes
   const emit = () => { for (const fn of [...ears]) { try { fn(); } catch (e) { log(`page: career diary: a screen: ${e?.message ?? e}`); } } };
   const fs = () => (typeof FS === 'function' ? FS() : FS);
   const files = () => { const f = fs(); return f ? listSaves(f).saves : []; };
@@ -193,6 +195,14 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     return 'done';
   });
 
+  const unread = (only = null) => files().filter((f) => saves()[f.name]?.sig !== sigOf(f) && (!only || only.includes(f.name)));
+  // How far the looks are, also before the first of them: while this is not null, "no careers" is not known yet.
+  function lookingNow() {
+    if (run) return { ...run };
+    const of = account !== undefined && allowed() ? unread().filter((f) => missed.get(f.name) !== sigOf(f)).length : 0;
+    return of ? { done: 0, of } : null;
+  }
+
   // The saves that changed since their last look, the newest first. only: these names.
   async function look(only = null) {
     await loaded;
@@ -200,13 +210,19 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     if (!allowed() || !fs()) return;
     const names = new Set(files().map((f) => f.name));
     if (Object.keys(saves()).some((n) => !names.has(n))) await change(null, ({ looked: l }) => ({ looked: { ...l, saves: Object.fromEntries(Object.entries(l.saves ?? {}).filter(([n]) => names.has(n))) } }));
-    let first = true;
-    for (const f of files()) {
-      if (mine !== epoch || saves()[f.name]?.sig === sigOf(f) || (only && !only.includes(f.name))) continue;
-      if (!first) await wait(BETWEEN_MS);
-      first = false;
-      if (await lookAt(f.name, mine) === 'stopped' && mine === epoch) { soon(); return; }
-    }
+    const todo = unread(only);
+    if (todo.length) { run = { done: 0, of: todo.length }; emit(); }
+    try {
+      for (const f of todo) {
+        if (mine !== epoch) break;
+        if (run.done) await wait(BETWEEN_MS);
+        const got = await lookAt(f.name, mine);
+        if (mine !== epoch) break;
+        if (got === 'stopped') { soon(); return; }
+        if (got === 'waits') missed.set(f.name, sigOf(f)); else missed.delete(f.name);
+        if (++run.done < run.of) emit();
+      }
+    } finally { if (run) { run = null; emit(); } }
     if (mine === epoch && cloudOn && (cloud === 'behind' || [...entries.values()].some(waiting))) await sync();
   }
   function looks(only) {
@@ -460,7 +476,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       if (id !== account) {
         epoch++;
         account = id; who = id ?? 'guest';
-        entries = new Map(); looked = {}; drafts = new Map(); errors = []; stuck = null; tooBig = false; reading = null; tried.clear(); reads.clear(); notWritten.clear();
+        entries = new Map(); looked = {}; drafts = new Map(); errors = []; stuck = null; tooBig = false; reading = null; run = null; missed.clear(); tried.clear(); reads.clear(); notWritten.clear();
         for (const t of [timer, sendTimer]) if (t) clearTimer(t);
         timer = sendTimer = null;
         const mine = epoch, begun = load(mine).catch((e) => log(`page: career diary: not read: ${e?.message ?? e}`));
@@ -515,6 +531,8 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
     choose: (id, tip) => change(null, ({ looked: l }) => ({ looked: { ...l, chosen: { ...l.chosen, [id]: tip } } })).then(() => {}),
 
     mustAsk: () => Boolean(phone() && running()),
+    // How many seasons a read would look for in the saves here (0: asking for one would find nothing new).
+    toRead: (id, tip = null) => toRead(id, tip).reduce((n, x) => n + x.keys.length, 0),
     // One read of a career at a time: asked again meanwhile, the same.
     readPeople(id, tip = null, opts = {}) {
       const k = `${id}|${tip ?? ''}`;
@@ -553,7 +571,7 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       });
       await looks(names);
     },
-    status: () => ({ kept: store.kept, cloud, since, reading: reading && { ...reading }, errors: [...errors],
+    status: () => ({ kept: store.kept, cloud, since, looking: lookingNow(), reading: reading && { ...reading }, errors: [...errors],
       full: stuck ?? (tooBig ? 'career' : null) ?? Object.values(saves()).find((m) => m.full)?.full ?? null }),
     onChange(fn) { ears.add(fn); return () => ears.delete(fn); },
     get idle() { return Promise.all([looking, syncing]).then(() => queue.idle); },

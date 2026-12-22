@@ -623,7 +623,10 @@ diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resol
 diary.dropAlt(id, seasonKey, { id, use })     // id: which of note.others; use: take its text, else drop it
 diary.remove(id); diary.removed()             // [{ id, saves: [name] }] removed careers that a save here still has
 diary.bringBack(id)                           // a promise, resolved when its save has been read again
+diary.toRead(id, tip?)                        // -> how many seasons a read would look for; 0: nothing to ask for
 diary.status()                                // { kept: true|false, since, reading: null|{ done, of }, errors: [{ save, why }],
+                                              //   looking: null|{ done, of }: the looks at the saves, also those still to start;
+                                              //     "No careers yet" only while it is null
                                               //   cloud: 'on' | 'behind' (since: when it last failed) | 'off' (signed out, or no
                                               //     Cloud Saves) | 'unavailable' (the server's switch is off),
                                               //   full: null|'career'|'careers'|'account' }
@@ -780,14 +783,14 @@ seasons (`every.mjs`). No table has a gap, no trophy is unplaced, every league's
 fewer matches than its table says (88 have more: play-offs). Not seen in a real save yet: a change of club, two different
 leagues in one season (both are in the unit tests), and an iPhone.
 
-11. **Errors are codes,** `why`, not `{ key, vars }` (the interface above).
-12. **The switch `CM_DIARY_SYNC`,** off until the owner says so (section 1).
-13. **The first `since` a browser's diary sees is taken over,** not read as a difference: a diary kept before the page knew
+13. **Errors are codes,** `why`, not `{ key, vars }` (the interface above).
+14. **The switch `CM_DIARY_SYNC`,** off until the owner says so (section 1).
+15. **The first `since` a browser's diary sees is taken over,** not read as a difference: a diary kept before the page knew
     of `since` is not cleared.
-14. **`diary.js` and `lookqueue.js` are in `PAGE_FILES` already:** the server imports the first, `yearbook.js` the second.
+16. **`diary.js` and `lookqueue.js` are in `PAGE_FILES` already:** the server imports the first, `yearbook.js` the second.
     S6 adds `diarybook.js`, `diarystore.js`, `savepieces.js` and `diaryworker.js`.
-15. **A read of a save that gives no answer is ended after five minutes,** so the ledger's and the diary's next one can come.
-16. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
+17. **A read of a save that gives no answer is ended after five minutes,** so the ledger's and the diary's next one can come.
+18. **Until `features.js` knows `career-diary`,** the routes are a Club Legend's only, so that a server deployed before S6
     opens nothing to everyone.
 
 ### Left to the builder
