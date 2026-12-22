@@ -148,7 +148,7 @@ One JSON object a career, `cleanCareer` rebuilding it from known fields on the p
     ppl: { g, done, p: [[statsIndex, name, apps, goals, ratingSum, mom]],         // every player with a league game
            in: [name, fee, from], out: [name, fee, to] },                          // absent: not read yet
   } },
-  n: { '2001.9f3a2c1d': { t, at, p: [at], alt: [{ t, at }] } },    // the notes (section 5), apart from the facts
+  n: { '2001.9f3a2c1d': { t, at, p: ['<at>.<8 hex of its text>'], alt: [{ t, at }] } },    // the notes (section 5), apart from the facts
   tips: { '2006.77aa01bc': { at, r } } }                           // where a save ended: its file time; its entry of res
 // RES = { g, rec: [w, d, l, gf, ga], won: [[compId, name]], lost: [[compId, name]],
 //         big: [us, them, opponent, compName, 1 at home], bad: [the same] }     g: the game's date, year * 1000 + day
@@ -218,7 +218,9 @@ merging stays whole in this browser, and the tab says it is not in the account.
 - Notes: section 5.
 
 **Older and newer pages.** `v` rises only when a field's meaning changes or a new one must survive an older page. A page
-that meets a higher `v` shows what it knows, says "Reload the page to change this career", and never writes. The server
+that meets a higher `v` shows what it knows, says "Reload the page to change this career", and never writes. The
+functions of `diary.js` give such a record back unchanged, and merging refuses it: it is kept as it came, beside this
+browser's own copy with its unsent notes, until the page is reloaded (C246). The server
 gives any record back as it is stored, and refuses (409, `newer`) to put a lower `v` over a higher one, or a `v` above
 its own (a server rolled back). This is what keeps a preview's records safe from the live site.
 
@@ -423,13 +425,15 @@ counted here." for each season with *missing* above 3, and "2006/07: players not
     or `since`). At a change of account it stays under the account it was written in.
   - If IndexedDB can't be opened, the draft lasts for the visit only, and the line says "Not saved yet." alone.
 - `t` text, `at` when saved (now, and at least 1 above the `at` it replaces, so a slow clock can't undo it), `p` the
-  `at`s of the notes it replaced (the newest 50). Two devices: if one's `at` is in the other's `p`, it is simply older
-  and goes. Else the later `at` wins, and if the texts differ the other goes into `alt` and is offered: "You also wrote
-  this on another device, a little earlier" with **Use this one** and **Delete it**.
-- Both buttons save the note anew, with the offered note's `at` in `p`. On a merge `p` is the union, and an `alt` whose
-  `at` is in `p` is dropped, so a settled one never comes back. At most five are kept, each shown.
+  notes it replaced (the newest 50), each as its `at` and the first 8 hex of its text's SHA-256: with a clock that is
+  ahead, two devices can give two texts the same time, and the time alone would drop one (C247). Two devices: a note that
+  is in the other's `p` is simply older and goes. Else the later `at` wins, and if the texts differ the other goes into
+  `alt` and is offered: "You also wrote this on another device, a little earlier" with **Use this one** and **Delete
+  it**.
+- Both buttons save the note anew, with the offered note in `p`. On a merge `p` is the union, and an `alt` that is in `p`
+  is dropped, so a settled one never comes back. At most five are kept, each shown.
 - An empty text deletes the note everywhere: `{ t: '', at, p }` stays, without the old text. It also settles every note
-  in `alt`: their `at`s go into `p`.
+  in `alt`: they go into `p`.
 - Two notes with the same `at`: the greater text wins, so both devices agree.
 - Stays in this browser, and in the account with Cloud Saves. Never in a picture, a link or a share's text in this
   version. "Put my note in the picture" can come later, off unless the player turns it on.
@@ -516,8 +520,9 @@ phone it wraps.
 and cups (left out at none), the strip with years, wins, best scorer, cm0102.app. Up to 11 seasons: one row. More: two
 rows of smaller boxes (`picture-long.png`), and without years from 40 on. More than 60: the last 60, "the last 60
 seasons" beside the number. A long name shrinks to fit, as in Season review. The wins are left out if a season's results
-are unknown. The best scorer is left out unless certain: their goals must be more than all *missing* goals of the career
-together.
+are unknown. The best scorer is left out unless certain: their goals must be more
+than the second scorer's and all *missing* goals of the career together (C249: the second may have retired before one of
+the seasons was read).
 
 **Share** works as in Season review: a link with a preview through `/api/shares` for a signed-in account; signed out,
 the picture and the text. The shared code moves from `review.js` to `web/sharing.js` with no change for the player. The
@@ -605,7 +610,7 @@ diary.readPeople(id, tip?, { onProgress, signal })  // -> { read, stopped }; onP
                                               //   results and players, three seasons at a time, each part kept
 diary.setDraft(id, seasonKey, text)           // at every change of the box; null: discarded. career() has it as the season's draft
 diary.setNote(id, seasonKey, text)            // '' deletes it; a promise, resolved when it is kept and the draft gone
-diary.dropAlt(id, seasonKey, { at, use })     // at: which of note.others; use: take its text, else drop it
+diary.dropAlt(id, seasonKey, { id, use })     // id: which of note.others; use: take its text, else drop it
 diary.remove(id); diary.removed()             // [{ id, saves: [name] }] removed careers that a save here still has
 diary.bringBack(id)                           // a promise, resolved when its save has been read again
 diary.status()                                // { kept: true|false, cloud: 'on'|'off'|'behind', since, reading: null|{ done, of },
@@ -624,18 +629,21 @@ diary.onChange(fn)                            // -> stop()
 { tip, versions: [{ tip, label, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
 strip:  [{ year, pos, champions, moved } | { year, gap: true }]            // oldest first; moved: the club changed here
-totals: { seasons, known, titles, cups, wins, draws, losses, gf, ga }      // known: seasons whose results are known
+totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
+                                 //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
 seasons: [season | { gap: true, year, label }]                             // newest first
 season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
   champions,                       // true or false (`champ`)
   league: { p, w, d, l, gf, ga, pts } | null,
   results: { value: { w, d, l, gf, ga, over, cups: [{ id, name }], lost: [{ id, name }], biggestWin, worstDefeat } }
          | { none: true } | { unread: true },    // none: no longer in the save; over: false while the season's last days run
+    // Beside value, again: true: these may not be the last word (read before the season was over, or a newer save has not
+    // been read for its ending). Show them with "may have changed since"; readPeople reads them again.
   topScorer:      { value: { name, games, goals, rating, mom } } | { unsure: 'goals', found, of } | { unread: true } | null,
   playerOfSeason: the same,        // of may be null: how many goals there were is not known either
   signing: { value: { name, fee, from } } | …, sale: { value: { name, fee, to } } | …,     // null: there was none
   milestones: [{ kind: 'title' } | { kind: 'cup' } | { kind: 'trophies', n } | { kind: 'wins', n } | { kind: 'years', n, club }],
-  note: { text, at, others: [{ text, at }] } | null,       // text '' with others: deleted here, written elsewhere
+  note: { text, at, others: [{ id, text, at }] } | null,       // text '' with others: deleted here, written elsewhere
   draft: { t, stale } | null,      // a note being written; stale: the note has changed since it was begun
   save,                            // a save here that has this season, or null: then unread facts went with the save
   review: { save, place, year } | null }                   // what openReview takes; null: no Season review button
@@ -713,6 +721,15 @@ Where the code, or a case the design had not thought of, asked for something els
    unsettled season. A cup final played again and saved in July would then have shown the first final's result for a year.
 3. **Two leagues finished in one season at the same club** share the players' records: counted once in the hall of fame,
    and the season's own player facts are "not certain".
+
+4. **Two leagues finished in one season at one club: no match is counted twice** (C248). The windows of the two seasons
+   overlap (`windowOf`). The reader starts the later season where the earlier one's window ends, so each match and each
+   trophy is in one season only.
+5. **Results that may not be the last word say so** (C250): `again` beside the value. It is there for results read before
+   the season was over, and when a newer save, or the season after, has not said which ending it follows (an iPhone's look
+   doesn't read matches). `readPeople` then reads them again, `totals.sure` is false, and no win, cup or trophy milestone
+   is given after such a season. Early results stay also when the matches have left the save since.
+6. **A chosen version that is played on stays chosen.**
 
 ### Left to the builder
 
