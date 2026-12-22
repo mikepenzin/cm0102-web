@@ -34,9 +34,10 @@ How a rules change would come in (not as a screen option; the Bosman Edition's o
 
 ## Done
 
-Only with changing rules on, made from the original's code and the rules table, nothing of the patcher copied:
+Both only with changing rules on, made from the original's code and the rules table, nothing of the patcher copied:
 
 - Euro qualifying: every European nation enters ([note](../../../research/2026-12-22-euro-qualifying-pool.md)).
+- The Polish Cup's rounds season by season ([note](../../../research/2026-12-22-polish-cup.md)).
 
 ## Where it touches the game
 

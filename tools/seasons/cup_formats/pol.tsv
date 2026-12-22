@@ -1,4 +1,11 @@
 file	season	rounds	types	entry	groups	dates	sentence
+pol_cup	2002	7	. . . E . . .	-	-	-	Polish Cup ties are now single matches up to and including the round of 16.
+pol_cup	2004	7	E E G L L L L	8 28 16 16 0 0 0	g=8 m=2 p=2	24/7 3/8 21/9 6/10 27/10 10/11 27/11 4/12 16/3:28 27/4:7 11/5:7 25/5:7	The Polish Cup now has a group stage: eight groups of four clubs, home and away. The top two go to a two-leg round of 16.
+pol_cup	2005	7	. . L L L L L	-	-	-	The Polish Cup has no group stage any more. Ties are over two legs from the round of 32 to the final.
+pol_cup	2006	7	. . . E L L E	-	-	-	Only the quarter-finals and semi-finals of the Polish Cup are now over two legs. The final is a single match.
+pol_cup	2012	7	. . . E L L L	-	-	-	The Polish Cup final is over two legs this season.
+pol_cup	2013	7	. . . E L L E	-	-	-	The Polish Cup final is a single match again.
+pol_cup	2018	7	. . . E E E E	-	-	-	Every Polish Cup tie is now a single match, from the first round to the final.
 pol_lge_cup	2006	4	G L L E	16 8 0 0	g=4 m=2 p=2	21/11 26/11 2/12 24/2 27/2 25/3 15/5:14 3/6:4 10/6	The Ekstraklasa Cup is held again: four groups of four top flight clubs, home and away. The top two go to two-leg quarter-finals.
 pol_lge_cup	2007	4	G L L E	16 8 0 0	g=4 m=2 p=2	18/9 2/10 23/10 13/11 27/11 4/12 26/2:7 18/3:28 17/5	-
 pol_lge_cup	2008	4	G L L E	16 8 0 0	g=4 m=2 p=2	3/9 7/9 7/10 12/10 18/11 25/11 24/3:7 21/4:7 13/5	-
