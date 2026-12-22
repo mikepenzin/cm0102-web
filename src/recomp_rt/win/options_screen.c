@@ -846,18 +846,18 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         box_text(ROW_X1 + 4, 198, row_x2, 218, 1, 0, 1, 1, light, "They are set on the host's computer.");
         return;
     }
-    int game = season_game_on(), open = rules_open(), now_open = this_game_open();
+    int game = season_game_on(), tab_open = rules_open(), now_open = this_game_open();
     const char *head = game && now_open ? "This game: grey is fixed, a button changes it. Right: next new game."
                        : game ? "Grey: this game, fixed. Buttons: your next new game."
-                       : open ? "For your next new game. A game keeps its rules from start to end."
-                              : "Setup Game sets the rules of a new game.";
+                       : tab_open ? "For your next new game. A game keeps its rules from start to end."
+                                  : "Setup Game sets the rules of a new game.";
     if (failed_rule) head = "Not saved: settings.txt cannot be written";
     box_text(ROW_X1 + 4, 174, row_x2, 194, 1, 0, 1, 1, failed_rule ? colour16(TEXT_YELLOW) : light, head);
     /* In a running game a column more: the game's own value, in grey. Then the default of the next new game. */
     int c1 = game ? 2 : 1;
     int a = area_rows(ROW_X1, 198, row_x2, 505, c1 + 3, game ? weights_game : weights_new, RULE_LINES, 1, 0);
     uint32_t yellow = colour16(TEXT_YELLOW), c[4] = {0x70, 0x80, 0x70, 0};
-    uint32_t grey = call(COLOUR, 4, c) & 0xffff, ink = open ? light : grey, now_ink = open ? yellow : grey;
+    uint32_t grey = call(COLOUR, 4, c) & 0xffff;
     int line = 0, heading = -1;
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
@@ -865,6 +865,11 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             heading = r->heading;
             line_label(a, 0, line++, 1, 0, 1, 3, yellow, rule_headings[heading]);
         }
+        /* A rule in early access, not for this player yet (options_lock): grey and fixed, not a button that does
+         * nothing. A new game takes its default. */
+        int open = tab_open && !options_locked(r->option);
+        uint32_t ink = open ? light : grey, now_ink = open ? yellow : grey;
+        if (open != tab_open) fprintf(stderr, "recomp: options box: rule %s fixed (early access)\n", r->key);
         int word = rule_next_word(r), words = rule_words(r);
         char s[24];
         if (game) {
