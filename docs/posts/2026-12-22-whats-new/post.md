@@ -34,7 +34,8 @@ then it's open to everyone who can host. Joining is free.
 - With *Changing rules* on, games in another language had nations missing from the Gold Cup, Copa América, Nations
   League and World Cup qualifying, and could crash. A saved game gets them back from its next draw.
 - A Gold Cup or Copa América with a team missing now plays to its end.
-- Crashes fixed: opening the tables of some added competitions, and a season change with France.
+- Opening the tables of some added competitions no longer crashes the game. We also fixed the likely cause of a crash
+  at the season change with France: tell us if you still see it.
 - A save that wouldn't load on iPad because of a damaged cup now loads.
 - Tactics upload whatever the file is called, also from a zip.
 - A save started on another PC now saves your training schedules, searches and printouts properly.
