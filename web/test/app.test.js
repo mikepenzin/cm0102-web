@@ -13,7 +13,7 @@ import { appIn, createApp } from '../server.mjs';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP = join(WEB, 'app');
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const sources = (dir = join(APP, 'src')) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
+const sources = (dir = join(APP, 'src')) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')).map((f) => join(dir, f));
 
 // The modules a script names: import … from '…', import '…', export … from '…' and import('…').
 const importsOf = (code) => [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
@@ -55,6 +55,11 @@ test('a page module a screen imports is one loader.js has loaded, and the build 
     }
   }
   assert.deepEqual([...external].filter((n) => !used.has(n)), [], 'no address in externalDependencies that no screen imports');
+});
+
+test('a screen takes its words from texts.ts: from /i18n.js itself they would stay in the old language', () => {
+  const direct = sources().filter((f) => importsOf(readFileSync(f, 'utf8')).includes('/i18n.js'));
+  assert.deepEqual(direct.map((f) => f.slice(APP.length)), ['/src/texts.ts']);
 });
 
 test('exact versions, and no zone.js (it wraps every timer and promise of the page, the engine\'s too)', () => {

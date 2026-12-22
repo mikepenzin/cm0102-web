@@ -1,0 +1,63 @@
+// What the page hands to its Angular screens (web/README.md, "Angular screens"): the things loader.js makes and no module
+// exports. Everything else of the page is imported by its address ('/i18n.js'). The object is made once, so what changes
+// is a function. A screen that needs more adds a part of its own here, named after it (page.diary), and loader.js fills it.
+import { ErrorHandler, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { language } from './texts';
+
+// What /api/me answers, as far as a screen reads it (web/account.js).
+export interface Me {
+  user?: { email?: string; name?: string } | null;
+}
+// loader.js featureAccess: badge and locked are ready HTML (web/early.js, which escapes what it puts in).
+export interface FeatureAccess {
+  state: 'open' | 'early' | 'locked';
+  badge: string;
+  locked: string;
+}
+export interface Page {
+  log(text: string): void;
+  toast(text: string, options?: { ms?: number; kind?: string }): void;
+  me(): Me | null;
+  onAccountChange(fn: () => void): void;          // there is no way to take it back: Account below listens once for all
+  access(key: string): FeatureAccess;             // a key of features.js
+  signIn(): void;                                 // opens the account's view of Settings
+  joining(): void;                                // the player went to the membership page: the page watches for the change
+}
+
+export const PAGE = new InjectionToken<Page>('page');
+
+// The account as signals: a template that calls these is drawn again when the player signs in or out, when the level
+// changes, and when the language does (the badge and the locked line are words).
+@Injectable({ providedIn: 'root' })
+export class Account {
+  private readonly page = inject(PAGE);
+  private readonly changed = signal(0);
+
+  constructor() {
+    this.page.onAccountChange(() => this.changed.update((n) => n + 1));
+  }
+
+  me(): Me | null {
+    this.changed();
+    return this.page.me();
+  }
+
+  access(key: string): FeatureAccess {
+    this.changed();
+    language();
+    return this.page.access(key);
+  }
+}
+
+// An error in a screen goes to the page's log, and with it into a report to the developer; Angular alone would write it
+// to the browser's console only.
+@Injectable()
+export class ToPageLog implements ErrorHandler {
+  private readonly page = inject(PAGE);
+
+  handleError(err: unknown): void {
+    const e = err as { message?: string; stack?: string } | null;
+    const text = e?.stack?.includes(e.message ?? '') ? e.stack : [e?.message ?? String(err), e?.stack].filter(Boolean).join('\n');
+    this.page.log(`page: a screen's error: ${text}`);
+  }
+}
