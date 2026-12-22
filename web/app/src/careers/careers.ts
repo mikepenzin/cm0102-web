@@ -77,7 +77,8 @@ export class Careers {
   }
   protected async remove(id: string): Promise<void> {
     const yes = await this.ask({ title: t('Remove this career from the diary?'),
-      text: `${t("Its seasons, players and your notes go from the diary, on all your devices. Your notes can't be brought back.")}\n${t('Your saved game stays, and so do the links you shared. While a save has the career, "Bring back a career" reads its seasons again.')}`,
+      text: [t("Its seasons, players and your notes go from the diary, on all your devices. Your notes can't be brought back."),
+        t('Your saved game stays, and so do the links you shared. While a save has the career, "Bring back a career" reads its seasons again.')].join('\n'),
       yes: t('Remove from the diary'), no: t('Keep it'), danger: true });
     if (!yes) return;
     try {
