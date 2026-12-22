@@ -451,3 +451,26 @@ test('a cloud start held open across a sign-out, or a switch to B, never puts th
   assert.equal(gate('b', true), true);
   assert.deepEqual(applied, [['b', true]]);
 });
+
+// The look's two readers (career.js openSeasons, the one before; savepieces.js openLight) on the same saves.
+test('the ledger records the same with the piece reader as with career.js; a reader that broke is asked again', async () => {
+  const { careerSave } = await import('./career-fake.mjs'), { openSeasons } = await import('../career.js');
+  const bytes = await careerSave(), all = [];
+  for (const more of [{ openLight: openSeasons }, {}]) {
+    const FS = memFS();
+    FS.writeFile(`${DIR}/a.sav`, 'x'); FS.writeFile(`${DIR}/no.sav`, 'y');
+    FS.utime(`${DIR}/a.sav`, 0, 1000); FS.utime(`${DIR}/no.sav`, 0, 1000);
+    const storage = store(), l = createYearLedger({ FS, dir: DIR, storage, now: () => at('2026-12-10T12:00:00Z'),
+      readBlob: async (fs, path) => new Blob([path.endsWith('a.sav') ? bytes : 'no save']), ...more });
+    await l.refresh();
+    all.push(storage.getItem(LEDGER_KEY));
+  }
+  assert.equal(all[1], all[0]);
+  assert.ok(Object.keys(JSON.parse(all[0]).ledger.careers).length && JSON.parse(all[0]).looked['no.sav'], 'a career, and the file that is none is not read again');
+  const b = bench();
+  let n = 0;
+  b.put('career.sav', mike(b.counts, [[2001, 'Watford']]));
+  const l = b.ledger({ openLight: async () => { n++; throw Object.assign(new Error('the reader broke off'), { broke: true }); } });
+  await l.refresh(); await l.refresh();
+  assert.equal(n, 2);
+});

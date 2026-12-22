@@ -473,6 +473,22 @@ export class SaveReader {
     return { g: this.g, places: this.humans.filter((p) => p.seasons.length).map((p) => this.shown(p)), odd: this.odd ?? [] };
   }
 
+  // The managers and their seasons as career.js openSeasons has them (Career.seasons): newest first, the first of a list
+  // for a year, and the season under way of one who has a club: [{ id (staff row), name, club, clubName, seasons }].
+  async light() {
+    const all = await this.managers();
+    if (this.file.has('club_comp.dat')) await this.loadComps();
+    await this.loadClubs(all.flatMap((p) => [p.club, ...p.order.map((s) => s.club)]));
+    const club = (c) => this.clubs.get(c) ?? '';
+    return all.map((p) => {
+      const seen = new Set(), seasons = p.order.filter((s) => !seen.has(s.y) && seen.add(s.y)).sort((a, b) => b.y - a.y)
+        .map((s) => ({ year: s.y, club: s.club, clubName: club(s.club), comp: s.comp, compName: this.comps?.get(s.comp) ?? '', pos: s.pos, from: s.from, to: s.to }));
+      const y = this.date && seasonOf(this.date.year, this.date.day);
+      if (this.date && p.club >= 0 && !seasons.some((s) => s.year === y)) seasons.unshift({ year: y, club: p.club, clubName: club(p.club), running: true, ...windowOf(y + 1, 0) });
+      return { id: p.row, name: p.name, club: p.club, clubName: p.club >= 0 ? club(p.club) : '', seasons };
+    });
+  }
+
   // The results and players of some seasons, [{ place, key }]: { g, places, people: [{ place, key, ppl }], odd }. A season
   // that this save does not have is left out.
   async read(ids, { results = true } = {}) {
@@ -494,14 +510,14 @@ export function serve(port) {
     try {
       if (blob) reader = SaveReader.open(blob);
       const r = await reader;
-      port.postMessage({ n, value: await (call === 'read' ? r.read(...args) : r.look(...args)) });
+      port.postMessage({ n, value: await (call === 'read' ? r.read(...args) : call === 'light' ? r.light() : r.look(...args)) });
     } catch (e) { port.postMessage({ n, error: { key: e.key, vars: e.vars, text: String(e.message) } }); }
   };
 }
 
 const stopped = () => Object.assign(new Error('stopped'), { stopped: true });
 const moduleWorker = () => (typeof Worker === 'function' ? new Worker(new URL('./diaryworker.js', import.meta.url), { type: 'module' }) : null);
-// A save's reader in a worker of its own: { look, read (SaveReader's), end() }. end ends the worker at once, whatever it
+// A save's reader in a worker of its own: { look, read, light (SaveReader's), end() }. end ends the worker at once, whatever it
 // does: what is asked then fails with { stopped: true }. A browser that has no module workers reads in the page.
 export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
   const waiting = new Map();
@@ -523,7 +539,7 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
       const calls = [...waiting.values()];
       waiting.clear(); worker?.terminate(); worker = null;
       if (answered) ended = true;
-      for (const w of calls) if (answered) w.fail(new Error('the reader broke off')); else inPage(w.call, w.args).then(w.done, w.fail);
+      for (const w of calls) if (answered) w.fail(Object.assign(new Error('the reader broke off'), { broke: true })); else inPage(w.call, w.args).then(w.done, w.fail);
     };
     worker.onmessageerror = worker.onerror;
   }
@@ -536,10 +552,22 @@ export function readerOf(blob, { makeWorker = moduleWorker } = {}) {
       worker.postMessage({ n, call, args, ...(n === 1 ? { blob } : {}) });
     });
   };
-  return { look: ask('look'), read: ask('read'), end() {
+  return { look: ask('look'), read: ask('read'), light: ask('light'), end() {
     ended = true;
     worker?.terminate(); worker = null;
     for (const w of waiting.values()) w.fail(stopped());
     waiting.clear();
   } };
+}
+
+// A save's managers and seasons for the year ledger (yearbook.js), as career.js openSeasons gives them: { managers(),
+// seasons(id) }. A reader that breaks off, or gives no answer in limit ms, fails with { broke: true }: that says nothing
+// of the save.
+export async function openLight(blob, { makeWorker, limit = 5 * 60000 } = {}) {
+  const reader = readerOf(blob, makeWorker ? { makeWorker } : {});
+  let timer = null;
+  try {
+    const list = await Promise.race([reader.light(), new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('the reader gave no answer'), { broke: true })), limit); })]);
+    return { managers: () => list, seasons: (id) => list.find((m) => m.id === id)?.seasons ?? [] };
+  } finally { clearTimeout(timer); reader.end(); }
 }

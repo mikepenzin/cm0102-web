@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { builtSave, careerSave } from './career-fake.mjs';
-import { openCareer } from '../career.js';
-import { SaveReader, readerOf, serve } from '../savepieces.js';
+import { openCareer, openSeasons } from '../career.js';
+import { openLight, SaveReader, readerOf, serve } from '../savepieces.js';
 import { addLook, careerView, keyOf } from '../diary.js';
 
 const LEEDS = 1, DERBY = 2, BETIS = 3, YORK = 4, BURY = 5, PREM = 7, LIGA = 40, FA = 351, LC = 352, SUPER = 353, RESERVES = 900;
@@ -256,4 +256,41 @@ test('reader: ended while it reads: the worker is gone at once and the read says
     await assert.rejects(look, (e) => e.stopped === true);
   }
   await assert.rejects(readerOf(blobOf(new Uint8Array(10)), { makeWorker: () => fakeWorker() }).look(), (e) => e.key === 'it is too short to be a saved game');
+});
+
+// The year ledger's look (yearbook.js): the managers and seasons career.js openSeasons gives, field by field.
+const lightOf = (c) => c.managers().map((m) => ({ ...m, seasons: c.seasons(m.id) }));
+async function sameLight(bytes, label) {
+  const old = lightOf(await openSeasons(blobOf(bytes)));
+  assert.deepEqual(lightOf(await openLight(blobOf(bytes))), old, label);
+  return old;
+}
+test('the year ledger\'s look: the same managers and seasons as career.js openSeasons', async () => {
+  let running = 0;
+  for (const [label, spec] of [['six seasons', world()], ['moves', world({ seed: 3, moves: { 2003: BETIS, 2005: LEEDS } })], ['a season under way', world({ date: [2007, 300] })],
+    ['just finished', world({ date: [2007, 140] })], ['long', world({ years: 30, seed: 9 })]]) {
+    for (const backwards of [false, true]) running += (await sameLight(await builtSave({ ...spec, backwards }), label)).flatMap((m) => m.seasons).filter((s) => s.running).length;
+  }
+  assert.ok(running, 'some had one under way');
+  // Two finishes in one year: the first of the list only, as ever. Two leagues of the calendar year. No club now. No finish.
+  const two = world({ years: 2 });
+  two.managers[0].finishes.push([2002, 125, BETIS, LIGA, 3], [2003, 300, BETIS, LIGA, 1]);
+  two.managers.push({ first: 'Free', second: 'Man', club: -1, finishes: [[2002, 130, YORK, PREM, 4]] }, { first: 'New', second: 'Man', club: BURY, finishes: [] });
+  const list = await sameLight(await builtSave(two), 'two in a year'), of = (name) => list.find((m) => m.name === name).seasons.map((s) => s.year);
+  assert.deepEqual([of('Tom Hartley'), of('Free Man'), of('New Man')], [[2003, 2002, 2001], [2001], [2003]]);
+  const plain = await careerSave();
+  await sameLight(plain, 'the review\'s own stand-in');
+});
+
+test('the year ledger\'s look: what is no career is refused by both; a reader that breaks says so', async () => {
+  for (const bytes of [await careerSave({ withCareer: false }), new Uint8Array(500)]) {
+    const [a, b] = await Promise.all([openSeasons, openLight].map((f) => f(blobOf(bytes)).then(() => null, (e) => e)));
+    assert.ok(a && b && !b.broke);
+    assert.equal(b.key, a.key);
+  }
+  const bytes = await careerSave(), dead = () => { const w = { postMessage: () => setImmediate(() => { w.onmessage({ data: { n: 0 } }); w.onerror(); }), terminate() {} }; return w; };
+  await assert.rejects(openLight(blobOf(bytes), { makeWorker: dead }), (e) => e.broke === true);
+  let ended = false;
+  await assert.rejects(openLight(blobOf(bytes), { makeWorker: () => ({ postMessage() {}, terminate() { ended = true; } }), limit: 20 }), (e) => e.broke === true);
+  assert.ok(ended, 'no answer: its worker is ended');
 });

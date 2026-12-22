@@ -1,7 +1,7 @@
 // The year ledger on the page (yearledger.js says what it holds; web/README.md, "The year ledger"). It looks at the
 // saves at the start (once the user folder is read), after the game saves and when the year card opens, and records
 // each finished season the first time it sees it, with the day. Cheap: a save not changed since its last look is
-// skipped; a changed one is read light (its managers and seasons, a few MB, as the Saved games row reads it), and only
+// skipped; a changed one is read light (its managers and seasons, a piece at a time in a worker, savepieces.js), and only
 // a save with a season the ledger has not seen is opened whole and only those seasons are reviewed (career.js review).
 // One look at a time (in turn with the Career diary's, lookqueue.js), never during a save: the page calls soon() after a
 // save, which waits a while first.
@@ -10,8 +10,8 @@
 // the browser's data for the site starts it again from that day), and for an account with Cloud Saves in the cloud too
 // (/api/yearledger, cloud.mjs: one record per account), merged both ways, per season the earliest day winning, so every
 // device of the account tells the same year.
-import { openSeasons } from './career.js';
 import { lookQueue } from './lookqueue.js';
+import { openLight as openLightOf } from './savepieces.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
 import { careerKey, careersOfYear, cleanLedger, dayOf, emptyLedger, fill as fillFacts, mergeLedgers, record, sameLedger, seasonKey, unseen } from './yearledger.js';
@@ -36,7 +36,7 @@ export function accountGate({ current, apply }) {
   };
 }
 
-// The careers of a light Career (career.js openSeasons): [{ id, manager, first, seasons }], as careersOf (yearcard.js)
+// The careers of a light read (savepieces.js openLight, or a Career): [{ id, manager, first, seasons }], as careersOf (yearcard.js)
 // keys them.
 function careersIn(career) {
   const out = [];
@@ -50,7 +50,7 @@ function careersIn(career) {
 }
 
 // storage: localStorage or a stand-in (it may be missing or throw: then the ledger lives in this tab only). now: the
-// clock. openLight: career.js's (a stand-in in the tests). saving(): whether the game is writing a save (breadcrumb.js
+// clock. openLight: savepieces.js's (a stand-in in the tests). saving(): whether the game is writing a save (breadcrumb.js
 // crumbs.saving): a look waits until it is done, checking each wait() (2 s), for at most 5 minutes, then gives up
 // until the next look. account: the signed-in account's id (/api/me user.id, a hash of its sub: never its email), or
 // null signed out.
@@ -62,7 +62,7 @@ function careersIn(career) {
 // (a look, a read or a write of the cloud) is dropped when it comes back, and every request names the account the page
 // means (x-cm-account), so a switch in another tab, whose cookie this tab's requests carry at once, is refused (403).
 export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
-  openLight = openSeasons, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
+  openLight = openLightOf, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
   saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), queue = lookQueue } = {}) {
   // What is kept here, per account: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
   const keyOf = (id) => (id ? `${LEDGER_KEY}:${id}` : LEDGER_KEY);
@@ -97,7 +97,10 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
         added += record(k.ledger, { seasons, runs }, day);
-      } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
+      } catch (err) {
+        log(`page: year ledger: ${f.name}: no career read: ${err?.message}`);
+        if (err?.broke) continue;              // the reader, not the save: tried again next time
+      }                                        // no saved game of a career: not again
       k.looked[f.name] = sig;
     }
     for (const n of Object.keys(k.looked)) if (!names.has(n)) delete k.looked[n];
