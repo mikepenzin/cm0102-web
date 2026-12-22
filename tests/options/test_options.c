@@ -161,6 +161,7 @@ int main(void)
     CHECK(strstr(get(), "\nno_foreign_limits_in = off\n") != NULL);
     CHECK(strstr(get(), "\nloans_end_any_time = off\n") != NULL);
     CHECK(strstr(get(), "\nrestricted_tactics = off\n") != NULL);
+    CHECK(strstr(get(), "\nmanager_potential_200 = off\n") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);

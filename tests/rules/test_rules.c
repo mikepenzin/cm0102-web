@@ -67,7 +67,7 @@ static void head(uint8_t *d, uint32_t version, uint32_t length)
 static void ids(void)
 {
     int seen[RULE_IDS] = {0};
-    CHECK(rule_row_count == 45);
+    CHECK(rule_row_count == 46);
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
         CHECK(r->id > 0 && r->id < RULE_IDS && !seen[r->id]);
@@ -90,12 +90,12 @@ static void ids(void)
           RULE_MORE_REGENS == 37 && RULE_BRAZIL_COMMON_NAMES == 38 && RULE_B_TEAM_50 == 39 &&
           RULE_NO_POSITION_COMPLAINTS == 40 && RULE_REAL_PLAYERS == 41 && RULE_SQUAD_LIMIT == 42);
     CHECK(RULE_JOBS_ABROAD == 50 && RULE_POTENTIAL_GROWS == 51 && RULE_MANAGE_ANY_TEAM == 52 &&
-          RULE_RESTRICTED_TACTICS == 53 &&
+          RULE_RESTRICTED_TACTICS == 53 && RULE_MANAGER_POTENTIAL_200 == 54 &&
           RULE_CREATIVITY_MARKING == 60 && RULE_FITNESS == 61 && RULE_KEEPERS == 62 && RULE_SUBSTITUTES == 63 && RULE_EUROPEAN_SQUAD_30 == 43 &&
           RULE_NATIONAL_SQUADS == 44 && RULE_INFLATION == 70 &&
           RULE_FIRST_SEASON_TICKETS == 71);
     CHECK(!seen[24]);                           /* reserved */
-    CHECK(!strcmp(rule_rows[44].key, "first_season_tickets") && rule_rows[44].heading == rule_rows[43].heading);
+    CHECK(!strcmp(rule_rows[45].key, "first_season_tickets") && rule_rows[45].heading == rule_rows[44].heading);
 }
 
 static void new_games(void)

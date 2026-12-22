@@ -110,6 +110,9 @@ const GROUPS = () => [
     // The tactics screen without With Ball, Without Ball, Load and the presets (tools/recomp/restricted_tactics.py).
     ['restricted_tactics', t('Restricted tactics'), t('No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it'),
       null, 'restricted-tactics'],
+    // The potential of a human manager at the first club (src/recomp_rt/win/manager_options.c).
+    ['manager_potential_200', t("Your manager's potential is 200"), t('Off: a number up to 200 by chance; a new game takes it and keeps it'),
+      null, 'manager-potential-200'],
   ]],
 ];
 

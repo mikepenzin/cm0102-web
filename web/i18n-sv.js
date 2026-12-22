@@ -1883,4 +1883,7 @@ export default {
   "Restricted tactics": "Begränsade taktiker",
   "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Inga positioner med och utan boll, inga hämtade taktiker; ett nytt spel tar det och behåller det",
   "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Ett svårare spel: inga positioner med och utan boll och ingen hämtning av taktiker; väljs för varje nytt spel. Av som standard.",
+  "Your manager's potential is 200": "Din tränares potential är 200",
+  "Off: a number up to 200 by chance; a new game takes it and keeps it": "Av: ett slumptal upp till 200; ett nytt spel tar det och behåller det",
+  "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "Din tränare börjar med den högsta potentialen, som storklubbarna tittar på; väljs för varje nytt spel. Av som standard.",
 };

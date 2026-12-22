@@ -1883,4 +1883,7 @@ export default {
   "Restricted tactics": "Beperkte tactieken",
   "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Geen posities met en zonder bal, geen geladen tactieken; een nieuw spel neemt het over en houdt het",
   "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Een moeilijker spel: geen posities met en zonder bal en geen tactieken laden; te kiezen bij elk nieuw spel. Standaard uit.",
+  "Your manager's potential is 200": "Het potentieel van je manager is 200",
+  "Off: a number up to 200 by chance; a new game takes it and keeps it": "Uit: een willekeurig getal tot 200; een nieuw spel neemt het over en houdt het",
+  "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "Je manager begint met het hoogste potentieel, waar grote clubs op letten; te kiezen bij elk nieuw spel. Standaard uit.",
 };

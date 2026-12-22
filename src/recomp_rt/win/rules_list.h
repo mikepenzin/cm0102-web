@@ -50,6 +50,7 @@
     X(POTENTIAL_GROWS,      51, 3, "manager_potential_grows", "off|on", 1, "Manager potential grows") \
     X(MANAGE_ANY_TEAM,      52, 3, "manage_any_team",         "off|on", 1, "Manage any team") \
     X(RESTRICTED_TACTICS,   53, 3, "restricted_tactics",      "off|on", 1, "Restricted tactics") \
+    X(MANAGER_POTENTIAL_200, 54, 3, "manager_potential_200",  "off|on", 1, "Your manager's potential is 200") \
     X(CREATIVITY_MARKING,   60, 4, "creativity_marking_fix",  "off|on", 1, "Creativity and marking fixes") \
     X(FITNESS,              61, 4, "fitness_fix",             "off|on", 1, "More real fitness") \
     X(KEEPERS,              62, 4, "goalkeeper_fix",          "off|on", 1, "Handling and reflexes less linked") \

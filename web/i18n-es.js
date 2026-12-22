@@ -1883,4 +1883,7 @@ export default {
   "Restricted tactics": "Tácticas restringidas",
   "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Sin posiciones con y sin balón ni tácticas cargadas; una partida nueva lo toma y lo conserva",
   "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Una partida más difícil: sin posiciones con y sin balón y sin cargar tácticas; se elige en cada partida nueva. Desactivado por defecto.",
+  "Your manager's potential is 200": "El potencial de tu mánager es 200",
+  "Off: a number up to 200 by chance; a new game takes it and keeps it": "No: un número al azar hasta 200; una partida nueva lo toma y lo conserva",
+  "Your manager starts with the highest potential, which big clubs look at, chosen for each new game. Off by default.": "Tu mánager empieza con el potencial máximo, en el que se fijan los clubes grandes; se elige en cada partida nueva. Desactivado por defecto.",
 };

@@ -253,7 +253,7 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manage
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
                  "squad_size_limit,contract_back,quick_result_button,"
                  "substitutes,european_squad_30,bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,"
-                 "loans_end_any_time,restricted_tactics")
+                 "loans_end_any_time,restricted_tactics,manager_potential_200")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
