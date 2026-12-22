@@ -547,3 +547,33 @@ test('devices that look, write, remove and sync in any order end the same, and t
     for (const r of recs) { assert.equal(r.length, recs[0].length); r.forEach((x) => assert.ok(sameFacts(x, recs[0].find((y) => y.id === x.id)), `run ${run}: the same everywhere`)); }
   }
 });
+
+test('how far the looks are: from the change of a save to the end of its look, and through a save of the game', async () => {
+  const d = await device().start();
+  const seen = [], say = () => seen.push(d.diary.status().looking && Object.values(d.diary.status().looking).join('/'));
+  assert.equal(d.diary.status().looking, null, 'no saves: nothing to read');
+  d.put('a.sav', three); d.put('b.sav', [season(2001, { seed: 70 })], { who: 'Other' }); d.put('c.sav', [season(2001, { seed: 71 })], { who: 'Third' });
+  assert.deepEqual(d.diary.status().looking, { done: 0, of: 3 }, 'before the first look: "No careers yet" would be wrong');
+  const stop = d.diary.onChange(say);
+  await d.diary.refresh();
+  stop();
+  assert.deepEqual([...new Set(seen)], ['0/3', '1/3', '2/3', null]);
+  // A changed save alone; one that cannot be read is an error, not a look without an end.
+  d.put('b.sav', [season(2001, { seed: 70 }), season(2002, { seed: 70 })], { who: 'Other' });
+  assert.deepEqual(d.diary.status().looking, { done: 0, of: 1 });
+  await d.diary.refresh();
+  assert.equal(d.diary.status().looking, null);
+});
+
+test('whether a read would find anything, without one: the seasons of the version shown', async () => {
+  const d = await device().start(), many = Array.from({ length: 12 }, (_, i) => season(2001 + i));
+  assert.equal(d.diary.toRead('0'.repeat(24)), 0, 'no such career');
+  d.put('a.sav', many, { ppl: Object.fromEntries(many.slice(0, 11).map((s) => [keyFor(s), people([[1, 'Mats Ekberg', 30, 19, 210, 1]])])) });
+  await d.diary.refresh();
+  const { id } = only(d);
+  assert.equal(d.diary.toRead(id), 12);
+  await d.diary.readPeople(id);
+  assert.equal(d.diary.toRead(id), 0, 'the last one\'s players are not in the save yet: tried, not asked again');
+  await d.diary.remove(id);
+  assert.equal(d.diary.toRead(id), 0);
+});

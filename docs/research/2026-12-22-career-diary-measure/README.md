@@ -21,6 +21,7 @@ file is read, over what Node held before: a real peak is higher. Names were not 
 
     node --expose-gc reader.mjs <save> [seasons at a time]   # time and peak memory of each read
     node real.mjs <save> [<save> ...]                        # real saves of one career: marks, facts against career.js, gaps
+    node every.mjs <save>                                    # every club as if a manager had it: tables, matches, titles
 
 The same stand-in saves, names read too, the same machine; the memory is over what Node held before.
 
@@ -54,3 +55,8 @@ run each. The answers are the same, field by field.
 | Stand-in, 30 seasons, 510 MB | 0.59 s, 227 MB | 1.05 s, 3 MB |
 
 It takes longer on a large save, but in a worker: the page and the game keep moving.
+
+**Six nations** (England, Argentina, Norway, Italy, Finland, Japan), 2001 to 2003, `every.mjs`: 658 seasons, every table
+whole, no trophy unplaced, 34 titles for 35 league tables (the first half of Argentina's second division has none), each at the
+right club. 88 seasons have more
+league matches than the table (play-offs), none has fewer. This save showed the two tables a season of Argentina.
