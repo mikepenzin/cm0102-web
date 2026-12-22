@@ -1,7 +1,7 @@
 // The cause of an error report (causes.mjs): made-up reports only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAUSE_RULES, causeOf } from '../causes.mjs';
+import { CAUSE_RULES, causeOf, publicLabel } from '../causes.mjs';
 
 const auto = (message, log = [], where = 'fail') => causeOf({ message, log, where, key: 'reports/2026-12-22/1-aaaaaa.json' });
 const stopped = (what, ...frames) => auto(`The game stopped: ${what}`, ['recomp: progress: x', ...frames.map((f) => `page: at ${f}`)]);
@@ -140,4 +140,70 @@ test('any text gives a cause, fast', () => {
     assert.match(c.id, /^[0-9a-f]{16}$/);
     assert.ok(performance.now() - t < 200);
   }
+});
+
+// C252: what loader.js logs: its glue, onAbort (which makes the stack itself), and the start's stack as one text.
+const js = (fn, file, line = 10) => `${fn} (https://site.example/${file}?v=1:${line}:5)`;
+const glue = (fn) => js(fn, 'engine/cm0102_recomp.js');
+const aborted = 'the engine stopped itself (abort) without a message. Send to the developer: the log says where.';
+
+test('a trap in our own engine code: its function is the place, never the glue or the page under it', () => {
+  const oob = (...fns) => stopped('RuntimeError: memory access out of bounds', ...fns.map((f) => chrome(f)), glue('callMain'), js('start', 'loader.js'));
+  const a = oob('store_mount', 'main'), b = oob('audio_open', 'main');
+  assert.deepEqual([a.kind, a.known, b.known], ['crash', true, true]);
+  assert.notEqual(a.id, b.id);
+  assert.match(a.label, /in store_mount$/);
+  assert.equal(a.id, oob('memcpy', 'store_mount', 'main').id, 'a helper on top is not the place');
+  assert.notEqual(oob('rt_die', 'rt_file_open', 'main').id, oob('rt_die', 'rt_audio_mix', 'main').id, 'two faults that end in one helper');
+  assert.equal(oob('wasm-function[12]').known, false, 'a stack with no names is a class');
+});
+
+test('an abort without a message: by the function that aborted, else a class', () => {
+  const abort = (...fns) => stopped(aborted, 'Error: abort', js('Object.onAbort', 'loader.js'), glue('abort'), ...fns.map((f) => chrome(f)), glue('callMain'), js('start', 'loader.js'));
+  assert.notEqual(abort('store_mount').id, abort('audio_open').id);
+  assert.equal(abort('store_mount').known, true);
+  assert.deepEqual([abort().known, abort().kind], [false, 'crash']);
+  assert.match(abort('_emscripten_x', 'f_0051cb90').label, /0x51cb90/);
+});
+
+test('the page did not start: the place is in the start\'s own line of the log; with none it is a class', () => {
+  const at = (stack) => auto('The page did not start: x is null. Load the page again; if it stays, send the Engine log from Help.', ['page: ready', `page: the start stopped: ${stack}`]);
+  const cards = at('TypeError: x is null     at mountCards (https://site.example/cards.js?v=1:10:5)     at start (https://site.example/loader.js?v=1:9:9)');
+  const vault = at('TypeError: x is null     at open (https://site.example/vault.js?v=1:10:5)     at start (https://site.example/loader.js?v=1:9:9)');
+  assert.equal(cards.known, true);
+  assert.match(cards.label, /cards\.js mountCards/);
+  assert.notEqual(cards.id, vault.id);
+  assert.equal(cards.id, at('TypeError: x is null mountCards@https://site.example/cards.js?v=2:99:1 start@https://site.example/loader.js:9:9').id, 'Safari and Firefox');
+  assert.equal(at('TypeError: x is null').known, false);
+  assert.equal(auto('The page did not start: something of ours').known, false);
+});
+
+test('a page error in the browser\'s words alone, or with no words, is a class', () => {
+  assert.equal(auto('The save did not load: TypeError: x is undefined').known, false);
+  assert.equal(auto('The save did not load: undefined is not an object (evaluating \'a.b\')').known, false);
+  assert.equal(auto('').known, false);
+  assert.equal(auto('The game stopped:').known, false);
+  assert.equal(auto('The server does not answer: TypeError: Failed to fetch').known, true, 'no connection is a cause');
+  assert.equal(auto('The save did not load: TypeError: x is undefined', [`page: at ${js('load', 'saves.js')}`]).known, true);
+});
+
+// C253
+test('words before a path stay, and an errno is a part of the cause', () => {
+  const p = (m) => auto(m);
+  assert.notEqual(p('Storage: could not write Data/club.dat').id, p('Storage: could not read Data/club.dat').id);
+  assert.equal(p('Storage: could not write Data/club.dat').id, p('Storage: could not write Data/staff.dat').id);
+  const e = p('The engine did not load: The server did not give engine/cm0102_recomp.wasm');
+  assert.match(e.label, /The server did not give \(file\)/);
+  assert.notEqual(e.id, p('The engine did not load: The browser refused engine/cm0102_recomp.wasm').id);
+  assert.notEqual(p('Not saved: ErrnoError: errno 28').id, p('Not saved: ErrnoError: errno 44').id);
+  assert.match(p('Not saved: ErrnoError: errno 28').label, /errno 28/);
+});
+
+test('Firefox\'s words for a bad table index are the other browsers\'', () => {
+  assert.equal(stopped('RuntimeError: table index is out of bounds', chrome('f_0051cb90')).id, stopped('RuntimeError: table index out of bounds', firefox('f_0051cb90')).id);
+});
+
+test('a notice names no function a report made up', () => {
+  assert.equal(publicLabel(stopped('RuntimeError: unreachable', chrome('some_words'), chrome('f_0051cb90'))), 'Crash, unreachable, in 0x51cb90');
+  assert.equal(publicLabel(stopped('RuntimeError: unreachable', chrome('some_words'))), 'a crash of the game');
 });

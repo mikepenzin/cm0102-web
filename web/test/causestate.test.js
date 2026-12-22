@@ -148,3 +148,14 @@ test('the rows of the causes: counts beyond the list, people, versions, marks; t
   rows[0].back = false;
   assert.equal(causeRows(rows, {}, {}, (id) => id)[0].id === 'c1' && causeRows(rows, {}, {}, (id) => id)[0].state, null, 'reports in different states: no one state');
 });
+
+// C251
+test('a fix named by an engine build is in that build wherever it runs', () => {
+  const p = V(5, 25, { on: 'preview' }), all = { list: [...list, p] };       // tried on the preview first
+  const fix = fixOf(eng(25), all, null, T).fix;
+  assert.equal(hasFix(fix, from(60, { engine: `jspi ${eng(25)}` }), all), 'has');
+  all.list.push(V(6, 50, { e: 25 }), V(7, 70));                              // live: another page with that engine, then a newer one
+  assert.equal(hasFix(fix, from(60, { release: rel(6) }), all), 'has', 'another release with the same engine');
+  assert.equal(hasFix(fix, from(80, { release: rel(7) }), all), 'has');
+  assert.equal(hasFix(fix, from(60, { release: rel(4) }), all), 'lacks', 'an old tab');
+});

@@ -19,7 +19,7 @@ Today's code, read for this: `web/stats.mjs` (report, send, states, answers, err
 | Two servers, two admins | A database | Answers are safe (If-Match). States are not: two machines at one instant, the later write wins | **Fix**: states and causes are written as the answers are |
 | Sender's own reports | A list with a plain state and the answer | Only the answers, in Help | **Take**, second branch, Club Legends first (section 5) |
 | Notice to the owner | A message for each sent report, a daily limit | The same (`notify.mjs`, 30 a day) | **Have it**. **Add**: a notice when a fixed cause comes back, one a cause and version |
-| Limits | A day's total and a person's | Sent: 200 a day a machine, 40 saves. Automatic: 3 a visit, no limit on the server | **Adapt**: at most 20 automatic reports a person a day are stored, the rest only counted. Sent: 20 a person a day, the text kept in the browser |
+| Limits | A day's total and a person's | Sent: 200 a day a machine, 40 saves. Automatic: 3 a visit, no limit on the server | **Adapt**: at most 20 automatic reports a person and cause a day are stored (60 a person in all, the first of a cause always), the rest only counted. Sent: 20 a person a day, the text kept in the browser |
 | Duplicates on the page | The same message once a visit | Not dropped | **Leave**: here a stop ends the game, so a second one is a second stop |
 | List kept | All of 90 days | The last 200 of both kinds: automatic ones push out what people wrote | **Adapt**: the last 200 automatic and the last 200 sent |
 | Admin filters | State, kind, version, search | State, sent, search, person | **Adapt**: add cause kind, "came back" and engine |
@@ -83,7 +83,7 @@ write that another came before reads again and applies its change again, three t
 
 ## 4. Admin page, support token, admin MCP
 
-- Errors tab: "Messages that come most" becomes "Causes": kind, title, count, people, first and last time, versions, marks
+- Errors tab: "Causes", with "Messages that come most" folded under it: kind, title, count, people, first and last time, versions, marks
   (came back, reported again), a state with "fixed in", the history. A click filters the list, as now. The list, ticking,
   answers and dialog stay.
 - `GET /api/admin/errors` answers as before plus `cause`, `back`, `again` on a report and a `causes` list; `PUT` also takes

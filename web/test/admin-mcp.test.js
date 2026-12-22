@@ -769,6 +769,8 @@ test('SDK integration through real panel services and fake S3: content, reports,
   await stats.send(stopped, { sub: '11' });
   const later = await f.call('investigate', { cause: crash.id });
   assert.deepEqual(later.items.map((r) => r.state), ['claude', 'claude']);
+  assert.equal(later.causes[0].history[0].by, 'admin', 'not the administrator\'s address');
+  assert.doesNotMatch(JSON.stringify(later.causes), /@/);
   for (const bad of [
     { cause: stop.id, state: 'fixed' },
     { cause: crash.id, keys: [key], state: 'fixed' },

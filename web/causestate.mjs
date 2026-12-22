@@ -6,7 +6,7 @@
 // its build in base 36. runs: { live: { release, at }, preview: … }: what each site runs now, as last seen.
 //
 // A cause's record: { history: [{ state, at, by, fix?, auto? }] }, the newest last. fix: { release, game, engines, live,
-// preview } (in this version), or { next: true, at, engines } (in the first live version after that time). auto: the cause
+// preview, engine? } (in this version, or in every one with the build `engine`), or { next: true, at, engines } (in the first live version after that time). auto: the cause
 // opened again by itself.
 export const MAX_HISTORY = 10;
 const MAX_VERSIONS = 600;
@@ -37,25 +37,34 @@ export function fixOf(fixedIn, versions, running, t) {
   const want = fixedIn === 'live' || fixedIn === 'preview' ? versions?.runs?.[fixedIn]?.release : fixedIn;
   const v = typeof want !== 'string' ? null : list.find((x) => x.release === want)
     ?? list.filter((x) => Object.values(x.engines ?? {}).includes(want)).sort((a, b) => first(a) - first(b))[0];
-  return v ? { fix: structuredClone(v) } : { error: 'fixedIn: live, preview, next, or a version this site has run (a release or an engine version)' };
+  // engine: named by its build, so it is in every version with that build.
+  return v ? { fix: { ...structuredClone(v), ...(v.release === want ? {} : { engine: want }) } } : { error: 'fixedIn: live, preview, next, or a version this site has run (a release or an engine version)' };
 }
 
 // The version a fix is in as the list has it now: one named while only the preview ran it may be live since.
-const fixNow = (fix, versions) => ({ ...fix, ...(fix.next ? {} : (versions?.list ?? []).find((v) => v.release === fix.release)) });
+// One named by an engine build is as old as the first version with that build, on each site.
+const inFix = (fix, v) => v.release === fix.release || (Boolean(fix.engine) && Object.values(v.engines ?? {}).includes(fix.engine));
+function fixNow(fix, versions) {
+  if (fix.next) return fix;
+  const mine = (versions?.list ?? []).filter((v) => inFix(fix, v));
+  const first = (on) => mine.map((v) => v[on]).filter((t) => t != null).sort((a, b) => a - b)[0] ?? fix[on] ?? null;
+  return { ...fix, live: first('live'), preview: first('preview') };
+}
 
 // Whether the version a report came from holds the fix: 'has', 'lacks' or 'unknown'.
 export function hasFix(named, report, versions) {
   if (!named) return 'unknown';
   const fix = fixNow(named, versions), list = versions?.list ?? [], onPreview = report.channel === 'preview';
-  const on = onPreview && !fix.next ? 'preview' : 'live';
+  const on = onPreview && !fix.next ? 'preview' : 'live', [suspend, build] = String(report.engine ?? '').split(' ');
+  // The fix's own version, wherever it runs, noted in the list there yet or not.
+  if (!fix.next && (report.release === fix.release || (fix.engine && build === fix.engine))) return 'has';
   if (onPreview && !fix.next && fix.preview == null) return 'unknown';            // the fix never ran there
   // A fix that only the preview ran: a live version from before it lacks it; a later one of another build may have it.
-  const holds = (v) => (fix.next ? v.live > fix.at : v.release === fix.release || (fix[on] != null && v[on] >= fix[on])) ? 'has'
+  const holds = (v) => (fix.next ? v.live > fix.at : inFix(fix, v) || (fix[on] != null && v[on] >= fix[on])) ? 'has'
     : !fix.next && fix[on] == null && v[on] > fix.preview ? 'unknown' : 'lacks';
   const ran = list.filter((v) => v[on] != null);
   const exact = report.release && ran.find((v) => v.release === report.release);
   if (exact) return holds(exact);
-  const [suspend, build] = String(report.engine ?? '').split(' ');
   if (!build) return 'unknown';
   const same = new Set(ran.filter((v) => v.engines?.[suspend] === build).map(holds));
   if (same.size) return same.size === 1 ? [...same][0] : 'unknown';

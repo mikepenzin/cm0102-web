@@ -565,13 +565,16 @@ players in the EU, whose consent rules want the question); `CM_STATS=off`: none.
 
 **Causes of error reports (`causes.mjs`, `causestate.mjs`, `stats.mjs` `setCause`; 22 December 2026).** Reports of one
 fault are one cause, however their text varies: the original's error box by file and line; a crash by its kind and the
-first game function of the stack (`f_<address>`, the same name in both engines, so JSPI and Asyncify have one cause); a bad
+first game function of the stack (`f_<address>`, the same name in both engines, so JSPI and Asyncify have one cause), or, with
+none, by our own functions of the engine there (never its glue or `onAbort`); a bad
 call by the address it came from; memory (the game's heap, the browser, the build's heap); a page error by its text
-without names, files and numbers, and its place. Sudden stops, a crash with no address in its log and an end with no
-reason are classes, not causes: they may be several faults, so they take no state as a whole. A report from Help is on
+without names, files and numbers, and its place. Sudden stops, a crash with no function in its log, an end with no
+reason, and a page error with no place whose text is only the browser's (or only "The page did not start") are classes, not causes: they may be several faults, so they take no state as a whole. A report from Help is on
 its own; one sent from the error box joins its cause. A report gets its cause when it comes; one listed before gets it when
 an admin asks for the list, from its message or its file (24 files a request at most), once. Change the rules: raise
 `CAUSE_RULES`, and the list's entries are done again the same way (a cause whose id changes starts without a state).
+Who set a state is told by address on the admin page only: the support token and the admin MCP get `admin`. Under the causes,
+folded, "Messages that come most" counts and filters by the exact text, as before the causes.
 
 *A state for a cause* goes to its reports and to those that come later; the newest decision wins, a report's own or its
 cause's. `PUT /api/admin/errors { cause, state, fixedIn?, key? }`, for the admin and the support token; in
@@ -596,11 +599,13 @@ lines too, so the older admin page shows it; a report of the cause that comes la
 does not know is in files it never opens (`history.json`, `causes.json`, `versions.json`), since it writes a line of
 `states.json` whole. It writes that file without If-Match, so its write can put back what was there before: five seconds
 after a change the states are looked at once more and set again if so (`settle`). A report set back to Open there has no
-time of it (`noTime`). It keeps the last 200 reports of both kinds in the list, so while both run an older sent report can
+time of it (`noTime`). The older page shows each later report of a closed cause as Open, so while both run set states on the
+preview's page. It keeps the last 200 reports of both kinds in the list, so while both run an older sent report can
 leave the list as it does today; its file, state and answer stay.
 
 *Counts* are by day in `stats.json` (90 days, 500 causes), so they hold more than the list: the last 200 automatic and the
-last 200 sent reports. One person's automatic reports past 20 a day (on a machine) are counted, not stored. Labels hold a
+last 200 sent reports. One person's automatic reports of one cause past 20 a day, and past 60 in all (on a machine), are
+counted, not stored; the first of each cause is always stored, and a counted one still opens a fixed cause. Labels hold a
 sender's words, so the admin MCP has them under `untrusted`. Tests: `causes.test.js`, `causestate.test.js`,
 `sharedfile.test.js`, `reportcauses.test.js`, admin-mcp.test.js, early-check.mjs ("Errors: the causes").
 
