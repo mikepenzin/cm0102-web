@@ -60,3 +60,6 @@ run each. The answers are the same, field by field.
 | Stand-in, 30 seasons, 510 MB | 0.59 s, 227 MB | 1.05 s, 3 MB |
 
 It takes longer on a large save, but in a worker: the page and the game keep moving.
+
+With the careers' marks (`claude/year-ledger-fixes`; the same answers, `openSeasons` with `marks`): the two 53 and 65 MB saves
+and a third of two seasons 0.05 to 0.13 s and 6 to 13 MB; the stand-ins 0.42 s, 6 MB and 0.83 s, 12 MB.

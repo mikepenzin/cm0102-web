@@ -521,9 +521,9 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       const seasons = v.seasons.map((s) => {
         if (s.gap) return s;
         const save = (here.find((h) => h.tip === v.tip && h.path.includes(s.key)) ?? here.find((h) => h.path.includes(s.key)))?.name ?? null;
-        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year);
-        // Season review shows one season a year, the first that finished (career.js seasons).
-        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year } : null,
+        const d = drafts.get(`${id}/${s.key}`), first = path.find((k) => rec.s[k].y === s.year && rec.s[k].club[0] === s.club.id);
+        // Season review shows a club's first finish of a year (career.js seasons).
+        return { ...s, save, review: save && first === s.key ? { save, place: rec.place, year: s.year, club: s.club.id } : null,
           draft: d ? { t: d.t, stale: d.base !== (rec.n[s.key]?.at ?? 0) } : null };
       });
       return { ...row(id, v, here), tip: v.tip, versions, seasons, hall: v.hall, best: v.best };

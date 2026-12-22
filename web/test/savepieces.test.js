@@ -259,9 +259,9 @@ test('reader: ended while it reads: the worker is gone at once and the read says
 });
 
 // The year ledger's look (yearbook.js): the managers and seasons career.js openSeasons gives, field by field.
-const lightOf = (c) => c.managers().map((m) => ({ ...m, seasons: c.seasons(m.id) }));
+const lightOf = (c) => c.managers().map((m) => ({ ...m, mark: c.mark(m.id), seasons: c.seasons(m.id) }));
 async function sameLight(bytes, label) {
-  const old = lightOf(await openSeasons(blobOf(bytes)));
+  const old = lightOf(await openSeasons(blobOf(bytes), { marks: true }));
   assert.deepEqual(lightOf(await openLight(blobOf(bytes))), old, label);
   return old;
 }
@@ -272,12 +272,14 @@ test('the year ledger\'s look: the same managers and seasons as career.js openSe
     for (const backwards of [false, true]) running += (await sameLight(await builtSave({ ...spec, backwards }), label)).flatMap((m) => m.seasons).filter((s) => s.running).length;
   }
   assert.ok(running, 'some had one under way');
-  // Two finishes in one year: the first of the list only, as ever. Two leagues of the calendar year. No club now. No finish.
+  // Two finishes in one year: both when they are two clubs', the first of the list for one club. Two leagues of the calendar year. No club now. No finish.
   const two = world({ years: 2 });
   two.managers[0].finishes.push([2002, 125, BETIS, LIGA, 3], [2003, 300, BETIS, LIGA, 1]);
+  two.managers.push({ first: 'Two', second: 'Clubs', club: BETIS, finishes: [[2001, 300, BETIS, LIGA, 2], [2002, 130, YORK, PREM, 4], [2002, 131, YORK, LIGA, 5]] });
   two.managers.push({ first: 'Free', second: 'Man', club: -1, finishes: [[2002, 130, YORK, PREM, 4]] }, { first: 'New', second: 'Man', club: BURY, finishes: [] });
   const list = await sameLight(await builtSave(two), 'two in a year'), of = (name) => list.find((m) => m.name === name).seasons.map((s) => s.year);
-  assert.deepEqual([of('Tom Hartley'), of('Free Man'), of('New Man')], [[2003, 2002, 2001], [2001], [2003]]);
+  assert.deepEqual([of('Tom Hartley'), of('Free Man'), of('New Man')], [[2003, 2002, 2001, 2001], [2001], [2003]]);
+  assert.deepEqual([list.find((m) => m.name === 'Two Clubs').seasons.filter((s) => s.year === 2001).map((s) => s.club), list.filter((m) => m.mark).length > 0], [[YORK, BETIS], true]);
   const plain = await careerSave();
   await sameLight(plain, 'the review\'s own stand-in');
 });

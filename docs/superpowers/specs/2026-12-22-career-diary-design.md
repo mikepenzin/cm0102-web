@@ -302,7 +302,7 @@ as two careers; nothing joins them in this version.
 | Two careers, same manager name and first club | Two careers, from the first finished season on. The list shows the save's name to tell them apart |
 | The manager changes clubs | Same career: the seasons follow the manager, not the club |
 | Out of work, or a season left half-way | The game writes no finish for them. The gap shows "2007/08: no season finished at a club." No reason is given: the diary does not know it |
-| Two leagues finished in one season | Moving from a league that ends in November to one that ends in May gives two finishes in one season. Both are kept, by date. `Career.seasons` keeps only the first, so Season review has no button on the second |
+| Two leagues finished in one season | Moving from a league that ends in November to one that ends in May gives two finishes in one season. Both are kept, by date. Season review opens both when they are two clubs' (`Career.seasons`, since `claude/year-ledger-fixes`); for one club it knows the first only |
 | Several human managers in a save | Each is a career of its own, because the page can't know which one the player is |
 | A network game | The same. If two players both keep the save, each has both careers in their own diary |
 | A new manager in a place that was cleared | A different first season, so a new career. The old one stays |
@@ -359,7 +359,7 @@ if there is a new season or one not settled.
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
 must not change: that slice compares both readers on the same saves.
 Done: `openLight` of `savepieces.js`, in a worker, the same managers and seasons as `openSeasons` on every save tried, with 3 to
-8 MB where it was 27 to 227 MB. A reader that breaks off, or gives no answer in five minutes, says nothing of the save, so the
+13 MB where it was 27 to 227 MB. A reader that breaks off, or gives no answer in five minutes, says nothing of the save, so the
 next look tries it again. The Saved games row's own check (`hasSeasonReview`, once for each save's version) still reads the old way.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
@@ -675,7 +675,7 @@ season = { key, year, label, club: { id, name }, comp: { id, name }, pos,
   note: { text, at, others: [{ id, text, at }] } | null,       // text '' with others: deleted here, written elsewhere
   draft: { t, stale } | null,      // a note being written; stale: the note has changed since it was begun
   save,                            // a save here that has this season, or null: then unread facts went with the save
-  review: { save, place, year } | null }                   // what openReview takes; null: no Season review button
+  review: { save, place, year, club } | null }                   // what openReview takes; null: no Season review button
 hall: { games, goals, rating: [{ name, club, games, goals, rating }], incomplete: [year], unread: [year] }
 best: { name, goals } | null       // the career's best scorer, null while not certain
 ```

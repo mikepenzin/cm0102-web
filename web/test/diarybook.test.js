@@ -94,7 +94,7 @@ test('a look: a career from a save, kept in the browser, and there again at the 
   await d.diary.refresh();
   const c = d.diary.career(only(d).id);
   assert.deepEqual([c.name, c.totals.seasons, c.save, c.seasons.map((s) => s.year)], ['Tom Hartley', 3, 'hartley.sav', [2003, 2002, 2001]]);
-  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003 });
+  assert.deepEqual(c.seasons[0].review, { save: 'hartley.sav', place: 0, year: 2003, club: c.seasons[0].club.id });
   assert.equal(d.diary.status().cloud, 'off');
   const again = await device({ idb: d.idb }).start();
   assert.equal(again.diary.career(only(again).id).totals.cups, 1);
@@ -576,4 +576,13 @@ test('whether a read would find anything, without one: the seasons of the versio
   assert.equal(d.diary.toRead(id), 0, 'the last one\'s players are not in the save yet: tried, not asked again');
   await d.diary.remove(id);
   assert.equal(d.diary.toRead(id), 0);
+});
+
+test('Season review opens for both of two leagues finished in one season at two clubs, and once for one club', async () => {
+  const d = await device().start(), a = season(2001), b = season(2002);
+  const other = { ...season(2002, { seed: 5 }), club: [77, 'Other Town'], fin: [2002, 300] }, half = { ...season(2002, { seed: 6 }), fin: [2003, 140] };
+  d.put('a.sav', [a, other, { ...b, fin: [2003, 120] }, half]);
+  await d.diary.refresh();
+  const c = d.diary.career(only(d).id), got = c.seasons.filter((s) => s.year === 2002).map((s) => [s.club.id, s.review?.club ?? null]);
+  assert.deepEqual(got.reverse(), [[77, 77], [b.club[0], b.club[0]], [b.club[0], null]]);
 });
