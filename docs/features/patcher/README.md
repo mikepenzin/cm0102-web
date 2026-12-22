@@ -34,7 +34,7 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 |---|---|
 | [combined-appearances](combined-appearances/README.md) | Player History shows 20 appearances instead of 10(10); a second form counts league games only |
 | [no-comparison-question](no-comparison-question/README.md) | no "are you sure" when a player is set as the first or second player of a comparison (done: option `compare_without_asking`) |
-| [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m |
+| [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m (done: option `more_offer_amounts`) |
 | [future-line-transparent](future-line-transparent/README.md) | a player's Future section: a line naming another person no longer sits on a dark block |
 | [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen |
 | [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 |

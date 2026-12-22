@@ -37,6 +37,8 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
 - compare: Kanu's profile, Action, Compare Players, Set as 1st; the same for Owen as 2nd; Compare two chosen players
   (src/recomp_rt/win/compare_ask.c). Off, each asks first (the click on Yes is in both runs; on, it falls on the
   profile's grey Next); on, the profile stays as it was. The comparison at the end is the same picture.
+- amounts: Owen's bid, the list of the Transfer Fee; Kanu's Set Transfer Status, the list of the Asking Price, its
+  last amount (src/recomp_rt/win/bid_list.c): 20 and 10 amounts off, 23 and 23 on, and 175 million is the price.
   days, the same save (compare: the menu is opened and closed, nobody is chosen; amounts: the two screens without a list
 prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manager Test Smoke at Alavés):
 - finances: Find, Club, "Real", the first club (Acireale, not Alavés), General Info, the View menu. The menu is taller
@@ -145,6 +147,9 @@ CASES = {
     "compare": ("compare_without_asking", COMPARE, None, "start.sav"),
     "compare-days": ("compare_without_asking", KANU + ["14500 click 722 14", "15500 move 695 267", "17500 press escape",
                                                        "18500 click 360 573"] + DAYS, 2, "start.sav"),
+    "amounts": ("more_offer_amounts", AMOUNTS, None, "start.sav"),
+    "amounts-days": ("more_offer_amounts", OWEN + ["14000 click 722 14", "15500 click 700 59", "18500 click 360 573",
+                                                   "21000 click 360 573"] + DAYS, 2, "start.sav"),
 }
 
 
@@ -274,6 +279,17 @@ def main(argv):
                            pic["off", "first"] != pic["off", "profile"] and pic["on", "first"] == pic["on", "profile"], ""))
             checks.append(("compare: Compare two chosen players shows the same two players on and off",
                            pic["off", "compare"] == pic["on", "compare"] != pic["on", "profile"], ""))
+        if "amounts" in cases:
+            # A row is 21 pixels high. The long list of the asking price opens to the right of the arrow, the short one under it.
+            boxes = {("off", "bid"): (390, 0, 505, 600), ("on", "bid"): (390, 0, 505, 600),
+                     ("off", "price"): (515, 0, 635, 600), ("on", "price"): (645, 0, 760, 600)}
+            rows = {k: round(green_rows(bmp(os.path.join(work, f"amounts-{k[0]}", f"{k[1]}.bmp")), box) / 21)
+                    for k, box in boxes.items()}
+            checks.append(("amounts: the bid's list has 20 amounts off, 23 on; the asking price's 10 off, 23 on",
+                           list(rows.values()) == [20, 23, 10, 23], str(rows)))
+            price = [bmp(os.path.join(work, f"amounts-{x}", "chosen.bmp")).crop((500, 190, 625, 210)).tobytes()
+                     for x in ("off", "on")]
+            checks.append(("amounts: a click on 175 million sets the asking price", price[0] != price[1], ""))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil

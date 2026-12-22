@@ -486,6 +486,10 @@ _Avoid_: combined apps, apps total
 Option `compare_without_asking`: Set as 1st or 2nd player in comparison, under Compare Players in a player's Action menu, sets him at once, without the original's question. Off by default.
 _Avoid_: quick comparison, comparison prompt
 
+**More offer amounts**:
+Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
+_Avoid_: offer drop-down
+
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit

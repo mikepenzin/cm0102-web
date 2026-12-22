@@ -251,7 +251,7 @@ def with_set_keep(env):
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
 PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
-                 "squad_size_limit,contract_back,quick_result_button,compare_without_asking")
+                 "squad_size_limit,contract_back,quick_result_button,compare_without_asking,more_offer_amounts")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -267,7 +267,7 @@ SAME_SAVE_RUNS = [
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off",
-             "quick_result_button": "off"}),
+             "more_offer_amounts": "off", "quick_result_button": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -330,6 +330,8 @@ SAME_SAVE_RUNS = [
     # runs never open (tests/smoke/patch_options_run.py opens them).
     ("compare-on", {"faster_days": "off", "compare_without_asking": "on"}),
     ("compare-off", {"faster_days": "off", "compare_without_asking": "off"}),
+    ("amounts-on", {"faster_days": "off", "more_offer_amounts": "on"}),
+    ("amounts-off", {"faster_days": "off", "more_offer_amounts": "off"}),
     # The Quick Result button (quick_result.c, docs/specs/2026-12-18-quick-result-option.md): it is created on the match
     # screen only, which these runs never open; the match check plays a match with Kick Off with it there and not.
     ("quick-result-on", {"faster_days": "off", "quick_result_button": "on"}),
@@ -543,6 +545,8 @@ MATCH_RUNS = [
     ("history-apps-split", {"history_appearances": "split"}),
     ("compare-on", {"compare_without_asking": "on"}),
     ("compare-off", {"compare_without_asking": "off"}),
+    ("amounts-on", {"more_offer_amounts": "on"}),
+    ("amounts-off", {"more_offer_amounts": "off"}),
     ("quick-result-on", {"quick_result_button": "on"}),
     ("quick-result-off", {"quick_result_button": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),

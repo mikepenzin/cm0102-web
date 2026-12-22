@@ -1847,6 +1847,9 @@ export default {
   "Waits for step 1: your friend's code.": "Venter på trin 1: din vens kode.",
   "Waits for step 2: Join from the PC game.": "Venter på trin 2: Vær med fra pc-spillet.",
   "Compare without asking": "Sammenlign uden at spørge",
+  "More offer amounts": "Flere beløb til bud",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players vælger en spiller med det samme, uden at spørge. Slået fra som standard.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Bud op til 175 mio. og den samme lange liste til udbudsprisen. Slået fra som standard.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players i en spillers Action-menu vælger ham med det samme",
+  "Bids up to 175m, and a longer list for an asking price": "Bud op til 175 mio. og en længere liste til udbudsprisen",
 };

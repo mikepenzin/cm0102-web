@@ -279,6 +279,7 @@ static const Row rows[] = {
     {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Compare without asking", "Compare Players in the\nAction menu"},
     {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
     {TRANSFERS_TAB, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
+    {TRANSFERS_TAB, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More offer amounts", "Bids to 175m, and the long\nlist for an asking price"},
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
@@ -289,6 +290,7 @@ static const Row rows[] = {
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
     {4, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
     {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Quick compare", "Compare Players in the\nAction menu asks nothing"},
+    {4, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More amounts", "Bids to 175m, and the long\nlist for an asking price"},
 #endif
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */

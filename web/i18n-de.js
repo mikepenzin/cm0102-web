@@ -1847,6 +1847,9 @@ export default {
   "Waits for step 1: your friend's code.": "Wartet auf Schritt 1: den Code deines Freundes.",
   "Waits for step 2: Join from the PC game.": "Wartet auf Schritt 2: Mit dem PC-Spiel beitreten.",
   "Compare without asking": "Vergleichen ohne Nachfrage",
+  "More offer amounts": "Mehr Beträge für Angebote",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players wählt einen Spieler sofort aus, ohne Nachfrage. Standardmäßig aus.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Angebote bis 175 Mio. und dieselbe lange Liste für den geforderten Preis. Standardmäßig aus.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players im Action-Menü eines Spielers wählt ihn sofort aus",
+  "Bids up to 175m, and a longer list for an asking price": "Angebote bis 175 Mio. und eine längere Liste für den geforderten Preis",
 };

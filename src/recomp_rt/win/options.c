@@ -159,6 +159,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each choice of Compare Players in a profile's Action menu (compare_ask.c). */
     [OPT_COMPARE_WITHOUT_ASKING] = {"compare_without_asking", KIND_SWITCH, "off", NULL,
         "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once when you choose it under Compare Players in his Action menu. off asks first, as the original. The game itself plays the same."},
+    /* Read at each build of the bid screen and of Set Transfer Status (bid_list.c). */
+    [OPT_MORE_OFFER_AMOUNTS] = {"more_offer_amounts", KIND_SWITCH, "off", NULL,
+        "more_offer_amounts = on adds 125, 150 and 175 million to the lists of amounts of a bid, and gives the Asking Price list of Set Transfer Status the same long list (up to 175 million instead of 20). off keeps the lists as they are."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

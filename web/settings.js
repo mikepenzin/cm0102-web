@@ -83,6 +83,7 @@ const GROUPS = () => [
     // A player you are buying keeps Offer Contract until he answers your contract, and a squad status he turned down can
     // be changed (src/recomp_rt/win/contract_back.c).
     ['contract_back', t('Contract back'), t('Change a contract offer before the player answers, or the squad status he turned down'), null, 'contract-back'],
+    ['more_offer_amounts', t('More offer amounts'), t('Bids up to 175m, and a longer list for an asking price'), null, 'more-offer-amounts'],
     // A rule option of a new game (rules_list.h squad_size_limit; off is the original's 50): your club's squad may
     // hold more players (src/recomp_rt/win/squad_size.c).
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),

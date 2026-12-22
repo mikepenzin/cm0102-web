@@ -114,6 +114,8 @@ CALL_SITES = {
     # International item of Job Information 0x6b0b10; the name of a row of the player search 0x808690; the commentary
     # step of the match screen input 0x71a240.
     "bid_amount": (0x8EC339, 0x55F990),
+    # The Asking Price popup of Set Transfer Status 0x8f6a10, the same ten amounts (0x8f757b..0x8f7604; bid_list.c).
+    "price_amount": (0x8F75FA, 0x55F990),
     # Player History's appearances (history_apps.c): the one call of format_record_field 0x7c2750 that writes a
     # career row's cells (0x886e22, after the two pushes of 0x886dec..0x886e1b; docs/research/2026-12-07-history-appearances.md).
     "history_apps": (0x886E22, 0x7C2750),

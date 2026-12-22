@@ -1847,6 +1847,9 @@ export default {
   "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
   "Compare without asking": "Vergelijken zonder vraag",
+  "More offer amounts": "Meer bedragen voor biedingen",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players kiest een speler meteen, zonder vraag. Standaard uit.",
+  "Bids up to 175m, and the same long list for an asking price. Off by default.": "Biedingen tot 175 mln en dezelfde lange lijst voor de vraagprijs. Standaard uit.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players in het Action-menu van een speler kiest hem meteen",
+  "Bids up to 175m, and a longer list for an asking price": "Biedingen tot 175 mln en een langere lijst voor de vraagprijs",
 };

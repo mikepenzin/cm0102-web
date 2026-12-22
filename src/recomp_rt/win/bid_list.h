@@ -16,6 +16,11 @@ static const struct { int after; int32_t pounds; } bid_extra[BID_EXTRA] = {
     {3, 750000}, {4, 1500000}, {6, 7500000}, {7, 12500000}, {9, 25000000}, {9, 30000000}, {9, 40000000},
     {9, 50000000}, {9, 75000000}, {9, 100000000}};
 
+/* The option more_offer_amounts: these come after the original's last item too, in the bid's popups after the ones
+ * above, and the asking price popup gets the ones above and these. */
+#define BID_MORE 3
+static const int32_t bid_more[BID_MORE] = {125000000, 150000000, 175000000};
+
 /* 1 when an added amount gets an item: it is above the added one before it (0 for none). With inflation two large
  * amounts can both be the cap. */
 static inline int bid_shown(uint32_t amount, uint32_t last) { return amount > last; }

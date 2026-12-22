@@ -23,6 +23,12 @@ int main(void)
         }
     }
     CHECK(used == BID_EXTRA && n <= 30 && n * 21 < 600 && last == 100000000);
+    /* more_offer_amounts: three more, still one popup of the screen's height. */
+    for (int i = 0; i < BID_MORE; i++) {
+        CHECK(bid_more[i] > last);
+        last = bid_more[i], n++;
+    }
+    CHECK(n <= 30 && n * 21 < 600 && last == 175000000);
     /* Right of the button, else left, else nowhere. */
     CHECK(popup_beside(300, 400, 120, 800) == 403);
     CHECK(popup_beside(600, 700, 120, 800) == 477);
