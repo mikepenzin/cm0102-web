@@ -71,6 +71,7 @@ typedef enum {
     OPT_QUICK_RESULT_BUTTON,   /* switch, on: the match screen's Quick Result button before kick off (quick_result.c) */
     OPT_COMPARE_WITHOUT_ASKING, /* switch, off: Compare Players in the Action menu asks nothing (compare_ask.c) */
     OPT_MORE_OFFER_AMOUNTS,    /* switch, off: 125m to 175m in the bid lists, and the long list for the asking price (bid_list.c) */
+    OPT_ATTRIBUTE_DISPLAY,     /* enum numbers|stars|hidden, numbers: how attributes show, attr_display.h (columns.c, compare.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
 #define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
     RULE_LIST(X)

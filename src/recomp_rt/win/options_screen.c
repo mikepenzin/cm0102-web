@@ -208,6 +208,8 @@ static const char *const cards_text[] = {"Normal", "Small"}, *const cards_word[]
 static const char *const squad_text[] = {"Two", "Three"}, *const squad_word[] = {"two", "three"};
 /* Player History's appearances (history_apps.c): the original's first. */
 static const char *const apps_text[] = {"Split", "Total", "League"}, *const apps_word[] = {"split", "total", "league"};
+/* How attributes show (attr_display.h): the original's first. */
+static const char *const attr_text[] = {"Numbers", "Stars", "Hidden"}, *const attr_word[] = {"numbers", "stars", "hidden"};
 /* Pause on injury (injury_pause.c): Game is the switch's old on, the game's own knock warnings. Under early access only
  * Off and Game show (options_lock_open). */
 /* Short words for the four buttons (the owner, 8 December 2026: no number; knocks_20 is a strength of 20 and up inside). */
@@ -277,6 +279,7 @@ static const Row rows[] = {
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
     {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History appearances", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
     {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Compare without asking", "Compare Players in the\nAction menu"},
+    {4, OPT_ATTRIBUTE_DISPLAY, ROW_CHOICE3, "Show attributes as", "When a screen opens next", attr_text, attr_word},
     {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
     {TRANSFERS_TAB, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
     {TRANSFERS_TAB, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More offer amounts", "Bids to 175m, and the long\nlist for an asking price"},
@@ -290,6 +293,7 @@ static const Row rows[] = {
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
     {4, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
     {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Quick compare", "Compare Players in the\nAction menu asks nothing"},
+    {4, OPT_ATTRIBUTE_DISPLAY, ROW_CHOICE3, "Attributes as", "When a screen opens next", attr_text, attr_word},
     {4, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More amounts", "Bids to 175m, and the long\nlist for an asking price"},
 #endif
 #ifndef __EMSCRIPTEN__

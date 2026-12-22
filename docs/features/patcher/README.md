@@ -37,9 +37,9 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 | [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m (done: option `more_offer_amounts`) |
 | [future-line-transparent](future-line-transparent/README.md) | a player's Future section: a line naming another person no longer sits on a dark block |
 | [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen |
-| [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 |
-| [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) |
-| [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer |
+| [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 (done: option `attribute_display`, value `stars`) |
+| [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) (done: option `attribute_display`, value `hidden` (on every screen of the game)) |
+| [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer (already there for everyone: search_marks.c) |
 | [position-in-tactics-view](position-in-tactics-view/README.md) | the tactics view shows each player's position |
 | [hidden-attributes-italian](hidden-attributes-italian/README.md) | the hidden attributes column with tighter spacing so its Italian names are not cut |
 | [bigger-fonts](bigger-fonts/README.md) | every font of the game one size bigger (already there: options `text_size` and `side_bar_text` (widescreen)) |

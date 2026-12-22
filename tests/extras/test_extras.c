@@ -1,9 +1,11 @@
 /* Test of the bid amounts (src/recomp_rt/win/bid_list.h) and of the marks of the player search (search_mark.h).
  * Usage: extras_test */
+#include "attr_display.h"
 #include "bid_list.h"
 #include "search_mark.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
@@ -29,6 +31,19 @@ int main(void)
         last = bid_more[i], n++;
     }
     CHECK(n <= 30 && n * 21 < 600 && last == 175000000);
+    /* attribute_display: one to five stars, never more; a label that is no number stays. */
+    char s[ATTR_STAR_MOST + 1];
+    for (int v = 1; v <= 99; v++) {
+        CHECK(attr_stars(v) == (v > 16 ? 5 : v > 12 ? 4 : v > 8 ? 3 : v > 4 ? 2 : 1));
+        attr_display_text(ATTR_STARS, v, s);
+        CHECK((int)strlen(s) == attr_stars(v) && strspn(s, "*") == strlen(s));
+        CHECK(attr_stars(attr_star_value(v)) == attr_stars(v) && attr_star_value(v) <= 20);
+    }
+    attr_display_text(ATTR_HIDDEN, 12, s);
+    CHECK(!strcmp(s, "-"));
+    CHECK(attr_label_value("12") == 12 && attr_label_value("  7 ") == 7);
+    CHECK(!attr_label_value("90%") && !attr_label_value("  -") && !attr_label_value("") && !attr_label_value("Right"));
+    CHECK(!attr_label_value("100") && !attr_label_value("0"));
     /* Right of the button, else left, else nowhere. */
     CHECK(popup_beside(300, 400, 120, 800) == 403);
     CHECK(popup_beside(600, 700, 120, 800) == 477);

@@ -162,6 +162,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each build of the bid screen and of Set Transfer Status (bid_list.c). */
     [OPT_MORE_OFFER_AMOUNTS] = {"more_offer_amounts", KIND_SWITCH, "off", NULL,
         "more_offer_amounts = on adds 125, 150 and 175 million to the lists of amounts of a bid, and gives the Asking Price list of Set Transfer Status the same long list (up to 175 million instead of 20). off keeps the lists as they are."},
+    /* Read at each label of an attribute (columns.c, compare.c; attr_display.h). */
+    [OPT_ATTRIBUTE_DISPLAY] = {"attribute_display", KIND_ENUM, "numbers", "numbers|stars|hidden",
+        "attribute_display = stars shows attributes as one to five stars (1 to 4 is one star, 17 to 20 five) instead of numbers, and hidden shows none of them, only a dash, for a harder game: on profiles, squad lists, the player search, training and the comparison. numbers is the original's. The game itself plays the same."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
         key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},

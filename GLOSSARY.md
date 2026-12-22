@@ -486,6 +486,10 @@ _Avoid_: combined apps, apps total
 Option `compare_without_asking`: Set as 1st or 2nd player in comparison, under Compare Players in a player's Action menu, sets him at once, without the original's question. Off by default.
 _Avoid_: quick comparison, comparison prompt
 
+**Attribute display**:
+How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers.
+_Avoid_: blind mode, star mode
+
 **More offer amounts**:
 Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
 _Avoid_: offer drop-down

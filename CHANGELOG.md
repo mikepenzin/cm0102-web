@@ -25,6 +25,7 @@ This release makes days pass faster with the same game, plays the new MLS format
 - The option `history_appearances` shows a player's appearances on Player History as one number (`total`: "20" for "10 (10)") or his league appearances only (`league`), as the CombineApps patches of the CM0102 Patcher community did. The default `split` shows starts (subs), as the original. Squads tab of the Options box.
 - The option `compare_without_asking` sets a player as the 1st or 2nd player of a comparison at once, without the question. Off by default. Squads tab of the Options box.
 - The option `more_offer_amounts` adds 125, 150 and 175 million to the amounts of a bid, and gives the Asking Price list the same amounts. Off by default.
+- The option `attribute_display` shows attributes as one to five stars (`stars`) or not at all (`hidden`), on profiles, squad lists, the player search, training and the comparison. The default `numbers` is the original's. Squads tab of the Options box.
 
 ### Known limits
 
