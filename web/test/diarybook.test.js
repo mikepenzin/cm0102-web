@@ -228,6 +228,16 @@ test('the players come from the save of the version shown; a save that holds ano
   assert.deepEqual(d.diary.list().map((x) => [x.name, x.totals.seasons]).sort(), [['Another', 1], ['Tom Hartley', 2]]);
 });
 
+test('the players: what is read is checked to be this career, whatever the save\'s size and time say', async () => {
+  const d = await device().start();
+  d.put('a.sav', three);
+  await d.diary.refresh();
+  const { id } = only(d), before = structuredClone(d.idb.raw('careers').get(`guest/${id}`).rec);
+  d.games.get('a.sav').places = [placeOf([season(2001, { seed: 50 }), season(2002, { seed: 51 })], { name: 'Another' })];
+  await d.diary.readPeople(id);
+  assert.deepEqual(d.idb.raw('careers').get(`guest/${id}`).rec, before);
+});
+
 test('a note is kept with its draft gone in one write; when it cannot be written the draft stays', async () => {
   const d = await device().start();
   d.put('a.sav', three);
@@ -379,6 +389,13 @@ test('another account: nothing of the one before is shown, sent or written, also
   assert.deepEqual([...d.idb.raw('careers').keys()].sort(), [`acc/${id}`, `guest/${id}`]);
   await d.diary.setAccount('acc', cloudOn(s));
   assert.deepEqual([d.diary.career(id).seasons[2].note.text, d.diary.career(id).seasons[1].draft.t], ['of acc', 'unsent']);
+  // A note whose write ends after a change of account is the old account's, and is not shown in the new one.
+  const late = d.diary.setNote(id, keyFor(three[2]), 'late');
+  await null;
+  d.diary.setAccount(null); await late; await settle();
+  assert.equal(d.diary.career(id).seasons[0].note, null);
+  await d.diary.setAccount('acc', cloudOn(s));
+  assert.equal(d.diary.career(id).seasons[0].note.text, 'late');
   // A look on its way when the account changes writes nothing for either.
   d.put('b.sav', [season(2001, { seed: 5 })], { who: 'New One' });
   d.hold = async () => { d.hold = null; d.diary.setAccount('other', {}); await settle(5); };
@@ -433,6 +450,12 @@ test('C246: a career of a newer page is kept as it came, shown, never sent and n
   d.put('a.sav', three);
   await d.diary.refresh(); await d.diary.sync();
   assert.deepEqual([s.puts(), s.get(id), entry().newer], [puts, newer, newer]);
+  // Gone from the account meanwhile: this page's own part of it does not go up in its place.
+  const there = s.kept.get(id);
+  s.kept.clear();
+  await d.diary.sync();
+  assert.deepEqual([s.puts(), s.kept.size], [puts, 0]);
+  s.kept.set(id, there);
   // The page that knows it (here: the same record as version 1).
   const e = entry();
   d.idb.raw('careers').set(`acc/${id}`, { ...e, newer: { ...e.newer, v: 1 } });
