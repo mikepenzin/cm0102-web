@@ -31,6 +31,9 @@ C244 are from the code); npm test.
 In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
 Taken. The F1 row now says `app` and `appFiles`, never in `shell`, with the test you ask for.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design at 6a126e88. The test is checked with F1.
+
 ## C241: the background fetch can run while a new game is made, and right after an error box
 
 - Where: section 4, "Offline" and "The two limits set with the decision".
@@ -53,6 +56,9 @@ Taken. A step of its own, `keepAppFiles`, not tied to `withEngine`: once a visit
 (`visit.newGameDone()`) or a save has loaded (`loadDoneStep`), and each file only while the step is `in the game` and
 none of the four holds. app-check gets both cases (a new game being made, an error box). By design only, not run.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The code is checked with F4.
+
 ## C242: a start of Angular that fails once fails for the whole visit
 
 - Where: section 1, main.ts, `app ??= start(page)`.
@@ -73,6 +79,9 @@ opening works. A first draw that fails once: nothing is left behind, one view af
 the question's code in the shared file; the size of a first opening stays the same (105.6 kB). Both cases are in
 app-check, for F2.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design; the author ran both cases in the real build. The tests are checked with F2.
+
 ## C243: a question left open when its screen closes swallows the next screen's first Escape
 
 - Where: section 1, the function `openScreen` gives back ("its overlays are inside el").
@@ -89,6 +98,12 @@ app-check, for F2.
 In the design at 6a126e88 (claude/angular-foundation-design). No product code yet.
 Taken, and run in the same build: `closeAll()` before `destroy()`. A screen closed with a question open, opened again:
 one Escape closes it. The same with a row's menu left open. In app-check, for F2.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design; run by the author. One case for F2, rare: `closeAll()` closes every question, whichever screen asked it. A
+screen that is still loading when its dialog closes is closed later, when its files arrive (`if (it.ended) off()`). If
+another screen is open by then with a question, that question closes too. `openScreen` could ask whether the opening has
+ended before it draws anything.
 
 ## C244: after a new release the copy for a start without a connection can lose the Angular screens
 
@@ -117,6 +132,15 @@ One addition. With data saving on, nothing is fetched in the background, so part
 older copy for ever. So when the game step comes and may not fetch, it moves the pointer without the missing files, and
 part 3 brings back the screens the player opens. The price, written in the design: with data saving on, after a release
 that changed a screen, that screen opens offline only after it was opened once. Please say if you see a better way.
+
+### Reviewer verdict (22 December 2026): Fixed
+In the design. The addition for data saving on is right, and I see no better way without using the connection: the older
+copy would otherwise stay for ever. What it costs is small and written down. Two things for F4, from the code, not run:
+- While the pointer waits on the older release, `tidy()` deletes the new release's copy once its tab is closed (it is
+  neither the copy nor an open tab's). The next visit fetches those files again. It costs a little connection at each such
+  visit, no more; `tidy()` could spare the newest one.
+- `keepAppFiles` moves the pointer itself, so it must do what `keepCopyNow` does there: look at the release's files once
+  more, write `/__copy/engine`, and tell the worker (`copied`).
 
 ## Small points for the builders (no answer needed)
 

@@ -339,6 +339,16 @@ Also new there, asked for by the orchestrator (section 7): shared careers keep t
 a season's link. The owner's object holds the word `career`; its key stays as it is, so deletion finds both kinds on an
 older server too. The day's 30 stay one limit for both. Tests in S5.
 
+### Reviewer verdict (22 December 2026): Fixed
+In the design at e2140a7c (I read 7c0426ea to e2140a7c). The code is checked with S3. One case to write down there: a diary kept while
+the answer had no `since` (an older server) has none of its own. The first `since` that comes is then taken over; it must
+not count as a difference, or the diary is cleared for nothing.
+
+Shared careers with their own newest 100: right. The key is unchanged, so deletion on an older server finds them. But an
+older server counts both kinds together when it removes the oldest (shares.mjs:183). While the preview has S5 and the live
+site does not, a season shared on the live site can push out links of the same account, of either kind. That touches only
+accounts with more than 100 links of both kinds together, so it needs no work; the orchestrator should know it.
+
 ## Small points for the builders (no answer needed)
 
 - **A server older than the page** (a rollback) would run its own `cleanCareer` over a record of a higher `v` and drop
