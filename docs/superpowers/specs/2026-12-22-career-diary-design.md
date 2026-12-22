@@ -1,7 +1,8 @@
 # Career diary: the design
 
 22 December 2026. The owner said yes to it the same day (through the orchestrator): preview first, live from 2 January.
-Changed after the review (C229 to C239, `docs/codereview/2026-12-22-career-diary-design.md` on `claude/code-review`).
+Changed after the review (C229 to C239, C245, `docs/codereview/2026-12-22-career-diary-design.md` on
+`claude/code-review`).
 Mockups: `docs/shots/career-diary/laptop/` and `iphone15/` (one picture a screen, made-up managers), and the shared
 picture in `picture.png` and `picture-long.png`.
 
@@ -236,10 +237,13 @@ its own (a server rolled back). This is what keeps a preview's records safe from
   during a PUT goes up with the next one.
 - **Gone from the cloud:** a career that has an `etag` here but isn't in the cloud's list (Cloud Saves ended and came
   back) goes up as new (`x-base-etag: none`).
-- **An account made anew:** `GET /api/careers` also answers `since`, the day the account was made (`created` of its
-  record). A browser keeps it with the account's diary. If it differs, the account was deleted and made again: the
-  browser clears its diary of that account before it sends anything, so deleted careers and notes never come back up
-  (C238).
+- **An account made anew** (C238, C245): `/api/me` gives every signed-in account `since`, with or without Cloud Saves:
+  the whole time in `created` of its record, not only the date. A browser keeps it with the account's diary from the
+  diary's first write. **Before it shows or changes that diary** it compares the two. If they differ, the account was
+  deleted and made again: the browser clears the account's careers, drafts and `looked` marks, so its saves are read
+  again as new. `GET /api/careers` answers `since` too, and each sync compares it before it sends anything, for a page
+  that was open all the while. So deleted careers and notes never come back up, and no note of the new account is
+  written into the old one's diary. Without `since` in the answer nothing is cleared.
 - **The cloud,** for an account with Cloud Saves: `careers/<sub>/<id>.json`, one object a career, so a note changes one
   small file. The routes:
 
@@ -516,8 +520,13 @@ together.
 
 **Share** works as in Season review: a link with a preview through `/api/shares` for a signed-in account; signed out,
 the picture and the text. The shared code moves from `review.js` to `web/sharing.js` with no change for the player. The
-same limits hold (30 a day, 100 kept, together with Season review's). `/api/shares` takes an optional `kind=career`:
-gated by `career-diary` instead of `season-review`; anything else works as today.
+day's limit is one for both (30 new links). **Each kind keeps its own newest 100:** a shared career never pushes out a
+season's link, nor a season a career's. `/api/shares` takes an optional `kind=career`, gated by `career-diary` instead
+of `season-review`; anything else works as today.
+
+How the server tells them apart: the owner's object (`shares/users/<sub>/<ms>-<id>`), empty for a season, holds the word
+`career` for a career. Its size is in the store's list, so nothing more is read. The key stays as it is, so account
+deletion finds both kinds, also on a live server that is older than the preview.
 
 **Texts** (English; the build adds the nine others with the skill `web-languages`): as in the mockups. The shared text:
 "🏆 2 titles and 4 cups in 8 seasons: Tom Hartley at Leeds United and Real Betis." and Season review's second line.
@@ -540,7 +549,7 @@ screens first would be thrown away.
 | Season review on the new reader | It would cut its memory from about 620 MB to 60 on a big save. Worth doing next, apart from this |
 | Reading a career's players at the moment its save is deleted | Would slow down Delete. The "Open it once" line covers it |
 
-**If the time to 25 December runs short,** drop from the end: first S5 (picture and share), then the hall of fame page.
+**If the time to 2 January runs short,** drop from the end: first S5 (picture and share), then the hall of fame page.
 The data for both is kept from the first day. Never drop: the deletion code (S0), the marks check (S2), the honest
 rules.
 
@@ -561,9 +570,9 @@ Early access tab. It must be the live day + 14 (live on 2 January: 16 January 20
 | **S0. Deletion first, on the live site before the preview** | `web/cloud.mjs` (`dropCloudFiles`, its backup and restore lists), `web/cloudend.mjs` (`filesOf` counts the careers that are not tombstones), `web/christmas.mjs` (its own `filesOf`), `keptOf` in `cloud.mjs` (Account's list, with the export), `web/drawmail.js` (`cloudEndMail` names them), their texts in ten languages; `deletionSteps` in `web/server.mjs`: `careers/<sub>/` is emptied once more after the account's record is gone | Unit: account deleted, Cloud Saves ended, backup restored, each with careers; a Christmas account whose only file is a career gets the Christmas email; tombstones alone send no email and are deleted at the second look, as a year ledger alone; **a second end of Cloud Saves** (deleted, a member again, ended again) sends the email and deletes again: the `cloudend` record goes whenever the account has Cloud Saves, `deleted` or not (C236) | - |
 | **S1. The record** | `web/diary.js` (imports only `createSha256` of `sha256.js`, which is self-contained: marks, id, `cleanCareer`, `mergeCareers`, versions, totals, milestones, hall, the certain/not certain rules) | Unit: each row of section 2, merge in both orders and three devices, an offline device after a removal, a replayed cup final, notes (edited twice, deleted, settled), limits, a higher `v`; two devices with clocks an hour apart, removing and bringing back (C234); the same answer in either order also when `up`, `pr` or a note's `at` clash | - |
 | **S2. The reader** | `web/savepieces.js`, `web/diaryworker.js`, `web/test/career-fake.mjs` (more seasons); first `Career.trophies` in `web/career.js` (C230) | Unit: equal to `career.js` on the stand-in career for every season (but for two finishes in one season); a cut-off save fails cleanly; the two trophy cases of section 1; a table with a gap (C239). A real save by hand: the marks, trophies not placed, the table rule over every league, memory of each read, an iPhone. `review-check.mjs` | - |
-| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/lookqueue.js`, `web/yearbook.js` (the queue, the new reader), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits; a draft: kept without a pause, never in a PUT or the export, gone with Save note, Discard, a removal; a note during a PUT, a note during a look, a career gone from the cloud (C233); a save of the game during a look, a save not in the browser's storage, never two looks at once (C229); a career brought back on one device while the other has later seasons (C235); an account deleted during a PUT, and one made anew (C237, C238); the ledger records the same with both readers | S1; S2's interface |
+| **S3. Keeping and syncing** | `web/diarybook.js` (IndexedDB, looks, sync, `accountGate`), `web/lookqueue.js`, `web/yearbook.js` (the queue, the new reader), `web/careers.mjs` (the route), `web/cloud.mjs` (calls it; `since` in `/api/me`) | Unit: looks, account changes mid-way, 409, offline, no IndexedDB; the route's gates and limits; a draft: kept without a pause, never in a PUT or the export, gone with Save note, Discard, a removal; a note during a PUT, a note during a look, a career gone from the cloud (C233); a save of the game during a look, a save not in the browser's storage, never two looks at once (C229); a career brought back on one device while the other has later seasons (C235); an account deleted during a PUT, and one made anew (C237, C238); **an account made anew without Cloud Saves:** cleared at once, then notes written, then Cloud Saves: the notes stay; made anew on the same day; `looked` marks and drafts cleared too (C245); the ledger records the same with both readers | S1; S2's interface |
 | **S4. The screens** | The Angular part, where that session puts it; styles from the page's tokens | Component checks as that session says; every state of section 7 at both sizes | S1; the Angular foundation |
-| **S5. Picture and share** | `web/sharing.js` (from `review.js`), `web/diarycard.js` (the picture), `web/shares.mjs` (`kind`) | `review-check.mjs` unchanged and green; unit for the texts; the picture at 1, 11, 32 and 61 seasons | S1 |
+| **S5. Picture and share** | `web/sharing.js` (from `review.js`), `web/diarycard.js` (the picture), `web/shares.mjs` (`kind`) | `review-check.mjs` unchanged and green; unit for the texts; `shares.test.js`: 101 careers leave 100 careers and every season, and the other way round; 30 a day for both together; an account's deletion takes both; the picture at 1, 11, 32 and 61 seasons | S1 |
 | **S6. Joined up** | `web/index.html` (tab, panel), `web/loader.js`, `web/review.js` (`open` target), `web/saves.js` (the line at Delete), `web/features.js`, `PAGE_FILES` in `web/server.mjs`, ten languages, `web/README.md`, `GLOSSARY.md` (Career diary, Careers), `web/privacy.html`, `web/test/careers-check.mjs` in the CI matrix | Below | All |
 
 **Side by side:** S0, S1 and S2 at once; then S3, S4 and S5 at once; then S6. `loader.js`, `index.html` and the language
@@ -618,12 +627,13 @@ A new part after "Your year card":
 > The diary is kept in your browser. It stays there when you sign out, also on a shared computer. Clearing the site's
 > data in the browser removes it, and the saved games in that browser too. If you have Cloud Saves, a copy is kept in
 > your account, in the same storage as your cloud saves, so your devices show the same diary. The diary is not public.
-> When you press Share, the picture and its text get a link, as with shared seasons. Your notes are never in it. A
-> note you have not saved yet is kept only in this browser.
+> When you press Share, the picture and its text get a link, as with shared seasons. We keep your last 100 shared
+> careers; they are deleted when you delete your account. Your notes are never in a picture or its text. A note you
+> have not saved yet is kept only in this browser.
 >
 > When you remove a career, its names, seasons and notes are deleted from this browser and from your account, and from
 > your other devices when they next connect. We keep only a code for the career and its seasons, without names, so
-> that it doesn't come back by itself. Links you shared stay until you delete your account.
+> that it doesn't come back by itself. Links you shared stay.
 >
 > When Cloud Saves end, the copy in your account is deleted with your cloud saves, after the same two weeks, and may
 > stay in our backups for up to 30 days. The diary in your browser stays.
@@ -632,7 +642,8 @@ In "Cloud saves", after "your cloud saves, data sets and tactics": "and career d
 account removes your account, all of your cloud saves, **your career diary in the account** …" and, after "The saves in
 your browser stay until you clear the site's data in the browser": "**The career diary is removed from the browser you
 delete the account in. In other browsers it stays until you clear the site's data there.**" In "Shared seasons", "a
-season (Season review)" becomes "a season or a career".
+season (Season review)" becomes "a season or a career", and "your last 100 shared pictures" becomes "your last 100
+shared seasons".
 
 What makes these words true: section 6, `since` in section 1, S0's deletions. A check in S6 reads the page for them.
 
