@@ -3,7 +3,7 @@
 // versions: { list: [{ release, game, engines: { jspi, asyncify }, live, preview }] }: every version the servers ran, with
 // the time each was first seen, live and on the preview apart: a version of the preview may hold what a later live one
 // lacks, so the two have an order each. release is the site's (server.mjs releaseOf); an engine's version is the time of
-// its build in base 36.
+// its build in base 36. runs: { live: { release, at }, preview: … }: what each site runs now, as last seen.
 //
 // A cause's record: { history: [{ state, at, by, fix?, auto? }] }, the newest last. fix: { release, game, engines, live,
 // preview } (in this version), or { next: true, at, engines } (in the first live version after that time). auto: the cause
@@ -12,12 +12,14 @@ export const MAX_HISTORY = 10;
 const MAX_VERSIONS = 600;
 const RELEASE = /^[0-9a-f]{12}$/;
 
-// Adds the version that runs; false when the list has it. channel: 'live' or 'preview'.
+// Adds the version that runs on a site; false when the file says so already. channel: 'live' or 'preview'.
 export function addVersion(all, version, channel, t) {
   if (!RELEASE.test(version?.release ?? '')) return false;
-  const list = (all.list ??= []);
+  const list = (all.list ??= []), runs = (all.runs ??= {});
   let v = list.find((x) => x.release === version.release);
-  if (v?.[channel] != null) return false;
+  const moved = runs[channel]?.release !== version.release;
+  if (moved) runs[channel] = { release: version.release, at: t };
+  if (v?.[channel] != null) return moved;
   if (!v) list.push(v = { release: version.release, game: version.game ?? null, engines: { ...version.engines }, live: null, preview: null });
   v[channel] = t;
   const seen = (x) => Math.max(x.live ?? 0, x.preview ?? 0);
@@ -25,33 +27,38 @@ export function addVersion(all, version, channel, t) {
   return true;
 }
 
-// What "fixed in" names: 'live' (the version of this server now), 'next', a release or an engine version of the list, or
-// nothing. { fix } or { error }.
+// What "fixed in" names: 'live' or 'preview' (the version that site runs now), 'next' (the next live one), a release or an
+// engine version of the list, or nothing. { fix } or { error }.
 export function fixOf(fixedIn, versions, running, t) {
   if (fixedIn === null || fixedIn === undefined || fixedIn === '') return { fix: null };
   const list = versions?.list ?? [];
   if (fixedIn === 'next' && running?.release) return { fix: { next: true, at: t, engines: { ...running.engines } } };
   const first = (x) => Math.min(x.live ?? Infinity, x.preview ?? Infinity);
-  const want = fixedIn === 'live' ? running?.release : fixedIn;
+  const want = fixedIn === 'live' || fixedIn === 'preview' ? versions?.runs?.[fixedIn]?.release : fixedIn;
   const v = typeof want !== 'string' ? null : list.find((x) => x.release === want)
     ?? list.filter((x) => Object.values(x.engines ?? {}).includes(want)).sort((a, b) => first(a) - first(b))[0];
-  return v ? { fix: structuredClone(v) } : { error: 'fixedIn: live, next, or a version this site has run (a release or an engine version)' };
+  return v ? { fix: structuredClone(v) } : { error: 'fixedIn: live, preview, next, or a version this site has run (a release or an engine version)' };
 }
 
+// The version a fix is in as the list has it now: one named while only the preview ran it may be live since.
+const fixNow = (fix, versions) => ({ ...fix, ...(fix.next ? {} : (versions?.list ?? []).find((v) => v.release === fix.release)) });
+
 // Whether the version a report came from holds the fix: 'has', 'lacks' or 'unknown'.
-export function hasFix(fix, report, versions) {
-  if (!fix) return 'unknown';
-  const list = versions?.list ?? [], onPreview = report.channel === 'preview';
+export function hasFix(named, report, versions) {
+  if (!named) return 'unknown';
+  const fix = fixNow(named, versions), list = versions?.list ?? [], onPreview = report.channel === 'preview';
   const on = onPreview && !fix.next ? 'preview' : 'live';
-  if (!fix.next && fix[on] == null) return onPreview ? 'unknown' : 'lacks';       // a fix that never was live
-  const good = (v) => (fix.next ? v.live > fix.at : v[on] >= fix[on]);
+  if (onPreview && !fix.next && fix.preview == null) return 'unknown';            // the fix never ran there
+  // A fix that only the preview ran: a live version from before it lacks it; a later one of another build may have it.
+  const holds = (v) => (fix.next ? v.live > fix.at : v.release === fix.release || (fix[on] != null && v[on] >= fix[on])) ? 'has'
+    : !fix.next && fix[on] == null && v[on] > fix.preview ? 'unknown' : 'lacks';
   const ran = list.filter((v) => v[on] != null);
   const exact = report.release && ran.find((v) => v.release === report.release);
-  if (exact) return good(exact) ? 'has' : 'lacks';
+  if (exact) return holds(exact);
   const [suspend, build] = String(report.engine ?? '').split(' ');
   if (!build) return 'unknown';
-  const same = ran.filter((v) => v.engines?.[suspend] === build);
-  if (same.length) return same.every(good) ? 'has' : same.some(good) ? 'unknown' : 'lacks';
+  const same = new Set(ran.filter((v) => v.engines?.[suspend] === build).map(holds));
+  if (same.size) return same.size === 1 ? [...same][0] : 'unknown';
   // An engine that is not in the list (it ran before the list was kept): older than the fix's, by the time of its build.
   const than = fix.engines?.[suspend];
   return /^[0-9a-z]{6,10}$/.test(build) && than && parseInt(build, 36) < parseInt(than, 36) ? 'lacks' : 'unknown';
@@ -63,11 +70,24 @@ export function decisionOf(record) {
   return { decision: history.findLast((h) => !h.auto) ?? null, reopened };
 }
 
+// A report's own state from the two files that hold it (stats.mjs): entry, its line of states.json { state, by, at }, or null
+// (none, which is Open there); list, its line of history.json [{ state, by, at, cause? }], the newest last. A server of before
+// the history writes the first file only: it keeps no history, and takes the line out for Open. So a newer entry, or one
+// that is gone, is its change; an older one is a write of it that came over ours. { own, past }: own null: nothing decided;
+// noTime: set back to Open there, when is not known.
+export function ownState(entry, list = []) {
+  const last = list.at(-1);
+  if (!last || entry?.at > last.at) return { own: entry ?? null, past: list };
+  if (!entry && last.state !== 'open') return { own: { state: 'open', by: '', at: last.at, noTime: true }, past: list };
+  return { own: last, past: list.slice(0, -1) };
+}
+
 // A report's state: the newest decision, its own or its cause's. { state, back?, again? }: back: it came from a version
 // with the fix; again: it came after the fix, and whether its version has it cannot be told.
 export function reportState(report, own, record, versions) {
   const { decision, reopened } = decisionOf(record);
-  if (!decision || (own && own.at >= decision.at)) return { state: own?.state ?? 'open' };
+  // own.cause: written for the whole cause: its record says more.
+  if (!decision || (own && own.at >= decision.at && !(own.cause && own.at === decision.at))) return { state: own?.state ?? 'open' };
   if (decision.state !== 'fixed' || report.at <= decision.at) return { state: decision.state };
   const h = hasFix(decision.fix, report, versions);
   if (h === 'has') return { state: 'open', back: true };

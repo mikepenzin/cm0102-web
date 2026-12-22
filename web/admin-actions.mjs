@@ -58,10 +58,10 @@ export function actions(api, upload, progress, now) {
         keys: z.array(reportKey).min(1).max(100).optional(),
         cause: z.string().regex(/^[0-9a-f]{16}$/).optional(),
         state: z.enum(REPORT_STATES),
-        fixedIn: z.string().regex(/^(live|next|[0-9a-z]{6,12})$/).optional(),
+        fixedIn: z.string().regex(/^(live|preview|next|[0-9a-z]{6,12})$/).optional(),
       },
       effect:
-        'With keys: change the listed reports only; review saved and failed keys before retrying. With cause (an id of investigate causes, known true): change all its reports and those that come later. fixedIn, with cause and fixed: live (the version that runs now), next, or a release or engine version of investigate versions; a report from a version with the fix then opens the cause again.',
+        'With keys: change the listed reports only; review saved and failed keys before retrying. With cause (an id of investigate causes, known true): change all its reports and those that come later. fixedIn, with cause and fixed: live or preview (the version that site runs now), next (the next version of the live site), or a release or engine version of investigate versions; a report from a version with the fix then opens the cause again.',
       async current(a) {
         if (Boolean(a.keys) === Boolean(a.cause) || (a.fixedIn && (!a.cause || a.state !== 'fixed')))
           throw Object.assign(Error('keys or cause; fixedIn with a fixed cause only'), { status: 400 });

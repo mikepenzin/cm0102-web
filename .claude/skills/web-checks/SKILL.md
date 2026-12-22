@@ -7,7 +7,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, early-check.mjs, review-check.mjs, userfiles-check.mjs, cloud-check.mjs, tour-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -29,6 +29,7 @@ lines and the last line ("… check: all ok").
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
+| reportlimit-check.mjs | ~20 s | report.js: 20 sent reports a day, the message, what the player wrote kept |
 | backgrounds-check.mjs | ~30 s | backgrounds.js, bgpics.js, backgrounds.mjs (sets, own pictures), the start's pictures |
 | christmas-check.mjs | ~1 min | Christmas 2026 (christmas.js, christmas.mjs, the Christmas lines in account.js, Help's pretend switch) |
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |

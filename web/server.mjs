@@ -134,6 +134,14 @@ function releaseOf(inv) {
   return h.digest('hex').slice(0, 12);
 }
 
+// The version another site of ours runs, from its files.json: { release, game, engines } as reports/versions.json has it.
+export async function versionOf(url, fetch = globalThis.fetch) {
+  const r = await fetch(`${url.replace(/\/+$/, '')}/files.json`, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`${r.status}`);
+  const { release, game = null, engines = [] } = await r.json();
+  return { release, game, engines: Object.fromEntries(engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) };
+}
+
 // The version of online play (online.js, the engine's net_lobby.c version()): what the host's tab and a joiner's must
 // share for a network game to stay in step, the game's release (game.txt, else bosman-base.txt) and the engines' builds
 // (their wasm's time, kept across page-only deploys by cloud-deploy.sh), never the page files: a deploy of the page alone
@@ -354,7 +362,7 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     }
     const body = await readJson(req, path === '/api/report/send' ? 2 << 20 : 4 << 10);
     if (path === '/api/report/send') {
-      const { status, ...r } = await stats.send(body, user, req.headers['user-agent']);
+      const { status, ...r } = await stats.send(body, user, req.headers['user-agent'], addressKey(req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? ''));
       json(res, r.error ? status ?? 400 : 201, r);
     } else {
       const { status = 200, ...r } = path === '/api/report/save' ? await stats.saveLink(body, Boolean(await cloud?.directReady) || Boolean(cloud?.isDirect?.()), cloud?.presign ?? null) : await stats.saveDone(body);
@@ -1095,7 +1103,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // is CM_SITE_URL, else CM_PUBLIC_URL, else the app's address on Fly.
   const notify = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '' });
   const siteUrl = process.env.CM_SITE_URL ?? process.env.CM_PUBLIC_URL ?? (process.env.FLY_APP_NAME ? `https://${process.env.FLY_APP_NAME}.fly.dev` : '');
-  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, site: siteUrl,
+  // The notice of a fixed cause that came back goes to the same webhook, with a count of its own a day.
+  const notifyBack = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '', what: 'fixed errors that came back' });
+  const mainSite = process.env.CM_MAIN_URL ?? 'https://cm0102.app';
+  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, notifyBack, site: siteUrl,
+    mainVersion: process.env.CM_CHANNEL === 'preview' ? () => versionOf(mainSite) : null,
     version: { release: releaseOf(inv), game: inv.game, engines: Object.fromEntries(inv.engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) },
     tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
   stats?.start();

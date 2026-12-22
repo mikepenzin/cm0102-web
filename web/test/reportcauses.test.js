@@ -16,7 +16,7 @@ const frame = (a) => `page: at cm0102_recomp.wasm.f_${a} (https://site.example/x
 const crash = (a = '0051cb90', h = 0, anon = A) => ({ anon, message: 'The game stopped: RuntimeError: unreachable', log: ['x', frame(a)], where: 'fail', engine: `jspi ${eng(h)}` });
 // A server at time clock.t (hours after T) that runs version v.
 function site(store = versionedStore(), clock = { h: 0 }, v = version(1, 0), more = {}) {
-  const s = createStats({ store, now: () => T + clock.h * H, version: v, log: () => {}, ...more });
+  const s = createStats({ store, now: () => T + clock.h * H, version: v, log: () => {}, settleMs: 0, ...more });
   return { s, store, clock };
 }
 const byCause = async (s) => (await s.causes()).map((c) => [c.label.split(' in ')[1] ?? c.label, c.n, c.state]);
@@ -70,6 +70,176 @@ test('fixed in a version: an old tab does not open it, a version with the fix do
   await next.setCause(c.id, 'fixed', 'boss', 'next');
   now = (await next.causes())[0];
   assert.deepEqual([now.state, now.back], ['fixed', undefined]);
+});
+
+// What the server of before the causes does with the store (stats.mjs of 21 December 2026): it writes states.json without a
+// look whether it changed (two steps here, so that another write can come between), a line whole, and none for Open.
+function before(store, t) {
+  const STATES = 'reports/states.json';
+  let all;
+  const s = { read: async () => { all = JSON.parse((await store.get(STATES)) ?? '{}'); return all; },
+    write: async (key, state) => { if (state === 'open') delete all[key]; else all[key] = { state, by: 'old', at: new Date(t()).toISOString() }; await store.put(STATES, Buffer.from(JSON.stringify(all))); },
+    set: async (key, state) => { await s.read(); await s.write(key, state); } };
+  return s;
+}
+
+test('a server of before the causes on the same store: each reads what the other set, and nothing set is lost', async () => {
+  const store = versionedStore(), clock = { h: 0 }, { s } = site(store, clock), old = before(store, () => T + clock.h * H);
+  const keys = [];
+  for (const x of ['00500000', '00500000', '00500001']) keys.push((await s.report(crash(x), null)).key);
+  const [one, two, three] = keys, at = () => { clock.h++; };
+  // The list may show a copy of 10 seconds ago: each step here is an hour later.
+  const stateOf = async (key) => (await s.errorsList()).find((r) => r.key === key);
+  const cause = (await stateOf(one)).cause.id;
+  at(); await s.setCause(cause, 'notneeded', 'new');
+  assert.deepEqual(Object.values(await old.read()), Array(2).fill({ state: 'notneeded', by: 'new', at: new Date(T + H).toISOString() }), 'a cause\'s state is in its reports\' lines, as the old server writes them');
+  at(); await old.set(one, 'claude');
+  at(); assert.deepEqual([(await stateOf(one)).state, (await stateOf(two)).state], ['claude', 'notneeded']);
+  at(); await old.set(two, 'open');
+  at(); assert.equal((await stateOf(two)).state, 'open', 'set back to Open there');
+  at(); await s.setState(two, 'fixed', 'new');
+  at(); await old.set(three, 'nofix');
+  at(); assert.deepEqual((await stateOf(two)).past.map((p) => [p.state, p.noTime ?? false]), [['notneeded', false], ['open', true]], 'the history outlives the old server\'s writes');
+  at(); await s.setState(three, 'open', 'new');
+  assert.equal(three in await old.read(), false);
+  at(); assert.deepEqual((await stateOf(three)).past.map((p) => p.state), ['nofix']);
+  // The cause again: newer than what either set for one report.
+  at(); await s.setCause(cause, 'fixed', 'new', 'next');
+  at(); assert.deepEqual([(await stateOf(one)).state, (await stateOf(two)).state, (await old.read())[one].state], ['fixed', 'fixed', 'fixed']);
+});
+
+test('an old server\'s write that comes over a new state: the state is set again a moment later', async () => {
+  const store = versionedStore(), clock = { h: 0 }, { s } = site(store, clock, undefined, { settleMs: 20 }), old = before(store, () => T + clock.h * H);
+  const a = (await s.report(crash('00500000'), null)).key, b = (await s.report(crash('00500001'), null)).key;
+  await old.read();
+  clock.h = 1; await s.setState(a, 'claude', 'new');
+  await old.write(b, 'nofix');                                  // read before, written after: a's line is gone
+  assert.equal(a in JSON.parse(store.m.get('reports/states.json')), false);
+  await new Promise((r) => setTimeout(r, 80));
+  const all = JSON.parse(store.m.get('reports/states.json'));
+  assert.deepEqual([all[a].state, all[b].state], ['claude', 'nofix']);
+  clock.h = 2;
+  assert.deepEqual((await s.errorsList()).map((r) => r.state).sort(), ['claude', 'nofix']);
+});
+
+test('the old server\'s copy of the object takes nothing of the causes with it', async () => {
+  const store = versionedStore(), { s } = site(store);
+  await s.report(crash(), null); await s.flush();
+  const read = JSON.parse(store.m.get('stats/stats.json'));     // as an old server that starts now has it
+  await s.report(crash('0051cb90', 0, B), null); await s.flush();
+  const theirs = JSON.parse(store.m.get('stats/stats.json')), mine = structuredClone(read);
+  mine.reports.unshift({ at: new Date(T + 1).toISOString(), id: `a:${B}`, message: 'x', key: 'reports/2026-12-01/9-x.json', engine: '', browser: 'other' });
+  const out = mergeStats(read, mine, theirs);
+  assert.deepEqual(Object.values(out.causes).map((c) => c.days), [{ '2026-12-01': 2 }]);
+  assert.equal(out.reports.filter((r) => r.cause).length, 2);
+});
+
+const notices = () => { const sent = []; return { sent, on: true, notice: async (t) => { sent.push(t); } }; };
+test('a fixed cause that comes back: one notice, of two servers, for a cause and version, with nothing a sender wrote', async () => {
+  const store = versionedStore(), clock = { h: 0 }, n1 = notices(), n2 = notices(), silent = { on: false, notice: async () => assert.fail('off') };
+  const first = site(store, clock).s;
+  await first.noteVersion();
+  await first.report(crash(), null);
+  await first.report({ anon: A, message: 'Mum\'s phone 0123 broke', log: ['x'], where: 'x' }, null);
+  await first.flush();
+  clock.h = 1;
+  const a = site(store, clock, version(2, 1), { notifyBack: n1, site: 'https://site.example/' }).s, b = site(store, clock, version(2, 1), { notifyBack: n2 }).s, c = site(store, clock, version(2, 1), { notifyBack: silent }).s;
+  await a.noteVersion();
+  for (const x of await a.causes()) await a.setCause(x.id, 'fixed', 'boss', 'live');
+  await b.causes();
+  clock.h = 2;
+  const again = { ...crash('0051cb90', 1, B), release: '2'.repeat(12) };
+  await c.report(again, null);
+  assert.equal(n1.sent.length + n2.sent.length, 0, 'the server that took it has no webhook');
+  await Promise.all([a.report(again, null), b.report(again, null), a.flush(), b.flush()]);
+  assert.equal(n1.sent.length + n2.sent.length, 1, 'one');
+  assert.match([...n1.sent, ...n2.sent][0], /a fixed error came back: Crash, unreachable, in 0x51cb90\. On the site, in version 222222222222\./);
+  for (let i = 0; i < 3; i++) { clock.h++; await a.report(again, null); await b.flush(); }
+  assert.equal(n1.sent.length + n2.sent.length, 1, 'more reports: no more notices');
+  // Said to be fixed once more, and back in the same version: told already. In a later one: a new notice.
+  const id = (await a.causes()).find((x) => x.kind === 'crash').id;
+  clock.h++; await a.setCause(id, 'fixed', 'boss', 'live');
+  clock.h++; await a.report(again, null);
+  assert.equal(n1.sent.length + n2.sent.length, 1);
+  clock.h++; await a.setCause(id, 'fixed', 'boss', 'next');
+  clock.h++; const d = site(store, clock, version(3, 9), { notifyBack: n1 }).s; await d.noteVersion();
+  clock.h++; await d.report({ ...again, release: '3'.repeat(12) }, null);
+  assert.equal(n1.sent.length + n2.sent.length, 2);
+  // A page error's words are the sender's.
+  clock.h++; await a.report({ anon: B, message: 'Mum\'s phone 0123 broke', log: ['x'], where: 'x', release: '2'.repeat(12) }, null);
+  const all = [...n1.sent, ...n2.sent];
+  assert.equal(all.length, 3);
+  assert.match(all.find((t) => /page/.test(t)), /came back: an error of the page\./);
+  assert.doesNotMatch(all.join(' '), /Mum|12345678|22345678/);
+});
+
+test('a report the other server took, one of before the causes: it opens the cause here at the next flush', async () => {
+  const store = versionedStore(), clock = { h: 0 }, n = notices(), { s } = site(store, clock, version(1, 0), { notifyBack: n });
+  await s.noteVersion();
+  await s.report(crash(), null);
+  clock.h = 1; await s.setCause((await s.causes())[0].id, 'fixed', 'x', 'live');
+  clock.h = 2; await s.flush();
+  const key = `reports/2026-12-01/${T + 2 * H}-old.json`, at = new Date(T + 2 * H).toISOString(), body = crash('0051cb90', 0, B);
+  await store.put(key, Buffer.from(JSON.stringify({ at, id: `a:${B}`, message: body.message, engine: body.engine, browser: 'x', where: 'fail', log: body.log })));
+  const d = JSON.parse(store.m.get('stats/stats.json'));
+  d.reports.unshift({ at, id: `a:${B}`, message: body.message, engine: body.engine, browser: 'x', key });
+  await store.put('stats/stats.json', Buffer.from(JSON.stringify(d)));
+  clock.h = 3; await s.report(crash('00401000'), null); await s.flush();        // the merge brings it
+  clock.h = 4; await s.flush();
+  const c = (await s.causes()).find((x) => /51cb90/.test(x.label));
+  assert.deepEqual([c.state, c.back, n.sent.length], ['open', true, 1]);
+});
+
+test('the preview: its own version and the main site\'s, which may be of before the list; a fix in either', async () => {
+  const store = versionedStore(), clock = { h: 5 };
+  let main = version(1, 0);
+  const p = site(store, clock, version(2, 5), { tag: { channel: 'preview', game: '0.8.1' }, mainVersion: async () => main }).s;
+  await p.noteVersion();
+  await p.report(crash('0051cb90', 0), null);
+  const id = (await p.causes())[0].id;
+  clock.h = 6;
+  assert.equal((await p.setCause(id, 'fixed', 'x', 'live')).state, 'fixed');
+  assert.deepEqual((await p.versionList()).map((v) => [v.release[0], v.runs]).sort(), [['1', ['live']], ['2', ['preview']]]);
+  assert.equal(JSON.parse(store.m.get('reports/causes.json'))[id].history[0].fix.release, '1'.repeat(12));
+  clock.h = 7; await p.setCause(id, 'fixed', 'x', 'preview');
+  clock.h = 8; main = version(2, 5); await p.flush();           // promoted
+  clock.h = 9;
+  assert.deepEqual((await p.versionList())[0].runs, ['live', 'preview']);
+  const live = site(store, clock, version(2, 5)).s;
+  await live.report({ ...crash('0051cb90', 5, B), release: '2'.repeat(12) }, null);
+  assert.equal((await live.causes())[0].back, true, 'the fix is live now');
+  // The main site does not answer: the rest goes on.
+  const q = site(versionedStore(), clock, version(2, 5), { tag: { channel: 'preview' }, mainVersion: async () => { throw new Error('504'); } }).s;
+  await q.report(crash(), null);
+  assert.equal(await q.flush(), true);
+  assert.equal((await q.setCause((await q.causes())[0].id, 'fixed', 'x', 'live')).status, 400);
+});
+
+test('20 sent reports a person a day: an account, a browser, and without an id an address, kept in memory only', async () => {
+  const store = versionedStore(), { s, clock } = site(store), other = site(store, clock).s;
+  await other.ready;
+  const note = (from, user = null, address = '') => from.send({ note: 'n', log: [], ...(user ? {} : address ? {} : { anon: A }) }, user, '', address);
+  const all = await Promise.all(Array.from({ length: 23 }, () => note(s)));
+  assert.deepEqual([all.filter((r) => r.key).length, all.filter((r) => r.status === 429 && r.limit === 20 && /20 reports today/.test(r.error)).length], [20, 3], 'at once too');
+  assert.ok((await note(s, { sub: '1' })).key, 'another person');
+  await s.flush(); await other.send({ note: 'x', anon: B }, null); await other.flush();
+  assert.equal((await note(other)).status, 429, 'the other server knows after a flush');
+  for (let i = 0; i < 20; i++) assert.ok((await note(s, null, '10.9.8.7')).key);
+  assert.equal((await note(s, null, '10.9.8.7')).status, 429);
+  assert.ok((await note(s, null, '10.9.8.8')).key);
+  await s.flush();
+  assert.equal([...store.m.values()].some((v) => String(v).includes('10.9.8')), false);
+  clock.h = 12;                                                 // the next day (UTC)
+  assert.ok((await note(s)).key);
+});
+
+test('an automatic report says the page\'s release: in its file and in the list', async () => {
+  const { s, store } = site();
+  const { key } = await s.report({ ...crash(), release: '1'.repeat(12) }, null);
+  assert.equal(JSON.parse(store.m.get(key)).release, '1'.repeat(12));
+  assert.equal((await s.errorsList())[0].release, '1'.repeat(12));
+  const bad = await s.report({ ...crash(), release: '<b>' }, null);
+  assert.equal('release' in JSON.parse(store.m.get(bad.key)), false);
 });
 
 test('a fix names a version the server ran; a class with no cause known takes no state', async () => {

@@ -1108,8 +1108,8 @@ function causeHtml(c) {
     open ? `<div class="cause-tools small">${c.known ? `<button class="small" data-cause-open="${c.id}">Set the state of this cause</button>`
       : '<span class="muted">No cause is known for these, they may be several faults: tick the reports below to set them.</span>'}${
       set ? `<select class="small" data-cause-state aria-label="State for the cause">${STATES.map(([k, label]) => `<option value="${k}"${k === set.state ? ' selected' : ''}>${label}</option>`).join('')}</select>${
-        set.state === 'fixed' ? `<label class="muted">in <select class="small" data-cause-fix aria-label="Fixed in">${[['next', 'the next version'], ['live', 'the version that runs now'], ['', 'no version said'],
-          ...(data.versions ?? []).filter((v) => !v.running).map((v) => [v.release, versionName(v)])].map(([k, label]) => `<option value="${k}"${k === set.fixedIn ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>` : ''}
+        set.state === 'fixed' ? `<label class="muted">in <select class="small" data-cause-fix aria-label="Fixed in">${[['next', 'the next version of the site'], ...['live', 'preview'].flatMap((on) => (data.versions ?? []).filter((v) => v.runs?.includes(on)).map((v) => [on, `what ${on === 'live' ? 'the site' : 'the preview'} runs now: ${versionName(v)}`])),
+          ['', 'no version said'], ...(data.versions ?? []).filter((v) => !v.runs).map((v) => [v.release, versionName(v)])].map(([k, label]) => `<option value="${k}"${k === set.fixedIn ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>` : ''}
         <button class="small primary" data-cause-save="${c.id}">Set state</button><span class="muted">Its reports, and those that come later.</span><span role="status">${esc(set.note)}</span>` : ''}
       <span class="muted">${esc(CAUSE_KINDS[c.kind] ?? c.kind)} · ${esc(c.engines.join(', '))}</span>${c.history.length ? `<ul class="cause-history muted" data-cause-history>${historyHtml(c.history)}</ul>` : ''}</div>` : ''}</div>`;
 }
@@ -1236,7 +1236,7 @@ async function openReport(r) {
   const dlg = $('report-dialog'), box = $('report'), head = $('report-head');
   $('report-title').textContent = r.message;
   $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : '', `${backTag(r)}${esc(stateLabel(r.state ?? 'open'))}`, r.cause && r.cause.kind !== 'note' ? `Cause: ${esc(r.cause.label)}` : '',
-    r.past?.length ? `Before: ${esc(r.past.map((p) => `${stateLabel(p.state)} (${when(p.at)}${p.by ? `, ${p.by}` : ''})`).join(', '))}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+    r.past?.length ? `Before: ${esc(r.past.map((p) => `${stateLabel(p.state)} (${p.noTime ? 'set on the other site' : when(p.at)}${p.by ? `, ${p.by}` : ''}${p.cause ? ', with its cause' : ''})`).join(', '))}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   head.hidden = true;
   box.textContent = 'Loading…';
   openFull = null;

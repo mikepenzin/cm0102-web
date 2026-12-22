@@ -95,6 +95,14 @@ function pagePlace(stack) {
   return '';
 }
 
+// A cause in words that hold nothing a sender wrote, for a notice that leaves the site: the game's own faults by their
+// label, any other by its kind.
+export function publicLabel({ kind, label } = {}) {
+  if (kind === 'box' || kind === 'memory' || kind === 'badcall') return label;
+  if (kind === 'crash' && TRAPS.some(([name]) => label.startsWith(`Crash, ${name}, in `))) return label;
+  return kind === 'device' ? 'a browser that cannot run the game' : kind === 'crash' ? 'a crash of the game' : 'an error of the page';
+}
+
 // { v, id, kind, label, known }, and needsLog: true when the log was not given (an old entry of the list) and could say more.
 export function causeOf({ message, where = '', log = null, sent = false, key = '' } = {}) {
   const text = String(message ?? '').slice(0, 500), lines = Array.isArray(log) ? log.map(String) : [];
