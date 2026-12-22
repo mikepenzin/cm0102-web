@@ -549,7 +549,7 @@ screens first would be thrown away.
 | Season review on the new reader | It would cut its memory from about 620 MB to 60 on a big save. Worth doing next, apart from this |
 | Reading a career's players at the moment its save is deleted | Would slow down Delete. The "Open it once" line covers it |
 
-**If the time to 2 January runs short,** drop from the end: first S5 (picture and share), then the hall of fame page.
+**If the time to 25 December runs short,** drop from the end: first S5 (picture and share), then the hall of fame page.
 The data for both is kept from the first day. Never drop: the deletion code (S0), the marks check (S2), the honest
 rules.
 
