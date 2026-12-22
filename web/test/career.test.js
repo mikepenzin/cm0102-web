@@ -73,6 +73,17 @@ test('career: the facts about players are certain only when the players found ha
   assert.equal((await career({ finishes: [[140, 2005, 1, JUVE, LEAGUE]] })).review(MANAGER, 2004).unsure, null, 'no row in the table: nothing to compare');
 });
 
+test('career: the players of several seasons read in one go are the same as season by season, and it gives way', async () => {
+  const list = [[JUVE, 2001], [JUVE, 2002], [OTHER, 2002], [RIVAL, 2001], [JUVE, 1999]];
+  const one = await career(), all = await career();
+  let gave = 0;
+  await all.readPeople(list, async () => { gave++; }, { slice: 0, step: 1 });
+  const read = all.game.file.read;
+  all.game.file.read = (n) => { if (/^player stats/.test(n)) throw new Error('read again'); return read.call(all.game.file, n); };
+  for (const [club, year] of list) assert.deepEqual(all.people(club, year), one.people(club, year), `${club} ${year}`);
+  assert.ok(all.people(JUVE, 2001).players.length === 2 && gave >= 1, `gave way ${gave} times`);
+});
+
 test('career: a season the save does not hold is refused with a key', async () => {
   const c = await career();
   assert.throws(() => c.review(MANAGER, 1999), (e) => e.key === 'no finished season {season} in this saved game');

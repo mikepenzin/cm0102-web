@@ -59,9 +59,10 @@ function careersIn(career) {
 // December 2026). A change of account (setAccount) starts a new epoch: whatever was on its way under the account before
 // (a look, a read or a write of the cloud) is dropped when it comes back, and every request names the account the page
 // means (x-cm-account), so a switch in another tab, whose cookie this tab's requests carry at once, is refused (403).
+// giveWay(): lets the page draw and answer between two parts of a long fill (fillFrom).
 export function createYearLedger({ FS, readBlob, dir, storage = null, log = () => {}, now = () => Date.now(), account = null,
   openLight = openSeasons, fetch = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout,
-  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }) } = {}) {
+  saving = () => false, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), giveWay = () => new Promise((r) => { setTimeout(r); }) } = {}) {
   // What is kept here, per account: { ledger, looked: { save name: "size:mtime" } } (looked: this device's, never sent).
   const keyOf = (id) => (id ? `${LEDGER_KEY}:${id}` : LEDGER_KEY);
   const read = (key) => {
@@ -153,14 +154,15 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     return chain;
   }
 
-  // A change of the ledger by the page's own reading, after the looks before it; kept, and to the cloud when on.
+  // A change of the ledger by the page's own reading, after the looks before it; kept, and to the cloud when on. fn(k,
+  // gone) changes k, the account's record when it began, and returns the number changed; gone(): the account is another now.
   function change(fn) {
     chain = chain.then(async () => {
       let n = 0;
-      const mine = epoch;
-      try { n = fn(); } catch (e) { log(`page: year ledger: fill: ${e?.message ?? e}`); }
+      const mine = epoch, k = kept;
+      try { n = await fn(k, () => mine !== epoch); } catch (e) { log(`page: year ledger: fill: ${e?.message ?? e}`); }
       if (!n) return;
-      keep();
+      keep(k);
       log(`page: year ledger: the facts of ${n} season(s) filled`);
       if (mine === epoch && cloudOn) await syncCloud().catch((e) => { cloudBehind = true; log(`page: year ledger: cloud: ${e?.message ?? e}`); });
     });
@@ -174,12 +176,24 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     soon() { if (timer) clearTimer(timer); timer = setTimer(() => { timer = null; run(); }, AFTER_SAVE_MS); },
     // The whole facts of the seasons a player's own open read (review C96): the year card's careers (careersOf), and
     // a Season review's career (fillFrom: only its seasons without them reviewed). After the looks before it.
-    fill: (careers) => change(() => fillFacts(kept.ledger, careers, dayOf(now()))),
-    fillFrom: (career) => change(() => {
-      const want = careersIn(career).map((c) => ({ manager: c.manager, first: c.first, seasons: c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = kept.ledger.careers[careerKey(c.manager, c.first)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
-        .map((x) => { try { return career.review(c.id, x.year, x.club); } catch { return null; } }).filter(Boolean) }));
-      return fillFacts(kept.ledger, want, dayOf(now()));
+    fill: (careers) => change((k) => fillFacts(k.ledger, careers, dayOf(now()))),
+    // A career of many seasons on a big save takes seconds: the players of all its seasons are read in one pass, in
+    // slices, then one season at a time, giving way to the page between them. A change of account stops it; the seasons
+    // done stay in the ledger they were read for.
+    fillFrom: (career) => change(async (k, gone) => {
+      const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
+        .filter((x) => { const e = k.ledger.careers[careerKey(c.manager, c.first)]?.s?.[seasonKey(x.year, x.clubName)]; return !e || e.p === 1; })
+        .map((x) => ({ c, x })));
+      let n = 0;
+      if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }
+      for (const { c, x } of want) {
+        if (gone()) break;
+        let r = null;
+        try { r = career.review(c.id, x.year, x.club); } catch { /* no facts: it stays light */ }
+        if (r) n += fillFacts(k.ledger, [{ manager: c.manager, first: c.first, seasons: [r] }], dayOf(now()));
+        await giveWay();
+      }
+      return n;
     }),
     // The account signed in (its id, or null signed out), and whether it has Cloud Saves: another account than before
     // takes its own ledger and drops what was on its way; with Cloud Saves, the ledger syncs now.

@@ -102,6 +102,28 @@ test('the facts are filled when the player opens the card or a Season review, wh
   assert.equal(c.s['2003/Arsenal'].p, undefined);
 });
 
+test('filling many seasons gives way to the page between them, and stops at a change of account with what it has', async () => {
+  const b = bench(), many = Array.from({ length: 30 }, (_, k) => [2030 - k, 'Arsenal']);
+  let gave = 0, prepared = null, onGive = () => {};
+  const career = mike(b.counts, many);
+  career.readPeople = async (list, pause) => { prepared = list; await pause(); };
+  const l = b.ledger({ account: 'aaaaaaaaaaaaaaaa', giveWay: async () => { gave++; onGive(); } });
+  await l.fillFrom(career);
+  assert.equal(b.counts.reviews.length, 30, 'every season has its facts when it ends');
+  assert.ok(gave >= 30, `gave way ${gave} times`);
+  assert.equal(prepared.length, 30, 'the players of all of them read in one go');
+  assert.equal(Object.values(l.ledger.careers['Mike P|2001/Arsenal'].s).filter((e) => e.p !== 1 && e.f.record.p === 38).length, 30);
+  // Another career, and the account changes after its fifth season.
+  const c = bench(b.storage), other = mike(c.counts, many.map(([y]) => [y, 'Leeds']));
+  const m = c.ledger({ account: 'aaaaaaaaaaaaaaaa', giveWay: async () => { onGive(); } });
+  onGive = () => { if (c.counts.reviews.length === 5) m.setAccount('bbbbbbbbbbbbbbbb'); };
+  await m.fillFrom(other);
+  assert.equal(c.counts.reviews.length, 5, 'no more reviewed after the change');
+  assert.deepEqual(Object.keys(m.ledger.careers), [], 'nothing in the other account\'s ledger');
+  const kept = JSON.parse(b.storage.m.get(`${LEDGER_KEY}:aaaaaaaaaaaaaaaa`)).ledger.careers;
+  assert.deepEqual([Object.keys(kept['Mike P|2001/Leeds'].s).length, Object.keys(kept['Mike P|2001/Arsenal'].s).length], [5, 30], 'those done are kept in their own');
+});
+
 test('a season whose save went before its facts were filled tells what the light read had, and says so', async () => {
   const b = bench();
   b.put('a.sav', mike(b.counts, [[2002, 'Arsenal'], [2001, 'Watford']]));

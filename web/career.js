@@ -112,6 +112,7 @@ export class Career {
     this._fixtures = null;
     this._runs = new Map();
     this._stats = null;
+    this._people = new Map();
   }
 
   staffName(row) {
@@ -264,50 +265,84 @@ export class Career {
   }
 
   // The club's league records of a season and the moves of its players: { players: [{ name, apps, goals, rating, mom }],
-  // signings: [{ name, fee, from }], sales: [{ name, fee, to }] }, each by the biggest first.
+  // signings: [{ name, fee, from }], sales: [{ name, fee, to }] }, each by the biggest first. Kept once read.
   people(club, year) {
-    const f = this.game.file, ps = f.read('player stats.dat'), hist = f.read('player stats history.tmp');
-    const pv = dvOf(ps), hv = dvOf(hist);
+    const key = `${club}/${year}`;
+    if (!this._people.has(key)) for (const _ of this.readPlayers([[club, year]])) { /* in one go */ }
+    return this._people.get(key);
+  }
+
+  // The same of several seasons ([[club, year]]) in one pass over the save's players, for people() to give at once.
+  // pause(): awaited after each slice (ms) of work, so that the page goes on meanwhile.
+  async readPeople(list, pause, { slice = 12, step = 200 } = {}) {
+    let since = Date.now();
+    for (const _ of this.readPlayers(list, step)) {
+      if (Date.now() - since < slice) continue;
+      await pause();
+      since = Date.now();
+    }
+  }
+
+  // The pass itself; it stops (yields) after every step players.
+  *readPlayers(list, step = Infinity) {
+    const f = this.game.file, wants = new Map(), done = [];      // wants: year -> [{ club, out }]
+    for (const [club, year] of list) {
+      const key = `${club}/${year}`;
+      if (this._people.has(key) || done.some((x) => x.key === key)) continue;
+      const out = { players: [], signings: [], sales: [] };
+      done.push({ key, out });
+      wants.set(year, [...(wants.get(year) ?? []), { club, out }]);
+    }
+    if (!done.length) return;
+    const ps = f.read('player stats.dat'), hist = f.read('player stats history.tmp'), pv = dvOf(ps), hv = dvOf(hist);
     const records = pv.getInt32(4, true), entries = 8 + records * STATS_RECORD, count = pv.getInt32(entries, true);
     if (!this._stats) {
       this._stats = new Map();
       for (const p of this.game.players()) this._stats.set(p.data, p);
+      yield;
     }
-    const players = [], signings = [], sales = [];
     for (let d = 0; d < count; d++) {
       const e = entries + 4 + d * STATS_ENTRY;
       if (e + STATS_ENTRY > ps.length) break;
+      if (d && d % step === 0) yield;
       let o = pv.getInt32(e + 0x18, true);
-      const last = pv.getInt32(e + 0x1c, true);
-      const nodes = [];
+      const last = pv.getInt32(e + 0x1c, true), nodes = [], years = new Set();
       for (let guard = 0; o >= 0 && o + STATS_NODE <= hist.length && guard < 4000; guard++) {
+        const y = hv.getInt16(o, true);
         nodes.push(o);
+        if (wants.has(y)) years.add(y);
         if (o === last) break;
         o = hv.getInt32(o + 0x2b, true);
       }
-      if (!nodes.length) continue;
-      let league = null, bought = null, sold = null;
-      nodes.forEach((n, i) => {
-        const y = hv.getInt16(n, true), c = hv.getInt32(n + 2, true), fee = hv.getInt32(n + 0x26, true);
-        if (y !== year) return;
-        if (c === club && hist[n + 0x2a] >> 3 === LEAGUE) {
-          const r = n + 6;
-          league = { apps: hist[r], goals: hist[r + 2], ratingSum: hv.getInt16(r + 0x0e, true), mom: hist[r + 0x0d] };
-        }
-        if (fee >= 0 && (hist[n + 0x2a] & 7) === 0) {
-          const next = nodes.slice(i + 1).map((m) => hv.getInt32(m + 2, true)).find((x) => x !== c);
-          if (next === club && c !== club && !bought) bought = { fee, from: c };
-          if (c === club && next !== undefined && next !== club && !sold) sold = { fee, to: next };
-        }
-      });
-      if (!league && !bought && !sold) continue;
-      const name = this._stats.get(d)?.name ?? '';
-      if (league && league.apps > 0) players.push({ name, apps: league.apps, goals: league.goals, mom: league.mom,
-        rating: Math.round((league.ratingSum / league.apps) * 100) / 100 });
-      if (bought) signings.push({ name, fee: bought.fee, from: this.clubName(bought.from) });
-      if (sold) sales.push({ name, fee: sold.fee, to: this.clubName(sold.to) });
+      for (const y of years) for (const { club, out } of wants.get(y)) this.addPlayer(out, club, y, nodes, hist, hv, this._stats.get(d)?.name ?? '');
     }
-    return { players, signings: signings.sort((a, b) => b.fee - a.fee), sales: sales.sort((a, b) => b.fee - a.fee) };
+    for (const { key, out } of done) {
+      out.signings.sort((a, b) => b.fee - a.fee);
+      out.sales.sort((a, b) => b.fee - a.fee);
+      this._people.set(key, out);
+    }
+  }
+
+  // What one player's records (nodes, in order) say of a club's season, added to out (people's shape).
+  addPlayer(out, club, year, nodes, hist, hv, name) {
+    let league = null, bought = null, sold = null;
+    nodes.forEach((n, i) => {
+      const y = hv.getInt16(n, true), c = hv.getInt32(n + 2, true), fee = hv.getInt32(n + 0x26, true);
+      if (y !== year) return;
+      if (c === club && hist[n + 0x2a] >> 3 === LEAGUE) {
+        const r = n + 6;
+        league = { apps: hist[r], goals: hist[r + 2], ratingSum: hv.getInt16(r + 0x0e, true), mom: hist[r + 0x0d] };
+      }
+      if (fee >= 0 && (hist[n + 0x2a] & 7) === 0) {
+        const next = nodes.slice(i + 1).map((m) => hv.getInt32(m + 2, true)).find((x) => x !== c);
+        if (next === club && c !== club && !bought) bought = { fee, from: c };
+        if (c === club && next !== undefined && next !== club && !sold) sold = { fee, to: next };
+      }
+    });
+    if (league && league.apps > 0) out.players.push({ name, apps: league.apps, goals: league.goals, mom: league.mom,
+      rating: Math.round((league.ratingSum / league.apps) * 100) / 100 });
+    if (bought) out.signings.push({ name, fee: bought.fee, from: this.clubName(bought.from) });
+    if (sold) out.sales.push({ name, fee: sold.fee, to: this.clubName(sold.to) });
   }
 
   // Whether the facts about a season's players can be told for sure. The game removes a retired player from the save

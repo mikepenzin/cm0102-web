@@ -2682,7 +2682,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   running game, on any device. A look records a new season with its day and what the light read has (year, club,
   league, place), marked `p: 1`. Its whole facts are filled (`fill`) when the player opens the year card (its careers,
   `mountYearCard` `onCareers`) or a Season review (its career, `mountReview` `onCareer`: only its seasons without facts
-  are reviewed), which read the save anyway; the day stays the first seen. A season whose save goes before that keeps
+  are reviewed), which read the save anyway; the day stays the first seen. After a Season review it goes one season at a
+  time and gives way to the page in between (`fillFrom`; the players of all the seasons in one pass, in slices of 12 ms,
+  `Career.readPeople`): 30 seasons of a made-up save of 60,000 players held the page for 526 ms in one go before, 16 ms
+  at most now. A change of account stops it; the seasons done stay in their account's ledger. A season whose save goes before that keeps
   only the light facts: `careersOfYear` gives it `partial: true` and `record: null`, `yearSummary` counts it as a season
   at its club (no trophies, signing or scorer of it). In a merge the earliest day wins, with whole facts from either
   side.
