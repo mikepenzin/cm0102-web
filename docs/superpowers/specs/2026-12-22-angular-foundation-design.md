@@ -125,19 +125,19 @@ well. Our buttons, tables and fields then look right by themselves, because the 
 ```
 
 **A screen as a tab of a plain dialog.** The Career diary is this case: the tab Careers in Saved games (`2026-12-22-career-diary-design.md`, on `claude/career-diary-design`). The tab's panel carries `data-app`; the dialog stays as it is.
-Its design asks for `mountCareers(host, {…}) -> { show(), hide(), destroy(), canLeave() }`. That fits like this:
+Its design asks for `mountCareers(host, {…}) -> { show(), hide(), destroy() }`. That fits like this:
 
 | The diary's interface | Here |
 |---|---|
 | `show()` | `open('careers', $('saves'), panel)`, from `showSavesTab`; the dialog is open already, and `openModal` then does nothing |
 | `hide()`, `destroy()` | `leave()`: ends the opening without closing the dialog. `showSavesTab` calls it for every other tab. Showing it again draws it afresh |
-| `canLeave()` | `openScreen` gives back `{ close, canLeave }`; `canLeave` asks the screen's own `canLeave()` if it has one, else says yes. The page asks before Close and before another tab |
 | `{ diary, access, openReview, share, … }` | `page.careers`, typed in page.ts; `t`, `tn` and the language come from texts.ts |
 
-`leave()` and `canLeave()` are small additions to the sketch below and were not tried.
+`leave()` is a small addition to the sketch below and was not tried. `showSavesTab('saves')` runs while loader.js is still loading (loader.js:699), so the
+screens must be mounted before that line, or the call must do nothing until they are.
 
-**Escape cannot always be held back.** In Chromium, a dialog whose `cancel` event is refused closes all the same at the third Escape in a row (tried; the browser's documentation says so too). So `canLeave` is a courtesy, never the
-protection of what was typed: a draft is stored as it is typed.
+**Escape cannot always be held back.** In Chromium, a dialog whose `cancel` event is refused closes all the same at the third Escape in a row (tried; the browser's documentation says so too). So a screen is never asked
+before it closes, and what was typed is protected by storing it as it is typed.
 
 **The class `tabs` is taken** in Saved games: `savesTabKeys` (loader.js) answers arrows for anything in `#saves .tabs`. An Angular screen there must not use that class.
 
@@ -194,15 +194,23 @@ async function start(page) {
 }
 let app: Promise<ApplicationRef> | null = null;
 export async function openScreen(name, host, page, data) {
-  const [ref, screen] = await Promise.all([app ??= start(page), SCREENS[name]()]);
-  const c = createComponent(screen, { environmentInjector: ref.injector });      // no hostElement: see the traps
-  if (data !== undefined) c.setInput('data', data);
+  app ??= start(page).catch((e) => { app = null; throw e; });         // a start that failed must not fail for the whole visit
+  const [ref, screen] = await Promise.all([app, SCREENS[name]()]);
   const el = document.createElement('div'); el.className = 'cm-app';
-  el.append(c.location.nativeElement); host.append(el); mount(el);
-  ref.attachView(c.hostView); c.changeDetectorRef.detectChanges();
-  return () => { c.destroy(); unmount(el); el.remove(); };             // its overlays are inside el
+  const c = createComponent(screen, { environmentInjector: ref.injector });      // no hostElement: see the traps
+  const close = () => { ref.injector.get(MatDialog).closeAll(); c.destroy(); unmount(el); el.remove(); };
+  mount(el);
+  try {
+    if (data !== undefined) c.setInput('data', data);
+    el.append(c.location.nativeElement); host.append(el);
+    ref.attachView(c.hostView); c.changeDetectorRef.detectChanges();
+  } catch (e) { close(); throw e; }                                   // a first draw that failed leaves nothing behind
+  return close;
 }
 ```
+
+Questions are closed first (`closeAll`): Material counts an open question even when its element is gone, and the next screen's first Escape went to it.
+Tried: a start that fails once, a first draw that fails once, and a screen closed with a question or a menu open. Each time the next opening was whole and one Escape closed it.
 
 The theme is part of the JavaScript, so the server has no stylesheet to serve.
 
@@ -365,28 +373,36 @@ web/build-app.mjs                         npm ci when the lock changed, then ng 
 
 - **Names carry a hash of the contents**, so a file under one name never changes. The server serves `/app/<name>.js` from `web/app/dist`,
   only names in that folder's list, as `immutable`, with the `.br` beside it. Anything else under `/app/` is a 404 with `no-cache`.
-- **stage.mjs** copies the folder and compresses it at brotli quality 11 (the other files use 5). The files are small, and it saves
+- **stage.mjs** copies the folder through its own `put`, so the files and their `.br` are on its list of what stays, and older hashed names go with the clean-up it already does. It compresses them at brotli quality 11 (the other files use 5). The files are small, and it saves
   about 9% (77.0 to 70.2 kB for main).
 - **files.json** gets `app`: the address of the one `main-*.js`, or null. The tab uses the value it got at its own start, so it always asks for its own
   release's files. A list of its own, `appFiles`, names all of them; they do **not** join `shell` (next line but one).
 - **`releaseOf`** (server.mjs:128) also takes the app's file names, so a deploy that changes only a screen is a new release.
   `playVersionOf` does not, so running online games stay joinable.
-- **Offline:** the page's own files are copied by `keepCopy` (loader.js), and that also runs at the start box, before the game (loader.js:2986). So the app's files are copied
-  apart: `keepCopyNow` fetches `appFiles` into the same release's cache as its last step, after the pointer has moved, and only when called with `withEngine` (15 s after the engine started, in a quiet
-  moment) and never at the start box. A failure there is logged and leaves the copy as it is. From then on Angular screens open without a connection.
-  This fetches the files (about 100 kB) without running them. Without it, a screen the player had never opened would not open offline, and once Saved games moves, that would take away something players have today.
+- **Offline.** The page's own files are copied by `keepCopy` (loader.js), which also runs at the start box, from the error box and from a blocked start. The app's files are a **step of their own**,
+  `keepAppFiles`, not a part of it and not tied to `withEngine`. They are fetched (about 100 kB) without being run. Without this, a screen the player had never opened would not open offline, and once Saved games moves,
+  that would take away something players have today.
 
-  **The two limits set with the decision:**
-  - *Never while a game loads or saves.* Before each file (they are fetched one by one) it waits, a second at a time, until none of these holds: `storing` or `syncing` (loader.js), `crumbs.saving()`,
-    or a save being loaded. The last is `loadingSave` inside `createCrumbTracker` (breadcrumb.js:181), which F4 has to hand out as well. A file already on its way when a load starts is let finish.
-  - *Not with data saving on:* when `navigator.connection?.saveData` is true, nothing is fetched in the background. The screen still loads when the player opens it.
-    **Only Chrome, Edge and their relatives tell the page.** Safari (every iPhone and iPad) and Firefox do not (MDN's compatibility data). There the page cannot know, and *my call* is to fetch: it is about 100 kB,
-    after a start that downloads the whole game.
+  **When.** Once a visit, and only after a game is there: a new game is done (loader.js:217, `visit.newGameDone()`) or a save has loaded (loader.js:222, `loadDoneStep`), then `COPY_AFTER_MS` (15 s) later. So never after an error box, a blocked start
+  or in the game's first menu. Before each file (one by one) it waits, a second at a time, until `visit.currentStep` is `in the game` and none of these holds: `storing`, `syncing`, `crumbs.saving()`, a save being loaded
+  (`loadingSave` in breadcrumb.js:181, which F4 has to hand out). A file already on its way is let finish. A failure is logged and changes nothing else.
+
+  **Not with data saving on:** when `navigator.connection?.saveData` is true, nothing is fetched in the background. A screen still loads when the player opens it.
+  **Only Chrome, Edge and their relatives tell the page.** Safari (every iPhone and iPad) and Firefox do not (MDN's compatibility data). There the page cannot know, and *my call* is to fetch: it is about 100 kB,
+  after a start that downloads the whole game.
+
+  **A new release must not lose the app's files** (they would go when `tidy()` removes the older copy). None of this uses the connection:
+  1. Before the pointer moves, `keepCopyNow` takes every file of `appFiles` that an older release's copy holds into the new one. The name says the contents, and most releases change no screen.
+  2. If some are still missing, and the copy in use has all of its own (its kept files.json, `appFiles`), the pointer stays there. The older copy is whole and works. `keepAppFiles` moves it, once it has fetched the rest.
+  3. When the player opens a screen, `appscreens.js` puts the files it used into the release's copy, from the browser's own cache.
+
+  *With data saving on*, `keepAppFiles` fetches nothing, so rule 2 alone would hold the player on an old release's copy for ever. So when its moment comes it moves the pointer without the missing files, and rule 3 brings back the screens the player opens. The price: with data saving on,
+  after a release that changed a screen, that screen opens offline only after it was opened once.
 - **`sw.js`:** a file under `/app/` comes from any kept release first, then the network. That is safe because the name says the contents:
 
 ```js
 if (/^\/app\/[\w.-]+\.js$/.test(url.pathname)) {
-  e.respondWith(caches.match(e.request, { ignoreVary: true }).then((r) => r ?? fetch(e.request))); return;
+  e.respondWith(caches.match(e.request, { ignoreVary: true }).catch(() => null).then((r) => r ?? fetch(e.request))); return;
 }
 ```
 
@@ -476,12 +492,13 @@ what the player typed (tried: German with a half-filled form).
   Material makes up (`mat-mdc-dialog-0`) are never used in a check.
 - A check that looked straight after a click must wait for the element now, since drawing comes a moment later.
 - **New `web/test/app-check.mjs`**, in Chromium with the stand-in engine:
-  - nothing from `/app/` is fetched before the engine has started, nor in the first 15 s after it unless a screen is opened (this is the "game starts no slower" rule);
+  - nothing from `/app/` is fetched before a game has been loaded or made, nor in the first 15 s after that, unless a screen is opened (this is the "game starts no slower" rule);
   - a key whose handler removes its own button does not reach the game;
   - focus on opening; arrows; Escape one step at a time; focus back; no key to the game;
-  - close and open again quickly; the language changed while open; ten openings leave the same number of elements (within 20);
+  - close and open again quickly; a start and a first draw that fail once; a screen closed by the page with a question open, then one Escape; the language changed while open; ten openings leave the same number of elements (within 20);
   - a 404 for the main file and for a screen's file: the right line, and opening again works;
-  - offline from the kept copy; no background fetch with data saving on, nor while a save is loaded or written.
+  - offline from the kept copy; also after a new release where only the start box was seen, with the same screen files and with changed ones;
+  - no background fetch with data saving on, while a save is loaded or written, while a new game is made, nor after an error box.
 - The site of the checks (`demo-site.mjs`) uses the built app. A check that needs it and finds none stops with "build it: node web/build-app.mjs".
 - **CI** (`.github/workflows/web.yml`): a job "Angular" runs install, component tests, build, the size test and the tests of the output (`web/test/app-build.mjs`: no page module bundled, no request to Google). `npm test` never needs a build. Each browser group whose checks open an
   Angular screen builds the app itself, rather than waiting for that job. **Estimate**, from the times measured here: about 1 minute for the new job and 20 to 40 s more per
@@ -532,7 +549,7 @@ longest stop, so read them as give or take a tenth. "Another screen" is from tha
 
 | | Limit | Held by |
 |---|---|---|
-| Anything from `/app/` fetched before the engine runs, or run before a screen is opened | 0 | `app-check.mjs`, CI |
+| Anything from `/app/` fetched before a game is loaded or made, or run before a screen is opened (unless the player opens one) | 0 | `app-check.mjs`, CI |
 | First opening: shared code and the screen | 125 kB | size test, CI |
 | Shared code alone, from the second screen on | 95 kB | size test, CI |
 | A screen's own files, from the second screen on | what the plain code it replaces weighs (brotli) + 25 kB; a new screen: 25 kB | size test, CI |
@@ -585,10 +602,10 @@ those browsers.
 
 | | What | Files |
 |---|---|---|
-| **F1. Build and serve** | The workspace, with the sample screen in the `check` build only; build-app.mjs; `/app/`, `app` and `shell` in files.json, `releaseOf`; staging; the CI job; the import test (`app.test.js`, reads the source) and the output tests (`app-build.mjs`, need a build) | new `web/app/**`, `web/build-app.mjs`, `web/test/app.test.js`, `web/test/app-build.mjs`; `web/server.mjs`, `web/deploy/stage.mjs`, `web/test/stage.test.js`, `web/test/demo-site.mjs`, `.gitignore`, `.github/workflows/web.yml`, `web/README.md`, `web/deploy/README.md` |
+| **F1. Build and serve** | The workspace, with the sample screen in the `check` build only; build-app.mjs; `/app/`, `app` and `appFiles` in files.json (never in `shell`: a test says so), `releaseOf`; staging; the CI job; the import test (`app.test.js`, reads the source) and the output tests (`app-build.mjs`, need a build) | new `web/app/**`, `web/build-app.mjs`, `web/test/app.test.js`, `web/test/app-build.mjs`; `web/server.mjs`, `web/deploy/stage.mjs`, `web/test/stage.test.js`, `web/test/demo-site.mjs`, `.gitignore`, `.github/workflows/web.yml`, `web/README.md`, `web/deploy/README.md` |
 | **F2. A screen in the page** | appscreens.js, the keys, overlays, the `Page` object, the theme, texts.ts, `cm-locked`, the question component; app-check without its failure and offline parts | new `web/appscreens.js` (also in `PAGE_FILES`), `web/test/app-check.mjs`; `web/keyboard.js`, `web/loader.js`, `web/index.html`, `web/app/src/*`, `web/test/focus-check.mjs` |
 | **F3. Languages** | The wider search, the "no bare English" test | `web/test/i18n-strings.mjs`, `web/test/i18n.test.js`, `.claude/skills/web-languages/SKILL.md` |
-| **F4. Old tabs and offline** | sw.js, the copy of `appFiles`, `#update` before the engine, the three lines and their translations, their checks; a failed import in Safari's engine | `web/sw.js`, `web/loader.js`, `web/breadcrumb.js`, `web/appscreens.js`, `web/i18n-*.js`, `web/test/app-check.mjs` |
+| **F4. Old tabs and offline** | sw.js, `keepAppFiles` and what a new release keeps, `#update` before the engine, the three lines and their translations, their checks; a failed import in Safari's engine | `web/sw.js`, `web/loader.js`, `web/breadcrumb.js`, `web/appscreens.js`, `web/i18n-*.js`, `web/test/app-check.mjs` |
 | **F5. Budget** | the size test, app-measure.mjs, the skill's list of checks | new `web/test/app-size.mjs`, `web/test/app-measure.mjs`; `.github/workflows/web.yml`, `.claude/skills/web-checks/SKILL.md` |
 
 F1, then F2, then F3, F4 and F5 in any order. Each is a reviewed branch. Players notice none of them: the build they get has no screen yet. Until F4, `onFail` only writes to the log. Because F2 changes who gets the keys, it runs page-check, focus-check, editor-check and online-check as well.
