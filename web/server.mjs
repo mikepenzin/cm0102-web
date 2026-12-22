@@ -414,6 +414,12 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     || (req.method === 'PUT' && path === '/api/admin/errors') || (req.method === 'GET' && path === '/api/admin/online-running'))) {
     req.resume(); json(res, 403, { error: 'the support token reads the error reports, sets their state and reads the online-running count only' }); return;
   }
+  // An administrator's address (who set a state) goes to the admin page of a signed-in one only: not to a token, nor to the
+  // admin MCP (admin-tools.mjs panelApi), which get 'admin'.
+  const forPage = Boolean(user) && !bearer && req.panelReadOnly !== true;
+  const byOf = (list) => list?.map((h) => (String(h.by ?? '').includes('@') ? { ...h, by: 'admin' } : h));
+  const reportsFor = (list) => (forPage ? list : list.map((r) => (r.past ? { ...r, past: byOf(r.past) } : r)));
+  const causesFor = (list) => (forPage ? list : list.map((c) => ({ ...c, history: byOf(c.history) })));
   if (!admin && !support) { req.resume(); json(res, user || bearer ? 403 : 401, { error: user || bearer ? 'not an admin' : 'not signed in' }); return; }
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
@@ -449,6 +455,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
   }
   if (path === '/api/admin/stats' && req.method === 'GET') {
     const sum = await stats.summary();
+    sum.reports = reportsFor(sum.reports);
+    sum.causes = causesFor(sum.causes);
     sum.people = sum.people.map((p) => ({ ...p }));              // copies: the plans below are not statistics
     sum.accountsOn = Boolean(cloud?.planOfSub);
     // Every signed-in account is listed, even one with no play record (not counted, or not played): what its account record holds
@@ -592,8 +600,8 @@ async function statsRoute(req, res, url, { stats, cloud, admins, adminToken, sup
     if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1 && limit <= 200))) { json(res, 400, { error: 'a limit from 1 to 200' }); return; }
     const all = await stats.errorsList({ fresh: req.panelReadOnly === true });
     // ?causes=1: also the causes of all listed reports and the versions a fix can name.
-    const more = url.searchParams.get('causes') === '1' ? { causes: await stats.causes(all), versions: await stats.versionList() } : {};
-    await bigJson(req, res, { reports: all.filter((r) => want === null || r.state === want).slice(0, limit), ...more });
+    const more = url.searchParams.get('causes') === '1' ? { causes: causesFor(await stats.causes(all)), versions: await stats.versionList() } : {};
+    await bigJson(req, res, { reports: reportsFor(all.filter((r) => want === null || r.state === want).slice(0, limit)), ...more });
     return;
   }
   if (path === '/api/admin/report-answer') {

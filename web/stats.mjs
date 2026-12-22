@@ -41,7 +41,8 @@ export const SENT_A_PERSON_A_DAY = 20;            // reports a person may send a
 const SETTLE_MS = 5000;             // after a change of the states: a look whether an older server wrote over it
 const MAIN_MS = 30 * 60e3;          // the preview asks the main site for its version this often
 const BACK_NOTICE_DAYS = 7;         // a cause that came back longer ago gets no notice
-const AUTO_REPORTS_A_DAY = 20;      // automatic reports of one person stored a day, on this machine; more are only counted
+const AUTO_REPORTS_A_DAY = 20;      // automatic reports of one person and cause stored a day, on this machine; more are only counted
+const AUTO_IN_ALL_A_DAY = 60;       // and of one person, whatever the cause; the first of a cause is always stored
 const FILES_FOR_CAUSES = 24;        // report files read for the causes of old entries, a request of the list
 const MAX_OWN = 50;                 // of their own reports a player sees in Help
 const KEEP_CAUSES = 500;            // causes counted in the object, the last seen
@@ -241,7 +242,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   // under it, new each day; neither is written anywhere (privacy.html).
   const sentBy1 = { day: '', by: new Map(), salt: null };
   const sentDay = (t) => { if (sentBy1.day !== day(t)) { sentBy1.day = day(t); sentBy1.by.clear(); sentBy1.salt = randomBytes(32); } };
-  const autoToday = { day: '', by: new Map() };   // automatic reports stored today, a person (report), on this machine
+  const autoToday = { day: '', by: new Map() };   // automatic reports today, a person, and a person and cause (report), on this machine
 
   const ready = (async () => {
     if (!store) return;
@@ -389,11 +390,16 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     };
     const cause = causeOf(r);
     countCause(cause, day(t));
-    // A page that stops again and again sends a report each time: past AUTO_REPORTS_A_DAY it is counted, not stored.
+    // A page that stops again and again sends a report each time: past the limits it is counted, not stored, but a fixed
+    // cause opens all the same.
     if (autoToday.day !== day(t)) { autoToday.day = day(t); autoToday.by.clear(); }
-    const n = (autoToday.by.get(id) ?? 0) + 1;
-    autoToday.by.set(id, n);
-    if (n > AUTO_REPORTS_A_DAY) { counted(); return { key: null }; }
+    const had = (k) => autoToday.by.get(k) ?? 0, ofCause = `${id} ${cause.id}`;
+    if (had(ofCause) >= AUTO_REPORTS_A_DAY || (had(ofCause) && had(id) >= AUTO_IN_ALL_A_DAY)) {
+      counted();
+      await reopen([{ at: r.at, id, engine: r.engine, cause, ...releaseIn(body, r.where), ...tagged }]);
+      return { key: null };
+    }
+    for (const k of [id, ofCause]) autoToday.by.set(k, had(k) + 1);
     const key = `reports/${day(t)}/${t}-${Math.random().toString(36).slice(2, 8)}.json`;
     if (store) {
       try { await store.put(key, Buffer.from(JSON.stringify(r, null, 1))); } catch (e) { log(`stats: report not written: ${e.message}`); }
@@ -880,12 +886,17 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await causeOld();
     const [st, hist, records, versions, ans] = await Promise.all([fresh ? statesFile.fresh() : statesFile.read(), fresh ? historyFile.fresh() : historyFile.read(), fresh ? causesFile.fresh() : causesFile.read(), versionsFile.read(), answers(fresh)]);
     const chrome = crashOfStops(data.reports ?? []);
-    return (data.reports ?? []).map(({ cause, ...r }) => {
+    const rows = (data.reports ?? []).map(({ cause, ...r }) => {
       const c = cause ?? (({ needsLog, ...x }) => ({ ...x, waiting: true }))(causeOf(r));      // its file is read by a later request
       const { own, past } = ownState(Object.hasOwn(st, r.key) ? st[r.key] : null, Object.hasOwn(hist, r.key) ? hist[r.key] : []), record = c.known && Object.hasOwn(records, c.id) ? records[c.id] : null;
       return { ...r, cause: c, ...reportState(r, own, record, versions), ...(past.length ? { past } : {}), ...(ans[r.key] ? { answer: ans[r.key] } : {}),
         ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) };
     });
+    // Seen to be back, and not written down yet (another server took the report, or the write failed): now, or it would be
+    // Fixed again once the report has left the list.
+    const lost = rows.filter((r) => r.back && !decisionOf(records[r.cause.id]).reopened);
+    if (lost.length) await reopen(lost);
+    return rows;
   }
   // The causes of the listed reports, for the admin (causestate.mjs causeRows). list: an errorsList at hand.
   async function causes(list = null) {

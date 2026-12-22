@@ -349,18 +349,71 @@ test('the counts of causes: both machines\' parts, more than the list holds', as
   assert.deepEqual(await byCause(site(store).s), [['0x51cb90', 3, 'open']]);
 });
 
-test('a person\'s automatic reports: 20 a day are stored, the rest only counted; what people send stays listed', async () => {
+test('a person\'s automatic reports: 20 of one cause a day are stored, 60 in all, and always the first of a cause', async () => {
   const { s, store } = site();
+  const files = () => [...store.m.keys()].filter((k) => /^reports\/\d/.test(k)).length;
   const mine = await s.send({ anon: B, message: '', note: 'help', log: [], where: 'Help' }, null);
   for (let i = 0; i < 23; i++) await s.report(crash(), null);
-  assert.equal([...store.m.keys()].filter((k) => /^reports\/\d/.test(k)).length, 21);
-  assert.equal((await s.causes())[0].n, 23);
+  assert.equal(files(), 21);
+  assert.equal((await s.causes())[0].n, 23, 'the rest are counted');
+  // C254: another fault of the same person is seen.
+  assert.match((await s.report(crash('00401000'), null)).key, /^reports/);
+  assert.equal((await s.causes()).length, 2);
+  for (const a of ['00402000', '00403000', '00404000']) for (let i = 0; i < 20; i++) await s.report(crash(a), null);
+  assert.equal(files(), 1 + 60 + 1, '60 in all, and the first of the last cause');
+  assert.equal((await s.causes()).length, 5);
   assert.equal((await s.report(crash('0051cb90', 0, B), null)).key?.startsWith('reports/'), true, 'another person\'s is stored');
   for (let p = 0; p < 12; p++) for (let i = 0; i < 20; i++) await s.report(crash('0051cb90', 0, `${10000000 + p}-1234-4234-8234-123456789abc`), null);
   const list = await s.errorsList();
   assert.equal(list.filter((r) => !r.sent).length, 200);
   assert.ok(list.some((r) => r.key === mine.key), 'not pushed out by automatic ones');
   assert.ok((await s.summary()).reports.some((r) => r.key === mine.key), 'nor off the admin page');
+});
+
+test('a report that is only counted still opens a fixed cause (C254)', async () => {
+  const store = versionedStore(), clock = { h: 0 }, { s } = site(store, clock);
+  await s.noteVersion();
+  for (let i = 0; i < 20; i++) await s.report(crash(), null);
+  clock.h = 1; await s.setCause((await s.causes())[0].id, 'fixed', 'x', 'live');
+  clock.h = 2;
+  assert.equal((await s.report(crash(), null)).key, null);
+  const c = (await s.causes())[0];
+  assert.deepEqual([c.state, c.back], ['open', true]);
+});
+
+test('a cause seen to be back in the list is written down then, and stays so without the report (C255)', async () => {
+  const store = versionedStore(), clock = { h: 0 }, { s } = site(store, clock);
+  await s.noteVersion();
+  await s.report(crash(), null);
+  clock.h = 1; await s.setCause((await s.causes())[0].id, 'fixed', 'x', 'live');
+  await s.flush();
+  // The old server's report: no cause, no look at the fixes.
+  const at = new Date(T + 2 * H).toISOString(), body = crash('0051cb90', 0, B), key = `reports/2026-12-01/${T + 2 * H}-old.json`;
+  await store.put(key, Buffer.from(JSON.stringify({ at, id: `a:${B}`, message: body.message, engine: body.engine, where: 'fail', log: body.log })));
+  const d = JSON.parse(store.m.get('stats/stats.json'));
+  d.reports.unshift({ at, id: `a:${B}`, message: body.message, engine: body.engine, browser: 'x', key });
+  await store.put('stats/stats.json', Buffer.from(JSON.stringify(d)));
+  clock.h = 3;
+  const n = site(store, clock).s;                                              // a server that starts, before its first round
+  assert.equal((await n.errorsList()).find((r) => r.key === key).back, true);
+  const [record] = Object.values(JSON.parse(store.m.get('reports/causes.json')));
+  assert.equal(record.history.at(-1).auto, true);
+});
+
+test('fixed on the preview, then promoted: a live report opens the cause, however the fix was named (C251)', async () => {
+  for (const name of ['preview', '2'.repeat(12), eng(5)]) {
+    const store = versionedStore(), clock = { h: 0 };
+    const live = site(store, clock).s; await live.noteVersion();
+    await live.report(crash(), null); await live.flush();
+    clock.h = 5; const pre = site(store, clock, version(2, 5), { tag: { channel: 'preview' } }).s; await pre.noteVersion();
+    clock.h = 6; await pre.setCause((await pre.causes())[0].id, 'fixed', 'x', name);
+    clock.h = 7; await live.report(crash('0051cb90', 0, B), null);
+    assert.equal((await live.causes())[0].state, 'fixed', `${name}: before the promote, the old build`);
+    clock.h = 8; const promoted = site(store, clock, version(2, 5)).s; await promoted.noteVersion();
+    clock.h = 9; await promoted.report(crash('0051cb90', 5, B), null);       // no release in it: its engine tells
+    const c = (await promoted.causes())[0];
+    assert.deepEqual([c.state, c.back], ['open', true], name);
+  }
 });
 
 test('causes go 90 days after their last report and state', async () => {
@@ -397,6 +450,13 @@ test('the causes by route: the list, a state with a fix, for the admin and the s
     assert.equal((await ask(SUPPORT, '', { cause: causes[0].id, state: 'fixed', fixedIn: 'x' })).status, 400);
     assert.deepEqual(await (await ask(SUPPORT, '', { cause: causes[0].id, state: 'fixed', fixedIn: 'live' })).json(), { cause: causes[0].id, state: 'fixed', reports: 1 });
     assert.equal((await (await ask(ADMIN)).json()).reports[0].state, 'fixed');
+    // An administrator's address goes to the signed-in admin page only.
+    await s.setCause(causes[0].id, 'nofix', 'boss@example.org');
+    await s.setState((await s.errorsList())[0].key, 'claude', 'boss@example.org');
+    await s.setState((await s.errorsList())[0].key, 'fixed', 'boss@example.org');
+    const told = await (await ask(SUPPORT, '?causes=1')).text();
+    assert.doesNotMatch(told, /boss|example\.org/);
+    assert.match(told, /"by":"admin"/);
     assert.equal((await ask('another-token-of-16-chars', '', { cause: causes[0].id, state: 'open' })).status, 403);
   } finally { server.close(); rmSync(tmp, { recursive: true, force: true }); }
 });

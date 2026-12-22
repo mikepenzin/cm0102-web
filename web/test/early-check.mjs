@@ -528,6 +528,34 @@ try {
     check('Errors: a report from the version with the fix opens the cause again, marked', /Came back/.test(await causeText()) && await a.locator('#reports tr.rep', { hasText: 'Came back' }).count() === 1, await causeText());
     await a.locator(`${CAUSE} [data-group]`).click();
     check('Errors: and its history says so', /opened again by itself/.test(await a.textContent('[data-cause-history]')));
+    // "Reported again" (fixed, no version said): the cause is under Open, and a click shows the report to look at (C256).
+    const again = (id) => fetch(`${BASE}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA },
+      body: JSON.stringify({ anon: `11111111-2222-4333-8444-0000000000${id}`, message: 'The game stopped: RuntimeError: unreachable', where: 'fail', engine: 'jspi maaaaaaa', log: ['page: at f_00401000@https://site.example/x.wasm:wasm-function[1]:0x1'] }) });
+    const AGAIN = '[data-cause]:has-text("0x401000")';
+    await again('b1');
+    await a.reload();
+    await a.waitForSelector(AGAIN);
+    await a.locator(`${AGAIN} [data-group]`).click();
+    await a.locator('[data-cause-open]').click();
+    await a.selectOption('[data-cause-fix]', '');
+    await a.click('[data-cause-save]');
+    await a.waitForFunction(() => !document.querySelector('[data-cause-save]'));
+    await again('b2');
+    await a.reload();
+    await a.waitForSelector(AGAIN);
+    await a.locator(`${AGAIN} [data-group]`).click();
+    check('Errors: "Reported again" under Open: a click shows that report', await a.locator('#reports tr.rep').count() === 1 && /Reported again/.test(await a.textContent('#reports')), await a.textContent('#errors-status'));
+    await a.click('[data-clear="cause"]');
+    // The messages that come most, folded under the causes; a click filters by the exact text.
+    check('Errors: the messages that come most are there, folded', await a.locator('#messages-panel').isVisible() && !await a.locator('#messages [data-message]').first().isVisible());
+    await a.click('#messages-panel summary');
+    const most = a.locator('#messages [data-message]', { hasText: 'sudden stop' }).first();
+    const text = await most.locator('.text div').first().textContent();
+    await most.click();
+    const messages = await a.locator('#reports tr.rep a[data-report]').allTextContents();
+    check('Errors: a click on a message lists the reports with that text', messages.length > 0 && messages.every((m) => m === text), messages.join(' | '));
+    await shot(a, 'errors-messages');
+    await a.click('[data-clear="msg"]');
     await a.selectOption('#err-ckind', 'stop');
     check('Errors: the kind of cause filters the list and the causes', await a.locator('[data-cause]').count() === 1 && /Sudden stop/.test(await a.textContent('#groups')));
     await a.selectOption('#err-ckind', '');

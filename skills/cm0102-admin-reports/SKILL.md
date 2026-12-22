@@ -21,6 +21,8 @@ Check the player, delivery status and old state. Never substitute a cloud file f
 
 Require an explicit request and admin:write. Show the exact preview and expiry to the human. They must open the approval URL themselves and check the target. Never approve for them. Check `operation` and reread the record. If an outcome is uncertain, do not retry.
 
+While the live site still runs a version of before the causes, set states on the preview's admin page only: the older page shows later reports of a closed cause as Open, and an Open set there leaves no time.
+
 ## Example
 
 Preview closing two specified reports as fixed.
