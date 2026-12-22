@@ -6,7 +6,7 @@ Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
         [--jobs n] [--keep <folder>]
 
-Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, online, or all. Each check starts its games at the same time (--jobs, 3 by default) as
+Checks (CHECKS below): substitutes, squads, signings, nations, manager, marking, tactics, season, locked, online, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
 A whole season: --days 360. A minute or two for 60 days, a few minutes for a season.
@@ -261,6 +261,13 @@ ALL_ON = {"substitutes": "9_5", "european_squad_30": "on", "bigger_national_squa
           "manager_potential_200": "on", "marking_limit": "100"}
 
 
+def locked(o):
+    """Early access: a rule that is locked for this player runs at its default, whatever settings.txt says."""
+    g = play_all(o, {"locked": dict(options={"substitutes": "9_5", "marking_limit": "75"}, days=3,
+                                    env={"RECOMP_TEST_OPTION_LOCK": "substitutes,marking_limit"})})
+    return ends(g) + [("locked: a new game has no rules part", "bosman_rules.dat" not in g["locked"].parts, "")]
+
+
 def season(o):
     """Every rule on, with changing rules off and on (--days 360: a whole season)."""
     nations = ("England", "France", "Spain")
@@ -304,7 +311,7 @@ def online(o):
 
 
 CHECKS = {"substitutes": substitutes, "squads": squads, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
-          "tactics": tactics, "season": season,
+          "tactics": tactics, "season": season, "locked": locked,
           "online": online}
 
 
