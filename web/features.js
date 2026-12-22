@@ -89,7 +89,7 @@ export const FEATURES = [
     line: 'Compare Players sets a player at once, without the question. Off by default.' },
   { key: 'attribute-display', name: 'Option: show attributes as numbers, stars or hidden',
     title: 'Show attributes as', where: 'patches',
-    line: 'Attributes as one to five stars, or hidden for a harder game. Numbers by default.' },
+    line: 'Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values.' },
   { key: 'clear-future-line', name: 'Option: clear Future line',
     title: 'Clear Future line', where: 'patches',
     line: "A player's Future line about a team mate, drawn like the other lines. Off by default." },

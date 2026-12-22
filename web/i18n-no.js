@@ -1851,7 +1851,7 @@ export default {
   "Clear Future line": "Future-linje uten stripe",
   "More offer amounts": "Flere beløp for bud",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players velger en spiller med en gang, uten å spørre. Av som standard.",
-  "Attributes as one to five stars, or hidden for a harder game. Numbers by default.": "Egenskaper som én til fem stjerner, eller skjult for et vanskeligere spill. Tall som standard.",
+  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values.": "Egenskaper som én til fem stjerner, eller skjult for et vanskeligere spill. Tall som standard. Tropp beholder tallene, og lister sorteres fortsatt etter verdiene.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "En spillers Future-linje om en lagkamerat ser ut som de andre linjene. Av som standard.",
   "Bids up to 175m, and the same long list for an asking price. Off by default.": "Bud på opptil 175 mill. og den samme lange listen for prisantydningen. Av som standard.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players i en spillers Action-meny velger ham med en gang",

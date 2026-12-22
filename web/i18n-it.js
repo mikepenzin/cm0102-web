@@ -1851,7 +1851,7 @@ export default {
   "Clear Future line": "Riga Future senza fascia",
   "More offer amounts": "Più importi per le offerte",
   "Compare Players sets a player at once, without the question. Off by default.": "Compare Players sceglie subito il giocatore, senza chiedere. Disattivato per impostazione predefinita.",
-  "Attributes as one to five stars, or hidden for a harder game. Numbers by default.": "Attributi da una a cinque stelle, o nascosti per un gioco più difficile. Numeri per impostazione predefinita.",
+  "Attributes as one to five stars, or hidden for a harder game. Numbers by default. Squad Hub keeps its numbers, and lists still sort by the values.": "Attributi da una a cinque stelle, o nascosti per un gioco più difficile. Numeri per impostazione predefinita. La Rosa mantiene i numeri, e le liste si ordinano ancora in base ai valori.",
   "A player's Future line about a team mate, drawn like the other lines. Off by default.": "La riga Future di un giocatore su un compagno, uguale alle altre. Disattivato per impostazione predefinita.",
   "Bids up to 175m, and the same long list for an asking price. Off by default.": "Offerte fino a 175 mln e la stessa lista lunga per il prezzo richiesto. Disattivato per impostazione predefinita.",
   "Compare Players in a player's Action menu sets him at once": "Compare Players, nel menu Action di un giocatore, lo sceglie subito",
