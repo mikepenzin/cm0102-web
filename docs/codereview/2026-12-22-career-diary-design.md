@@ -53,6 +53,17 @@ in the same slice, or first.
   measurement on a real one is written down, through the page's own `readBlob` and counting the whole tab. Put the
   measuring script and its stand-in saves on the branch.
 
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken, all four. Section 3, "When the page reads by itself", now has them as rules 1 to 4: `storedFirst` before each
+read, and on an iPhone or iPad no look at a save that is not in the browser's storage; the page asks `crumbs.saving()`
+four times a second during a look and ends the worker when a save begins; one queue (`web/lookqueue.js`) for the
+ledger's and the diary's looks; an iPhone or iPad reads only finishes, tables and league titles until a measurement on a
+real one is written down. League titles are in because rule 1 of C230 needs no fixtures.
+The year ledger's look moves to the new reader in S3, as you ask; S3 checks that it records the same.
+The scripts are in docs/research/2026-12-22-career-diary-measure/. The stand-in saves are not (up to 510 MB): gen.mjs
+makes them. Its README says what the numbers leave out. Tests in S3.
+
 ## C230: a trophy moves to the next season when that season's edition ended in the same year; the diary then keeps it twice
 
 - Where: web/career.js:220-251 (`trophies`, on main today) and lines 158-165 of the design ("One exception makes
@@ -82,6 +93,15 @@ in the same slice, or first.
   other finalist. For a league, take the season whose finish (kind 10) the row belongs to. Fix it in `career.js` and
   build the new reader to the fixed one. Test: the two cases above, read one and two seasons later, give the same answer.
 
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken. Section 1, "Which season a trophy belongs to": the league's own row goes by the season's finish, any other by the run
+whose last match was against the other finalist, with the tie-breaks. It is fixed in `career.js` first, in S2, and the new
+reader follows it. Your two cases are its tests.
+One change beyond your fix: a key of `res` is now a hash of the club's matches in the season, not of the trophies worked
+out from them. So a trophy placed wrongly can no longer make a false second entry. A trophy that still can't be placed is
+left out and logged, and S2 counts them on a real save.
+
 ## C231: opening a career reads all its players beside the running game, up to 181 MB, and on an iPhone nothing asks first
 
 - Where: lines 276 and 290-292.
@@ -93,6 +113,13 @@ in the same slice, or first.
 - Fix: a limit for this read too. On an iPhone or iPad with the game running, show the career from what is kept and make
   the read a button, with "Save your game first" as the data-set box says it. Or read a few seasons at a time and keep
   each part before the next. S2 measures this read on the phone as well.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken, both ways. On an iPhone or iPad with the game running, results and players are read only after a button, with "Save
+your game first" (mockup iphone15/ask.png). Everywhere, three seasons at a time, each part kept before the next. A save of
+the game ends the read. S2 measures it on a phone; how much less three at a time holds is not measured yet, and the
+design says so.
 
 ## C232: the Club Legends' 14 days start on the preview, not on the live site
 
@@ -107,6 +134,12 @@ in the same slice, or first.
 - Fix: write it as a step of the release: at the live deploy the owner sets the day on the admin page's Early access tab
   (live day + 14). Or the preview's server does not write days for keys it sees first. The skill `early-access` says "on
   the live site", so the second also makes that true for every other feature.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken. The orchestrator has given the server's part to the deletion session. The design (section 9) now says that the 14
+days run from the live deploy, and has a step for the release: read the day of `career-diary` on the admin page after the
+deploy, and set live day + 14 if it is not that. This does not claim that the server's part is done.
 
 ## C233: a note written while its career goes up to the cloud can stay on one device, or be overwritten there
 
@@ -124,6 +157,12 @@ in the same slice, or first.
   value). Also say what a sync does when the cloud has no object for a career that has an `etag` here (Cloud Saves ended
   and came back): it goes up as new. Tests for S3: a note during a PUT, a note during a look, a career gone from the cloud.
 
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken. Section 1, "One way to change a career": read, merge and write in one IndexedDB transaction, never from a copy held
+across a wait. `dirty` is replaced by a counter `rev`, and `sent`, the `rev` that went up. A career with an `etag` here and
+none in the cloud goes up as new. The three tests are in S3.
+
 ## C234: a second removal does nothing when the two devices' clocks differ
 
 - Where: lines 134, 187 and 364 (removed while `gone > life`; `life` is "now, and later than `gone`").
@@ -132,6 +171,11 @@ in the same slice, or first.
   so the career and its notes stay, on both devices and in the cloud, after the player confirmed the removal.
 - Severity: P3 (rare, but a removal of private notes that fails without a word).
 - Fix: `gone = max(now, life + 1)`, and the same for a note's `at` over the one it replaces. Test in S1.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken. `gone = max(now, life + 1)`, `life = max(now, gone + 1)`, and a note's `at` is at least 1 above the one it replaces.
+Test in S1, with clocks an hour apart.
 
 ## C235: a career brought back on one device loses the seasons only another device has
 
@@ -144,6 +188,12 @@ in the same slice, or first.
 - Severity: P3.
 - Fix: when a sync raises a career's `life`, drop the `looked` marks of the saves that hold it, so the next look reads
   them. Test in S3 with two devices.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken. When a sync raises a career's `life`, the device drops the `looked` marks of the saves that hold it. For the note
+written on B after it was brought back there too, the merge rule changed: only a copy whose `life` is below the merged `gone`
+is dropped. Two copies both brought back after the removal are joined, so that note stays. Test in S3 with two devices.
 
 ## C236: after a second end of Cloud Saves nothing is ever deleted; and removed careers alone need a deletion too
 
@@ -159,6 +209,11 @@ in the same slice, or first.
 - Fix: in S0, remove the record when the account has Cloud Saves again, `deleted` or not. Delete lone tombstones at the
   second look. Tests: the run above; an account with tombstones only.
 
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken, both in S0: the `cloudend` record goes whenever the account has Cloud Saves again, `deleted` or not; tombstones alone
+are deleted at the second look, without an email. Both tests are in S0's row.
+
 ## C237: a career that goes up while the account is deleted stays in the store
 
 - Where: section 1's PUT and section 6, "Deleting the account".
@@ -168,6 +223,12 @@ in the same slice, or first.
   shares.mjs:175-182 guards the same case with `hasAccount` after the write.
 - Severity: P3 (a narrow window, but the notes are the player's own words). Read from the code, not run.
 - Fix: S3 checks `hasAccount` after the write and deletes the object if the account is gone. Test as shares.test.js.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken, with one step more. `hasAccount` after the write is not enough by itself: `deleteAccount` (cloud.mjs) drops the cloud
+files before it deletes the account's record, so a write between the two still finds an account. So `deletionSteps` also
+empties `careers/<sub>/` once more after the record is gone (S0), and the PUT checks after its write (S3). Tests in both.
 
 ## C238: the privacy text promises more than the design does
 
@@ -188,6 +249,14 @@ in the same slice, or first.
 - Fix: correct the words to say these things. For 1, also decide whether a browser clears an account's diary when it
   learns that the account was deleted.
 
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken, all six; the text is new and says each of them. For 1, my call: `GET /api/careers` answers `since`, the day the account
+was made. A browser whose diary has another `since` clears it before it sends anything, so deleted careers never come back
+up. A browser that never signs in again keeps its copy until its data is cleared, and the text says that.
+The text also says that clearing the site's data removes the saved games too. The owner sees the words again before the
+live site.
+
 ## C239: a season whose table has a gap is never kept, and the career never listed
 
 - Where: lines 167-169 ("When a season is first stored").
@@ -199,6 +268,11 @@ in the same slice, or first.
 - Fix: wait only until the season is settled. Then store it with the table as it is, or with the second mark the design
   already has (finish, club, league, place, the club's own row), and log it. S2 runs the rule over every league of a
   real save of several seasons, also those with groups or a split.
+
+### Fix agent answer
+In the design at 07265f31 (claude/career-diary-design). No product code yet, so the test is named there for the slice.
+Taken as you put it: the look waits for a whole table only until the season is settled, then stores it with the table as it
+is, and logs it. S2 runs the rule over every league of a real save.
 
 ## Small points for the builders (no answer needed)
 
@@ -216,6 +290,11 @@ in the same slice, or first.
   design says so in passing; the owner may want to know it.
 - `draw.mjs` `filesBefore` also lists an account's cloud files. It asks about prizes from before December 2026 only, so
   careers need no place there.
+
+### Fix agent note on the small points
+Taken into the design at 07265f31: a server refuses a `v` above its own; tie-breaks for `up`, `pr`, a name and a note's `at`; a
+deleted note settles `alt`; *missing* below 0 is not certain. Counting tombstones stays with the builders. The limit of 100
+shares is passed to the orchestrator for the owner.
 
 ## What can a player no longer see or do?
 
