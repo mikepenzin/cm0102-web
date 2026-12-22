@@ -1077,6 +1077,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `board-allows-any-fee` | Settings, Patches row; the game: a deal above what the board allows goes through | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/board_veto_run.py` ("on: the same check lets the deal go through"; start.sav) |
 | `compare-without-asking` | Settings, Patches row; the game: Compare Players in a player's Action menu sets him at once, without the question | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases compare` (start.sav) |
 | `attribute-display` | Settings, Patches row; the game: attributes as stars, or hidden, on every screen of the game that shows their numbers | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases attributes` (start.sav) |
+| `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
 | `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
 | `contract-back` | Settings, Patches row; the game: a player you are buying keeps Offer Contract in his Action menu until he answers your contract, and it opens with your offer filled in | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/contract_back_run.py` ("on: Offer Contract is back", "on: the offer is updated"; start.sav) |
 | `quick-result-button` | Settings, Patches row (group Game); the game: the match screen's Quick Result button before kick off, there with the option on (the default), gone with it off | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/quick_result_option_run.py` ("on: the match screen has Quick Result", "off: no Quick Result"; start.sav) |
@@ -1557,6 +1558,7 @@ finances, Your manager's attributes, Hidden attributes column, All jobs together
 attributes (`chairman-attributes`), History appearances (`history-appearances`: Split, Total or League, docs/research/2026-12-07-history-appearances.md),
 Compare without asking (`compare-without-asking`, docs/research/2026-12-22-patch-screens-1.md with the next three),
 Show attributes as (`attribute-display`: Numbers, Stars or Hidden),
+Clear Future line (`clear-future-line`),
 More offer amounts (`more-offer-amounts`, in the group Transfers),
 Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the

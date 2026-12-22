@@ -42,7 +42,10 @@ start.sav (tests/fixtures, classic mode; Test Smoke at Arsenal, England's league
 - attributes, attributes-hidden: numbers against stars and against hidden (src/recomp_rt/win/columns.c, attr_display.h):
   Kanu's profile, Arsenal's squad list, training and the player search in their Attributes views. The log of the
   labels (RECOMP_COLOUR_LOG) has numbers off; on, no number at all.
+- future: Oleg Luzhny's Transfer tab (src/recomp_rt/win/future_line.c): "Thinks Patrick Vieira is an essential squad
+  member" on a dark band off, as the line under it on; nothing else of the screen changes.
 - attributes-compare-days, attributes-compare-hidden-days: the comparison of Kanu and Owen, and two game days.
+- compare-days, amounts-days, attributes-days, attributes-hidden-days, future-days: the same screens on and off, two game
   days, the same save (compare: the menu is opened and closed, nobody is chosen; amounts: the two screens without a list
   opened). The attributes ones open all their screens: a label's letters move the game's heap (attr_display.c).
 prematch.sav (tests/fixtures, classic mode, a 2025/26 database; the human manager Test Smoke at Alavés):
@@ -120,6 +123,9 @@ ATTRIBUTES = KANU + ["14000 dump {d}/profile.bmp", "14500 click 45 165", "16000 
                      "20500 click 163 263", "22500 dump {d}/squad.bmp", "23000 click 307 527", "25500 click 297 135",
                      "27000 click 290 179", "29000 dump {d}/training.bmp", "29500 click 360 573", "31500 click 45 165",
                      "33000 click 166 302", "36000 click 297 135", "37500 click 292 242", "39500 dump {d}/search.bmp"]
+LUZHNY = find_player("Luzhny", 208) + ["14000 click 582 97", "16500 dump {d}/future.bmp"]
+# The Future line of Luzhny that names Vieira, and the screen's rest.
+FUTURE_LINE = (250, 252, 782, 270)
 # name: (option, steps, game days or None[, save[, (value off, value on)]])
 CASES = {
     "finances": ("any_club_finances", FIND_CLUB + ["17000 dump {d}/menu.bmp", "17500 click 160 200", "19500 dump {d}/view.bmp",
@@ -165,6 +171,8 @@ CASES = {
                                 "start.sav", ("numbers", "stars")),
     "attributes-compare-hidden-days": ("attribute_display", COMPARE[:-1] + ["45500 click 360 573"] + days_from(48000), 2,
                                        "start.sav", ("numbers", "hidden")),
+    "future": ("clear_future_line", LUZHNY + ["17000 quit"], None, "start.sav"),
+    "future-days": ("clear_future_line", LUZHNY + ["17500 click 360 573"] + DAYS, 2, "start.sav"),
 }
 
 
@@ -328,6 +336,12 @@ def main(argv):
             if c in cases:
                 a, b = (right_of_side_bar(bmp(os.path.join(work, f"{c}-{x}", "compare.bmp"))) for x in ("off", "on"))
                 checks.append((f"{c}: the comparison shows it", a != b, ""))
+        if "future" in cases:
+            a, b = (bmp(os.path.join(work, f"future-{x}", "future.bmp")) for x in ("off", "on"))
+            light = [sum(im.crop((600, 252, 782, 270)).tobytes()) for im in (a, b)]
+            checks.append(("future: the line that names Vieira has no dark band on, and nothing else of the screen changes",
+                           light[1] > light[0] * 1.2 and blank(a, FUTURE_LINE).tobytes() == blank(b, FUTURE_LINE).tobytes(),
+                           str(light)))
         keep = os.environ.get("PATCH_OPTIONS_KEEP")
         if keep:
             import shutil

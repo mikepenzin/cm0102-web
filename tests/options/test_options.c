@@ -102,6 +102,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_MORE_OFFER_AMOUNTS) == 0);
     CHECK(options_enum(OPT_ATTRIBUTE_DISPLAY) == ATTR_NUMBERS && !strcmp(options_string(OPT_ATTRIBUTE_DISPLAY), "numbers"));
     CHECK(options_check(OPT_ATTRIBUTE_DISPLAY, "hidden") == 1 && options_check(OPT_ATTRIBUTE_DISPLAY, "on") == 0);
+    CHECK(options_bool(OPT_CLEAR_FUTURE_LINE) == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -188,6 +189,8 @@ int main(void)
     CHECK(strstr(get(), "more_offer_amounts = on adds 125, 150 and 175 million") != NULL);
     CHECK(strstr(get(), "\nattribute_display = numbers\n") != NULL);
     CHECK(strstr(get(), "attribute_display = stars shows attributes as one to five stars") != NULL);
+    CHECK(strstr(get(), "\nclear_future_line = off\n") != NULL);
+    CHECK(strstr(get(), "clear_future_line = on draws the line of a player's Future") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);

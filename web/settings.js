@@ -76,9 +76,12 @@ const GROUPS = () => [
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
     ['history_appearances', t('History appearances'), t('Player History: 10 (10), 20, or league only'),
       [['split', t('Starts (subs)')], ['total', t('Total')], ['league', t('League only')]], 'history-appearances'],
+    // Patches of the CM0102 Patcher community, made in our own code (docs/research/2026-12-22-patch-screens-1.md):
+    // compare_ask.c, attr_display.c, future_line.c; More offer amounts below is bid_list.c.
     ['compare_without_asking', t('Compare without asking'), t("Compare Players in a player's Action menu sets him at once"), null, 'compare-without-asking'],
     ['attribute_display', t('Show attributes as'), t('When a screen opens next'),
       [['numbers', t('Numbers')], ['stars', t('Stars')], ['hidden', t('Hidden')]], 'attribute-display'],
+    ['clear_future_line', t('Clear Future line'), t("A player's Transfer tab: the line that names a team mate"), null, 'clear-future-line'],
   ]],
   [t('Transfers'), [
     ['board_allows_any_fee', t('Board allows any fee'), t('Deals go through; board confidence still drops'), null, 'board-allows-any-fee'],

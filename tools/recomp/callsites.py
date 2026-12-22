@@ -120,6 +120,9 @@ CALL_SITES = {
     # popups of 0x8e9760; the two own club tests of the club info tab 0x460590; the sub-heading and the
     # International item of Job Information 0x6b0b10; the name of a row of the player search 0x808690; the commentary
     # step of the match screen input 0x71a240.
+    # The Future line that names a team mate (future_line.c): the link and the text box over it, in the Transfer tab
+    # 0x87dd80 (0x87f771..0x87f7ce).
+    "future_link": (0x87F799, 0x8040A0),
     "bid_amount": (0x8EC339, 0x55F990),
     # The Asking Price popup of Set Transfer Status 0x8f6a10, the same ten amounts (0x8f757b..0x8f7604; bid_list.c).
     "price_amount": (0x8F75FA, 0x55F990),

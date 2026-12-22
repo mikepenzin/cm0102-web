@@ -490,6 +490,10 @@ _Avoid_: quick comparison, comparison prompt
 How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers.
 _Avoid_: blind mode, star mode
 
+**Clear Future line**:
+Option `clear_future_line`: on a player's Transfer tab, the Future line that names a team mate is drawn like the other lines, without its darker band. Off by default.
+_Avoid_: transparent line
+
 **More offer amounts**:
 Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
 _Avoid_: offer drop-down
