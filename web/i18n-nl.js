@@ -1846,4 +1846,11 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Wacht op stap 2: je uitnodiging verstuurd (Kopiëren of Delen).",
   "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
+  "The careers of your diary download in one file.": "De carrières van je dagboek download je als één bestand.",
+  "The careers in the cloud did not load.": "De carrières in de cloud zijn niet geladen.",
+  "{n} career of your diary is still in the cloud: download it to keep it.": {"one":"{n} carrière van je dagboek staat nog in de cloud: download hem om hem te bewaren.","other":"{n} carrières van je dagboek staan nog in de cloud: download ze om ze te bewaren."},
+  "{n} career, as one file": {"one":"{n} carrière, als één bestand","other":"{n} carrières, als één bestand"},
+  "The careers of your diary are in the cloud until then too: Account downloads them in one file. The ones in your browsers stay as they are.": "De carrières van je dagboek staan tot dan ook in de cloud: Account downloadt ze als één bestand. Die in je browsers blijven zoals ze zijn.",
+  "The careers of your diary download from Account in one file. The ones in your browsers stay as they are.": "De carrières van je dagboek download je via Account als één bestand. Die in je browsers blijven zoals ze zijn.",
+  "{n} career of your diary": {"one":"{n} carrière van je dagboek","other":"{n} carrières van je dagboek"},
 };

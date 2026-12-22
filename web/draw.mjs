@@ -24,6 +24,7 @@
 // for Club Legend already.
 import { createHash, randomInt } from 'node:crypto';
 import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
+import { careersCount } from './careerfiles.mjs';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
 
 export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
@@ -298,6 +299,9 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       const plan = await cloud.planOfSub(p.sub).catch((err) => { log(`draw: the plan of ${p.sub} not read: ${err.message}`); return undefined; });
       if (plan === undefined || plan?.readFailed) continue;
       const own = plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
+      // The careers of the diary that go with the cloud saves: named. Not read: the next hour, as the plan.
+      const careers = own ? 0 : await careersCount(s3, p.sub).catch((err) => { log(`draw: the careers of ${p.sub} not read: ${err.message}`); return null; });
+      if (careers === null) continue;
       // An award under the original rules (originalTerms): the email and the schedule of 505b650f. No deleteAfter, so the draw
       // never deletes; the cloud saves are kept until the prize end + 1 year, the day the email names (none for a winner
       // who pays: they stay with the membership), then the rule for every account (cloudend.mjs) tells first.
@@ -305,7 +309,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
         const keep = new Date(p.until);
         keep.setUTCFullYear(keep.getUTCFullYear() + 1);
         const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
-          surely: false, own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+          surely: false, own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
         if (!sent) continue;
         await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter: null, terms: 'original',
           ...(own ? {} : { keepUntil: keep.toISOString() }) }), { type: 'application/json' });
@@ -316,7 +320,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       const deleteAfter = own ? null : deleteAfterOf(now(), p.until);
       // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
       const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: deleteAfter ? dayText(deleteAfter, lang) : '',
-        own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+        own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
       if (!sent) continue;
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter }), { type: 'application/json' });
       done.push({ reminded: p.sub });
