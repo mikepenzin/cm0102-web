@@ -497,14 +497,14 @@ account's paid level, so its renewals and its end follow, as an own one's do (a 
 membership (a second is refused with 409, naming the first), one membership per account (a new link replaces it);
 Unlink takes it away. The 6-hourly sweep keeps a linked record that is over; deleting the account removes its link and
 keeps the membership record (and, as for its own, refuses while a linked membership renews). Overview: what to look
-at (reports sent by players, reports in the last 24 hours, a message that comes again, databases with no picture), the
+at (reports sent by players, reports in the last 24 hours, a cause that comes again or came back after its fix, databases with no picture), the
 totals (people, accounts and anonymous, active today, in 7 and 30 days, hours played, saves, older copies, data sets,
 errors) and four charts of the last 7, 30 or 90 days (people active a day, hours played, new people, error reports),
 each against the days before. People: 50 at a time, searchable, sortable, with filters (accounts, anonymous, Cloud
 Saves, with errors, seen in 7 days); a row opens its details. Every signed-in account is listed: one with no play record (not counted, or not played since)
 comes from its account record (`cloud.accounts()`), marked "no play recorded", with its email, name, sign-up and last
 sign-in. A search whose matches the chosen filter leaves out says so, with Show all matches. Error reports follow the
-account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: the messages that come most, then each
+account's statistics answer, as beats do: `on` needs no browser id, `off` is dropped. Error reports: their causes (Causes of error reports, below), then each
 report; a report opens with its log, and Copy report, Copy log only and Download .txt (Copy in the list copies it
 without opening). Each report has its state (Open, Fixed, No fix, No need to fix, Feature request, Ask Claude); several
 are set at once by ticking them (the box in the table's head, or Select all shown, ticks all that show), choosing a
@@ -537,7 +537,7 @@ with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
-save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count), `GET /api/admin/report-save?key=` (the
+save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
 save of an error report, for one the player did not send a save with: the cloud save of the report's own account that the
 report names (`play`: the name of the save in play, which the page adds to each automatic report of a signed-in player, stats.js; a plain save name
 or nothing, stats.mjs), else the one that account saved last at or before the report; as gzip, its name in `X-Save-Name`
@@ -552,8 +552,8 @@ the message that closes the investigation, before the report's state is set (pri
 deleted afterwards") and `PUT /api/admin/errors`
 `{ key, state }`. Any other admin route answers 403 to it. **A report's state**: open (until someone sets another), fixed,
 nofix (no fix), notneeded (no need to fix) feature (a feature request, not an error) or claude (Ask Claude: for a developer's session to look into; the
-others it leaves alone), in `reports/states.json` with who set it and when (a change is refused, 503, when that file cannot be read, rather than
-write over it; a state goes with its report after 90 days); the Errors tab has a
+others it leaves alone), in `reports/states.json` with who set it and when and its last ten states (a change is refused, 503, when that file cannot be read, rather than
+write over it; two machines at once lose none: `sharedfile.mjs`; a state goes with its report after 90 days); the Errors tab has a
 State select on each row and shows the open ones first (its chips: Open, Fixed, No fix, No need to fix, Feature request, Ask Claude, Any state), and the
 tab's count and the Overview count open reports only. Set it with
 `fly secrets set CM_SUPPORT_TOKEN=...`; unset, there is none. Such an account has an Admin panel button in
@@ -562,6 +562,30 @@ table's Cloud Saves column shows each account's plan (free, paid until a day, gi
 server list) and gives Cloud Saves to an account, or takes a gift back (`POST /api/admin/cloud`, Cloud saves below). Settings, Options turns them off for a browser
 (localStorage `cm0102-stats` = `off`). `CM_STATS=optout`: on until the player turns them off, with no question (not for
 players in the EU, whose consent rules want the question); `CM_STATS=off`: none. Without a bucket they stay in memory only. The privacy page says what is collected.
+
+**Causes of error reports (`causes.mjs`, `causestate.mjs`, `stats.mjs` `setCause`; 22 December 2026).** Reports of one
+fault are one cause, however their text varies: the original's error box by file and line; a crash by its kind and the
+first game function of the stack (`f_<address>`, the same name in both engines, so JSPI and Asyncify have one cause); a bad
+call by the address it came from; memory (the game's heap, the browser, the build's heap); a page error by its text
+without names, files and numbers, and its place. Sudden stops, a crash with no address in its log and an end with no
+reason are classes, not causes: they may be several faults, so they take no state as a whole. A report from Help is on
+its own; one sent from the error box joins its cause. A report gets its cause when it comes; one listed before gets it when
+an admin asks for the list, from its message or its file (24 files a request at most), once. Change the rules: raise
+`CAUSE_RULES`, and the list's entries are done again the same way (a cause whose id changes starts without a state).
+
+*A state for a cause* goes to its reports and to those that come later; the newest decision wins, a report's own or its
+cause's. `PUT /api/admin/errors { cause, state, fixedIn?, key? }`, for the admin and the support token; in
+`reports/causes.json` with its last ten states. `fixedIn`, with fixed: `live` (what this server runs), `next`, or a release
+or engine version of `reports/versions.json`, where each server writes at its start what it runs and when it was first
+seen, live and on the preview apart. A later report from a version **with** the fix opens the cause again by itself ("Came
+back"); from one **without** it (an old tab) it is Fixed like the others; when it **cannot be told** (no version said, an
+engine that ran before and after the fix) it stays Fixed, marked "Reported again", and the cause still shows under Open. Automatic
+reports say their engine, not the page's release, so a fix in the page alone cannot be told from them.
+
+*Counts* are by day in `stats.json` (90 days, 500 causes), so they hold more than the list: the last 200 automatic and the
+last 200 sent reports. One person's automatic reports past 20 a day (on a machine) are counted, not stored. Labels hold a
+sender's words, so the admin MCP has them under `untrusted`. Tests: `causes.test.js`, `causestate.test.js`,
+`sharedfile.test.js`, `reportcauses.test.js`, admin-mcp.test.js, early-check.mjs ("Errors: the causes").
 
 **Send to the developer (`report.js`).** The error box, a message of Saved games that says something went wrong (a
 refused upload, a download that failed), and Help (Something wrong?) have Send to the developer. After a refused upload

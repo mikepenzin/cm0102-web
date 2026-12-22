@@ -141,6 +141,8 @@ Navigation, expansion, selection and clipboard actions use returned IDs and data
 |C129|Backgrounds|renderBackgrounds|view thumbnails|indexed image lookup|panel_image|admin:read|panel thumbnails|G11 row assertions: library metadata L1412, L1413; panel thumbnails L505|Verified|
 |C130|Draw|loadDraw|rules link|draw-rules|draw|admin:read|opening and bulk|opening and bulk safety L524|Verified|
 |C131|Draw|loadDraw|paying winner count|draw|draw|admin:read|databases, backgrounds|G11 row assertions: draw eligibility L1489|Verified|
+|C132|Errors|saveCause|state of a whole cause|errors|set_states|admin:write + confirmation|SDK integration|SDK integration through real panel services|Verified|
+|C133|Errors|causeHtml|causes, marks and history|stats + errors|investigate|admin:read|SDK integration|SDK integration through real panel services|Verified|
 
 ## Audit result
 
@@ -150,13 +152,13 @@ Navigation, expansion, selection and clipboard actions use returned IDs and data
 |Insights|12|12|0|0|0|insights|
 |People|17|17|0|0|0|people, gift, backups, restore|
 |Members|8|8|0|0|0|members, link_member|
-|Errors|33|33|0|0|0|investigate, report, attachment, online, set_states, answer, operation|
+|Errors|35|35|0|0|0|investigate, report, attachment, online, set_states, answer, operation|
 |Library|13|13|0|0|0|databases, database, upload, panel_image|
 |Backgrounds|12|12|0|0|0|backgrounds, background, upload, panel_image|
 |Early|6|6|0|0|0|early, opening|
 |Draw|13|13|0|0|0|draw, draw_action|
 
-Mapped: 131. Verified: 131. Partial: 0. Missing: 0. Blocked: 0.
+Mapped: 133. Verified: 133. Partial: 0. Missing: 0. Blocked: 0.
 
 Before the G11 assertions (the tests named `G11 row assertions:`), 63 rows were verified, 40 partial and 28 missing. A recheck of the nine tabs in admin.html found no user-visible capability without a row. All 131 rows reference available tools. The registry has 25 names, including 14 with read-only access. The approval status lookup and temporary file handles are shared facilities. C073 uses a stubbed relay answer. C071 and C072 use a stubbed store and cloud save stream.
 

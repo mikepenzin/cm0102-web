@@ -492,6 +492,48 @@ try {
     const counts = (await a.textContent('#crash-counts')).replace(/\s+/g, ' ');
     check('Errors: the counts of Chrome\'s reports by reason', await a.isVisible('#crash-panel') && /Crash, out of memory ×1/.test(counts), counts);
     await shot(a, 'errors-crash');
+    // The causes: a crash in Chrome's words and in Firefox's, at one address, is one cause; its state, with the version of the
+    // fix, goes to its reports; an old tab does not open it again, a page of the fixed version does.
+    const CAUSE = '[data-cause]:has-text("0x51cb90")';
+    const stopped = (said, engine, id) => fetch(`${BASE}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA },
+      body: JSON.stringify({ anon: `11111111-2222-4333-8444-0000000000${id}`, message: `The game stopped: RuntimeError: ${said}`, where: 'fail', engine, log: ['page: at f_0051cb90@https://site.example/x.wasm:wasm-function[1]:0x1'] }) });
+    await stopped('memory access out of bounds', 'jspi maaaaaaa', 'b1');
+    await stopped('index out of bounds', 'jspi maaaaaaa', 'b2');
+    await a.reload();
+    await a.waitForSelector(CAUSE);
+    const causeText = async () => (await a.locator(CAUSE).textContent()).replace(/\s+/g, ' ');
+    check('Errors: the causes: two wordings of one crash are one cause, with its count and people', /×2/.test(await causeText()) && /2 people/.test(await causeText()), await causeText());
+    await a.locator('[data-cause]:has-text("Sudden stop") [data-group]').click();
+    check('Errors: sudden stops have no known cause, so no state for all', /No cause is known/.test(await a.textContent('#groups')) && await a.locator('[data-cause-open]').count() === 0);
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: a click on a cause lists its reports only', await a.locator('#reports tr.rep').count() === 2);
+    await a.locator('[data-cause-open]').click();
+    await a.selectOption('[data-cause-fix]', 'live');
+    await a.click('#refresh');
+    await a.waitForTimeout(500);
+    check('Errors: a refresh keeps what the admin chose for the cause', await a.inputValue('[data-cause-fix]') === 'live');
+    await shot(a, 'errors-cause');
+    await a.click('[data-cause-save]');
+    await a.waitForFunction(() => !document.querySelector('[data-cause-save]'));
+    await stopped('memory access out of bounds', 'jspi maaaaaaa', 'b1');
+    await a.reload();
+    await a.waitForSelector('#err-states [data-es="fixed"]');
+    check('Errors: fixed: the cause left Open, an old tab\'s report too', await a.locator(CAUSE).count() === 0 && await a.locator('#reports tr.rep', { hasText: 'out of bounds' }).count() === 0);
+    await a.click('#err-states [data-es="fixed"]');
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: under Fixed with its three reports and its history', await a.locator('#reports tr.rep').count() === 3 && /Fixed in demo/.test(await a.textContent('[data-cause-history]')), await a.textContent('[data-cause-history]').catch(() => 'none'));
+    await stopped('memory access out of bounds', 'jspi mbbbbbbb', 'b2');
+    await a.reload();
+    await a.waitForSelector(CAUSE);
+    check('Errors: a report from the version with the fix opens the cause again, marked', /Came back/.test(await causeText()) && await a.locator('#reports tr.rep', { hasText: 'Came back' }).count() === 1, await causeText());
+    await a.locator(`${CAUSE} [data-group]`).click();
+    check('Errors: and its history says so', /opened again by itself/.test(await a.textContent('[data-cause-history]')));
+    await a.selectOption('#err-ckind', 'stop');
+    check('Errors: the kind of cause filters the list and the causes', await a.locator('[data-cause]').count() === 1 && /Sudden stop/.test(await a.textContent('#groups')));
+    await a.selectOption('#err-ckind', '');
+    await shot(a, 'errors-back');
+    await a.goto(`${BASE}/admin#overview`);
+    check('Overview: a fixed cause that came back is something to look at', /A fixed cause came back/.test(await a.textContent('#view-overview')));
     await c.close();
   }
 

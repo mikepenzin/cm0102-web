@@ -755,6 +755,28 @@ test('SDK integration through real panel services and fake S3: content, reports,
   });
   await apply(f, 'set_states', { keys: [key], state: 'fixed' });
   await apply(f, 'answer', { key, text: 'Repaired' });
+  // A whole cause: only through the same preview and approval; its label is a sender's text.
+  const stopped = { sent: true, message: 'The game stopped: RuntimeError: unreachable', log: ['page: at f_0051cb90@x.wasm:wasm-function[1]:0x1'] };
+  await stats.send(stopped, { sub: '11' });
+  await stats.send({ message: 'sudden stop: x', where: 'x' }, { sub: '11' });
+  const { causes } = await f.call('investigate', {}),
+    crash = causes.find((c) => c.kind === 'crash'),
+    stop = causes.find((c) => c.kind === 'stop');
+  assert.match(crash.untrusted.label, /0x51cb90/);
+  assert.equal(crash.label, undefined);
+  assert.equal((await f.call('set_states', { cause: crash.id, state: 'claude' })).current.untrusted.label, crash.untrusted.label);
+  assert.deepEqual(await apply(f, 'set_states', { cause: crash.id, state: 'claude' }), { cause: crash.id, state: 'claude', reports: 1 });
+  await stats.send(stopped, { sub: '11' });
+  const later = await f.call('investigate', { cause: crash.id });
+  assert.deepEqual(later.items.map((r) => r.state), ['claude', 'claude']);
+  for (const bad of [
+    { cause: stop.id, state: 'fixed' },
+    { cause: crash.id, keys: [key], state: 'fixed' },
+    { state: 'fixed' },
+    { cause: crash.id, state: 'open', fixedIn: 'live' },
+    { cause: '0'.repeat(16), state: 'fixed' },
+  ])
+    assert.ok((await f.client.callTool({ name: 'set_states', arguments: bad })).isError, JSON.stringify(bad));
   const r = await f.call('report', { key });
   assert.equal(r.answer.text, 'Repaired');
   assert.equal(r.state, 'fixed');

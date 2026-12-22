@@ -54,10 +54,26 @@ export function actions(api, upload, progress, now) {
       apply: (a) => api('backups', 'POST', a),
     },
     set_states: {
-      schema: { keys: z.array(reportKey).min(1).max(100), state: z.enum(REPORT_STATES) },
-      effect: 'Change the listed reports only. Review saved and failed keys before retrying.',
-      current: (a) => reports([...new Set(a.keys)]),
-      apply: (a) => api('errors', 'PUT', { keys: [...new Set(a.keys)], state: a.state }),
+      schema: {
+        keys: z.array(reportKey).min(1).max(100).optional(),
+        cause: z.string().regex(/^[0-9a-f]{16}$/).optional(),
+        state: z.enum(REPORT_STATES),
+        fixedIn: z.string().regex(/^(live|next|[0-9a-z]{6,12})$/).optional(),
+      },
+      effect:
+        'With keys: change the listed reports only; review saved and failed keys before retrying. With cause (an id of investigate causes, known true): change all its reports and those that come later. fixedIn, with cause and fixed: live (the version that runs now), next, or a release or engine version of investigate versions; a report from a version with the fix then opens the cause again.',
+      async current(a) {
+        if (Boolean(a.keys) === Boolean(a.cause) || (a.fixedIn && (!a.cause || a.state !== 'fixed')))
+          throw Object.assign(Error('keys or cause; fixedIn with a fixed cause only'), { status: 400 });
+        if (a.keys) return reports([...new Set(a.keys)]);
+        // No counts: a new report between the preview and the approval is no reason to refuse it.
+        const { id, kind, known, label, state, history } = found((await api('errors?causes=1')).causes.find((c) => c.id === a.cause));
+        if (!known) throw Object.assign(Error('no cause known'), { status: 400 });
+        // The label and an engine's name can hold a sender's words (C225).
+        return { id, kind, state, history: history.map(({ state, at, by, auto }) => ({ state, at, by, auto })), untrusted: { label } };
+      },
+      apply: (a) =>
+        api('errors', 'PUT', a.keys ? { keys: [...new Set(a.keys)], state: a.state } : { cause: a.cause, state: a.state, ...(a.fixedIn ? { fixedIn: a.fixedIn } : {}) }),
     },
     answer: {
       schema: { key: reportKey, text: z.string().max(MAX_ANSWER) },

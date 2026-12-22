@@ -9,7 +9,7 @@ Connect to the intended CM Admin environment with admin:read. Use the minimum id
 
 ## Execution order
 
-Read `investigate` and `report`. For requested evidence use `attachment` with submitted or automatic according to the record. For changes use `set_states` on up to 100 explicit keys or `answer` for one key. Empty text removes the answer.
+Read `investigate` and `report`. For requested evidence use `attachment` with submitted or automatic according to the record. For changes use `set_states` on up to 100 explicit keys or, for one fault, on its cause (known true) with fixedIn when it is fixed, or `answer` for one key. A cause marked back came from a version with the fix; one marked again cannot be told. Empty text removes the answer.
 
 ## Evidence
 
