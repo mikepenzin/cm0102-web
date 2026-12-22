@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Venter på steg 2: invitasjonen din sendt (Kopier eller Del).",
   "Waits for step 1: your friend's code.": "Venter på steg 1: koden til vennen din.",
   "Waits for step 2: Join from the PC game.": "Venter på steg 2: Bli med fra PC-spillet.",
+  "Positions in tactics": "Posisjoner på taktikkskjermen",
+  "Each player's position in every view of the tactics screen. Off by default.": "Posisjonen til hver spiller i alle visninger av taktikkskjermen. Av som standard.",
+  "In every view of the tactics screen; when it opens next": "I alle visninger av taktikkskjermen; neste gang den åpnes",
 };

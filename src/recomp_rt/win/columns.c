@@ -206,13 +206,38 @@ static const uint8_t condition_weights_classic[10] = {12, 1, 4, 0, 45, 11, 17, 2
 
 static int tactics_condition_view(void)
 {
-    if (!options_bool(OPT_MATCH_COLUMNS) || (int8_t)node_slot(10) != 2) return 0;
+    if ((!options_bool(OPT_MATCH_COLUMNS) && !options_bool(OPT_TACTICS_POSITIONS)) || (int8_t)node_slot(10) != 2) return 0;
     cols.pending = 1;
     cols.columns = 9;
     cols.move = condition_move;
     cols.weights = rt_screen_w > 800u ? condition_weights : condition_weights_classic;
     cols.new_columns = 10;
     return 1;
+}
+
+/* Option tactics_positions: the positions in the other views too (docs/research/2026-12-22-patch-screens-2.md). The
+ * original's cells, from 0x89d000 on: views 3 to 5 (goals, form, average rating) have one label in column 6, which takes
+ * the width of 7 and 8 too (0x89c7fb); views 7 and up (the instructions) have a heading and buttons in column 5, which
+ * takes the width of 6 to 8 (0x89c7d5); view 6 (match rating) has the cells described above. The positions go before the
+ * value: in the empty column 5 or a new column. The original changes its weights before it makes the area, so these
+ * are the final ones. View 1 (positions) has its own column. */
+static const uint8_t value_move[9] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+static const uint8_t value_weights[10] = {14, 1, 5, 1, 56, 1, 23, 25, 0, 0};
+static const uint8_t instruction_move[9] = {0, 1, 2, 3, 4, 6, 7, 8, 9};
+static const uint8_t instruction_weights[10] = {13, 1, 4, 0, 48, 22, 38, 0, 0, 0};
+static const uint8_t rating_weights[10] = {12, 1, 4, 0, 45, 11, 17, 22, 8, 6};
+static int tactics_column = -1;                 /* the positions column of the view being built, or -1 */
+
+static void tactics_other_view(void)
+{
+    int view = (int8_t)node_slot(10);
+    if (!options_bool(OPT_TACTICS_POSITIONS) || view < 3) return;
+    cols.pending = 1;
+    cols.columns = 9;
+    cols.new_columns = 10;
+    cols.move = view == 6 ? condition_move : view < 6 ? value_move : instruction_move;
+    cols.weights = view == 6 ? rating_weights : view < 6 ? value_weights : instruction_weights;
+    tactics_column = view == 6 ? TACTICS_POSITIONS : view < 6 ? 6 : 5;
 }
 
 /* Player Ratings, 8 columns per team: number, box, card box, gap, name, event, rating, goals. New, by
@@ -251,9 +276,11 @@ void columns_area_after(int area, int unwound)
 
 /* Called by the widget create wrap (display.c) before the original: a widget of the moved area gets its
  * new column. Widget create: (flags, x1, y1, x2, y2, column, row, ..., area as argument 17). */
+static void tactics_name_row(void);
 void columns_widget_before(void)
 {
     if (cols.area < 0 || (int16_t)rt_arg(17) != cols.area) return;
+    tactics_name_row();
     uint32_t c = rt_arg(5);
     if (c < (uint32_t)cols.columns) wr32(g_mem, cpu.esp + 4 + 4 * 5, cols.move[c]);
 }
@@ -266,13 +293,26 @@ typedef struct { int row, index; uint32_t tactics; } TacticsRow;
 static TacticsRow tactics_rows[24];
 static int tactics_count, tactics_building;
 
+/* The name of a player with a name button (0x89e3eb, every view): row argument 6, the caller's index at [esp + 0x10] and
+ * tactics object at [esp + 0x1c], 18 arguments above (foreign.c reads the same). */
+extern const uint32_t rt_site_tactics_name;
+static void tactics_name_row(void)
+{
+    if (!tactics_building || tactics_column < 0 || rd32(g_mem, cpu.esp) != rt_site_tactics_name || tactics_count >= 24) return;
+    uint32_t frame = cpu.esp + 4 + 18 * 4;
+    TacticsRow *r = &tactics_rows[tactics_count++];
+    r->row = (int)rt_arg(6);
+    r->index = (int8_t)rd8(g_mem, frame + 0x10);
+    r->tactics = rd32(g_mem, frame + 0x1c);
+}
+
 void o_008aadb0(void);
 
 /* The status text of a player, thiscall on the tactics object (index, text, size, colour out, live). The
  * call site in the Condition and Match Rating views gives the row of each player: esi index, ebp row. */
 RT_WRAP(008aadb0, tactics_status)
 {
-    if (tactics_building && cols.area >= 0 && rd32(g_mem, cpu.esp) == rt_site_tactics_status &&
+    if (tactics_building && tactics_column < 0 && cols.area >= 0 && rd32(g_mem, cpu.esp) == rt_site_tactics_status &&
         tactics_count < 24) {
         TacticsRow *r = &tactics_rows[tactics_count++];
         r->row = (int)cpu.ebp;
@@ -284,7 +324,7 @@ RT_WRAP(008aadb0, tactics_status)
 
 /* The new labels already have their new columns: the column moves end before them. In the Condition view
  * the original draws the condition, so only the positions are new. */
-static void tactics_add_labels(int area, int with_condition)
+static void tactics_add_labels(int area, int column, int with_condition)
 {
     scratch_keep();
     for (int i = 0; i < tactics_count; i++) {
@@ -299,7 +339,7 @@ static void tactics_add_labels(int area, int with_condition)
             call_cdecl(0x53ee50u, 4, p);
             char text[64];
             snprintf(text, sizeof text, "%s", win_str(SCRATCH));
-            label(area, TACTICS_POSITIONS, r->row, 1, 1, colour, text);
+            label(area, column, r->row, 1, 1, colour, text);
         }
         int condition = with_condition ? (int8_t)call_this(0x8aafd0u, r->tactics, 2, a2) : 0;
         if (condition) {
@@ -319,6 +359,7 @@ RT_WRAP(00899ea0, tactics_build)
 {
     columns_off();
     tactics_count = 0;
+    tactics_column = -1;
     int condition_view = tactics_condition_view();
     if (!condition_view && columns_wanted() && (int8_t)node_slot(10) == 6) {
         cols.pending = 1;
@@ -326,13 +367,15 @@ RT_WRAP(00899ea0, tactics_build)
         cols.move = tactics_move;
         cols.weights = tactics_weights;
         cols.new_columns = 11;
+    } else if (!condition_view) {
+        tactics_other_view();
     }
     tactics_building = 1;
     o_00899ea0();
     tactics_building = 0;
     int area = cols.area;
     columns_off();
-    if (!rt_unwinding && area >= 0) tactics_add_labels(area, !condition_view);
+    if (!rt_unwinding && area >= 0) tactics_add_labels(area, tactics_column < 0 ? TACTICS_POSITIONS : tactics_column, !condition_view && tactics_column < 0);
 }
 
 /* --- The Player Ratings view. --- */

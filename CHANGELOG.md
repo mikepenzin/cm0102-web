@@ -23,6 +23,7 @@ This release makes days pass faster with the same game, plays the new MLS format
 - A save of 0.8.0 or earlier with the OFC Nations Cup 2008 set up by an old version crashed in June 2008 during Processing Competitions. The save is repaired when it loads (issue 151).
 - The history of the October 2026 database gives the Africa Cup of Nations 2025 to Senegal, with Morocco second.
 - The option `history_appearances` shows a player's appearances on Player History as one number (`total`: "20" for "10 (10)") or his league appearances only (`league`), as the CombineApps patches of the CM0102 Patcher community did. The default `split` shows starts (subs), as the original. Squads tab of the Options box.
+- The option `tactics_positions` shows each player's positions in every view of the tactics screen, not only in Position(s) and Condition. Off by default. Squads tab of the Options box.
 - The column of hidden attributes on the player profile no longer takes words from the names of the other attributes in languages other than English.
 
 ### Known limits

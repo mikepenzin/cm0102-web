@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "Wacht op stap 2: je uitnodiging verstuurd (Kopiëren of Delen).",
   "Waits for step 1: your friend's code.": "Wacht op stap 1: de code van je vriend.",
   "Waits for step 2: Join from the PC game.": "Wacht op stap 2: Meedoen vanuit het pc-spel.",
+  "Positions in tactics": "Posities bij de tactiek",
+  "Each player's position in every view of the tactics screen. Off by default.": "De positie van elke speler in elke weergave van het tactiekscherm. Standaard uit.",
+  "In every view of the tactics screen; when it opens next": "In elke weergave van het tactiekscherm; als het weer opent",
 };

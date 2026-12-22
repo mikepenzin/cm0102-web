@@ -1846,4 +1846,7 @@ export default {
   "Waits for step 2: your invite sent (Copy or Share).": "In attesa del passo 2: il tuo invito inviato (Copia o Condividi).",
   "Waits for step 1: your friend's code.": "In attesa del passo 1: il codice del tuo amico.",
   "Waits for step 2: Join from the PC game.": "In attesa del passo 2: Entra dal gioco per PC.",
+  "Positions in tactics": "Ruoli nella tattica",
+  "Each player's position in every view of the tactics screen. Off by default.": "Il ruolo di ogni giocatore in tutte le viste della schermata tattica. Disattivato per impostazione predefinita.",
+  "In every view of the tactics screen; when it opens next": "In tutte le viste della schermata tattica; alla prossima apertura",
 };

@@ -91,6 +91,7 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_CHAIRMAN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_BOARD_ALLOWS_ANY_FEE) == 0);
     CHECK(options_bool(OPT_CONTRACT_BACK) == 0);
+    CHECK(options_bool(OPT_TACTICS_POSITIONS) == 0);
     /* The Quick Result button of the match screen (0.8.0 slice 14): on by default, as before the option. */
     CHECK(options_bool(OPT_QUICK_RESULT_BUTTON) == 1);
     /* Player History's appearances: the original's starts (subs) by default. */

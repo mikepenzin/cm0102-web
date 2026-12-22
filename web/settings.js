@@ -64,6 +64,8 @@ const GROUPS = () => [
     // The button of the match screen before kick off (0.8.0 slice 14, quick_result.c); off takes it away.
     ['quick_result_button', t('Quick Result button'), t('On the match screen before kick off; when it opens next'), null,
       'quick-result-button'],
+    // The tactics screen's View menu: the positions in every entry (src/recomp_rt/win/columns.c).
+    ['tactics_positions', t('Positions in tactics'), t('In every view of the tactics screen; when it opens next'), null, 'tactics-positions'],
   ]],
   [t('Squads'), [
     ['squad_numbers_99', t('Squad numbers 1 to 99'), t('New numbers from now on; new games keep database numbers')],
