@@ -72,3 +72,8 @@ nine new saves of the earlier prototype that were checked failed it, those that 
 | `finance.dat`, 359 bytes, +8: its own number | 0x59b427 | the new number |
 | `general.dat`, 4 bytes at the end: teams by reputation | 0x82e99d | sorted in |
 | `fine.dat`: the clubs' table comes after the list of fines | 0x5a5180, 0x5a53d0 | placed after the list |
+
+The job lists of `man_conf.dat` stand after the clubs' rows, so in the new save they start 73 bytes later for each added
+club. The builder missed that until a career of November 2005 had such rows (29); it now stops on any number that is not the
+one expected. One thing a load changes is not traced to its routine: the group (33 to 37) of Turkey's third tier clubs, club
++0x60, is drawn again.

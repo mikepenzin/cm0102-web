@@ -54,6 +54,9 @@ for m in new.members:
         continue
     if south and m.name == "club.dat":
         d = [p for p in d if not (0x1db <= p % 581 < 0x1e0 or 0x5b <= p % 581 < 0x60)]
+    if m.name == "club.dat":     # Turkey's lower clubs: the group of the third tier (+0x60, 33 to 37), drawn again (the routine was not found)
+        turkey = lambda p: p % 581 == 0x60 and struct.unpack_from("<i", clubs, p - 0x60 + 0x53)[0] == 192 and all(33 <= b[p] <= 37 for b in (x, y))
+        d = [p for p in d if not turkey(int(p))]
     if m.name in HISTORY:                          # one list in the game, cut in two by count: any order, either file
         if history(new) == history(back):
             continue

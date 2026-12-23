@@ -142,7 +142,7 @@ for m in X.members:
     a = get(A, m.name)
     for q in places(x, y):
         if I(a, q) == I(x, q): P(a, q, I(a, q) + K); moved += 1
-        else: print('differs', m.name, q, I(a, q), I(x, q))
+        else: sys.exit(f'{m.name}: the number at {q} is {I(a, q)}, not {I(x, q)}')
     A.put(m.name, a)
 # The history files, which the engine does not write again: {file: (start, row, team columns)}. The columns were found in
 # eight careers of two seasons: every value there is a team or -1.
@@ -162,9 +162,10 @@ import national_ids
 career = savio.Save(sys.argv[1])
 for part, at in national_ids.places(career, CA).items():
     x, a = career.get(part), get(A, part)
+    on = 73 * K if part == 'man_conf.dat' else 0        # its lists come after the clubs' rows, which are more now
     for q in at:
-        if I(a, q) == I(x, q): P(a, q, I(a, q) + K); moved += 1
-        else: print('moved twice', part, q)
+        if I(a, q + on) != I(x, q): sys.exit(f'{part}: the number at {q + on} is {I(a, q + on)}, not {I(x, q)}')
+        P(a, q + on, I(a, q + on) + K); moved += 1
     A.put(part, a)
 print('added', K, 'clubs to', CA, '; national ids moved', moved)
 for x in log: print('  ', x)

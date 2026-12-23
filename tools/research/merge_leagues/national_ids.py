@@ -135,6 +135,9 @@ if __name__ == "__main__":
     for part, at in places(a, ca).items():
         x, y = a.get(part), n.get(part)
         bad = [p for p in at if len(x) != len(y) or I(y, p) - cn != I(x, p) - ca] if part != "national_teams.dat" else []
+        if part == "man_conf.dat":              # the clubs' rows before the lists are more, so the lists are read again
+            u, v = ([I(b, p) - c for _, _, p in man_lists(b)] for b, c in ((x, ca), (y, cn)))
+            bad = [p for p, (i, j) in enumerate(zip(u, v)) if (0 <= i < NT or 0 <= j < NT) and i != j] if len(u) == len(v) else at
         if part == "national_teams.dat":
             q = places(n, cn).get(part, [])
             bad = at if [I(x, p) - ca for p in at] != [I(y, p) - cn for p in q] else []
