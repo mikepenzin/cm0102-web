@@ -18,8 +18,9 @@ most of the clubs (below, "What stage 2 has to add"). The two studies before it:
 Three traps met on the way:
 
 - The clubs' database ids are in `index.dat` at 1943, not at its end. Read from the end, the history named wrong clubs.
-- Joined divisions (Belgium's third, Finland's first, Turkey's Category B) must **not** be joined by the tool: for the
-  season 2001 the constructors do it and keep the old division at +0x60 (0x4224ec). Doing it first breaks the load.
+- Joined divisions (Belgium's third, Germany's regional leagues, Finland's first, Turkey's Category B): the constructors
+  join them, and keep the old division at +0x60, only when the season is 2001 (0x4224ec, 0x5db23e). For that season the tool
+  must leave them; joining first breaks the load. For a later season the tool joins Belgium's and Germany's.
 - `slice()` of a Node `Buffer` is a view: the first version changed the caller's database. A test holds it now.
 
 ## Which nations
@@ -46,6 +47,20 @@ Three traps met on the way:
 `nationsToAdd` counts these before anything is written. Its answer was the same as the engine's for all 26. The counts of
 Denmark, France and Japan are the size of the cup read in the code, so a career just above them was not seen.
 
+## When
+
+An added nation starts in the season of the year of the save's date (0xae2c92, 0x832682), and its fixtures of days gone by
+are played at once. So a nation added in December gets a short season; one added from 1 January gets the next one.
+
+Refused, with a reason and no file:
+
+- A career whose start season is not 2001, and one with changing rules from 1 July 2002 on. A new game makes the clubs and
+  league sizes of such a season for the nations it starts with, so an added Serie A had the 18 clubs of 2001 in 2005.
+- Nations with a calendar-year season (Finland, Japan, Norway, Russia, South Korea, Sweden, United States) after 2001: their
+  constructors take the year of the career's first day (0xdd6eca, for example 0x83816f) and would play years behind.
+- The United States from 26 July 2001: the MLS All-Star teams get their players on one day only (0x90a900), and after it the
+  match stops the game (0x90d4c1). Saves of 25 and 28 July played through; 31 July, December and June stopped.
+
 ## Known differences from a game started with the nation
 
 - Past winners that the career does not hold as clubs are left out (Holland: 44 of 243 rows, such as DWS Amsterdam). An
@@ -53,45 +68,50 @@ Denmark, France and Japan are the size of the cup read in the code, so a career 
 - Officials: a career holds few of the other nations' (Holland: 50 fewer). The game then uses the nation's own (0x79c8af).
 - The engine also makes extra staff and players for the clubs of a selected nation at a new game (Holland: 720 and 14).
 
-## What stage 2 has to add
+## Proof
 
-A normal one-league career holds 2,086 clubs and 9,520 people, against 7,500 and 173,608 with every player. So rows must
-be added, and that moves ids. National teams have the ids straight after the last club, so each club added moves them all.
+Made with `tools/research/merge_leagues/add.mjs`, played by `run.py` on the native engine, from careers with every
+player (England, Arsenal, if nothing else is said). Two added divisions were looked at on screen for Italy (menu, tables). "Quick" is `RECOMP_SEASON_JUMP`: the real day loop with results made without the match engine.
 
-Every table with a row per club, from a log of all writes of one save (T = clubs + 426 national teams):
-
-| Part | Row | Place |
+| Run | Nations | Result |
 | --- | --- | --- |
-| `club.dat` | 581 | clubs only |
-| `index.dat` | 4 | from 1947, count at 1943 |
-| `general.dat` | 6, then 4 | the last two tables |
-| `staff records.dat` | 8 | before the last 4 bytes |
-| `club history.dat` | 16 | after a count |
-| `club records.dat` | 106 | before the last 8 bytes |
-| `tactics.dat` | 145 | 48 rows more than T; their order was not read |
-| `fine.dat` | 1 | from 8, count at 4 |
-| `national_teams.dat` | 6 | clubs only, after lists of no fixed length |
-| `finance.dat` | 359 | the whole part |
-| `transfer.dat` | 9, with 40 rows of 37 for each club; 16 | after lists of no fixed length |
-| `man_conf.dat` | 73 | from 4, count at 0 |
-| `club_dates.tmp` | 2 | the whole part |
+| First day, 3 days | each of the 17 alone | all ok; the nine others fail as in the table above |
+| First day, 800 days, quick | Holland, Belgium, Germany, Italy, Spain | ok, two season changes; then 30 days with the match engine |
+| First day, 800 days, quick | Norway, Sweden, Russia, South Korea, United States, Argentina, Australia | the same; then 45 days |
+| First day, 800 days, quick | Scotland, Wales, Northern Ireland, Portugal, Greece | the same; then 45 days |
+| First day, 60 days, match engine | 14 nations at once (a career can have 15) | ok |
+| December 2001, 3 days | each of the 17 alone | ok, but for the United States (now refused) |
+| December 2001, 290 days, quick | Holland | ok, 2001/02 champions, then 2002/03 |
+| December 2001, 500 days, quick | Norway, Sweden, Russia, South Korea | ok, then 45 days with the match engine |
+| June 2002, 3 days | each of the 12 that can be added then | ok |
+| June 2002, 500 days, quick | those 12 at once | ok, a season change, then 45 days with the match engine |
+| Changing rules on, 2001, 500 days, quick | Holland, Italy, Scotland | ok, a season change |
+| A Holland career, 450 days, quick; 90 days, match engine | England, Italy, Germany | ok, a season change |
 
-Where national teams' ids stand, found by a save whose national rows had 1,000 added to their ids in memory: `nat_club.dat`
-+0; `staff.dat` +0x24; `Preferences.dat` +4, +16, +20, +24 (other columns may hold them too); `nation_comp_history.dat`
-+10, +14, +18, +22; the `.tmp` parts of the national competitions (record ids from 433). The engine does not write the
-history files again at a save, so that method does not show them: `fixtures_<year>.tmp` holds them at +8, +12, +16 of its
-79-byte rows, and staff history, stadium, match statistics and player statistics files still have to be read.
+After two seasons every added division had its right number of clubs, squads of 17 to 51, fixtures, and a champion for each
+season.
 
-## Proof so far
+The player's own club (`own_club.py`), career against career with leagues added, both loaded and saved once: board, club,
+manager, squad, players, contracts, staff state, finance, fixtures, past winners, club history and records are byte for byte
+the same, with 14 nations on the first day and with 12 nations in June 2002. After two played seasons the two careers have
+different results, as any two do, so there only the state is compared:
 
-Made with `tools/research/merge_leagues/add.mjs` and played by `run.py` (native engine, no match engine, test turbo 6).
+| 20 September 2003 | Squad | Contracts | Balance | Past winners up to 2000 |
+| --- | --- | --- | --- | --- |
+| No league added | 66 | 63 | 49.1m | 1,227 of 1,227 |
+| Five added (Holland, Belgium, Germany, Italy, Spain) | 64 | 61 | 56.6m | 1,227 of 1,227 |
+| Seven added (Norway, Sweden, Russia, South Korea, United States, Argentina, Australia) | 66 | 63 | 59.6m | 1,227 of 1,227 |
+| Five added (Scotland, Wales, Northern Ireland, Portugal, Greece) | 63 | 60 | 45.3m | 1,227 of 1,227 |
 
-- Each of the 17 alone: loads and plays 3 days. The other 9 fail as in the table above.
-- Holland against the engine's own England + Holland game: the award object is byte for byte the same; division, last
-  division and last place are the same for all 115 Dutch clubs that both hold; the history is the same but for the rows above.
-- Holland added to a career of December 2001 and one of June 2002: loads and plays 3 days. In December the game plans the
-  whole Dutch season into the months left (8 of the 306 league games in 2001, 298 in 2002); in June it makes 2002/03.
-- Unit tests: `web/test/addleagues.test.js`, on an invented career.
+A save puts the last club rows of the past winners into `nation_comp_history.dat`: the filter of a new game (0x539ae0) leaves
+the count at 0xae2384 as it was. The original's own careers do it too, nothing is lost, and a comparison must read both parts.
 
-Still open: two season changes, several nations at once over time, the normal speed, the screens, the player's club
-before and after, season games (changing rules, data after 2001), and the calendar-year nations added late in a year.
+Holland against the engine's own England + Holland game: the award object is byte for byte the same; division, last division
+and last place are the same for all 115 Dutch clubs that both hold.
+
+Unit tests: `web/test/addleagues.test.js`, on an invented career.
+
+## Not tested
+
+The browser build (the page is stage 3), careers of another first nation than England and Holland, careers where a second nation was
+selected at the start, and more than two season changes.

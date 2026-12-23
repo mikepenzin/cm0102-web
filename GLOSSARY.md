@@ -384,6 +384,10 @@ _Avoid_: evolving rules, dynamic seasons
 The 2001/02 season with the 3.9.68 data set and changing rules off. It plays as the original.
 _Avoid_: vanilla, classic game
 
+**Add leagues**:
+To make a new saved game from a career with the leagues of more nations in it. The career's own saved game does not change.
+_Avoid_: merge leagues, import leagues, unlock leagues
+
 **Start year**:
 The year in which a game's first season starts, such as 2010 for a game that starts in 2010/11. The base game has 2001.
 _Avoid_: start season (for the number), base year

@@ -3,7 +3,8 @@
 A new game as tests/fixtures/fixtures.py make (Test Smoke, Arsenal, -seed 1, the test clock, saved on its first
 news screen), with extra clicks on Select League(s) (800x600: Holland SELECTED is "390 429", France "390 364",
 Germany "390 385"). With a second nation the steps answer Select Start Season (England 01/02) and pick Arsenal as
-fixtures.ALL_TEAM does. MKDUMP=1 keeps screen dumps in the work folder."""
+fixtures.ALL_TEAM does. MKDUMP=1 keeps screen dumps in the work folder.
+ONE=1: the clicks leave one nation (England off, another on), so the steps stay those of a one-nation game."""
 # mk.py <prog> <game> <out.sav> [--click "x y"]... [--set k=v]...  : a new game as fixtures.make, with extra clicks on Select League(s)
 import os, sys, shutil, tempfile
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -19,13 +20,13 @@ while a:
 steps=[s for s in smoke_run.STEPS if "dump" not in s or DUMP]
 steps=steps[:steps.index("wait first-news")+1]+["600000 quit"]
 k=steps.index("2500 click 705 572")
-steps[k:k]=[f"1500 click {c}" for c in clicks]+(["2000 dump {d}/a-leagues.bmp"] if DUMP else [])
+steps[k:k]=[f"{1000 + 1200 * i // len(clicks)} click {c}" for i, c in enumerate(clicks)]+(["2000 dump {d}/a-leagues.bmp"] if DUMP else [])
 k2=steps.index("2500 click 705 572")
 if DUMP: steps.insert(k2+1,"6000 dump {d}/a2.bmp")
 if DUMP:
     j=steps.index("wait screen:0x822260"); steps.insert(j+1,"1500 dump {d}/b-team.bmp")
     j=steps.index("wait typing"); steps.insert(j+1,"500 dump {d}/c-typing.bmp")
-if clicks:
+if clicks and not os.environ.get("ONE"):
     k3=steps.index("2500 click 705 572")
     steps[k3+1:k3+1]=["wait screen:0x81e8d0","3000 click 217 177","5000 click 705 572"]
     k4=steps.index("1000 click 155 163"); steps[k4:k4+3]=fixtures.ALL_TEAM
