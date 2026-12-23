@@ -4,6 +4,7 @@
 // themselves). Asked each time Help opens, and at a change of account while it is open. The player's own text is shown as
 // text, never as HTML; the developer's answer is in the list above (answers.js), so it is only named here.
 import { language, onLanguage, t } from './i18n.js';
+import { onModal } from './modal.js';
 
 // What a player reads for each state the server says (stats.mjs sentBy).
 export const statusText = (status) => ({
@@ -69,7 +70,7 @@ export function mountMyReports({ box, badge, body, help, access, who = () => ({}
   }
 
   body.addEventListener('click', (e) => { if (e.target.closest('[data-early-signin]')) signIn(); });
-  help.addEventListener('toggle', () => { if (help.open) ask(); });
+  onModal(help, ask);
   onLanguage(draw);
   draw();
   return {

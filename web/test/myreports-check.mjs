@@ -18,8 +18,10 @@ const auth = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/js
 const admin = (path, method, body) => fetch(`${BASE}/api/admin/${path}`, { method, headers: auth, body: JSON.stringify(body) });
 const browser = await chromium.launch();
 try {
-  const visit = async (user, viewport = { width: 1200, height: 800 }) => {
+  // noToggle: a browser whose dialogs send no toggle event (Safari and iOS before 26, review C260).
+  const visit = async (user, viewport = { width: 1200, height: 800 }, { noToggle = false } = {}) => {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 }), p = await ctx.newPage();
+    if (noToggle) await p.addInitScript(() => addEventListener('toggle', (e) => { if (e.target instanceof HTMLDialogElement) e.stopImmediatePropagation(); }, true));
     p.on('pageerror', (e) => check('no page error', false, e.message));
     if (user) google.user = user;
     await p.goto(user ? `${BASE}/auth/google/start?mode=page` : BASE);
@@ -81,6 +83,15 @@ try {
     await p.setViewportSize({ width: 1200, height: 800 });
   }
   await p.click('#help-close');
+  // The same account in a browser without the event: the list comes, and an answer read in Help is seen.
+  await admin('report-answer', 'PUT', { key: keys[0], text: 'A newer answer.' });
+  const old = await visit(player, undefined, { noToggle: true });
+  await old.waitForFunction(() => document.getElementById('help-open').classList.contains('answer'), null, { timeout: 10000 }).catch(() => {});
+  check('a dialog without the toggle event: the dot for the new answer', await old.evaluate(() => document.getElementById('help-open').classList.contains('answer')));
+  await openHelp(old);
+  check('a dialog without the toggle event: the list comes', await old.waitForSelector('#help-myreports li', { timeout: 5000 }).then(() => true, () => false), await text(old));
+  check('a dialog without the toggle event: the answer is seen, the dot goes', await old.evaluate(() => !document.getElementById('help-open').classList.contains('answer')));
+  await old.context().close();
   await p.click('#account-open');
   await p.click('#account-signout');
   await p.waitForFunction(() => document.querySelector('#account-open span').textContent === 'Sign in');

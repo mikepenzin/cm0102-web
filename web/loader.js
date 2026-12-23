@@ -5,7 +5,7 @@
 // Around the game: layout.js sizes the canvas, touch.js turns touches into the mouse, keyboard.js routes the keys and
 // runs the on-screen keyboard, saves.js is the Saved games panel, account.js the account and the cloud saves, ui.js
 // has the messages and the small helpers.
-import { openModal } from './modal.js';
+import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
@@ -785,7 +785,7 @@ $('pinch-on').addEventListener('change', () => {
 drawPinchHelp();
 account.ready.then(drawPinchHelp);                       // the first answer of /api/me (its early days)
 account.onAccountChange(drawPinchHelp);
-$('help').addEventListener('toggle', () => { if ($('help').open) drawPinchHelp(); });
+onModal($('help'), drawPinchHelp);
 onLanguage(drawPinchHelp);
 $('settings-open').onclick = () => settings.open('options');
 $('help-account').onclick = () => { $('help').close(); account.open(); };
