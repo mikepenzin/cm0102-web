@@ -4,7 +4,7 @@ export default {
   "On {date} you sent this report:": "Op {date} heb je deze melding gestuurd:",
   "On {date} the game stopped, and this report came:": "Op {date} stopte het spel en kwam deze melding binnen:",
   "The developer answers:": "De ontwikkelaar antwoordt:",
-  "The answer is in Help too, when you are signed in.": "Het antwoord staat ook in Help, als je bent ingelogd.",
+  "The answer is also in Help on the site, when you are signed in.": "Het antwoord staat ook in Help op de site, als je bent ingelogd.",
   "You get this email because of a report from your account on {site}.": "Je krijgt deze e-mail vanwege een melding van je account op {site}.",
   "Stop emails with answers": "Stop met e-mails met antwoorden",
   "Open Help": "Help openen",

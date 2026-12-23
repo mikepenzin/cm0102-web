@@ -4,7 +4,7 @@ export default {
   "On {date} you sent this report:": "Den {date} skickade du den här rapporten:",
   "On {date} the game stopped, and this report came:": "Den {date} stannade spelet, och den här rapporten kom:",
   "The developer answers:": "Utvecklaren svarar:",
-  "The answer is in Help too, when you are signed in.": "Svaret finns också i Hjälp, när du är inloggad.",
+  "The answer is also in Help on the site, when you are signed in.": "Svaret finns också i Hjälp på webbplatsen, när du är inloggad.",
   "You get this email because of a report from your account on {site}.": "Du får det här mejlet på grund av en rapport från ditt konto på {site}.",
   "Stop emails with answers": "Sluta skicka mejl med svar",
   "Open Help": "Öppna Hjälp",

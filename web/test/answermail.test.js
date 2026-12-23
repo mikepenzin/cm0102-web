@@ -14,7 +14,7 @@ const A = '11111111-2222-4333-8444-555555555555', ADMIN = 'a'.repeat(32), SUPPOR
 const memoryStore = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
   list: async (p) => [...m.keys()].filter((k) => k.startsWith(p)).map((key) => ({ key })), delete: async (k) => { m.delete(k); } }; };
 
-async function fixture(t, { lang = 'en', on = true, contact = 'dev@example.test' } = {}) {
+async function fixture(t, { lang = 'en', on = true, playSite, contact = 'dev@example.test' } = {}) {
   const clock = { t: Date.parse('2026-12-23T10:00:00Z') }, store = memoryStore(), mails = [], logs = [], say = (l) => logs.push(l), mode = { fail: null, wait: null };
   const stats = createStats({ store, now: () => clock.t, log: say });
   const mail = { on, send: async (m) => { await mode.wait; if (mode.fail) { m.onFail(mode.fail); return false; } mails.push(m); return true; } };
@@ -22,7 +22,7 @@ async function fixture(t, { lang = 'en', on = true, contact = 'dev@example.test'
   const cloud = { userOf: (r) => ({ admin: { sub: '1', email: 'boss@example.com' }, player: { sub: '42', email: 'player@example.com' } })[r.headers.cookie] ?? null,
     adminIdentity: async (sub) => (sub === '42' && address ? { sub, email: address } : null), directReady: Promise.resolve(false), planOf: async () => null };
   cloud.liveUserOf = async (r) => cloud.userOf(r);
-  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, contact, log: say });
+  const answerMail = createAnswerMail({ stats, cloud, mail, links: answerLinks('k'.repeat(40)), langOf: async () => lang, site: SITE, ...(playSite ? { playSite } : {}), contact, log: say });
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-answermail-'));
   mkdirSync(join(tmp, 'game')); writeFileSync(join(tmp, 'manifest.tsv'), '');
   const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), stats, cloud, answerMail,
@@ -76,6 +76,15 @@ test('no log and no save\'s name; an automatic report says what it is; the playe
   const long = await f.report({ note: 'x'.repeat(2000) });
   await f.answer({ key: long.key, text: 'Yes', email: true });
   assert.ok(!f.mails[2].text.includes('x'.repeat(501)));
+});
+
+test('from the preview to a player of the main site: the plain site, and where the answer is there', async (t) => {
+  const f = await fixture(t, { playSite: () => 'https://main.example' }), { key } = await f.report();
+  await f.answer({ key, text: 'Yes', email: true });
+  const [m] = f.mails;
+  assert.ok(m.html.includes('href="https://main.example/"') && m.html.includes('>Open CM 01/02<') && !/help=answers|Open Help/.test(m.html + m.text));
+  assert.ok(m.text.includes('The answer is also in Help on the site, when you are signed in.'));
+  assert.ok(m.text.includes(`${SITE}/api/report/mail-off?t=`), 'the stop link stays this site\'s, which made it');
 });
 
 test('never by a token or the MCP, and never to a report without an account', async (t) => {

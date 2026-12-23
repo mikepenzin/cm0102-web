@@ -673,7 +673,7 @@ back. Beside Save answer, for a report of an account, "Also send it by email" (t
 an automatic one, nor when an answer is edited) sends it once, at that press: `PUT /api/admin/report-answer { key, text, email: true }`
 from the admin page of a signed-in admin only; a token or the MCP saves the answer and sends nothing. The email: the report's day,
 the player's words (500 characters; else the error's, with the names taken out), the answer as written, a link to Help
-(`/?help=answers` opens it), a stop link; no log, no save's name, no picture. In the language of the account's draw entry, else
+(`/?help=answers` opens it; from the preview to a player of the main site, the plain address), a stop link; no log, no save's name, no picture. In the language of the account's draw entry, else
 English. The answer is saved first and stays: a failed email is said in the box, which stays open to try again; `emailed` is
 kept with the answer and shown in the list. Two presses, or two servers, send one (`mailClaim`). The stop link
 (`/api/report/mail-off`, a sealed token; also a mail app's one click) asks on a GET, stops on a POST and can start them again;

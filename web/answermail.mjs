@@ -9,7 +9,8 @@ const NO_WORDS = 'No error box: sent from Help';
 
 // stats: reportFile, mailClaim, mailDone, mailStop, mailStopped (stats.mjs). cloud: adminIdentity (the account's address, read
 // fresh). mail: mail.mjs. langOf(sub): the language of the site's emails to the account. links: { token(sub), sub(token) }, the stop link's.
-// site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help.
+// site: this site's address, where the stop link goes. playSite(report): where its player plays, for the link to Help: on another
+// site than this one the plain address, as that site may run a version whose page does not know /?help=answers.
 export function createAnswerMail({ stats, cloud, mail, links, langOf = async () => 'en', site = '', playSite = () => site, contact = '', log = () => {} }) {
   const on = Boolean(mail?.on && links?.token && site);
   const subOf = (id) => /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(id ?? ''))?.[1] ?? null;
@@ -30,7 +31,7 @@ export function createAnswerMail({ stats, cloud, mail, links, langOf = async () 
       // No log and no save's name: the player's own words, or the error's with the names taken out (redact.js).
       const words = r.sent && r.note?.trim() ? r.note.trim() : r.message === NO_WORDS ? '' : withoutNames([r.message ?? ''])[0];
       const m = answerMail(t, { on: dayIn(r.at, lang), sent: Boolean(r.sent), said: words.length > MAX_SAID ? `${words.slice(0, MAX_SAID)}…` : words, answer: answer.text,
-        helpUrl: `${playSite(r)}/?help=answers`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
+        helpUrl: playSite(r) === site ? `${site}/?help=answers` : `${playSite(r)}/`, stopUrl, site: site.replace(/^https?:\/\//, ''), contact });
       sent = await mail.send({ to: who.email, as: 'the player of a report', ...(contact ? { replyTo: contact } : {}), ...m, onFail: (w) => { why = w; },
         headers: { 'List-Unsubscribe': `<${stopUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     } catch (e) { log(`answer mail: ${e.message}`); }
