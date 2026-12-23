@@ -1,7 +1,8 @@
 # Wembley is closed until March 2007 (22 December 2026)
 
 From the patch list (docs/features/patcher/rules-competitions), as a change of our own; nothing of the patcher is
-copied. The owner's decision of 22 December 2026, with changing rules on only.
+copied. Part of the owner's "Implement all patches features" of 22
+December 2026, with changing rules on only. The owner is asked about it before the main site gets it.
 
 ## Real life
 

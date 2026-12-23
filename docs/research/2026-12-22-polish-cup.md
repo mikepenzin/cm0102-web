@@ -1,7 +1,9 @@
 # The Polish Cup by the rules table (22 December 2026)
 
 From the patch list (docs/features/patcher/rules-competitions), as a change of our own; nothing of the patcher is
-copied. The owner's decision of 22 December 2026: the Polish Cup follows our rules table, with changing rules on.
+copied. Part of the owner's "Implement all patches features" of 22
+December 2026; not a decision of its own. The Polish Cup follows our rules table, with changing rules on. It then has fewer
+ties over two legs: the owner is asked about that before the main site gets it.
 
 `PolCup` (vtable 0x96e2c0) makes its seven rounds in `create_round_table` 0x7c8040: three single matches, then four
 rounds of two legs, in every season. The rows are in tools/seasons/cup_formats/pol.tsv; the wrap is in

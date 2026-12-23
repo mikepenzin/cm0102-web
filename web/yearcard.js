@@ -83,15 +83,19 @@ const DOWNLOAD_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" 
 const svg = (paths, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
-// A career in two saves (a copy under another name) counts once: the one with the most seasons.
+// A career in two saves (a copy under another name) counts once: the one with the most seasons. mark (career.js mark)
+// tells two careers with one manager name and first club apart; a career with none (no finished season yet: an older
+// copy) counts with the longest of that name and club.
 // The year's figures, over the finished seasons of every career: the record (matches, wins, draws, losses, goals), the
 // biggest win and worst defeat (by the margin, then the goals, then the earlier), the best scorer of a season (goals),
 // the player of a season (the best average), the biggest signing and sale (fee), the trophies won, the clubs, and the
 // manager type (managerType).
 export function yearSummary(careers) {
   const byKey = new Map();
+  const nameOf = (c) => `${c.manager}|${c.first}`, longest = new Map();
+  for (const c of careers) if (c.mark && !(longest.get(nameOf(c))?.seasons.length >= c.seasons.length)) longest.set(nameOf(c), c);
   for (const c of careers) {
-    const key = `${c.manager}|${c.first}`;
+    const key = `${nameOf(c)}|${c.mark ?? longest.get(nameOf(c))?.mark ?? ''}`;
     if (!byKey.has(key) || byKey.get(key).seasons.length < c.seasons.length) byKey.set(key, c);
   }
   const list = [...byKey.values()];
@@ -608,10 +612,10 @@ export function careersOf(career) {
     if (!seasons.length) continue;
     const reviewed = seasons.map((s) => {
       if (s.running) return { running: true, year: s.year, clubName: s.clubName };
-      try { return career.review(m.id, s.year); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
+      try { return career.review(m.id, s.year, s.club); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
     });
     const first = seasons.at(-1);
-    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, seasons: reviewed });
+    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, seasons: reviewed });
   }
   return out;
 }

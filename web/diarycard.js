@@ -9,17 +9,19 @@ import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictur
 export const ONE_ROW = 11, NO_YEARS = 40, SHOWN = 60;         // seasons: in one row; from which on no years; at most
 
 const number = (n) => new Intl.NumberFormat(language() === 'en' ? 'en-GB' : language()).format(n);
-const short = (label) => label.replace(/^\d\d/, '');            // 2001/02: 01/02
+// 2001/02: 01/02; a half of a season: the month it ended in, Dec 01.
+const month = ([year, day]) => `${new Date(Date.UTC(year, 0, 1 + day)).toLocaleDateString(language() === 'en' ? 'en-GB' : language(), { month: 'short', timeZone: 'UTC' })} ${String(year).slice(-2)}`;
+const short = (s) => (s.half ? month(s.fin) : s.label.replace(/^\d\d/, ''));
 const seasonsText = (n) => tn(n, { one: '{n} season', other: '{n} seasons' });
 const yearsText = ([a, b]) => (a === b ? a : `${a} – ${b}`);
 
 // What the picture and the text say of a career.
 export function cardOf(career) {
   const all = career.seasons.filter((s) => !s.gap).reverse(), { totals } = career;
-  const boxes = all.map((s, i) => ({ year: short(s.label), pos: s.pos, champions: s.champions,
+  const boxes = all.map((s, i) => ({ year: short(s), pos: s.pos, champions: s.champions,
     space: i > 0 && (s.club.id !== all[i - 1].club.id || s.year > all[i - 1].year + 1) }));
   const clubs = [...new Map([...career.clubs].reverse().map((c) => [c.id, c.name])).values()].reverse();     // each once, where it was last
-  return { name: career.name, years: all.length ? [all[0].label, all.at(-1).label] : null, seasons: all.length, boxes: boxes.slice(-SHOWN),
+  return { name: career.name, years: all.length ? [all[0].label, all.at(-1).label] : null, seasons: totals.seasons, hidden: all.length > SHOWN, boxes: boxes.slice(-SHOWN),
     clubs: clubs.slice(-3), more: Math.max(0, clubs.length - 3), titles: totals.titles, cups: totals.sure ? totals.cups : 0,
     wins: totals.sure ? totals.wins : null, best: career.best && { name: career.best.name, goals: career.best.goals } };
 }
@@ -56,7 +58,7 @@ export function drawCareer(canvas, career) {
   const card = cardOf(career), ground = pictureGround(canvas), { c, fit } = ground, W = PICTURE.width, X = MARGIN, full = W - 2 * X;
   c.fillStyle = '#b9c6bf'; c.font = font(28, 500);
   if (card.years) c.fillText(yearsText(card.years), X, 75);
-  const count = card.seasons > SHOWN ? t('{seasons}, the last {n} shown', { seasons: seasonsText(card.seasons), n: SHOWN }) : seasonsText(card.seasons);
+  const count = card.hidden ? t('{seasons}, the last {n} shown', { seasons: seasonsText(card.seasons), n: SHOWN }) : seasonsText(card.seasons);
   c.textAlign = 'right'; c.fillText(count, W - X, 75); c.textAlign = 'left';
   c.fillStyle = '#ffffff'; c.font = font(fit(card.name, 88, 800, full), 800); c.fillText(card.name, X, 178);
   const clubs = clubsText(card, ' · ') ?? card.clubs.join(' · ');
