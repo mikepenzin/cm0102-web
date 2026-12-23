@@ -157,12 +157,12 @@ export class Career implements OnInit, OnDestroy {
       this.name()?.nativeElement.focus({ preventScroll: true });
     }, { injector: this.injector });
   }
-  private begin(): void {
-    if (this.career().newer || !this.career().save) return;
-    if (this.part().diary.mustAsk()) this.ask.set(true); else void this.read();
+  private begin(c = this.career()): void {
+    if (c.newer || !c.save) return;
+    if (this.part().diary.mustAsk()) this.ask.set(true); else void this.read(c);
   }
-  protected async read(): Promise<void> {
-    const c = this.career(), stop = new AbortController();
+  protected async read(c = this.career()): Promise<void> {
+    const stop = new AbortController();
     this.going?.abort();
     this.going = stop;
     this.ask.set(false);
@@ -182,8 +182,9 @@ export class Career implements OnInit, OnDestroy {
     if (this.career().tip === tip) return;
     this.going?.abort();
     this.going = null;
-    await this.part().diary.choose(this.career().id, tip);
-    if (!this.gone.destroyed) this.begin();
+    const { diary } = this.part(), { id } = this.career();
+    await diary.choose(id, tip);
+    if (!this.gone.destroyed) this.begin(diary.career(id) ?? undefined);   // the chosen one: career() has it from the next drawing on
   }
   protected cups(s: Season): Named[] { return 'value' in s.results ? s.results.value.cups : []; }
   protected shared(): void {

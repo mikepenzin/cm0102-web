@@ -65,6 +65,19 @@ describe('the Careers screen', () => {
     expect(s.opened).toEqual([expect.objectContaining({ save: 'Leeds 2010-07-02.sav', place: 0, year: 2009 })]);
   });
 
+  it('reads the players of the version that is chosen, not of the one before', async () => {
+    const read: (string | undefined)[] = [];
+    const s = await screen({ tweak: { mustAsk: () => false, facts: (c) => ({ ...c, save: 'x.sav' }), readPeople: async (_id: string, tip?: string) => { read.push(tip); return { read: 0, stopped: false }; } } as Tweak });
+    const two = s.real.list().findIndex((c) => c.versions === 2), { id } = s.real.list()[two];
+    await s.open(two);
+    const tips = s.real.career(id)!.versions.map((v) => v.tip);
+    s.el.querySelector<HTMLElement>('.version button')!.click();
+    await s.shown();
+    document.querySelectorAll<HTMLElement>('[role=menuitemradio]')[1].click();
+    await s.shown();
+    expect(read).toEqual(tips);
+  });
+
   it('offers no Share for a career without a season to show', async () => {
     const s = await screen({ tweak: { facts: (c) => ({ ...c, seasons: c.seasons.filter((x) => x.gap) }) } });
     await s.open();
