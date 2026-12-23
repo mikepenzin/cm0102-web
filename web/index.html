@@ -748,7 +748,7 @@
   td.acts button.dim:active { transform: none; }
   /* Season review (review.js): the seasons, a season's page, its picture. */
   dialog#review { width: min(760px, calc(100vw - 24px)); }
-  #review h2 .early-badge { font-size: 11px; }
+  #review h2 .early-badge, #install h2 .early-badge { font-size: 11px; }
   /* An info tag after a setting's choice (settings.js infoTag) and the lines it opens under the row. */
   .info-tag { margin-left: 6px; padding: 0 6px; min-width: 24px; min-height: 24px; border-radius: 999px; font-size: 13px; line-height: 1;
     background: none; border: 1px solid var(--muted); color: var(--muted); cursor: pointer; }
@@ -1632,7 +1632,7 @@
 
   <!-- As an app (install.js, features.js install-app): the steps to install the page, an Angular screen (web/app/src/install). -->
   <dialog id="install" aria-labelledby="install-title">
-    <h2 id="install-title" data-t>Install the game</h2>
+    <h2><span id="install-title" data-t>Install the game</span> <span id="install-badge"></span></h2>
     <div class="dlg-body" id="install-body" data-app></div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="install-close" data-t>Close</button></div>
   </dialog>

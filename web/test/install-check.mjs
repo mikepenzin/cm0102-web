@@ -63,8 +63,11 @@ const scenes = [
     await p.locator('#browser-tip .install-go').click();
     await p.waitForSelector('#install .cm-app #install-download');
     const t = await text(p, '#install-body');
-    check('the steps on an iPhone: the saves first, with what brings them, then Share, Add to Home Screen, Add', t.search(/your saves do not come along by themselves/i) >= 0
-      && t.search(/your saves do not come along/i) < t.indexOf('Tap •••') && t.indexOf('Tap •••') < t.indexOf('In the list, tap Add to Home Screen') && /With Cloud Saves/.test(t) && /2 saves/.test(t) && /folder Databases/.test(t), t);
+    check('the steps on an iPhone: the saves first, with what brings them, then Share, Add to Home Screen, Add', t.indexOf('Your saves do not come along by themselves') >= 0
+      && t.indexOf('Your saves do not come along') < t.indexOf('Tap •••') && t.indexOf('Tap •••') < t.indexOf('In the list, tap Add to Home Screen') && /Those marked In the cloud also come/.test(t) && /2 saves/.test(t) && /folder Databases/.test(t), t);
+    check('the Early access badge is beside the title', (await text(p, '#install h2')) === 'Install the game Early access', await text(p, '#install h2'));
+    const step = await p.evaluate(() => { const b = document.getElementById('install-body').getBoundingClientRect(), s = document.querySelector('#install-steps li').getBoundingClientRect(); return { step: [s.top, s.bottom], body: b.bottom }; });
+    check('with saves too, the whole first step is seen without scrolling', step.step[1] <= step.body, step);
     check('the pictures are drawn, one a step', (await p.locator('#install-steps ins-picture').count()) === 3);
     check('the sheet fits the phone', await fits(p, 'install'));
     const [zip] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('#install-download').click()]);
@@ -122,15 +125,21 @@ const scenes = [
   }),
   scene('Android', { browser: 'android', prompt: true, saves: TWO }, async ({ p }) => {
     await toGame(p);
+    await p.evaluate(() => { window.__inGame = true; });
     await p.locator('#browser-tip .install-go').click();
-    check('Android: the tip\'s button asks at once', (await p.evaluate(() => window.__asked)) === 1);
+    check('Android: the tip\'s button asks at once, and with a game in play says to save it first', (await p.evaluate(() => window.__asked)) === 1
+      && await until(p, () => /A game is running: save it in the game before you open the app/.test(document.getElementById('toasts').textContent)));
+    await p.locator('#browser-tip .install-go').click();
+    await p.waitForSelector('#install #install-steps');
+    check('and so do the steps after a no', /save it in the game before you open the app/.test(await text(p, '#install-playing')));
   }),
   ...['iphoneChrome', 'iphoneInApp', 'iphone18'].map((browser) => scene(browser, { browser }, async ({ p }) => {
     await toGame(p);
     await openSteps(p);
-    await p.waitForSelector(browser === 'iphoneInApp' ? '#install-elsewhere' : '#install-no-saves');
+    await p.waitForSelector(browser === 'iphoneInApp' ? '#install-elsewhere' : '#install-steps');
     const t = await text(p, '#install-body');
     check(`${browser}: its own steps`, { iphoneChrome: /Tap Share, at the right end of the address/, iphoneInApp: /cannot install it\. Open 127\.0\.0\.1:\d+ in Safari/, iphone18: /Tap Share, at the bottom of the screen/ }[browser].test(t), t);
+    check(`${browser}: no saves here, so no word of bringing them`, !/do not come along|zip/.test(t), t);
     check(`${browser}: the sheet fits`, await fits(p, 'install'));
   })),
   scene('an iPhone sideways', { browser: 'iphoneSideways' }, async ({ p }) => {

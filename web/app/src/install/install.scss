@@ -7,8 +7,8 @@ h3 { margin: 18px 0 8px; }
   li::before { content: ''; position: absolute; left: 4px; top: 8px; width: 11px; height: 6px; border: solid var(--accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 }
 .saves { margin: 14px 0 0; padding: 12px 14px; background: var(--raised); border: 1px solid var(--warn); border-radius: var(--r);
-  h3 { margin-top: 0; }
   > :last-child { margin-bottom: 0; }
+  .row + p { margin-top: 8px; }
   button { background: var(--panel); }
 }
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none;

@@ -2144,8 +2144,10 @@ so where there is nothing to press (installed already, Firefox on a computer, an
   browsers on iOS, the browser inside another app (it cannot; open the site in Safari or Chrome), Android's others.
   The Angular screen `web/app/src/install`, with drawn pictures, no maker's logo; a file of its own, fetched when opened.
 - **The saves come first.** On iOS, iPadOS and in Safari on a Mac the installed app has a storage of its own, so saves
-  do not come along. The sheet says so before the steps, counts what this browser has, and has Download all; Cloud Saves'
-  players hear that those saves come by themselves. In Chrome, Edge and Firefox on Android the app shares the browser's storage.
+  do not come along. With something to bring the sheet says so before the steps, with Download all and the count; with
+  no saves there is no word of it, and a storage that does not answer in 2 s names Saved games. With a game in play it
+  says to save that first. In Chrome and Edge the app uses the same profile, storage included (web.dev, "WebAPKs on
+  Android"; Firefox on Android not checked): no such part, only a word to save a game in play before the app is opened.
 - With a phone on its side the bar is a column at the right, and the browser tip ends before it: no button is covered
   (before, the tip lay over two or three until it was closed; for every player).
 - Inside the app nothing of it shows (`inAppWindow`; a browser's own full screen is not the app).

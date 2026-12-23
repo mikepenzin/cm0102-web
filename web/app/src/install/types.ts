@@ -7,6 +7,7 @@ export interface InstallPart {
   now(): How;
   onChange(fn: () => void): () => void;        // the browser can ask now, or the app was installed
   ask(): Promise<void>;                        // the browser's own question
+  playing(): boolean;                          // a game is in play: what was done since its last save is in no file
   readonly host: string;
   saves(): Promise<Saves | null>;              // null: the storage did not answer
   size(): Promise<string | null>;              // the game files: '467 MB'

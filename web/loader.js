@@ -753,14 +753,18 @@ $('update').onclick = () => { leaving = true; location.reload(); };
 // The site as an app (install.js): the way in is in Help, As an app, and on a phone's browser tip; the steps are an Angular
 // screen. The saves are counted where they are stored, so the count is right before the game runs too.
 const asApp = mountInstall({ storage: (() => { try { return localStorage; } catch { return null; } })(), access: () => featureAccess(INSTALL_KEY), ready: account.ready, log,
+  asking: () => { if (playing()) toast(t('A game is running: save it in the game before you open the app.'), { ms: 9000 }); },
   steps: () => { $('help').close(); appScreens.open('install'); } });
-const installPart = { now: asApp.now, onChange: asApp.onChange, ask: asApp.go, host: location.host,
+// A game in play: installing does not stop it, but only a save goes along.
+const playing = () => running && Boolean(window.Module?._rt_web_in_game?.());
+const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: asApp.go, host: location.host,
   saves: () => inventory().then(({ saves, older, sets }) => ({ saves, older, sets }), () => null),
   size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
   downloadAll: async () => { if (running) await storeEverything(); await downloadAllHere('install'); } };
 asApp.drawInto($('help-install'), { lines: true });
 onLanguage(asApp.refresh);
 account.onAccountChange(asApp.refresh);
+asApp.onChange(() => { $('install-badge').innerHTML = featureAccess(INSTALL_KEY).badge; });
 $('help-install').addEventListener('click', (e) => {
   if (e.target.closest('[data-early-signin]')) { $('help').close(); account.open(); } else if (e.target.closest('.early-join')) account.waitForLegend();
 });

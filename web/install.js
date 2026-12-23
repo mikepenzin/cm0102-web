@@ -40,8 +40,8 @@ export function inAppWindow(win = window) {
   return win.navigator.standalone === true || mode('standalone') || (mode('fullscreen') && /Android/.test(win.navigator.userAgent));
 }
 
-// steps(): opens the screen with the steps. access(): loader.js featureAccess of the key. ready: the account is known.
-export function mountInstall({ win = window, doc = document, storage = null, access, ready = Promise.resolve(), steps, log = () => {} }) {
+// steps(): opens the screen with the steps. asking(): the browser's own question is about to come. access(): loader.js featureAccess of the key. ready: the account is known.
+export function mountInstall({ win = window, doc = document, storage = null, access, ready = Promise.resolve(), steps, asking = () => {}, log = () => {} }) {
   const nav = win.navigator, inApp = inAppWindow(win), listeners = new Set(), rows = new Map();
   let event = win.cmInstall ?? null, known = false;
   const kept = () => { try { return storage?.getItem(INSTALLED) === '1'; } catch { return false; } };
@@ -61,6 +61,7 @@ export function mountInstall({ win = window, doc = document, storage = null, acc
     const e = event;
     if (!e) { steps(); return; }
     event = null;
+    asking();
     try {
       const asked = e.prompt();
       const { outcome } = await (e.userChoice ?? asked);
