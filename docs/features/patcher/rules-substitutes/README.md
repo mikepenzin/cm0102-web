@@ -12,6 +12,8 @@ Changes how many substitutes sit on the bench and how many can come on, for ever
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): rule option `substitutes`. [How it works](../../../research/2026-12-22-patch-rules-substitutes.md).
+
 The Bosman Edition already has this: the rules table's `bench` and `subs_used` columns, season by season. A
 "modern subs" choice would be a new-game setting that takes, from a season on, the bench and subs of today (9 and 5)
 for every competition, and it needs no patch: the rules table writes them.

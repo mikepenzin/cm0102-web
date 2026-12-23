@@ -67,7 +67,7 @@ static void head(uint8_t *d, uint32_t version, uint32_t length)
 static void ids(void)
 {
     int seen[RULE_IDS] = {0};
-    CHECK(rule_row_count == 38);
+    CHECK(rule_row_count == 47);
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
         CHECK(r->id > 0 && r->id < RULE_IDS && !seen[r->id]);
@@ -82,18 +82,20 @@ static void ids(void)
     CHECK(RULE_NO_UNPROTECTED == 1 && RULE_HIDE_BIDS == 2 && RULE_NO_FOREIGN_LIMITS == 3 && RULE_NO_WORK_PERMITS == 4 &&
           RULE_YOUNG_ACCEPT == 5 && RULE_FEWER_REJECTIONS == 6 && RULE_WAGE_ASKED == 7 && RULE_HALF_SIGNING_FEES == 8 &&
           RULE_NO_NATION_BIAS == 9 && RULE_FAR_FUTURE_TRANSFERS == 10 && RULE_JANUARY_CL == 11 &&
-          RULE_SHORT_FA_APPEAL == 12);
+          RULE_SHORT_FA_APPEAL == 12 && RULE_BASQUE_ANY_PLAYER == 13 && RULE_FOREIGN_LIMITS_LIFTED == 14);
     CHECK(RULE_NON_EU_LOANS == 20 && RULE_NO_EU_LOAN_RULE == 21 && RULE_MORE_LOANS == 22 && RULE_NO_LOAN_4_MONTHS == 23 &&
-          RULE_LOANS_IN_EUROPE == 25);
+          RULE_LOANS_IN_EUROPE == 25 && RULE_LOANS_END_ANY_TIME == 26);
     CHECK(RULE_LOAD_ALL_PLAYERS == 30 && RULE_REGEN_FIXES == 31 && RULE_NO_MASKING == 32 && RULE_ANY_AGE == 33 &&
           RULE_RETIREMENTS == 34 && RULE_MANAGERS_RETIRE_LATER == 35 && RULE_REGEN_STRONG_NATIONS == 36 &&
           RULE_MORE_REGENS == 37 && RULE_BRAZIL_COMMON_NAMES == 38 && RULE_B_TEAM_50 == 39 &&
           RULE_NO_POSITION_COMPLAINTS == 40 && RULE_REAL_PLAYERS == 41 && RULE_SQUAD_LIMIT == 42);
     CHECK(RULE_JOBS_ABROAD == 50 && RULE_POTENTIAL_GROWS == 51 && RULE_MANAGE_ANY_TEAM == 52 &&
-          RULE_CREATIVITY_MARKING == 60 && RULE_FITNESS == 61 && RULE_KEEPERS == 62 && RULE_INFLATION == 70 &&
+          RULE_RESTRICTED_TACTICS == 53 && RULE_MANAGER_POTENTIAL_200 == 54 && RULE_MARKING_LIMIT == 64 &&
+          RULE_CREATIVITY_MARKING == 60 && RULE_FITNESS == 61 && RULE_KEEPERS == 62 && RULE_SUBSTITUTES == 63 && RULE_EUROPEAN_SQUAD_30 == 43 &&
+          RULE_NATIONAL_SQUADS == 44 && RULE_INFLATION == 70 &&
           RULE_FIRST_SEASON_TICKETS == 71);
     CHECK(!seen[24]);                           /* reserved */
-    CHECK(!strcmp(rule_rows[37].key, "first_season_tickets") && rule_rows[37].heading == rule_rows[36].heading);
+    CHECK(!strcmp(rule_rows[46].key, "first_season_tickets") && rule_rows[46].heading == rule_rows[45].heading);
 }
 
 static void new_games(void)
