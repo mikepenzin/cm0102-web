@@ -593,7 +593,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // A version sent from memory that is in the browser's storage by now: the one before it is no more.
     for (const [n, l] of local) {
       const e = state.saves[n], v = e?.older ? e : e?.sending?.older ? e.sending : null;
-      if (v && v.size === l.size && v.mtime === l.mtime && isStored(`${SAVE_DIR}/${n}`)) delete v.older;
+      if (v && v.size === l.size && v.mtime === l.mtime && !(v.older.size === v.size && v.older.mtime === v.mtime) && isStored(`${SAVE_DIR}/${n}`)) delete v.older;
     }
     const plan = planSync(local, cloud, state.saves, { replace, force, hold: holdBig, unreadable: unreadable(), sentNow });
     for (const job of plan.jobs) log(`page: cloud saves: ${job.name}: ${job.do === 'both' ? 'kept twice' : job.do} (${job.why})`);
@@ -648,7 +648,12 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         if (err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError || !(err.again || err.notStored)) throw err;
         log(`page: cloud saves: ${err.message}; it goes at the next sync`);
         failed.push(job.name);
-        if (err.notStored) notStored.push(job.name);
+        if (err.notStored) {
+          notStored.push(job.name);
+          // The cloud's found no room, so the one here is the version before it: a save played on from it is behind (planSync).
+          const l = job.do === 'down' && local.get(job.name), e = state.saves[job.name];
+          if (l && e && !e.older) e.older = { size: l.size, mtime: l.mtime };
+        }
       } finally {
         busy.delete(job.name);
         keep();
