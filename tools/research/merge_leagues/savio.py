@@ -10,6 +10,9 @@ import savfile  # noqa: E402
 
 
 class Save(savfile.Sav):
+    def __contains__(self, name):
+        return any(m.name == name for m in self.members)
+
     def get(self, name):
         return bytearray(self.read_member(name))
 
@@ -66,3 +69,59 @@ def transfer_tables(b, teams, staff):
     o += 4 + 14 * i4(o) + 2
     assert o == len(b), ("transfer.dat ends at", o, "of", len(b))
     return t9, t37, t16, people
+
+
+# The season rules add clubs (the A-League's), grounds and cities after the rows of the database, in an order that changes with
+# the season a game starts in. So the same club has another number in a career and in a donor, and the same ground another row.
+# eng.lng holds a save's own tables: nine counts, then 79 bytes a club (the national teams last), the name first.
+LANGUAGES = [f"{l}.lng" for l in ("dan", "por", "nor", "eng", "hol", "ita", "esp", "ger", "fra", "swe")]
+
+
+class Names:
+    """The names of one save's tables: clubs[number of index.dat], None for a national team; grounds[row of stadium.dat]."""
+    def __init__(self, s):
+        lng, st = bytes(s.get("eng.lng")), bytes(s.get("stadium.dat"))
+        text = lambda b, o: b[o:o + 51].split(b"\0")[0]
+        self.clubs = [text(lng, 32 + 79 * i) for i in range(struct.unpack_from("<i", lng, 0)[0])]
+        nations = struct.unpack_from("<i", s.get("index.dat"), 1947 + 4 * (len(s.get("club.dat")) // 581))[0]
+        self.clubs[nations:nations + 426] = [None] * 426 if nations + 426 < len(self.clubs) else []     # rows after them: add_names
+        self.grounds = [text(st, 78 * i + 4) for i in range(len(st) // 78)]
+
+
+def renumber(there, here, run=20):
+    """[the place in `here` of each name of `there`], None for a name that is not in it. The database's rows keep their place, a
+    few under a changed name; they end where the last long run of equal names ends. The rows after them are looked up: by name, or
+    a club under its name of another season, alone between the same two."""
+    equal = own = 0
+    for i, (a, b) in enumerate(zip(there, here)):
+        equal = equal + 1 if a == b else 0
+        if equal >= run: own = i + 1
+    late = {}
+    for i in range(own, len(here)):
+        late[here[i]] = None if here[i] in late else i          # a name that stands there twice says nothing
+    out = list(range(own)) + [late.get(n) for n in there[own:]]
+    for i in range(max(own, 1), len(out) - 1):
+        a, b = out[i - 1], out[i + 1]
+        if out[i] is None and None not in (a, b) and b == a + 2 and a + 1 not in out: out[i] = a + 1
+    return out
+
+
+def club_numbers(donor, career):
+    """The number (index.dat) of each of the donor's clubs in the career's own tables; -1 for a club that they lack."""
+    x = bytes(donor.get("index.dat"))
+    to = renumber(Names(donor).clubs, Names(career).clubs)
+    out = [to[struct.unpack_from("<i", x, 1947 + 4 * k)[0]] for k in range(len(donor.get("club.dat")) // 581)]
+    return [-1 if v is None else v for v in out]
+
+
+def add_names(donor, career, clubs):
+    """Rows of the career's name tables, in each language, for these clubs of the donor (their rows of club.dat): clubs that the
+    season rules make for some start seasons only. They stand after the national teams' rows, which keep their numbers. A load
+    does not compare the count of clubs (0x533ecb: a game has a list of its rows, [0xae23fc])."""
+    x = bytes(donor.get("index.dat"))
+    for name in LANGUAGES:
+        a, d = (bytes(s.get(name)) if name in s else None for s in (career, donor))
+        if a is None: continue
+        n = struct.unpack_from("<i", a, 0)[0]; at = 32 + 79 * n
+        rows = b"".join(d[o:o + 79] for o in (32 + 79 * struct.unpack_from("<i", x, 1947 + 4 * k)[0] for k in clubs))
+        career.put(name, struct.pack("<i", n + len(clubs)) + a[4:at] + rows + a[at:])

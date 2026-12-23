@@ -19,20 +19,23 @@ export const MIN_SQUAD = 11;
 const TODAY = 3944, FIRST_DAY = 3965;     // general.dat: the date of the game and of its first day (day of the year, year)
 const PEOPLE = 4003, PERSON = 79, PER_TEAM = 10;   // and at its end the count of people, 79 bytes for each, 6 and 4 for each team
 
-const JULY = 181, AUGUST = 212, NOVEMBER = 304;   // the first of the month as a day of the year, from 0 (the game's dates)
+const JULY = 181, AUGUST = 212, OCTOBER = 273, NOVEMBER = 304;   // the first of the month as a day of the year, from 0 (the game's dates)
 
 // An added nation's matches are all put between today and the end of its season; with too few days a club plays twice on a
 // day. The dates were measured on test saves (tools/research/merge_leagues/check_fixtures.py), the last good and the first
 // bad one in the test. A season that is a calendar year is that of the career's first day (0xdd6eca, for example 0x83816f),
 // not of today, so in a later year it is long over.
 const CALENDAR_YEAR = ['Brazil', 'Finland', 'Japan', 'Norway', 'Russia', 'South Korea', 'Sweden'];
-export function dateAgainst(name, today, first) {
+export function dateAgainst(name, today, first, rules = true) {
   // Its season ends in September, and its All-Star teams get their players on one day of July only (0x90a900): added after
   // it, the match comes with two empty teams and stops the game (0x90d4c1).
   if (name === 'United States') return 'the leagues of {nation} cannot be added to a career';
   if (CALENDAR_YEAR.includes(name) && (today.year !== first.year || today.day >= AUGUST)) return 'the leagues of {nation} can be added only before 1 August of the first year of a career';
   if (name === 'Republic of Ireland' && today.year >= 2003) return 'the leagues of {nation} can be added only before 2003';   // from then on a calendar year too
   if ((name === 'Argentina' || name === 'France') && today.day >= NOVEMBER) return 'the leagues of {nation} cannot be added in November and December';
+  // Its third tier plays its groups from August to December, but in the forms of 2002 to 2004 and from 2010 on (season_tur_b_plan.c).
+  const toSpring = rules && ((today.year >= 2002 && today.year <= 2004) || today.year >= 2010);
+  if (name === 'Turkey' && today.day >= OCTOBER && !toSpring) return 'the leagues of {nation} cannot be added from October to December of this season';
   return null;
 }
 
@@ -246,14 +249,19 @@ function databaseFits(clubs, fromDatabase, db) {
 }
 
 // Which award objects and rule bodies a saved game has, by name; with `adding`, those that it has after the merge.
-function selection(file, nations, adding = new Set()) {
+export function selection(file, nations, adding = new Set()) {
+  const s = file.has(SEASON) ? dvOf(file.read(SEASON)) : null, on = (n) => !!nations.get(n)?.byte || adding.has(n);
+  // Australia left Oceania on 1 January 2006; a game with changing rules from before keeps the body of Oceania
+  // (src/recomp_rt/win/season_intl.c rt_discipline_oceania_body).
+  const moved = !!s?.getInt32(12, true) && s.getInt32(8, true) < 2006 && on('Australia');
   return (name) => {
     if (['world', 'continent', 'other'].includes(name)) return true;
+    if (name === 'Oceania' && moved) return true;
     if (name === 'Europe' || name === 'Oceania') {
       const home = continentId(file, name);
       return [...nations].some(([n, x]) => (x.byte || adding.has(n)) && x.continent === home);
     }
-    return !!nations.get(name)?.byte || adding.has(name);
+    return on(name);
   };
 }
 
@@ -338,14 +346,14 @@ function reasonAgainst({ nations, squad, clubs, today, first, season, source }, 
   // The clubs and league sizes of a later season are made at a new game, for the nations it is started with.
   // A save of another program has no bosman_season.dat, so the first day counts too.
   const start = season.start !== DATA_SEASON ? season.start : first.year;
-  // source: a new game that the nation's clubs and people come from, { year: its start, sizes: Map(division: clubs) }. A load
+  // source: a new game that the nation's clubs and people come from, { year: its start, sizes: Map(division: clubs), full: Map(division: clubs with a squad) }. A load
   // makes an added nation in the season of the year of the save's date (0x832682), so a source of that year has its clubs and
   // league sizes. The dates hold for it all the same.
   const sameSeason = source?.year === today.year;
   if (!sameSeason && start !== DATA_SEASON) return fail('leagues can be added only to a career that starts in 2001, and this one starts in {year}', { ...vars, year: start });
   if (!sameSeason && season.rules && (today.year > first.year + 1 || (today.year === first.year + 1 && today.day >= JULY)))
     return fail('leagues can be added to a career with changing rules only in its first season', vars);
-  const date = dateAgainst(name, today, first);
+  const date = dateAgainst(name, today, first, season.rules);
   if (date) return fail(date, vars);
   const dv = dvOf(clubs), rows = [];
   for (let at = 0; at + CLUB_SIZE <= clubs.length; at += CLUB_SIZE)
@@ -355,7 +363,9 @@ function reasonAgainst({ nations, squad, clubs, today, first, season, source }, 
   for (const [league, clubsOf] of NATIONS[name].leagues) {
     const here = rows.filter((c) => c.now === league), full = here.filter((c) => squad[c.id] >= MIN_SQUAD).length;
     // A few small clubs without a squad are in the database itself; a career without the nation's people has nearly none.
-    if (full < here.length * 0.75 || !full) return fail('this career has no players for the leagues of {nation}', vars);
+    // With a source, a league has the squads that it has there: Denmark's third tier in 2008/09 has 10 for 17 clubs.
+    const there = sameSeason && season.rules && source.full ? source.full.get(league) ?? 0 : undefined;
+    if (full < (there ?? here.length) * 0.75 || (!full && there !== 0)) return fail('this career has no players for the leagues of {nation}', vars);
     if (here.length < (sameSeason && season.rules ? source.sizes.get(league) ?? 0 : clubsOf)) short = true;
   }
   if (!sameSeason || !season.rules) for (const [divisions, need, last] of CUPS[name] ?? [])

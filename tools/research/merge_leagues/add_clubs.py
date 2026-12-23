@@ -1,21 +1,39 @@
 """add_clubs.py <career.sav> <donor.sav> <out.sav> <plain.sav> <shifted.sav> <nation id>...: append the donor's clubs of these nations
 that the career lacks, clubs only (no people). Rows of each per-club table come from the donor; references to people are cleared.
 National teams' ids follow the last club, so all of them move by the number of clubs added. PROTOTYPE, stage 2."""
-import struct, sys
+import os, struct, sys
 import savio
 I = lambda b, o: struct.unpack_from('<i', b, o)[0]
 P = lambda b, o, v: struct.pack_into('<i', b, o, v)
 A, D = savio.Save(sys.argv[1]), savio.Save(sys.argv[2])
 get = lambda s, n: bytearray(s.get(n))
+# The donor's season part (season.c): its size +4, changing rules +12, then the notes of each league's form. With changing rules
+# on and no note at all, the engine had no rules table: the clubs stand in the divisions of the database, not of that season.
+part = bytes(D.get('bosman_season.dat')) if any(m.name == 'bosman_season.dat' for m in D.members) else b''
+if len(part) == 16 and I(part, 12): sys.exit('the donor was made without the seasons\' rules table')
 CA, CD = len(A.get('club.dat')) // 581, len(D.get('club.dat')) // 581
 NT = 426; TA, TD = CA + NT, CD + NT
 ia, idd = get(A, 'index.dat'), get(D, 'index.dat')
-ma, md = [I(ia, 1947 + 4 * i) for i in range(CA)], [I(idd, 1947 + 4 * i) for i in range(CD)]
+ma, md = [I(ia, 1947 + 4 * i) for i in range(CA)], savio.club_numbers(D, A)
 da = get(D, 'club.dat'); NATIONS = {int(x) for x in sys.argv[6:]}
-new = [i for i, x in enumerate(md) if x not in set(ma) and I(da, i * 581 + 0x53) in NATIONS]
+# Some clubs are made by the season rules for a few start seasons only, so the career's tables have no name for them. One that
+# plays in a division gets a row there; the others stay out. Without changing rules nobody plays in this season's divisions.
+fixed = bool(os.environ.get('DIVISIONS'))
+unknown = [i for i, x in enumerate(md) if x < 0 and I(da, i * 581 + 0x53) in NATIONS]
+name = lambda i: bytes(da[i * 581 + 4:i * 581 + 55]).split(b'\0')[0].decode('latin1')
+plays = [i for i in unknown if I(da, i * 581 + 0x57) >= 0 and not fixed]
+print('names added to the career\'s tables:', ', '.join(map(name, plays)) or 'none')
+print('left out, not in the career\'s tables:', ', '.join(name(i) for i in unknown if i not in plays) or 'none')
+if plays:
+    savio.add_names(D, A, plays); md = savio.club_numbers(D, A)
+    if any(md[i] < 0 for i in plays): sys.exit('two clubs of one name: ' + ', '.join(name(i) for i in plays if md[i] < 0))
+new = [i for i, x in enumerate(md) if x >= 0 and x not in set(ma) and I(da, i * 581 + 0x53) in NATIONS]
+V = savio.Save(os.environ['DIVISIONS']) if os.environ.get('DIVISIONS') else D
+mv = savio.club_numbers(V, A)          # before any row is added: the names need the career's own index
+ground = savio.renumber(savio.Names(D).grounds, savio.Names(A).grounds)
 K = len(new)
 # donor club id -> career club id
-there = {x: i for i, x in enumerate(ma)}
+there = {x: i for i, x in enumerate(ma) if x >= 0}
 club_of = {i: there[x] for i, x in enumerate(md) if x in there}
 club_of.update({i: CA + k for k, i in enumerate(new)})
 club_of.update({CD + k: CA + K + k for k in range(NT)})
@@ -39,6 +57,10 @@ def club(r):
     P(r, 0, ref(I(r, 0)))
     for o in list(range(0x9b, 0xb3, 4)) + list(range(0xbf, 0x1e4, 4)): P(r, o, -1)
     for o in range(0xb3, 0xbf, 4): P(r, o, ref(I(r, o)))
+    if I(r, 0x69) >= 0:
+        g = ground[I(r, 0x69)]
+        if g is None: print('no such ground in the career:', bytes(r[4:55]).split(b'\0')[0].decode('latin1'))
+        P(r, 0x69, -1 if g is None else g)
 insert('club.dat', 0, 0, 581, fix=club)
 # The donor is a new game that starts in the year of the career's date: that is the season in which a load makes an added
 # nation (0x832682), so its divisions, contracts and ages are right (sizes change after 2001). The nation's clubs that the
@@ -48,10 +70,7 @@ year = lambda s, o: struct.unpack_from('<h', s.get('general.dat'), o)[0]
 assert year(A, 3946) == year(D, 3967), 'the donor starts in another year than the career is in'
 # Without changing rules a career keeps the sizes of its first season (France 18 in 2001, 20 in 2002), so there the divisions
 # come from a second donor, of the career's first year: DIVISIONS=<save>.
-import os
-V = savio.Save(os.environ['DIVISIONS']) if os.environ.get('DIVISIONS') else D
-dv, mv = V.get('club.dat'), V.get('index.dat')
-mv = [I(mv, 1947 + 4 * i) for i in range(len(dv) // 581)]
+dv = V.get('club.dat')
 if V is not D: assert year(V, 3967) == year(A, 3967), 'the divisions are of another year than the career started in'
 if year(A, 3946) > 2001:
     b = get(A, 'club.dat'); now = {x: i for i, x in enumerate(ma + [md[i] for i in new])}

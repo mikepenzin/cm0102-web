@@ -1,6 +1,6 @@
 """check_round.py <new.sav> <new.sav loaded and saved once by the engine (run.py ... 0)>: does the engine read every part
 of the new save as it was written? A plain career comes back byte for byte. In a career with added leagues only these may
-differ: memory addresses (some rows hold them, 0x70000000 and up), and the parts that the added nations' matches of days
+differ: memory addresses (some rows hold them: 0x70000000 and up, 0x30000000 and up in the browser), and the parts that the added nations' matches of days
 gone by go into at the load (fixtures, club_dates.tmp, tactics.dat), the names of the leagues in general.dat, the running
 places in index.dat, the order of the rows of the two histories (one list in the game), and club +0x64 (professional or not), which the engine
 sets at every load. Anything else was put in a wrong place: this found
@@ -35,6 +35,12 @@ def raised(x, y, p):
     return h(y, first + 9 * r + 5) == h(clubs, 581 * r + 0x80) > h(x, first + 9 * r + 5)
 
 
+def heap_base(s, seen={}):
+    # transfer.dat +8 is an address: whose engine wrote the save (src/recomp_rt/rt_layout.h).
+    if s not in seen: seen[s] = 0x30000000 if struct.unpack_from("<I", s.get("transfer.dat"), 8)[0] < 0x70000000 else 0x70000000
+    return seen[s]
+
+
 faults = 0
 for m in new.members:
     if m.name.endswith(".parts") or m.name.startswith(PLAYED):
@@ -47,14 +53,14 @@ for m in new.members:
         print(f"  {m.name}: {len(x)} -> {len(y)} bytes"); faults += 1
         continue
     d = np.nonzero(np.frombuffer(x, np.uint8) != np.frombuffer(y, np.uint8))[0]
-    heap = lambda b, o: 0x70000000 <= struct.unpack_from("<I", b, o)[0] < 0xF0000000
+    heap = lambda b, o: heap_base(new) <= struct.unpack_from("<I", b, o)[0] < 0xF0000000
     if m.name == "transfer.dat":
         d = [p for p in d if not raised(x, y, int(p))]
     if south and m.name == "conmebol_seeding.tmp":
         continue
     if south and m.name == "club.dat":
         d = [p for p in d if not (0x1db <= p % 581 < 0x1e0 or 0x5b <= p % 581 < 0x60)]
-    if m.name == "club.dat":     # Turkey's lower clubs: the group of the third tier (+0x60, 33 to 37), drawn again (the routine was not found)
+    if m.name == "club.dat":     # Turkey's lower clubs: the group of the third tier (+0x60, 33 to 37), drawn again (0x8fe580)
         turkey = lambda p: p % 581 == 0x60 and struct.unpack_from("<i", clubs, p - 0x60 + 0x53)[0] == 192 and all(33 <= b[p] <= 37 for b in (x, y))
         d = [p for p in d if not turkey(int(p))]
     if m.name in HISTORY:                          # one list in the game, cut in two by count: any order, either file

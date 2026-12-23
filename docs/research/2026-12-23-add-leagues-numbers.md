@@ -75,5 +75,20 @@ nine new saves of the earlier prototype that were checked failed it, those that 
 
 The job lists of `man_conf.dat` stand after the clubs' rows, so in the new save they start 73 bytes later for each added
 club. The builder missed that until a career of November 2005 had such rows (29); it now stops on any number that is not the
-one expected. One thing a load changes is not traced to its routine: the group (33 to 37) of Turkey's third tier clubs, club
-+0x60, is drawn again.
+one expected. A load also draws the groups of Turkey's third tier again (club +0x60, 33 to 37): `tur_first_assign_third_tier_groups`
+0x8fe580, called at 0x8fe062, and with the seasons' rules `prepare()` of `src/recomp_rt/win/season_tur_groups.c`.
+
+## Numbers of the seasons' own clubs and grounds
+
+`index.dat` gives each club its row in the name tables (`eng.lng` and nine more; header of 8 counts, then 79 bytes a club,
+`src/recomp_rt/win/season_lng.c`). Rows of the database (13,214 clubs, 8,917 grounds) are the same in every game. The clubs and
+grounds that the season rules add stand after them, in an order that changes with the start season, so a donor's number is
+looked up by name (`savio.club_numbers`), or by the two clubs beside it when the name changed too (Queensland Roar, now
+Brisbane Roar). A club that the career's tables lack gets a new row after the national teams' (`savio.add_names`). That count is
+not compared at a load: a game has a list of its rows, [0xae23fc] (0x533ecb). `check_places.py` compares names and grounds.
+
+## What each manager knows of a player
+
+`fog.dat`: on or off, then for each of 16 managers a number and a table (row of the manager, 9 bytes a person: level and date;
+0x5afad0, 0x5b0170). The career's table gets a row for each added person, level 0 on today's date; the game's daily update
+0x5b0260 raises it. A donor made without a manager has no table (the load stops at 0x5b0148). `check_masking.py`.
