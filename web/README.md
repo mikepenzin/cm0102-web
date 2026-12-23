@@ -1109,6 +1109,8 @@ refactor) fails its check, **where that check runs**:
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
   the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
   workflow's matrix.
+- **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
+  hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
