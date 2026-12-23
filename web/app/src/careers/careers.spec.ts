@@ -131,6 +131,42 @@ describe('the Careers screen', () => {
     expect(none.el.querySelector('.cab, .sea .won, #cd-cabinet')).toBeNull();
   });
 
+  // An iPhone's tap: its pointer events say touch, but the click after them says mouse (WebKit bug 282988), and so do the
+  // hover events that come with it (214609).
+  const tapLikeAnIphone = (e: Element) => {
+    const say = (type: string, pointerType: string) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType, detail: type === 'click' ? 1 : 0 }));
+    for (const type of ['pointerover', 'pointerdown', 'pointerup', 'pointerout']) say(type, 'touch');
+    say('pointerover', 'mouse');
+    say('click', 'mouse');
+  };
+  const bubble = () => [...document.querySelectorAll('.cd-tip')].map(text).join('|');
+  it('a tap on an iPhone shows the name of a trophy, the next one closes it, one on another shows that one', async () => {
+    const s = await screen();
+    await s.open();
+    const [a, b] = s.el.querySelectorAll('.sea .won .cup');
+    tapLikeAnIphone(a);
+    expect(bubble()).toBe(a.getAttribute('data-tip'));
+    tapLikeAnIphone(a);
+    expect(bubble()).toBe('');
+    tapLikeAnIphone(a);
+    tapLikeAnIphone(b);
+    expect(bubble()).toBe(b.getAttribute('data-tip'));
+    tapLikeAnIphone(s.el.querySelector('.fin')!);
+    expect(bubble()).toBe('');
+  });
+  it('the bubble closes when its picture moves away, not at a scroll that moves nothing', async () => {
+    const s = await screen();
+    await s.open();
+    const cup = s.el.querySelector<HTMLElement>('.sea .won .cup')!;
+    tapLikeAnIphone(cup);
+    document.dispatchEvent(new Event('scroll'));
+    expect(bubble()).toBe(cup.getAttribute('data-tip'));
+    const was = cup.getBoundingClientRect.bind(cup);
+    cup.getBoundingClientRect = () => { const r = was(); return new DOMRect(r.x, r.y - 40, r.width, r.height); };
+    document.dispatchEvent(new Event('scroll'));
+    expect(bubble()).toBe('');
+  });
+
   it('Brazil: a season of one calendar year keeps its own name, in the strip and in what is still to come', async () => {
     const strip = (c: { strip: any[] }) => c.strip.map((b, i) => (i ? b : { ...b, label: '2001' }));
     const s = await screen({ tweak: { facts: (c) => ({ ...c, strip: strip(c), hall: { ...c.hall, unread: [2001], early: [] } }) } });

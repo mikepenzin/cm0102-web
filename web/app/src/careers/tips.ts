@@ -4,16 +4,22 @@ export const tipsOf = new WeakMap<Element, (host: Element) => string>();
 // it, when the keyboard comes to it, and at a tap; the next tap, Escape or scrolling closes it. One at a time. A screen
 // reader has the name from the element itself, so the bubble is hidden from it. Gives the function that ends it.
 export function tips(root: HTMLElement): () => void {
-  let at: HTMLElement | null = null, bubble: HTMLElement | null = null;
+  let at: HTMLElement | null = null, bubble: HTMLElement | null = null, place = { x: 0, y: 0 };
+  // The last press: a finger or the mouse, and whose name was shown then. Only the press tells them apart: on an iPhone the
+  // click after a tap calls itself the mouse's (WebKit bug 282988), and so do hover events that come with it (214609).
+  let press = { finger: false, when: -Infinity, shown: null as HTMLElement | null };
+  const mouse = (e: Event): boolean => (e as PointerEvent).pointerType === 'mouse' && !(press.finger && e.timeStamp - press.when < 1000);
   const of = (e: Event): HTMLElement | null => (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip]') ?? null;
   const close = (): void => {
     bubble?.remove();
     at = bubble = null;
     document.removeEventListener('pointerdown', outside, true);
-    document.removeEventListener('scroll', close, true);
+    document.removeEventListener('scroll', moved, true);
     document.removeEventListener('keydown', escape, true);
   };
   const outside = (e: Event): void => { if (of(e) !== at) close(); };
+  // Scrolled away from its picture; a scroll that moves nothing (a phone's own at a tap) leaves it.
+  const moved = (): void => { const box = at!.getBoundingClientRect(); if (Math.abs(box.left - place.x) + Math.abs(box.top - place.y) > 4) close(); };
   // The first Escape is the bubble's: the window it is in stays open.
   const escape = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const open = (host: HTMLElement): void => {
@@ -29,21 +35,27 @@ export function tips(root: HTMLElement): () => void {
     (root.closest('dialog') ?? document.body).append(bubble);
     // Under the middle of the picture, so that the line above it stays readable, or over it where there is no room (panel's
     // foot, the window's edge); never past the panel's edge.
-    const box = host.getBoundingClientRect(), own = bubble.getBoundingClientRect(), panel = bubble.parentElement!.getBoundingClientRect();
+    const box = host.getBoundingClientRect(); place = { x: box.left, y: box.top };
+    const own = bubble.getBoundingClientRect(), panel = bubble.parentElement!.getBoundingClientRect();
     const x = Math.max(panel.left + 8, Math.min(panel.right - own.width - 8, box.left + box.width / 2 - own.width / 2)), y = box.bottom + 6;
     bubble.style.left = `${Math.round(x - own.left)}px`;
     bubble.style.top = `${Math.round((y + own.height > Math.min(panel.bottom, innerHeight) - 8 ? box.top - own.height - 6 : y) - own.top)}px`;
     document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', moved, true);
     document.addEventListener('keydown', escape, true);
   };
   const heard: Record<string, (e: Event) => void> = {
-    pointerover: (e) => { const host = of(e); if ((e as PointerEvent).pointerType === 'mouse' && host) open(host); },
-    pointerout: (e) => { const host = of(e); if ((e as PointerEvent).pointerType === 'mouse' && host && !host.contains((e as PointerEvent).relatedTarget as Node | null) && !host.matches(':focus-visible')) close(); },
+    pointerdown: (e) => { press = { finger: (e as PointerEvent).pointerType !== 'mouse', when: e.timeStamp, shown: at }; },
+    pointerover: (e) => { const host = of(e); if (host && mouse(e)) open(host); },
+    pointerout: (e) => { const host = of(e); if (host && mouse(e) && !host.contains((e as PointerEvent).relatedTarget as Node | null) && !host.matches(':focus-visible')) close(); },
     focusin: (e) => { const host = of(e); if (host?.matches(':focus-visible')) open(host); },
     focusout: close,
-    // The mouse shows it already; a tap, Enter or Space turns it on and off.
-    click: (e) => { const host = of(e); if (!host || (e as PointerEvent).pointerType === 'mouse') return; if (at === host) close(); else open(host); },
+    // A tap, Enter or Space turns it on and off (Enter and Space press nothing: detail 0); a click of the mouse only on.
+    click: (e) => {
+      const host = of(e), key = !(e as MouseEvent).detail;
+      if (!host) return;
+      if ((key ? at : press.finger ? press.shown : null) === host) close(); else open(host);
+    },
   };
   for (const [what, fn] of Object.entries(heard)) root.addEventListener(what, fn);
   return () => { close(); for (const [what, fn] of Object.entries(heard)) root.removeEventListener(what, fn); };

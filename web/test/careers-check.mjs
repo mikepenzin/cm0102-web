@@ -264,7 +264,11 @@ const typing = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPh
 }); };
 
 // A phone: a tap shows a trophy's name, the next one closes it; without the file of the pictures the names are there in words.
+// The click of a tap says mouse, as in Safari and every browser on an iPhone (WebKit bug 282988).
 const tapped = () => { const made = madeUp(); return inPage(PHONE, { label: 'iPhone, trophies', made, cloud: cloudOf() }, async ({ ctx, p }) => {
+  const likeSafari = () => { const { get } = Object.getOwnPropertyDescriptor(PointerEvent.prototype, 'pointerType'); Object.defineProperty(PointerEvent.prototype, 'pointerType', { configurable: true, get() { return this.type === 'click' ? 'mouse' : get.call(this); } }); };
+  await ctx.addInitScript(likeSafari);
+  await p.evaluate(likeSafari);
   await openTab(p);
   await openCareer(p, made.tom.rec.id);
   await p.waitForSelector('#careers .won .cup img');
