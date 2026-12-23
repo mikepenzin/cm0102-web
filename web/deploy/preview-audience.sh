@@ -7,8 +7,9 @@
 # another build of that release, and Club Legends would share their saves with it under the same stamp. Prove such a
 # change keeps the same game first (skill same-save-check), then ship it to everyone instead. Exits 1 to refuse.
 # --players (every signed-in player) only for a release that is not newer: a Bosman update goes to Club Legends first.
-# There players do share their saves with another build of the main site's release: the owner's decision (23 December
-# 2026), and the preview's page tells each of them before the first game.
+# There players do share their saves with another build of the main site's release. The owner, told that the two sites
+# share cloud saves (23 December 2026): "Same restrictions as in main site, just not admin only". The page tells each of
+# them before the first game.
 set -euo pipefail
 audience="${1:-}"; pgame="${2:-}"; mgame="${3:-}"
 [[ "$audience" != legends && "$audience" != players ]] && exit 0

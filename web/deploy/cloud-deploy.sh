@@ -30,7 +30,7 @@
 # refuses unless the preview's commit holds deploy/main (promote-guard.sh: a --from fix is not taken away, review C28).
 # The preview is for Club Legends and admins when it runs a newer release than the main site (a Bosman update), and for
 # admins only when it runs the main site's own release (the owner's beta); --legends, --admins or --players
-# (every signed-in player, on the main site's own release: the owner's decision) says otherwise
+# (every signed-in player, on the main site's own release) says otherwise
 # (CM_PREVIEW_FOR). --promote waits 24 hours for a Bosman update only (promote-wait.sh).
 # --stop-preview withdraws a preview with no promote (review C29): CM_PREVIEW_STOPPED=1 on its app, whose server then
 # marks its release withdrawn in the bucket (the main site stops offering it; its saves stay held there, to download)

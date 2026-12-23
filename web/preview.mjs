@@ -20,8 +20,10 @@
 //   site's release, admins only. The main site offers the preview (current) only when it is for Club Legends.
 // - players: every signed-in player, with the main site's levels and limits. Only by the deploy's flag, and only on the
 //   main site's own release (a Bosman update goes to Club Legends first). Review d keeps --legends off that release, as
-//   its players share cloud saves between two builds of one release under the same stamp; for players the owner chose
-//   that (23 December 2026): the preview's page tells each of them so before the first game (preview.js).
+//   its players share cloud saves between two builds of one release under the same stamp; players do
+//   too: the owner, told that the two sites share cloud saves, wanted it open to all signed in (23 December 2026:
+//   "Same restrictions as in main site, just not admin only"). The page tells each of them before the first game
+//   (preview.js).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

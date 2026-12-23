@@ -1109,8 +1109,8 @@ has its row in "Features and their checks" as every other key.
   same accounts and store; Christmas's week too, whatever `CM_CHRISTMAS_PREVIEW` says: `weekLive`); what is an admin's
   stays an admin's. The gate wants a session whose account is there: signed out, or a deleted account's old session, 403
   `for: 'players'` and the box with Sign in; the store not answering, 503. Players then share cloud saves between two
-  builds of one release, which review d refused for `--legends`: here it is the owner's decision (23 December 2026), and
-  `files.json` `testSite: true` has the page tell a player who is no admin, once before the game (localStorage
+  builds of one release, which review d refused for `--legends`; the owner, told that the two sites share cloud
+  saves, wanted "Same restrictions as in main site, just not admin only" (23 December 2026). `files.json` `testSite: true` has the page tell a player who is no admin, once before the game (localStorage
   `cm0102-testsite-told`) and in Help. The main site never links to it. Tests: `test/previewplayers.test.js`,
   previewplayers-check.mjs.
 - Every answer of the preview, whoever it is for, says `X-Robots-Tag: noindex, nofollow`; robots.txt stays open, as a

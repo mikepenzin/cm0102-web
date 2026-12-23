@@ -170,8 +170,9 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   with the address may try. Only by that flag; a deploy without it, or with `--admins`, is for admins again, from the
   moment the new server answers (a game already running goes on until its page loads again; a start with no connection,
   or while the server is slow, runs the browser's kept copy). The rules are the main site's: levels, early access, limits.
-  **What the owner decided with it (23 December 2026):** players share their cloud saves between two builds of one release,
-  which review d refuses for `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
+  The owner (23 December 2026), told that the preview and the main site share cloud saves: "Same restrictions as in main site, just not admin only".
+  **What it means:** players share their cloud saves between two builds of one release, which review d refuses for
+  `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
   tells each player before the first game to play a test career. So a change of the engine or of the save goes there only
   after `same-save-check`. Refused for a newer release (`preview-audience.sh`, and the server): a Bosman update goes to
   Club Legends first. The main site does not link to it, and no search engine lists it (`X-Robots-Tag: noindex`).
