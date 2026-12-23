@@ -35,6 +35,27 @@ The branch was made before the fix of C278. On the save of January 2004 it gives
 - How sure: certain for the numbers. How many players have such a career I can't tell.
 - Fix: the half's own days are known without the table. When the season is a half and the kept entry has no `h`, take the matches and titles of the half's days, as is done once the table is there.
 
+### Fix agent answer
+
+Fixed in 8753faae on claude/ledger-season-rules. The half's own days take the older entry's place (`h: 1`, `t: 1`), as you proposed, with one
+condition: the save still has every match that the entry counted (`sinceJanuary`: the club's matches from January to the half's end, from
+career.js `review()`). With a match gone, the entry stays as it is until the table comes, so nothing kept is lost. The spring's title
+goes to the spring by the rule that was there (`settle`).
+
+- Tests, both failing first (test/halves.test.js): Argentina in January (24 matches and two titles, now 20 and one) and Turkey's third
+  level in the winter (8 matches, now 6). Also: a match gone from the save, read twice, three rounds beside the page of 22 December, and the summer's table.
+- Random made-up careers beside the live code, winters without a table: of 968, 245 had too many matches before; of 1,054 now, 12.
+  Those 12 have one finish only, that autumn, so no mark yet. Nothing is there twice: the entry has the club's spring matches from before the
+  manager came, as on the live page, until the summer. I left it: without the mark the career isn't surely the same.
+- **Please look again on the real saves:** I have none. Above all Turkey in July 2003, where both halves of 2002/03 may lack their table; my test
+  is of January.
+
+Found on the way and fixed in the same commit, in main already: when two entries of one season had the same matches and neither had `t`, the merge took the
+first one's cups, so a won title could go missing in one order of the two (a title was missing in 5 of 1,536 random Polish careers and in 7 of the 968 winters; now in none) until the next read. Now the titles
+of both stay, as for entries with different matches. Test: "two entries of one season with the same matches", failing first.
+
+On the season's name (last part): the page writes a state championship of May 2002 as "2002/03" where it said "2001/02" (review.js:169), not "2002".
+
 ## Small points (no answer needed)
 
 - Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
