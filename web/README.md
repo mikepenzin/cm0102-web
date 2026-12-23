@@ -438,6 +438,9 @@ with their size, and the browser's language (`navigator.language`, at most 16 ch
 Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
 page needs). A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
 An automatic report holds no name of a save or a data set (`redact.js`: the page and the server both take them out).
+Nor the name of an online game, its host or its managers, which the engine's own lines have (`redact.js` ENGINE; a new line of the engine
+with such a name needs its pattern there and in `test/reportnames.test.js`). The names go before a text is cut, on the page
+(`stats.js`, `lastvisit.js`) and on the server; the admin page shows an older automatic report through the same patterns.
 Reports stored before that are scrubbed once by `scrub-reports.mjs` on a machine of the site (`fly ssh console -C "node
 /app/web/scrub-reports.mjs"`, a dry run that prints counts only; `--write` for the run): the message and log of each
 automatic report and its entry in `stats/stats.json`, with the patterns and, for an account, its cloud save and data set
