@@ -18,7 +18,7 @@ def own(path):
     part = lambda n: bytes(s.get(n))
     staff, clubs = rows(part("staff.dat"), 110), rows(part("club.dat"), 581)
     total = len(clubs) + len(part("nat_club.dat")) // 581
-    me = [r for r in staff[-40:] if r[0x5f] == 1][0]
+    me = staff[-1]                       # the last 16 rows are the human managers', from the end (0x7654a7)
     c = I(me, 0x39)
     squad = [r for r in staff if I(r, 0x39) == c]
     ids = {I(r, 0) for r in squad}
