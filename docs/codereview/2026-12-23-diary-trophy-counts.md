@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. The Career diary: the four most important trophies on top, each once with how often; the trophy's name at a tap on an iPhone.
 
-**Verdict:** ready to merge. No finding in the code. One question for the owner before the merge, if they have not been asked: the strip of places that goes (below).
+**Verdict:** ready to merge. No finding in the code. The strip of places that goes (below): the orchestrator says the owner has agreed to it (23 December, 10:19 UTC).
 
 **Read:** the whole change: `won` in diary.js and diarybook.js, tops.ts, strip.ts, trophies.ts, the order in trophyart.js, tips.ts, the shared picture in diarycard.js, the nine languages, the tests.
 
@@ -21,7 +21,7 @@
 
 ## What can a player no longer see or do after it?
 
-- **The strip of places, for a career that won its league every season:** in the list, in the career and on the shared picture, where the years stood under it. Each season is still under Seasons in the career. The design note says so; whether the owner was asked I can't see from the branch.
+- **The strip of places, for a career that won its league every season:** in the list, in the career and on the shared picture, where the years stood under it. Each season is still under Seasons in the career. The design note says so.
 - The order changed: a world club title now comes after the league, and the national cup before the UEFA Cup. The design note has it as the owner's wish.
 - Nothing else goes.
 
