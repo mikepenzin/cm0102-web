@@ -19,7 +19,7 @@
 // - the players: `player stats history.tmp` (PlayerStats::archive_player_stats 0x7c5fe0), the League records;
 // - the signings and sales: the same lists, whose node at a club holds the fee of the move that ended his time there.
 import { clubNationName, SaveGame } from './savedit.js';
-import { at, finalOf, firstSeason, isFinal, kindsOf, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonOf, seasonsOf, TABLED, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch, windowOf } from './seasonrules.js';
+import { at, finalOf, firstSeason, isFinal, kindsOf, oneYear, ordinal, placeSeasons, playedOf, putTitled, runsOf, SEASON_DAY, seasonName, seasonOf, seasonsOf, SUMMER, TABLED, tablesFor, titleByMatches, titleOf, titleYear, toLastMatch, windowOf } from './seasonrules.js';
 export { seasonOf };
 
 const STAFF = 110, NAME = 60, COMP = 0x6b, HIST = 0x1a, FIXTURE = 0x4f, NONPLAYER = 0x44, MANAGER_RECORD = 0xd2;
@@ -39,7 +39,7 @@ const fail = ({ key, vars }) => Object.assign(new Error(vars ? key.replace(/\{(\
 const latin1 = (b, o, n) => { let s = ''; for (let i = 0; i < n && b[o + i]; i++) s += String.fromCharCode(b[o + i]); return s; };
 const dvOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const OWN_GOALS = 3;                     // league goals of a season that no player need have: the opponents' own goals
-export const seasonText = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+export const seasonText = (y) => seasonName(y);
 
 // The files of one kind in a save: each its own member ("fixtures_2007.tmp"), or one merged member of 0.6.2 and later
 // ("fixtures_#.tmp.parts": b"BEPARTS1", u32 count, then for each file u32 name length, the name, u32 size, the bytes;
@@ -171,6 +171,7 @@ export class Career {
 
   // The manager's finished league seasons, newest first: [{ year, club, clubName, comp, compName, pos (from 1), endYear, from,
   // to }] (seasonrules.js seasonsOf, placeSeasons); then the running season (running: true) when he has a club now. On some:
+  // - called: on each, its name (seasonrules.js seasonName): "2002" or "2002/03";
   // - n: 2 or 3, when it is his second or third of that year at that club, in the order they finished; second: true with it.
   //   A half of a league with two tables a season (half: 1 or 2, endDay: the day it ended), or in Brazil the national
   //   league after the state championship. Two clubs in one year are a season each, with no n;
@@ -197,7 +198,7 @@ export class Career {
       // read), and in Brazil, where two leagues a year are the rule. Any other is a stray: the first counts.
       if (n > 1 && s.half !== 2 && !(this.kinds.states.has(s.comp) && !list.some((x) => x.club === s.club && x.comp === s.comp && x.year === s.y))) continue;
       count.set(once, n);
-      const name = (x) => ({ year: s.y, club: s.club, clubName: this.clubName(s.club), comp: s.comp, compName: this.compName(s.comp), pos: x.pos, endYear: x.fin[0] });
+      const name = (x) => ({ year: s.y, club: s.club, clubName: this.clubName(s.club), comp: s.comp, compName: this.compName(s.comp), pos: x.pos, endYear: x.fin[0], called: seasonName(s.y, oneYear(s)) });
       const wasPos = s.autumn && s.autumn.pos !== s.pos ? s.autumn.pos : s.half === 2 && n === 1 ? this.leagueRow(s.club, s.comp, s.y)?.pos ?? 0 : 0;
       const x = { ...name(s), from: s.from, to: s.to, ...(s.unwritten ? { unwritten: true } : {}), ...(s.autumn ? { autumn: name(s.autumn) } : {}), ...(s.doubtful ? { doubtful: true } : {}),
         ...(s.half ? { half: s.half, endDay: s.fin[1] } : {}), ...(n > 1 ? { n, second: true } : {}), ...(wasPos ? { wasPos } : {}) };
@@ -212,8 +213,11 @@ export class Career {
     // Of one year the first finished comes last, so the last of the list stays the career's first season.
     const finished = list.reverse().sort((a, b) => b.year - a.year), now = this.managers().find((m) => m.id === manager);
     if (this.date && now?.club >= 0) {
-      const old = seasonOf(this.date.year, this.date.day), brazil = this.kinds.states.size > 0 && clubNationName(this.game, now.club) === 'Brazil', y = brazil ? this.date.year : old;
-      if (!finished.some((x) => x.year === y)) finished.unshift({ year: y, club: now.club, clubName: now.clubName, running: true,
+      const old = seasonOf(this.date.year, this.date.day), nation = clubNationName(this.game, now.club), brazil = this.kinds.states.size > 0 && nation === 'Brazil', y = brazil ? this.date.year : old;
+      // Its name, before its end tells it: as his last season at the club, else as the country's leagues. Such a one that runs in
+      // the spring is this year's, not the one that ended in the autumn.
+      const last = list.find((x) => x.club === now.club && !x.doubtful && !this._rules.get(x).open), one = last ? oneYear(this._rules.get(last)) : SUMMER.includes(nation);
+      if (!finished.some((x) => x.year === y)) finished.unshift({ year: y, club: now.club, clubName: now.clubName, running: true, called: seasonName(one ? this.date.year : y, one),
         ...(brazil ? windowOf(y, SEASON_DAY) : windowOf(y + 1, 0)), ...(y !== old ? { was: [...before.values()].some((x) => x?.year === old) ? null : { year: old } } : {}) });
     }
     return finished;

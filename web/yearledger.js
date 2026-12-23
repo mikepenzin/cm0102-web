@@ -40,6 +40,7 @@
 // December's finish and the matches of that calendar year. h on an entry: 1 or 2, read whole as that half; it wins over an
 // entry of the same season without h (halved), which keeps the older day and players, and whose cups move as above.
 
+import { oneOf } from './seasonrules.js';
 export const LEDGER_VERSION = 1;
 export const FIRST_YEAR = 2026;              // the ledger began in December 2026: its story counts every season before 2027
 export const MAX_CAREERS = 200, MAX_SEASONS = 1500, MAX_BYTES = 1 << 20;
@@ -67,7 +68,7 @@ const result = (g) => (obj(g) ? { us: int(g.us, 99), them: int(g.them, 99), oppo
 export function factsOf(r) {
   const rec = obj(r?.record) ? r.record : {};
   return {
-    year: int(r?.year, 9999), clubName: str(r?.clubName), compName: str(r?.compName), pos: obj(r?.row) ? int(r.row.pos, 999) : int(r?.pos, 999),
+    ...oneOf(r), year: int(r?.year, 9999), clubName: str(r?.clubName), compName: str(r?.compName), pos: obj(r?.row) ? int(r.row.pos, 999) : int(r?.pos, 999),
     trophies: (Array.isArray(r?.trophies) ? r.trophies : []).slice(0, 20).filter(obj).map((x) => ({ compName: str(x.compName), won: x.won === true })),
     record: obj(r?.record) ? Object.fromEntries(['p', 'w', 'd', 'l', 'gf', 'ga'].map((k) => [k, int(rec[k], 9999)])) : null,
     biggestWin: result(r?.biggestWin), worstDefeat: result(r?.worstDefeat),
@@ -104,7 +105,20 @@ export function claim(ledger, careers) {
       const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
       if (!s.running && was && !was.o && !another({ f: { pos: s.pos, compName: s.compName }, h: s.half }, was)) { e.s[sk] = { ...was, o: 1 }; n++; }
     }
+    n += nameSeasons(e, c);
     if (c.older?.mark) n += takeOver(ledger, e, k, `${c.older.first}~${c.older.mark}`);
+  }
+  return n;
+}
+
+// The seasons of a league of one calendar year get their name (one: 1), which a page of before did not keep.
+function nameSeasons(e, c) {
+  let n = 0;
+  for (const s of c.seasons ?? []) {
+    const sk = seasonKey(s.year, s.clubName, s.second), was = e.s[sk];
+    if (s.running || !was || was.f.one || !oneOf(s).one || (was.f.compName && was.f.compName !== s.compName)) continue;
+    e.s[sk] = { ...was, f: { one: 1, ...was.f } };
+    n++;
   }
   return n;
 }
@@ -351,6 +365,9 @@ export function mergeLedgers(a, b) {
     }
   }
   for (const [k, list] of asked) settle(out.careers[k].s, list);
+  // A name that only one of the two knows (nameSeasons) stays.
+  const named = new Set([a, b].flatMap((l) => Object.entries(l?.careers ?? {}).flatMap(([k, c]) => Object.entries(c.s ?? {}).filter(([, e]) => e.f.one).map(([sk, e]) => `${baseOf(k)}|${sk}|${e.f.compName}`))));
+  for (const [k, c] of Object.entries(out.careers)) for (const [sk, e] of Object.entries(c.s)) if (!e.f.one && named.has(`${baseOf(k)}|${sk}|${e.f.compName}`)) c.s[sk] = { ...e, f: { one: 1, ...e.f } };
   for (const [k, c] of Object.entries(out.careers)) if (!Object.keys(c.s).length && !Object.keys(c.r).length) delete out.careers[k];
   return out;
 }

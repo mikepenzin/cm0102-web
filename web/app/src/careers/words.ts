@@ -9,11 +9,12 @@ const locale = (): string => (language() === 'en' ? 'en-GB' : language());
 export const number = (n: number): string => new Intl.NumberFormat(locale()).format(n);
 export const rating = (n: number): string => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayText = (ms: number): string => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
-export const season = (year: number): string => seasonText(year);
 // A season's name, a half's too: an Argentine league has a table for August to December and one for February to May.
 export const label = (s: { label: string; half: Half }): string => (s.half === 1 ? t('{season}, first half', { season: s.label }) : s.half === 2 ? t('{season}, second half', { season: s.label }) : s.label);
-// 2001/02, 2004/05 – 2009/10: seasons one after another in one piece, so that sixty of them stay a line.
-export function years(all: number[]): string {
+// 2001/02, 2004/05 – 2009/10: seasons one after another in one piece, so that sixty of them stay a line. boxes: the career's
+// seasons, whose names they have ("2002" where the league is of one calendar year).
+export function years(all: number[], boxes: readonly { year: number; label: string }[]): string {
+  const season = (y: number): string => { const names = new Set(boxes.filter((b) => b.year === y).map((b) => b.label)); return names.size === 1 ? [...names][0]! : seasonText(y); };
   const runs: [number, number][] = [];
   for (const y of [...new Set(all)].sort((a, b) => a - b)) { const last = runs.at(-1); if (last && y === last[1] + 1) last[1] = y; else runs.push([y, y]); }
   return runs.flatMap(([a, b]) => (a === b ? [season(a)] : b === a + 1 ? [season(a), season(b)] : [`${season(a)} – ${season(b)}`])).join(', ');
@@ -55,8 +56,8 @@ export function totalsNote(c: Totals): string {
 
 export const box = (b: Box): string => (b.gap || !b.pos ? '–' : String(b.pos));
 export function strip(boxes: Box[]): string {
-  const places = boxes.map((b) => (b.gap ? t('{season}: no season finished at a club', { season: season(b.year) })
-    : `${label({ label: season(b.year), half: b.half })}: ${b.pos ? place(b.pos) : '–'}`));
+  const places = boxes.map((b) => (b.gap ? t('{season}: no season finished at a club', { season: b.label })
+    : `${label(b)}: ${b.pos ? place(b.pos) : '–'}`));
   return t('League places by season: {places}', { places: places.join(', ') });
 }
 
@@ -124,5 +125,5 @@ export const reading = (done: number, of: number): string => t('Reading your sav
 export function toOpen(c: Row): string {
   if (c.needsResults) return t('Open it once to keep its results and players too.');
   if (c.needsPeople) return t('Open it once to keep its players too.');
-  return c.early.length ? t('{seasons}: the game adds the players to the save in the summer. Open the career again then to keep them.', { seasons: years(c.early) }) : '';
+  return c.early.length ? t('{seasons}: the game adds the players to the save in the summer. Open the career again then to keep them.', { seasons: years(c.early, c.strip) }) : '';
 }

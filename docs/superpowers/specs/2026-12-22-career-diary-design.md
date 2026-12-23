@@ -512,7 +512,8 @@ phone it wraps.
   their own. The save's name and what the matches count stand after the last season.
 - Years of a club: from the first season's `y` to the year of the last season's finish (`fin`); a club managed twice is
   listed twice. More than three clubs: the last three and "and 2 more".
-- Season names as Season review writes them (`seasonText`): `2006/07`, also for a league played in one calendar year.
+- Season names as Season review writes them (`seasonName` of `seasonrules.js`): `2006/07`, and `2006` for a league played
+  within one calendar year (point 30 of "Rules found in real saves").
 - **Season review** on a season opens today's Season review on that season (a small addition to `review.open`: an
   optional `{ manager, year }`; without it, as today). It shows only when a save on this device holds that very season
   (`looked`). If several do, the one last changed. While Season review is closed to the player, the button is not shown.
@@ -885,6 +886,16 @@ leagues in one season (both are in the unit tests), and an iPhone.
     championship had the table of the year before, or none, and a second finish of the year was missing) and for Turkey's
     third level (all matches of the row). A club's seasons of one year are numbered as they finish: `n` 2 and 3 have the
     ledger's keys "/2" and "/3". `was` on a season and `older` on a career tell how the page before showed them.
+30. **One name for a season everywhere** (23 December 2026). A league played within one calendar year is called by that year:
+    "2002" for Sweden's, both of Brazil's championships and every other such league, "2002/03" for the rest. So in Careers and
+    its picture, Season review, its list and picture, the year story and its card. The finish says which it is, not the country
+    (`oneYear`): one dated in the season's own first year ends such a season. Three finishes of the autumn do not: the first
+    half of a league with two tables a season, Poland's autumn place, and in Argentina and Turkey a finish whose second table
+    may still come (`open`, until the next summer; the diary keeps it as `u: 1` and drops it when the half is known). The
+    running season has no finish yet: it is named as the last one at the club, else by the country's leagues (`SUMMER`), and in
+    the spring by the year it runs in. The year ledger keeps `one: 1` with a season's facts, and the card's link `k: 1`; what an
+    older page kept without it gets it at the next look or read, and is called "2002/03" until then. In 50 real saves (18,282
+    seasons of every manager) no league is named both ways, and both readers agree.
 
 **The screens (S4 and S6):**
 

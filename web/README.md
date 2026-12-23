@@ -1256,6 +1256,11 @@ conditions; with any doubt (he left in the winter, the season is not over) the s
 ledger puts the place of a kept one right (`rightPlaces`). In a save's first winter such a finish is there with no league
 table at all: the Season review button stays off.
 
+**A season's name** (`called`, by `seasonName` and `oneYear` of `seasonrules.js`): "2002" for a league played within one calendar
+year (Sweden, Brazil, Japan and others, told by the date of the finish), "2002/03" for any other; the same in Season review, its
+picture, Careers, and the year story and its card (seasonnames.test.js; careers-check.mjs compares the two windows for a
+Brazilian, a Swedish and an English save). A career's rules and exceptions: the Career diary's design, point 30.
+
 **Which season a trophy belongs to** (`Career.trophies`, review C230): the game's history names a calendar year, and two
 editions of a cup can end for a club in one (won in March, out of the next one in November). The season's own league is
 the row of the year it finished in. Of any other competition, the row is the run of the club's matches that ended in that

@@ -15,10 +15,11 @@ import { openModal } from './modal.js';
 import { openCareer } from './career.js';
 import { feeText, SITE } from './review.js';
 import { listSaves } from './saves.js';
+import { oneOf } from './seasonrules.js';
 import { cardOn } from './christmas.js';
 import { language, onLanguage, t, tn } from './i18n.js';
 import { onPageKey } from './keyboard.js';
-import { cardFigures, drawCardArt, drawSlideArt, PORTRAIT, seasonText, typeName } from './yearcardart.js';
+import { cardFigures, drawCardArt, drawSlideArt, PORTRAIT, seasonName, typeName } from './yearcardart.js';
 const PAGE_FONT = (size, weight = 400) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 export const YEAR = 2026;
@@ -100,11 +101,11 @@ export function yearSummary(careers) {
   }
   const list = [...byKey.values()];
   const finished = list.flatMap((c) => c.seasons.filter((s) => !s.running));
-  const trophies = finished.flatMap((s) => (s.trophies ?? []).filter((x) => x.won).map((x) => ({ compName: x.compName, clubName: s.clubName, year: s.year })));
+  const trophies = finished.flatMap((s) => (s.trophies ?? []).filter((x) => x.won).map((x) => ({ compName: x.compName, clubName: s.clubName, year: s.year, ...oneOf(s) })));
   const clubs = [...new Set(list.flatMap((c) => c.seasons.map((s) => s.clubName)).filter(Boolean))];
   // The first of the best (a later one only when strictly better: the earlier season wins a tie).
   const best = (xs, by) => xs.reduce((a, x) => (!a || by(x) > by(a) ? x : a), null);
-  const of = (s, x) => ({ ...x, clubName: s.clubName, year: s.year });
+  const of = (s, x) => ({ ...x, clubName: s.clubName, year: s.year, ...oneOf(s) });
   const signing = best(finished.filter((s) => s.signing?.fee > 0).map((s) => of(s, s.signing)), (x) => x.fee);
   const sale = best(finished.filter((s) => s.sale?.fee > 0).map((s) => of(s, s.sale)), (x) => x.fee);
   const scorer = best(finished.filter((s) => s.topScorer?.goals > 0).map((s) => of(s, s.topScorer)), (x) => x.goals);
@@ -161,7 +162,7 @@ export function storySlides(s) {
 // snow, kicker, head, headRaw (a name: not translated), big, tone, bigFirst, sub, score, teams, bar, stats, chips, type,
 // line, foot; subRaw: the save's own words, not translated }. i18n: { t, tn, fee(amount), num(n) }.
 export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
-  const where = (g) => [g.compName, seasonText(g.year)].filter(Boolean).join(', ');
+  const where = (g) => [g.compName, seasonName(g.year, g.one)].filter(Boolean).join(', ');
   const teams = (g) => (g.opponent ? t('{club} v {opponent}', { club: g.clubName, opponent: g.opponent }) : g.clubName);
   switch (kind) {
     case 'intro': {
@@ -188,10 +189,10 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
     }
     case 'hero': {
       const sc = s.scorer, p = s.pots;
-      const pots = p ? t('Player of the season: {name}, {club} {season}, an average of {rating}.', { name: p.name, club: p.clubName, season: seasonText(p.year),
+      const pots = p ? t('Player of the season: {name}, {club} {season}, an average of {rating}.', { name: p.name, club: p.clubName, season: seasonName(p.year, p.one),
         rating: p.rating.toLocaleString(language() === 'en' ? 'en-GB' : language(), { minimumFractionDigits: 1, maximumFractionDigits: 2 }) }) : null;
       if (sc) return { back: 'purple', kicker: t('Your hero'), head: sc.name, headRaw: true, big: num(sc.goals),
-        sub: tn(sc.goals, { one: 'goal in one season. {club}, {season}.', other: 'goals in one season. {club}, {season}.' }, { club: sc.clubName, season: seasonText(sc.year) }),
+        sub: tn(sc.goals, { one: 'goal in one season. {club}, {season}.', other: 'goals in one season. {club}, {season}.' }, { club: sc.clubName, season: seasonName(sc.year, sc.one) }),
         line: pots && !(p.name === sc.name && p.year === sc.year) ? pots : null };
       return { back: 'purple', kicker: t('Your hero'), head: p.name, headRaw: true, line: pots };
     }
