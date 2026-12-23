@@ -20,7 +20,7 @@ The tactics screen 0x899ea0 (`tactics_screen_build`) draws the player list of it
 So the positions were missing in Goals, Form, Average Rating, the 13 instructions, and in classic mode in Match Rating.
 With the option on the runtime (columns.c, `tactics_other_view`) gives those lists 10 columns and puts the positions before
 the value, in the way and the colours of the Condition view. The list is 330 classic pixels wide and the weights
-add up to that: names have 166 in Goals and Average Rating, 160 in Form, 118 in the instructions and 109 in Match Rating;
+add up to that: names have 166 in Goals and Average Rating, 160 in Form, 126 in the instructions and 120 in Match Rating;
 the longest names measure 154, the widest usual positions ("DM/AM RLC") 67. A name that does not fit is shortened as the
 comparison does it ("Van Bronckhorst"), in Condition too: the text engine leaves out the words that do not fit (0x5e5ad0
 measures), and "Giovanni Van" was what classic mode showed (review C320). Every row is caught at its name (0x89e3eb, as foreign.c does), because the status
@@ -28,7 +28,9 @@ call that the older columns use runs in views 2 and 6 only. Condition has the po
 
 **The same game.** More labels on a screen move the game's memory blocks. After the same clicks and two days the saves with
 the option off and on differ in parts of `LAYOUT_PARTS` only (smoke_run.py), which is what `match_columns` does on this
-same screen (same_save_views.py tactics) and is accepted there; on and on again give the same save.
+same screen (same_save_views.py tactics) and is accepted there; on and on again give the same save. With the widths of C320
+match_stats_matches.tmp differs too, in 4,662 of 34.5 million bytes, each of them 0 with the option off: fields of a
+match's record that the game does not fill and that kept a piece of the background picture. The check allows only that.
 
 ## Scores in the middle (`middle_scores`, off by default)
 

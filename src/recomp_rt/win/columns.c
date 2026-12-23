@@ -239,8 +239,8 @@ static const uint8_t value_move[9] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
 static const uint8_t value_weights[10] = {31, 3, 10, 0, 166, 1, 72, 47, 0, 0};
 static const uint8_t form_weights[10] = {31, 3, 10, 0, 160, 1, 60, 65, 0, 0};
 static const uint8_t instruction_move[9] = {0, 1, 2, 3, 4, 6, 7, 8, 9};
-static const uint8_t instruction_weights[10] = {31, 3, 10, 0, 118, 70, 98, 0, 0, 0};
-static const uint8_t rating_weights[10] = {31, 3, 10, 0, 109, 26, 40, 72, 21, 18};
+static const uint8_t instruction_weights[10] = {29, 3, 8, 0, 126, 68, 96, 0, 0, 0};
+static const uint8_t rating_weights[10] = {29, 3, 8, 0, 120, 25, 39, 68, 21, 17};
 static int tactics_column = -1;                 /* the positions column of the view being built, or -1 */
 
 static void tactics_other_view(void)

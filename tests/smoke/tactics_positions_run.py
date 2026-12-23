@@ -13,7 +13,8 @@ at Arsenal: Assistant, Pick best team, Tactics, then entries of the View menu. S
   review C320).
 - days, off, on and on again: the same views, Cancel, two game days, then a save. On again is the same as on in every
   part; off may differ in smoke_run.LAYOUT_PARTS only (the views have more labels on, so the memory blocks sit elsewhere),
-  as same_save_views.py accepts for this screen's Condition view.
+  as same_save_views.py accepts for this screen's Condition view, and in bytes of STATS that are 0 off: the game leaves
+  some fields of a match's record unfilled, so they keep what the memory held before (seen: the background's pixels).
 """
 import argparse
 import os
@@ -24,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quick_result_option_run import differing_parts  # noqa: E402
-from smoke_run import LAYOUT_PARTS  # noqa: E402
+from smoke_run import LAYOUT_PARTS, save_files  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "..", "fixtures", "fixtures.py")
@@ -34,6 +35,7 @@ VIEWS = {"goals": (156, (320, 392)), "form": (177, (314, 374)), "average": (198,
 OPEN = ["1000 click 45 165", "2500 click 152 156", "5500 click 592 135", "7000 click 580 159", "10000 click 168 527"]
 # A long name in the first eleven: Van Bronckhorst (the squad's right column, row 7) picked at left back, DL.
 LONG = OPEN[:4] + ["9500 click 162 201", "10300 click 450 369", "12000 click 168 527"]
+STATS = "match_stats_matches.tmp"
 LONG_ROW = 2                                    # his row of the list
 
 
@@ -76,6 +78,12 @@ def name_end(path, y0):
     return max(x for x in range(120, 318) for y in range(top, top + 14) if min(img.getpixel((x, y))) > 150)
 
 
+def only_unfilled(off, on):
+    """Whether STATS differs only where the save with the option off has a 0."""
+    a, b = (save_files(p)[STATS][0] for p in (off, on))
+    return len(a) == len(b) and all(x == y or x == 0 for x, y in zip(a, b))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("program")
@@ -101,7 +109,8 @@ def main():
         checks.append(("the same views, two game days: on again gives the same save as on", not differ, ", ".join(differ)))
         differ = differing_parts(off, on)
         checks.append(("the same views, two game days: off and on differ in the memory layout parts at most",
-                       set(differ) <= set(LAYOUT_PARTS), ", ".join(differ)))
+                       set(differ) - {STATS} <= set(LAYOUT_PARTS) and (STATS not in differ or only_unfilled(off, on)),
+                       ", ".join(differ)))
     else:
         checks.append(("the three games saved", False, ""))
     for name, ok, note in checks:
