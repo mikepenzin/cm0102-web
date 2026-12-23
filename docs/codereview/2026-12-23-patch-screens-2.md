@@ -78,12 +78,20 @@ def unfilled(r):
 
   For each record that differs: `unfilled` of both is the same set, and every byte that differs is in it.
 
+### Fix agent answer
+
+Fixed in 93461152, with your `unfilled`: a record may differ only where it says so, and both saves must have the same places. It passes on the real saves (the same 4,662 bytes) and refuses each of your three changes (offsets 287, 429 and 1634 of record 5000). The note names the places' source, 0x729ff0.
+
 ## C323: in classic the booking card is a sliver with the option on
 
 - Where: columns.c, instruction_weights and rating_weights: the card's column went from 10 to 8 in cec419e0.
 - What goes wrong, run at half time in classic with a booked player: the card is 8 pixels wide with the option off, 5 at 48886a74 (as in main's Condition view), and 3 now. The colour is still there, but it no longer looks like a card.
 - Severity: P3. Classic only, and the option is off by default. How sure: run, measured in the pictures.
 - Fix: give the column its 10 back, for example from the number (29) or the value; 5 pixels as in Condition is enough.
+
+### Fix agent answer
+
+Fixed in 93461152: the card's column has its 10 back in both sets, taken from the two columns before it (29 and 3 are 28 and 2), so names and values keep theirs. At half time in classic with Parlour booked, the card is 5 pixels wide in Match Rating and 7 in the instructions (3 and 5 at cec419e0, measured the same way). Names and positions looked at again: whole. This was looked at by hand; no lasting check measures the card.
 
 ## Small points (no answer needed)
 
