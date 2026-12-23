@@ -122,6 +122,7 @@ const legend = () => { const made = madeUp(), cloud = cloudOf(); return inPage(L
   await p.locator('#careers .car').nth(1).locator('.dots').click();
   await p.click('.mat-mdc-menu-item');
   await p.waitForSelector('cm-ask #cm-ask-no');
+  await until(p, () => document.querySelector('#cm-ask-title')?.textContent.trim());   // the button stands there some ms before the words do
   check('removing asks first', /Remove this career from the diary\?/.test(await text(p, 'cm-ask')));
   await p.click('#cm-ask-no');
   check('Keep it keeps it', (await p.locator('#careers .car').count()) === 3);
