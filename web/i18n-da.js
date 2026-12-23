@@ -2195,4 +2195,5 @@ export default {
   "Wage a week (£)": "Løn om ugen (£)",
   "Below the usual (£)": "Under det sædvanlige (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "Scoutens liste som en fil til Excel og andre regneark.",
+  "value {value}, wage not known": "værdi {value}, løn ukendt",
 };

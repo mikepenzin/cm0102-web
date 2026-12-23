@@ -1386,16 +1386,15 @@ Scout.
 
 **Value for money** (`scoutPrices(index, game)` and `order: 'worth'` of `scout.js`; features.js `value-for-money`, Club Legends
 first). The choice Sort by puts first the players who cost least for their ability. What a player costs is his value and 52
-weeks of his contract's wage; what is usual is the median cost of the players of similar current ability who have a club, in this
+weeks of his contract's wage (without a contract the wage is not known: the row says so, and his value alone counts); what is usual is the median cost of the players of similar current ability who have a club, in this
 save. The row shows the value, the wage and how far below or above the usual he is, and Value up to leaves out who is valued
-higher. The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
+higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
 early for a player, the locked line shows in the place of the choice, and the order stays by potential.
 
-**Export to a spreadsheet** (`exportShown` in `editor.js`, `csvText` in `scout.js`; features.js `scout-export`, Club Legends first).
-The button over the rows saves them as a CSV file: the rows on the screen and what each shows, so a free player's file has the three rows
-that player sees. The file is UTF-8 with its mark, and its separator is the one that Excel uses in the region of the browser's own
-language (`navigator.language`): a semicolon where numbers have a decimal comma. A name in a save can be anybody's, so a text that a
-spreadsheet would read as a formula gets an apostrophe before it.
+**Export to a spreadsheet** (`exportShown` in `editor.js`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
+The button over the rows saves them as an `.xlsx` file: the rows on the screen and what each shows, so a free player's file has the three rows
+that player sees. It was a CSV file at first: Excel splits a CSV at the sign of the computer's region, which a page cannot read, so it could
+open in one column (review C438), and a name in a save could be read as a formula. In an `.xlsx` a number is a number and a text a text.
 
 **Presets.** Wonderkids (`scout.js`, `WONDERKIDS`): 19 or younger with potential 180 or more, the other filters cleared
 (John Locke's School search of CM 01/02).

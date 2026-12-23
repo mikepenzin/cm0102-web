@@ -14,7 +14,7 @@ import { fold, playerName, reason } from './hub.js';
 import { GROUPS, attributeNames, groupNames, moneyText, positionNames } from './playerwords.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
-import { csvText, freeCut, listSeparator, presetFilters, scout, scoutPrices } from './scout.js';
+import { freeCut, presetFilters, scout, scoutPrices, sheetFile } from './scout.js';
 import { COLOURS_KEY, coloursChoice } from './gamecolours.js';
 import { mountOwnClub, mountOwnPlayer } from './ownclub.js';
 
@@ -704,26 +704,28 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     return `<span>${esc(t('Sort by'))}</span><span class="pair"><select data-k="order" aria-label="${esc(t('Sort by'))}"><option value="">${esc(t('Potential'))}</option>
         <option value="worth"${worthOn() ? ' selected' : ''}>${esc(t('Value for money'))}</option></select>${a.badge}</span>
       ${worthOn() ? `<span></span><span class="small" id="scout-worth-note">${esc(t("His value and a year's wages, against what players of his ability usually cost in this save."))}</span>
-      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="number" inputmode="numeric" min="0" class="scout-money" data-k="valueMax" value="${esc(filters.valueMax)}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
+      <span>${esc(t('Value up to'))}</span><span class="pair"><span data-raw>£</span> <input type="text" inputmode="numeric" autocomplete="off" class="scout-money" data-k="valueMax" value="${filters.valueMax === '' ? '' : esc(amountText(Number(filters.valueMax)))}" aria-label="${esc(t('Value up to'))}"></span>` : ''}`;
   }
-  const worthText = (x) => ` · ${esc(t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
+  const worthText = (x) => ` · ${esc(x.wage === null ? t('value {value}, wage not known', { value: moneyText(x.value) })
+    : t('value {value}, {wage} a week', { value: moneyText(x.value), wage: moneyText(x.wage) }))} · <strong>${esc(x.saves >= 0
     ? t('{amount} below the usual', { amount: moneyText(x.saves) }) : t('{amount} above the usual', { amount: moneyText(-x.saves) }))}</strong>`;
 
-  // Export to a spreadsheet (features.js 'scout-export', scout.js csvText): the rows on the screen, with what each shows.
+  // Export to a spreadsheet (features.js 'scout-export', scout.js sheetFile): the rows on the screen, with what each shows.
   let onScreen = { rows: [], worth: false };
   function exportHtml() {
     const a = exportAccess();
     if (a.state === 'locked') return `<div class="scout-export" id="scout-export-locked"><span>${esc(t('Export to a spreadsheet'))}</span>${a.locked}</div>`;
     return `<div class="scout-export"><button id="scout-export" type="button">${esc(t('Export to a spreadsheet'))}</button>${a.badge}</div>`;
   }
-  function exportShown() {
+  async function exportShown() {
     if (exportAccess().state === 'locked' || !onScreen.rows.length) return;
     const { rows, worth } = onScreen, attrs = Object.keys(rows[0].values), attrName = attributeNames();
     const heads = [t('Name'), t('Age'), t('Club'), t('Position'), ...attrs.map((k) => attrName[k] ?? k),
       ...(worth ? [t('Value (£)'), t('Wage a week (£)'), t('Below the usual (£)')] : []), t('Ability'), t('Potential')];
-    const text = csvText([heads, ...rows.map((x) => [playerName(x), x.age, x.club, x.pos, ...attrs.map((k) => x.values[k]),
-      ...(worth ? [x.value, x.wage, Math.round(x.saves)] : []), x.ca, x.pa])], listSeparator(navigator.language));
-    saveLink(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${hub.name.replace(/\.sav$/i, '')} Scout.csv`);
+    const name = `${hub.name.replace(/\.sav$/i, '')} Scout.xlsx`;
+    const file = await sheetFile([heads, ...rows.map((x) => [playerName(x), x.age, x.club, x.pos, ...attrs.map((k) => x.values[k]),
+      ...(worth ? [x.value, x.wage, Math.round(x.saves)] : []), x.ca, x.pa])]);
+    saveLink(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
   }
 
   let scoutTimer = 0;
@@ -1222,12 +1224,18 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
       if (current !== null) { drawListedButton(current); drawAskedButton(current); drawFor(current); }
       return;
     }
-    if (el.dataset.k) filters[el.dataset.k] = el.value;
+    // An amount with the thousands as any language writes them (parseAmount, as the forms' money boxes).
+    if (el.dataset.k === 'valueMax') { const n = parseAmount(el.value); filters.valueMax = Number.isNaN(n) ? '' : String(n); }
+    else if (el.dataset.k) filters[el.dataset.k] = el.value;
     else if (el.dataset.attr) filters.attrs[Number(el.dataset.attr)].name = el.value;
     else if (el.dataset.min) filters.attrs[Number(el.dataset.min)].min = el.value;
     if (el.dataset.k === 'order') { drawFilters(); filtersBox.querySelector('[data-k="order"]').focus(); }   // its line and its box come or go
     clearTimeout(scoutTimer);
     scoutTimer = setTimeout(() => runScout(), 250);
+  };
+  // Left or entered, the money box shows the amount as it was understood.
+  filtersBox.onchange = (e) => {
+    if (e.target.dataset.k === 'valueMax') e.target.value = filters.valueMax === '' ? '' : amountText(Number(filters.valueMax));
   };
   home.onclick = (e) => {
     const s = e.target.closest('[data-open-save]'), d = e.target.closest('[data-open-set]'), x = e.target.closest('[data-delete-set]');

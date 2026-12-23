@@ -2195,4 +2195,5 @@ export default {
   "Wage a week (£)": "Salaris per week (£)",
   "Below the usual (£)": "Onder het gebruikelijke (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "De lijst van de Scout als bestand voor Excel en andere spreadsheets.",
+  "value {value}, wage not known": "waarde {value}, salaris niet bekend",
 };

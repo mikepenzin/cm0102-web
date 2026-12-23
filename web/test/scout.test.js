@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveGame } from '../savedit.js';
-import { csvText, listSeparator, scoutIndex, scoutPrices, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
+import { sheetFile, scoutIndex, scoutPrices, scoutUpdate, scout, scoutAccess, keptAccess, freeCut, inviteKind, WONDERKIDS, presetFilters } from '../scout.js';
+import { zipEntries, zipRead } from '../zip.js';
 import { fakeSaveGame } from './fakes.mjs';
 
 // A player of the fake save: born on 1 January of the year that gives this age on the save's date (14 July 2001).
@@ -130,13 +131,13 @@ test('nationality: the Scout finds the players of one nation only', async () => 
   assert.equal(scout(index, { nation: 'Brazil' }).total, 0);
 });
 
-// The usual price rises with the ability: 1,000 pounds a point, no wage; [name, ca, value, wage, club] stand out from it.
+// The usual price rises with the ability: 1,000 pounds a point, no wage; [name, ca, value, wage, club, retiring] stand out from it.
 async function market(special) {
   const usual = Array.from({ length: 100 }, (_, i) => [`U${String(i).padStart(2, '0')}`, 100 + i % 50, (100 + i % 50) * 1000, 0, 0]);
   const all = [...usual, ...special], game = await open(all.map(([first, ca, , , club = 0]) => P(first, 25, ca, 150, { club })));
   const of = new Map(game.players().map((p) => [p.row, all.find(([first]) => `${first} Test` === p.name)]));
   const read = game.readMore.bind(game);
-  game.readMore = (row) => { const [, , value, wage] = of.get(row); return { ...read(row), value, contract: wage === null ? null : { wage } }; };
+  game.readMore = (row) => { const [, , value, wage, , retiring = 0] = of.get(row); return { ...read(row), value, retiring, contract: wage === null ? null : { wage } }; };
   return { game, of, index: scoutPrices(scoutIndex(game), game) };
 }
 
@@ -172,21 +173,28 @@ test('value for money: an edited player is priced again; a save with nobody at a
   assert.equal(only.saves, -(only.value + 52 * only.wage), 'nobody to compare him with: the usual cost is 0');
 });
 
-test('csvText: UTF-8 with its mark, one line a row, numbers as numbers, a text that could be a formula made harmless', () => {
-  const csv = (sep, ...rows) => csvText(rows, sep);
-  assert.equal(csv(';', ['Name', 'Âge'], ['José Ñandú', 21]), '\ufeffName;Âge\r\nJosé Ñandú;21\r\n');
-  assert.equal(csv(',', ['a "b"', -5]), '\ufeff"a ""b""",-5\r\n', 'quotes doubled; a negative number stays a number');
-  for (const bad of ['=1+1', '+1', '-1', '@SUM(A1)', '  =1+1']) assert.match(csv(';', [bad]), /^\ufeff *'[=+\-@]/, bad);
-  assert.equal(csv(';', ['\t=1\r\n=2']), "\ufeff '=1  =2\r\n", 'no tab and no new line in a cell');
-  assert.equal(csv(';', ['Smith-Jones']), '\ufeffSmith-Jones\r\n', 'a hyphen inside a name stays');
-  // Opened with the other separator, a piece of a name must not start a cell as a formula either.
-  assert.equal(csv(';', ['a,=1+1']), '\ufeff"a,\'=1+1"\r\n');
-  assert.equal(csv(',', ['a;=1+1']), '\ufeff"a;\'=1+1"\r\n');
-  assert.equal(csv(';', [undefined, null, '']), '\ufeff;;\r\n');
+test('sheetFile: an .xlsx: numbers as numbers, every text a text, so no separator to guess and no formula (C438)', async () => {
+  const zip = await sheetFile([['Name', 'Âge'], ['José "Ñandú" <b> & Co', 21], ['=1+1', -5], ['a;b,c\u0001', null]]);
+  const files = Object.fromEntries(await Promise.all(zipEntries(zip).map(async (e) => [e.name, new TextDecoder().decode(await zipRead(zip, e))])));
+  assert.deepEqual(Object.keys(files).sort(), ['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']);
+  const cells = [...files['xl/worksheets/sheet1.xml'].matchAll(/<c r="([A-Z]+\d+)"(?: t="(\w+)")?>(?:<is><t[^>]*>(.*?)<\/t><\/is>|<v>(.*?)<\/v>)<\/c>/g)].map((m) => [m[1], m[2] ?? 'number', m[3] ?? Number(m[4])]);
+  assert.deepEqual(cells, [['A1', 'inlineStr', 'Name'], ['B1', 'inlineStr', 'Âge'], ['A2', 'inlineStr', 'José &quot;Ñandú&quot; &lt;b&gt; &amp; Co'], ['B2', 'number', 21],
+    ['A3', 'inlineStr', '=1+1'], ['B3', 'number', -5], ['A4', 'inlineStr', 'a;b,c']], 'no cell for what is not known; no character XML does not allow');
+  assert.ok(!/<f>/.test(files['xl/worksheets/sheet1.xml']), 'no formula in the file');
 });
 
-test('listSeparator: what Excel splits at in the ten languages: a semicolon where a number has a decimal comma', () => {
-  assert.equal(listSeparator('en-GB'), ',');
-  assert.equal(listSeparator('en-US'), ',');
-  for (const l of ['es-ES', 'pt-BR', 'pt-PT', 'it-IT', 'fr-FR', 'de-DE', 'nl-NL', 'da-DK', 'nb-NO', 'sv-SE']) assert.equal(listSeparator(l), ';', l);
+test('value for money: a retired player is out of this order, of Value up to and of the usual cost; under Potential he stays (C435)', async () => {
+  const { index } = await market([['Retired', 160, 0, null, -1, 2], ['Retiring', 140, 20000, 100, 0, 1], ['Bargain', 140, 20000, 100]]);
+  const worth = scout(index, { ...NONE, order: 'worth' }), all = scout(index, NONE);
+  assert.ok(names(worth).includes('Retiring Test'), 'one who still plays stays');
+  assert.ok(!names(worth).includes('Retired Test') && worth.total === all.total - 1, 'not a bargain: nobody can sign him');
+  assert.ok(!names(scout(index, { ...NONE, order: 'worth', valueMax: 1000 })).includes('Retired Test'));
+  assert.equal(all.total, index.list.length, 'the order Potential leaves nobody out, as before');
+});
+
+test('value for money: the wage of a player without a contract is not known, and never a 0 (C437)', async () => {
+  const { index } = await market([['Free', 130, 5000, null, -1]]);
+  const free = scout(index, { ...NONE, order: 'worth' }).rows.find((x) => x.name === 'Free Test');
+  assert.deepEqual([free.value, free.wage], [5000, null]);
+  assert.ok(Number.isFinite(free.saves), 'his value alone counts');
 });

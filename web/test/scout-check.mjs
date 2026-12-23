@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
+import { zipEntries, zipRead } from '../zip.js';
 import { SaveGame } from '../savedit.js';
 import { fakeDataSet, fakeSaveGame } from './fakes.mjs';
 
@@ -643,6 +644,13 @@ try {
       const { row } = priced.players().find((x) => x.name === `${name} Scoutson`);
       priced.writeMore(row, { ...priced.readMore(row), value });
     }
+    // Jovanni has retired (general.dat, the state table: savedit.js staffState): C435.
+    const gone = priced.players().find((x) => x.name === 'Jovanni Scoutson').row;
+    priced.file.read('general.dat')[4007 + gone * 79 + 0x0b] = 2 << 4;
+    // Cassiano has no club, and here no contract either (his main contract's row is -1): C437.
+    const free = priced.players().find((x) => x.name === 'Cassiano Scoutson').row, table = priced.file.read('general.dat');
+    new DataView(table.buffer, table.byteOffset).setInt32(4007 + free * 79, -1, true);
+    priced.file.changed('general.dat');
     const bytes = priced.file.toBytes(), day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), ORDER = '#scout-filters [data-k="order"]';
     const firstIs = (p, name) => p.waitForFunction((n) => document.querySelector('#scout-results .ed-row b')?.textContent === n, name, { timeout: 8000 }).then(() => true, () => false);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
@@ -652,11 +660,22 @@ try {
       && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
     await p.selectOption(ORDER, 'worth');
     check('value for money: the cheapest for their ability first', await firstIs(p, 'Gaspard Scoutson') && (await rowNames(p))[1] === 'Dorotheus Scoutson', (await rowNames(p)).join());
+    check('value for money: a retired player is not among them', (await rowNames(p)).length === 9 && !(await rowNames(p)).includes('Jovanni Scoutson'), (await rowNames(p)).join());
     const first = (await p.locator('#scout-results .ed-row').first().innerText()).replace(/\s+/g, ' ');
     check('value for money: what he costs, and how far below the usual', /value £100k, £26k a week · £[\d.]+m below the usual/.test(first), first);
+    check('value for money: a player without a club: his wage is not known, no £0 a week', /wage not known/.test(await p.locator('#scout-results .ed-row:has-text("Cassiano")').innerText()) && !/£0 a week/.test(await p.innerText('#scout-results')));
     check('value for money: one line says how it is reckoned', /His value and a year's wages, against what players of his ability usually cost/.test(await p.innerText('#scout-worth-note')));
     check('value for money: the focus stays on the choice', await p.evaluate(() => document.activeElement.dataset.k) === 'order');
-    await p.fill('#scout-filters [data-k="valueMax"]', '2000000');
+    // C436: thousands as any of the ten languages writes them, and the box then shows the number as it was understood.
+    for (const typed of ['2.000.000', '2,000,000', '2 000 000', '2000000']) {
+      await p.fill('#scout-filters [data-k="valueMax"]', '');
+      await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 9, null, { timeout: 8000 }).catch(() => {});
+      await p.fill('#scout-filters [data-k="valueMax"]', typed);
+      const two = await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 4000 }).then(() => true, () => false);
+      await p.press('#scout-filters [data-k="valueMax"]', 'Enter');
+      const reads = await p.inputValue('#scout-filters [data-k="valueMax"]');
+      check(`value for money: "Value up to" ${typed} is two million, and the box says 2,000,000`, two && reads === '2,000,000', reads);
+    }
     check('value for money: "Value up to" keeps the two who cost no more', await p.waitForFunction(() => document.querySelectorAll('#scout-results .ed-row').length === 2, null, { timeout: 8000 }).then(() => true, () => false), (await rowNames(p)).join());
     await shot(p, 'value-for-money');
     await p.selectOption(ORDER, '');
@@ -683,23 +702,26 @@ try {
   // ---- Export to a spreadsheet ('scout-export'): the rows on the screen, no more; its early access. ----
   {
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), GO = '#scout-export';
-    const exported = async (p) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click(GO)]); return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') }; };
+    const exported = async (p) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click(GO)]); 
+      const zip = new Uint8Array(readFileSync(await d.path())), xml = new TextDecoder().decode(await zipRead(zip, zipEntries(zip).find((e) => e.name.endsWith('sheet1.xml'))));
+      // The rows of the sheet, their cells joined by "|" for the looks below.
+      return { name: d.suggestedFilename(), rows: [...xml.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map((m) => [...m[1].matchAll(/<(?:t|v)[^>]*>(.*?)<\/(?:t|v)>/g)].map((c) => c[1]).join('|')) }; };
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-GB' });
     const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'scout-export': day } } });
     await scoutTab(p);
     check('export, a Club Legend: the button with the badge', await p.isVisible(GO) && await p.locator('.scout-export .early-badge').count() === 1);
-    const all = await exported(p), lines = all.text.trimEnd().split('\r\n');
-    check('export: a CSV file named after the save, UTF-8 with its mark', all.name === 'Scouting 2001-07-29 Scout.csv' && all.text.startsWith('\ufeff'), all.name);
-    check('export: the heads and the ten rows in their order, as on the screen', lines[0] === '\ufeffName,Age,Club,Position,Ability,Potential' && lines.length === 11
-      && lines[1].startsWith('Aurelio Scoutson,18,') && lines[1].endsWith(',120,190'), lines.slice(0, 2).join(' | '));
+    const all = await exported(p), lines = all.rows;
+    check('export: an .xlsx file named after the save', all.name === 'Scouting 2001-07-29 Scout.xlsx', all.name);
+    check('export: the heads and the ten rows in their order, as on the screen', lines[0] === 'Name|Age|Club|Position|Ability|Potential' && lines.length === 11
+      && lines[1].startsWith('Aurelio Scoutson|18|') && lines[1].endsWith('|120|190'), lines.slice(0, 2).join(' / '));
     await p.selectOption('#scout-filters [data-attr="0"]', 'Finishing');
     await p.fill('#scout-filters [data-min="0"]', String(MIN));
     await p.waitForFunction((n) => document.querySelectorAll('#scout-results .ed-row').length === n, fifteenPlus, { timeout: 8000 }).catch(() => {});
-    const some = (await exported(p)).text.trimEnd().split('\r\n');
-    check('export: a filter leaves its rows out, and its attribute has a column', some.length === fifteenPlus + 1 && some[0].includes(',Finishing,'), some[0]);
+    const some = (await exported(p)).rows;
+    check('export: a filter leaves its rows out, and its attribute has a column', some.length === fifteenPlus + 1 && some[0].includes('|Finishing|'), some[0]);
     await p.selectOption('#scout-filters [data-k="order"]', 'worth');
     await p.waitForFunction(() => /the usual/.test(document.getElementById('scout-results').textContent), null, { timeout: 8000 }).catch(() => {});
-    check('export: with Value for money its three columns', (await exported(p)).text.includes('Value (£),Wage a week (£),Below the usual (£)'));
+    check('export: with Value for money its three columns', (await exported(p)).rows[0].includes('Value (£)|Wage a week (£)|Below the usual (£)'));
     await p.fill('#scout-filters [data-k="paMin"]', '200');
     check('export: nothing found, no button', await p.waitForSelector(GO, { state: 'detached', timeout: 8000 }).then(() => true, () => false));
     await ctx.close();
@@ -715,9 +737,9 @@ try {
     const q = await editorOn(c, ME.free);
     await scoutTab(q);
     await q.waitForSelector(GO, { timeout: 8000 }).catch(() => {});
-    const three = (await exported(q)).text.trimEnd().split('\r\n');
-    check('export, open to everyone, a free player on a German phone: the three rows shown, no more, split at semicolons', three.length === 4 && three[1].startsWith('Aurelio Scoutson;18;')
-      && await q.locator('.scout-export .early-badge').count() === 0, three.join(' | '));
+    const three = (await exported(q)).rows;
+    check('export, open to everyone, a free player on a German phone: the three rows shown, no more', three.length === 4 && three[1].startsWith('Aurelio Scoutson|18|')
+      && await q.locator('.scout-export .early-badge').count() === 0, three.join(' / '));
     await shot(q, 'export-phone');
     await c.close();
   }

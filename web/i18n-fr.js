@@ -2195,4 +2195,5 @@ export default {
   "Wage a week (£)": "Salaire par semaine (£)",
   "Below the usual (£)": "En dessous de l'habitude (£)",
   "The Scout's list as a file for Excel and other spreadsheets.": "La liste du Recruteur dans un fichier pour Excel et d'autres tableurs.",
+  "value {value}, wage not known": "valeur {value}, salaire inconnu",
 };
