@@ -119,6 +119,10 @@ Test first: seasonnames.test.js; careers-check.mjs compares both windows for a B
 saves, 18,282 seasons: no league is named both ways. One assertion of review-check.mjs changed: a league that ended in November
 2001 is "2001" there now.
 
+### Reviewer verdict (23 December 2026): Fixed (claude/season-names 2cfd3654)
+
+Season review and the diary give each season the same name on seven real saves. Reviewed in 2026-12-23-season-names.md, with one line to change in the merge with main (C284).
+
 ## Small points (no answer needed)
 
 - Beside **main's** page (the preview's present code) on one cloud, a Brazilian state title can come back twice for a while: 19 of 166 managers after 8 rounds. The next read puts all but one right (Atlético Paranaense). Only an admin's old tab can do this.
