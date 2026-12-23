@@ -1783,7 +1783,7 @@ Angular is fetched before the game runs.
 - **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
   `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
   same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
-  build gives it another name. `--check` builds into `web/app/dist-check` with two sample screens for the browser checks
+  build gives it another name. `--check` builds into `web/app/dist-check` with sample screens for the browser checks
   (`src/extra.check.ts`), which is never on a site.
 - **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
 - **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
@@ -1850,6 +1850,23 @@ Angular is fetched before the game runs.
 7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
 8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
    looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
+### Squad Hub's state, and a tab of it as a screen
+
+`hub.js` holds what is open in Squad Hub: the saved game or data set, its changes not saved yet, the line under the head, the
+human managers with their Short Lists, and the writing. `editor.js` draws the plain tabs from it; an Angular tab gets the same
+as `page.hub` (`web/app/src/hub/types.ts`), or as signals from `inject(Hub)` (`hub/hub.ts`). Neither owns it. A value is
+written into `file().model` at once and told by `change(key)`; Save is the page's button. Tests: `test/hub.test.js`.
+
+A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `screens.ts`, and in index.html
+
+- its button in `#editor-tabs`: `data-pane="<tab>" data-screen="hub-<tab>" aria-controls="editor-<tab>"`,
+- its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
+
+`editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
+away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
+variable of its module). `web/app/src/sample/hub-sample.ts` is one.
 
 ### The budget
 
