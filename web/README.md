@@ -1202,15 +1202,23 @@ tables in a season when more than one of its clubs has a second row (`doubled`; 
 have, whose second division plays 24 matches, then 14, with one club less); a December finish of the
 season after such a one is a first half too. The first December of a save cannot be told yet and reads as a whole season.
 The matches of a first half are those from day 170 to 31 December, of a second those from 1 January to day 169. With a
-title for each half the winner is the half's first (`halfTitle`); with one a season (the second division) it is the second
+title for each half the winner is the half's first (`titleOf`); with one a season (the second division) it is the second
 half's, once the season is over. The players' records are one a season: both halves show the same ones, a line says so, and
 "not certain" compares them with both halves' goals. As a league's finish in the save's first autumn can meet the
 database's title of that same year (the season before), that title counts only when it names the table's first two, or the
 league had matches before the summer (`olderTitle`).
 
-**A season whose finish the game never wrote** (`Career.unwritten`, review C266, the rule of the diary's reader): in Croatia's
+**What a season is** (`seasonrules.js`): the year, the halves, whose a title or a final is, and the leagues with rules of
+their own are one module, which the Career diary's reader (`savepieces.js`) asks too, so both say the same of a save.
+
+**Brazil:** a state championship ends by May and its table and title have that same year, so it is the season of the
+calendar year, and the national league is the second of that year (`n`). The players' records are of the year, both leagues
+together (`shared`), and "not certain" compares them with both leagues' goals. `was` on a season and `older` on a career say
+how the page before showed them, for the year ledger.
+
+**A season whose finish the game never wrote** (`seasonsOf`, review C266): in Croatia's
 three leagues the game writes the managers' finishes only when no two neighbours of the final table are level on points
-(the addresses are in career.js). Such a season comes from the final table, when the manager had taken the club's job before
+(the addresses are in seasonrules.js). Such a season comes from the final table, when the manager had taken the club's job before
 April and no job of his changed until the season's end; with any doubt it stays out. The Season review button counts it too.
 Poland's first division plays 2001/02 in two groups to November and two more to May, and the game writes the finishes after
 the first two, with the place in the autumn's group. There the final table's season takes the finish's place, on the same

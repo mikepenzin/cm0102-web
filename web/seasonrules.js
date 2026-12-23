@@ -26,7 +26,7 @@ const byFinish = (a, b) => at(...a.fin) - at(...b.fin);
 //   are written after the first two, for only a table's own rounds are asked (0x689b3d) and the last groups are too small
 //   (+0xa9 not above 8, 0x689b78): the place in the autumn's group, no finish at all.
 // - Brazil. Its state championships end by May, and their table and title have that same year, not the one before.
-export const NATIONS = ['Croatia', 'Poland', 'Brazil'];
+export const TABLED = ['Croatia', 'Poland'], NATIONS = [...TABLED, 'Brazil'];
 // nations: Map(id -> name), of NATIONS at least; comps: [[id, nation's id]]. tabled: the leagues whose final table can be
 // a season without a finish; phased: those whose finish of the autumn is none; states: those whose spring is of its own year.
 export function kindsOf(nations, comps) {
@@ -34,7 +34,7 @@ export function kindsOf(nations, comps) {
   for (const [id, nation] of comps) {
     const name = nations.get(nation);
     if (name === 'Brazil') kinds.states.add(id);
-    if (name === 'Croatia' || name === 'Poland') kinds.tabled.add(id);
+    if (TABLED.includes(name)) kinds.tabled.add(id);
     if (name === 'Poland') kinds.phased.add(id);
   }
   return kinds;
@@ -48,6 +48,7 @@ export function kindsOf(nations, comps) {
 //   of his changed from CLOSING to the season's end. It gets the last day of a season for its finish, which every later save
 //   gives too. autumn: the finish of Poland's autumn that it stands for;
 // - doubtful: true, a finish of Poland's autumn whose season has no such table (he left in the winter, or it isn't over).
+//   The diary leaves a doubtful season out; Season review and the year ledger show it.
 // finishes: [{ fin: [year, day], club, comp, pos }] in the save's order; jobs: [{ at, club, taken }]; years: Map(club ->
 // [{ comp, y, pos }]), the final tables of the clubs in jobs that have any, or null when they were not read; g: the date.
 export function seasonsOf({ finishes, jobs = [], years = null, kinds, g }) {
@@ -81,7 +82,7 @@ const carries = (r) => r.w + r.d + r.l > r.p;
 // A league had two tables in a season when more than one club has a second row (a single one is a stray).
 const doubled = (tables) => tables[1].length > 1;
 
-// Puts on each of a manager's seasons what its league's final tables say, and drops those that are none. tablesOf(comp, y):
+// Puts on each of a manager's seasons what its league's final tables say, and drops halves without a match. tablesOf(comp, y):
 // [the clubs' first rows of that season, their second rows], each row { pos, club, p, w, d, l, gf, ga, pts }.
 // - half: 0 a whole season, 1 or 2 a half of one. A league can have two tables a season (Argentina: August to December,
 //   February to May; Turkey's third level; Bahia and Pernambuco, both in one spring). The clubs' rows of both name the
@@ -111,11 +112,12 @@ export function placeSeasons(seasons, tablesOf, g) {
     // A second finish of the same time at the club: its matches begin where the first one's season ends.
     for (const e of seasons.slice(0, i)) if (!unplayed(e) && e.club === s.club && e.to > s.from && e.to < s.to) s.from = e.to;
   });
-  return seasons.filter((s) => !unplayed(s) && !misplaced(s));
+  for (const s of seasons) if (misplaced(s)) s.doubtful = true;
+  return seasons.filter((s) => !unplayed(s));
 }
 // A half without a match is no season: Bahia's big clubs join its championship only for the second table.
 const unplayed = (s) => s.half > 0 && s.row !== null && s.played === 0;
-// A place of the autumn that the season's final table doesn't have was no finish (Poland's, should another league do it).
+// A place of the autumn that the season's final table doesn't have is doubtful (Poland's, should another league do it).
 const misplaced = (s) => s.over && !s.half && s.fin[0] === s.y && !s.whole && s.row !== null && s.row.pos !== s.pos;
 // Two tables in one spring: the manager's finishes in their order; one alone by the table that has his place, else by its
 // day (the first tables end in March). When the second began is known only with the first's finish.
@@ -125,32 +127,32 @@ function springHalf(s, tables, other) {
   if (s.half === 1) s.to = at(s.fin[0], s.fin[1] + 1); else if (!other) s.lost = true;
   else if (tables[0].find((r) => r.club === s.club)?.p) s.from = at(other.fin[0], other.fin[1] + 1);        // else all of the spring: the club joined only now
 }
-// The save's first season; first: the earliest year of any club's league rows (Infinity: no table yet, the first winter,
-// and the managers' first finish is of it). The winners of that year can be the database's, from before the first match.
-export const firstSeason = (first, seasons) => (first === Infinity ? Math.min(...seasons.map((s) => s.y)) : first);
+// The save's first season; first: the earliest year of any club's league rows (Infinity: no table yet, the first winter: the
+// date's season). The winners of that year can be the database's, from before the first match.
+export const firstSeason = (first, seasons, g) => (first !== Infinity ? first : g ? seasonOf(Math.floor(g / 1000), g % 1000) : Math.min(...seasons.map((s) => s.y)));
 
 // ---- The titles ----
 
-// Whether the league's title is this season's (s: of placeSeasons): { champ, doubt, sole }. titles: the history's rows of
-// that league and titleYear(s), [{ first, second }], any club's; start: firstSeason; g: the date.
-// Two titles a season: each is its table's first. One: it is the second half's, known once the season is over. The first
-// season's title of a league that ends in the autumn can be the database's (a season before the save) unless it names the
-// table's first two: a doubt, which the club's matches settle (titleByMatches). sole: the other club of the only title.
+// Whether a title of the season's league in titleYear(s) is this season's (s: of placeSeasons): { ours, doubt, sole }.
+// title: { first, second }, one of the two the season's club; titles: all of that league and year; start: firstSeason; g:
+// the date. Two titles a season: each is its table's first. One: it is the second half's, known once the season is over.
+// The first season's title of a league that ends in the autumn can be the database's (a season before the save) unless it
+// names the table's first two: a doubt, which the club's matches settle (titleByMatches). sole: the only title's other club.
 export const titleYear = (s) => (s.half && !s.spring ? s.y + 1 : s.fin[0]);
-export function titleOf(s, titles, start, g) {
-  const title = titles.find((r) => r.first === s.club), autumn = s.fin[0] === s.y && !s.spring;
-  if (!title) return { champ: false, doubt: false };
-  const each = titles.length >= 2 || !s.two, wholeYear = g >= at(s.spring ? s.y : s.y + 1, SEASON_DAY);
-  const doubt = !s.half && autumn && s.y <= start && !(s.pos === 1 && s.table.some((r) => r.pos === 2 && r.club === title.second));
-  return { champ: !doubt && (!s.half || (each ? s.pos === 1 : s.half === 2 && wholeYear)), doubt, sole: titles.length === 1 ? title.second : undefined };
+export function titleOf(s, title, titles, start, g) {
+  const won = title.first === s.club, has = (pos, club) => s.table.some((r) => r.pos === pos && r.club === club);
+  const named = has(2, title.second) && (won ? s.pos === 1 : has(1, title.first)), each = titles.length >= 2 || !s.two;
+  const doubt = !s.half && s.fin[0] === s.y && !s.spring && s.y <= start && !named;
+  const ours = !s.half || (each ? (won ? s.pos === 1 : named) : s.half === 2 && g >= at(s.spring ? s.y : s.y + 1, SEASON_DAY));
+  return { ours: ours && !doubt, doubt, sole: titles.length === 1 ? (won ? title.second : title.first) : undefined };
 }
 // A doubtful title is the season's when the league began before the summer (its season is the year's, and so is the title),
-// or when the club played more than the table's rounds and its last match was the final against the other club of the only
-// title of that year (Brazil's in December). matches: the club's; isFinal(match).
-export function titleByMatches(s, matches, isFinal) {
+// or when the club played more than the table's rounds and its last match was the final against sole, the other club of the
+// only title of that year (Brazil's in December). matches: the club's; isFinal(match).
+export function titleByMatches(s, sole, matches, isFinal) {
   const list = matches.filter((m) => m.comp === s.comp && m.year === s.y).sort((a, b) => a.ord - b.ord), last = list.at(-1);
   if (list.some((m) => m.day < SEASON_DAY)) return true;
-  return s.sole !== undefined && list.length > s.both(playedOf) && (last.home === s.sole || last.away === s.sole) && isFinal(last);
+  return sole !== undefined && list.length > s.both(playedOf) && (last.home === sole || last.away === sole) && isFinal(last);
 }
 // Whether a match (ord, home, away) was its competition's final: no tie of two other clubs in the days before it (it was no
 // earlier round; the finalists' own semi-finals may be days before), and no match of anybody else after it. all: the

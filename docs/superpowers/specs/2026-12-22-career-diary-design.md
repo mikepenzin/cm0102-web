@@ -860,6 +860,15 @@ splits inside a slice, names of functions not listed here.
     is (Poland's second division, in some games). In the first winter there may be no part `club league history.tmp`:
     that is no table yet, not a broken save. Other marks: Croatia's and Poland's seasons without a finish are made from
     the table itself, so they can't be early.
+27. **One set of rules for both readers.** `web/seasonrules.js` says what a season is: its year and days, the leagues with
+    rules of their own (Croatia, Poland, Brazil), halves, Turkey's rows, the first season, and whose a title or a final is.
+    `savepieces.js` and `career.js` read the save each its own way and ask it. What stays different, on purpose: a doubtful
+    season (Poland's autumn finish without a final table) is left out of the diary and shown by Season review; a season
+    without a table waits in the diary and is shown by Season review. Compared on 30 real saves, every manager as a person:
+    no other difference in place, table, matches, titles and cups. Season review changes only in Brazil's leagues (a state
+    championship had the table of the year before, or none, and a second finish of the year was missing) and for Turkey's
+    third level (all matches of the row). A club's seasons of one year are numbered as they finish: `n` 2 and 3 have the
+    ledger's keys "/2" and "/3". `was` on a season and `older` on a career tell how the page before showed them.
 
 ## Found on the way (today's features, not part of this work)
 

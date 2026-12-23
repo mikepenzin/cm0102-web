@@ -312,7 +312,7 @@ export class SaveReader {
         }
       });
     }
-    start = this.start = firstSeason(start, all);                    // older titles are the database's
+    start = this.start = firstSeason(start, all, this.g);                    // older titles are the database's
     const mine = new Set(all.map((s) => s.club)), titles = new Map(all.map((s) => [s.comp, new Map()]));    // league -> year -> its titles, any club's
     this.rowsWon = [];
     if (mine.size) {
@@ -326,12 +326,13 @@ export class SaveReader {
       p.seasons = placeSeasons(p.seasons, (comp, y) => want.get(comp * 65536 + y), this.g).filter((s, i, list) => {
         s.mark = seasonMark(s);
         s.key = keyOf(s.y, s.mark);
-        return list.findIndex((x) => x.key === s.key) === i;
+        return !s.doubtful && list.findIndex((x) => x.key === s.key) === i;
       });
       for (const s of p.seasons) {
-        const row = s.row;
+        const row = s.row, won = titles.get(s.comp).get(titleYear(s)) ?? [], title = won.find((x) => x.first === s.club);
         s.lg = row ? [s.played, row.w, row.d, row.l, row.gf, row.ga, row.pts] : null;
-        Object.assign(s, titleOf(s, titles.get(s.comp).get(titleYear(s)) ?? [], start, this.g));
+        const { ours = false, doubt = false, sole } = title ? titleOf(s, title, won, start, this.g) : {};
+        Object.assign(s, { champ: ours, doubt, sole });
         // The season's players' records hold both halves: all the goals they can add up to, and when they are put away.
         s.goals = s.both((x) => x.gf); s.games = s.both(playedOf);
         s.late = s.fin[0] === s.y && !s.spring && s.y <= start ? at(s.y + 1, SEASON_DAY) : s.ends;     // perhaps a half
@@ -397,7 +398,7 @@ export class SaveReader {
         const home = m.home === s.club;
         return { ...m, us: home ? m.hg : m.ag, them: home ? m.ag : m.hg, atHome: home, other: home ? m.away : m.home };
       });
-      if (s.doubt && titleByMatches(s, this.matches.get(s.club), (m) => this.isFinal(m))) { s.champ = true; s.doubt = false; }
+      if (s.doubt && titleByMatches(s, s.sole, this.matches.get(s.club), (m) => this.isFinal(m))) { s.champ = true; s.doubt = false; }
       const by = (sign) => mine.filter((m) => (m.us - m.them) * sign > 0).sort((a, b) => sign * ((b.us - b.them) - (a.us - a.them)) || (sign > 0 ? b.us - a.us : b.them - a.them) || a.at - b.at)[0];
       games.set(s, [by(1), by(-1)]);
       const got = cache.get(s.club).filter((t) => t.at >= s.from && t.at < s.to), name = (c) => [c, this.comps.get(c) ?? ''];

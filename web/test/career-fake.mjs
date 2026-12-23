@@ -132,7 +132,7 @@ export async function builtSave({ date, clubs, comps: names, managers, tables, t
   const nation = Buffer.alloc(nations.length * 290);
   nations.forEach((name, k) => { nation.writeInt32LE(k, k * 290); nation.write(name, k * 290 + 4, 'latin1'); });
   const club = Buffer.alloc(clubs.length * 581);
-  clubs.forEach((name, k) => { club.writeInt32LE(k, k * 581); club.write(name, k * 581 + 4, 'latin1'); });
+  clubs.forEach((c, k) => { const [name, of] = [c].flat(); club.writeInt32LE(k, k * 581); club.write(name, k * 581 + 4, 'latin1'); if (of !== undefined) club.writeInt32LE(of, k * 581 + 0x53); });      // a name, or [name, its nation]
 
   // Lists: nodes in the order the game would add them (by season), each owner's linked, his first and last offset.
   const linked = (size, nextAt, nodes) => {
