@@ -69,6 +69,16 @@ test('diary: an older save played on: one career, the shared seasons once, two v
   assert.equal(careerView(rec, k(three[2])).totals.titles, 1);
 });
 
+test('diary: what a career has won, each competition once under its latest name, with how often', () => {
+  const won = (list) => careerView(see(null, list)).won.map((x) => [x.name, x.league, x.n]);
+  const champ = (y, cups, comp = PREM) => season(y, { pos: 1, seed: y, comp, res: results(25, { won: [comp, ...cups] }) });
+  assert.deepEqual(won([season(2001)]), []);
+  assert.deepEqual(won([champ(2001, [FA]), champ(2002, [FA, LC]), season(2003, { seed: 3, res: results(20, { won: [LC] }) }), champ(2004, [], [PREM[0], 'Premier League'])]).sort(),
+    [['English FA Cup', false, 2], ['English League Cup', false, 2], ['Premier League', true, 3]]);
+  const v = careerView(see(null, [champ(2001, [FA]), season(2002, { res: undefined, seed: 2 })]));
+  assert.equal(v.won.reduce((n, x) => n + x.n, 0), v.totals.titles + v.totals.cups);
+});
+
 test('diary: another club, a year out, a club managed twice', () => {
   const rec = see(null, [three[0], three[1], season(2004, { club: BETIS, comp: LIGA, pos: 9 }), season(2005, { seed: 3 })]);
   const v = careerView(rec);

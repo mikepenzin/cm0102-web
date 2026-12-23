@@ -23,6 +23,7 @@
 #include "season_sizes.h"
 #include "season_divisions.h"
 #include "../host.h"
+#include "../rt_host.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,6 +54,7 @@
 #define KEY_LOWER 0x9cf764u         /* "A Lower Division" (0x60efd0 at 0x610141) */
 #define NATIONS 0xae23a8u           /* the nation table, 0x122 bytes a nation */
 #define DEN_NATION 0x9cf2c0u        /* index of Denmark (DenCup::collect_entrants 0x551240 at 0x5512ee) */
+#define POR_NATION 0x9cf434u        /* id of Portugal (PorCup::collect_entrants 0x7ce39c) */
 #define KEY_PREMIER 0x9cf6b8u       /* "A Premier Division" (0x60efd0 at 0x60fb7f) */
 
 typedef struct {
@@ -395,6 +397,18 @@ static int data_class_count(const char *name, int n)
     if (!strncmp(name, "Irish First Division", 52) && n < 9 && !season_sizes_on()) return 9;
     if (!strncmp(name, "Norwegian First Division", 52) && n < 16 && n != 14) return n < 14 ? 14 : 16;
     return n;
+}
+
+/* 1 for a class that counts the clubs of the data and stops the new game when a place stays open, so that the place of
+ * a listed club that the data lacks must go to another club. A class of CLASS_SIZE does the same (move_clubs, whole).
+ * - IrePrm::create_table 0x63a740: 10 or 12 (see data_class_count);
+ * - BelThird 0x422970 makes the stage of group B from the clubs of [0x9cf5a8] and stops at bel_third..cpp 758 (push
+ *   0x2f6 at 0x422b0b) with fewer than its count, 16 (0x422add).
+ * The data of October 2026 started in 2016 left the first with 11, and in 2010 the second with 14. */
+static int class_needs_all(const char *name)
+{
+    return !strncmp(name, "Irish Premier Division", 52) || !strncmp(name, "Belgian Third Division A", 52) ||
+           !strncmp(name, "Belgian Third Division B", 52);
 }
 
 /* 1 for a letter or digit of Windows-1252 (a letter with an accent counts). */
@@ -768,6 +782,74 @@ static void closed_moves(Club *club, int count, const Division *div, int ncomps,
         free(of);
         free(action);
     }
+}
+
+/* The clubs that PorCup::collect_entrants 0x7ce220 finds after the moves, of its 164 (0x7ce234): the three groups of the
+ * Second Division B and the group of all ([0x9cf614], [0x9cf618], [0x9cf61c], [0x9cf7c0], 0x7ce2d6..0x7ce2f0), the Third
+ * Division [0x9cf620] and the Portuguese clubs of A Lower Division (0x7ce381..0x7ce3a4), each with no second team
+ * (0x540a50 at 0x7ce308 and 0x7ce3b6), and every club of the Second and Premier Leagues ([0x9cf610], [0x9cf60c]). With
+ * the sizes on the lower clubs have the places that the two leagues leave (rt_cup_room). */
+enum { POR_CUP_CLUBS = 164 };
+
+static uint32_t keyed_division(uint32_t key, uint32_t comps, int ncomps)
+{
+    int32_t k = (int32_t)rd32(g_mem, key);
+    return k >= 0 && k < ncomps ? comps + (uint32_t)k * COMP_SIZE : 0;
+}
+
+/* As the cup asks it: club_get_linked_b_team 0x540a50 (club, &first team, 1), a second team when it gives a club and
+ * the out value is 0 (0x7ce310..0x7ce31a). */
+static int por_cup_second_team(uint32_t club)
+{
+    static uint32_t out;
+    if (!out) out = win_static_alloc(4);
+    wr32(g_mem, out, 0);
+    uint32_t args[3] = {club, out, 1};
+    return rt_callback(0x540a50u, 3, args) && !rd32(g_mem, out);
+}
+
+/* The moves leave the clubs that a smaller league has no place for with no division, and the cup passes those over
+ * (0x7ce37d). In a season with 16 clubs in each league, on data that holds 18 and 18 and few clubs below, the cup was
+ * short and the new game stopped at por_cup..cpp 74 (box 0x7cdb19; the data of October 2021 started in 2010). So as
+ * many of the clubs that left a Portuguese division as the cup lacks go to the Third Division, the highest reputation
+ * first, as season_divisions_leaver_division sends them in the seasons of Liga 3. A cup with its 164 changes nothing. */
+static void por_cup_moves(Club *club, int count, uint32_t comps, int ncomps, uint32_t lower)
+{
+    static const uint32_t KEYS[] = {0x9cf614u, 0x9cf618u, 0x9cf61cu, 0x9cf7c0u, 0x9cf620u, 0x9cf610u, 0x9cf60cu};
+    enum { NKEYS = sizeof KEYS / sizeof KEYS[0], THIRD = 4, LEAGUES = 5 };
+    uint32_t div[NKEYS];
+    for (int k = 0; k < NKEYS; k++) div[k] = keyed_division(KEYS[k], comps, ncomps);
+    int32_t nation = (int32_t)rd32(g_mem, POR_NATION);
+    if (!season_sizes_on() || !div[THIRD]) return;
+    int have = 0;
+    for (int i = 0; i < count && have < POR_CUP_CLUBS; i++) {
+        const Club *c = &club[i];
+        if (!c->div || !c->nation) continue;
+        int k = 0;
+        while (k < NKEYS && c->div != div[k]) k++;
+        if (k == NKEYS && (c->div != lower || (int32_t)rd32(g_mem, c->nation) != nation)) continue;
+        if ((k < LEAGUES || k == NKEYS) && por_cup_second_team(c->at)) continue;
+        have++;
+    }
+    int sent = 0;
+    while (have + sent < POR_CUP_CLUBS) {
+        int best = -1, best_rep = 0;
+        for (int i = 0; i < count; i++) {
+            const Club *c = &club[i];
+            if (c->div || !c->db_div || c->national || !c->nation || (int32_t)rd32(g_mem, c->nation) != nation) continue;
+            int k = 0;
+            while (k < NKEYS && c->db_div != div[k]) k++;
+            int rep = (int16_t)rd16(g_mem, c->at + CLUB_REPUTATION);
+            if (k == NKEYS || (best >= 0 && rep <= best_rep) || por_cup_second_team(c->at)) continue;
+            best = i, best_rep = rep;
+        }
+        if (best < 0) break;
+        club[best].div = div[THIRD];
+        sent++;
+    }
+    if (have && have < POR_CUP_CLUBS)
+        fprintf(stderr, "recomp: club moves: the Portuguese Cup has %d of its %d clubs, %d that left a division go to the "
+                        "Third Division\n", have, POR_CUP_CLUBS, sent);
 }
 
 static void move_clubs(int season)
@@ -1175,7 +1257,7 @@ static void move_clubs(int season)
             /* Open item 105: a class of CLASS_SIZE needs every place (BelSecond's period stages expect 10, 12 and
              * 12 matches a club, BelSecond::create_period_stage 0x4204d0 at 0x4205b4..0x4205cb). A new division of
              * slice 20 keeps its own fill (season_divisions.c). */
-            if (kind == 1 && whole) {
+            if (kind == 1 && (whole || class_needs_all(d->name))) {
                 places[1] += places[0];
                 places[0] = 0;
             }
@@ -1229,6 +1311,7 @@ static void move_clubs(int season)
         fprintf(stderr, "recomp: club moves: %d clubs that leave a group division of a new form go to its lower division\n",
                 to_lower);
     closed_moves(club, count, div, ncomps, season, spare1, spare2);
+    por_cup_moves(club, count, comps, ncomps, spare1);
     /* Write the moves. */
     int moved = 0;
     for (int i = 0; i < count; i++) {

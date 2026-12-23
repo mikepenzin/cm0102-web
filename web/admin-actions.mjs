@@ -54,8 +54,11 @@ export function actions(api, upload, progress, now) {
         sub: z.string().regex(/^[\w-]{1,40}$/),
         at: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/),
       },
-      effect: 'Restore this backup. Existing files stay untouched. Successfully restored files leave the backup.',
-      current: async (a) => found((await api('backups?sub=' + a.sub)).backups.find((b) => b.at === a.at)),
+      effect: 'Restore this backup. Existing files stay untouched; a replaced save comes back beside the later one, as "… (other device)". Successfully restored files leave the backup.',
+      current: async (a) => {
+        const { replaced, ...b } = found((await api('backups?sub=' + a.sub)).backups.find((x) => x.at === a.at));
+        return { ...b, ...(replaced ? { untrusted: { replaced } } : {}) };           // players write the names (C225)
+      },
       apply: (a) => api('backups', 'POST', a),
     },
     set_states: {

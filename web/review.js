@@ -8,7 +8,11 @@
 import { openModal } from './modal.js';
 import { hasSeasonReview, openCareer } from './career.js';
 import { language, onLanguage, t, tn } from './i18n.js';
+import { tips, tipsOf } from './tips.js';
 import { createSharer, font, MARGIN, PICTURE, pictureFoot, pictureGround, pictureTrophies, SITE_URL } from './sharing.js';
+
+// The drawings of the trophies, fetched when first needed, here and in Careers (web/app/src/careers/trophies.ts).
+export const trophyArt = () => import('./trophyart.js');
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -138,6 +142,25 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
   let career = null, file = null, version = '', manager = null, view = 'seasons', review = null, busy = false;
 
   const close = () => dialog.close();
+  // The pictures of the trophies; until they are there, and without them, the names in words. A bubble has a picture's name.
+  let art = null;
+  tips(body);
+  function trophiesHtml(r) {
+    const one = (x) => { const league = x.comp === r.comp, trophy = art.trophyOf({ id: x.comp, name: x.compName }, league);
+      return { rank: league ? -1 : trophy.rank, src: art.urlOf(trophy), name: league ? `${t('Champions')}: ${x.compName}` : x.compName }; };
+    const won = r.trophies.filter((x) => x.won);
+    return (art ? won.map(one).sort((a, b) => a.rank - b.rank).map((x) => `<button type="button" class="rv-cup" aria-label="${esc(x.name)}" data-tip="${esc(x.name)}" data-raw><img src="${esc(x.src)}" alt=""></button>`)
+      : won.map((x) => `<span class="rv-trophy">${raw(x.compName)}</span>`)).join('')
+      + r.trophies.filter((x) => !x.won).map((x) => `<span class="rv-trophy lost">${esc(t('Final lost: {comp}', { comp: x.compName }))}</span>`).join('');
+  }
+  function fetchArt() {
+    if (!art) trophyArt().then((m) => {
+      art = m;                                            // also for the next opening, when this one was closed meanwhile
+      const at = body.querySelector('.rv-trophies');
+      if (at && dialog.open && review && view === 'review') at.innerHTML = trophiesHtml(review);
+    }, () => {});
+  }
+
   $('review-close').onclick = close;
   dialog.addEventListener('close', () => { request++; career = null; review = null; });   // a read still under way is dropped
 
@@ -181,10 +204,8 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     const r = review, rows = tableRows(r.table, r.club);
     const heads = [t('#'), t('Club'), t('P'), t('W'), t('D'), t('L'), t('GF'), t('GA'), t('Pts')];
     const table = r.table.length ? `<div class="rv-table"><table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => (x
-      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw>${esc(x.clubName)}</td><td>${x.games ?? x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
+      ? `<tr${x.club === r.club ? ' class="me"' : ''}><td>${x.pos}</td><td data-raw><span data-tip="">${esc(x.clubName)}</span></td><td>${x.games ?? x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td>${x.gf}</td><td>${x.ga}</td><td>${x.pts}</td></tr>`
       : '<tr class="gap"><td colspan="9">…</td></tr>')).join('')}</tbody></table></div>` : '';
-    const chips = r.trophies.map((x) => (x.won ? `<span class="rv-trophy">${raw(x.compName)}</span>`
-      : `<span class="rv-trophy lost">${esc(t('Final lost: {comp}', { comp: x.compName }))}</span>`)).join('');
     const facts = [];
     if (r.topScorer) {
       facts.push(fact(t('Top scorer'), esc(tn(r.topScorer.goals, { one: '{name}, {n} goal', other: '{name}, {n} goals' }, { name: r.topScorer.name })),
@@ -212,11 +233,13 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     }
     body.innerHTML = `<div class="rv-head"><div><div class="small">${esc(r.manager)}</div><div class="rv-big" data-raw>${esc(`${r.clubName} ${seasonName(r)}`)}</div></div>
       <button type="button" class="link" data-review-back="seasons">${esc(t('← Seasons'))}</button></div>
-      ${chips ? `<div class="rv-trophies">${chips}</div>` : ''}${table}<div class="rv-facts">${facts.join('')}</div>
+      ${r.trophies.length ? `<div class="rv-trophies">${trophiesHtml(r)}</div>` : ''}${table}<div class="rv-facts">${facts.join('')}</div>
       ${r.unsure && (r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-unsure-players>${esc(t('Some players of this season may be gone from the save (the game removes retired players), so the player of the season and the biggest signing and sale are not certain.'))}</p>` : ''}
       ${r.half && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-halves>${esc(t('This league has two tables a season. The facts about players, signings and sales are for the whole season, both halves.'))}</p>` : ''}
       ${r.shared && (r.topScorer || r.playerOfSeason || r.signing || r.sale) ? `<p class="small" data-leagues>${esc(t('This club played in two leagues that year. The facts about players, signings and sales are for the whole year, both leagues.'))}</p>` : ''}
       <div class="row"><button type="button" class="primary" data-review-picture>${esc(t('Make a picture to share'))}</button></div>`;
+    // A club's name shows in full in a bubble while the table cuts it.
+    for (const club of body.querySelectorAll('.rv-table [data-tip]')) tipsOf.set(club.parentElement, (name) => (name.scrollHeight > name.clientHeight + 1 ? name.textContent : ''));
   }
 
   let picture = null;
@@ -286,6 +309,7 @@ export function mountReview({ FS, readBlob, dir, log, toast = () => {}, access, 
     draw();
     if (access().state === 'locked') return;
     body.innerHTML = `<p class="small">${esc(t('Reading the saved game…'))}</p>`;
+    fetchArt();
     const t0 = Date.now();
     try {
       const read = await openCareer(await readBlob(FS, `${dir}/${name}`));

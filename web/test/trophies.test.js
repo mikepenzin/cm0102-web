@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawingOf, svgOf, trophyOf, urlOf } from '../app/src/careers/trophyart.js';
+import { drawingOf, svgOf, trophyOf, urlOf } from '../trophyart.js';
 import { allNames } from './trophies-names.mjs';
 
 const keyOf = (id, name, league) => { const { key, mark } = trophyOf({ id, name }, league); return mark ? `${key} ${mark}` : key; };
@@ -52,9 +52,13 @@ test('a competition nobody knows, of a player\'s own database, has a trophy too'
   assert.equal(keyOf(9001, 'English Second Division', true), 'eng:2 2');
 });
 
-test('the cabinet\'s order: the European Cup, the league, the cup, the league cup, the super cup', () => {
+test('the cabinet\'s order: the European Cup, the league, the cup, the UEFA Cup, the league cup, the super cup', () => {
   const rank = (id, name, league) => trophyOf({ id, name }, league).rank;
-  const ranks = [rank(326, 'UEFA Champions League'), rank(7, 'FA Premier League', true), rank(328, 'UEFA Cup'), rank(351, 'FA Cup'), rank(352, 'EFL Cup'), rank(353, 'FA Community Shield')];
+  const ranks = [rank(326, 'UEFA Champions League'), rank(7, 'FA Premier League', true), rank(351, 'FA Cup'), rank(328, 'UEFA Cup'), rank(352, 'EFL Cup'), rank(353, 'FA Community Shield')];
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
   assert.equal(new Set(ranks).size, ranks.length);
+  // The owner's order of a career's first four: the continent's cup, the league, the world's title, the national cup.
+  const first = [rank(326, 'European Champions Cup'), rank(7, 'English Premier Division', true), rank(325, 'Intercontinental Cup'), rank(351, 'English FA Cup'), rank(328, 'UEFA Cup')];
+  assert.deepEqual(first, [...first].sort((a, b) => a - b));
+  assert.equal(new Set(first).size, first.length);
 });

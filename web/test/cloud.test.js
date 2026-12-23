@@ -299,7 +299,9 @@ test('a save larger than 64 MB packed goes through the server by way of its disk
   const back = await b.get(`/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
   assert.ok(gunzipSync(Buffer.from(await back.arrayBuffer())).equals(raw), 'the same bytes come back');
   const { readdirSync } = await import('node:fs');
-  assert.equal(readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length, 0, 'no file left on disk');
+  const left = () => readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length;
+  for (let i = 0; i < 100 && left(); i++) await new Promise((r) => setTimeout(r, 50));      // another test file's upload goes by the same folder
+  assert.equal(left(), 0, 'no file left on disk');
   await b.send('DELETE', `/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
 });
 
@@ -312,7 +314,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   assert.equal(me.user.admin, false, 'not an admin: no Admin panel button');
   assert.equal(me.user.cloudFrom, 'given');
   const empty = await (await b.get('/api/saves')).json();
-  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], deleted: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
+  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], deleted: [], replaced: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
     'the list tells the page what one save may be, so it sends none larger');
   assert.match(empty.store, /^[0-9a-f]{18}$/, 'the store\'s id (meta/store.json), the same in each list');
   assert.equal(JSON.parse(s3fake.objects.get('meta/store.json').body).id, empty.store);
@@ -884,7 +886,7 @@ test('the S3 store refuses a request with another secret (the stand-in checks si
 });
 
 test('the sync plan: what goes up, what comes down, what is kept twice', async () => {
-  const { planSync, otherDeviceName } = await import('../account.js');
+  const { planSync } = await import('../account.js'), { otherDeviceName } = await import('../saves.js');
   const L = (entries) => new Map(entries.map(([n, size, mtime]) => [n, { size, mtime }]));
   const C = (entries) => new Map(entries.map(([n, etag, rawSize, saved]) => [n, { etag, rawSize, saved }]));
   const kinds = (p) => p.jobs.map((j) => `${j.do} ${j.name}${j.base ? ` ${j.base}` : ''}`).sort();

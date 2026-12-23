@@ -4,7 +4,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { Badge } from '../early';
 import { Account, PAGE } from '../page';
 import { t } from '../texts';
-import { Strip } from './strip';
+import { Strip, needsStrip } from './strip';
+import { Tops } from './tops';
 import { whyOf, type Diary, type ListRow, type Status, type Why } from './types';
 import * as w from './words';
 
@@ -12,7 +13,7 @@ const FIRST = 5, STEP = 6;
 
 @Component({
   selector: 'cd-list',
-  imports: [Badge, MatMenuModule, Strip],
+  imports: [Badge, MatMenuModule, Strip, Tops],
   styleUrl: './careers.scss',
   template: `
     <p class="small">{{ t('Every career you play here, kept also when its save is gone. Only you see it.') }}<cm-badge feature="career-diary" /></p>
@@ -49,7 +50,8 @@ const FIRST = 5, STEP = 6;
         <div class="what">
           <p class="clubs" data-raw>{{ w.clubs(c.clubs) }}</p>
           <p class="tot">{{ w.seasons(c.totals.seasons) }}@if (w.trophies(c.totals); as won) { · <span class="gold">{{ won }}</span> } @else if (w.noTrophies(c.totals); as none) { · {{ none }} }</p>
-          <cd-strip [boxes]="c.strip" />
+          <cd-tops [career]="c" plain />
+          @if (needsStrip(c)) { <cd-strip [boxes]="c.strip" /> }
         </div>
         <p class="where small">
           @if (c.newer) { <span class="cd-warn">{{ w.why('newer') }}</span> }
@@ -99,6 +101,7 @@ export class List {
 
   protected readonly t = t;
   protected readonly w = w;
+  protected readonly needsStrip = needsStrip;
   protected readonly page = inject(PAGE);
   protected readonly account = inject(Account);
   protected readonly bringing = signal(false);

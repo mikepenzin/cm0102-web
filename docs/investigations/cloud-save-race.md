@@ -7,7 +7,7 @@
 1. Another device's save that lands after the copy and before the last head: the page is told that device's version as its own. Its next save finds nothing changed and goes up over the other's. No "(other device)" copy, no message.
 2. Another device's save that lands after the check and before the copy (through the server: before the write): it is written over at once.
 
-Either way the other device's save is gone from the cloud under that name. In that device's browser it stays until the game is started there again: its record says the save is in the cloud and unchanged here, so the cloud's version (this device's) then replaces it (account.js planSync, "changed in the cloud, not here"). What may be left are the browser's own older copies of the save and the bucket's snapshots (web/README.md); neither was looked at here. The time in between is a few requests to the store, more when the store is slow. It takes two devices of one account that send the same save name within that time.
+Either way the other device's save is gone from the cloud under that name. In that device's browser it stays until the game is started there again: its record says the save is in the cloud and unchanged here, so the cloud's version (this device's) then replaces it (account.js planSync, "changed in the cloud, not here"). What may be left are the browser's own older copies of the save (from before this one). The time in between is a few requests to the store, more when the store is slow. It takes two devices of one account that send the same save name within that time.
 
 **Shown:**
 - `web/test/cloudrace.test.js`: the page's own sync on two devices, the real server, the stand-in store. The second device's sync starts right after the nth store request of the first one's upload, for every n. On the code before: lost after head, copy and delete (direct), after head (through the server), after copy and delete (two servers).
@@ -18,6 +18,17 @@ Either way the other device's save is gone from the cloud under that name. In th
 - the check and the write of one file take turns in the server (`inTurn`), so the second device is told `changed` and keeps both.
 - Data sets have the same steps and got the same fix; the test covers saves.
 
-**Left open:** two server machines have no turns in common, so the second case stays possible between them: the preview beside the main site (one bucket), or a second machine of the main site. A copy on a condition (If-Match on CopyObject) would close it; Tigris has not been shown to honour that.
+**Two servers** (the preview beside the main site on one bucket, or a second machine) have no turns in common. The order that lost a save, S1 and S2 the servers:
+
+1. S2, an upload: `HEAD saves/…` (free, or the version the page knew), for a new save also `LIST saves/…`
+2. S1 writes that key: another upload, or a version brought back from the backup
+3. S2: `COPY incoming/… to saves/…`, or `PUT saves/…`, with no condition: it goes over what S1 wrote, unseen
+
+Closed on 23 December 2026 by a condition on the write of step 3 (`cloud.mjs` writeSave, placeUpload, moveFree): If-None-Match: * where nothing was, If-Match with the ETag looked at where a version was. Tigris documents both for PutObject and for RenameObject (tigrisdata.com/docs/objects/conditionals, /docs/objects/object-rename), not for CopyObject, so a direct upload is moved to its place. Still open:
+
+- A store that does not move on a condition (the server asks once, `renameHonours`): the copy of a direct upload, one server's look and write against another's.
+- Regions. Tigris: "When clients in more than one region send conditional writes to the same object, a precondition can evaluate against a stale state" (a global or dual-region bucket, /docs/buckets/locations). The main site runs in Frankfurt, the preview in Amsterdam. Both in one region, or a single-region or multi-region bucket, closes it.
+- While one of the two servers still runs the code of before (the preview has this first, the main site later): that server's own look and write stay open (reviewer 4 ran the two side by side).
+- Data sets: the turn only.
 
 **Not known:** whether a player ever lost a save this way. Nothing in the server's log tells it.

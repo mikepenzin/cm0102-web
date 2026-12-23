@@ -125,10 +125,12 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
 
   return {
     host,
-    // A file on disk ({ path, size, sha256 }) as the object, streamed. Resolves to the new ETag.
-    async putFile(key, file, { type = 'application/octet-stream', metadata = {} } = {}) {
-      const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])) };
+    // A file on disk ({ path, size, sha256 }) as the object, streamed. Resolves to the new ETag. ifAbsent, ifMatch: as put
+    // (null when refused, also when the version of ifMatch is gone: 404).
+    async putFile(key, file, { type = 'application/octet-stream', metadata = {}, ifAbsent = false, ifMatch = null } = {}) {
+      const headers = { ...(ifAbsent ? { 'if-none-match': '*' } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}), 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])) };
       const r = await request('PUT', key, { headers, file });
+      if (((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) || (ifMatch && r.status === 404)) return null;
       if (r.status !== 200) throw fail(r, `put ${key}`);
       return r.headers.etag;
     },
@@ -186,6 +188,24 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
       const xml = r.body?.toString() ?? '';
       if (r.status !== 200 || /<Error>/.test(xml)) throw fail(r, `copy ${from} to ${to}`);
       return tag(xml, 'ETag');
+    },
+    // An object moved from one key to another on the store in one step (Tigris's RenameObject,
+    // tigrisdata.com/docs/objects/object-rename: PUT <to>?renameObject; on AWS only directory buckets have it), written only
+    // where no object has the key (If-None-Match: *), or with ifMatch only over that version. 'moved'; 'taken' when the key
+    // has another (412), and then nothing moved; 'gone' when from is not there, or with ifMatch nothing is at to (404). A try whose answer was lost and that went through is 'gone' or 'taken' at the next: the
+    // caller looks. A store may not know it, or not look at the condition: cloud.mjs finds out (renameHonours).
+    async rename(from, to, { ifMatch = null } = {}) {
+      const r = await request('PUT', to, { query: { renameObject: '' }, headers: { 'x-amz-rename-source': uriEncode(from), ...(ifMatch ? { 'if-match': ifMatch } : { 'if-none-match': '*' }) } });
+      if (r.status === 412) return 'taken';
+      if (r.status === 404) return 'gone';
+      if (r.status !== 200) throw fail(r, `rename ${from} to ${to}`);
+      return 'moved';
+    },
+    // Where the bucket is, as the store says it (Tigris: 'global' for a bucket whose regions agree only after a moment).
+    async location() {
+      const r = await request('GET', '', { query: { location: '' } });
+      if (r.status !== 200) throw fail(r, 'read the bucket\'s location');
+      return tag(r.body.toString(), 'LocationConstraint') || 'not said';
     },
     // The bucket's CORS rules: pages of origins may PUT and GET with the links of presign (cloud.mjs, "direct").
     async putCors(origins) {

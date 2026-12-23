@@ -2,77 +2,20 @@
 // own sync (account.js) on both, the real server (cloud.mjs) and the stand-in store. Device B's sync is started right
 // after the nth request that the server makes to the store for device A's upload, for every n; then A saves again. B's
 // version is the newer one, so it must stay: under the name, or as "… (other device)".
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { gunzipSync, gzipSync } from 'node:zlib';
 import http from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createCloud } from '../cloud.mjs';
-import { createS3 } from '../s3.mjs';
-import { createApp } from '../server.mjs';
-import { createCloudSync } from '../account.js';
+import { gzipSync } from 'node:zlib';
 import { writeZip } from '../zip.js';
-import { fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
-import { memFS } from './memfs.mjs';
+import { fakeDataSet, fakeSaveBytes } from './fakes.mjs';
+import { NAME, USER, device, realFetch, site } from './twodevices.mjs';
 
-const NAME = 'Career.sav', USER = '7000001';
-const realFetch = globalThis.fetch;
-const tmp = mkdtempSync(join(tmpdir(), 'cm0102-race-'));
-mkdirSync(join(tmp, 'game'));
-writeFileSync(join(tmp, 'manifest.tsv'), '');
-after(() => { globalThis.fetch = realFetch; rmSync(tmp, { recursive: true, force: true }); });
-
-// way: 'direct' (straight to the store), 'server' (through it), or 'machines': direct, device B on a second server of the
-// same store. seen(op, key) is told of each request once the store has answered.
-async function site(t, way) {
-  const store = await fakeS3(), google = await fakeGoogle();
-  const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
-  const watch = { seen: async () => {} };
-  const watched = Object.fromEntries(Object.entries(s3).map(([op, f]) => [op, typeof f !== 'function' || op === 'presign' ? f : async (...args) => {
-    const r = await f(...args);
-    await watch.seen(op, String(args[0]));
-    return r;
-  }]));
-  const serve = async () => {
-    const cloud = createCloud({ s3: watched, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
-      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way === 'server' ? false : 'given' });
-    assert.equal(await cloud.directReady, way !== 'server');
-    const server = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    t.after(() => server.close());
-    return `http://127.0.0.1:${server.address().port}`;
-  };
-  t.after(() => { store.close(); google.close(); });
-  const base = await serve(), at = { A: base, B: way === 'machines' ? await serve() : base };
-  google.user = { sub: USER, email: 'two@example.com', email_verified: true, name: 'Two' };
-  let cookie = '';
-  const step = (url) => realFetch(url, { redirect: 'manual', headers: { cookie } }).then((r) => {
-    for (const c of r.headers.getSetCookie()) cookie = [cookie, c.split(';')[0]].filter(Boolean).join('; ');
-    return r.headers.get('location');
-  });
-  const toGoogle = await step(`${base}/auth/google/start?mode=page`);
-  await step((await realFetch(toGoogle, { redirect: 'manual' })).headers.get('location'));
-  globalThis.fetch = (url, opts = {}) => (String(url).startsWith('/')
-    ? realFetch(at[opts.headers?.['x-cm-game']] + url, { ...opts, headers: { ...opts.headers, cookie, 'x-cm-game': '' } }) : realFetch(url, opts));
-  const versions = () => [...store.objects].filter(([k]) => k.startsWith(`saves/${USER}/`)).map(([k, o]) => [Buffer.from(k.split('/')[2].slice(0, -3), 'base64url').toString(), gunzipSync(o.body)]);
-  return { store, watch, versions, base, cookie };
-}
-function device(id, log) {
-  const FS = memFS();
-  const sync = createCloudSync({ FS, sync: () => {}, log: (l) => log.push(`${id}: ${l}`), toast: () => {}, account: 'two@example.com', device: { id: `device-${id}-0001`, name: id },
-    game: id });                                                   // the tab's release: here it tells the two devices' calls apart
-  return {
-    save(bytes, time) { FS.writeFile(`/user/${NAME}`, bytes); FS.utime(`/user/${NAME}`, time, time); },
-    run: () => sync.run({ replace: false }),
-  };
-}
 // Lets p run until it ends or stands still (behind the other's request).
 const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 60))]);
 
-async function round(t, way, n) {
+async function round(t, way, n, rename) {
   const log = [], { watch, versions, store } = await site(t, way);
+  store.faults.rename = rename;
   const a = device('A', log), b = device('B', log);
   const time = Date.now() - 3600e3;
   a.save(fakeSaveBytes(1), time);
@@ -101,19 +44,20 @@ async function round(t, way, n) {
   store.close();
   return { reached, at, kept, log };
 }
-for (const way of ['direct', 'server', 'machines'])
-  test(`another device's save is never lost, wherever its sync falls in this one's upload (${way})`, async (t) => {
+for (const [way, rename] of [['direct', 'yes'], ['server', 'yes'], ['machines', 'yes'], ['machines', 'no'], ['machines', 'blind']])
+  test(`another device's save is never lost, wherever its sync falls in this one's upload (${way}, rename: ${rename})`, async (t) => {
     const lost = [];
     let n = 1;
     for (; n < 60; n++) {
-      const r = await round(t, way, n);
+      const r = await round(t, way, n, rename);
       if (!r.kept) lost.push(`${n} after ${r.at}`);
       if (!r.reached) break;
     }
     assert.ok(n > 5 && n < 60, `the upload was met at each request (${n})`);
-    // Two machines share no turn: a version written between the one's check and its write is still lost (the live site
-    // runs one machine). What the page is told is its own version on any number of machines.
-    assert.deepEqual(lost.filter((x) => way !== 'machines' || !/after head saves/.test(x)), []);
+    // Two machines share no turn: the store's own condition on the write (the version that was looked at, or none) holds
+    // between them. On a store that has no rename on a condition, a version written between the one's check and its write is
+    // still lost. What the page is told is its own version on any number of machines.
+    assert.deepEqual(lost.filter((x) => rename === 'yes' || !/after head saves/.test(x)), []);
   });
 
 // A phone that lost its connection: the head of the request and a part of its body came, and no more. The same file sent

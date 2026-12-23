@@ -359,7 +359,9 @@ if there is a new season or one not settled.
 **The year ledger's own look moves to the new reader** in a small slice of its own after S2 and S3 (branch
 `claude/ledger-light-read`), so that it can be reviewed alone. It is today's heavier one: about 156 MB on the 448 MB
 save, after each save, on iPhones too. `openLight` in `createYearLedger` takes another reader. What the ledger records
-must not change: that slice compares both readers on the same saves.
+must not change: that slice compares both readers on the same saves. Done on top of the shared rules (point 29, branch
+`claude/ledger-light-read-rules`): the worker reads the pieces, and `career.js` makes the seasons of them with its own code,
+so that there is no second copy of what a season of the ledger is. 31,122 seasons of 51 real saves are the same.
 
 **When the player opens a career,** the seasons show at once from what is kept. Then the players of the seasons that
 have no `ppl`, or were read unsettled, are read (C231):
@@ -499,7 +501,13 @@ buttons and font. In `laptop/` and `iphone15/`:
 
 **The strip** is the career at a glance: one box a season with the place in it, the league's trophy for champions, a dash for a year
 with no season finished, a small space where the club changes. It has a text for screen readers with every season. On a
-phone it wraps. The mouse or a tap shows a box's season, league and place.
+phone it wraps. The mouse or a tap shows a box's season, league and place. A career that won its league every season has none: it
+would be the same picture again and again.
+
+**The first trophies** (the owner's wish of 23 December 2026) stand above the strip, in the list and in the career: the four most important
+ones the career won, each once with how often, "×10", also for one won once. The order: the continent's top cup, the top league, the
+world's club title, the national cup, then the rest; how often only breaks a tie. One row from 320 px on. All the others are in the
+trophy cabinet. A tap shows the name and how often. In the list they are one sentence for a screen reader, in the career buttons.
 
 **The trophies** (the owner's wish of 23 December 2026, `docs/shots/career-diary/built/trophies/`): what a season won is a row
 of pictures instead of the gold words: the league's first, then the cups, the most important first. The mouse, the keyboard or a tap
@@ -508,7 +516,7 @@ cups in the totals open the trophy cabinet: each competition once, under its lat
 us, no logos. Without the pictures' file the names are there in words, the place in the strip. The shared picture has them too:
 beside the words with the number of titles and cups every competition won with how often, the most important first (the
 cups only while the words have them), smaller when there are many; "+3" at the end counts the trophies that don't fit. In the
-strip the league's for a season won. A link belongs to the picture as it is drawn: another cup, language or look, another link.
+strip the league's for a season won; with every season won no strip, and the trophies large in its place. A link belongs to the picture as it is drawn: another cup, language or look, another link.
 
 **Details the pictures don't show**
 - **No class `tabs` inside the Careers panel:** Saved games' arrow keys answer to `#saves .tabs` (`savesTabKeys` in
@@ -675,13 +683,14 @@ diary.keepWhole(name)                         // before Delete of a save -> { st
 
 ```js
 // row(id)
-{ id, name, at, newer, clubs, strip, totals, versions, save, needsPeople, needsResults, early }
+{ id, name, at, newer, clubs, strip, won, totals, versions, save, needsPeople, needsResults, early }
 //   at: the file time of its newest save; newer: a record of a newer page ("Reload the page to change this career", no
 //   note, no removal); versions: how many; save: the name of a save here that has it, or null; needsPeople: "Open it once";
 //   needsResults: a season's results are not read either; early: [year] whose players no save here has before the summer
-// career(): the row's id, name, at, newer, clubs, strip, totals, save, needsPeople, and
+// career(): the row's id, name, at, newer, clubs, strip, won, totals, save, needsPeople, and
 { tip, versions: [{ tip, label, half, club, seasons, save, shown }], seasons, hall, best }
 clubs:  [{ id, name, from, to }]
+won:    [{ id, name, league, n }]   // each competition won, once, under its latest name; league: as its champion
 strip:  [{ year, label, half, comp, pos, champions, moved } | { year, label, gap: true }]   // oldest first; moved: the club changed here
 totals: { seasons, known, sure, titles, cups, wins, draws, losses, gf, ga }   // known: seasons whose results are known;
                                  //   sure: all of them, each to its last day (else say what is counted, and no wins in the picture)
@@ -952,6 +961,15 @@ leagues in one season (both are in the unit tests), and an iPhone.
 38. **The first opening is over its limit of 600 ms with many careers**: iPhone 15 emulated, the processor slowed four times,
     six visits each, middle value 640 ms with 41 careers (570 to 840) and 510 with 3 (396 to 641). Again: about 160 and 80 ms
     (limit 200). Longest stop 346 ms (limit 400). The orchestrator took this for the preview (23 December 2026).
+
+### Still open (23 December 2026)
+
+- Not tried: a real iPhone or iPad, a real screen reader, the phone's own share sheet. WebKit on a computer was.
+- The first opening with forty careers is near its limit of 600 ms: middle values from 430 to 656 ms in different runs on the same
+  machine (38 above). All it fetches is 94.4 of 125 kB. The screens' own limits are only the owner's to raise.
+- The owner reads the privacy text once more before the main site. The translations are Claude's, not read by native speakers.
+- `career-diary` opens to everyone 14 days after the deploy to the main site; the admin page changes the day.
+- `claude/ledger-light-read-on-fixes`, when it is joined, needs its light read beside the look queue (`lookqueue.js`).
 
 ### Left to the builder
 

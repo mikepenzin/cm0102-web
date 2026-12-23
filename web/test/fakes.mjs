@@ -24,7 +24,11 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // that signs content-type).
   // corsHost: the rules let pages in only at this host (as Tigris may at one of its addresses and not the other).
   // failGets: the next n GETs of keys that match failGetMatch answer 500 InternalError.
-  const faults = { failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
+  // rename: 'yes' is Tigris's RenameObject (PUT ?renameObject, x-amz-rename-source: the key, URL-encoded, no bucket), one step,
+  // with If-None-Match: * on the new key; 'no': a store without it (400); 'blind': one that does not look at the condition.
+  // loseAnswers: the next n PUTs of keys that match loseMatch are done, and answered 500 (the store's answer lost on its way).
+  // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
+  const faults = { loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
   const server = http.createServer(async (req, res) => {
     const data = await body(req);
@@ -76,6 +80,11 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       if (faults.noCors) return error(501, 'NotImplemented');
       return cors ? reply(200, cors.xml) : error(404, 'NoSuchCORSConfiguration');
     }
+    if ('location' in query && req.method === 'GET') return reply(200, `<?xml version="1.0"?><LocationConstraint>${faults.location}</LocationConstraint>`);
+    if (req.method === 'PUT' && faults.loseAnswers > 0 && faults.loseMatch.test(decodeURIComponent(url.pathname))) {
+      faults.loseAnswers--;
+      return objectRequest(url, query, data, req, res, () => error(500, 'InternalError'), error, corsHeaders);
+    }
     return objectRequest(url, query, data, req, res, reply, error, corsHeaders);
   });
   function objectRequest(url, query, data, req, res, reply, error, corsHeaders) {
@@ -94,6 +103,19 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     const o = objects.get(key);
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
     if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
+    if (req.method === 'PUT' && 'renameObject' in query) {
+      if (faults.rename === 'no') return error(400, 'InvalidRequest');
+      const from = decodeURIComponent(req.headers['x-amz-rename-source'] ?? ''), src = objects.get(from);
+      if (!src) return error(404, 'NoSuchKey');
+      if (req.headers['if-none-match'] === '*' && o && faults.rename !== 'blind') return error(412, 'PreconditionFailed');
+      if (req.headers['if-match'] && faults.rename !== 'blind') {
+        if (!o) return error(404, 'NoSuchKey');
+        if (req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+      }
+      objects.set(key, src);
+      objects.delete(from);
+      return reply(200);
+    }
     if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {
       const src = objects.get(decodeURIComponent(req.headers['x-amz-copy-source'].split('/').slice(2).join('/')));
       if (!src) return error(404, 'NoSuchKey');

@@ -414,7 +414,7 @@ full screen so it never covers the game.
 
 ## The video guides
 
-The game page's footer gets a "Video guides" link and Help a line about the two how-to videos when the server knows
+The game page's footer gets a "Video guides" link and Help a line with a link to them when the server knows
 the YouTube channel:
 
 ```bash

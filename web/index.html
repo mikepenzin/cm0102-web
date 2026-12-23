@@ -731,7 +731,8 @@
   .more .menu button.danger { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); }
   /* Download for the PC game (saves.js pcItem): a long label wraps in a narrow menu; locked, its name dimmed over the line */
   .more .menu { max-width: min(320px, calc(100vw - 16px)); }
-  .more .menu button[data-pc] { white-space: normal; text-align: left; height: auto; min-height: 34px; }
+  .more .menu button[data-pc], .more .menu button[data-back] { white-space: normal; text-align: left; height: auto; min-height: 34px;
+    padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
   .more .menu .pc-locked { display: block; padding: 6px 10px; white-space: normal; text-align: left; }
   .more .menu .pc-locked .dim { opacity: .55; }
   .lbl-short { display: none; }
@@ -764,16 +765,34 @@
   #review .rv-what.gold { color: var(--warn); }
   #review .rv-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
   #review .rv-big { font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
-  #review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #review .rv-trophies { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  #review .rv-trophies:has(.rv-cup) { gap: 4px; margin: 6px 0 0 -6px; }
+  #review .rv-trophies:has(.rv-cup) .lost { margin-left: 6px; }
+  /* A trophy won, as a season's in Careers (.cup, careers.scss): a picture, its name in a bubble (tips.js). */
+  #review .rv-cup { height: 40px; min-width: 40px; padding: 0; background: none; border-color: transparent; display: inline-grid; place-items: center; }
+  #review .rv-cup img { display: block; width: 32px; height: 32px; }
+  @media (pointer: coarse) { #review .rv-cup { height: 44px; min-width: 44px; } }
   #review .rv-trophy { font-size: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 3px 10px; }
   #review .rv-trophy.lost { border-color: var(--line); color: var(--muted); }
-  #review .rv-table { overflow-x: auto; margin-top: 12px; }
-  #review .rv-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #review .rv-table { overflow-x: auto; margin-top: 12px; font-size: 13px; container-type: inline-size; }
+  #review .rv-table table { width: 100%; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
   #review .rv-table th, #review .rv-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  #review .rv-table :is(th, td):nth-child(2) { text-align: left; }
+  /* The club's name gives way to the numbers: a second line, then cut. On a small phone, or with large letters, it has a line of its
+     own over them. */
+  #review .rv-table :is(th, td):nth-child(2) { text-align: left; width: 100%; min-width: 48px; max-width: 48px; }
+  #review .rv-table td span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  @media (max-width: 560px) { #review .rv-table th, #review .rv-table td { padding: 4px 2px; } }
   #review .rv-table th { color: var(--muted); font-weight: 500; }
   #review .rv-table tr.me td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
   #review .rv-table tr.gap td { color: var(--muted); text-align: center; }
+  @container (max-width: 20em) {
+    #review .rv-table :is(table, thead, tbody) { display: block; }
+    #review .rv-table tr { display: grid; grid-template-columns: 1fr 1fr .6fr 1fr 1.3fr 1.3fr 1.3fr; padding: 3px 0; border-bottom: 1px solid var(--line); }
+    #review .rv-table :is(th, td) { border: 0; padding: 1px 2px; }
+    #review .rv-table :is(th, td):first-child { text-align: left; }
+    #review .rv-table :is(th, td):nth-child(2) { grid-column: 2 / -1; width: auto; max-width: none; }
+    #review .rv-table tr.gap td { grid-column: 1 / -1; }
+  }
   #review .rv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
   @media (max-width: 560px) { #review .rv-facts { grid-template-columns: minmax(0, 1fr); } }
   #review [data-unsure-players], #review [data-halves] { margin: 10px 0 0; }
@@ -1590,8 +1609,8 @@
     <p class="small" data-t>The game runs in this tab, on your device. The mouse and the keys work as in the game. On the tactics
     board, drag a player with the right button to give him a run. On a Mac, Control and a click is the right button, and
     Control and a drag the right-button drag.</p>
-    <p class="small" id="help-videos" hidden><span data-t>New here? Two short videos show how to play here and how to edit a saved game:</span>
-    <a class="youtube" target="_blank" rel="noopener" data-t>the video guides on YouTube</a>.</p>
+    <p class="small" id="help-videos" hidden><span data-t>New here?</span>
+    <a class="youtube" target="_blank" rel="noopener" data-t>Watch our video guides on YouTube</a>.</p>
     <p class="small" id="help-coffee" hidden><span data-t>Like the game in your browser? It is made in spare time:</span>
     <a class="coffee" target="_blank" rel="noopener" data-t>buy me a coffee</a>.</p>
     <h3 data-t>On a touch screen</h3>

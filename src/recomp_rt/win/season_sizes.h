@@ -232,6 +232,10 @@ void season_sizes_step_note(uint32_t upper, uint32_t lower);
 /* Item 286: the size step of this season change takes this club into no division: it has just gone down. */
 void season_sizes_step_bar(uint32_t club);
 
+/* The clubs with no division, or in a spare division, that the size step could take into the division of record rec
+ * (its nation, no reserve side): at most max go to out, and the count of all of them is returned. */
+int season_sizes_free_clubs(uint32_t rec, uint32_t *out, int max);
+
 /* The name of a period stage id that the original does not know (gap 33, season_sizes_periods.c), or NULL. */
 const char *season_sizes_period_name(int id, int abbreviated);
 
