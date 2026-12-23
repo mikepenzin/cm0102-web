@@ -1259,7 +1259,7 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
 `docs/superpowers/specs/2026-12-22-career-diary-design.md`.
 
 - **Who does what:** `diary.js` the career as a record, its merging and its view; `savepieces.js` and `diaryworker.js` read a
-  save in pieces; `diarystore.js` the browser's IndexedDB (`cm0102-diary`); `diarybook.js` the diary of the page (looks at
+  save in pieces; `seasonrules.js` the rules it shares with Season review (`career.js`); `diarystore.js` the browser's IndexedDB (`cm0102-diary`); `diarybook.js` the diary of the page (looks at
   the saves, notes, removing, the account's copy); `diarycard.js` the picture; `careers.mjs` and `careerfiles.mjs` the server.
   The screen is Angular: `web/app/src/careers/` (`careers.ts` the tab, `list.ts`, `career.ts`, `note.ts`, `hall.ts`,
   `picture.ts`, and `words.ts`, which alone makes sentences of the diary's facts).
