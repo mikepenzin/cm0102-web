@@ -58,6 +58,20 @@ a test build had already put right while saving.
 - After a split the place byte is right too: the same sort writes it (0x682aee), with the split's own compare.
 - `docs/faults/faults.tsv`: main is merged in.
 
+Second answer, to the reviewer's early word of 23 December (the ground "+4 is written only for the overall view" does not hold):
+
+Taken, and it is right. With a tie-break code 4 the sort of a view also ranks by head to head (0x682877, 0x682b30), and that writes n
+down to 1 at +4 (0x682d94). So the Away order stayed in the leagues with a head-to-head rule, in the running game as well as after a load.
+
+- These ranks show themselves: one row has n, and a place is 0 to n - 1. Then the rows go back by their place after the last match
+  (+9, which only the overall view writes, 0x682b0f), and the byte +4 is written as that sort writes it. When a row has none (a club
+  that has not played, a group after a load), the game's own sort 0x6827d0 (0) puts them in order. Not in a league with code 6 (a
+  split), whose sort goes by +4 itself.
+- Test first: a league with such ranks in the running game, after a load and in a loaded group; a group with no places; a split league.
+- In a game: a test build sorted every league, each day of a 2014/15 season with all nations, by Home and by Away, put it back and
+  compared the whole table with the one before. Every club that had played was in its place again, in every league and by each of the
+  two ways. The only differences were in the first days, between clubs with no match yet, where the game's own sort is not stable.
+
 ## Small points (no answer needed)
 
 - `docs/faults/faults.tsv` conflicts with main now. With claude/sco-pyramid 0d420669 there is no conflict.

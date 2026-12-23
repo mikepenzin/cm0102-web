@@ -16,9 +16,15 @@
  * update of a complete league sorts it (0x684abc, Club_Records::update_league_position_records 0x447430, 0x447502), but only
  * after advance_stage (0x6849e0) has drawn its play-off: a save made on the day of the draw would play the wrong clubs.
  *
+ * A league with a head-to-head rule (a tie-break code 4 at +0xc5..+0xc8) loses that byte: the sort of a view also ranks by head
+ * to head (0x682877, rank_by_head_to_head 0x682b30), which writes n down to 1 at +4 (0x682d94), and only the overall view
+ * writes the places again. The best row then has n, which no place is, so this case shows itself. Its rows go back by their
+ * place after the last match (+9, written by the overall view only, 0x682b0f); without those, by the game's own sort.
+ *
  * Only in a season game (season_game_changes): the base game stays as the original (Q152). A game in which nobody looks
  * at a Home or Away table has +0xad 0 everywhere, and nothing happens. */
 #include "win.h"
+#include "../rt_host.h"
 #include "season_names.h"
 #include "season_table_view.h"
 
@@ -29,8 +35,11 @@
 #define COMP_SLOTS 0x00adadf8u
 #define COMP_RECORD 4u
 #define COMP_CLUBS 0x3eu                /* s16 */
+#define COMP_STAGE 0x44u
 #define COMP_VIEW 0xadu                 /* of a League; a Cup has the pointer of its ties here */
 #define COMP_TABLE 0xb1u
+#define COMP_TIE_BREAKS 0xc5u           /* 4 bytes: 4 head to head, 6 the place itself (after a split) */
+#define F_SORT_TABLE 0x006827d0u        /* League::sort_table, thiscall (0: its own rows) */
 #define ROW_SIZE 0x3bu
 #define ROW_PLACE 4u
 #define ROW_POSITIONS 9u
@@ -38,6 +47,43 @@
 #define MAX_ROWS 64
 
 static int readable(uint32_t p) { return rt_readable(p); }
+
+/* The place of a row: its byte +4, or with `last` its place after its last match. -1: none. */
+static int place_of(uint32_t row, int last)
+{
+    if (!last) return (int8_t)g_mem[row + ROW_PLACE];
+    uint32_t at = rd32(g_mem, row + ROW_POSITIONS);
+    int played = (int8_t)g_mem[row + ROW_PLAYED];
+    return played > 0 && readable(at) ? (int8_t)g_mem[at + (uint32_t)played - 1] : -1;
+}
+
+static int tie_break(uint32_t league, int code)
+{
+    for (uint32_t i = 0; i < 4; i++)
+        if (g_mem[league + COMP_TIE_BREAKS + i] == code) return 1;
+    return 0;
+}
+
+/* 1 when the last sort of a league with a head-to-head rule was one of a view: a row has n at +4. */
+static int head_to_head_ranks(uint32_t league, uint32_t table, int n)
+{
+    if (g_mem[league + COMP_STAGE] == 0xfe) return 0;       /* the overall view writes no places there either (0x682ac1) */
+    int top = 0;
+    for (int i = 0; i < n; i++) top |= (int8_t)g_mem[table + (uint32_t)i * ROW_SIZE + ROW_PLACE] == n;
+    return top && tie_break(league, 4);
+}
+
+static int own_sort(uint32_t league)
+{
+    if (tie_break(league, 6)) return 0;             /* that sort goes by the byte itself */
+    Cpu saved = cpu;
+    uint32_t a[1] = {0};
+    wr32(g_mem, league + COMP_VIEW, 0);
+    cpu.ecx = league;
+    rt_callback(F_SORT_TABLE, 1, a);
+    if (!rt_unwinding) cpu = saved;
+    return 1;
+}
 
 static int rows_back(uint32_t league)
 {
@@ -47,16 +93,18 @@ static int rows_back(uint32_t league)
     if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
     static uint8_t sorted[MAX_ROWS * ROW_SIZE];
     uint8_t seen[MAX_ROWS] = {0};
-    int moved = 0;
+    int moved = 0, last = head_to_head_ranks(league, table, n);
     for (int i = 0; i < n; i++) {
         const uint8_t *row = g_mem + table + (uint32_t)i * ROW_SIZE;
-        int place = (int8_t)row[ROW_PLACE];
-        if (place < 0 || place >= n || seen[place]) return 0;      /* never sorted overall: no order to go back to */
+        int place = place_of(table + (uint32_t)i * ROW_SIZE, last);
+        if (place < 0 || place >= n || seen[place])     /* never sorted overall: no order to go back to */
+            return last ? own_sort(league) : 0;
         seen[place] = 1;
         moved |= place != i;
         memcpy(sorted + (uint32_t)place * ROW_SIZE, row, ROW_SIZE);
+        sorted[(uint32_t)place * ROW_SIZE + ROW_PLACE] = (uint8_t)place;
     }
-    if (!moved) return 0;
+    if (!moved && !last) return 0;
     memcpy(g_mem + table, sorted, (size_t)n * ROW_SIZE);
     uint32_t rec = rd32(g_mem, league + COMP_RECORD);
     fprintf(stderr, "recomp: table view: %.50s: the rows are back in the league's order\n",
@@ -82,6 +130,7 @@ static int sorted_overall(uint32_t league, int positions)
     uint32_t table = rd32(g_mem, league + COMP_TABLE);
     int n = (int16_t)rd16(g_mem, league + COMP_CLUBS), some = 0;
     if (!readable(table) || n < 2 || n > MAX_ROWS) return 0;
+    if (head_to_head_ranks(league, table, n)) return 1;        /* only a sort of a view leaves them */
     for (int i = 0; i < n; i++) {
         uint32_t row = table + (uint32_t)i * ROW_SIZE, at = rd32(g_mem, row + ROW_POSITIONS);
         int played = (int8_t)g_mem[row + ROW_PLAYED];

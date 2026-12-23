@@ -5,6 +5,8 @@
  *   whose own update comes later that day.
  * - a loaded league or group: the save has the rows in the view's order and not the view (+0xad 0). They go back; rows that
  *   are in order are not written, nor a league whose places no sort has written.
+ * - a league with a head-to-head rule: the sort of a view writes the head-to-head ranks (n down to 1) over the places, so the
+ *   rows go back by their place after the last match, or by the game's own sort.
  * ctest season_table_view. */
 #include "win.h"
 #include "season_names.h"
@@ -34,6 +36,15 @@ static int failures;
 
 static int season_game = 1;
 int season_game_changes(void) { return season_game; }
+
+static int sorts;
+uint32_t rt_callback(uint32_t fn, int nargs, const uint32_t *args)      /* the game's own overall sort 0x6827d0 (0) */
+{
+    CHECK(fn == 0x6827d0u && nargs == 1 && args[0] == 0 && cpu.ecx == LEAGUE && rd32(g_mem, LEAGUE + 0xad) == 0, "the call");
+    sorts++;
+    cpu.eax = 1;
+    return 1;
+}
 
 static const int away[N] = {0, 1, 2, 5, 3, 4, 6, 7, 9, 8};      /* the places of the rows of a view */
 static void make(uint32_t view)
@@ -116,6 +127,24 @@ int main(void)
     make(0);
     wr16(g_mem, LEAGUE + 0x3e, 0);
     CHECK(!season_table_view_loaded(LEAGUE), "a loaded league of no rows");
+
+    /* A head-to-head rule (0x682b30, from 0x682877): ranks 10, 10, 10, 7, ... in place of the places. */
+    for (int how = 0; how < 3; how++) {         /* the running game, a loaded league, a loaded group */
+        make(how ? 0 : 2);
+        g_mem[LEAGUE + 0xc6] = 4;
+        for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 4] = i < 3 ? N : (uint8_t)(N - i);
+        int moved = how == 0 ? season_table_view_restore(LEAGUE) : how == 1 ? season_table_view_loaded(LEAGUE)
+                                                                          : season_table_view_loaded_group(LEAGUE);
+        CHECK(moved == 1 && in_order(g_mem + TABLE) && !sorts, "head to head %d: the view stays in the rows", how);
+    }
+    /* No places after each match (a loaded group): the game's own sort, and never after a split, whose order is the place. */
+    make(0);
+    g_mem[LEAGUE + 0xc6] = 4;
+    for (int i = 0; i < N; i++) g_mem[TABLE + ROW * (uint32_t)i + 4] = (uint8_t)(N - i), wr32(g_mem, TABLE + ROW * (uint32_t)i + 9, 0);
+    cpu.eax = 77;
+    CHECK(season_table_view_loaded_group(LEAGUE) == 1 && sorts == 1 && cpu.eax == 77, "a group with a head-to-head rule is not sorted");
+    g_mem[LEAGUE + 0xc5] = 6;
+    CHECK(!season_table_view_loaded_group(LEAGUE) && sorts == 1, "a split league is sorted by its ranks");
 
     season_game = 0;
     make(0);
