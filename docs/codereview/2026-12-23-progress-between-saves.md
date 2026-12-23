@@ -31,7 +31,7 @@
 
 - Where: web/squadread.js, `facts` (`staffOf[d] = row`), and the same in `people` (`byPlayer.set(d, p)`).
 - What goes wrong: a player who retired keeps the number of his player record (staff +0x61), and the game gives that record to a new youth player on another staff row. So two rows name one record, and the reader keeps the later one. When that is the retired one, the youth player has no potential in `pa`, `rowsOf` leaves him out, and he is in no list and no count.
-- Seen: in the save of August 2002, 45 records are named by two rows, and 10 of the 6,832 players of the 712 clubs are missing, nine of them 15 to 18 years old: Graham Donnelly (Aston Villa), Aaron Hale (Tottenham), Adrian Mackie (Newcastle) and others. None in the save of a new game. How it grows over many seasons was not measured.
+- Seen: in the save of August 2002, 45 records are named by two rows, and 10 of the 6,832 players of the 712 clubs are missing, nine of them 15 to 19 years old: Graham Donnelly (Aston Villa), Aaron Hale (Tottenham), Adrian Mackie (Newcastle) and others. None in the save of a new game. How it grows over many seasons was not measured.
 - In `people` the same can leave one of two rows without attributes, when both are asked for. In these saves it did not happen.
 - Severity: P3. A player's own youngster is not there, and nothing says so.
 - How sure: run, every club against the save read whole.
