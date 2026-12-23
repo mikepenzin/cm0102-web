@@ -66,10 +66,10 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
   const names = await p.locator(`${group('cb')} .player b`).allInnerTexts();
   check('a position has its players, the best first, and how many', names.join('|') === 'Max Centre|Leo Card|Kai Stone' && /^Centre backs 3 /.test(await text(p, group('cb'))), await text(p, group('cb')));
   const signs = { 'Max Centre': 'Max Centre 160 Age 25 Contract to 30 Jun 2004', 'Kai Stone': 'Kai Stone 131 Age 28 ▲Contract to 30 Jun 2002, this season', 'Leo Card': 'Leo Card 152 Age 22 △Contract to 30 Jun 2003, next season ■Banned: 2 matches',
-    'Pau Hurt': 'Pau Hurt 133 Age 21 Contract to 30 Jun 2004 ✚Injured', 'Eli In': 'Eli In 129 Age 20 ←On loan from Italy to 30 Jun 2002', 'Alessandro Fury': 'Alessandro Fury 181 Age 32 Contract to 30 Jun 2004 ■Banned until 29 Sept 2001',
+    'Pau Hurt': 'Pau Hurt 133 Age 21 Contract to 30 Jun 2004 ✚Injured', 'Eli In': 'Eli In 129 Age 20 ←On loan from Italy to 30 Jun 2002', 'Alessandro Fury': 'Alessandro Fury 181 Age 32 Contract to 30 Jun 2004 ■Banned',
     'Dan Out': 'Dan Out 120 Age 33 △Contract to 30 Jun 2003, next season →On loan at Italy to 31 Dec 2001', 'Sid Hole': 'Sid Hole 137 Age 21 ▲Contract to 30 Jun 2002, this season ✚Back in training' };
   const wrong = [];
-  for (const [name, want] of Object.entries(signs)) { const is = (await player(p, name).innerText()).replace(/\s+/g, ' ').replace(/Sep 2001/, 'Sept 2001'); if (is !== want) wrong.push(is); }
+  for (const [name, want] of Object.entries(signs)) { const is = (await player(p, name).innerText()).replace(/\s+/g, ' '); if (is !== want) wrong.push(is); }
   check('contract, loan, injury and ban: a mark and words for each', wrong.length === 0, wrong);
   check('a player with two positions is cover in the other', /Cover: Vic Maker$/.test(await text(p, group('lm'))) && /Nobody plays here first/.test(await text(p, group('lm'))), await text(p, group('lm')));
   const gaps = await p.locator('#editor-planner [data-gap]').allInnerTexts();
@@ -88,8 +88,10 @@ const legend = () => visit('Club Legend', LAPTOP, me('legend', true), async (p) 
   await p.fill('#editor-form [data-f="ca"]', '148');
   await p.locator('#editor-form [data-f="ca"]').blur();
   await until(p, () => /\(1\b/.test(document.getElementById('editor-save').textContent));
-  await p.click('#editor-tab-planner');
+  const way = await text(p, '#editor-form .ed-back');
+  await p.click('#editor-form .ed-back');
   await there(p, SQUAD);
+  check('Back in his form leads to the Planner', way === '← Planner' && await p.getAttribute('#editor-tab-planner', 'aria-selected') === 'true', way);
   check('back in the tab: a change not saved yet counts, the reserves still show, and he is in view', /148/.test(await player(p, 'Gus Goal').innerText()) && await p.isChecked('#planner-reserves')
     && await until(p, () => { const r = [...document.querySelectorAll('#editor-planner .player')].find((b) => /Gus Goal/.test(b.textContent)).getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }));
 

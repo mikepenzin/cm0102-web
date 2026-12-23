@@ -2223,7 +2223,7 @@ export default {
   "Contract to {date}, next season": "Contract tot {date}, volgend seizoen",
   "Contract to {date}": "Contract tot {date}",
   "Banned from {date}": "Geschorst vanaf {date}",
-  "Banned until {date}": "Geschorst tot {date}",
+  "Banned": "Geschorst",
   "{position}: nobody first; {player} and {n} other can cover": {"one": "{position}: niemand als eerste keus; {player} en {n} ander kunnen invallen", "other": "{position}: niemand als eerste keus; {player} en {n} anderen kunnen invallen"},
   "Banned: {n} match": {"one": "Geschorst: {n} wedstrijd", "other": "Geschorst: {n} wedstrijden"},
 };

@@ -1,11 +1,11 @@
-// Tests of the Squad planner's plain module (planner.js): the places, the season of a contract's end, injuries and bans as
-// the save keeps them, the squad of a small saved game (test/fakes.mjs), and the gaps.
+// Tests of the Squad planner's plain module (planner.js): the places, the season of a contract's end, which
+// ban counts, the squad of a small saved game (test/fakes.mjs), and the gaps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { banOf, endsIn, GROUPS, injuryOf, placesOf, plan, readBans, squadOf } from '../planner.js';
+import { banOf, endsIn, GROUPS, placesOf, plan, squadOf } from '../planner.js';
 import { SaveGame, writeDate } from '../savedit.js';
 import { fakeSaveGame } from './fakes.mjs';
-import { disciplineDat, injuryDat, squadSave } from './planner-fake.mjs';
+import { squadSave } from './planner-fake.mjs';
 
 const pos = (o) => ['GK', 'SW', 'D', 'DM', 'M', 'AM', 'F', 'WB', 'R', 'L', 'C', 'FR'].map((k) => o[k] ?? 1);
 const groups = (o) => placesOf(pos(o)).map((x) => x.group);
@@ -51,49 +51,16 @@ test('a contract ends this season, next season or later', () => {
   assert.equal(endsIn(day(2003, 2, 1), aug, true), null);
 });
 
-test('an injury: out, back in training, over; a holiday is none', () => {
-  const b = injuryDat(4, [[1, 3, day(2001, 12, 20), 21, 28], [2, 0x51, day(2001, 12, 20), 21, 28]]);
-  const at = (id, d) => injuryOf(b, 4, id, d);
-  assert.equal(at(0, day(2001, 12, 25)), null);
-  assert.equal(at(1, day(2001, 12, 25)), 'injured');
-  assert.equal(at(1, day(2002, 1, 9)), 'injured', '20 days, over the new year');
-  assert.equal(at(1, day(2002, 1, 10)), 'recovering');
-  assert.equal(at(1, day(2002, 1, 17)), null);
-  assert.equal(at(2, day(2001, 12, 25)), null, 'on holiday');
-  assert.equal(injuryOf(b, 4, 9, day(2001, 12, 25)), null, 'no such person');
-  assert.equal(injuryOf(b.subarray(0, 4 * 31), 4, 1, day(2001, 12, 25)), null, 'a short member');
-});
-
-test('a ban: matches left, a day, one to come; national-team bans are not shown', () => {
-  const today = day(2001, 9, 10);
-  const b = disciplineDat(6, {
-    bodies: [[[5, -1], [1, 0]], [[2, 1], [3, 2]], [[4, 3]]],
-    slots: [[1, 0, 1], [2, 1, 0], [3, 2, 1], [4, 3, 0], [5, 0, 0]],
-    bans: [{ matches: 3, served: 1 }, { days: 30 }, { matches: 2, start: day(2001, 9, 20) }, { matches: 5 }],
-  });
-  const bans = readBans(b, 6);
-  assert.equal(bans.bodies.length, 3);
-  assert.equal(banOf(bans, 0, today), null);
-  assert.deepEqual(banOf(bans, 1, today), { matches: 2 });
-  assert.deepEqual(banOf(bans, 2, today), { until: day(2001, 10, 1) });
-  assert.equal(banOf(bans, 2, day(2001, 10, 1)), null, 'over');
-  assert.deepEqual(banOf(bans, 3, today), { matches: 2, from: day(2001, 9, 20) });
-  assert.equal(banOf(bans, 4, today), null, 'from the matches of his national team only');
-  assert.equal(banOf(bans, 5, today), null, 'an entry with no ban');
-});
-
-test('a world-wide ban, by the international body, holds in his club too', () => {
-  const b = disciplineDat(3, { bodies: [[[2, -1], [1, 0]]], slots: [[1, 3, 1]], bans: [{ days: 90, flags: 2 }] });
-  assert.deepEqual(banOf(readBans(b, 3), 1, day(2001, 9, 10)), { until: day(2001, 11, 30) });
-});
-
-test('a discipline.dat that does not read to its last byte shows no ban', () => {
-  const b = disciplineDat(3, { bodies: [[[1, 0]]], slots: [[1, 0, 0]], bans: [{ matches: 3 }] });
-  assert.ok(readBans(b, 3));
-  assert.equal(readBans(Buffer.concat([b, Buffer.from([1])]), 3), null);
-  assert.equal(readBans(b.subarray(0, b.length - 1), 3), null);
-  assert.equal(readBans(Buffer.alloc(10), 3), null);
-  assert.equal(banOf(null, 1, day(2001, 9, 1)), null);
+test('of a player\'s bans, the one his club feels', () => {
+  const b = (o) => ({ starts: 0, scope: 'domestic', ...o });
+  assert.equal(banOf(undefined), null);
+  assert.equal(banOf([b({ matches: 5, scope: 'international' })]), null, 'from the matches of his national team only');
+  assert.deepEqual(banOf([b({ matches: 5, scope: 'international' }), b({ matches: 1 })]), { matches: 1 });
+  assert.deepEqual(banOf([b({ matches: 3, starts: 10 }), b({ matches: 1 })]), { matches: 1 }, 'one that runs before one to come');
+  assert.deepEqual(banOf([b({ matches: 4 }), b({ days: 3 })]), { days: 3 }, 'one by time first');
+  assert.deepEqual(banOf([b({ matches: 1 }), b({ matches: 4 })]), { matches: 4 }, 'the longer');
+  assert.deepEqual(banOf([b({ matches: 2, starts: 10 })]), { matches: 2, from: 10 });
+  assert.deepEqual(banOf([b({ days: 90, scope: 'all' })]), { days: 90 }, 'world-wide');
 });
 
 test('the squad of a saved game: age, contract, first team or reserves, a loan in and a loan out', async () => {
@@ -163,7 +130,7 @@ test('the squad save of the browser check reads as the tab shows it', async () =
   const game = new SaveGame(await squadSave());
   const squad = squadOf(game, 0), by = Object.fromEntries(squad.map((p) => [p.name.split(' ')[1], p]));
   assert.equal(squad.length, 20);
-  assert.deepEqual([by.Out.loan?.out, by.In.loan?.in, by.Hurt.injury, by.Hole.injury, by.Card.ban, by.Fury.ban, by.Kid.reserve],
-    [true, true, 'injured', 'recovering', { matches: 2 }, { until: day(2001, 9, 29) }, true]);
+  assert.deepEqual([by.Out.loan?.out, by.In.loan?.in, by.Hurt.injury, by.Hole.injury, by.Card.ban, by.Fury.ban, by.Hurt.ban, by.Kid.reserve],
+    [true, true, 'injured', 'recovering', { matches: 2 }, { days: 77 }, null, true]);
   assert.deepEqual(Object.fromEntries(plan(squad).gaps.map(({ group, gap }) => [group, gap])), { lb: 'one', rm: 'none', lm: 'cover', st: 'old', am: 'leaving' });
 });

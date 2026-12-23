@@ -54,7 +54,8 @@ function contract({ end, ends }: Placed): Sign {
   if (ends === 'next') return { mark: '△', kind: 'next', text: t('Contract to {date}, next season', { date }) };
   return { mark: '', kind: 'plain', text: t('Contract to {date}', { date }) };
 }
+// A ban by time: that he has one. How long it still takes the game says only roughly, so no day is given here.
 function banned(b: Ban): string {
   if (b.from) return t('Banned from {date}', { date: day(b.from) });
-  return b.until ? t('Banned until {date}', { date: day(b.until) }) : tn(b.matches ?? 0, { one: 'Banned: {n} match', other: 'Banned: {n} matches' });
+  return b.matches === undefined ? t('Banned') : tn(b.matches, { one: 'Banned: {n} match', other: 'Banned: {n} matches' });
 }

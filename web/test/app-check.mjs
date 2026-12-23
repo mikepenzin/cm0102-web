@@ -511,8 +511,14 @@ async function squadHub() {
   await p.click('#hub-sample-player');
   check('Squad Hub: showPlayer goes to Players with his form, and the tab\'s screen is gone', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false)
     && await gone() && await p.isVisible('#editor-results') && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await p.click('#editor-form .ed-back');
+  check('Squad Hub: Back in his form, on a wide window too, leads to the tab he was opened from: made again, the change still counted',
+    await says(' 1 changed') && await p.getAttribute('#editor-tab-sample', 'aria-selected') === 'true' && !(await p.isVisible('#editor-form')));
+  await tab('players');
+  await p.locator('#editor-results [data-row="1"]').click();
+  check('Squad Hub: chosen from the list himself, no way back to it', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-form .ed-back')));
   await tab('sample');
-  check('Squad Hub: the tab again: made again, the change still counted', await says(' 1 changed'));
+  await says(' 1 changed');
   await p.keyboard.press('ArrowRight');
   check('Squad Hub: the arrows go on from it, past the tabs of a data set', await gone() && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
   await tab('sample');
@@ -526,6 +532,16 @@ async function squadHub() {
   await p.click('#editor-close');
   check('Squad Hub: closed, the screen is gone', await gone() && !(await isOpen(p, 'editor')));
   check('Squad Hub: no error on the page', errors.length === 0, errors.join(' | '));
+  // A phone, and more tabs than its width holds: the row scrolls, the page does not, and the chosen tab is in view.
+  await p.setViewportSize({ width: 390, height: 780 });
+  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.getElementById('editor-tab-sample').textContent = 'A tab with quite a long name'; });
+  await tab('sample');
+  await says('changed');
+  const seen = await p.evaluate(() => { const row = document.getElementById('editor-tabs'), r = row.getBoundingClientRect(), b = document.getElementById('editor-tab-sample').getBoundingClientRect();
+    return { scrolls: row.scrollWidth > row.clientWidth, seen: b.left >= r.left - 1 && b.right <= r.right + 1, page: document.getElementById('editor').scrollWidth <= document.getElementById('editor').clientWidth }; });
+  check('Squad Hub: on a phone the row of tabs scrolls to the chosen one', seen.scrolls && seen.seen && seen.page, JSON.stringify(seen));
+  await p.click('#hub-sample-player');
+  check('Squad Hub: on a phone the form is alone, with the way back to the tab', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-tabs')) && await p.innerText('#editor-form .ed-back') === '← A tab with quite a long name');
   await ctx.close();
 }
 

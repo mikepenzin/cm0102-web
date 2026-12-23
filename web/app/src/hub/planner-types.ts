@@ -9,7 +9,7 @@ export interface PlannerPart {
 export interface Day { year: number; month: number; day: number }
 export type GroupKey = 'gk' | 'rb' | 'cb' | 'lb' | 'dm' | 'rm' | 'cm' | 'lm' | 'am' | 'st';
 export type Loan = { in: true; out?: undefined; club: string; end: Day | null } | { out: true; in?: undefined; club: string; end: Day | null };
-export interface Ban { matches?: number; until?: Day; from?: Day }
+export interface Ban { matches?: number; days?: number; from?: Day }
 export interface Player {
   row: number; name: string; age: number; ability: number; reserve: boolean;
   places: { group: GroupKey; rating: number; side: number }[];

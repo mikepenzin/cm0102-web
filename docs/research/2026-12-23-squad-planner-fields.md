@@ -38,6 +38,10 @@ England 87), many on 1 July (Italy 306, Holland 51, England 35) and Portugal's o
 30 June, and the July after it goes with it. In the leagues of one calendar year (`SUMMER`, `seasonrules.js`) contracts
 end in November and December, or in the first days of January: the year, with the January after it.
 
+The planner takes injuries and bans from `web/unavailable.js` (`2026-12-23-injuries-and-bans-in-a-save.md`). What follows was read
+for the planner on its own, before; a reader made from it gave the same for every player of both saves here (243 and 704
+injured or back in training, 2 and 125 banned).
+
 ## Injuries: injury.dat
 
 `Injury::save` 0x62b2d0 writes 31 bytes a staff row (0x62b366), an int32 count, then 48 bytes an injury (load
@@ -66,8 +70,8 @@ the days left. On the save: 152 injured, 91 back in training.
 3. int16 count and 20 bytes a ban (0x555f4c, 0x555fad); int16 count and 8 bytes a nation; uint16 count and 10 bytes of what
    is held back. The member ends there.
 
-The number of bodies is not in the file. `readBans` walks them and takes the place where the three last lists end on the
-member's last byte; when no place or more than one fits, no ban is shown. On the save one place fits (6 bodies, 5 bans).
+The number of bodies is not in the file: the place where the three last lists end on the member's last byte says it. On the save
+one place fits (6 bodies, 5 bans).
 
 | Field | Place | Code |
 |---|---|---|
@@ -77,9 +81,7 @@ member's last byte; when no place or more than one fits, no ban is shown. On the
 | Days | ban +0x02, int16, -1 for a ban of matches | 0x7e884c; over at start + days 0x7e8887, 0x556f76..0x556fb2 |
 | Start | ban +0x04, a date, which can be to come | 0x7e86c7..0x7e86fa |
 
-`RulingBody::is_player_banned` 0x7e85b0 is the reader followed. A slot does not say which body it means in the file, so the
-planner takes the body whose entry at that number is his, and shows none when two are. On the save 2 of the players are
-banned, one match each.
+`RulingBody::is_player_banned` 0x7e85b0 is the code followed. On the save 2 of the players are banned, one match each.
 
 Slot 3 is the international body (`RbInternational` 0x7df180, kind 3, number 0). Its ordinary bans are served in his national
 team's matches (`serve_international_bans` 0x557120) and are not shown. A world-wide one is: an assault on the referee

@@ -2223,7 +2223,7 @@ export default {
   "Contract to {date}, next season": "Contrato até {date}, próxima temporada",
   "Contract to {date}": "Contrato até {date}",
   "Banned from {date}": "Suspenso a partir de {date}",
-  "Banned until {date}": "Suspenso até {date}",
+  "Banned": "Suspenso",
   "{position}: nobody first; {player} and {n} other can cover": {"one": "{position}: ninguém em primeiro lugar; {player} e mais {n} podem cobrir", "many": "{position}: ninguém em primeiro lugar; {player} e mais {n} podem cobrir", "other": "{position}: ninguém em primeiro lugar; {player} e mais {n} podem cobrir"},
   "Banned: {n} match": {"one": "Suspenso: {n} jogo", "many": "Suspenso: {n} jogos", "other": "Suspenso: {n} jogos"},
 };

@@ -1387,7 +1387,9 @@ Scout): the squad of the human manager's club by position and side, and its gaps
   (`seasonrules.js` SUMMER) on 31 December, with the January after.
 - The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
   worst: nobody, nobody first (someone can cover), only one, every contract or loan ends this season, nobody under 30.
-- A player opens his form in the tab Players; the tab chosen again has him in view.
+- Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
+  only "Banned", for the game says how long it takes only roughly.
+- A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
 
 Tests: `test/planner.test.js`, `app/src/hub/hub-planner.spec.ts`, `test/planner-check.mjs`; the made-up squad is
 `test/planner-fake.mjs`.
@@ -1886,8 +1888,10 @@ A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `scree
 - its button in `#editor-tabs`: `data-pane="<tab>" data-screen="hub-<tab>" aria-controls="editor-<tab>"`,
 - its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
 
-The row of tabs stands over the list and the form; on a phone it scrolls sideways, with the chosen tab in view. `editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
-away at another tab, another file and Close. So a screen lives within one open file. `web/app/src/sample/hub-sample.ts` is one.
+`editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
+away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
+variable of its module). `web/app/src/sample/hub-sample.ts` is one.
 
 ### The budget
 

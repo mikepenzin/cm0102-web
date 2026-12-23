@@ -2223,7 +2223,7 @@ export default {
   "Contract to {date}, next season": "Vertrag bis {date}, nächste Saison",
   "Contract to {date}": "Vertrag bis {date}",
   "Banned from {date}": "Gesperrt ab {date}",
-  "Banned until {date}": "Gesperrt bis {date}",
+  "Banned": "Gesperrt",
   "{position}: nobody first; {player} and {n} other can cover": {"one": "{position}: niemand in erster Linie; {player} und {n} weiterer können aushelfen", "other": "{position}: niemand in erster Linie; {player} und {n} weitere können aushelfen"},
   "Banned: {n} match": {"one": "Gesperrt: {n} Spiel", "other": "Gesperrt: {n} Spiele"},
 };

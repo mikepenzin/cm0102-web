@@ -6,7 +6,7 @@ import { fakeSaveGame } from './fakes.mjs';
 const day = (year, month, d) => ({ year, month, day: d });
 
 // injury.dat: the persons, the count, the injuries. injuries: [[person, type, start, injured days, all days]].
-export function injuryDat(staff, injuries) {
+function injuryDat(staff, injuries) {
   const b = Buffer.alloc(staff * 31 + 4 + injuries.length * 0x30);
   for (let i = 0; i < staff; i++) { b.writeInt16LE(10000, i * 31 + 8); b.writeInt16LE(9000, i * 31 + 0x0a); b.writeInt32LE(-1, i * 31 + 0x0e); }
   b.writeInt32LE(injuries.length, staff * 31);
@@ -17,21 +17,21 @@ export function injuryDat(staff, injuries) {
   return b;
 }
 
-// discipline.dat: bodies: [[[person, ban]]], slots: [[person, slot, entry]], bans: [{ matches, served, days, start }].
-export function disciplineDat(staff, { bodies = [], slots = [], bans = [] }) {
+// discipline.dat: bodies: [[[person, ban]]], at least three as in every save; bans: [{ matches, served, days, start, of }],
+// of: the ruling body (9 the English league, 0 the international one).
+function disciplineDat(staff, { bodies, bans }) {
   const people = Buffer.alloc(staff * 29);
   for (let i = 0; i < staff; i++) for (let s = 0; s < 4; s++) { people[i * 29 + s * 5] = 0xff; people.writeInt32LE(-1, i * 29 + s * 5 + 1); }
-  for (const [id, s, j] of slots) { people[id * 29 + s * 5] = 1; people.writeInt32LE(j, id * 29 + s * 5 + 1); }
   const body = (list) => { const b = Buffer.alloc(4 + list.length * 14 + 2 + 0x70, 0x20); b.writeInt32LE(list.length, 0);
     list.forEach(([id, ban], j) => { b.writeInt32LE(id, 4 + j * 14); b.writeInt16LE(ban, 4 + j * 14 + 6); }); b.writeUInt16LE(1, 4 + list.length * 14); return b; };
-  const ban = ({ matches = -1, served = 0, days = -1, start = day(2001, 9, 1), flags = 0 }) => { const b = Buffer.alloc(20); b.writeInt8(matches, 0); b.writeInt8(served, 1); b.writeInt16LE(days, 2); writeDate(b, 4, start); b[0x13] = flags; return b; };
+  const ban = ({ matches = -1, served = 0, days = -1, start, of = 9 }) => { const b = Buffer.alloc(20); b.writeInt8(matches, 0); b.writeInt8(served, 1); b.writeInt16LE(days, 2); writeDate(b, 4, start); b.fill(0xff, 0x0c, 0x10); b[0x0c] = of; return b; };
   const n = (v) => { const b = Buffer.alloc(2); b.writeInt16LE(v, 0); return b; };
   return Buffer.concat([people, ...bodies.map(body), n(bans.length), ...bans.map(ban), n(1), Buffer.alloc(8), n(0)]);
 }
 
 // Juventus (club 0) on 14 July 2001 under Klaus Kastelmann, 20 players: a left back alone, no right midfielder, a left
 // midfielder only as cover, strikers over 30, attacking midfielders whose contracts end; one out on loan and one in, two
-// injured, two banned, one in the reserves. second: another manager without a club.
+// injured, two banned (and one from his national team's matches only), one in the reserves. second: another manager without a club.
 // Place numbers: savedit.js POSITIONS (0 goalkeeper, 2 defender, 3 defensive, 4 midfielder, 5 attacking, 6 attacker; 8 right, 9 left, 10 centre).
 const SQUAD = [
   // name, ability, year of birth, places, the year his contract ends (30 June), what else
@@ -49,8 +49,8 @@ export async function squadSave({ second = false } = {}) {
   const players = SQUAD.map(([first, last, ca, year], i) => ({ first, second: last, ca, pa: ca + 5, gk: 1, born: [year, 2, 1], club: i === at('out') ? 1 : 0, fill: 12 }));
   const managers = [{ first: 'Klaus', second: 'Kastelmann', club: 0 }, ...(second ? [{ first: 'Jo', second: 'Free', club: null }] : [])];
   const people = n + 1 + managers.length + 1;               // the players, the coach, the managers and the empty place after them
-  const discipline = disciplineDat(people, { bodies: [[], [[at('card'), 0], [at('fury'), 1]]], slots: [[at('card'), 0, 0], [at('fury'), 1, 1]],
-    bans: [{ matches: 3, served: 1, start: day(2001, 7, 1) }, { days: 90, start: day(2001, 7, 1) }] });
+  const discipline = disciplineDat(people, { bodies: [[[at('hurt'), 2]], [], [[at('card'), 0], [at('fury'), 1]]],
+    bans: [{ matches: 3, served: 1, start: day(2001, 7, 1) }, { days: 90, start: day(2001, 7, 1) }, { matches: 2, start: day(2001, 7, 1), of: 0 }] });
   const injury = injuryDat(people, [[at('hurt'), 3, day(2001, 7, 10), 30, 40], [at('knock'), 3, day(2001, 7, 1), 7, 30]]);
   // The contracts as the game keeps them: row i is player i's main one, then the two loans.
   const contracts = new Uint8Array(8 + (n + 2) * 80), cv = new DataView(contracts.buffer);
