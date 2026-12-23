@@ -102,12 +102,12 @@
 
 ## rules-competitions
 
-23 December 2026. **Of the 25 single patches 13 are in the game, 1 is there in part, 11 are left out with a reason.** Compared by the addresses or bytes of each patch against our code and the rules table; no patched exe was played. "In the game" mostly means in a game with a later start season or with `changing_rules` on; the Asian Cup's sides and the Euro's filled places hold in every game.
+23 December 2026. **Of the 25 single patches 14 are in the game, 11 are left out with a reason.** Compared by the addresses or bytes of each patch against our code and the rules table; no patched exe was played. "In the game" mostly means in a game with a later start season or with `changing_rules` on; the Asian Cup's sides and the Euro's filled places hold in every game.
 
 | Patch | State | Where, or why not |
 |---|---|---|
 | IncreasePromotionToDivision3To2Places | already there | the rows of `eng_conf` and `eng_third`: 2 up and down from 2002/03, the second by the play-off; 1 in 2001/02, as in real life |
-| Tapani_Relegation_Patch | **part to do** | Northern Ireland, Japan, Wales and Russia go down by the rules row of the season (`season_sizes.c`, `season_sizes_nir.c`, `season_rus_second.c`). Scotland does not: the 10th of League Two stays (`season_playoffs.c`, the Scottish play-off). The patch sends the last club down every year (0x7f4f71); the real rule is a play-off from 2014/15 (spec Q284, Q337) |
+| Tapani_Relegation_Patch | in the game | Northern Ireland, Japan, Wales and Russia go down by the rules row of the season (`season_sizes.c`, `season_sizes_nir.c`, `season_rus_second.c`). Scotland since 23 December 2026: the 10th of League Two plays the winner of two clubs with no division, from 2014/15, in a new game with changing rules on (`season_sco_pyramid.c`, spec Q284, Q337, [note](../../research/2026-12-23-scottish-pyramid-play-off.md)). The patch sends the last club down every year (0x7f4f71) |
 | WalesPatch | already there | relegation from the Welsh Premier by the row (`lone_exchange`); the Welsh Premier Cup stops in the seasons it was not held (`season_kind_cup_breaks.c`); no foreign limit, as the rows of Wales say (`season_nation_table.c`) |
 | PolishFACupRemove2ndLegs | built 22 December 2026 | [note](../../research/2026-12-22-polish-cup.md) |
 | Australia to Asia V2 | already there | from 1 January 2006 (`season_intl.c`) |

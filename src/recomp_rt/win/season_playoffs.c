@@ -71,6 +71,7 @@
 #include "season_gre_po.h"
 #include "season_gre_po_plan.h"
 #include "season_cro_po.h"
+#include "season_sco_pyramid.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -643,6 +644,7 @@ static void nor_ladder_draw_round(uint32_t cup, int round)
 
 void season_playoffs_draw_round(uint32_t cup, int round)
 {
+    if (season_sco_pyramid_draw_round(cup, round)) return;
     if (season_ladder_draw_round(cup, round)) return;     /* 0.7.4 slice 2: a ladder or play-out stage */
     if (season_europe_po_draw_round(cup, round)) return;  /* 0.7.4 P26: the final of a European play-off */
     if (season_ita_c_draw_round(cup, round)) return;      /* 0.7.4 slice 10: the Serie C play-offs */
@@ -1125,6 +1127,7 @@ int season_playoffs_advance(uint32_t obj)
     if (cross_marked(obj)) {
         if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) == -1 && readable(rd32(g_mem, obj + COMP_STAGES)))
             build_cross(obj);
+        if (!rt_unwinding) season_sco_pyramid_build(obj);     /* League Two: the 10th's play-off, on the same day */
         return 1;
     }
     if (!marked(obj)) return 0;
@@ -1176,6 +1179,11 @@ static void log_ties(uint32_t obj)
 void o_00686940(void);
 RT_WRAP(00686940, playoff_result)
 {
+    /* League Two's 10th against the winner of two clubs with no division (season_sco_pyramid.c). */
+    if (season_sco_pyramid_result(cpu.ecx, rd32(g_mem, cpu.esp + 4), (int8_t)g_mem[cpu.esp + 8], g_mem[cpu.esp + 0xc])) {
+        rt_ret_stdcall(0, 6);
+        return;
+    }
     /* The Argentine Primera's knockouts (season_arg_stages.c): no news of promotion or relegation for their results. */
     if (season_arg_ko_result(cpu.ecx, (int8_t)g_mem[cpu.esp + 0xc])) {
         rt_ret_stdcall(0, 6);
@@ -1355,7 +1363,8 @@ void season_playoffs_rules(uint32_t obj)
  * that winner v the 11th, all two legs (the row's text "quarter-final 3rd v 4th, semi-final 2nd v winner"). The
  * encoded rows hold it: the lower division has 3 promotion play-off places from 2nd (po_up 3, po_up_first 2) and the
  * upper division 1 relegation play-off place (po_down 1). The League Two 10th's play-off with the Highland or Lowland
- * League winner (from 2014/15) has no league below in the game, so that club stays (the nearest form).
+ * League winner (from 2014/15) has no league below in the game: season_sco_pyramid.c plays it against clubs with no
+ * division, in a second stage of League Two. In a game made before that file the 10th stays.
  *
  * The original has no such play-off. ScoSecond and ScoThird are plain leagues (advance_stage 0x5a8f60, result
  * 0x686940). ScoFirst has its own: advance_stage 0x7ef270 builds a League_Stage of three clubs (0x68b100 at
@@ -1722,7 +1731,7 @@ static int cross_marked(uint32_t obj)
     if (!readable(obj) || !playoffs_on()) return 0;
     const char *f = season_change_file(obj);
     if (over_marked(obj)) return 1;
-    if ((int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) != 1) return 0;
+    if ((int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) != 1 && !season_sco_pyramid_marked(obj)) return 0;
     if (tie_lower(f))
         return !tie_by_ladder(f) &&
                ((int8_t)g_mem[obj + UP_PLAYOFF] == tie_count(f) ||
@@ -1853,7 +1862,7 @@ static int cross_rules(uint32_t obj)
     if (!want) {
         /* The class set_up_rules rewrites +0xbf (ScoFirst 0x7eee9a), so after a cross season the mark can be gone
          * while the stage count stays. ScoSecond and ScoThird are plain leagues with no stage of their own. */
-        if (have || (strcmp(file, "sco_first") && (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) == 1)) {
+        if (have || (strcmp(file, "sco_first") && (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) >= 1)) {
             drop_stage(obj);
             wr32(g_mem, obj + COMP_STAGE_COUNT, 0);
             g_mem[obj + UP_PLAYOFF] = 0;
@@ -1874,6 +1883,8 @@ static int cross_rules(uint32_t obj)
                 season_change_file(upper));
         return 1;
     }
+    /* From 2014/15 League Two has a second stage, its 10th's play-off with a club from outside the league. */
+    if (!strcmp(file, "sco_third")) wr32(g_mem, obj + COMP_STAGE_COUNT, (uint32_t)season_sco_pyramid_rules(obj, season));
     g_mem[obj + UP] = 1;
     g_mem[obj + UP_PLAYOFF] = CROSS_LOWER;
     fprintf(stderr, "recomp: playoffs: %s %d: places 2 to 4 play off with %s%s\n", file, season,
@@ -3035,6 +3046,7 @@ void season_playoffs_final_places(void)
 
 static void playoffs_after(const SeasonChange *c)
 {
+    if (c->started && readable(c->comp)) season_sco_pyramid_news(c->comp);
     if (!playoffs_on() || !c->started || c->start || !plain_league(c->comp)) return;
     int direct = 0, clubs = shape_clubs(c->file, c->season, &direct);
     if (marked(c->comp) && clubs && !season_playoffs_shape(c->file, c->season - 1, NULL))

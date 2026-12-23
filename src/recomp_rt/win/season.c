@@ -42,6 +42,8 @@
 #include "rules.h"
 #include "real_players.h"
 #include "squad_size.h"
+#include "game_marks.h"
+#include "season_sco_pyramid.h"
 #include "player_log.h"
 #include "save_part.h"
 #include "season_shape.h"
@@ -187,7 +189,7 @@ static int part_needed(void)
 static int parts_needed(void)
 {
     return part_needed() || rules_part_needed() || real_players_part_needed() || player_log_needed() ||
-           squad_size_part_needed();
+           squad_size_part_needed() || game_marks_part_needed();
 }
 static int add_part(const char *host);
 /* 0 on success, 1 when the season part could not be added, 2 when the rule options part could not, 3 when the part
@@ -196,6 +198,7 @@ static int add_part(const char *host);
 static int add_parts(const char *host)
 {
     if (part_needed() && add_part(host)) return 1;
+    if (game_marks_part_needed() && game_marks_write(host)) return 1;
     if (rules_part_needed() && rules_write(host)) return 2;
     if (real_players_part_needed() && real_players_write(host)) return 3;
     if (squad_size_part_needed() && squad_size_write(host)) return 5;
@@ -691,6 +694,7 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         squad_size_reset();
+        game_marks_reset();
         o_0082a9c0();
         if (!rt_unwinding && cpu.eax) game_on = 1;
         return;
@@ -775,6 +779,9 @@ RT_WRAP(0082a9c0, load_game)
         return;
     }
     if (!found) squad_size_reset();
+    if (!found) game_marks_reset();
+    else if (game_marks_read(host) < 0)          /* the game loads and keeps to the rules without marks */
+        fprintf(stderr, "cm0102_recomp: the marks of the save %s are damaged and left out.\n", path);
     rt_season_year = (uint32_t)year;
     rules_now = rules;
     if (found) rules_take(&set);
@@ -804,6 +811,7 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         squad_size_reset();
+        game_marks_reset();
         season_change_reset();
         caps_wide_reset();
     }
@@ -822,6 +830,7 @@ RT_WRAP(00828110, create_game)
     real_players_reset();
     player_log_reset();
     squad_size_reset();
+    game_marks_new_game(rules_now);
     season_change_reset();
     caps_wide_reset();
     season_dates_at_create();                   /* slice 11b: the dates of the loaded data fit this year */
@@ -833,8 +842,10 @@ RT_WRAP(00828110, create_game)
     if (!rt_unwinding && cpu.eax) {
         game_on = 1;
         season_change_new_game();
+        season_sco_pyramid_created();
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
+        game_marks_reset();
     }
 }
 
@@ -853,6 +864,7 @@ RT_WRAP(0082ff40, free_game)
     real_players_reset();
     player_log_reset();
     squad_size_reset();
+    game_marks_reset();
     season_change_reset();
     caps_wide_reset();
     o_0082ff40();

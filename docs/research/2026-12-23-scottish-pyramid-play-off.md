@@ -1,0 +1,61 @@
+# The Scottish pyramid play-off (23 December 2026)
+
+League Two's 10th plays the winner of two Scottish clubs with no division (decisions Q284 and Q337), from 2014/15, in a new
+game with changing rules on. Code: `season_sco_pyramid.c`, `season_sco_pyramid_plan.c`, `game_marks.c`.
+
+## Real life
+
+Form, from the SPFL rules (10 June 2026, https://spfl.co.uk/admin/filemanager/images/shares/pdfs/June%202026%20Rules%20and%20Regs.pdf,
+rule C34 and annex 6):
+
+- the Highland League champion meets the Lowland League champion, home and away; a draw decides who is at home first;
+- the winner meets the club in 42nd place over two legs, and that club is at home in the second;
+- aggregate score, then 30 minutes of extra time and penalties; no away goals.
+
+Dates, from the "Scottish League Two" season pages of the English Wikipedia (read 23 December 2026):
+
+| Season | First tie | Final |
+|---|---|---|
+| 2014/15 | 25 April, 2 May | 9, 16 May |
+| 2015/16 | 23, 30 April | 7, 14 May |
+| 2016/17 | 29 April, 6 May | 13, 20 May |
+| 2017/18 | 28 April, 1 May | 5, 12 May |
+| 2018/19 | 27 April, 4 May | 11, 18 May |
+| 2019/20 | cancelled | cancelled |
+| 2020/21 | 4, 8 May | 18, 23 May |
+| 2021/22 | 23, 30 April | 7, 14 May |
+| 2022/23 | 29 April, 6 May | 13, 20 May |
+| 2023/24 | not played: Buckie Thistle had no licence | 11, 18 May |
+| 2024/25 | 26 April, 3 May | 10, 17 May |
+| 2025/26 | not played: Linlithgow Rose had no licence | 9, 16 May |
+
+No later change of the form was found. The two seasons without a first tie play both ties in the game (Q272: places, not
+outcomes). 2019/20 has none (rules row sco-149).
+
+## In the game
+
+- **The clubs.** One of the Highland League's area and one other, drawn among the 16 strongest of each side: a point for each
+  100 of reputation and 3 for each player of the squad. The databases give nearly all of them a reputation of 500 or 1000.
+  With nobody on one side, both come from the other.
+- **The days.** The last leg is on the second Saturday after the league ends, as in real life. The first tie is after the
+  league too, not on the last Saturdays of April, because the 10th is known only then. So the legs are 4 days apart, not 7.
+- **The change of clubs.** The two clubs change places at the season change. League Two keeps 10. The club that goes out has
+  no division, and can come back through a later play-off.
+- **A person's club** can lose it. The original's own function moves the club, so the person loses the job, as with a club
+  that leaves the English Conference, and goes on without a club.
+- **Which games.** A new game with changing rules on that holds League Two gets a mark (`bosman_marks.dat` in its saves). A game made before has no
+  mark, and its 10th stays as before.
+
+## The original, read for this
+
+| Address | What it does |
+|---|---|
+| 0x7f4f20, 0x7f4fb0 | ScoThird: `set_up_rules` writes 0 to the play-off places +0xbf, +0xc0 and +0xc1; `start_new_season` frees the stages 0 to +0x30 first |
+| 0x6847c0 | `League::update_for_date` updates every stage up to +0x30 each day (0x6848e5) and ends when all are complete (0x6849aa) |
+| 0x688e4b, 0x6891c0 | a load makes room for +0x2c stages; the save holds them |
+| 0x522e00 | `Cup_Stage::Cup_Stage`: the 8th argument is the stage's place |
+| 0x51f751 | bit 4 of a round's +0xf: no away goals |
+| 0x576c50 | the English result handler gives a winner status 0, a promotion. A result of this stage never reaches it |
+| 0x689c80 | the promotion chain of a pair of divisions; the change of clubs comes after the pair League One and League Two |
+| 0x6831a0, 0x6830b0 | `League::relegate_club_to_division` and `move_club_to_division`. The first tests for a person's club (0x600a50) and ends the job (`remove_club_manager` 0x69b790) when the new division is not played |
+| 0x90cfc0 | the game's random number, 16 bits |
