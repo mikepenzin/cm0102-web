@@ -1,6 +1,7 @@
 // Names in a bubble, for the pictures of the trophies: Season review (review.js) and Careers (web/app/src/careers).
 
-// The texts of a parent's many elements, made only when one is shown: their data-tip is empty (careers/strip.ts).
+// The texts of a parent's many elements, made only when one is shown: their data-tip is empty (careers/strip.ts,
+// the clubs in review.js). '': nothing to show.
 /** @type {WeakMap<Element, (host: Element) => string>} */
 export const tipsOf = new WeakMap();
 // The small bubble with a name over a picture: every element under `root` with data-tip shows it while the mouse is over
@@ -32,12 +33,14 @@ export function tips(root) {
   const open = (host) => {
     if (at === host) return;
     close();
+    const text = host.dataset.tip || tipsOf.get(host.parentElement)?.(host) || '';
+    if (!text) return;
     at = host;
     bubble = document.createElement('div');
     bubble.className = 'cd-tip';
     bubble.ariaHidden = 'true';
     bubble.dataset.raw = '';
-    bubble.textContent = host.dataset.tip || tipsOf.get(host.parentElement)?.(host) || '';
+    bubble.textContent = text;
     bubble.style.cssText = 'position:fixed;left:0;top:0;z-index:5;max-width:min(260px,calc(100vw - 16px));padding:5px 9px;border-radius:6px;background:var(--text);color:var(--bg);font-size:13px;line-height:1.35;overflow-wrap:anywhere;pointer-events:none';
     (root.closest('dialog') ?? document.body).append(bubble);
     bubble.parentElement.addEventListener('cancel', cancel);

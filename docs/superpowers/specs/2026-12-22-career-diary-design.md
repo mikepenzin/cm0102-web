@@ -960,6 +960,15 @@ leagues in one season (both are in the unit tests), and an iPhone.
     six visits each, middle value 640 ms with 41 careers (570 to 840) and 510 with 3 (396 to 641). Again: about 160 and 80 ms
     (limit 200). Longest stop 346 ms (limit 400). The orchestrator took this for the preview (23 December 2026).
 
+### Still open (23 December 2026)
+
+- Not tried: a real iPhone or iPad, a real screen reader, the phone's own share sheet. WebKit on a computer was.
+- The first opening with forty careers is near its limit of 600 ms: middle values from 430 to 656 ms in different runs on the same
+  machine (38 above). All it fetches is 94.4 of 125 kB. The screens' own limits are only the owner's to raise.
+- The owner reads the privacy text once more before the main site. The translations are Claude's, not read by native speakers.
+- `career-diary` opens to everyone 14 days after the deploy to the main site; the admin page changes the day.
+- `claude/ledger-light-read-on-fixes`, when it is joined, needs its light read beside the look queue (`lookqueue.js`).
+
 ### Left to the builder
 
 The inside of the worker's messages, the exact spacing on the screens, loading placeholders under half a second, file

@@ -60,9 +60,9 @@ export function stripLayout(boxes, top) {
 // (one file): with null there are no shelves and no trophies in the strip.
 function pictureOf(career, art) {
   const card = cardOf(career), trophy = (comp, league) => art.trophyOf(comp, league);
-  // The league won every season: its trophies stand large where the strip would show the same picture again and again.
-  const large = Boolean(art) && card.boxes.length > 0 && card.boxes.every((b) => b.champions);
-  return { ...card, language: language(), large, boxes: (large ? [] : card.boxes).map((b) => ({ ...b, trophy: art && b.champions ? trophy(b.comp, true) : null })),
+  // The league won every season, also those before the last 60: its trophies stand large where the strip would show the same picture again and again.
+  const large = Boolean(art) && career.strip.length > 0 && career.strip.every((b) => b.champions);
+  return { ...card, language: language(), large, hidden: card.hidden && !large, boxes: (large ? [] : card.boxes).map((b) => ({ ...b, trophy: art && b.champions ? trophy(b.comp, true) : null })),
     shelves: art && art.shelves(career).filter((x) => x.league || card.cups).map(({ id, name, league, n }) => ({ id, name, league, n, trophy: trophy({ id, name }, league) })) };
 }
 const keyOf = (career, art) => JSON.stringify([career.id, pictureOf(career, art)]);
