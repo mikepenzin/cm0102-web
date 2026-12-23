@@ -39,6 +39,8 @@ CI on 6186f0ac is green.
 - Fix: take a title row to the season whose last league match was between the row's two clubs, also when the row is dated the next year; never give it to a season that has no such match when the league has play-offs. Let the national season end only when its final is played, and let that match count in it.
 - Test: a finish of day 334 of 2002, a final on day 357 and day 0, a row of 2003: the title belongs to 2002, and the 2003 season, 13th, has none.
 
+**Other nations (asked by the orchestrator, 23 December 2026):** only Brazil's First Division has it. Real saves of January 2004, three seasons each: in every league of the USA, Finland, Japan, Russia, South Korea, Sweden and Norway the title row has the year of the finish, and the diary gives the champion (play-off leagues too: the MLS Cup 2001 to 4th place, the J-League 2002 to 3rd). One title of 2002, in Japan's second division, isn't given only because the save has no finish for that club's manager. Every manager has one career there too.
+
 ## C279: "Season review" at a Brazilian state title opens the national league
 
 - Where: web/diarybook.js `career()`: the button goes to a club's first season of a year. The diary now gives a state championship of May 2002 the year 2002; Season review (web/career.js) still gives it 2001.
