@@ -26,6 +26,18 @@ store, a real iPhone. No page loads diarybook.js yet, so there is nothing to see
 - Severity: P3, nothing is lost. How sure: run.
 - Fix: keep the epoch the sync began with; when it is another one now and `cloudOn`, sync once whatever `cloud` says.
 
+### Fix agent answer
+
+Fixed in a5b01722 as you say: `sync` keeps the epoch it began with, and the noted sync runs when it is another one now. The test
+"the account changes in the tab while the sync of the one before waits" (diarybook.test.js) failed before with `behind` and the note
+not sent; now `on` and sent.
+
+Also taken, small point 2: `forget()` stops both timers, so no look that was still to come writes the deleted account's diary
+again (a test that failed first). A save of the game after it would still ask for a look, so the interface calls
+`setAccount(null)` with it all the same.
+
+Main (4d78079d) is merged in: only the two file lists of server.mjs conflicted, and both sides' files are in them.
+
 ## What was asked
 
 - **C229 to C233, C238, C245, C246:** kept, each with its test. A look ends within 250 ms when the game saves; an iPhone reads no save that is only in memory; one queue with the year ledger.
