@@ -194,7 +194,7 @@ export function halves({ pos, titles = [], only = null, date = null, matches = [
     trophies: [[HALVED, 1999, YORK, BURY], [HALVED, 1999, BURY, YORK], ...titles.map(([y, a, b]) => [HALVED, y, a, b]), ...trophies], ...more };
   pos.forEach((p, i) => {
     const y = 2001 + (i >> 1), spring = i % 2, others = [0, 3, 4, 5, 6];
-    [...others.slice(0, p - 1), LEEDS, ...others.slice(p - 1)].forEach((c, k) => spec.tables.push([y, HALVED, c, k + 1, 4, 5 - k > 4 ? 4 : 5 - k, 0, k, c === LEEDS ? 4 * (1 + i) : 3, 4, 30 - k]));
+    [...others.slice(0, p - 1), LEEDS, ...others.slice(p - 1)].forEach((c, k) => spec.tables.push([y, HALVED, c, k + 1, 4, ...(c === LEEDS ? [4, 0, 0, 4 * (1 + i), 0] : [5 - k > 4 ? 4 : 5 - k, 0, k, 3, 4]), 30 - k]));
     for (let g = 0; g < 4; g++) spec.matches.push([HALVED, LEEDS, others[g], 1 + i, 0, y + spring, (spring ? 40 : 230) + g * 12]);
   });
   // A cup: a run of two matches, the last (the final) on the day given: [year, day, won, the other finalist].

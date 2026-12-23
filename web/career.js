@@ -221,8 +221,8 @@ export class Career {
   // name and first club has another. null: no finished season, or its row is not in the save (or was not read).
   mark(manager) {
     const s = this.seasons(manager).filter((x) => !x.running).at(-1);
-    if (!s || !this.hasTables) return null;
-    const row = this.leagueRow(s.club, s.comp, s.year, s.half);
+    if (!s) return null;
+    const row = this.leagueRowOf(s);
     if (!row) return null;
     let h = 0x811c9dc5;                                     // FNV-1a, 32 bits
     for (const ch of [s.year, s.club, s.comp, s.pos, row.p, row.w, row.d, row.l, row.gf, row.ga, row.pts].join()) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
@@ -231,6 +231,9 @@ export class Career {
 
   // Whether the clubs' league rows were read (openSeasons without marks leaves them out).
   get hasTables() { return LEAGUE_ROWS.every((n) => this.game.file.ready(n)); }
+
+  // The club's row in the final table of a season (one of seasons()), or null (also when the rows were not read).
+  leagueRowOf(s) { return this.hasTables ? this.leagueRow(s.club, s.comp, s.year, s.half) : null; }
 
   // The final tables of these league seasons ([[comp, year]]), in one pass over the clubs' rows: _tables, [the clubs' first
   // rows, their second rows], each by position. Kept once read.
@@ -301,11 +304,14 @@ export class Career {
   // the runs that ended in the year (review C230): those whose last match was against the other finalist; of these, those
   // whose last match the row's winner did not lose (none: a final of two matches; all stay); the earliest. With none
   // against the finalist (a competition without a final): the year's only run; of several, the last (not known which).
-  finalRun(club, comp, year, other, won) {
+  finalRun(club, comp, year, other, won) { return this.finalRuns(club, comp, year, other, won)[0]; }
+
+  // That run first, then whether it is sure: the one run whose last match was the row's final.
+  finalRuns(club, comp, year, other, won) {
     const ended = this.runs(club, comp).filter((r) => r.at(-1).year === year);
     const finals = ended.filter((r) => r.at(-1).home === other || r.at(-1).away === other);
     const fits = finals.filter((r) => { const g = r.at(-1), ahead = (g.home === club ? 1 : -1) * (g.hg - g.ag); return won ? ahead >= 0 : ahead <= 0; });
-    return fits[0] ?? finals[0] ?? ended.at(-1);
+    return [fits[0] ?? finals[0] ?? ended.at(-1), fits.length === 1];
   }
 
   // The club's trophies and finals lost in a season (one of seasons()): [{ comp, compName, won }], the won first. A row
@@ -352,6 +358,21 @@ export class Career {
     if (season.year > this._firstYear || !row || (table[0].club === first && table[1]?.club === second)) return false;
     const played = this.fixtures().filter((m) => m.comp === season.comp && m.year === season.year && (m.home === season.club || m.away === season.club));
     return played.length >= row.p && played.every((m) => m.day >= SEASON_DAY);
+  }
+
+  // The competitions (names) whose finals of the club in a season's years are not all placed for sure, each by a final of
+  // its own: a trophy that trophies() does not give the season may be missing for that.
+  unplaced(club, season) {
+    const b = this.game.file.read('club_comp_history.dat'), dv = dvOf(b), out = new Set(), taken = new Set();
+    const years = [Math.floor(season.from / 1000), Math.floor((season.to - 1) / 1000)];
+    for (let o = 0; o + HIST <= b.length; o += HIST) {
+      const comp = dv.getInt32(o + 4, true), year = dv.getUint16(o + 8, true), first = dv.getInt32(o + 0x0a, true), second = dv.getInt32(o + 0x0e, true);
+      if ((first !== club && second !== club) || !years.includes(year)) continue;
+      const won = first === club, [run, sure] = this.finalRuns(club, comp, year, won ? second : first, won);
+      if (!sure || taken.has(run)) out.add(this.compName(comp));
+      taken.add(run);
+    }
+    return [...out];
   }
 
   // The club's league records of a season and the moves of its players: { players: [{ name, apps, goals, rating, mom }],
@@ -464,7 +485,7 @@ export class Career {
 
   // One finished season of the manager: { year, club, clubName, comp, compName, pos, row, table, trophies, record,
   // biggestWin, worstDefeat, topScorer, playerOfSeason, signing, sale } (each fact null when the save has none),
-  // unsure (unsureOf), full: every league match of the season is in the save. club:
+  // unsure (unsureOf), unplaced (names of competitions), full: every league match of the season is in the save. club:
   // which of two leagues finished that year (none: the first one finished); half: which half of a league with two tables a
   // season (none: the first one finished). The players' records are the whole season's, so both halves give the same ones.
   // A second half whose first is not the manager's has wasPos too: the club's place in the first (yearledger.js keyIn).
@@ -487,7 +508,7 @@ export class Career {
     return { ...s, row, table, trophies: this.trophies(s.club, s), record, games: games.length, biggestWin, worstDefeat,
       topScorer: topScorer?.goals > 0 ? topScorer : null, playerOfSeason: ranked[0] ?? null, runnerUp: ranked[1] ?? null,
       signing: signings[0] ?? null, sale: sales[0] ?? null, unsure: this.unsureOf(players, s.half ? this.wholeGoals(s) : row),
-      ...this.wasPos(s),
+      unplaced: this.unplaced(s.club, s), ...this.wasPos(s),
       full: Boolean(row) && games.filter((g) => g.comp === s.comp).length >= row.p };
   }
 

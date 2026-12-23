@@ -12,7 +12,7 @@
 import { openSeasons } from './career.js';
 import { listSaves } from './saves.js';
 import { yearSummary } from './yearcard.js';
-import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
+import { careersOfYear, claim, cleanLedger, dayOf, emptyLedger, fill as fillFacts, isOthers, keyIn, mergeLedgers, record, sameLedger, seasonKey, takeOldDays, unseen, wantsRead } from './yearledger.js';
 
 export const LEDGER_KEY = 'cm0102-year-ledger';
 const TIMEOUT_MS = 30000, AFTER_SAVE_MS = 30000, WAITS = 150;
@@ -42,7 +42,8 @@ function careersIn(career) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const first = seasons.at(-1);
-    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos, ...career.wasPos?.(first), seasons });
+    out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos,
+      ...career.wasPos?.(first), row: first.running ? null : career.leagueRowOf?.(first) ?? null, seasons });
   }
   return out;
 }
@@ -99,7 +100,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
         // Light only (review C96): the season's day and what the light read has; its whole facts come with fill.
         const seasons = finished.map((s) => ({ career: s.career, key: s.key, facts: s.season, partial: true }));
         added += record(k.ledger, { seasons, runs }, day);
-        if (claim(k.ledger, careers)) cloudBehind = true;
+        if (claim(k.ledger, careers)) cloudBehind = true;          // (o on the new seasons too)
       } catch (err) { log(`page: year ledger: ${f.name}: no career read: ${err?.message}`); }   // no saved game of a career: not again
       k.looked[f.name] = sig;
     }
@@ -189,7 +190,7 @@ export function createYearLedger({ FS, readBlob, dir, storage = null, log = () =
     // done stay in the ledger they were read for.
     fillFrom: (career) => change(async (k, gone) => {
       const want = careersIn(career).flatMap((c) => c.seasons.filter((x) => !x.running)
-        .filter((x) => { const e = k.ledger.careers[keyIn(k.ledger, c)]?.s?.[seasonKey(x.year, x.clubName, x.second)]; return wantsRead(e, career.gamesOf?.(x), x.half); })
+        .filter((x) => { const key = keyIn(k.ledger, c), sk = seasonKey(x.year, x.clubName, x.second); return wantsRead(k.ledger.careers[key]?.s?.[sk], career.gamesOf?.(x), x.half) || isOthers(k.ledger, key, sk); })
         .map((x) => ({ c, x })));
       const read = [];
       if (want.length) try { await career.readPeople?.(want.map(({ x }) => [x.club, x.year]), giveWay); } catch { /* each review reads its own */ }

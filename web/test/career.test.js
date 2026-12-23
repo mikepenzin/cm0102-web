@@ -168,6 +168,17 @@ test('career: the last match against the other finalist in both editions of a ye
   assert.deepEqual([legs[2002], legs[2003]], [['Coppa Italia won'], []]);
 });
 
+test('career: a review names the cups whose finals are not all placed by a match of their own (C259)', async () => {
+  const of = async (winners, games) => (await career({ finishes: finishes(3), winners, games })).review(MANAGER, 2003).unplaced;
+  const cup = [CUP, 2003, JUVE, RIVAL], march = [CUP, RIVAL, JUVE, 0, 1, 2003, 60], november = [CUP, RIVAL, JUVE, 0, 2, 2003, 310];
+  assert.deepEqual(await of([cup], [march]), []);
+  assert.deepEqual(await of([cup], [march, [CUP, OTHER, JUVE, 2, 1, 2003, 310]]), [], 'out of the next edition');
+  assert.deepEqual(await of([cup], []), ['Coppa Italia'], 'no match of it in the save');
+  assert.deepEqual(await of([cup, cup], [march]), ['Coppa Italia'], 'two wins, one final');
+  assert.deepEqual(await of([cup, cup], [march, november]), ['Coppa Italia'], 'two wins over one club in a year: not told apart');
+  assert.deepEqual(await of([cup], [[CUP, JUVE, OTHER, 1, 0, 2003, 60]]), ['Coppa Italia'], 'no final');
+});
+
 test('career: a trophy whose last match was against another club: its only run of the year; of several, the last, as before (C230)', async () => {
   const one = await trophiesOf({ finishes: finishes(3), winners: [[CUP, 2003, JUVE, RIVAL]], games: [[CUP, JUVE, OTHER, 1, 0, 2003, 60]] });
   assert.deepEqual([one[2002], one[2003]], [['Coppa Italia won'], []], 'a competition without a final');

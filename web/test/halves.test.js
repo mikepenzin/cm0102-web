@@ -163,3 +163,25 @@ test('ledger: the page and server of before beside this one: whoever writes, bot
     assert.deepEqual(show(theirs), RIGHT, 'the old page shows them too');
   }
 });
+
+test('ledger: two careers of one name in a league with halves: the one kept before the marks stays, and each counts once', async () => {
+  // The other career: a cup of its own, and the same place in its first December, with two goals more.
+  const spec = halves({ pos: [2, 4, 1, 1], titles: [[2002, YORK, BURY], [2002, BURY, YORK]], cups: [[2003, 100, true]] });
+  spec.matches[0][3] += 2;
+  spec.tables.find((r) => r[0] === 2001 && r[2] === LEEDS)[8] += 2;
+  const other = await careerOf(spec), mine = await careerOf(CAREER);
+  const theirs = () => { const l = emptyLedger(); fill(l, careersOf(other), '2026-12-10'); return l; }, his = Object.values(show(theirs()));
+  const total = (l) => { const y = yearSummary(careersOfYear(l, 2026)); return [y.careers, y.seasons, y.trophies.length]; };
+  // Kept by the page of before: one entry a season, the matches of the calendar year.
+  const before = () => kept([[2001, 2, [4, 4, 0, 0, 6, 0]], [2002, 1, [8, 8, 0, 0, 20, 0]]]);
+  for (const mineFirst of [true, false]) {
+    let a = emptyLedger(), b = before();
+    fill(a, careersOf(mine), '2026-12-20');
+    a = mineFirst ? mergeLedgers(a, b) : mergeLedgers(b, a);
+    for (const day of ['2026-12-21', '2026-12-22']) { fill(a, careersOf(other), day); fill(a, careersOf(mine), day); }
+    b = mergeLedgers(b, a);
+    for (const l of [a, b, cleanLedger(b)]) assert.deepEqual(total(l), [2, 4, 4], `${mineFirst}`);
+    const all = Object.values(b.careers).map((c) => Object.values(show({ careers: { c } })));
+    assert.ok(all.some((x) => JSON.stringify(x) === JSON.stringify(Object.values(RIGHT))) && all.some((x) => JSON.stringify(x) === JSON.stringify(his)), JSON.stringify(all));
+  }
+});
