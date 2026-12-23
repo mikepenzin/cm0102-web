@@ -5,12 +5,13 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { appDir, closeSite, front, seen, toGame } from './app-site.mjs';
 import { openingsOf } from './app-size.mjs';
+import { fakeSaveGame } from './fakes.mjs';
 import { appIn } from '../server.mjs';
 
 const require = createRequire(import.meta.url);
@@ -502,9 +503,65 @@ async function kept() {
   await ctx.close();
 }
 
+// ---- A tab of Squad Hub that is an Angular screen (hub.js, web/app/src/hub/), with the sample tab. ----
+async function squadHub() {
+  const at = await front(), { p, ctx } = await visit(at), errors = [];
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await toGame(p);
+  const text = (s) => p.locator(s).innerText(), tab = (name) => p.locator(`#editor-tabs [data-pane="${name}"]`).click();
+  const says = (re) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('hub-sample-of')?.textContent), re, { timeout: 8000 }).then(() => true, () => false);
+  const gone = () => p.waitForFunction(() => !document.querySelector('#editor .cm-app'), null, { timeout: 5000 }).then(() => true, () => false);
+  await p.waitForSelector('#editor-open:not([hidden])', { timeout: 30000 });
+  const bytes = await fakeSaveGame(undefined, { managers: [{ first: 'Klaus', second: 'Kastelmann' }] });
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Career.sav', new Uint8Array(b)), Array.from(bytes));
+  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.querySelector('#editor-tabs [data-pane="sample"]').click(); });
+  check('Squad Hub: a tab chosen while the save is read comes when it is there, with the save', await says('^Career\\.sav: 2 players, 0 changed, manager 3$'), await text('#editor-sample'));
+  check('Squad Hub: the tab has the whole width, and no form beside it', !(await p.isVisible('#editor-form')) && !(await p.isVisible('#editor-search'))
+    && await p.evaluate(() => document.getElementById('editor-sample').clientWidth > document.querySelector('#editor .ed-body').clientWidth * 0.95));
+  await p.click('#hub-sample-change');
+  check('Squad Hub: a change of the tab counts, in the tab and on the Save button, and its line shows', await says(' 1 changed') && /\(1\b/.test(await text('#editor-save')) && await text('#editor-note') === 'Sample changed');
+  await p.click('#hub-sample-other');
+  check('Squad Hub: another save read beside the open one', await p.waitForFunction(() => /\.sav: \d+$/.test(document.getElementById('hub-sample-read').textContent), null, { timeout: 8000 }).then(() => true, () => false), await text('#hub-sample-read'));
+  await p.click('#hub-sample-player');
+  check('Squad Hub: showPlayer goes to Players with his form, and the tab\'s screen is gone', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false)
+    && await gone() && await p.isVisible('#editor-results') && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await p.click('#editor-form .ed-back');
+  check('Squad Hub: Back in his form, on a wide window too, leads to the tab he was opened from: made again, the change still counted',
+    await says(' 1 changed') && await p.getAttribute('#editor-tab-sample', 'aria-selected') === 'true' && !(await p.isVisible('#editor-form')));
+  await tab('players');
+  await p.locator('#editor-results [data-row="1"]').click();
+  check('Squad Hub: chosen from the list himself, no way back to it', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-form .ed-back')));
+  await tab('sample');
+  await says(' 1 changed');
+  await p.keyboard.press('ArrowRight');
+  check('Squad Hub: the arrows go on from it, past the tabs of a data set', await gone() && await p.getAttribute('#editor-tab-players', 'aria-selected') === 'true');
+  await tab('sample');
+  await says('changed');
+  p.once('dialog', (d) => d.accept());
+  await p.click('#editor-home-button');
+  check('Squad Hub: back at its start the screen is gone', await gone() && await p.isVisible('#editor-home'));
+  await p.click('#editor-home [data-open-save="Career.sav"]');
+  await tab('sample');
+  check('Squad Hub: opened again, nothing changed', await says(' 0 changed'));
+  await p.click('#editor-close');
+  check('Squad Hub: closed, the screen is gone', await gone() && !(await isOpen(p, 'editor')));
+  check('Squad Hub: no error on the page', errors.length === 0, errors.join(' | '));
+  // A phone, and more tabs than its width holds: the row scrolls, the page does not, and the chosen tab is in view.
+  await p.setViewportSize({ width: 390, height: 780 });
+  await p.evaluate(() => { document.getElementById('editor-open').click(); document.querySelector('#editor-home [data-open-save="Career.sav"]').click(); document.getElementById('editor-tab-sample').textContent = 'A tab with quite a long name'; });
+  await tab('sample');
+  await says('changed');
+  const seen = await p.evaluate(() => { const row = document.getElementById('editor-tabs'), r = row.getBoundingClientRect(), b = document.getElementById('editor-tab-sample').getBoundingClientRect();
+    return { scrolls: row.scrollWidth > row.clientWidth, seen: b.left >= r.left - 1 && b.right <= r.right + 1, page: document.getElementById('editor').scrollWidth <= document.getElementById('editor').clientWidth }; });
+  check('Squad Hub: on a phone the row of tabs scrolls to the chosen one', seen.scrolls && seen.seen && seen.page, JSON.stringify(seen));
+  await p.click('#hub-sample-player');
+  check('Squad Hub: on a phone the form is alone, with the way back to the tab', await p.waitForSelector('#editor-form [data-f="ca"]').then(() => true, () => false) && !(await p.isVisible('#editor-tabs')) && await p.innerText('#editor-form .ed-back') === '← A tab with quite a long name');
+  await ctx.close();
+}
+
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();

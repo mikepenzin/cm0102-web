@@ -15,6 +15,7 @@ import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNa
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, pickEngine, readsFromCache, savesInVault } from './engine.js';
 import { mountEditor } from './editor.js';
+import { createHub } from './hub.js';
 import { askEditorAlone, editorAloneNeeded, takeEditorAlone } from './bigset.js';
 import { mountReview } from './review.js';
 import { mountSetsPanel } from './setspanel.js';
@@ -23,6 +24,7 @@ import { mountUserFiles } from './userfiles.js';
 import { createSetSync, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
+import './planner.js';                                  // for its screen (web/app/src/hub/hub-planner.ts), which finds it loaded
 import { badgeHtml, earlyState, lockedHtml } from './early.js';
 import { createOnline, fetchHostPass, onlineVersion } from './online.js';
 import { mountOnlineUi } from './onlineui.js';
@@ -775,8 +777,13 @@ const featureAccess = (key) => {
 // The Angular screens (appscreens.js; web/README.md, "Angular screens"): what they get of this file, typed in
 // web/app/src/page.ts. A screen's own part goes in here under its name.
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
-const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+let hub = null;                                        // what is open in Squad Hub (hub.js), then too
+const appPage = { get careers() { return careersPart; }, get install() { return installPart; }, get hub() { return hub; }, get planner() { return plannerPart; }, log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
+// Squad Hub's Planner. member: it is a part of Membership, as the Scout; for every player it would be () => true, here alone.
+// ability: not with the game's option Show attributes as: Hidden (the running game's, else the one kept).
+const plannerPart = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open(),
+  ability: () => featureAccess('attribute-display').state === 'locked' || (settings.value('attribute_display') ?? optionStore.current().attribute_display) !== 'hidden' };
 let appInfoSet;                                       // files.json, once start() has it: the screens of this tab's release
 const appInfo = new Promise((r) => { appInfoSet = r; });
 const appScreens = mountAppScreens({ info: () => appInfo, page: appPage, get: (url) => getAppFile(url), onFail: (err) => log(`page: an Angular screen did not load: ${err?.message ?? err}`),
@@ -2585,13 +2592,18 @@ function runEngine(files, info) {
       $('careers').hidden = false;
       account.ready.then(diaryFollows);
       account.onAccountChange(diaryFollows);
-      const editor = mountEditor({ openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, toast, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), isRunning: () => running, review: (name) => review.open(name),
+      // What is open in Squad Hub (hub.js), for its tabs drawn here (editor.js) and its Angular ones (page.hub).
+      hub = createHub({ FS, dir: SAVE_DIR, sync, log, onActivity: (state) => crumbs.editor(state), isRunning: () => running,
+        onSetChange: () => setSync?.run(), onShowPlayer: (row) => editor.showPlayer(row) });
+      const editor = mountEditor({ hub, screens: appScreens, openDatabases: editorAlone ? null : () => { $('editor').close(); $('saves-open').click(); showSavesTab('sets'); }, opensAlone, backToGame: editorAlone ? gameAgain : null, FS, sync, log, dir: SAVE_DIR, onActivity: (state) => crumbs.editor(state), review: (name) => review.open(name),
         access: () => scoutAccess(account.me, keptMember()), inviteKind: () => inviteKind(account.me), invite: () => account.open(), onPageKey,
         // Scout to shortlist: a feature in early access (features.js 'shortlist', early.js).
         // Scout a player: the same, 'scout-request'.
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
+        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
+        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),

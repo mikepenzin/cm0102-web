@@ -1208,11 +1208,14 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `shortlist` | Squad Hub, Scout: the star of each row, + Shortlist on a player | CI | `test/scout-check.mjs` ("a star puts the player on Klaus", "the panel, for Mike: + Shortlist") |
 | `scout-request` | Squad Hub, Scout: the Scout button after the star, + Scout on a player | CI | `test/scout-check.mjs` ("each row has a Scout button after the star", "the panel, for Mike: + Scout") |
 | `nationality` | Squad Hub: the Players list's Nationality list, the Scout's Nationality filter | CI | `test/scout-check.mjs` ("Players: a Nationality list", "Scout: Nationality France finds only the French players") |
+| `value-for-money` | Squad Hub, Scout: Sort by, Value for money, and Value up to | CI | `test/scout-check.mjs` ("value for money") |
+| `scout-export` | Squad Hub, Scout: Export to a spreadsheet | CI | `test/scout-check.mjs` ("export") |
 | `league-club` | Squad Hub: the Players list's League and Club lists | CI | `test/scout-check.mjs` ("Players: a League list", "Players: a Club list") |
 | `manager-attributes` | Squad Hub, Managers: a manager's or coach's attributes | CI | `test/scout-check.mjs` ("Managers: the twelve attributes") |
 | `club-finances` | Squad Hub, Clubs: a club's finances, record and stadium | CI | `test/scout-check.mjs` ("Clubs: the balance, the wage bill", "Clubs: the record") |
 | `own-club` | Squad Hub, a data set: the Create club tab (pick a club, style, details, the squad, ↻, Make the whole squad again) and the Create player tab | CI | `test/ownclub-check.mjs` ("the squad: 16 made players", "↻ makes that player again", "Create player: the form") |
 | `player-details` | Squad Hub, a player: Details, Personality, Contract tabs | CI | `test/scout-check.mjs` ("a player: his form in GK's tabs", "a player: his contract, personality and details") |
+| `squad-planner` | Squad Hub, a saved game: the tab Planner (the squad by position, the signs of contract, loan, injury and ban, the gaps) | CI | `test/planner-check.mjs` ("Club Legend: the tab Planner with the club and the badge", "a position has its players, the best first, and how many", "contract, loan, injury and ban: a mark and words for each", "the gaps") |
 | `attribute-colours` | Squad Hub: Red for the best | CI | `test/scout-check.mjs` ("a player: Red for the best paints the high values red") |
 | `game-colours` | Settings, Options: Colours, and the game's attribute numbers | CI; by hand | `test/scout-check.mjs` ("colours: Settings shows the choice"); the game's red: `test/colours-check.mjs` ("the first start: the game paints red") |
 | `game-options` | Settings, Options: the game's options | CI | `test/settings-check.mjs` ("the game's options, in the game box's groups and words") |
@@ -1396,6 +1399,32 @@ deleted. features.js `career-diary`, Club Legends first. The design, with every 
   the browser `test/careers-check.mjs`. The made-up careers are `test/diarybook-fake.mjs`, the page with them
   `test/careers-site.mjs`.
 
+## Squad planner (Planner)
+
+A tab of Squad Hub for a saved game (features.js `squad-planner`, Club Legends first, then a part of Membership as the
+Scout): the squad of the human manager's club by position and side, and its gaps. It only reads.
+
+- `planner.js` has the facts, with no words and no DOM: `squadOf(game, club)`, `plan(squad)`. Where each field is in the save,
+  with the addresses in the original: `../docs/research/2026-12-23-squad-planner-fields.md`.
+- `app/src/hub/hub-planner.ts` is the tab (who has it, the manager, the reserves), `planner-squad.ts` the picture,
+  `planner-words.ts` its sentences.
+- What it takes of the page is `plannerPart` in `loader.js`: `member()` is the one place that makes it a part of Membership
+  (`() => true` there gives it to everyone), `ability()` is false with the game's option Show attributes as: Hidden.
+- A player stands under his best position (the highest rating, then the better side, then the middle of the pitch from the
+  back), and is cover in every other position from 15, as the Scout counts them. The number is his current ability, the first
+  number of the Players list.
+- A season ends on 30 June, and a contract that ends in the July after it counts with it; in a league of one calendar year
+  (`seasonrules.js` SUMMER) on 31 December, with the January after.
+- The gaps are the first team's; the reserves show on request, and a player out on loan always. One gap a position, the
+  worst: nobody, nobody first (nobody plays there as well as in his best place, or from 18, but someone can cover), only one,
+  every contract or loan ends this season, nobody under 30.
+- Injuries and bans come from `unavailable.js`. A ban from his national team's matches alone does not count; one by time is
+  only "Banned", for the game says how long it takes only roughly.
+- A player opens his form in the tab Players; Back there leads to the Planner again, with him in view.
+
+Tests: `test/planner.test.js`, `app/src/hub/hub-planner.spec.ts`, `test/planner-check.mjs`; the made-up squad is
+`test/planner-fake.mjs`.
+
 ## The Scout
 
 A saved game open in Squad Hub (the Editor) has two tabs over its list: Players (the search, as before) and Scout (`scout.js`,
@@ -1408,6 +1437,18 @@ milliseconds; it runs 250 ms after the last change of a filter. A change of a pl
 (`scoutUpdate`). The two tabs are tabs to the keys too: the arrow keys, Home and End move between them (through
 keyboard.js's `onPageKey`, since its guard keeps the page's keys from the elements' own listeners). A data set has no
 Scout.
+
+**Value for money** (`scoutPrices(index, game)` and `order: 'worth'` of `scout.js`; features.js `value-for-money`, Club Legends
+first). The choice Sort by puts first the players who cost least for their ability. What a player costs is his value and 52
+weeks of his contract's wage (without a contract the wage is not known: the row says so, and his value alone counts); what is usual is the median cost of the players of similar current ability who have a club, in this
+save. The row shows the value, the wage and how far below or above the usual he is, and Value up to leaves out who is valued
+higher. A player who has retired is not in this order (under Potential he is, as before). The values and wages are read (`hub.more()`) when the order is first chosen, so the Scout opens as fast as before. While it is
+early for a player, the locked line shows in the place of the choice, and the order stays by potential.
+
+**Export to a spreadsheet** (`exportShown` in `editor.js`, `sheetFile` in `scout.js`; features.js `scout-export`, Club Legends first).
+The button over the rows saves them as an `.xlsx` file: the rows on the screen and what each shows, so a free player's file has the three rows
+that player sees. It was a CSV file at first: Excel splits a CSV at the sign of the computer's region, which a page cannot read, so it could
+open in one column (review C438), and a name in a save could be read as a formula. In an `.xlsx` a number is a number and a text a text.
 
 **Presets.** Wonderkids (`scout.js`, `WONDERKIDS`): 19 or younger with potential 180 or more, the other filters cleared
 (John Locke's School search of CM 01/02).
@@ -1810,7 +1851,7 @@ Angular is fetched before the game runs.
 - **Build:** `node web/build-app.mjs` installs the packages when `web/app/package-lock.json` changed and builds into
   `web/app/dist` (seconds, not in git). It needs Node.js 22.22.3 or later in 22, 24.15 or later in 24, or 26 and later. The
   same source gives the same bytes; the entry holds a hash of the packages and the build's settings (`CM_BUILD`), so another
-  build gives it another name. `--check` builds into `web/app/dist-check` with two sample screens for the browser checks
+  build gives it another name. `--check` builds into `web/app/dist-check` with sample screens for the browser checks
   (`src/extra.check.ts`), which is never on a site.
 - **Without a build** the server runs and `npm test` passes: files.json says `app: null`.
 - **While you write a screen:** `npx ng build --watch` in `web/app`, the server as usual, and reload the page. The
@@ -1879,6 +1920,23 @@ Angular is fetched before the game runs.
 7. **State** goes when the screen closes. What must stay (a draft) is stored by a plain module as it is typed.
 8. **Tests**: `*.spec.ts` beside the component, drawn with `draw()` of `testing.ts`; in the browser, an id on what a check
    looks for (a `<mat-tab id="…">` too), never one that Material makes up.
+
+### Squad Hub's state, and a tab of it as a screen
+
+`hub.js` holds what is open in Squad Hub: the saved game or data set, its changes not saved yet, the line under the head, the
+human managers with their Short Lists, and the writing. `editor.js` draws the plain tabs from it; an Angular tab gets the same
+as `page.hub` (`web/app/src/hub/types.ts`), or as signals from `inject(Hub)` (`hub/hub.ts`). Neither owns it. A value is
+written into `file().model` at once and told by `change(key)`; Save is the page's button. Tests: `test/hub.test.js`.
+
+A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `screens.ts`, and in index.html
+
+- its button in `#editor-tabs`: `data-pane="<tab>" data-screen="hub-<tab>" aria-controls="editor-<tab>"`,
+- its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
+
+`editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
+away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
+variable of its module). `web/app/src/sample/hub-sample.ts` is one.
 
 ### The budget
 
@@ -3389,6 +3447,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   icon's shortcuts (signed out, without a connection, beside a game in this or another tab). `test/install-site.mjs` is
   its page; `test/install-shots.mjs` makes the picture of `docs/shots/install-app`; units: `test/install.test.js`,
   `app/src/install/install.spec.ts`.
+- `NODE_PATH=$(npm root -g) node web/test/planner-check.mjs [screenshot folder]` (after `node web/build-app.mjs --check`): the
+  Squad planner with a made-up squad: the badge, the signs, the gaps, a player's form and a change not saved yet, the
+  reserves, the keyboard; the locked line, the invitation of Membership; Show attributes as: Hidden; a manager without a
+  club; a phone; no English outside the tables, and four languages on a phone.
 - `NODE_PATH=$(npm root -g) node web/test/careers-check.mjs` (after `node web/build-app.mjs --check`): the tab Careers with
   made-up careers: the badge, the locked line with nothing asked of the server, a guest, the seasons and the hall of fame,
   a note kept through Escape and a reload, versions, removing; a save of three seasons read, its Season review, and the career

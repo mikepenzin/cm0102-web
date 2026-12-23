@@ -287,6 +287,8 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
 
   return {
     show,
+    // An option's value in the running game ('hidden'); undefined while none runs.
+    value(id) { const M = engine(); return M ? values(M)[id] : undefined; },
     // The game has started, or the account changed (signed in, a Club Legend now): the engine's locks and the open
     // tab of options follow.
     refresh() { applyLocks(); if (dialog.open && (!$('settings-options').hidden || !$('settings-patches-panel').hidden)) drawGame(); },

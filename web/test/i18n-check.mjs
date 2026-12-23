@@ -165,7 +165,7 @@ try {
     // The Editor's Scout as a free player: its filters, 3 matches and the invitation.
     await p.locator('#help-close').click();
     const scoutSave = await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus', 'Eustachio', 'Florentin'].map((first, i) =>
-      ({ first, second: 'Scoutson', ca: 120 + i, pa: 190 - i, gk: 1, born: [1981, 1, 1], club: 0, fill: 6 + i })));
+      ({ first, second: 'Scoutson', ca: 120 + i, pa: 190 - i, gk: 1, born: [1981, 1, 1], club: 0, fill: 6 + i })), { contracts: true });
     await p.evaluate((b) => window.Module.FS.writeFile('/user/Scouting 2001-07-29.sav', new Uint8Array(b)), Array.from(scoutSave));
     await p.locator('#saves-open').click();
     await p.locator('#saves .tabs [data-tab="saves"]').click();
@@ -176,6 +176,11 @@ try {
     await p.waitForSelector('#scout-invite', { timeout: 15000 }).catch(() => {});
     const scout = await english();
     const invited = await p.isVisible('#scout-invite');
+    // Its order Value for money: the line of how it is reckoned, Value up to, and the prices on the rows.
+    await p.locator('#scout-filters [data-k="order"]').selectOption('worth');
+    const priced = await p.waitForFunction(() => /£/.test(document.getElementById('scout-results').textContent), null, { timeout: 15000 }).then(() => true, () => false);
+    scout.push(...await english());
+    check('the Scout by value for money: its prices show', priced);
     const log = await p.evaluate(() => document.getElementById('log').textContent);
     const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, scout };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
