@@ -32,6 +32,13 @@ How a rules change would come in (not as a screen option; the Bosman Edition's o
 - Read the code at each address below first: several of these patches were written for patched exes (Tapani, Saturn)
   and may not match the clean 3.9.68 the Bosman Edition is built from.
 
+## Done
+
+Both only with changing rules on, made from the original's code and the rules table, nothing of the patcher copied:
+
+- Euro qualifying: every European nation enters ([note](../../../research/2026-12-22-euro-qualifying-pool.md)).
+- The Polish Cup's rounds season by season ([note](../../../research/2026-12-22-polish-cup.md)).
+
 ## Where it touches the game
 
 Addresses of the clean 3.9.68 (patch file offset + 0x400000, the same for .text, .rdata and .data: docs/research/2026-10-16-foreign-and-tactics-positions.md) and the function of the function map (`docs/research/function-map/`) that holds each. The names are hints: read the code before you rely on one, and cite the address in the research note. The map names about 5,300 functions: an address in an unnamed one shows the nearest named function before it, a starting point only. Addresses past the last mapped function are data, or code the patcher writes into free space of its own.

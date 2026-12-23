@@ -73,7 +73,7 @@ The pushes of 2001 and 2002 inside the KEEP branches (0x5bf6d3, 0x5d92bd, 0x5d9d
 | 0x483322 | club_screens `handle_club_screen_action` | friendly date year < 2001 | An unset date gets the game date + 7 | The date as set | MOVE |
 | 0x8c7aa9 | transfer_manager `TRANSFER_MANAGER::is_work_permit_granted` | game year == 2001 | A fixed grant for two named players of one Scottish club of the 2001 data | Normal rules | KEEP |
 | 0x8595ad, 0x8595b3 | spain_rules `SPAIN_RULES::fill_squad_restrictions` | season 2001 or 2002 | Non-EU limit 3 | 2 from 2003 | KEEP: a real-year rule. Nation rules slice (17) |
-| 0x85b83d (+ push 2003 at 0x85b897), 0x85c407 | stadium `Stadium::daily_update`, `set_fixture_venue` | year < 2003 | England's national stadium is closed | Open from 1 June 2003 | KEEP: a real-year event (Wembley). It reopened in 2007: a 2003 to 2006 start needs slice 15 |
+| 0x85b83d (+ push 2003 at 0x85b897), 0x85c407 | stadium `Stadium::daily_update`, `set_fixture_venue` | year < 2003 | England's national stadium is closed | Open from 1 July 2003 | KEEP: a real-year event (Wembley). With changing rules on it now stays closed until 17 March 2007, also in a 2003 to 2006 start ([note](2026-12-22-wembley-closed.md)) |
 
 ## Table 4: league table entry year +0x1b
 
@@ -129,7 +129,7 @@ The access list of places (0x903d30..0x903db4) is the 2001 list. Later access li
 ## Left for later slices
 
 - **Slice 18 (league sizes):** every KEEP of table 2 for seasons where the rules table differs from the later-season path (Ligue 1 18 from 2023/24, Ligue 2 18 from 2024/25, the Polish second tier, the Belgian, German, Portuguese, Spanish and Turkish group tiers when a later database names other group divisions).
-- **Slice 15 (club moves):** Wembley for a 2003 to 2006 start (table 3).
+- **Slice 15 (club moves):** Wembley for a 2003 to 2006 start (table 3). Done on 22 December 2026: [note](2026-12-22-wembley-closed.md).
 - **Slice 21 (cups):** the Coupe de France and Coupe de la Ligue caps, the Polish League Cup, the FA Trophy exemption in the FA Cup.
 - **Slices 22 to 26 (UEFA and FIFA):** the Intertoto quotas, fair play places and the access list of table 6; the Club World Championship and Club World Cup cycle.
 - **Slices 27 to 29 (international):** the Oceania Nations Cup cycle (a 2010 start plays a 2010 edition in the run-up), the Confederations Cup cycle, a start inside a running World Cup qualifying campaign (Europe and South America from 2004; CONCACAF, Africa and Asia were not read), the late start of the K-League in World Cup years.

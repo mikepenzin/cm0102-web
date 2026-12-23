@@ -1924,6 +1924,8 @@ RT_WRAP(0057f600, nl_collect_entrants)
         if (!rt_unwinding) {
             uint32_t eax = cpu.eax;
             season_wcq26_log_pool(self, "euro qualifying (original)");      /* O188 test log */
+            if (eax == 1u) season_intl_euroq_pool(self);    /* every European nation, with changing rules on */
+            if (rt_unwinding) return;
             cpu.eax = eax;
         }
         return;
@@ -1937,6 +1939,7 @@ RT_WRAP(0057dab0, nl_draw_groups)
     uint32_t self = cpu.ecx;
     if (!is_nl(self)) {
         o_0057dab0();
+        if (!rt_unwinding) season_intl_euroq_log_groups(self);
         return;
     }
     uint32_t grid = game_malloc((uint32_t)(draw_groups_n > 0 ? draw_groups_n : 1) * GROUP_ROOM * 4u);

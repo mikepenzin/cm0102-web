@@ -17,7 +17,6 @@
 #include "bid_list.h"
 #include "inflation.h"
 #include "options.h"
-#include "own_screen.h"
 
 extern const uint32_t rt_site_bid_amount;
 extern const uint32_t rt_site_price_amount;
@@ -71,11 +70,13 @@ static uint32_t item(int32_t pounds, uint32_t id, uint32_t popup, uint32_t last)
  * popup and index; after it, adds the amounts that follow. */
 static struct { uint32_t id, popup; int index, more; } next;
 
+/* In an online game the host builds the lists of its guests too, and its setting holds for all of them: the amounts are
+ * what a manager can do, so nobody's list is longer than another's. */
 int bid_list_before(void)
 {
     uint32_t ret = rd32(g_mem, cpu.esp);
     if (ret != rt_site_bid_amount && ret != rt_site_price_amount) return 0;
-    next.more = options_bool(OPT_MORE_OFFER_AMOUNTS) && own_screen();
+    next.more = options_bool(OPT_MORE_OFFER_AMOUNTS);
     if (ret == rt_site_price_amount && !next.more) return 0;
     next.id = rt_arg(15), next.popup = rt_arg(17), next.index = (int16_t)cpu.esi;
     return 1;
