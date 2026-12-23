@@ -536,12 +536,17 @@ export function createDiary({ FS, dir, log = () => {}, saving = () => false, pho
       if (w) { await store.clear(w); channel?.postMessage?.({ gone: w }); }
     },
 
-    list() {
-      return [...entries.keys()].map((id) => {
-        const v = viewOf(id, null);
-        return v?.strip.length && { ...row(id, v, savesOf(id, shown(entries.get(id)))), versions: versionsOf(shown(entries.get(id))).length };
-      }).filter(Boolean).sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
+    // The careers, last played first: their ids at once; row(id): what the list shows of one, worked out when it is asked
+    // for (forty at once hold a phone up). One without a season yet is being brought back, and is no career until then.
+    ids() {
+      return [...entries].map(([id, e]) => [id, shown(e)]).filter(([, rec]) => rec && !isRemoved(rec) && Object.keys(rec.s).length)
+        .sort(([a, x], [b, y]) => y.seen - x.seen || (a < b ? -1 : 1)).map(([id]) => id);
     },
+    row(id) {
+      const v = viewOf(id, null), rec = shown(entries.get(id));
+      return { ...row(id, v, savesOf(id, rec)), versions: versionsOf(rec).length };
+    },
+    list: () => diary.ids().map(diary.row),
     career(id, tip = null) {
       const v = viewOf(id, tip);
       if (!v?.strip.length) return null;                        // or without a season yet: it is being brought back

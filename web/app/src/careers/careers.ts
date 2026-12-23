@@ -20,7 +20,7 @@ import * as w from './words';
     } @else if (career(); as c) {
       <cd-career [part]="part" [career]="c" [status]="status()" (back)="close()" (remove)="remove($event)" (changed)="changed()" />
     } @else if (ready()) {
-      <cd-list [diary]="part.diary" [rows]="rows()" [status]="status()" [busy]="busy() || status().looking !== null" (open)="open($event)" (remove)="remove($event)" />
+      <cd-list [diary]="part.diary" [ids]="ids()" [status]="status()" [busy]="busy() || status().looking !== null" (open)="open($event)" (remove)="remove($event)" />
     } @else if (!account.me()) {
       <p class="small">{{ t('Your careers show here once the page knows whether you are signed in. Check your connection.') }}</p>
     }
@@ -43,7 +43,7 @@ export class Careers {
   private readonly player = computed(() => this.account.me()?.user?.id ?? '');
   // Another player: the career that was open is not theirs.
   private readonly at = linkedSignal<string, string | null>({ source: this.player, computation: () => null });
-  protected readonly rows = computed(() => (this.kept(), this.diary.list()));
+  protected readonly ids = computed(() => (this.kept(), this.diary.ids()));
   protected readonly status = computed(() => (this.kept(), this.diary.status()));
   protected readonly career = computed(() => { this.kept(); const id = this.at(); return id === null ? null : this.diary.career(id); });
 

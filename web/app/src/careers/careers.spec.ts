@@ -68,7 +68,7 @@ describe('the Careers screen', () => {
   it('reads the players of the version that is chosen, not of the one before', async () => {
     const read: (string | undefined)[] = [];
     const s = await screen({ tweak: { mustAsk: () => false, facts: (c) => ({ ...c, save: 'x.sav' }), readPeople: async (_id: string, tip?: string) => { read.push(tip); return { read: 0, stopped: false }; } } as Tweak });
-    const two = s.real.list().findIndex((c) => c.versions === 2), { id } = s.real.list()[two];
+    const two = s.real.ids().findIndex((x) => s.real.row(x).versions === 2), id = s.real.ids()[two];
     await s.open(two);
     const tips = s.real.career(id)!.versions.map((v) => v.tip);
     s.el.querySelector<HTMLElement>('.version button')!.click();
@@ -114,7 +114,7 @@ describe('the Careers screen', () => {
   });
 
   it('C314, C267: what a career in the list still needs of its save', async () => {
-    const line = async (part: object) => { const s = await screen({ tweak: { list: () => s0.real.list().map((c, i) => (i ? c : { ...c, needsPeople: false, needsResults: false, early: [], ...part })) } }); return text(s.el.querySelector('.where')); };
+    const line = async (part: object) => { const s = await screen({ tweak: { row: (id: string) => ({ ...s0.real.row(id), needsPeople: false, needsResults: false, early: [], ...part }) } }); return text(s.el.querySelector('.where')); };
     const s0 = await screen();
     expect(await line({})).toBe('Leeds 2010-07-02.sav');
     expect(await line({ needsPeople: true })).toContain('Open it once to keep its players too.');
@@ -224,7 +224,7 @@ describe('the Careers screen', () => {
 
   it('locked: the line, and the diary is asked nothing; it opens when the player gets it', async () => {
     let asked = 0;
-    const s = await screen({ settle: false, tweak: { list: () => { asked++; return []; }, refresh: async () => { asked++; } }, prepare: (p) => { p.features['career-diary'] = { state: 'locked', badge: '', locked: '<div class="early-locked">x</div>' }; } });
+    const s = await screen({ settle: false, tweak: { ids: () => { asked++; return []; }, refresh: async () => { asked++; } }, prepare: (p) => { p.features['career-diary'] = { state: 'locked', badge: '', locked: '<div class="early-locked">x</div>' }; } });
     expect([s.el.querySelectorAll('.early-locked').length, s.el.querySelector('cd-list'), asked]).toEqual([1, null, 0]);
     delete s.page.features['career-diary'];
     s.page.changed();

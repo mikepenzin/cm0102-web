@@ -8,7 +8,7 @@ import { Strip } from './strip';
 import { whyOf, type Diary, type ListRow, type Status, type Why } from './types';
 import * as w from './words';
 
-const FIRST = 10, STEP = 6;
+const FIRST = 6, STEP = 6;
 
 @Component({
   selector: 'cd-list',
@@ -19,14 +19,14 @@ const FIRST = 10, STEP = 6;
 
     @let s = status();
     @for (e of s.errors; track e.save) {
-      <div class="cd-box"><p class="cd-warn"><b>{{ w.why(e.why, e.save) }}</b></p>@if (rows().length) { <p class="small">{{ t('What the diary already had is below.') }}</p> }</div>
+      <div class="cd-box"><p class="cd-warn"><b>{{ w.why(e.why, e.save) }}</b></p>@if (ids().length) { <p class="small">{{ t('What the diary already had is below.') }}</p> }</div>
     }
     @if (s.full) { <p class="small cd-warn">{{ t('Your diary is full. Remove a career to make room.') }}</p> }
     @if (!s.kept) {
       <p class="small cd-warn">{{ t('Your browser keeps nothing for this site now, so this diary is here only until you close the page.') }}</p>
     } @else if (w.cloud(s); as text) {
       <p class="small" [class.cd-warn]="s.cloud === 'behind'">{{ text }}</p>
-    } @else if (s.cloud === 'off' && account.me() && (rows().length || !busy())) {
+    } @else if (s.cloud === 'off' && account.me() && (ids().length || !busy())) {
       <div class="cd-box">
         <p>{{ t("This diary is only in this browser. If the browser's data is cleared, it goes.") }}</p>
         <div class="row">
@@ -66,7 +66,7 @@ const FIRST = 10, STEP = 6;
 
     @if (busy()) {
       <p class="small cd-looking" role="status">{{ s.looking ? w.reading(s.looking.done, s.looking.of) : t('Reading your saves…') }}</p>
-    } @else if (!rows().length) {
+    } @else if (!ids().length) {
       <p class="cd-none">{{ t('No careers yet') }}</p>
       <p>{{ t('A career comes in by itself when its first season ends, a little after you save the game.') }}</p>
       <p class="small">{{ t('Have a save from the PC game? Upload it under Saves, and its finished seasons come in too.') }}</p>
@@ -91,7 +91,7 @@ const FIRST = 10, STEP = 6;
 })
 export class List {
   readonly diary = input.required<Diary>();
-  readonly rows = input.required<ListRow[]>();
+  readonly ids = input.required<string[]>();         // a new list at each change of the diary
   readonly status = input.required<Status>();
   readonly busy = input(false);                    // the saves are still being looked at
   readonly open = output<string>();
@@ -109,18 +109,23 @@ export class List {
 
   // The first screenful at once, the rest a few at a time: forty careers in one go hold an iPhone up for half a second.
   private readonly many = signal(FIRST);
-  protected readonly drawn = computed(() => this.rows().slice(0, this.many()));
+  private readonly known = computed(() => (this.ids(), new Map<string, ListRow>()));
+  protected readonly drawn = computed(() => {
+    const known = this.known(), { row } = this.diary();
+    return this.ids().slice(0, this.many()).map((id) => { const c = known.get(id) ?? row(id); known.set(id, c); return c; });
+  });
   constructor() {
     effect((done) => {
-      if (this.many() >= this.rows().length) return;
-      const next = setTimeout(() => this.many.update((n) => n + STEP));
-      done(() => clearTimeout(next));
+      if (this.many() >= this.ids().length) return;
+      let next: ReturnType<typeof setTimeout>;                // after the browser has shown what is there
+      const shown = requestAnimationFrame(() => { next = setTimeout(() => this.many.update((n) => n + STEP)); });
+      done(() => { cancelAnimationFrame(shown); clearTimeout(next); });
     });
   }
 
   // Back from a career: the button it was opened with.
   focus(id: string | null): void {
-    const place = this.rows().findIndex((c) => c.id === id);
+    const place = this.ids().indexOf(id ?? '');
     if (place >= this.many()) {
       this.many.set(place + 1);
       afterNextRender(() => this.focus(id), { injector: this.injector });

@@ -56,7 +56,8 @@ export interface Status {
 export interface Diary {
   readonly ready: Promise<void>;
   refresh(): Promise<unknown>;
-  list(): ListRow[];
+  ids(): string[];                       // last played first
+  row(id: string): ListRow;
   career(id: string, tip?: string | null): Career | null;
   choose(id: string, tip: string): Promise<void>;
   mustAsk(): boolean;
