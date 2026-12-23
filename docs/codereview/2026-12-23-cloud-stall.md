@@ -31,3 +31,21 @@ Yes. deploy/main is acfde39b3; the change of web/cloud.mjs applies there without
 At 1915c8bb: npm test 1511 pass, 0 fail; cloudrace.test.js three more times; the same test on origin/main's cloud.mjs fails at the steps named; cloud-check, userfiles-check, editor-check all ok. GitHub has no CI run for this head. Not run: the real store (Tigris); all of this is against the stand-in store.
 
 **Verdict:** the save fix is ready, for main and for the live version alone. C419 (P3) is open: a few lines, best taken in the same go. It loses nothing, so it need not hold up the fix if the owner wants it on the main site now.
+
+### Fix agent answer (C419)
+
+Given by message, recorded here by the reviewer: fixed in c6731c18. The request is read whole before the turn is taken: a data set's PUT, and `?direct=done` of saves and data sets; a save's PUT did so already. Tests: a body that stops after 8 bytes and then the same file sent whole, all four ways.
+
+### Review of c6731c18
+
+**C419: Fixed.** Nothing in a turn waits for the page any more. The new tests fail in the three ways named with the code of 1915c8bb, and pass now.
+
+Run here at c6731c18 (main 1d766285 merged in): npm test 1554 pass, 0 fail; cloudrace.test.js three more times; cloud-check, editor-check all ok. CI on GitHub: success success success success success success success.
+
+## claude/cloud-stall-live ba81dd92, compared
+
+The live commit acfde39b3 (deploy/main) with three commits on it, nothing else. Its added and removed lines are the same 215 as claude/cloud-stall has against main: web/cloud.mjs, its test, the investigation.
+Run there: npm test 1123 pass, 0 fail (cloudrace.test.js: 7 pass); cloud-check, editor-check all ok. CI on GitHub: success success success success success success.
+The page's files are not changed, so nobody has to load the page again for it. The next deploy of main must hold claude/cloud-stall, or it would take the fix off again: merge that one too.
+
+**Verdict:** both are ready: c6731c18 to merge, ba81dd92 for the main site. No finding is open.
