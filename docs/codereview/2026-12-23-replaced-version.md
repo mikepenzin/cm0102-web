@@ -215,3 +215,19 @@ The same request goes out for a save that waits to go up ("Not yet"): the versio
 Asked: for a save that is not "In the cloud" here, delete only its kept versions (a word of its own in the DELETE, for
 example `?kept=1`), leave the cloud's save and set no marker. A test with the four steps.
 Sure: yes, run (the page's own sync and `remove`; the question read in the code).
+
+### Fix agent answer (C428)
+
+(By message, recorded here at the author's request.) Fixed in 9edd5be8. When the save is not "In the cloud" here, Delete calls
+`POST /api/saves/<name>?forget=1` with the stamps this page knows; the server removes only those kept versions, the cloud's save
+stays, no marker is set. POST and not `DELETE ?kept=1`, because a server from before would ignore the word and delete the
+save; it refuses an unknown POST. A version kept after this page's last list stays too: the question did not cover it. Test
+with the four steps.
+
+**Fixed.** My two cases again on 9edd5be8: version 4 of the phone stays in the cloud, also after both devices start again, and only the
+kept version goes; for a save that waits to go up, the cloud's version stays.
+
+## Fourth look: replaced-version-menu 9edd5be8
+
+**Verdict: ready to merge, once its CI run (51319541036) is green.** No finding open but C425, the owner's sentence on the privacy
+page. The author's checks here: npm test 1618 pass, 0 fail, 7 skipped; cloud-check and review-check ok.
