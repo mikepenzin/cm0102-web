@@ -529,7 +529,7 @@
      the text, in a row of no height under it, stands up over it. */
   [role="tab"][data-label] { display: inline-grid; grid-template-rows: auto 0; gap: 0; align-content: center; align-items: end; justify-content: center; justify-items: center; }
   [role="tab"][data-label]::before { content: attr(data-label); visibility: hidden; font-weight: 600; }
-  [role="tab"][data-label]:has(> span)::before, [role="tab"][data-label] > span { grid-area: 1 / 1; align-self: center; }     /* a name that may take two lines: in the middle of its bold copy, which may take more */
+  [role="tab"][data-label] > span, #online .tabs [role="tab"]::before { grid-area: 1 / 1; align-self: center; }     /* Online's names may take two lines: in the middle of the bold copy, which may take more. No :has(): Firefox 115 drops the rule */
   /* Saved games in tabs: Saves, Careers, Tactics, Training, Searches, Printouts, Databases (loader.js showSavesTab). A tab whose section is hidden (no game yet)
      is not offered, and with none but Saves there is no tab bar. */
   #saves .tabs, #online .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 10px; }
