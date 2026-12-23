@@ -147,3 +147,29 @@ Main 3f66e51a, the reader as claude/diary-screens 951ab0d3 shows it. My earlier 
   day 144 of 2002 and still no table on 25 October, so those seasons would never come in.
   A save deleted in the winter then takes the half-season with it: the question before the delete should say so, as for the players.
 - A test: a finish of December with no table, then the same with one, gives one career with the same key; and a save without the file is read.
+
+### Reviewer verdict (23 December 2026): Fixed (claude/diary-winter-table 61191f7e)
+
+Read: the diff. Run: one save of the game written over again, every club's career looked at in each of them in turn.
+
+| Saves | main 3f66e51a | 61191f7e |
+|---|---|---|
+| England, Argentina, Croatia, Norway: days 185, 215, 260, 320, 370, 550, 740 | 190 clubs, 234 careers; 44 clubs twice, 42 with more versions | 190 clubs, 190 careers, one version each |
+| Poland, Russia, South Korea, Sweden, England: days 250, 400, 470 | not run | 198 clubs, 198 careers; Poland's Second Division comes in after 1 October |
+| only England and Argentina: day 185 | "could not be read" | read; 45 finishes wait |
+
+At the end every career is what a first look at the last save gives. Also on the screens, merged here with claude/diary-screens b38036eb: River Plate over five saves is one career, and the sound January save is no longer called unreadable. That merge has one conflict, the import
+in web/diarybook.js (`seasonName` there, `settled` here: both stay); 114 of its unit tests pass after it.
+
+1 October in place of day 170 is all right: Argentina's tables were there on 28 May, and only Poland's Second Division waits so long. I did not read the original's addresses.
+
+**claude/diary-winter-table 61191f7e: ready to merge** once its CI is green. C277 can come after it.
+
+## C277: Delete in the winter says "Its career stays in Careers." while a finished season goes with the save
+
+- Where: web/diarybook.js `keepWhole` (claude/diary-screens): it knows only the seasons that the diary has. A finished season that waits for its table (C276) is not among them.
+- Run on the merged screens, River Plate's save of 12 January 2003: the finished half of 2002/03 (3rd, the Copa Libertadores and the Intercontinental Cup) is in the save and not in the diary. The question says "Its career stays in Careers." and no more. In the first winter
+  the whole career goes and the question doesn't mention Careers at all.
+- When: Argentina from December to spring; other leagues with play-offs from the last round to the final (by the author's reading of the original).
+- Severity: P3: a loss that can't be undone, after a text that says otherwise, but only for who deletes in those weeks. How sure: run.
+- Fix: the look keeps with the save which seasons wait, and the question names them ("without its season 2002/03: ..."), as for the players. The same line in the list would tell a player why the season isn't there yet.
