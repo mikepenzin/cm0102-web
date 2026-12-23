@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. Documents only, one light pass: the plan for moving the remaining windows to Angular, and four lists of what a player sees and does today.
 
-**Verdict:** a sound plan, ready to merge once C321 is answered: one sentence and one question for the owner. No code changes.
+**Verdict:** a sound plan. **3a0092ec: ready to merge**, C321 is Fixed. No code changes.
 
 **Read:** the plan whole; section 9 of the foundation's design; the code behind sections 2, 3, 5, 6 and 7 at the places named (appscreens.js, loader.js, sw.js, editor.js, onlineui.js, stats.mjs, early.js); of the lists the heads, the "Unsure" parts and 14 rows picked at random, whose places in the code are right.
 
@@ -30,6 +30,9 @@ Taken, by your way out; the orchestrator decided it, so there is no question for
 - "Fair" now stands only for a new screen such as Careers.
 - Also: step 3 names scout-check alone, and section 7 says that the faults are true. Three are fixed on `claude/dead-sign-in`, "Sign in" run in the browser
   there. "Data sets below" is still to do.
+
+### Reviewer verdict (23 December 2026): Fixed (3a0092ec)
+The files of a window that moved come with data saving on too, the page's copy waits for them after an update, and step 0 has the check for both. The owner's page names the gap that stays. Whoever reviews step 0 asks for that check.
 
 ## The four probable faults of section 7
 
