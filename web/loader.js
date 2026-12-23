@@ -2599,6 +2599,8 @@ function runEngine(files, info) {
         shortlistAccess: () => featureAccess('shortlist'),
         requestAccess: () => featureAccess('scout-request'),
         nationAccess: () => featureAccess('nationality'),
+        exportAccess: () => featureAccess('scout-export'),     // the Scout's rows as a spreadsheet
+        worthAccess: () => featureAccess('value-for-money'),   // the Scout's order Value for money
         leagueAccess: () => featureAccess('league-club'),   // League and Club filters of the players (features.js)
         managerAccess: () => featureAccess('manager-attributes'),
         clubAccess: () => featureAccess('club-finances'),

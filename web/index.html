@@ -1056,9 +1056,11 @@
   .scout-filters input, .scout-filters select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
     border-radius: var(--r-sm); padding: 4px 6px; min-width: 0; }
   .scout-filters input { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .scout-filters input.scout-money { width: 116px; }
   .scout-filters select { flex: 1; max-width: 100%; }
   #scout-results { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
   /* A Scout result and its star: on the manager's Short List or not (shortlist.js) */
+  .scout-export { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
   .scout-item { display: flex; gap: 4px; align-items: stretch; }
   .scout-item .ed-row { flex: 1; min-width: 0; }
   .sl-star { flex: none; width: 44px; height: auto; padding: 0; justify-content: center; font-size: 18px; line-height: 1; color: var(--muted); }
@@ -1594,6 +1596,8 @@
     <p class="small"><span data-t>Save in the game as usual. The saves stay in this browser.</span><span id="help-storage"></span> <span data-t>Saved games
     downloads them as files and uploads them again, also to and from the desktop game, and its Edit button changes the
     players of a save: ability, attributes, positions, age.</span></p>
+    <p class="small" data-t>The game can also save by itself: Game Options, Game Settings, Auto Save, from Every Week to Every Year of the
+    game. It is off until you choose one, and it saves over the save you play.</p>
     <h3 data-t>Squad Hub</h3>
     <p class="small" data-t>Squad Hub shows, scouts and changes the players of a saved game, or makes a data set for new games: your own copy
     of the database, where you change players and add new ones. Saved games lists the data sets: Use one for your next
