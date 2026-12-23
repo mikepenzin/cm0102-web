@@ -4,7 +4,7 @@ Date: 23 December 2026 (UTC).
 
 **Verdict: not yet. Two findings to fix first: a look at the Away table throws the wrong club out (C285), and the live site's engine stops Scotland's seasons on a save of this branch (C286). The rest holds.**
 
-The branch is at dd6cb676 now (main merged, the notes and tests of a new job). The play-off's code there is the same, so both findings stand.
+The branch is at dd6cb676 now (main merged, and a line in the notes about a new job). The play-off's code there is the same, so both findings stand.
 
 **Read:** all of the diff; of the original 0x6831a0, 0x69b790, 0x6847c0, 0x684cd0, 0x6827d0, 0x491380 (the table screen), the writers of +0xad and the callers of 0x82ff40.
 
