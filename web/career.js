@@ -200,7 +200,10 @@ export class Career {
       const key = second ? `${once}/2` : once;
       if (seen.has(key)) continue;
       seen.add(key);
-      finished.push(half ? { ...x, ...halfWindow(x.year, half), half, endDay: days.get(x), ...(second ? { second } : {}) } : x);
+      // A second half alone (the manager came in the winter) has wasPos: the club's place in the first, which this file gave
+      // the season before it knew halves.
+      const wasPos = half === 2 && !second ? this.leagueRow(x.club, x.comp, x.year)?.pos ?? 0 : 0;
+      finished.push(half ? { ...x, ...halfWindow(x.year, half), half, endDay: days.get(x), ...(second ? { second } : {}), ...(wasPos ? { wasPos } : {}) } : x);
     }
     // Of one year the first finished comes last, so the last of the list stays the career's first season.
     finished.reverse().sort((a, b) => b.year - a.year);
@@ -560,9 +563,6 @@ export class Career {
     return this.doubled(s.comp, s.year) && rows.every(Boolean) ? { gf: rows[0].gf + rows[1].gf } : null;
   }
 
-  // Of a table's season in place of an autumn's finish, that one's place (unwritten). Of a second half alone, the club's place in the first: what this file gave as the season's before it knew halves.
-  wasPos(s) { return s.wasPos ? { wasPos: s.wasPos } : s.half === 2 && !s.second ? { wasPos: this.leagueRow(s.club, s.comp, s.year)?.pos ?? 0 } : {}; }
-
   // The club's matches in a season (one of seasons()), counted only.
   gamesOf(s) {
     return this.fixtures().reduce((n, m) => n + (m.at >= s.from && m.at < s.to && (m.home === s.club || m.away === s.club)), 0);
@@ -596,7 +596,7 @@ export class Career {
       signing: signings[0] ?? null, sale: sales[0] ?? null,
       // The players' records hold both halves of a season: the two tables' goals, never one half's matches.
       unsure: s.half ? this.unsureOf(players, this.wholeGoals(s)) : this.unsureOf(players, row, full ? league.reduce((n, g) => n + g.us, 0) : null),
-      unplaced: this.unplaced(s.club, s), ...this.wasPos(s), full };
+      unplaced: this.unplaced(s.club, s), full };
   }
 
   // True when the manager has a finished season to review (the Season review button is dimmed otherwise).

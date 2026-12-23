@@ -3,8 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hasSeasonReview, openCareer, openSeasons } from '../career.js';
-import { builtSave, BURY, LEEDS, YORK } from './career-fake.mjs';
+import { builtSave, BURY, halves, LEEDS, YORK } from './career-fake.mjs';
+import { memFS } from './memfs.mjs';
 import * as old from './old/yearledger-2026-12-22.mjs';
+import { createYearLedger } from '../yearbook.js';
 import { careersOf, yearSummary } from '../yearcard.js';
 import { careersOfYear, cleanLedger, emptyLedger, fill, mergeLedgers, sameLedger } from '../yearledger.js';
 
@@ -129,4 +131,55 @@ test('Poland: ledger: a season kept with the autumn\'s place is the same season,
     }
     assert.ok(changed < 3, `${why}: settles`);
   }
+});
+
+// ---- A browser whose ledger is empty, and what the page of 22 December has put in the cloud (review C274) ----
+// It looks at its saves first, then merges the cloud. The server of that day keeps d, f and p only.
+async function firstVisit(spec, there, { review = false } = {}) {
+  const bytes = await builtSave(spec), fs = memFS();
+  fs.writeFile('/user/A.sav', bytes);
+  let cloud = old.cleanLedger(there), n = 1;
+  const fetch = async (url, o = {}) => {
+    if (o.method === 'PUT') { cloud = old.cleanLedger(JSON.parse(o.body).ledger); n++; return new Response(JSON.stringify({ etag: `"${n}"` })); }
+    return new Response(JSON.stringify({ ledger: cloud, etag: `"${n}"`, account: 'a' }));
+  };
+  const page = createYearLedger({ FS: fs, dir: '/user', readBlob: async (f, p) => new Blob([f.readFile(p)]), now: () => Date.parse('2026-12-23T12:00:00Z'), fetch });
+  await page.setAccount('a', { cloud: true });
+  if (review) await page.fillFrom(await openCareer(new Blob([bytes])));
+  // The older page beside it, which writes its own season again.
+  let b = structuredClone(there);
+  const count = (l) => [2026, 2027].map((y) => yearSummary(careersOfYear(l, y).filter((c) => c.manager === MIKE))).reduce((x, y) => [x[0] + y.careers, x[1] + y.seasons], [0, 0]), seen = [count(page.ledger)];
+  for (let i = 0; i < 3; i++) { b = old.mergeLedgers(old.cleanLedger(cloud), b); cloud = old.cleanLedger(b); await page.setAccount('a', { cloud: true }); seen.push(count(page.ledger)); }
+  return { seen, places: careersOfYear(page.ledger, 2026).flatMap((c) => c.seasons.filter((x) => !x.running).map((x) => `${x.year} ${x.pos}`)).sort() };
+}
+const keptOf = (first, s, r = {}) => ({ v: 1, careers: { [`${MIKE}|${first}`]: { s, r } } });
+const seasonFacts = (year, pos, record = null) => ({ ...old.factsOf({ year, clubName: 'Leeds', compName: 'Prva HNL', pos }), record });
+
+test('first visit: Poland, kept in its first winter: one career, two seasons, the final place', async () => {
+  const early = { p: 2, w: 2, d: 0, l: 0, gf: 5, ga: 2 };
+  for (const day of ['2026-12-10', '2026-12-23']) for (const e of [{ d: day, p: 1, f: seasonFacts(2001, 2) }, { d: day, f: seasonFacts(2001, 2, early) }]) for (const review of [false, true]) {
+    const { seen, places } = await firstVisit(polish([1, 3], { written: [2002] }), keptOf('2001/Leeds', { '2001/Leeds': e }), { review });
+    assert.deepEqual([seen, places], [Array(4).fill([1, 2]), ['2001 1', '2002 3']], JSON.stringify([day, e.p, review]));
+  }
+});
+
+test('first visit: Argentina, came in January, kept with December\'s place: one career, two seasons', async () => {
+  const spec = halves({ pos: [1, 4, 2, 5], only: [1, 2, 3] }), all = { p: 8, w: 8, d: 0, l: 0, gf: 12, ga: 0 };
+  const e = { d: '2026-12-10', f: { ...old.factsOf({ year: 2001, clubName: 'Leeds', compName: 'Argentine First Division', pos: 1 }), record: all } };
+  for (const review of [false, true]) {
+    const { seen, places } = await firstVisit(spec, keptOf('2001/Leeds', { '2001/Leeds': e }), { review });
+    assert.deepEqual([seen, places], [Array(4).fill([1, 2]), ['2001 4', '2002 2', '2002 5']], `review ${review}`);
+  }
+});
+
+test('first visit: Croatia, kept while a season was running, before any finish was written: one career', async () => {
+  const { seen } = await firstVisit(spec([5, 4]), keptOf('2002/Leeds', {}, { '2002/Leeds': '2026-12-10' }));
+  assert.deepEqual(seen, Array(4).fill([1, 2]));
+  // One of that name who runs where this career never was stays.
+  assert.deepEqual((await firstVisit(spec([5, 4]), keptOf('2002/Derby', {}, { '2002/Derby': '2026-12-10' }))).seen[0], [2, 2]);
+});
+
+test('first visit: another career of that name, whose place is neither, stays its own', async () => {
+  const { seen } = await firstVisit(polish([1, 3], { written: [2002] }), keptOf('2001/Leeds', { '2001/Leeds': { d: '2026-12-10', p: 1, f: seasonFacts(2001, 4) } }));
+  assert.deepEqual(seen, Array(4).fill([2, 3]));
 });

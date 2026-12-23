@@ -45,7 +45,7 @@ function careersIn(career) {
     if (!seasons.length) continue;
     const first = seasons.at(-1);
     out.push({ id: m.id, manager: m.name, first: `${first.year}/${first.clubName}`, mark: career.mark?.(m.id) ?? null, pos: first.running ? 0 : first.pos,
-      ...career.wasPos?.(first), row: first.running ? null : career.leagueRowOf?.(first) ?? null, older: career.older?.(m.id) ?? null, seasons });
+      wasPos: first.wasPos ?? 0, row: first.running ? null : career.leagueRowOf?.(first) ?? null, older: career.older?.(m.id) ?? null, seasons });
   }
   return out;
 }
