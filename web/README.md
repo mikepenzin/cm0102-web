@@ -1864,7 +1864,9 @@ A tab is a screen of its own: `web/app/src/hub/hub-<tab>.ts`, its line in `scree
 - its panel beside the others: `<div id="editor-<tab>" role="tabpanel" aria-labelledby="editor-tab-<tab>" data-app hidden>`.
 
 `editor.js` needs nothing: it opens the screen when the tab is chosen and the file is read, over the whole width, and takes it
-away at another tab, another file and Close. So a screen lives within one open file. `web/app/src/sample/hub-sample.ts` is one.
+away at another tab, another file and Close. So a screen lives within one open file. `showPlayer(row)` opens a player's
+form in Players, and Back there leads to the tab that called it: the screen is made again, so it keeps its own place (a
+variable of its module). `web/app/src/sample/hub-sample.ts` is one.
 
 ### The budget
 
