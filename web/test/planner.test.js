@@ -94,17 +94,20 @@ test('the squad of a saved game: age, contract, first team or reserves, a loan i
   assert.deepEqual([by['Come Here'].loan, by['Come Here'].ends], [{ in: true, club: 'Italy', end: day(2001, 12, 31) }, null], 'his contract is the other club\'s matter');
 });
 
-test('a place as good as his best one is marked: the same rating, and the same side where the position has one', () => {
-  const equal = (o) => placesOf(pos(o)).filter((x) => x.equal).map((x) => x.group);
-  assert.deepEqual(equal({ DM: 20, M: 20, C: 20 }), ['dm', 'cm']);
-  assert.deepEqual(equal({ DM: 19, M: 20, C: 20 }), ['cm']);
-  assert.deepEqual(equal({ M: 20, L: 16, C: 20 }), ['cm'], 'the weaker side is cover');
-  assert.deepEqual(equal({ M: 20, L: 20, C: 20 }), ['cm', 'lm']);
-  assert.deepEqual(equal({ AM: 20, F: 20, L: 20 }), ['lm', 'st'], 'an attacker has no side');
+test('the places he plays well in: as good as his best one, or from 18, the side too where the position has one', () => {
+  const well = (o) => placesOf(pos(o)).filter((x) => x.well).map((x) => x.group);
+  assert.deepEqual(well({ DM: 20, M: 20, C: 20 }), ['dm', 'cm']);
+  assert.deepEqual(well({ DM: 17, M: 20, C: 20 }), ['cm']);
+  assert.deepEqual(well({ DM: 18, M: 20, C: 20 }), ['cm', 'dm'], '18 is all but natural');
+  assert.deepEqual(well({ M: 20, L: 18, C: 20 }), ['cm', 'lm'], 'on the side too');
+  assert.deepEqual(well({ M: 16, L: 16, C: 16 }), ['cm', 'lm'], 'as good as his best, though lower');
+  assert.deepEqual(well({ M: 20, L: 16, C: 20 }), ['cm'], 'the weaker side is cover');
+  assert.deepEqual(well({ M: 20, L: 20, C: 20 }), ['cm', 'lm']);
+  assert.deepEqual(well({ AM: 20, F: 20, L: 20 }), ['lm', 'st'], 'an attacker has no side');
 });
 
-// also: where he is cover; equal: where he is as good as in his best place.
-const P = (name, group, o = {}) => ({ row: 0, name, age: 25, ability: 100, places: [group, ...(o.equal ?? []), ...(o.also ?? [])].map((g) => ({ group: g, rating: 20, side: 20, equal: !o.also?.includes(g) })), end: null, ends: null, reserve: false, loan: null, injury: null, ban: null, ...o });
+// also: where he is cover; well: where he plays as well as in his best place.
+const P = (name, group, o = {}) => ({ row: 0, name, age: 25, ability: 100, places: [group, ...(o.well ?? []), ...(o.also ?? [])].map((g) => ({ group: g, rating: 20, side: 20, well: !o.also?.includes(g) })), end: null, ends: null, reserve: false, loan: null, injury: null, ban: null, ...o });
 test('without the ability number the order does not give it away', () => {
   const list = [P('B', 'lb', { ability: 180 }), P('A', 'lb', { ability: 90 }), P('D', 'cb', { also: ['rb'], ability: 170 }), P('C', 'cb', { also: ['rb'], ability: 80 })];
   const { groups: g, gaps } = plan(list, { ability: false });
@@ -131,7 +134,7 @@ test('the gaps, one a group, the worst first, of the first team', () => {
   assert.deepEqual(gapsOf([P('B', 'cb', { also: ['lb'] })]).lb, { gap: 'cover', player: 'B', others: 0 }, 'nobody has it as his best place');
   assert.deepEqual(gapsOf([P('B', 'cb', { also: ['lb'] }), P('C', 'cb', { also: ['lb'], ability: 120 }), P('Away', 'lb', { loan: { out: true } }), P('Kid', 'lb', { reserve: true })]).lb,
     { gap: 'cover', player: 'C', others: 1 }, 'the best of those who can cover; one away or in the reserves does not fill it');
-  const tie = (name, o) => P(name, 'dm', { equal: ['cm'], ...o });
+  const tie = (name, o) => P(name, 'dm', { well: ['cm'], ...o });
   assert.equal(gapsOf([tie('A'), tie('B')]).cm, undefined, 'a tie is not a gap: they play there as well as in their best place');
   assert.deepEqual(gapsOf([tie('A')]).cm, { gap: 'one', player: 'A' });
   assert.deepEqual(gapsOf([tie('Kid', { reserve: true }), P('B', 'am', { also: ['cm'] })]).cm, { gap: 'cover', player: 'B', others: 0 }, 'one in the reserves does not fill it');

@@ -10,7 +10,7 @@ const LINES: GroupKey[][] = [['gk', 'rb', 'cb', 'lb'], ['dm', 'rm', 'cm', 'lm'],
 // The jumps of a phone: the page's own short names of the positions (savedit.js positionText), and the first group of each.
 const JUMPS: [string, GroupKey][] = [['GK', 'gk'], ['D', 'rb'], ['DM', 'dm'], ['M', 'rm'], ['AM', 'am'], ['F', 'st']];
 
-// nobody: none here plays there as well as in his best place (the gap says the same).
+// nobody: none here plays there well (the gap says the same).
 interface Drawn { key: GroupKey; players: Placed[]; cover: Placed[]; nobody: boolean }
 
 @Component({
@@ -72,7 +72,7 @@ export class PlannerSquad {
   // A reserve shows on request; one out on loan always, wherever he comes back to.
   protected readonly lines = computed<Drawn[][]>(() => {
     const by = new Map(this.plan().groups.map((g: Group) => [g.key, g.players.filter((p) => this.reserves() || !p.reserve || p.loan)]));
-    return LINES.map((line) => line.map((key) => { const all = by.get(key) ?? []; return { key, players: all.filter((p) => !p.cover), cover: all.filter((p) => p.cover), nobody: !all.some((p) => p.equal && !p.reserve && !p.loan?.out) }; }));
+    return LINES.map((line) => line.map((key) => { const all = by.get(key) ?? []; return { key, players: all.filter((p) => !p.cover), cover: all.filter((p) => p.cover), nobody: !all.some((p) => p.well && !p.reserve && !p.loan?.out) }; }));
   });
 
   // To a position: its heading at the top, with the focus, so that Tab goes on from there.
