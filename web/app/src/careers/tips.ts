@@ -27,11 +27,12 @@ export function tips(root: HTMLElement): () => void {
     bubble.textContent = host.dataset['tip'] || tipsOf.get(host.parentElement!)?.(host) || '';
     bubble.style.cssText = 'position:fixed;left:0;top:0;z-index:5;max-width:min(260px,calc(100vw - 16px));padding:5px 9px;border-radius:6px;background:var(--text);color:var(--bg);font-size:13px;line-height:1.35;overflow-wrap:anywhere;pointer-events:none';
     (root.closest('dialog') ?? document.body).append(bubble);
-    // Over the middle of the picture, or under it where there is no room; never past the panel's edge.
+    // Under the middle of the picture, so that the line above it stays readable, or over it where there is no room (panel's
+    // foot, the window's edge); never past the panel's edge.
     const box = host.getBoundingClientRect(), own = bubble.getBoundingClientRect(), panel = bubble.parentElement!.getBoundingClientRect();
-    const x = Math.max(panel.left + 8, Math.min(panel.right - own.width - 8, box.left + box.width / 2 - own.width / 2)), y = box.top - own.height - 6;
+    const x = Math.max(panel.left + 8, Math.min(panel.right - own.width - 8, box.left + box.width / 2 - own.width / 2)), y = box.bottom + 6;
     bubble.style.left = `${Math.round(x - own.left)}px`;
-    bubble.style.top = `${Math.round((y < 8 ? box.bottom + 6 : y) - own.top)}px`;
+    bubble.style.top = `${Math.round((y + own.height > Math.min(panel.bottom, innerHeight) - 8 ? box.top - own.height - 6 : y) - own.top)}px`;
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('scroll', close, true);
     document.addEventListener('keydown', escape, true);

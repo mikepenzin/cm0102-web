@@ -20,12 +20,12 @@ export const pictureOf = (comp: Named, league: boolean): string | null => { cons
 export interface Won { comp: Named; league: boolean; src: string; rank: number }
 export interface Shelf extends Won { n: number }
 const cupsOf = (s: Season): Named[] => ('value' in s.results ? s.results.value.cups : []);
-// What a season won, the most important first.
+// What a season won: the league first, as in the line above it, then the cups, the most important first.
 export function wonIn(s: Season): Won[] {
   const m = pictures();
   if (!m) return [];
   const one = (comp: Named, league: boolean): Won => { const trophy = m.trophyOf(comp, league); return { comp, league, src: m.urlOf(trophy), rank: trophy.rank }; };
-  return [...(s.champions ? [one(s.comp, true)] : []), ...cupsOf(s).map((c) => one(c, false))].sort((a, b) => a.rank - b.rank);
+  return [...(s.champions ? [one(s.comp, true)] : []), ...cupsOf(s).map((c) => one(c, false)).sort((a, b) => a.rank - b.rank)];
 }
 // The trophy cabinet: each competition once, under its latest name, with how often it was won.
 export function cabinetOf(c: Career): Shelf[] {
