@@ -1,8 +1,10 @@
-/* Test of the bid amounts (src/recomp_rt/win/bid_list.h) and of the marks of the player search (search_mark.h).
+/* Test of the bid amounts (src/recomp_rt/win/bid_list.h), of the marks of the player search (search_mark.h) and of what
+ * any_squad_status and facilities_number show (squad_facilities.h).
  * Usage: extras_test */
 #include "attr_display.h"
 #include "bid_list.h"
 #include "search_mark.h"
+#include "squad_facilities.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -31,6 +33,21 @@ int main(void)
         last = bid_more[i], n++;
     }
     CHECK(n <= 30 && n * 21 < 600 && last == 175000000);
+    /* any_squad_status: the seven statuses of a club that was assessed, and nothing that is no judgement. */
+    for (int status = 0; status <= 15; status++) {
+        CHECK(squad_status_says(status, 1, 0) == (status >= 1 && status <= 7));
+        CHECK(squad_status_says(status, 1, 1) == (status == 1 || (status >= 3 && status <= 7)));
+        CHECK(!squad_status_says(status, 0, 0) && !squad_status_says(status, 0, 1));
+    }
+    /* facilities_number: 1 to 20, and no number for a level that is none. */
+    char number[16];
+    for (int level = -128; level <= 127; level++) {
+        char want[16];
+        snprintf(want, sizeof want, " (%d/20)", level);
+        number[0] = 0;
+        int there = facilities_number_format(level, number, sizeof number);
+        CHECK(there == (level >= 1 && level <= 20) && (there ? !strcmp(number, want) : !number[0]));
+    }
     /* attribute_display: one to five stars, never more; a label that is no number stays. */
     char s[ATTR_STAR_MOST + 1];
     for (int v = 1; v <= 99; v++) {

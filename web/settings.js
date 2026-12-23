@@ -78,6 +78,10 @@ const GROUPS = () => [
     ['hidden_attributes', t('Hidden attributes column'), t('When a profile opens next'), null, 'hidden-attributes'],
     ['all_jobs_together', t('All jobs together'), t('When Job Information opens next'), null, 'all-jobs-together'],
     ['chairman_attributes', t("Chairmen's attributes"), t('When a profile opens next'), null, 'chairman-attributes'],
+    // What the original keeps to your own club, and what it only says in words (src/recomp_rt/win/any_squad_status.c,
+    // facilities_number.c; docs/research/2026-12-23-squad-status-and-facilities.md).
+    ['any_squad_status', t('Squad status of every player'), t('Contract tab of a profile, at computer clubs too'), null, 'any-squad-status'],
+    ['facilities_number', t('Training facilities as a number'), t("After the words on a club's General Info, as in (15/20)"), null, 'facilities-number'],
     ['history_appearances', t('History appearances'), t('Player History: 10 (10), 20, or league only'),
       [['split', t('Starts (subs)')], ['total', t('Total')], ['league', t('League only')]], 'history-appearances'],
     // Patches of the CM0102 Patcher community, made in our own code (docs/research/2026-12-22-patch-screens-1.md):

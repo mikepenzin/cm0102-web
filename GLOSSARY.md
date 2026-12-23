@@ -514,6 +514,14 @@ _Avoid_: offer drop-down
 Option `no_price_complaints`: the players of a club a human manages no longer get upset about their asking price. In the original an unsettled player may think the club's valuation of him is unrealistic when the price is far above his value. Off by default. The row is "Any asking price" in the desktop's Options box.
 _Avoid_: valuation patch, happy players
 
+**Any squad status**:
+Option `any_squad_status`: the Contract tab of a profile shows the squad status of a computer club's player too, in the original's words ("This player is used in a squad rotation system"). The original shows the row for the players of your own club only. It is what the club decided when it last assessed its squad; a player of a club that was never assessed shows none. Off by default. The page's row is "Squad status of every player".
+_Avoid_: player importance, hidden status
+
+**Facilities as a number**:
+Option `facilities_number`: a club's General Info shows its training facilities out of 20 after the original's words, as in "Good facilities (15/20)". The words go by the club's reputation, the number does not. Off by default. The page's row is "Training facilities as a number"; the desktop's is "Facilities 1-20".
+_Avoid_: facilities rating, training level
+
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit

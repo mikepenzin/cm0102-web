@@ -404,6 +404,8 @@ int rt_all_jobs(void);                            /* Job Information lists every
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
 uint32_t rt_board_veto_unrealistic(void);        /* the veto at 0x8cdc55, 0 with board_allows_any_fee (win/board_veto.c) */
 uint32_t rt_no_price_complaints(uint32_t club, uint32_t contract); /* 1: a human's player keeps quiet about his asking price (win/price_complaints.c) */
+uint32_t rt_any_squad_status(uint32_t own, uint32_t contract); /* 1: the Contract tab has the row Squad Status (win/any_squad_status.c) */
+void rt_facilities_number(uint32_t club);         /* a club's training facilities out of 20, after their words (win/facilities_number.c) */
 uint32_t rt_contract_back(uint32_t bid);          /* 1: Offer Contract stays for a bid in state 7, offer pending (win/contract_back.c) */
 uint32_t rt_contract_back_status(uint32_t staff); /* 1: the talks record's squad status is open again (win/contract_back.c) */
 void rt_contract_back_status_set(uint32_t staff, uint32_t status); /* the record follows the status set (win/contract_back.c) */

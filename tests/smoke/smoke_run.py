@@ -254,7 +254,8 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manage
                  "squad_size_limit,contract_back,quick_result_button,substitutes,european_squad_30,"
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
                  "restricted_tactics,manager_potential_200,marking_limit,compare_without_asking,attribute_display,"
-                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints")
+                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,"
+                 "any_squad_status,facilities_number")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -271,7 +272,8 @@ SAME_SAVE_RUNS = [
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
-             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off"}),
+             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off",
+             "any_squad_status": "off", "facilities_number": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -352,6 +354,12 @@ SAME_SAVE_RUNS = [
     # an asking price far above his value, which these runs never meet (price_complaints_run.py).
     ("price-complaints-on", {"faster_days": "off", "no_price_complaints": "on"}),
     ("price-complaints-off", {"faster_days": "off", "no_price_complaints": "off"}),
+    # The squad status of every player (any_squad_status.c) and the training facilities as a number (facilities_number.c):
+    # a profile's Contract tab and a club's General Info, screens these runs never open (squad_facilities_run.py does).
+    ("squad-status-on", {"faster_days": "off", "any_squad_status": "on"}),
+    ("squad-status-off", {"faster_days": "off", "any_squad_status": "off"}),
+    ("facilities-on", {"faster_days": "off", "facilities_number": "on"}),
+    ("facilities-off", {"faster_days": "off", "facilities_number": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -578,6 +586,10 @@ MATCH_RUNS = [
     ("middle-scores-off", {"middle_scores": "off"}),
     ("price-complaints-on", {"no_price_complaints": "on"}),
     ("price-complaints-off", {"no_price_complaints": "off"}),
+    ("squad-status-on", {"any_squad_status": "on"}),
+    ("squad-status-off", {"any_squad_status": "off"}),
+    ("facilities-on", {"facilities_number": "on"}),
+    ("facilities-off", {"facilities_number": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

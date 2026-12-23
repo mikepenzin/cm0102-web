@@ -356,6 +356,16 @@ from price_complaints import INSNS as PRICE_COMPLAINT_INSNS  # noqa: E402
 
 assert not set(PRICE_COMPLAINT_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(PRICE_COMPLAINT_INSNS)
+# The squad status of a computer club's player with the option any_squad_status (any_squad_status.py).
+from any_squad_status import INSNS as SQUAD_STATUS_INSNS  # noqa: E402
+
+assert not set(SQUAD_STATUS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SQUAD_STATUS_INSNS)
+# A club's training facilities as a number with the option facilities_number (facilities_number.py).
+from facilities_number import INSNS as FACILITIES_INSNS  # noqa: E402
+
+assert not set(FACILITIES_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(FACILITIES_INSNS)
 
 # A 4th column of hidden attributes on the player profile with the option hidden_attributes in the browser
 # (hidden_attributes.py, groups.c column_mode).
