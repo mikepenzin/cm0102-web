@@ -62,7 +62,7 @@ Before the game?: yes; joining before the game asks nothing (ui:637 needs isRunn
 | Tap a row: page reloads and joins that game | running game: confirm first | ui:399, 634-639 |
 | "Refresh" | open/early | ui:396, 398 |
 | List refreshes by itself every 20 s | tab showing, dialog open | ui:47, 410-415 |
-| "Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game." | open/early | ui:397 |
+| "Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game. A career with other human managers is listed only when you tick it." | open/early | ui:397 |
 
 ### My games (tab)
 Code: draws ui:417-569 (drawMine, hostedRow, joinedRow, againHtml); logic stays: ui walkAgain/hostAgain/againAfterRestart 430-488, reloadpause.js restoreNetworkGame 100-110, online.js myGames/forgetGame/hostAgainCode/hostOnline.
